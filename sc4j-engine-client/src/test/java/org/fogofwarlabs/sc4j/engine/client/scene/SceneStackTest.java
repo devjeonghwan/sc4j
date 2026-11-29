@@ -1,11 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.scene;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
-import org.fogofwarlabs.sc4j.engine.client.input.Key;
-import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
-import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
-import org.fogofwarlabs.sc4j.engine.client.input.PointerDrag;
+import org.fogofwarlabs.sc4j.engine.client.input.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;

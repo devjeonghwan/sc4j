@@ -49,14 +49,25 @@ public final class DesyncMonitor {
             return true;
         }
 
+        this.report(turn.getPeer(), tick, failure);
+
+        return false;
+    }
+
+    /**
+     * Counts a mismatch that a session found itself, for example in a turn it decoded already, and reports it.
+     *
+     * @param peer    the participant whose sync value did not match
+     * @param tick    the tick about to run, with the game in its state before it
+     * @param failure the description of the mismatch
+     */
+    public void report(@NotNull LockstepPeer peer, int tick, @NotNull String failure) {
         this.mismatchCount++;
 
         DesyncListener desyncListener = this.listener;
 
         if (desyncListener != null) {
-            desyncListener.onDesync(turn, tick, failure, this.mismatchCount);
+            desyncListener.onDesync(peer, tick, failure, this.mismatchCount);
         }
-
-        return false;
     }
 }

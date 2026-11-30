@@ -5,13 +5,16 @@ import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
-import org.fogofwarlabs.sc4j.engine.lockstep.TickInputTransport;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
+import org.fogofwarlabs.sc4j.engine.session.InputMode;
+import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
+import org.fogofwarlabs.sc4j.engine.session.SessionRules;
+import org.fogofwarlabs.sc4j.engine.session.TickInputTransport;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -20,6 +23,7 @@ import org.junit.jupiter.api.Assertions;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.function.LongSupplier;
 
@@ -27,7 +31,7 @@ import java.util.function.LongSupplier;
  * Runs machines of a tick-stamped engine network game on the skirmish map of {@link LockstepGameScenario}: every machine has its own game and
  * {@link RollbackSession} over a {@link TickInputTransport}, every participant plays the scout's player, and the person at each machine orders
  * the scout at the machine's order ticks. A machine may leave at a tick, change its scout outside the commands at a tick, and record its
- * replay; it keeps the confirmed state hash after every tick (the settings' hash interval is {@code 1}) and the departures its session
+ * replay; it keeps the confirmed state hash after every tick (the rules' hash interval is {@code 1}) and the departures its session
  * reported.
  */
 public final class RollbackGameScenario {
@@ -44,10 +48,11 @@ public final class RollbackGameScenario {
      */
     public static final int HASH_INTERVAL = 1;
     /**
-     * The room's rules of the scenario: a delay up to {@value #MAXIMUM_DELAY}, rollback allowed up to {@value #MAXIMUM_ROLLBACK_TICKS} ticks
-     * ahead, a state hash after every tick.
+     * The session rules of the scenario: a delay up to {@value #MAXIMUM_DELAY}, both modes allowed, up to {@value #MAXIMUM_ROLLBACK_TICKS}
+     * ticks ahead, a state hash after every tick.
      */
-    public static final @NotNull RollbackSettings SETTINGS = new RollbackSettings(MAXIMUM_DELAY, true, MAXIMUM_ROLLBACK_TICKS, HASH_INTERVAL);
+    public static final @NotNull SessionRules RULES = SessionRules.tickStamped(MAXIMUM_DELAY, EnumSet.allOf(InputMode.class), MAXIMUM_ROLLBACK_TICKS,
+                                                                               HASH_INTERVAL);
 
     /**
      * The ticks between two state hash checkpoints of a recorded replay.
@@ -126,14 +131,16 @@ public final class RollbackGameScenario {
         private int silentTick;
         private boolean left;
 
-        private Machine(@NotNull Game game, @NotNull TickInputTransport transport, @NotNull LockstepPeer peer, int peerCount,
-                        @NotNull RollbackSettings settings, @NotNull DelayPolicy policy, int @NotNull [] orderTicks) {
-            List<Player> peerPlayers = Collections.nCopies(peerCount, RollbackGameScenario.this.lockstep.getScoutPlayer(game));
+        private Machine(@NotNull Game game, @NotNull TickInputTransport transport, @NotNull LockstepPeer peer, @NotNull SessionRules rules,
+                        @NotNull DelayPolicy policy, int @NotNull [] orderTicks) {
+            List<LockstepPeer> peers = transport.getPeers();
+            SessionRoster roster = SessionRoster.of(peers, Collections.nCopies(peers.size(), RollbackGameScenario.this.lockstep.getScoutPlayer(game)),
+                                                    peer);
             List<String> reported = new ArrayList<>();
 
             this.game       = game;
-            this.session    = new RollbackSession(game, transport, RollbackGameScenario.this.lockstep.getCommands(), peer, peerPlayers, settings,
-                                                  policy, InputPrediction.NO_COMMANDS, null,
+            this.session    = new RollbackSession(game, transport, RollbackGameScenario.this.lockstep.getCommands(), roster, rules,
+                                                  game.getDefinition().getTickRate(), policy, InputPrediction.NO_COMMANDS, null,
                                                   (departure, tick) -> reported.add(tick + " " + departure));
             this.orderTicks = orderTicks.clone();
 
@@ -146,7 +153,7 @@ public final class RollbackGameScenario {
             this.silentTick      = NO_TICK;
             this.left            = false;
 
-            this.session.setConfirmedHashListener((tick, hash) -> this.confirmedHashes.add(hash));
+            this.session.getHashExchange().setHashListener((tick, hash) -> this.confirmedHashes.add(hash));
         }
 
         /**
@@ -182,7 +189,7 @@ public final class RollbackGameScenario {
          */
         public boolean isDropped() {
             for (PeerDeparture departure : this.session.getDepartures()) {
-                if (departure.getPeer() == this.session.getLocalPeer()) {
+                if (departure.getPeer() == this.session.getRoster().getLocal().getPeer()) {
                     return true;
                 }
             }
@@ -311,7 +318,17 @@ public final class RollbackGameScenario {
     public static @NotNull DelayPolicy createFixedPolicy(int delay, @NotNull InputMode mode) {
         DelayChoice choice = new DelayChoice(delay, mode);
 
-        return (tick, costs, settings, current) -> choice;
+        return new DelayPolicy() {
+            @Override
+            public @NotNull DelayChoice chooseInitial(@NotNull SessionRules rules) {
+                return choice;
+            }
+
+            @Override
+            public @NotNull DelayChoice choose(@NotNull DelayContext context) {
+                return choice;
+            }
+        };
     }
 
 
@@ -368,18 +385,17 @@ public final class RollbackGameScenario {
      * Creates a machine with a new game of the scenario's seed.
      *
      * @param peer       the machine's participant
-     * @param transport  the machine's transport
-     * @param peerCount  the participants of the session, all playing the scout's player
-     * @param settings   the room's rules
+     * @param transport  the machine's transport, whose participants all play the scout's player
+     * @param rules      the session's rules
      * @param policy     the machine's delay policy
      * @param orderTicks the ticks at which the person orders the scout
      * @return the created {@link Machine} instance
      * @throws IOException if the map cannot be read
      */
-    public @NotNull Machine createMachine(@NotNull LockstepPeer peer, @NotNull TickInputTransport transport, int peerCount,
-                                          @NotNull RollbackSettings settings, @NotNull DelayPolicy policy, int @NotNull ... orderTicks) throws IOException {
+    public @NotNull Machine createMachine(@NotNull LockstepPeer peer, @NotNull TickInputTransport transport, @NotNull SessionRules rules,
+                                          @NotNull DelayPolicy policy, int @NotNull ... orderTicks) throws IOException {
         Game game = this.lockstep.createGame(this.lockstep.createSetup(LockstepGameScenario.SEED));
 
-        return new Machine(game, transport, peer, peerCount, settings, policy, orderTicks);
+        return new Machine(game, transport, peer, rules, policy, orderTicks);
     }
 }

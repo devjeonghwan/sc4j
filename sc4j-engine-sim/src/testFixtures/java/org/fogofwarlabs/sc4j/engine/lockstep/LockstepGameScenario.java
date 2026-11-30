@@ -10,6 +10,8 @@ import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.map.*;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
+import org.fogofwarlabs.sc4j.engine.session.TickInputTransport;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -158,7 +160,7 @@ public final class LockstepGameScenario {
          */
         public boolean isDropped() {
             for (PeerDeparture departure : this.session.getDepartures()) {
-                if (departure.getPeer() == this.session.getLocalPeer()) {
+                if (departure.getPeer() == this.session.getRoster().getLocal().getPeer()) {
                     return true;
                 }
             }
@@ -344,20 +346,19 @@ public final class LockstepGameScenario {
      * Creates a machine with a new game.
      *
      * @param peer      the machine's participant
-     * @param transport the machine's transport
-     * @param peerCount the participants of the session, all playing the scout's player
+     * @param transport the machine's transport, whose participants all play the scout's player
      * @param seed      the seed of the machine's game
      * @param orderTick the tick at which the person orders the scout
      * @return the created {@link Machine} instance
      * @throws IOException if the map cannot be read
      */
-    public @NotNull Machine createMachine(@NotNull LockstepPeer peer, @NotNull LockstepTransport transport, int peerCount, long seed,
-                                          int orderTick) throws IOException {
+    public @NotNull Machine createMachine(@NotNull LockstepPeer peer, @NotNull TickInputTransport transport, long seed, int orderTick) throws IOException {
         Game game = this.createGame(this.createSetup(seed));
-        List<Player> peerPlayers = Collections.nCopies(peerCount, game.getPlayer(SCOUT_SLOT));
+        List<LockstepPeer> peers = transport.getPeers();
+        SessionRoster roster = SessionRoster.of(peers, Collections.nCopies(peers.size(), game.getPlayer(SCOUT_SLOT)), peer);
 
-        return new Machine(game, listener -> new LockstepSession(game, transport, this.commands, peer, peerPlayers,
-                                                                 new TurnSchedule(TICKS_PER_TURN, LATENCY_TURNS), null, listener), orderTick);
+        return new Machine(game, listener -> new LockstepSession(game, transport, this.commands, roster, new TurnSchedule(TICKS_PER_TURN, LATENCY_TURNS),
+                                                                 null, listener), orderTick);
     }
 
     /**

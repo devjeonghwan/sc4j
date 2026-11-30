@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.lockstep;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.session.PeerTiming;
+import org.fogofwarlabs.sc4j.engine.session.TickInputTransport;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -11,7 +13,7 @@ import java.util.List;
  * Connects the participants of a lockstep session inside one process: the engine's in-memory {@link LockstepTransport} and
  * {@link TickInputTransport}, for tests, local multi-machine simulations and a single-machine session (one participant, its turns come back
  * to it). A sent turn is queued for every participant at once; a receive takes the next turn of every participant once each has one, in the
- * participants' list order. A participant's reported tick is the tick it set last, at once, and the round trip time is {@code 0}.
+ * participants' list order. Its {@link PeerTiming} reports the tick a participant set last, at once, and a round trip time of {@code 0}.
  * <p>
  * A participant that left ({@link LockstepTransport#leave}) is no longer waited for once its queued turns were received, and each other
  * participant's transport reports its departure ({@link LockstepTransport#takeDepartures()}) at that receive; its own transport accepts no
@@ -21,7 +23,7 @@ public final class InMemoryLockstepNetwork {
     /**
      * The transport of one participant.
      */
-    private final class Transport implements TickInputTransport {
+    private final class Transport implements TickInputTransport, PeerTiming {
         private final int index;
         private final @NotNull List<@NotNull List<byte @NotNull []>> inbox;
         private final int @NotNull [] taken;
@@ -155,6 +157,14 @@ public final class InMemoryLockstepNetwork {
             int position = tick - this.taken[sender];
 
             return position >= 0 && position < queued.size() ? queued.get(position) : null;
+        }
+
+        /**
+         * @return the transport itself: the participants' ticks as they set them, without delay
+         */
+        @Override
+        public @NotNull PeerTiming getPeerTiming() {
+            return this;
         }
 
         /**

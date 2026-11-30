@@ -22,7 +22,7 @@ import java.util.List;
  * The checkpoints are compared where the recorder took them, at the command point before any command of the tick. One controller plays one
  * game; {@link EngineReplay#createController} creates one per playback, from the first tick or, for a seek, from the tick of a restored state
  * snapshot. It hands over the commands of any tick of the replay, so a replay seek through a
- * {@link org.fogofwarlabs.sc4j.engine.rollback.RollbackTimeline} runs every tick the first time and the ticks it runs again after a rewind
+ * {@link org.fogofwarlabs.sc4j.engine.timeline.Timeline} runs every tick the first time and the ticks it runs again after a rewind
  * with it. A checkpoint is compared once, at the first run of its tick.
  * <p>
  * Determinism contract: what the controller hands over at a tick depends only on the replay.

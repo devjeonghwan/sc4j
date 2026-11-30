@@ -5,7 +5,7 @@
  * checkpoints; the recorder of the game's simulation ({@link org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder}), the tick inputs that play
  * a replay back ({@link org.fogofwarlabs.sc4j.engine.replay.ReplayController}) and the refusal of a replay of another session identity
  * ({@link org.fogofwarlabs.sc4j.engine.identity.SessionIdentityException}). A replay seek runs the replay's inputs through a
- * {@link org.fogofwarlabs.sc4j.engine.rollback.RollbackTimeline}, which restores the nearest earlier snapshot and plays on from its tick, or
+ * {@link org.fogofwarlabs.sc4j.engine.timeline.Timeline}, which restores the nearest earlier snapshot and plays on from its tick, or
  * restores a {@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot} into a game that plays on with a controller from that tick
  * ({@link org.fogofwarlabs.sc4j.engine.replay.EngineReplay#createController(CheckpointMismatchListener, int)}).
  */

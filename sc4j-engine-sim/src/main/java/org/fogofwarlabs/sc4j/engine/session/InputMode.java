@@ -1,7 +1,7 @@
-package org.fogofwarlabs.sc4j.engine.rollback;
+package org.fogofwarlabs.sc4j.engine.session;
 
 /**
- * Names how a machine of a tick-stamped network game treats a tick whose remote inputs did not arrive yet ({@link RollbackSession}).
+ * Names how a machine of a network game treats a tick whose remote inputs did not arrive yet.
  */
 public enum InputMode {
     /**

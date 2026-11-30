@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.engine.rollback;
+package org.fogofwarlabs.sc4j.engine.timeline;
 
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -15,12 +15,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the rollback timeline alone on a headless skirmish game without any transport: rewinds to many ticks, replaced inputs and
+ * Tests the timeline alone on a headless skirmish game without any transport: rewinds to many ticks, replaced inputs and
  * re-simulations within a budget reach the state hashes of a straight run, a snapshot interval above one captures every interval and rewinds
  * through the nearest earlier snapshot, confirmed ticks release their snapshots, and the effects of ticks that run again are skipped as
  * duplicates or cancelled.
  */
-final class RollbackTimelineTest {
+final class TimelineTest {
     private static final int TICK_COUNT = 300;
     private static final int FIRST_ORDER_TICK = 40;
     private static final int SECOND_ORDER_TICK = 120;
@@ -49,7 +49,7 @@ final class RollbackTimelineTest {
         public void submitInputs(@NotNull Game game, int tick, @NotNull CommandSink sink) {
             for (int orderTick : this.ticks) {
                 if (orderTick == tick) {
-                    RollbackTimelineTest.this.lockstep.submitScoutOrder(game, sink);
+                    TimelineTest.this.lockstep.submitScoutOrder(game, sink);
                 }
             }
         }
@@ -57,7 +57,7 @@ final class RollbackTimelineTest {
 
     private final @NotNull LockstepGameScenario lockstep;
 
-    RollbackTimelineTest() {
+    TimelineTest() {
         this.lockstep = new LockstepGameScenario();
     }
 
@@ -66,7 +66,7 @@ final class RollbackTimelineTest {
         ScoutOrders orders = new ScoutOrders(FIRST_ORDER_TICK, SECOND_ORDER_TICK, THIRD_ORDER_TICK);
         List<Long> reference = this.runStraight(orders);
         Game game = this.createGame();
-        RollbackTimeline timeline = this.createTimeline(game, RollbackTimeline.DEFAULT_SNAPSHOT_INTERVAL);
+        Timeline timeline = this.createTimeline(game, Timeline.DEFAULT_SNAPSHOT_INTERVAL);
 
         for (int tick = 0; tick < TICK_COUNT; tick++) {
             timeline.advance(orders);
@@ -84,7 +84,7 @@ final class RollbackTimelineTest {
         Assertions.assertTrue(timeline.resimulate(TICK_COUNT));
         Assertions.assertEquals(reference.get(TICK_COUNT), game.computeStateHash());
         Assertions.assertEquals(TICK_COUNT, timeline.getSnapshotCount());
-        Assertions.assertTrue(timeline.getRollbackCount() > 0);
+        Assertions.assertTrue(timeline.getRestoreCount() > 0);
     }
 
     @Test
@@ -93,7 +93,7 @@ final class RollbackTimelineTest {
         ScoutOrders replaced = new ScoutOrders(FIRST_ORDER_TICK, SECOND_ORDER_TICK, THIRD_ORDER_TICK);
         List<Long> reference = this.runStraight(replaced);
         Game game = this.createGame();
-        RollbackTimeline timeline = this.createTimeline(game, RollbackTimeline.DEFAULT_SNAPSHOT_INTERVAL);
+        Timeline timeline = this.createTimeline(game, Timeline.DEFAULT_SNAPSHOT_INTERVAL);
 
         for (int tick = 0; tick < TICK_COUNT; tick++) {
             timeline.advance(first);
@@ -120,7 +120,7 @@ final class RollbackTimelineTest {
         Assertions.assertFalse(timeline.isDirty());
         Assertions.assertEquals((TICK_COUNT - SECOND_ORDER_TICK + BUDGET - 1) / BUDGET, calls);
         Assertions.assertEquals(TICK_COUNT - SECOND_ORDER_TICK, timeline.getResimulatedTicks());
-        Assertions.assertEquals(1, timeline.getRollbackCount());
+        Assertions.assertEquals(1, timeline.getRestoreCount());
         Assertions.assertEquals(reference.get(TICK_COUNT), game.computeStateHash());
     }
 
@@ -131,7 +131,7 @@ final class RollbackTimelineTest {
         List<Long> reference = this.runStraight(orders);
         List<Long> replacedReference = this.runStraight(replaced);
         Game game = this.createGame();
-        RollbackTimeline timeline = this.createTimeline(game, SNAPSHOT_INTERVAL);
+        Timeline timeline = this.createTimeline(game, SNAPSHOT_INTERVAL);
 
         for (int tick = 0; tick < TICK_COUNT; tick++) {
             timeline.advance(orders);
@@ -163,7 +163,7 @@ final class RollbackTimelineTest {
         ScoutOrders first = new ScoutOrders();
         ScoutOrders replaced = new ScoutOrders(SECOND_ORDER_TICK);
         Game game = this.createGame();
-        RollbackTimeline timeline = this.createTimeline(game, RollbackTimeline.DEFAULT_SNAPSHOT_INTERVAL);
+        Timeline timeline = this.createTimeline(game, Timeline.DEFAULT_SNAPSHOT_INTERVAL);
         TickEffects effects = timeline.getSimulation().getEffects();
 
         timeline.getSimulation().addTickListener((played, tick) -> {
@@ -195,8 +195,8 @@ final class RollbackTimelineTest {
         return this.lockstep.createGame(this.lockstep.createSetup(LockstepGameScenario.SEED));
     }
 
-    private @NotNull RollbackTimeline createTimeline(@NotNull Game game, int snapshotInterval) {
-        return new RollbackTimeline(game, snapshotInterval);
+    private @NotNull Timeline createTimeline(@NotNull Game game, int snapshotInterval) {
+        return new Timeline(game, snapshotInterval);
     }
 
     /**

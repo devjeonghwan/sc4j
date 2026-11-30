@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.rollback;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.session.InputMode;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

@@ -4,9 +4,9 @@ import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
-import org.fogofwarlabs.sc4j.engine.rollback.InputMode;
 import org.fogofwarlabs.sc4j.engine.rollback.RollbackGameScenario;
 import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
+import org.fogofwarlabs.sc4j.engine.session.InputMode;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
@@ -74,8 +74,7 @@ final class RollbackGameTest {
         List<RollbackGameScenario.Machine> machines = this.assertReference(new int[]{ROLLBACK_DELAY, ROLLBACK_DELAY},
                                                                            new InputMode[]{InputMode.ROLLBACK, InputMode.ROLLBACK});
 
-        Assertions.assertTrue(machines.get(0).getSession().getRollbackCount() + machines.get(1).getSession().getRollbackCount() > 0);
-        Assertions.assertTrue(machines.get(0).getSession().getRoundTripMillis(machines.get(1).getSession().getLocalPeer()) >= 2 * LATENCY_MILLIS);
+        Assertions.assertTrue(machines.get(0).getSession().getStatistics().getRollbackCount() + machines.get(1).getSession().getStatistics().getRollbackCount() > 0);
     }
 
     @Test
@@ -84,8 +83,8 @@ final class RollbackGameTest {
                                                                            new InputMode[]{InputMode.ROLLBACK, InputMode.DELAY, InputMode.ROLLBACK,
                                                                                            InputMode.DELAY});
 
-        Assertions.assertTrue(machines.get(0).getSession().getRollbackCount() + machines.get(2).getSession().getRollbackCount() > 0);
-        Assertions.assertEquals(0, machines.get(1).getSession().getRollbackCount());
+        Assertions.assertTrue(machines.get(0).getSession().getStatistics().getRollbackCount() + machines.get(2).getSession().getStatistics().getRollbackCount() > 0);
+        Assertions.assertEquals(0, machines.get(1).getSession().getStatistics().getRollbackCount());
     }
 
     @Test
@@ -100,7 +99,7 @@ final class RollbackGameTest {
         int rollbacks = 0;
 
         for (RollbackGameScenario.Machine machine : machines) {
-            rollbacks += machine.getSession().getRollbackCount();
+            rollbacks += machine.getSession().getStatistics().getRollbackCount();
         }
 
         Assertions.assertTrue(rollbacks > 0);
@@ -119,7 +118,7 @@ final class RollbackGameTest {
         Assertions.assertEquals(List.of((LEAVE_TICK + DELAY) + " Peer 1 LEFT (" + LEAVE_REASON + ")"), machines.get(0).getDepartures());
         Assertions.assertEquals(machines.get(0).getDepartures(), machines.get(2).getDepartures());
         Assertions.assertEquals(machines.get(0).getConfirmedHashes().subList(0, FRAME_COUNT), machines.get(2).getConfirmedHashes().subList(0, FRAME_COUNT));
-        Assertions.assertEquals(0, machines.get(0).getSession().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
     }
 
     @Test
@@ -137,7 +136,7 @@ final class RollbackGameTest {
         Assertions.assertTrue(departures.getFirst().endsWith(" Peer 1 DROPPED (0)"), departures.getFirst());
         Assertions.assertEquals(departures, machines.get(2).getDepartures());
         Assertions.assertEquals(machines.get(0).getConfirmedHashes().subList(0, FRAME_COUNT), machines.get(2).getConfirmedHashes().subList(0, FRAME_COUNT));
-        Assertions.assertEquals(0, machines.get(2).getSession().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, machines.get(2).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
     }
 
     /**
@@ -155,13 +154,15 @@ final class RollbackGameTest {
 
         this.run(machines, transports);
 
+        Assertions.assertTrue(transports.get(0).getRoundTripMillis(transports.get(1).getLocalPeer()) >= 2 * LATENCY_MILLIS);
+
         InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(this.createPeers(delays.length));
         List<RollbackGameScenario.Machine> reference = new ArrayList<>();
 
         for (int index = 0; index < delays.length; index++) {
             LockstepPeer peer = network.getPeers().get(index);
 
-            reference.add(this.scenario.createMachine(peer, network.getTransport(peer), delays.length, RollbackGameScenario.SETTINGS,
+            reference.add(this.scenario.createMachine(peer, network.getTransport(peer), RollbackGameScenario.RULES,
                                                       RollbackGameScenario.createFixedPolicy(delays[index], InputMode.DELAY), ORDER_TICKS[index]));
         }
 
@@ -178,7 +179,7 @@ final class RollbackGameTest {
 
             Assertions.assertEquals(referenceHashes, machines.get(index).getConfirmedHashes().subList(0, FRAME_COUNT), "machine " + index);
             Assertions.assertArrayEquals(referenceReplay, this.scenario.writeReplay(recorders.get(index)), "machine " + index);
-            Assertions.assertEquals(0, session.getDesyncMonitor().getMismatchCount(), "machine " + index);
+            Assertions.assertEquals(0, session.getHashExchange().getDesyncMonitor().getMismatchCount(), "machine " + index);
         }
 
         return machines;
@@ -239,7 +240,7 @@ final class RollbackGameTest {
         for (int index = 0; index < transports.size(); index++) {
             UdpLockstepTransport transport = transports.get(index);
 
-            machines.add(this.scenario.createMachine(transport.getLocalPeer(), transport, transports.size(), RollbackGameScenario.SETTINGS,
+            machines.add(this.scenario.createMachine(transport.getLocalPeer(), transport, RollbackGameScenario.RULES,
                                                      RollbackGameScenario.createFixedPolicy(delays[index], modes[index]), ORDER_TICKS[index]));
         }
 

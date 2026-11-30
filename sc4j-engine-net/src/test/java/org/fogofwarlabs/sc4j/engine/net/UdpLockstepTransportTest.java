@@ -96,8 +96,8 @@ final class UdpLockstepTransportTest {
     void two_peers_over_udp_reach_the_same_state_hash_every_tick_as_over_the_in_memory_network() throws IOException {
         List<UdpLockstepTransport> transports = this.createTransports(2, false);
         List<LockstepGameScenario.Machine> machines = List.of(
-                this.scenario.createMachine(transports.get(0).getLocalPeer(), transports.get(0), 2, LockstepGameScenario.SEED, PATROL_TICK),
-                this.scenario.createMachine(transports.get(1).getLocalPeer(), transports.get(1), 2, LockstepGameScenario.SEED, MOVE_TICK)
+                this.scenario.createMachine(transports.get(0).getLocalPeer(), transports.get(0), LockstepGameScenario.SEED, PATROL_TICK),
+                this.scenario.createMachine(transports.get(1).getLocalPeer(), transports.get(1), LockstepGameScenario.SEED, MOVE_TICK)
         );
 
         this.run(machines, transports);
@@ -105,15 +105,15 @@ final class UdpLockstepTransportTest {
         Assertions.assertEquals(this.runInMemory(2, -1), machines.get(0).getTickHashes());
         Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(1).getTickHashes());
         Assertions.assertEquals(2, machines.get(1).getExecuted());
-        Assertions.assertEquals(0, machines.get(1).getSession().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, machines.get(1).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
     }
 
     @Test
     void a_lossy_link_that_drops_duplicates_and_reorders_datagrams_still_converges() throws IOException {
         List<UdpLockstepTransport> transports = this.createTransports(2, true);
         List<LockstepGameScenario.Machine> machines = List.of(
-                this.scenario.createMachine(transports.get(0).getLocalPeer(), transports.get(0), 2, LockstepGameScenario.SEED, PATROL_TICK),
-                this.scenario.createMachine(transports.get(1).getLocalPeer(), transports.get(1), 2, LockstepGameScenario.SEED, MOVE_TICK)
+                this.scenario.createMachine(transports.get(0).getLocalPeer(), transports.get(0), LockstepGameScenario.SEED, PATROL_TICK),
+                this.scenario.createMachine(transports.get(1).getLocalPeer(), transports.get(1), LockstepGameScenario.SEED, MOVE_TICK)
         );
 
         this.run(machines, transports);
@@ -121,16 +121,16 @@ final class UdpLockstepTransportTest {
         Assertions.assertTrue(((LossyDatagramEndpoint) this.endpoints.get(0)).getLostCount() > 0);
         Assertions.assertEquals(this.runInMemory(2, -1), machines.get(0).getTickHashes());
         Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(1).getTickHashes());
-        Assertions.assertEquals(0, machines.get(0).getSession().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
     }
 
     @Test
     void a_peer_that_leaves_is_reported_at_the_same_game_tick_by_every_other_participant() throws IOException {
         List<UdpLockstepTransport> transports = this.createTransports(3, true);
         List<LockstepGameScenario.Machine> machines = List.of(
-                this.scenario.createMachine(transports.get(0).getLocalPeer(), transports.get(0), 3, LockstepGameScenario.SEED, PATROL_TICK),
-                this.scenario.createMachine(transports.get(1).getLocalPeer(), transports.get(1), 3, LockstepGameScenario.SEED, MOVE_TICK),
-                this.scenario.createMachine(transports.get(2).getLocalPeer(), transports.get(2), 3, LockstepGameScenario.SEED, THIRD_ORDER_TICK)
+                this.scenario.createMachine(transports.get(0).getLocalPeer(), transports.get(0), LockstepGameScenario.SEED, PATROL_TICK),
+                this.scenario.createMachine(transports.get(1).getLocalPeer(), transports.get(1), LockstepGameScenario.SEED, MOVE_TICK),
+                this.scenario.createMachine(transports.get(2).getLocalPeer(), transports.get(2), LockstepGameScenario.SEED, THIRD_ORDER_TICK)
         );
 
         machines.get(1).setLeave(LEAVE_TICK, LEAVE_REASON);
@@ -173,7 +173,7 @@ final class UdpLockstepTransportTest {
         Assertions.assertTrue(machines.get(0).getDepartures().getFirst().endsWith(" Peer 2 DROPPED (0)"));
         Assertions.assertEquals(machines.get(0).getDepartures(), machines.get(1).getDepartures());
         Assertions.assertFalse(transports.get(0).getWaitingPeers().isWaiting());
-        Assertions.assertEquals(0, machines.get(1).getSession().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, machines.get(1).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
     }
 
     @Test
@@ -206,7 +206,7 @@ final class UdpLockstepTransportTest {
         Assertions.assertEquals(1, machines.get(1).getDepartures().size());
         Assertions.assertTrue(machines.get(1).getDepartures().getFirst().endsWith(" Peer 2 DROPPED (0)"));
         Assertions.assertEquals(machines.get(0).getDepartures(), machines.get(1).getDepartures());
-        Assertions.assertEquals(0, machines.get(0).getSession().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
     }
 
     @Test
@@ -432,8 +432,7 @@ final class UdpLockstepTransportTest {
         for (int index = 0; index < transports.size(); index++) {
             UdpLockstepTransport transport = transports.get(index);
 
-            machines.add(this.scenario.createMachine(transport.getLocalPeer(), transport, transports.size(), LockstepGameScenario.SEED,
-                                                     orderTicks[index]));
+            machines.add(this.scenario.createMachine(transport.getLocalPeer(), transport, LockstepGameScenario.SEED, orderTicks[index]));
         }
 
         return machines;
@@ -451,8 +450,7 @@ final class UdpLockstepTransportTest {
         List<LockstepGameScenario.Machine> machines = new ArrayList<>();
 
         for (LockstepPeer peer : peers) {
-            machines.add(this.scenario.createMachine(peer, network.getTransport(peer), peerCount, LockstepGameScenario.SEED,
-                                                     orderTicks[peer.getNumber()]));
+            machines.add(this.scenario.createMachine(peer, network.getTransport(peer), LockstepGameScenario.SEED, orderTicks[peer.getNumber()]));
         }
 
         if (leaveTick >= 0) {

@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.engine.session;
 
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.lockstep.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.LocalInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
@@ -94,7 +93,7 @@ public final class SessionFactory {
 
     /**
      * Creates a {@link GameSession} instance of a replay without local player whose ticks a replay player runs, for example one that seeks
-     * through a {@link org.fogofwarlabs.sc4j.engine.rollback.RollbackTimeline}.
+     * through a {@link org.fogofwarlabs.sc4j.engine.timeline.Timeline}.
      *
      * @param player the driver of the replay's simulation
      * @return the created {@link GameSession} instance

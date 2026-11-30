@@ -17,7 +17,9 @@ import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
 import org.fogofwarlabs.sc4j.engine.net.PeerAddress;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
-import org.fogofwarlabs.sc4j.engine.rollback.RollbackSettings;
+import org.fogofwarlabs.sc4j.engine.session.InputMode;
+import org.fogofwarlabs.sc4j.engine.session.SessionKind;
+import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -102,6 +104,18 @@ public final class NetworkLobby implements GameLobby, Closeable {
     private static final int HOST_PEER_NUMBER = 0;
     private static final int MAXIMUM_MEMBERS = 0xFF;
     private static final int MAXIMUM_WIRE_NUMBER = 0xFFFF;
+    /**
+     * The largest value of each session rule, which the start message encodes in two bytes.
+     */
+    private static final int MAXIMUM_RULE_VALUE = 0xFFFF;
+    /**
+     * The code of the rules of a turn-based game in the start message.
+     */
+    private static final int TURN_BASED_RULES = 0;
+    /**
+     * The code of the rules of a tick-stamped game in the start message.
+     */
+    private static final int TICK_STAMPED_RULES = 1;
     /**
      * The game port a joiner over Beacon.Link greets with, and the port of a participant in the start.
      */
@@ -307,6 +321,81 @@ public final class NetworkLobby implements GameLobby, Closeable {
 
         return new NetworkLobby(identity, codec, maps, name, NO_GAME_PORT, new int[0], MAXIMUM_MEMBERS,
                                 null, null, port, port.connect(hostChannel.getPeer()));
+    }
+
+    /**
+     * Checks that every value of session rules fits two bytes of the start message.
+     */
+    private static void requireWireRules(@NotNull SessionRules rules) {
+        TurnSchedule schedule = rules.getTurnSchedule();
+        boolean fits = schedule != null ? schedule.getTicksPerTurn() <= MAXIMUM_RULE_VALUE && schedule.getLatencyTurns() <= MAXIMUM_RULE_VALUE
+                                        : rules.getMaximumDelay() <= MAXIMUM_RULE_VALUE && rules.getMaximumRollbackTicks() <= MAXIMUM_RULE_VALUE &&
+                                          rules.getHashInterval() <= MAXIMUM_RULE_VALUE;
+
+        if (!fits) {
+            throw Exceptions.newIllegalArgumentException("The rules {0} do not fit the start message.", rules);
+        }
+    }
+
+    /**
+     * Writes session rules into the start message: their kind, then the turn timing of a turn-based game, or the maximum delay, the allowed
+     * modes (a flag per mode), the rollback depth and the hash interval of a tick-stamped game.
+     */
+    private static void writeRules(@NotNull SessionRules rules, @NotNull DataOutputStream output) throws IOException {
+        TurnSchedule schedule = rules.getTurnSchedule();
+
+        if (schedule != null) {
+            output.writeByte(TURN_BASED_RULES);
+            output.writeShort(schedule.getTicksPerTurn());
+            output.writeShort(schedule.getLatencyTurns());
+
+            return;
+        }
+
+        int modes = 0;
+
+        for (InputMode mode : rules.getAllowedModes()) {
+            modes |= 1 << mode.ordinal();
+        }
+
+        output.writeByte(TICK_STAMPED_RULES);
+        output.writeShort(rules.getMaximumDelay());
+        output.writeByte(modes);
+        output.writeShort(rules.getMaximumRollbackTicks());
+        output.writeShort(rules.getHashInterval());
+    }
+
+    /**
+     * Reads session rules from the start message as {@link #writeRules} wrote them.
+     */
+    private static @NotNull SessionRules readRules(@NotNull DataInputStream input) throws IOException {
+        int kind = input.readUnsignedByte();
+
+        try {
+            if (kind == TURN_BASED_RULES) {
+                return SessionRules.turnBased(new TurnSchedule(input.readUnsignedShort(), input.readUnsignedShort()));
+            }
+
+            if (kind != TICK_STAMPED_RULES) {
+                throw Exceptions.newIOException("Unknown session rules {0} in the start.", kind);
+            }
+
+            int maximumDelay = input.readUnsignedShort();
+            int modes = input.readUnsignedByte();
+            int maximumRollbackTicks = input.readUnsignedShort();
+            int hashInterval = input.readUnsignedShort();
+            Set<InputMode> allowed = EnumSet.noneOf(InputMode.class);
+
+            for (InputMode mode : InputMode.values()) {
+                if ((modes & 1 << mode.ordinal()) != 0) {
+                    allowed.add(mode);
+                }
+            }
+
+            return SessionRules.tickStamped(maximumDelay, allowed, maximumRollbackTicks, hashInterval);
+        } catch (IllegalArgumentException exception) {
+            throw Exceptions.newIOException(exception, "Invalid session rules {0} in the start.", kind);
+        }
     }
 
 
@@ -622,41 +711,34 @@ public final class NetworkLobby implements GameLobby, Closeable {
     }
 
     /**
-     * Starts a turn-based game ({@link LockstepSession}): sends every member the session id, the turn timing, the participants' game addresses
-     * and the setup.
-     * <p>
-     * The setup must be of the room's map and have a wire form; every member's slot must be one of its player slots, with the member's faction
-     * if it chose one.
+     * Starts a turn-based game ({@link LockstepSession}) under the rules of a turn timing ({@link #start(GameSetup, SessionRules)}).
      *
      * @param setup    the game setup with its seed
      * @param schedule the turn timing
      * @return the started game at this machine
      * @throws IOException              if a joiner's connection fails
      * @throws IllegalStateException    if this machine joined the room, the game started, or a member is not ready or misses the map
-     * @throws IllegalArgumentException if the setup breaks these rules
+     * @throws IllegalArgumentException if the setup or the timing breaks these rules
      */
     public @NotNull NetworkGameStart start(@NotNull GameSetup setup, @NotNull TurnSchedule schedule) throws IOException {
-        return this.start(setup, schedule, null);
+        return this.start(setup, SessionRules.turnBased(schedule));
     }
 
     /**
-     * Starts the game: sends every member the session id, the turn timing, the rules of a tick-stamped game, the participants' game addresses
-     * and the setup. With rollback settings every machine plays the game in a tick-stamped
-     * {@link org.fogofwarlabs.sc4j.engine.rollback.RollbackSession} under these rules, which nobody changes during the game; without, in a
-     * turn-based {@link LockstepSession}.
+     * Starts the game: sends every member the session id, the session rules, the participants' game addresses and the setup. Every machine
+     * plays the game in the session the rules name, under these rules, which nobody changes during the game.
      * <p>
      * The setup must be of the room's map and have a wire form; every member's slot must be one of its player slots, with the member's faction
-     * if it chose one.
+     * if it chose one. Every value of the rules must fit two bytes of the start message.
      *
-     * @param setup    the game setup with its seed
-     * @param schedule the turn timing
-     * @param rollback the rules of a tick-stamped game, or {@code null} for a turn-based game
+     * @param setup the game setup with its seed
+     * @param rules the rules of the game's session
      * @return the started game at this machine
      * @throws IOException              if a joiner's connection fails
      * @throws IllegalStateException    if this machine joined the room, the game started, or a member is not ready or misses the map
-     * @throws IllegalArgumentException if the setup breaks these rules
+     * @throws IllegalArgumentException if the setup or the rules break these rules
      */
-    public @NotNull NetworkGameStart start(@NotNull GameSetup setup, @NotNull TurnSchedule schedule, @Nullable RollbackSettings rollback) throws IOException {
+    public @NotNull NetworkGameStart start(@NotNull GameSetup setup, @NotNull SessionRules rules) throws IOException {
         InetSocketAddress gameAddress = this.hostGameAddress;
         LinkLobbyPort port = this.linkPort;
         MapReference roomMap = this.map;
@@ -668,6 +750,8 @@ public final class NetworkLobby implements GameLobby, Closeable {
         if (!this.isReadyToStart()) {
             throw Exceptions.newIllegalStateException("A member of the room is not ready or misses the map {0}.", roomMap.getName());
         }
+
+        requireWireRules(rules);
 
         if (!setup.getMap().isSameMap(roomMap)) {
             throw Exceptions.newIllegalArgumentException("The setup is of the map {0}, not of the room's map {1}.",
@@ -711,16 +795,7 @@ public final class NetworkLobby implements GameLobby, Closeable {
         int sessionId = new SecureRandom().nextInt();
         byte[] message = this.createMessage(MessageType.START, output -> {
             output.writeInt(sessionId);
-            output.writeShort(schedule.getTicksPerTurn());
-            output.writeShort(schedule.getLatencyTurns());
-            output.writeBoolean(rollback != null);
-
-            if (rollback != null) {
-                output.writeShort(rollback.getMaximumDelay());
-                output.writeBoolean(rollback.isRollbackAllowed());
-                output.writeShort(rollback.getMaximumRollbackTicks());
-                output.writeShort(rollback.getHashInterval());
-            }
+            writeRules(rules, output);
             output.writeByte(this.members.size());
 
             for (PeerAddress address : addresses) {
@@ -751,8 +826,7 @@ public final class NetworkLobby implements GameLobby, Closeable {
             }
         }
 
-        NetworkGameStart started = new NetworkGameStart(sessionId, schedule, rollback, setup, this.members, addresses, linkPeers,
-                                                        this.getPeer(HOST_PEER_NUMBER));
+        NetworkGameStart started = new NetworkGameStart(sessionId, rules, setup, this.members, addresses, linkPeers, this.getPeer(HOST_PEER_NUMBER));
 
         this.start = started;
         this.state = LobbyState.STARTED;
@@ -1377,9 +1451,7 @@ public final class NetworkLobby implements GameLobby, Closeable {
 
     private @NotNull NetworkGameStart readStart(@NotNull LobbyConnection connection, @NotNull DataInputStream input) throws IOException {
         int sessionId = input.readInt();
-        int ticksPerTurn = input.readUnsignedShort();
-        int latencyTurns = input.readUnsignedShort();
-        RollbackSettings rollback = input.readBoolean() ? this.readRollbackSettings(input) : null;
+        SessionRules rules = readRules(input);
         int count = input.readUnsignedByte();
         List<PeerAddress> addresses = new ArrayList<>(count);
         List<LinkPeer> linkPeers = new ArrayList<>(count);
@@ -1431,27 +1503,7 @@ public final class NetworkLobby implements GameLobby, Closeable {
             throw Exceptions.newIOException("The start came before the welcome.");
         }
 
-        try {
-            return new NetworkGameStart(sessionId, new TurnSchedule(ticksPerTurn, latencyTurns), rollback, setup, started, addresses, linkPeers,
-                                        local);
-        } catch (IllegalArgumentException exception) {
-            throw Exceptions.newIOException(exception, "Invalid turn timing of the start: {0} ticks per turn, {1} turns in transit",
-                                            ticksPerTurn, latencyTurns);
-        }
-    }
-
-    private @NotNull RollbackSettings readRollbackSettings(@NotNull DataInputStream input) throws IOException {
-        int maximumDelay = input.readUnsignedShort();
-        boolean rollbackAllowed = input.readBoolean();
-        int maximumRollbackTicks = input.readUnsignedShort();
-        int hashInterval = input.readUnsignedShort();
-
-        try {
-            return new RollbackSettings(maximumDelay, rollbackAllowed, maximumRollbackTicks, hashInterval);
-        } catch (IllegalArgumentException exception) {
-            throw Exceptions.newIOException(exception, "Invalid rollback settings of the start: delay up to {0}, {1} ticks ahead, a hash every {2} ticks",
-                                            maximumDelay, maximumRollbackTicks, hashInterval);
-        }
+        return new NetworkGameStart(sessionId, rules, setup, started, addresses, linkPeers, local);
     }
 
     private @Nullable LockstepPeer findPeer(int number) {

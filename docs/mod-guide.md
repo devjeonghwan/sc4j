@@ -391,7 +391,8 @@ The client may use anything. Check like `determinismCheck`: two runs and the rep
 `sc4j-engine-net` runs lockstep games: every machine runs the simulation and exchanges commands in turns.
 
 - `NetworkLobby`: members, slots, factions, ready flags, map transfer (`LobbyMaps`; default `FolderLobbyMaps` over `MapFolders.of(context.getFiles())` finds maps by digest in `maps/` and saves received ones in `maps/downloads/`), start (`NetworkGameStart`); refuses other identities.
-- `DatagramLockstepTransport`, `LockstepSession`: the turns; `SessionFactory.createNetwork` runs the game.
+- `NetworkLobby.start(setup, SessionRules)`: the session rules (`SessionRules.turnBased` or `tickStamped`); `NetworkGameStart.createNetworkSession` creates the session they name.
+- `DatagramLockstepTransport`, `NetworkSession` (`LockstepSession` turn-based, `RollbackSession` tick-stamped): the inputs; `SessionFactory.createNetwork` runs the game.
 - `LanRoomDiscovery`: LAN rooms.
 - Beacon.Link (`ModRun.getServices().findBeaconLink()`): Internet rooms and community.
 

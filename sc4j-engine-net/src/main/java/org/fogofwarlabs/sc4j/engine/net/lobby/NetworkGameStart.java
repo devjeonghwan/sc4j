@@ -5,32 +5,39 @@ import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
+import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.net.*;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkLockstepTransport;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkOverlay;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkPeer;
-import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.rollback.*;
+import org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy;
+import org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy;
+import org.fogofwarlabs.sc4j.engine.rollback.InputPrediction;
+import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
+import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
+import org.fogofwarlabs.sc4j.engine.session.Participant;
+import org.fogofwarlabs.sc4j.engine.session.SessionKind;
+import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
+import org.fogofwarlabs.sc4j.engine.session.SessionRules;
+import org.fogofwarlabs.sc4j.engine.session.TickInputTransport;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
- * Holds a network game as its lobby started it, the same on every machine: the session id, the turn timing, the rules of a tick-stamped game
- * (none for a turn-based game), the game setup (with its seed), the members with their slots, and every participant's game address in
- * execution order (peer number order): the address of its UDP endpoint on a local network, or its Beacon.Link participant over Beacon.Link.
- * It creates this machine's transport (the engine's lockstep transport over UDP or over the overlay, with {@link TurnDelivery#REDUNDANT} for a
- * tick-stamped game) and network session ({@link #createNetworkSession}); the mod creates the game from the setup.
+ * Holds a network game as its lobby started it, the same on every machine: the session id, the session rules, the game setup (with its seed),
+ * the members with their slots, and every participant's game address in execution order (peer number order): the address of its UDP endpoint
+ * on a local network, or its Beacon.Link participant over Beacon.Link. It creates this machine's transport (the engine's lockstep transport over
+ * UDP or over the overlay, with {@link TurnDelivery#REDUNDANT} for a tick-stamped game) and the network session the rules name
+ * ({@link #createNetworkSession}); the mod creates the game from the setup.
  */
 public final class NetworkGameStart {
     private final int sessionId;
-    private final @NotNull TurnSchedule schedule;
-    private final @Nullable RollbackSettings rollbackSettings;
+    private final @NotNull SessionRules rules;
     private final @NotNull GameSetup setup;
     private final @NotNull List<@NotNull LobbyMember> members;
     private final @NotNull List<@NotNull PeerAddress> addresses;
@@ -40,26 +47,23 @@ public final class NetworkGameStart {
     /**
      * Creates a {@link NetworkGameStart} instance.
      *
-     * @param sessionId        the session id of the game's transport
-     * @param schedule         the turn timing
-     * @param rollbackSettings the rules of a tick-stamped game, or {@code null} for a turn-based game
-     * @param setup            the game setup
-     * @param members          the members in peer number order; copied
-     * @param addresses        the participants' UDP game addresses in the members' order, empty over Beacon.Link; copied
-     * @param linkPeers        the participants' Beacon.Link participants in the members' order, empty on a local network; copied
-     * @param localPeer        the local participant
+     * @param sessionId the session id of the game's transport
+     * @param rules     the rules of the game's session
+     * @param setup     the game setup
+     * @param members   the members in peer number order; copied
+     * @param addresses the participants' UDP game addresses in the members' order, empty over Beacon.Link; copied
+     * @param linkPeers the participants' Beacon.Link participants in the members' order, empty on a local network; copied
+     * @param localPeer the local participant
      */
-    NetworkGameStart(int sessionId, @NotNull TurnSchedule schedule, @Nullable RollbackSettings rollbackSettings, @NotNull GameSetup setup,
-                     @NotNull List<@NotNull LobbyMember> members,
+    NetworkGameStart(int sessionId, @NotNull SessionRules rules, @NotNull GameSetup setup, @NotNull List<@NotNull LobbyMember> members,
                      @NotNull List<@NotNull PeerAddress> addresses, @NotNull List<@NotNull LinkPeer> linkPeers, @NotNull LockstepPeer localPeer) {
-        this.sessionId        = sessionId;
-        this.schedule         = schedule;
-        this.rollbackSettings = rollbackSettings;
-        this.setup            = setup;
-        this.members          = List.copyOf(members);
-        this.addresses        = List.copyOf(addresses);
-        this.linkPeers        = List.copyOf(linkPeers);
-        this.localPeer        = localPeer;
+        this.sessionId = sessionId;
+        this.rules     = rules;
+        this.setup     = setup;
+        this.members   = List.copyOf(members);
+        this.addresses = List.copyOf(addresses);
+        this.linkPeers = List.copyOf(linkPeers);
+        this.localPeer = localPeer;
     }
 
     /**
@@ -70,24 +74,17 @@ public final class NetworkGameStart {
     }
 
     /**
-     * @return the turn timing
+     * @return the rules of the game's session, the same on every machine
      */
-    public @NotNull TurnSchedule getSchedule() {
-        return this.schedule;
-    }
-
-    /**
-     * @return the rules of a tick-stamped game, or {@code null} for a turn-based game
-     */
-    public @Nullable RollbackSettings getRollbackSettings() {
-        return this.rollbackSettings;
+    public @NotNull SessionRules getRules() {
+        return this.rules;
     }
 
     /**
      * @return the transport delivery of the game: {@link TurnDelivery#REDUNDANT} for a tick-stamped game, {@link TurnDelivery#RESEND} otherwise
      */
     public @NotNull TurnDelivery getDelivery() {
-        return this.rollbackSettings != null ? TurnDelivery.REDUNDANT : TurnDelivery.RESEND;
+        return this.rules.getKind() == SessionKind.TICK_STAMPED ? TurnDelivery.REDUNDANT : TurnDelivery.RESEND;
     }
 
     /**
@@ -172,8 +169,24 @@ public final class NetworkGameStart {
     }
 
     /**
-     * Creates this machine's lockstep session of the game, bound to the game: each member plays the game's player of its slot, an observer
-     * none.
+     * Creates the participants of the game on this machine: every member in peer number order, each playing the game's player of its slot,
+     * an observer none.
+     *
+     * @param game this machine's game, created from the setup
+     * @return the created {@link SessionRoster} instance
+     */
+    public @NotNull SessionRoster createRoster(@NotNull Game game) {
+        List<Participant> participants = new ArrayList<>(this.members.size());
+
+        for (LobbyMember member : this.members) {
+            participants.add(new Participant(member.getPeer(), member.isObserver() ? null : game.getPlayer(member.getSlotIndex())));
+        }
+
+        return new SessionRoster(participants, this.localPeer);
+    }
+
+    /**
+     * Creates this machine's turn-based session of the game, bound to the game ({@link #createRoster}).
      *
      * @param game              this machine's game, created from the setup
      * @param transport         this machine's transport ({@link #createTransport})
@@ -181,21 +194,27 @@ public final class NetworkGameStart {
      * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
      * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them
      * @return the created {@link LockstepSession} instance
+     * @throws IllegalStateException if the game is tick-stamped
      */
     public @NotNull LockstepSession createSession(@NotNull Game game, @NotNull LockstepTransport transport,
                                                   @NotNull CommandRegistry<? extends CommandType<?>> commands,
                                                   @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
-        return new LockstepSession(game, transport, commands, this.localPeer, this.createPeerPlayers(game), this.schedule, desyncListener,
-                                   departureListener);
+        TurnSchedule schedule = this.rules.getTurnSchedule();
+
+        if (schedule == null) {
+            throw Exceptions.newIllegalStateException("The game is tick-stamped, not turn-based.");
+        }
+
+        return new LockstepSession(game, transport, commands, this.createRoster(game), schedule, desyncListener, departureListener);
     }
 
     /**
-     * Creates this machine's tick-stamped session of the game under the start's rules, bound to the game: each member plays the game's player
-     * of its slot, an observer none.
+     * Creates this machine's tick-stamped session of the game under the start's rules, bound to the game ({@link #createRoster}).
      *
      * @param game              this machine's game, created from the setup
      * @param transport         this machine's transport ({@link #createTransport}), of {@link TurnDelivery#REDUNDANT}
      * @param commands          the command types of the game by id
+     * @param tickRate          the duration of a tick at the client's game speed
      * @param policy            the choice of the local delay and mode
      * @param prediction        the prediction of the missing remote inputs
      * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
@@ -204,22 +223,20 @@ public final class NetworkGameStart {
      * @throws IllegalStateException if the game is turn-based
      */
     public @NotNull RollbackSession createRollbackSession(@NotNull Game game, @NotNull TickInputTransport transport,
-                                                          @NotNull CommandRegistry<? extends CommandType<?>> commands,
+                                                          @NotNull CommandRegistry<? extends CommandType<?>> commands, @NotNull TickRate tickRate,
                                                           @NotNull DelayPolicy policy, @NotNull InputPrediction prediction,
                                                           @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
-        RollbackSettings settings = this.rollbackSettings;
-
-        if (settings == null) {
+        if (this.rules.getKind() != SessionKind.TICK_STAMPED) {
             throw Exceptions.newIllegalStateException("The game is turn-based, not tick-stamped.");
         }
 
-        return new RollbackSession(game, transport, commands, this.localPeer, this.createPeerPlayers(game), settings, policy, prediction,
-                                   desyncListener, departureListener);
+        return new RollbackSession(game, transport, commands, this.createRoster(game), this.rules, tickRate, policy, prediction, desyncListener,
+                                   departureListener);
     }
 
     /**
-     * Creates this machine's session of the game as the start says: a tick-stamped {@link RollbackSession} with the engine default policy
-     * ({@link AdaptiveDelayPolicy}) and prediction ({@link InputPrediction#NO_COMMANDS}) under the start's rules, or a turn-based
+     * Creates this machine's session of the game as the rules name it: a tick-stamped {@link RollbackSession} at the game's tick rate with the
+     * engine default policy ({@link AdaptiveDelayPolicy}) and prediction ({@link InputPrediction#NO_COMMANDS}), or a turn-based
      * {@link LockstepSession}.
      *
      * @param game              this machine's game, created from the setup
@@ -232,24 +249,10 @@ public final class NetworkGameStart {
     public @NotNull NetworkSession createNetworkSession(@NotNull Game game, @NotNull TickInputTransport transport,
                                                         @NotNull CommandRegistry<? extends CommandType<?>> commands,
                                                         @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
-        if (this.rollbackSettings == null) {
-            return this.createSession(game, transport, commands, desyncListener, departureListener);
-        }
-
-        return this.createRollbackSession(game, transport, commands, new AdaptiveDelayPolicy(), InputPrediction.NO_COMMANDS, desyncListener,
-                                          departureListener);
-    }
-
-    private @NotNull List<@Nullable Player> createPeerPlayers(@NotNull Game game) {
-        int peerCount = this.members.getLast().getPeer().getNumber() + 1;
-        List<Player> peerPlayers = new ArrayList<>(Collections.nCopies(peerCount, (Player) null));
-
-        for (LobbyMember member : this.members) {
-            if (!member.isObserver()) {
-                peerPlayers.set(member.getPeer().getNumber(), game.getPlayer(member.getSlotIndex()));
-            }
-        }
-
-        return peerPlayers;
+        return switch (this.rules.getKind()) {
+            case TURN_BASED -> this.createSession(game, transport, commands, desyncListener, departureListener);
+            case TICK_STAMPED -> this.createRollbackSession(game, transport, commands, game.getDefinition().getTickRate(), new AdaptiveDelayPolicy(),
+                                                            InputPrediction.NO_COMMANDS, desyncListener, departureListener);
+        };
     }
 }

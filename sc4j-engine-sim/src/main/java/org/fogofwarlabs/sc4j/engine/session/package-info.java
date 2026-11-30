@@ -1,8 +1,19 @@
 /**
- * Defines the headless game session: a {@link org.fogofwarlabs.sc4j.engine.session.GameSession} holds one game this machine runs (local,
- * replay or network) with its simulation, the driver of its ticks, the local player and the sink of the local player's commands; the
+ * Defines the headless game session and the shared parts of the network sessions.
+ * <p>
+ * A {@link org.fogofwarlabs.sc4j.engine.session.GameSession} holds one game this machine runs (local, replay or network) with its simulation,
+ * the driver of its ticks, the local player and the sink of the local player's commands; the
  * {@link org.fogofwarlabs.sc4j.engine.session.SessionFactory} creates it from a created game, and the
  * {@link org.fogofwarlabs.sc4j.engine.session.SimulationPacer} paces its ticks in real time at a speed. A client shows a session on top; a
  * headless run, a server or a test uses it alone.
+ * <p>
+ * A {@link org.fogofwarlabs.sc4j.engine.session.NetworkSession} runs one machine's part of a network game under its
+ * {@link org.fogofwarlabs.sc4j.engine.session.SessionRules} ({@link org.fogofwarlabs.sc4j.engine.session.SessionKind}); every kind is driven
+ * the same way and reports {@link org.fogofwarlabs.sc4j.engine.session.SessionStatistics}. The sessions compose the same parts: the
+ * participants ({@link org.fogofwarlabs.sc4j.engine.session.SessionRoster}, {@link org.fogofwarlabs.sc4j.engine.session.Participant}), the
+ * state hash exchange ({@link org.fogofwarlabs.sc4j.engine.session.HashExchange}) and the departures
+ * ({@link org.fogofwarlabs.sc4j.engine.session.DepartureLog}). A tick-stamped session runs over a
+ * {@link org.fogofwarlabs.sc4j.engine.session.TickInputTransport}, whose optional
+ * {@link org.fogofwarlabs.sc4j.engine.session.PeerTiming} reports the other participants' ticks and round trip times.
  */
 package org.fogofwarlabs.sc4j.engine.session;

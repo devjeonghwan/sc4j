@@ -16,8 +16,9 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.*;
-import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
-import org.fogofwarlabs.sc4j.engine.rollback.RollbackSettings;
+import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
+import org.fogofwarlabs.sc4j.engine.session.SessionKind;
+import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.jetbrains.annotations.NotNull;
@@ -56,7 +57,7 @@ import java.util.concurrent.locks.LockSupport;
  * {@value #HOST_ARGUMENT} {@code <file>}, {@code --tick-hashes <file>}, which writes the state hash after every tick as one
  * hexadecimal number per line, so that two runs can be compared, and {@value #OUTCOME_ARGUMENT} {@code <file>}, which writes the ticks
  * and every player's outcome. For trying the tick-stamped session: {@value #ROLLBACK_ARGUMENT} makes a host start a tick-stamped game that
- * allows rollback ({@link RollbackSettings#DEFAULTS}), which every machine plays for {@value #ROLLBACK_TICK_COUNT} ticks (the per-tick
+ * allows rollback ({@link SessionRules#TICK_STAMPED_DEFAULTS}), which every machine plays for {@value #ROLLBACK_TICK_COUNT} ticks (the per-tick
  * hashes are those of the confirmed ticks), and {@value #JITTER_ARGUMENT} {@code <milliseconds>} adds that much jitter, half of it as
  * latency, and {@value #JITTER_LOSS_PERCENT}% loss to the game link of a network game on the loopback address.
  */
@@ -490,7 +491,7 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
             }
 
             if (lobby.isHost() && lobby.getMembers().size() == DemoNetworkSettings.ROOM_CAPACITY && lobby.isReadyToStart()) {
-                room.setRollbackSettings(this.arguments.contains(ROLLBACK_ARGUMENT) ? RollbackSettings.DEFAULTS : null);
+                room.setSessionRules(this.arguments.contains(ROLLBACK_ARGUMENT) ? SessionRules.TICK_STAMPED_DEFAULTS : null);
 
                 return room.start(games, ControllerKind.COMPUTER, seed);
             }
@@ -503,45 +504,20 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
         }
     }
 
-    private void playNetworkTicks(@NotNull DemoNetworkGame network, @NotNull DemoGames games, @NotNull List<@NotNull Long> tickHashes) throws ModException {
-        if (network.getNetworkSession() instanceof RollbackSession rollback) {
-            this.playRollbackTicks(network, rollback, games, tickHashes);
-
-            return;
-        }
-
-        Game game = network.getGame();
-        long waitStart = System.nanoTime();
-        boolean ordered = false;
-
-        while (!network.isOver() && game.getClock().getTick() < TICK_LIMIT) {
-            if (!ordered && game.getClock().getTick() == NETWORK_ORDER_TICK) {
-                this.sendScout(network, games);
-                ordered = true;
-            }
-
-            if (network.runTick()) {
-                tickHashes.add(game.computeStateHash());
-                waitStart = System.nanoTime();
-            } else if (System.nanoTime() - waitStart > TimeUnit.MILLISECONDS.toNanos(NETWORK_TIMEOUT_MILLIS)) {
-                throw ModException.create("The network game waited too long for a turn at tick {0}.", game.getClock().getTick());
-            } else {
-                waitBriefly();
-            }
-        }
-    }
-
     /**
-     * Plays {@value #ROLLBACK_TICK_COUNT} ticks of a tick-stamped network game and waits until all of them are confirmed: the hashes are
-     * those after each tick's latest run, which is its confirmed run once every tick is confirmed. The person's order goes out with the input of
-     * the first tick stamped at or after {@value #NETWORK_ORDER_TICK}.
+     * Plays a network game: a turn-based game until it is decided or reaches {@value #TICK_LIMIT} ticks, a tick-stamped game for
+     * {@value #ROLLBACK_TICK_COUNT} ticks, then waits until every tick that ran is final. The hashes are those after each tick's latest run, its
+     * final run once the session settled. The person's order goes out once the game reached {@value #NETWORK_ORDER_TICK}.
      */
-    private void playRollbackTicks(@NotNull DemoNetworkGame network, @NotNull RollbackSession rollback, @NotNull DemoGames games,
-                                   @NotNull List<@NotNull Long> tickHashes) throws ModException {
+    private void playNetworkTicks(@NotNull DemoNetworkGame network, @NotNull DemoGames games, @NotNull List<@NotNull Long> tickHashes) throws ModException {
+        NetworkSession session = network.getNetworkSession();
+        Simulation simulation = session.getSimulation();
+        boolean tickStamped = session.getRules().getKind() == SessionKind.TICK_STAMPED;
+        int tickLimit = tickStamped ? ROLLBACK_TICK_COUNT : TICK_LIMIT;
         long waitStart = System.nanoTime();
         boolean ordered = false;
 
-        network.getSession().getSimulation().addTickListener((game, tick) -> {
+        simulation.addTickListener((game, tick) -> {
             long hash = game.computeStateHash();
 
             if (tick < tickHashes.size()) {
@@ -551,8 +527,8 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
             }
         });
 
-        while (rollback.getTick() < ROLLBACK_TICK_COUNT) {
-            if (!ordered && rollback.getStampTick() >= NETWORK_ORDER_TICK) {
+        while (simulation.getTick() < tickLimit && (tickStamped || !network.isOver())) {
+            if (!ordered && simulation.getTick() >= NETWORK_ORDER_TICK) {
                 this.sendScout(network, games);
                 ordered = true;
             }
@@ -560,17 +536,15 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
             if (network.runTick()) {
                 waitStart = System.nanoTime();
             } else {
-                waitStart = this.waitForNetwork(waitStart, rollback.getTick());
+                waitStart = this.waitForNetwork(waitStart, simulation.getTick());
             }
         }
 
         while (!network.update()) {
-            waitStart = this.waitForNetwork(waitStart, rollback.getTick());
+            waitStart = this.waitForNetwork(waitStart, simulation.getTick());
         }
 
-        this.logger.info("DEMO: tick-stamped game: {0} rollbacks, {1} ticks run again, {2} mispredictions, {3} held ticks, last choice {4}.",
-                         rollback.getRollbackCount(), rollback.getResimulatedTicks(), rollback.getMispredictionCount(), rollback.getTimeSyncHolds(),
-                         rollback.getChoice());
+        this.logger.info("DEMO: network game: {0}.", session.getStatistics());
     }
 
     private long waitForNetwork(long waitStart, int tick) throws ModException {

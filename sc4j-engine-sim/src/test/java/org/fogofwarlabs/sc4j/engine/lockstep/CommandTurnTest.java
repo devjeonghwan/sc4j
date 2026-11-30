@@ -13,7 +13,8 @@ import java.util.List;
 
 /**
  * Tests the engine turn format: a {@link CommandTurnWriter} turn decodes into the same commands with the sender's state hash, and malformed
- * turns, unknown command ids, commands of an observer and commands of another player are refused.
+ * turns, unknown command ids, commands of an observer and commands of another player are refused; a turn is reused and compares its commands
+ * with other turns and with turn bytes.
  */
 final class CommandTurnTest {
     private static final int NOTE_ID = 1;
@@ -114,6 +115,43 @@ final class CommandTurnTest {
         Assertions.assertThrows(IOException.class, () -> CommandTurn.read(new PeerTurn(this.peer, unknown), this.player, this.registry));
         Assertions.assertThrows(IOException.class, () -> CommandTurn.read(new PeerTurn(this.peer, turn), null, this.registry));
         Assertions.assertThrows(IOException.class, () -> CommandTurn.read(new PeerTurn(this.peer, truncated), this.player, this.registry));
+    }
+
+    @Test
+    void read_should_reuse_the_turn_and_compare_commands_without_the_state_hash() throws IOException {
+        CommandTurnWriter writer = new CommandTurnWriter(this.player);
+        CommandTurn turn = new CommandTurn(this.peer, this.player);
+        CommandTurn copy = new CommandTurn(this.peer, this.player);
+        LogSink sink = new LogSink();
+
+        writer.submit(this.player, this.notes, 4);
+
+        byte[] withoutHash = writer.takeTurn();
+
+        writer.submit(this.player, this.notes, 4);
+        writer.setStateHash(FRAME, HASH);
+
+        byte[] withHash = writer.takeTurn();
+
+        turn.read(withoutHash, this.registry);
+        copy.copyFrom(turn);
+
+        Assertions.assertTrue(turn.hasSameCommands(withHash), "the state hash does not count");
+        Assertions.assertFalse(turn.hasSameCommands(writer.takeTurn()), "a turn without the command differs");
+
+        turn.read(withHash, this.registry);
+        turn.submitTo(sink);
+        copy.submitTo(sink);
+
+        Assertions.assertTrue(turn.hasStateHash());
+        Assertions.assertTrue(turn.hasSameCommands(copy));
+        Assertions.assertEquals(List.of("2:4", "2:4"), sink.log);
+
+        turn.clear();
+
+        Assertions.assertEquals(0, turn.getCommandCount());
+        Assertions.assertFalse(turn.hasStateHash());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> turn.copyFrom(new CommandTurn(new LockstepPeer(1), this.player)));
     }
 
     @Test

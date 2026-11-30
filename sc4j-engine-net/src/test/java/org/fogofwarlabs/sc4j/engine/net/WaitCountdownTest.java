@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.engine.lockstep;
+package org.fogofwarlabs.sc4j.engine.net;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;

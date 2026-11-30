@@ -19,6 +19,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.fogofwarlabs.sc4j.engine.simulation.LocalInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
@@ -106,7 +107,7 @@ final class GameSessionTest {
         commands.register(orders);
         commands.freeze();
 
-        LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), commands, peer, List.of(local),
+        LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), commands, SessionRoster.of(List.of(peer), List.of(local), peer),
                                                        new TurnSchedule(1, LATENCY_TURNS), null, null);
         GameSession session = SessionFactory.createNetwork(lockstep, local);
         CommandSink sink = session.getCommandSink();

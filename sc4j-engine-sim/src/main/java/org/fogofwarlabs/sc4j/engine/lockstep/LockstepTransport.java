@@ -49,17 +49,10 @@ public interface LockstepTransport {
     }
 
     /**
-     * @return the waiting state of the all-turns barrier (the awaited and overdue participants, the drop countdown), or {@code null} if the transport never drops one
+     * @return the waiting state of the all-turns barrier (the awaited and overdue participants and since when), or {@code null} if the transport never drops one
      */
     default @Nullable WaitingPeers getWaitingPeers() {
         return null;
-    }
-
-    /**
-     * @return the turn rate of the session and of the network it runs on, {@link TurnRate#UNSPECIFIED} for a transport that names none
-     */
-    default @NotNull TurnRate getTurnRate() {
-        return TurnRate.UNSPECIFIED;
     }
 
     /**
@@ -79,7 +72,7 @@ public interface LockstepTransport {
     }
 
     /**
-     * Drops the overdue participants on a person's request, the waiting dialog's drop button. A transport without waiting state ignores it.
+     * Drops the overdue participants on a person's request. A transport without waiting state ignores it.
      *
      * @implSpec Requests the drop of every overdue participant of the waiting state ({@link WaitingPeers#requestDrop}); the transport drops
      *         them at its next receive.

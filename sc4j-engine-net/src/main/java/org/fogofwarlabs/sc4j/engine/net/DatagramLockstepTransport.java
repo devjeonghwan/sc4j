@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.engine.net;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
+import org.fogofwarlabs.sc4j.engine.session.PeerTiming;
+import org.fogofwarlabs.sc4j.engine.session.TickInputTransport;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -12,7 +14,7 @@ import java.util.*;
 
 /**
  * Carries the turns of a lockstep session in datagrams between the participants, over the {@link DatagramLink} of a network: the engine's
- * network {@link LockstepTransport} and {@link TickInputTransport}, one routine for every network the engine plays on.
+ * network {@link LockstepTransport} and {@link TickInputTransport} with its {@link PeerTiming}, one routine for every network the engine plays on.
  * {@link UdpLockstepTransport} binds it to UDP datagram endpoints on a local network,
  * {@link org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkLockstepTransport} to the participants of a Beacon.Link overlay; both send the same
  * datagrams. Every turn gets a sequence number per participant and goes to every other participant; a receiver acknowledges what it holds
@@ -86,7 +88,7 @@ import java.util.*;
  *
  * @param <A> the type of the participants' addresses on the link
  */
-public abstract class DatagramLockstepTransport<A> implements TickInputTransport {
+public abstract class DatagramLockstepTransport<A> implements TickInputTransport, PeerTiming {
     /**
      * The first two bytes of every datagram of the transport.
      */
@@ -304,11 +306,11 @@ public abstract class DatagramLockstepTransport<A> implements TickInputTransport
 
             this.inputsSentTime       = NEVER;
             this.acknowledgementSent  = 0;
-            this.remoteTick           = UNKNOWN;
+            this.remoteTick           = UNKNOWN_TICK;
             this.remoteAdvantage      = 0;
             this.remoteSendTime       = NO_ECHO;
             this.remoteSendReceivedAt = 0L;
-            this.roundTripMillis      = UNKNOWN;
+            this.roundTripMillis      = UNKNOWN_ROUND_TRIP;
         }
 
         /**
@@ -611,6 +613,14 @@ public abstract class DatagramLockstepTransport<A> implements TickInputTransport
     }
 
     /**
+     * @return the transport itself, which measures the participants' timing with its inputs datagrams
+     */
+    @Override
+    public @NotNull PeerTiming getPeerTiming() {
+        return this;
+    }
+
+    /**
      * Sets the local tick the transport reports with its next inputs datagrams.
      *
      * @param tick the next tick the local participant runs
@@ -624,7 +634,7 @@ public abstract class DatagramLockstepTransport<A> implements TickInputTransport
      * Returns the latest tick a participant reported in its inputs datagrams.
      *
      * @param peer the participant
-     * @return the participant's latest reported tick, or {@link #UNKNOWN} before its first report
+     * @return the participant's latest reported tick, or {@link #UNKNOWN_TICK} before its first report
      * @throws IllegalStateException if the peer does not take part
      */
     @Override
@@ -648,7 +658,7 @@ public abstract class DatagramLockstepTransport<A> implements TickInputTransport
      * Returns the round trip time to a participant measured with the inputs datagrams, a running average.
      *
      * @param peer the participant
-     * @return the round trip time in milliseconds, or {@link #UNKNOWN} before the first measurement
+     * @return the round trip time in milliseconds, or {@link #UNKNOWN_ROUND_TRIP} before the first measurement
      * @throws IllegalStateException if the peer does not take part
      */
     @Override
@@ -657,7 +667,7 @@ public abstract class DatagramLockstepTransport<A> implements TickInputTransport
     }
 
     /**
-     * @return the waiting state of the all-turns barrier (the awaited and overdue participants, the drop countdown)
+     * @return the waiting state of the all-turns barrier (the awaited and overdue participants and since when)
      */
     @Override
     public @NotNull WaitingPeers getWaitingPeers() {
@@ -1247,7 +1257,7 @@ public abstract class DatagramLockstepTransport<A> implements TickInputTransport
             long roundTrip = (int) now - echoTime - echoDelay;
 
             if (roundTrip >= 0L) {
-                sender.roundTripMillis = sender.roundTripMillis == UNKNOWN ? roundTrip
+                sender.roundTripMillis = sender.roundTripMillis == UNKNOWN_ROUND_TRIP ? roundTrip
                                                                            : sender.roundTripMillis + (roundTrip - sender.roundTripMillis) / 2L;
             }
         }
@@ -1534,7 +1544,7 @@ public abstract class DatagramLockstepTransport<A> implements TickInputTransport
         }
 
         ByteBuffer datagram = this.startDatagram(MessageType.INPUTS, length);
-        int advantage = receiver.remoteTick == UNKNOWN ? 0 : this.localTick - receiver.remoteTick;
+        int advantage = receiver.remoteTick == UNKNOWN_TICK ? 0 : this.localTick - receiver.remoteTick;
         boolean echoed = receiver.remoteSendTime != NO_ECHO;
         int heldTurns = receiver.getHeldTurns();
 

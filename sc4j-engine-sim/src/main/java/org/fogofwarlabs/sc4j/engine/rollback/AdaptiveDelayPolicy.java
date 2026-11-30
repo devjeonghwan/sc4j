@@ -1,20 +1,24 @@
 package org.fogofwarlabs.sc4j.engine.rollback;
 
+import org.fogofwarlabs.sc4j.engine.session.InputMode;
+import org.fogofwarlabs.sc4j.engine.session.PeerTiming;
+import org.fogofwarlabs.sc4j.engine.session.SessionRules;
+import org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.concurrent.TimeUnit;
 
 /**
- * Chooses the local input delay and mode from the measured costs, the engine default {@link DelayPolicy}. Every {@value #EVALUATION_INTERVAL}
- * ticks it converts the worst round trip time into the ticks an input travels one way and chooses:
+ * Chooses the local input delay and mode from the measured costs, the engine default {@link DelayPolicy}. It starts in rollback mode with a
+ * delay of {@value #ROLLBACK_DELAY} tick when the rules allow it, otherwise in delay mode with a delay of {@value #INITIAL_DELAY} ticks. Every
+ * {@value #EVALUATION_INTERVAL} ticks it converts the worst round trip time into the ticks an input travels one way and chooses:
  * <ul>
- *     <li>rollback mode, if the room allows it and this machine can afford it: a delay of {@value #ROLLBACK_DELAY} tick, longer only when the
- *     one-way ticks exceed the room's rollback depth; affordable means a snapshot capture plus a restore and the re-simulation of the
+ *     <li>rollback mode, if the rules allow it and this machine can afford it: a delay of {@value #ROLLBACK_DELAY} tick, longer only when the
+ *     one-way ticks exceed the rules' rollback depth; affordable means a snapshot capture plus a restore and the re-simulation of the
  *     predicted ticks fit {@value #BUDGET_PERCENT}% of a tick's time;</li>
  *     <li>delay mode otherwise: a delay of the one-way ticks plus {@value #DELAY_MARGIN}, so the remote inputs usually arrive in time.</li>
  * </ul>
- * The delay never exceeds the room's maximum. Before the first round trip measurement, or while the tick time is not set, the policy keeps the
- * current choice.
+ * The delay never exceeds the rules' maximum. Before the first round trip measurement the policy keeps the current choice.
  */
 public final class AdaptiveDelayPolicy implements DelayPolicy {
     /**
@@ -25,6 +29,10 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
      * The input delay of rollback mode while the one-way ticks fit the rollback depth.
      */
     public static final int ROLLBACK_DELAY = 1;
+    /**
+     * The input delay of delay mode before the first choice.
+     */
+    public static final int INITIAL_DELAY = 2;
     /**
      * The ticks of delay mode beyond the one-way ticks.
      */
@@ -44,32 +52,47 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
 
 
     /**
-     * Chooses the delay and the mode for the local inputs from the given tick on: at every evaluation interval from the measured round
-     * trip time and costs, otherwise the current choice.
+     * Chooses the delay and the mode for the local inputs from the first tick on: rollback mode with the rollback delay if the rules allow it,
+     * otherwise delay mode with the initial delay, within the rules' maximum delay.
      *
-     * @param tick     the tick whose local input the session stamps next
-     * @param costs    what the session measured
-     * @param settings the room's rules
-     * @param current  the current choice
-     * @return the choice, {@code current} to keep it
+     * @param rules the session's rules
+     * @return the choice
      */
     @Override
-    public @NotNull DelayChoice choose(int tick, @NotNull RollbackCosts costs, @NotNull RollbackSettings settings, @NotNull DelayChoice current) {
-        long roundTripMillis = costs.getRoundTripMillis();
-        long tickMillis = costs.getTickMillis();
+    public @NotNull DelayChoice chooseInitial(@NotNull SessionRules rules) {
+        if (rules.isAllowed(InputMode.ROLLBACK)) {
+            return new DelayChoice(Math.min(ROLLBACK_DELAY, rules.getMaximumDelay()), InputMode.ROLLBACK);
+        }
 
-        if (tick % EVALUATION_INTERVAL != 0 || roundTripMillis == RollbackCosts.UNKNOWN || tickMillis == RollbackCosts.UNKNOWN) {
+        return new DelayChoice(Math.min(INITIAL_DELAY, rules.getMaximumDelay()), InputMode.DELAY);
+    }
+
+    /**
+     * Chooses the delay and the mode for the local inputs from the context's tick on: at every evaluation interval from the measured round
+     * trip time and costs, otherwise the current choice.
+     *
+     * @param context what the session measured, with the current choice
+     * @return the choice, the current one to keep it
+     */
+    @Override
+    public @NotNull DelayChoice choose(@NotNull DelayContext context) {
+        long roundTripMillis = context.getRoundTripMillis();
+        long tickMillis = context.getTickRate().getMilliseconds();
+        SessionRules rules = context.getRules();
+        DelayChoice current = context.getCurrent();
+
+        if (context.getTick() % EVALUATION_INTERVAL != 0 || roundTripMillis == PeerTiming.UNKNOWN_ROUND_TRIP) {
             return current;
         }
 
         int oneWayTicks = (int) Math.ceilDiv(roundTripMillis, 2L * tickMillis);
-        int maximumDelay = settings.getMaximumDelay();
+        int maximumDelay = rules.getMaximumDelay();
 
-        if (settings.isRollbackAllowed()) {
-            int delay = Math.min(Math.max(ROLLBACK_DELAY, oneWayTicks - settings.getMaximumRollbackTicks()), maximumDelay);
+        if (rules.isAllowed(InputMode.ROLLBACK)) {
+            int delay = Math.min(Math.max(ROLLBACK_DELAY, oneWayTicks - rules.getMaximumRollbackTicks()), maximumDelay);
             int predictedTicks = Math.max(0, oneWayTicks - delay);
 
-            if (predictedTicks <= settings.getMaximumRollbackTicks() && this.isAffordable(costs, predictedTicks)) {
+            if (predictedTicks <= rules.getMaximumRollbackTicks() && this.isAffordable(context.getCosts(), tickMillis, predictedTicks)) {
                 return this.keepEqual(current, new DelayChoice(delay, InputMode.ROLLBACK));
             }
         }
@@ -77,17 +100,17 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
         return this.keepEqual(current, new DelayChoice(Math.min(oneWayTicks + DELAY_MARGIN, maximumDelay), InputMode.DELAY));
     }
 
-    private boolean isAffordable(@NotNull RollbackCosts costs, int predictedTicks) {
+    private boolean isAffordable(@NotNull TimelineCosts costs, long tickMillis, int predictedTicks) {
         long capture = costs.getCaptureNanos();
         long restore = costs.getRestoreNanos();
         long simulation = costs.getSimulationNanos();
 
-        if (capture == RollbackCosts.UNKNOWN || simulation == RollbackCosts.UNKNOWN) {
+        if (capture == TimelineCosts.UNKNOWN || simulation == TimelineCosts.UNKNOWN) {
             return true;
         }
 
-        long work = capture + (restore == RollbackCosts.UNKNOWN ? capture : restore) + predictedTicks * simulation;
-        long budget = TimeUnit.MILLISECONDS.toNanos(costs.getTickMillis()) * BUDGET_PERCENT / PERCENT;
+        long work = capture + (restore == TimelineCosts.UNKNOWN ? capture : restore) + predictedTicks * simulation;
+        long budget = TimeUnit.MILLISECONDS.toNanos(tickMillis) * BUDGET_PERCENT / PERCENT;
 
         return work <= budget;
     }

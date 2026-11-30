@@ -397,11 +397,15 @@ for (String file : List.of("maps/first-field.json")) {
 
 `sc4j-engine-net`은 락스텝 게임을 실행합니다. 모든 컴퓨터가 시뮬레이션을 실행하고 턴마다 커맨드를 주고받습니다.
 
-- `NetworkLobby`: 멤버, 슬롯, 진영, 준비 표시, 맵 전송(`LobbyMaps`. 기본 `FolderLobbyMaps`는 `MapFolders.of(context.getFiles())` 위에서 `maps/`의 맵을 다이제스트로 찾고 받은 맵을 `maps/downloads/`에 저장), 시작(`NetworkGameStart`). 다른 정체성은 거부합니다.
-- `NetworkLobby.start(setup, SessionRules)`: 세션 규칙(`SessionRules.turnBased` 또는 `tickStamped`). `NetworkGameStart.createNetworkSession`이 규칙이 정한 세션을 만듭니다.
-- `DatagramLockstepTransport`, `NetworkSession`(턴 방식 `LockstepSession`, 틱 스탬프 방식 `RollbackSession`): 입력. `SessionFactory.createNetwork`가 게임을 실행합니다.
-- `LanRoomDiscovery`: LAN 방.
-- Beacon.Link(`ModRun.getServices().findBeaconLink()`): 인터넷 방과 커뮤니티.
+- `GameNetwork<A>`: 포트로 나눠 쓰는 데이터그램 링크 하나(`DatagramPorts`), 주소의 와이어 형식(`AddressCodec`), 피어 도달 가능 여부(`PeerReachability`). `LanNetwork`는 UDP 소켓 하나입니다(호스트는 포트 6120, `LanNetwork.DEFAULT_PORT`). `LinkNetwork`는 Beacon.Link 세션입니다. 포트: 1 로비, 2 게임, 3 전송, 4 방 탐색. 16부터 255(`GameNetwork.FIRST_MOD_PORT`)는 모드의 것입니다.
+- `ReliableStream`, `ReliablePort`, `MessageFraming`: 어떤 링크 위에서든 순서와 확인 응답이 있는 메시지(로비가 사용). `RoundTripEstimator`가 재전송 시간을 정합니다.
+- `NetworkLobby.host(network, ...)`, `NetworkLobby.join(network, hostAddress, ...)`: 멤버, 슬롯, 진영, 준비 표시, 맵 전송(`LobbyMaps`. 기본 `FolderLobbyMaps`는 `MapFolders.of(context.getFiles())` 위에서 `maps/`의 맵을 다이제스트로 찾고 받은 맵을 `maps/downloads/`에 저장), 시작(`NetworkGameStart`). 다른 정체성은 거부합니다. `getFailure()`(`LobbyFailure`)는 참가가 끝난 이유를 클라이언트가 표시할 값으로 줍니다.
+- `NetworkLobby.start(setup, SessionRules)`: 세션 규칙(`SessionRules.turnBased` 또는 `tickStamped`). `NetworkGameStart.createTransport(network, clock, timeouts)`와 `createNetworkSession`이 전송과 규칙이 정한 세션을 만듭니다.
+- `DatagramLockstepTransport`(턴 방식 `ResendDelivery`, 틱 스탬프 방식 `RedundantDelivery`), `NetworkSession`(`LockstepSession`, `RollbackSession`): 입력. `SessionFactory.createNetwork`가 게임을 실행합니다. 이탈, 대기, 탈락은 락스텝 코어의 `TurnBarrier`가 정하며 `InMemoryLockstepNetwork`에서도 같습니다.
+- `TransferService.open(network, clock)`: 이어받기와 다이제스트 확인이 있는 페이로드(맵, 리플레이) 전송.
+- 방 탐색 포트의 `LanRoomDiscovery`: LAN 방.
+- Beacon.Link(`ModRun.getServices().findBeaconLink()`): 인터넷 방과 커뮤니티. 실패 값(`JoinRefusal`, `ChannelFailure`, `LinkFailure`)에는 번역 키(`getTranslationKey()`)가 있습니다.
+- `LockstepTransport.receiveTurns()`는 다음 수신까지 목록과 턴을 다시 쓸 수 있습니다. `sendTurn`은 바이트를 복사합니다.
 
 데모: [`DemoLobby`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/DemoLobby.java), [`DemoNetworkGame`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/DemoNetworkGame.java), [`DemoNetworkSettings`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/DemoNetworkSettings.java). 네트워크 코드는 127.0.0.1에서만 테스트합니다.
 
@@ -412,7 +416,7 @@ for (String file : List.of("maps/first-field.json")) {
 - **호스트**: `publishRoom(settings, password)`(빈 비밀번호는 공개 방)는 `HostedRoom`을 반환합니다: `getState()`(`PUBLISHING`, `PUBLISHED`, `WITHDRAWN`, `FAILED`), `update(settings)`, 확인을 통과한 참가자마다 `acceptChannel()`, `withdraw()`. `RoomSettings`: 방 이름과 맵 이름(각각 UTF-8 최대 48바이트), 플레이어 수, 정원, 시작 여부, 최대 64바이트의 모드 데이터(데모: 턴 속도).
 - **검색**: `searchRooms()`는 `RoomSearch`를 반환합니다: `getRooms()`(자기 정체성), `getOtherRooms()`(다른 버전, `FoundRoom.getJoinRefusal()`과 함께), `isComplete()`. `FoundRoom`은 호스트, 설정, `isJoinable()`, `isPrivate()`, 모드 id와 버전, `getLatencyEstimate()`(`LatencyEstimate.getLatencyClass()`: 100 ms까지 `GOOD`, 200 ms까지 `FAIR`, `POOR`, `UNKNOWN`)를 줍니다.
 - **참가**: `joinRoom(room, password)`는 `ParticipantChannel`을 엽니다: `CONNECTING` 다음 `OPEN`, 또는 `ChannelFailure`와 함께 `CLOSED`. `JOIN_REFUSED`에는 `JoinRefusal`이 따릅니다.
-- **플레이**: `getOverlay()`는 `LinkOverlay`(참가자 단위 데이터그램, 최대 1023바이트, 신뢰성 없음)를 줍니다. 포트 1(`LOBBY_PORT`)은 `NetworkLobby`, 포트 2(`GAME_PORT`)는 `LinkLockstepTransport`, 포트 16부터 255(`FIRST_MOD_PORT`)는 모드의 것입니다. `NetworkLobby.host(room, overlay, ...)`와 `NetworkLobby.join(channel, overlay, ...)`는 LAN과 같은 로비와 게임을 줍니다.
+- **플레이**: `new LinkNetwork(session)`은 세션의 `GameNetwork`입니다(`LinkOverlay` 위의 참가자 단위 데이터그램, 포트당 최대 1023바이트, 신뢰성 없음). 포트는 LAN과 같습니다. `NetworkLobby.host(room, network, ...)`와 `NetworkLobby.join(channel, network, ...)`는 LAN과 같은 로비와 게임을 줍니다.
 
 데모: `DemoLobby`, [`BeaconLinkScene`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/BeaconLinkScene.java), `DemoHeadlessRunner`.
 

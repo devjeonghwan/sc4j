@@ -397,11 +397,15 @@ The client may use anything. Check like `determinismCheck`: two runs and the rep
 
 `sc4j-engine-net` runs lockstep games: every machine runs the simulation and exchanges commands in turns.
 
-- `NetworkLobby`: members, slots, factions, ready flags, map transfer (`LobbyMaps`; default `FolderLobbyMaps` over `MapFolders.of(context.getFiles())` finds maps by digest in `maps/` and saves received ones in `maps/downloads/`), start (`NetworkGameStart`); refuses other identities.
-- `NetworkLobby.start(setup, SessionRules)`: the session rules (`SessionRules.turnBased` or `tickStamped`); `NetworkGameStart.createNetworkSession` creates the session they name.
-- `DatagramLockstepTransport`, `NetworkSession` (`LockstepSession` turn-based, `RollbackSession` tick-stamped): the inputs; `SessionFactory.createNetwork` runs the game.
-- `LanRoomDiscovery`: LAN rooms.
-- Beacon.Link (`ModRun.getServices().findBeaconLink()`): Internet rooms and community.
+- `GameNetwork<A>`: one datagram link shared by port (`DatagramPorts`), the wire form of its addresses (`AddressCodec`) and the reachability of its peers (`PeerReachability`). `LanNetwork` is one UDP socket (a host on port 6120, `LanNetwork.DEFAULT_PORT`); `LinkNetwork` is a Beacon.Link session. Ports: 1 lobby, 2 game, 3 transfer, 4 room discovery; 16 to 255 (`GameNetwork.FIRST_MOD_PORT`) are the mod's.
+- `ReliableStream`, `ReliablePort`, `MessageFraming`: ordered, acknowledged messages over any link (the lobby uses them); `RoundTripEstimator` sets the resend timeout.
+- `NetworkLobby.host(network, ...)`, `NetworkLobby.join(network, hostAddress, ...)`: members, slots, factions, ready flags, map transfer (`LobbyMaps`; default `FolderLobbyMaps` over `MapFolders.of(context.getFiles())` finds maps by digest in `maps/` and saves received ones in `maps/downloads/`), start (`NetworkGameStart`); refuses other identities. `getFailure()` (`LobbyFailure`) says why a join ended, as values the client formats.
+- `NetworkLobby.start(setup, SessionRules)`: the session rules (`SessionRules.turnBased` or `tickStamped`); `NetworkGameStart.createTransport(network, clock, timeouts)` and `createNetworkSession` create the transport and the session they name.
+- `DatagramLockstepTransport` (`ResendDelivery` turn-based, `RedundantDelivery` tick-stamped), `NetworkSession` (`LockstepSession`, `RollbackSession`): the inputs; `SessionFactory.createNetwork` runs the game. Departures, waiting and drops come from the lockstep core's `TurnBarrier`, the same in `InMemoryLockstepNetwork`.
+- `TransferService.open(network, clock)`: payloads (maps, replays) with resume and digest check.
+- `LanRoomDiscovery` on the discovery port: LAN rooms.
+- Beacon.Link (`ModRun.getServices().findBeaconLink()`): Internet rooms and community. Failures (`JoinRefusal`, `ChannelFailure`, `LinkFailure`) have translation keys (`getTranslationKey()`).
+- `LockstepTransport.receiveTurns()` may reuse its list and turns until the next receive; `sendTurn` copies the bytes.
 
 Demo: [`DemoLobby`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/DemoLobby.java), [`DemoNetworkGame`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/DemoNetworkGame.java), [`DemoNetworkSettings`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/DemoNetworkSettings.java). Test network code on 127.0.0.1 only.
 
@@ -412,7 +416,7 @@ Demo: [`DemoLobby`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/De
 - **Host**: `publishRoom(settings, password)` (empty password: public) returns a `HostedRoom`: `getState()` (`PUBLISHING`, `PUBLISHED`, `WITHDRAWN`, `FAILED`), `update(settings)`, `acceptChannel()` per checked joiner, `withdraw()`. `RoomSettings`: room and map name (at most 48 UTF-8 bytes each), players, capacity, started flag, up to 64 bytes of mod data (demo: turn rate).
 - **Search**: `searchRooms()` returns a `RoomSearch`: `getRooms()` (own identity), `getOtherRooms()` (other versions, with `FoundRoom.getJoinRefusal()`), `isComplete()`. A `FoundRoom` gives host, settings, `isJoinable()`, `isPrivate()`, mod id and version, `getLatencyEstimate()` (`LatencyEstimate.getLatencyClass()`: `GOOD` up to 100 ms, `FAIR` up to 200 ms, `POOR`, `UNKNOWN`).
 - **Join**: `joinRoom(room, password)` opens a `ParticipantChannel`: `CONNECTING`, then `OPEN`, or `CLOSED` with a `ChannelFailure`; `JOIN_REFUSED` carries the `JoinRefusal`.
-- **Play**: `getOverlay()` gives the `LinkOverlay` (datagrams by participant, at most 1023 bytes, unreliable). Port 1 (`LOBBY_PORT`) is `NetworkLobby`, port 2 (`GAME_PORT`) `LinkLockstepTransport`, ports 16 to 255 (`FIRST_MOD_PORT`) are the mod's. `NetworkLobby.host(room, overlay, ...)` and `NetworkLobby.join(channel, overlay, ...)` give the LAN lobby and game.
+- **Play**: `new LinkNetwork(session)` is the session's `GameNetwork` (datagrams by participant over the `LinkOverlay`, at most 1023 bytes per port, unreliable), with the same ports as a LAN. `NetworkLobby.host(room, network, ...)` and `NetworkLobby.join(channel, network, ...)` give the LAN lobby and game.
 
 Demo: `DemoLobby`, [`BeaconLinkScene`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/BeaconLinkScene.java), `DemoHeadlessRunner`.
 

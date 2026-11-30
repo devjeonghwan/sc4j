@@ -85,8 +85,8 @@ final class TransferServiceTest {
         network.setDelay(DELAY_MILLIS, JITTER_MILLIS);
         network.setReceiveCapacity(RECEIVE_CAPACITY);
 
-        try (MemoryTransferNetwork.Service holder = network.open(HOLDER, DATAGRAM_LENGTH);
-             MemoryTransferNetwork.Service requester = network.open(REQUESTER, DATAGRAM_LENGTH);
+        try (TransferService<String> holder = network.open(HOLDER, DATAGRAM_LENGTH);
+             TransferService<String> requester = network.open(REQUESTER, DATAGRAM_LENGTH);
              FileTransferSource input = FileTransferSource.open(source);
              FileTransferSink output = FileTransferSink.open(target)) {
             TransferOffer offer = holder.offer(KEY, input);
@@ -115,8 +115,8 @@ final class TransferServiceTest {
         Path corrupt = Files.write(folder.resolve("corrupt"), wrong);
         MemoryTransferNetwork network = new MemoryTransferNetwork(RESUMED_NETWORK_SEED);
 
-        try (MemoryTransferNetwork.Service holder = network.open(HOLDER, DATAGRAM_LENGTH);
-             MemoryTransferNetwork.Service requester = network.open(REQUESTER, DATAGRAM_LENGTH);
+        try (TransferService<String> holder = network.open(HOLDER, DATAGRAM_LENGTH);
+             TransferService<String> requester = network.open(REQUESTER, DATAGRAM_LENGTH);
              FileTransferSource input = FileTransferSource.open(source)) {
             holder.offer(KEY, input);
 
@@ -154,8 +154,8 @@ final class TransferServiceTest {
 
         network.setDelay(STEADY_DELAY_MILLIS, 0);
 
-        try (MemoryTransferNetwork.Service holder = network.open(HOLDER, DATAGRAM_LENGTH);
-             MemoryTransferNetwork.Service requester = network.open(REQUESTER, DATAGRAM_LENGTH);
+        try (TransferService<String> holder = network.open(HOLDER, DATAGRAM_LENGTH);
+             TransferService<String> requester = network.open(REQUESTER, DATAGRAM_LENGTH);
              FileTransferSource input = FileTransferSource.open(source);
              FileTransferSink unknownOutput = FileTransferSink.open(folder.resolve("unknown"));
              FileTransferSink output = FileTransferSink.open(folder.resolve("target"))) {
@@ -184,8 +184,8 @@ final class TransferServiceTest {
 
         network.setDelay(STEADY_DELAY_MILLIS, 0);
 
-        try (MemoryTransferNetwork.Service holder = network.open(HOLDER, DATAGRAM_LENGTH);
-             MemoryTransferNetwork.Service requester = network.open(REQUESTER, DATAGRAM_LENGTH);
+        try (TransferService<String> holder = network.open(HOLDER, DATAGRAM_LENGTH);
+             TransferService<String> requester = network.open(REQUESTER, DATAGRAM_LENGTH);
              FileTransferSource input = FileTransferSource.open(source);
              FileTransferSink output = FileTransferSink.open(folder.resolve("target"))) {
             holder.offer(KEY, input);
@@ -223,8 +223,8 @@ final class TransferServiceTest {
         network.setLossPercent(HEAVY_LOSS_PERCENT);
         network.setDelay(DELAY_MILLIS, JITTER_MILLIS);
 
-        try (MemoryTransferNetwork.Service holder = network.open(HOLDER, DATAGRAM_LENGTH);
-             MemoryTransferNetwork.Service requester = network.open(REQUESTER, DATAGRAM_LENGTH);
+        try (TransferService<String> holder = network.open(HOLDER, DATAGRAM_LENGTH);
+             TransferService<String> requester = network.open(REQUESTER, DATAGRAM_LENGTH);
              FileTransferSource input = FileTransferSource.open(source);
              FileTransferSink output = FileTransferSink.open(target)) {
             holder.offer(KEY, input);

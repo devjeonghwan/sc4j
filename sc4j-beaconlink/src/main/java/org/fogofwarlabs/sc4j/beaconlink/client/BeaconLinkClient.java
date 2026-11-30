@@ -34,10 +34,10 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireReader;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireWriter;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch;
-import org.fogofwarlabs.sc4j.engine.net.DatagramEndpoint;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.CommunitySession;
 import org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal;
+import org.fogofwarlabs.sc4j.engine.net.udp.DatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -1717,7 +1717,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     private void refuseJoin(@NotNull LinkParticipant sender, @NotNull ChannelOffer offer, @Nullable JoinRefusal refusal, @NotNull NodeSession node) {
         ChannelRefusal answer = new ChannelRefusal(this.connection, offer.getReceiveNumber(), refusal);
 
-        LOGGER.info("BEACON.LINK: refused the join of {0}: {1}", sender, refusal == null ? "no such room" : refusal.getDescription());
+        LOGGER.info("BEACON.LINK: refused the join of {0}: {1}", sender, refusal == null ? "no such room" : refusal);
         this.sendOnce(node, new SignalMessage(IdentityKey.of(sender.getPlayer().getKey()), sender.getConnection(), answer.write()), false);
     }
 

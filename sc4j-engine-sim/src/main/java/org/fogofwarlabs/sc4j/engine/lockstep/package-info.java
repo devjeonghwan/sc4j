@@ -9,7 +9,13 @@
  * in-memory transport. The turn-based {@link org.fogofwarlabs.sc4j.engine.lockstep.LockstepSession} adds only turn batching
  * ({@link org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule}) to the shared session parts of {@code org.fogofwarlabs.sc4j.engine.session}.
  * <p>
- * A mod with its own turn protocol uses the transport, the exchange and the monitor with its own turn format and sync check; the engine
- * session gives a mod without one a complete lockstep game.
+ * The barrier of one machine is independent of how the turns travel ({@link org.fogofwarlabs.sc4j.engine.lockstep.TurnBarrier}): it holds
+ * every participant's turns ({@link org.fogofwarlabs.sc4j.engine.lockstep.TurnLog}), takes departure notices, drops an awaited participant and
+ * agrees its last turn with the others ({@link org.fogofwarlabs.sc4j.engine.lockstep.DropReport}); a transport carries the turns, the notices,
+ * the drop reports and the relays ({@link org.fogofwarlabs.sc4j.engine.lockstep.DropMessenger}). The in-memory network and the engine's
+ * datagram transport run the same barrier, so departures, waiting and drops behave the same on both.
+ * <p>
+ * A mod with its own turn protocol uses the transport, the barrier, the exchange and the monitor with its own turn format and sync check; the
+ * engine session gives a mod without one a complete lockstep game.
  */
 package org.fogofwarlabs.sc4j.engine.lockstep;

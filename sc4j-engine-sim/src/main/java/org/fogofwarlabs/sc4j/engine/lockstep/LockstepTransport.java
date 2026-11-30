@@ -25,14 +25,15 @@ public interface LockstepTransport {
 
 
     /**
-     * Sends the local participant's next turn.
+     * Sends the local participant's next turn. The transport copies the bytes; the caller may reuse the array.
      *
      * @param turn the turn bytes
      */
     void sendTurn(byte @NotNull [] turn);
 
     /**
-     * Takes the next turn of every participant once all of them arrived.
+     * Takes the next turn of every participant once all of them arrived. The list and its turns may be the transport's own, reused at its next
+     * receive: the caller reads them before it receives again.
      *
      * @return the participants' turns in execution order, or {@code null} while a participant's turn is missing
      */

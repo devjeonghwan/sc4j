@@ -4,7 +4,8 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.peer.DatagramSink;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
-import org.fogofwarlabs.sc4j.engine.net.DatagramEndpoint;
+import org.fogofwarlabs.sc4j.engine.net.udp.DatagramEndpoint;
+import org.fogofwarlabs.sc4j.engine.net.udp.UdpDatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -107,6 +108,14 @@ public final class SimulatedClient implements SimulatedNetwork.Endpoint, Datagra
     @Override
     public @NotNull InetSocketAddress getLocalAddress() {
         return this.address;
+    }
+
+    /**
+     * @return the longest datagram the link carries, in bytes: a UDP endpoint's default
+     */
+    @Override
+    public int getMaximumDatagramLength() {
+        return UdpDatagramEndpoint.DEFAULT_MAXIMUM_DATAGRAM_LENGTH;
     }
 
 

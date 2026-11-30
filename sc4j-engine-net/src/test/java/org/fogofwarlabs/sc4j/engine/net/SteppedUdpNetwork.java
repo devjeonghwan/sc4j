@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.net;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.net.udp.DatagramEndpoint;
+import org.fogofwarlabs.sc4j.engine.net.udp.UdpDatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -64,6 +66,14 @@ public final class SteppedUdpNetwork {
         @Override
         public @NotNull InetSocketAddress getLocalAddress() throws IOException {
             return this.endpoint.getLocalAddress();
+        }
+
+        /**
+         * @return the longest datagram the link carries, in bytes: the wrapped endpoint's
+         */
+        @Override
+        public int getMaximumDatagramLength() {
+            return this.endpoint.getMaximumDatagramLength();
         }
 
 

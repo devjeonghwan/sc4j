@@ -93,11 +93,11 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
             int predictedTicks = Math.max(0, oneWayTicks - delay);
 
             if (predictedTicks <= rules.getMaximumRollbackTicks() && this.isAffordable(context.getCosts(), tickMillis, predictedTicks)) {
-                return this.keepEqual(current, new DelayChoice(delay, InputMode.ROLLBACK));
+                return this.choose(current, delay, InputMode.ROLLBACK);
             }
         }
 
-        return this.keepEqual(current, new DelayChoice(Math.min(oneWayTicks + DELAY_MARGIN, maximumDelay), InputMode.DELAY));
+        return this.choose(current, Math.min(oneWayTicks + DELAY_MARGIN, maximumDelay), InputMode.DELAY);
     }
 
     private boolean isAffordable(@NotNull TimelineCosts costs, long tickMillis, int predictedTicks) {
@@ -115,7 +115,10 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
         return work <= budget;
     }
 
-    private @NotNull DelayChoice keepEqual(@NotNull DelayChoice current, @NotNull DelayChoice chosen) {
-        return chosen.equals(current) ? current : chosen;
+    /**
+     * Returns the current choice if it has the delay and the mode, so that an unchanged choice allocates nothing.
+     */
+    private @NotNull DelayChoice choose(@NotNull DelayChoice current, int delay, @NotNull InputMode mode) {
+        return current.getDelay() == delay && current.getMode() == mode ? current : new DelayChoice(delay, mode);
     }
 }

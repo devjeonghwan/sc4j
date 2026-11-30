@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
+import org.fogofwarlabs.sc4j.demo.net.DemoNetworkTexts;
 import org.fogofwarlabs.sc4j.engine.client.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.client.community.ChatLogBox;
 import org.fogofwarlabs.sc4j.engine.client.community.TableBox;
@@ -240,11 +241,11 @@ final class NetworkSceneTest {
             host.runFrame();
 
             NetworkRoomScene hostRoom = requireScene(host, NetworkRoomScene.class);
-            InetSocketAddress discovery = hostRoom.getLobby().getDiscoveryAddress();
+            InetSocketAddress discovery = (InetSocketAddress) hostRoom.getLobby().getNetwork().getLocalAddress();
 
             Assertions.assertNotNull(discovery);
             joiner.getClient().getScenes().replace(new NetworkScene(joinerDemo, joiner.getMenu(),
-                                                                    new DemoNetworkSettings(DemoNetworkSettings.ANY_PORT, discovery.getPort())));
+                                                                    new DemoNetworkSettings(discovery.getPort())));
             joiner.runFrame();
 
             NetworkScene joinerNetwork = requireScene(joiner, NetworkScene.class);
@@ -340,11 +341,11 @@ final class NetworkSceneTest {
             host.runFrame();
 
             NetworkRoomScene hostRoom = requireScene(host, NetworkRoomScene.class);
-            InetSocketAddress discovery = hostRoom.getLobby().getDiscoveryAddress();
+            InetSocketAddress discovery = (InetSocketAddress) hostRoom.getLobby().getNetwork().getLocalAddress();
 
             Assertions.assertNotNull(discovery);
             joiner.getClient().getScenes().replace(new NetworkScene(joiner.getMenu().getDemo(), joiner.getMenu(),
-                                                                    new DemoNetworkSettings(DemoNetworkSettings.ANY_PORT, discovery.getPort())));
+                                                                    new DemoNetworkSettings(discovery.getPort())));
             joiner.runFrame();
 
             NetworkScene joinerNetwork = requireScene(joiner, NetworkScene.class);
@@ -515,7 +516,7 @@ final class NetworkSceneTest {
 
                 BeaconLinkScene secondTab = requireScene(joiner, BeaconLinkScene.class);
 
-                Assertions.assertEquals(NetworkRoomScene.WRONG_PASSWORD_TEXT, secondTab.requireControl(BeaconLinkScene.STATUS_ID).getText());
+                Assertions.assertEquals(DemoNetworkTexts.WRONG_PASSWORD_TEXT, secondTab.requireControl(BeaconLinkScene.STATUS_ID).getText());
                 listRoom(secondTab, host, joiner, pollNode);
                 ((TableBox) secondTab.requireControl(BeaconLinkScene.ROOMS_ID)).setSelection(0);
                 joiner.type("j");
@@ -664,7 +665,7 @@ final class NetworkSceneTest {
             link.setFailure(LinkFailure.TOO_MANY_CONNECTIONS);
             scenario.runFrame();
             Assertions.assertNull(tab.getPopup(), "a refused session asks nothing");
-            Assertions.assertEquals(LinkFailure.TOO_MANY_CONNECTIONS.getDescription(), tab.requireControl(BeaconLinkScene.NODES_ID).getText());
+            Assertions.assertEquals(DemoNetworkTexts.describe(LinkFailure.TOO_MANY_CONNECTIONS), tab.requireControl(BeaconLinkScene.NODES_ID).getText());
             link.setFailure(null);
         }
     }

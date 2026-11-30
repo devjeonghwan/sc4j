@@ -17,9 +17,9 @@ import org.fogofwarlabs.sc4j.beaconlink.test.nat.LoopbackHosts;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.LoopbackNat;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
-import org.fogofwarlabs.sc4j.engine.net.DatagramEndpoint;
-import org.fogofwarlabs.sc4j.engine.net.UdpDatagramEndpoint;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantIdentity;
+import org.fogofwarlabs.sc4j.engine.net.udp.DatagramEndpoint;
+import org.fogofwarlabs.sc4j.engine.net.udp.UdpDatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;

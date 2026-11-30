@@ -36,9 +36,16 @@ final class MemoryTransferNetwork {
      */
     private final class Link implements DatagramLink<String> {
         private final @NotNull String name;
+        private final int maximumDatagramLength;
 
-        private Link(@NotNull String name) {
-            this.name = name;
+        private Link(@NotNull String name, int maximumDatagramLength) {
+            this.name                  = name;
+            this.maximumDatagramLength = maximumDatagramLength;
+        }
+
+        @Override
+        public int getMaximumDatagramLength() {
+            return this.maximumDatagramLength;
         }
 
         @Override
@@ -70,14 +77,6 @@ final class MemoryTransferNetwork {
         }
     }
 
-    /**
-     * The transfer service of one peer.
-     */
-    static final class Service extends TransferService<String> {
-        private Service(@NotNull DatagramLink<String> link, int maximumDatagramLength, @NotNull ManualNetworkClock clock) {
-            super(link, maximumDatagramLength, clock);
-        }
-    }
 
 
     private final @NotNull ManualNetworkClock clock;
@@ -138,10 +137,10 @@ final class MemoryTransferNetwork {
      * @param maximumDatagramLength the longest datagram the peer's link carries
      * @return the peer's service
      */
-    @NotNull Service open(@NotNull String name, int maximumDatagramLength) {
+    @NotNull TransferService<String> open(@NotNull String name, int maximumDatagramLength) {
         this.arrived.put(name, new ArrayList<>());
 
-        return new Service(new Link(name), maximumDatagramLength, this.clock);
+        return new TransferService<>(new Link(name, maximumDatagramLength), this.clock);
     }
 
     private void carry(@NotNull String sender, byte @NotNull [] bytes, @NotNull String target) {

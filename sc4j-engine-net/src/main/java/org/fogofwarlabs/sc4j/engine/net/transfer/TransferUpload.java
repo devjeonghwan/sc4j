@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.net.transfer;
 
+import org.fogofwarlabs.sc4j.engine.net.reliable.RoundTripEstimator;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -10,8 +11,8 @@ import java.nio.ByteBuffer;
  * window, which grows with every acknowledged chunk (doubling per round trip until the first loss, then by one chunk per round trip), halves
  * on a loss the acknowledgements show and falls to its least size when no acknowledgement advanced for the retransmission timeout. A missing
  * chunk counts as lost once three later chunks were acknowledged and it was sent longer ago than the smoothed round trip and its variation,
- * and is sent again; after the timeout every unacknowledged chunk the peer does not hold is sent again. The round trip is measured on the
- * acknowledgements of chunks that arrived in order, none of them sent again or held behind a missing chunk.
+ * and is sent again; after the timeout every unacknowledged chunk the peer does not hold is sent again. The round trip ({@link RoundTripEstimator})
+ * is measured on the acknowledgements of chunks that arrived in order, none of them sent again or held behind a missing chunk.
  *
  * @param <A> the type of the peers' addresses
  */
@@ -41,23 +42,7 @@ final class TransferUpload<A> {
      */
     private static final long MAXIMUM_TIMEOUT_MILLIS = 5000L;
     /**
-     * The factor the retransmission timeout grows by when it expires.
-     */
-    private static final int TIMEOUT_BACKOFF_FACTOR = 2;
-    /**
-     * The weight of a new round trip sample in the smoothed round trip.
-     */
-    private static final double ROUND_TRIP_GAIN = 0.125;
-    /**
-     * The weight of a new round trip sample in the round trip's variation.
-     */
-    private static final double VARIATION_GAIN = 0.25;
-    /**
-     * The factor of the round trip's variation in the retransmission timeout.
-     */
-    private static final int VARIATION_FACTOR = 4;
-    /**
-     * The divisor that halves the window on a loss and the first round trip sample into the first variation.
+     * The divisor that halves the window on a loss.
      */
     private static final int HALF = 2;
 
@@ -80,10 +65,7 @@ final class TransferUpload<A> {
     private double threshold;
     private int recoveryPoint;
 
-    private double roundTripMillis;
-    private double variationMillis;
-    private long measuredTimeoutMillis;
-    private long timeoutMillis;
+    private final @NotNull RoundTripEstimator roundTrip;
 
     private final long @NotNull [] sentMillis;
     private final boolean @NotNull [] resent;
@@ -109,10 +91,7 @@ final class TransferUpload<A> {
         this.threshold     = TransferService.MAXIMUM_WINDOW;
         this.recoveryPoint = 0;
 
-        this.roundTripMillis       = 0;
-        this.variationMillis       = 0;
-        this.measuredTimeoutMillis = INITIAL_TIMEOUT_MILLIS;
-        this.timeoutMillis         = INITIAL_TIMEOUT_MILLIS;
+        this.roundTrip = new RoundTripEstimator(INITIAL_TIMEOUT_MILLIS, MINIMUM_TIMEOUT_MILLIS, MAXIMUM_TIMEOUT_MILLIS);
 
         this.sentMillis = new long[TransferService.MAXIMUM_WINDOW];
         this.resent     = new boolean[TransferService.MAXIMUM_WINDOW];
@@ -192,7 +171,7 @@ final class TransferUpload<A> {
             }
 
             if (inOrder) {
-                this.measure(nowMillis - this.sentMillis[slot(count - 1)]);
+                this.roundTrip.addSample(nowMillis - this.sentMillis[slot(count - 1)]);
             }
 
             for (int index = this.acknowledged; index < count; index++) {
@@ -203,9 +182,10 @@ final class TransferUpload<A> {
 
             this.acknowledged   = count;
             this.progressMillis = nowMillis;
-            this.timeoutMillis  = this.measuredTimeoutMillis;
             this.window         = Math.min(TransferService.MAXIMUM_WINDOW,
                                            this.window < this.threshold ? this.window + advanced : this.window + (double) advanced / this.window);
+
+            this.roundTrip.resetBackOff();
         }
 
         for (int bit = 0; bit < TransferWire.ACKNOWLEDGED_BITS; bit++) {
@@ -217,12 +197,13 @@ final class TransferUpload<A> {
             }
         }
 
+        long lossDelayMillis = Math.max(0L, this.roundTrip.getRoundTripMillis()) + this.roundTrip.getVariationMillis();
         boolean loss = false;
 
         for (int index = this.acknowledged; index <= this.highestHeld - LOSS_THRESHOLD; index++) {
             int slot = slot(index);
 
-            if (!this.held[slot] && !this.lost[slot] && nowMillis - this.sentMillis[slot] >= (long) (this.roundTripMillis + this.variationMillis)) {
+            if (!this.held[slot] && !this.lost[slot] && nowMillis - this.sentMillis[slot] >= lossDelayMillis) {
                 this.lost[slot] = true;
                 this.lostCount++;
 
@@ -246,7 +227,7 @@ final class TransferUpload<A> {
      * @throws IOException if the source cannot be read or the link cannot send
      */
     int send(@NotNull TransferService<A> service, int budget, long nowMillis) throws IOException {
-        if (this.acknowledged < this.next && nowMillis - this.progressMillis >= this.timeoutMillis) {
+        if (this.acknowledged < this.next && nowMillis - this.progressMillis >= this.roundTrip.getTimeoutMillis()) {
             for (int index = this.acknowledged; index < this.next; index++) {
                 int slot = slot(index);
 
@@ -260,8 +241,9 @@ final class TransferUpload<A> {
 
             this.reduce(MINIMUM_WINDOW);
             this.threshold      = Math.max(MINIMUM_WINDOW, half);
-            this.timeoutMillis  = Math.min(MAXIMUM_TIMEOUT_MILLIS, this.timeoutMillis * TIMEOUT_BACKOFF_FACTOR);
             this.progressMillis = nowMillis;
+
+            this.roundTrip.backOff();
         }
 
         int sent = 0;
@@ -324,25 +306,5 @@ final class TransferUpload<A> {
         this.window        = Math.max(MINIMUM_WINDOW, size);
         this.threshold     = Math.max(MINIMUM_WINDOW, this.window);
         this.recoveryPoint = this.next;
-    }
-
-    /**
-     * Takes a round trip sample into the smoothed round trip, its variation and the retransmission timeout.
-     *
-     * @param sampleMillis the sample
-     */
-    private void measure(long sampleMillis) {
-        if (this.roundTripMillis == 0) {
-            this.roundTripMillis = sampleMillis;
-            this.variationMillis = sampleMillis / (double) HALF;
-        } else {
-            this.variationMillis += VARIATION_GAIN * (Math.abs(this.roundTripMillis - sampleMillis) - this.variationMillis);
-            this.roundTripMillis += ROUND_TRIP_GAIN * (sampleMillis - this.roundTripMillis);
-        }
-
-        long timeout = (long) (this.roundTripMillis + VARIATION_FACTOR * this.variationMillis);
-
-        this.measuredTimeoutMillis = Math.clamp(timeout, MINIMUM_TIMEOUT_MILLIS, MAXIMUM_TIMEOUT_MILLIS);
-        this.timeoutMillis         = this.measuredTimeoutMillis;
     }
 }

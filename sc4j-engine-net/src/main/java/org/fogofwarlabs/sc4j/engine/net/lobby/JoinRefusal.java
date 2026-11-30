@@ -4,47 +4,55 @@ import org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Locale;
+
 /**
  * Names why a {@link NetworkLobby} host refused a joiner: another lobby protocol, a session identity that differs (by its first differing part,
- * {@link SessionIdentityMismatch}), a full room, a started game or a wrong password of a private room. The code is the reason's byte on the wire.
+ * {@link SessionIdentityMismatch}), a full room, a started game or a wrong password of a private room. The code is the reason's byte on the wire;
+ * the client shows the reason by its translation key ({@link #getTranslationKey()}).
  */
 public enum JoinRefusal {
     /**
      * The joiner speaks another lobby protocol version or sent an unreadable greeting.
      */
-    PROTOCOL_VERSION(1, "another lobby protocol"),
+    PROTOCOL_VERSION(1),
     /**
      * The joiner runs another engine API version.
      */
-    ENGINE_VERSION(2, "another engine version"),
+    ENGINE_VERSION(2),
     /**
      * The joiner runs another mod.
      */
-    MOD_ID(3, "another mod"),
+    MOD_ID(3),
     /**
      * The joiner runs another version of the mod.
      */
-    MOD_VERSION(4, "another mod version"),
+    MOD_VERSION(4),
     /**
      * The joiner's mod jar has other contents.
      */
-    MOD_CONTENT(5, "other mod contents"),
+    MOD_CONTENT(5),
     /**
      * The joiner's mod added other identity data, for example another version of external game data.
      */
-    IDENTITY_DATA(6, "other identity data"),
+    IDENTITY_DATA(6),
     /**
      * The room has no free place.
      */
-    ROOM_FULL(7, "the room is full"),
+    ROOM_FULL(7),
     /**
      * The room's game already started.
      */
-    GAME_STARTED(8, "the game already started"),
+    GAME_STARTED(8),
     /**
      * The joiner did not prove the private room's password.
      */
-    WRONG_PASSWORD(9, "wrong password");
+    WRONG_PASSWORD(9);
+
+    /**
+     * The prefix of the translation keys.
+     */
+    private static final @NotNull String KEY_PREFIX = "net.join_refusal.";
 
     /**
      * Returns the refusal of a session identity mismatch.
@@ -80,11 +88,11 @@ public enum JoinRefusal {
 
 
     private final int code;
-    private final @NotNull String description;
+    private final @NotNull String translationKey;
 
-    JoinRefusal(int code, @NotNull String description) {
-        this.code        = code;
-        this.description = description;
+    JoinRefusal(int code) {
+        this.code           = code;
+        this.translationKey = KEY_PREFIX + this.name().toLowerCase(Locale.ROOT);
     }
 
     /**
@@ -95,9 +103,9 @@ public enum JoinRefusal {
     }
 
     /**
-     * @return the reason in words, for messages
+     * @return the key of the reason's text in a client's translations, {@code net.join_refusal.} and the lowercase name
      */
-    public @NotNull String getDescription() {
-        return this.description;
+    public @NotNull String getTranslationKey() {
+        return this.translationKey;
     }
 }

@@ -1,17 +1,16 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
-import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
 import org.fogofwarlabs.sc4j.engine.client.dialog.ListBox;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
-import org.fogofwarlabs.sc4j.engine.net.DatagramEndpoint;
+import org.fogofwarlabs.sc4j.engine.net.GameNetwork;
 import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
-import org.fogofwarlabs.sc4j.engine.net.UdpDatagramEndpoint;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.CommunityText;
 import org.fogofwarlabs.sc4j.engine.net.discovery.DiscoveredRoom;
 import org.fogofwarlabs.sc4j.engine.net.discovery.LanRoomDiscovery;
+import org.fogofwarlabs.sc4j.engine.net.udp.LanNetwork;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -80,7 +79,7 @@ public final class NetworkScene extends DemoMenuScene {
     private final @NotNull MainMenuScene menu;
     private final @NotNull DemoNetworkSettings settings;
 
-    private @Nullable DatagramEndpoint discoveryEndpoint;
+    private @Nullable LanNetwork discoveryNetwork;
     private @Nullable LanRoomDiscovery discovery;
     private @NotNull List<@NotNull DiscoveredRoom> shownRooms;
 
@@ -97,9 +96,9 @@ public final class NetworkScene extends DemoMenuScene {
         this.menu     = menu;
         this.settings = settings;
 
-        this.discoveryEndpoint = null;
-        this.discovery         = null;
-        this.shownRooms        = List.of();
+        this.discoveryNetwork = null;
+        this.discovery        = null;
+        this.shownRooms       = List.of();
     }
 
     /**
@@ -120,15 +119,16 @@ public final class NetworkScene extends DemoMenuScene {
         boolean guest = this.getDemo().getAccount() == null;
 
         this.requireControl(NAME_ID).setText(this.getDemo().getTaggedPlayerName());
-        this.requireControl(ADDRESS_ID).setText(DemoNetworkSettings.LOOPBACK + ':' + this.settings.getLobbyAddress().getPort());
+        this.requireControl(ADDRESS_ID).setText(DemoNetworkSettings.LOOPBACK + ':' + this.settings.getHostAddress().getPort());
         this.requireControl(STATUS_ID).setText(guest ? CommunityText.NEEDS_ACCOUNT.get(this.getDemo().getLocale()) : "Host a game, or join one of this computer.");
         this.requireControl(BEACON_LINK_TAB_ID).setEnabled(!guest);
 
         try {
-            DatagramEndpoint endpoint = UdpDatagramEndpoint.open(new InetSocketAddress(DemoNetworkSettings.LOOPBACK, DemoNetworkSettings.ANY_PORT));
+            LanNetwork network = LanNetwork.open(this.settings.getJoinAddress());
 
-            this.discoveryEndpoint = endpoint;
-            this.discovery         = new LanRoomDiscovery(endpoint, NetworkClock.SYSTEM, this.getDemo().getClient().getRun().getIdentity());
+            this.discoveryNetwork = network;
+            this.discovery        = new LanRoomDiscovery(network.openPort(GameNetwork.DISCOVERY_PORT), NetworkClock.SYSTEM,
+                                                         this.getDemo().getClient().getRun().getIdentity());
             this.refresh();
         } catch (IOException exception) {
             this.showStatus("The room list is not available: " + exception.getMessage());
@@ -203,7 +203,7 @@ public final class NetworkScene extends DemoMenuScene {
         MapReference map = demo.getMaps().getReferences().getFirst();
 
         try {
-            DemoLobby lobby = DemoLobby.host(this.settings, demo.getClient().getRun().getIdentity(), demo.getContent().createSetupCodec(),
+            DemoLobby<InetSocketAddress> lobby = DemoLobby.host(this.settings, demo.getClient().getRun().getIdentity(), demo.getContent().createSetupCodec(),
                                              demo.getMaps(), demo.getTaggedPlayerName(), DemoLobby.createRoomName(demo.getPlayerName()), map,
                                              NetworkClock.SYSTEM);
 
@@ -219,7 +219,7 @@ public final class NetworkScene extends DemoMenuScene {
         InetSocketAddress address;
 
         try {
-            address = selection >= 0 && selection < this.shownRooms.size() ? this.shownRooms.get(selection).getLobbyAddress()
+            address = selection >= 0 && selection < this.shownRooms.size() ? this.shownRooms.get(selection).getHostAddress()
                                                                            : DemoLobby.parseAddress(this.requireControl(ADDRESS_ID).getText());
         } catch (IllegalArgumentException exception) {
             this.showStatus(exception.getMessage());
@@ -228,8 +228,8 @@ public final class NetworkScene extends DemoMenuScene {
         }
 
         try {
-            DemoLobby lobby = DemoLobby.join(this.settings, demo.getClient().getRun().getIdentity(), demo.getContent().createSetupCodec(),
-                                             demo.getMaps(), demo.getTaggedPlayerName(), address);
+            DemoLobby<InetSocketAddress> lobby = DemoLobby.join(this.settings, demo.getClient().getRun().getIdentity(), demo.getContent().createSetupCodec(),
+                                             demo.getMaps(), demo.getTaggedPlayerName(), address, NetworkClock.SYSTEM);
 
             demo.getClient().getScenes().replace(new NetworkRoomScene(demo, this.menu, this.settings, lobby));
         } catch (IOException exception) {
@@ -245,7 +245,7 @@ public final class NetworkScene extends DemoMenuScene {
         }
 
         try {
-            current.query(this.settings.getDiscoveryAddress());
+            current.query(this.settings.getHostAddress());
         } catch (IOException exception) {
             this.showStatus("The room list is not available: " + exception.getMessage());
         }
@@ -260,15 +260,13 @@ public final class NetworkScene extends DemoMenuScene {
      */
     @Override
     public void close() {
-        DatagramEndpoint endpoint = this.discoveryEndpoint;
+        LanNetwork network = this.discoveryNetwork;
 
-        this.discoveryEndpoint = null;
-        this.discovery         = null;
+        this.discoveryNetwork = null;
+        this.discovery        = null;
 
-        if (endpoint != null) {
-            IgnoreException.execute(
-                    endpoint::close
-            );
+        if (network != null) {
+            network.close();
         }
 
         super.close();

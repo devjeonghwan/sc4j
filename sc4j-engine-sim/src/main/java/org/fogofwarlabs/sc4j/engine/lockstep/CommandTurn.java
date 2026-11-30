@@ -99,7 +99,7 @@ public final class CommandTurn {
     }
 
     private static <C> @NotNull Entry<C> readEntry(@NotNull CommandType<C> type, @NotNull CommandInput payload) throws IOException {
-        return new Entry<>(type, type.read(payload));
+        return new Entry<>(type, CommandRegistry.readCommand(type, payload));
     }
 
 
@@ -181,7 +181,8 @@ public final class CommandTurn {
 
     /**
      * Decodes turn bytes of the engine format into this turn, replacing what it held. A turn is invalid if it names a command id without type,
-     * holds a payload its type does not read exactly, or carries commands of an observer; an invalid turn leaves this turn cleared.
+     * holds a payload its type does not read exactly ({@link CommandRegistry#readCommand}), or carries commands of an observer; an invalid
+     * turn leaves this turn cleared, so that none of its commands reaches a tick.
      *
      * @param bytes    the turn bytes, kept without copying
      * @param commands the command types of the session by id
@@ -320,11 +321,11 @@ public final class CommandTurn {
             int payloadOffset = reader.getPosition();
 
             this.payload.reset(bytes, payloadOffset, length);
-            this.entries.add(readEntry(type, this.payload));
 
-            if (this.payload.getRemaining() != 0) {
-                throw Exceptions.newIOException("The command {0} of {1} has {2} bytes its type does not read.", index, this.peer,
-                                                this.payload.getRemaining());
+            try {
+                this.entries.add(readEntry(type, this.payload));
+            } catch (IOException exception) {
+                throw Exceptions.newIOException(exception, "The command {0} of {1} is refused: {2}", index, this.peer, exception.getMessage());
             }
 
             reader.reset(bytes, payloadOffset + length, bytes.length - payloadOffset - length);

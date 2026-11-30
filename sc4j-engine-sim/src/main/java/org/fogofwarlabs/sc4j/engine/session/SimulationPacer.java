@@ -7,10 +7,14 @@ import org.jetbrains.annotations.NotNull;
 import java.util.function.BooleanSupplier;
 
 /**
- * Paces the ticks of a game in real time: from the time elapsed between two updates, the game's {@link TickRate} and a speed multiplier it
+ * Paces the ticks of a game in real time: from the time elapsed between two updates, the current {@link TickRate} and a speed multiplier it
  * says how many ticks are due and runs them. Time a driver could not use (a network wait, the end of a game) and time beyond the most ticks of
  * one update are dropped down to one tick duration, so a client that falls behind does not catch up in a burst. A paused pacer runs no tick
  * and gathers no time.
+ * <p>
+ * The pacer starts at the game's nominal tick rate ({@link org.fogofwarlabs.sc4j.engine.game.GameDefinition#getTickRate()}). A game whose
+ * speed is a tick duration of its own (game speed settings, a game rule that changes the speed) sets the current tick rate at run time
+ * ({@link #setTickRate}), at any duration; the speed multiplier fast-forwards on top of it.
  * <p>
  * The pacer is not thread-safe; a client updates it on its own thread.
  */
@@ -24,9 +28,9 @@ public final class SimulationPacer {
      */
     public static final int DEFAULT_MAXIMUM_TICKS_PER_UPDATE = 64;
 
-    private final long tickMilliseconds;
     private final int maximumTicksPerUpdate;
 
+    private @NotNull TickRate tickRate;
     private int speed;
     private boolean paused;
     private long pendingMilliseconds;
@@ -34,7 +38,7 @@ public final class SimulationPacer {
     /**
      * Creates a {@link SimulationPacer} instance at normal speed with {@value #DEFAULT_MAXIMUM_TICKS_PER_UPDATE} ticks per update at most.
      *
-     * @param tickRate the nominal tick duration of the game
+     * @param tickRate the tick duration of the game at the start, its nominal one or that of its game speed
      */
     public SimulationPacer(@NotNull TickRate tickRate) {
         this(tickRate, DEFAULT_MAXIMUM_TICKS_PER_UPDATE);
@@ -43,7 +47,7 @@ public final class SimulationPacer {
     /**
      * Creates a {@link SimulationPacer} instance at normal speed.
      *
-     * @param tickRate              the nominal tick duration of the game
+     * @param tickRate              the tick duration of the game at the start, its nominal one or that of its game speed
      * @param maximumTicksPerUpdate the most ticks one update runs at normal speed, at least {@code 1}
      * @throws IllegalArgumentException if the most ticks are below {@code 1}
      */
@@ -52,12 +56,30 @@ public final class SimulationPacer {
             throw Exceptions.newIllegalArgumentException("Invalid most ticks per update: {0}", maximumTicksPerUpdate);
         }
 
-        this.tickMilliseconds      = tickRate.getMilliseconds();
         this.maximumTicksPerUpdate = maximumTicksPerUpdate;
 
+        this.tickRate            = tickRate;
         this.speed               = NORMAL_SPEED;
         this.paused              = false;
         this.pendingMilliseconds = 0L;
+    }
+
+    /**
+     * @return the current tick duration the pacer runs the ticks at
+     */
+    public @NotNull TickRate getTickRate() {
+        return this.tickRate;
+    }
+
+    /**
+     * Sets the current tick duration, for example when the game speed setting or a game rule changes the speed: from the next update on the
+     * ticks run at it. The pending time is limited to one new tick duration, so a shorter duration starts no burst.
+     *
+     * @param tickRate the tick duration
+     */
+    public void setTickRate(@NotNull TickRate tickRate) {
+        this.tickRate            = tickRate;
+        this.pendingMilliseconds = Math.min(this.pendingMilliseconds, tickRate.getMilliseconds());
     }
 
     /**
@@ -112,17 +134,18 @@ public final class SimulationPacer {
             return 0;
         }
 
+        long tickMilliseconds = this.tickRate.getMilliseconds();
         int limit = this.maximumTicksPerUpdate * this.speed;
         int ran = 0;
 
         this.pendingMilliseconds += Math.max(0L, elapsedMilliseconds) * this.speed;
 
-        while (ran < limit && this.pendingMilliseconds >= this.tickMilliseconds && tick.getAsBoolean()) {
-            this.pendingMilliseconds -= this.tickMilliseconds;
+        while (ran < limit && this.pendingMilliseconds >= tickMilliseconds && tick.getAsBoolean()) {
+            this.pendingMilliseconds -= tickMilliseconds;
             ran++;
         }
 
-        this.pendingMilliseconds = Math.min(this.pendingMilliseconds, this.tickMilliseconds);
+        this.pendingMilliseconds = Math.min(this.pendingMilliseconds, tickMilliseconds);
 
         return ran;
     }

@@ -2,7 +2,8 @@
  * Defines the one driver of every game: the {@link org.fogofwarlabs.sc4j.engine.simulation.Simulation}, bound to one game, runs its ticks with
  * the commands of its {@link org.fogofwarlabs.sc4j.engine.simulation.TickInputs} (several in a fixed order through
  * {@link org.fogofwarlabs.sc4j.engine.simulation.CompositeTickInputs}; the local person's through
- * {@link org.fogofwarlabs.sc4j.engine.simulation.LocalInputs}), the only way commands reach a tick. Its
+ * {@link org.fogofwarlabs.sc4j.engine.simulation.LocalInputs}), the only way commands reach a tick; a game whose inputs exist only after
+ * its setup ticks runs those through the same simulation and binds its inputs before the first regular tick. Its
  * {@link org.fogofwarlabs.sc4j.engine.simulation.TickListener}s hear every tick and restore, its
  * {@link org.fogofwarlabs.sc4j.engine.simulation.TickRecorder} hears each tick once at its command point, its
  * {@link org.fogofwarlabs.sc4j.engine.simulation.HashSchedule} says which ticks give a periodic state hash

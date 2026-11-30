@@ -1,10 +1,14 @@
 package org.fogofwarlabs.sc4j.engine.lockstep;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
+import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.List;
 
 /**
@@ -56,6 +60,26 @@ final class LockstepSessionTest {
     }
 
     @Test
+    void a_malformed_turn_of_a_peer_is_refused_before_any_tick_runs() throws IOException {
+        LockstepPeer first = new LockstepPeer(0);
+        LockstepPeer second = new LockstepPeer(1);
+        InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(List.of(first, second));
+        LockstepGameScenario.Machine machine = this.scenario.createMachine(first, network.getTransport(first), LockstepGameScenario.SEED,
+                                                                           PATROL_TICK);
+        int typeId = this.findFirstCommandId();
+        // One command of a known type whose payload is empty: flags, command count 1, type id and payload length 0, little-endian.
+        byte[] malformed = {0, 1, 0, (byte) typeId, (byte) (typeId >>> Byte.SIZE), 0, 0};
+
+        network.getTransport(second).sendTurn(malformed);
+
+        UncheckedIOException refused = Assertions.assertThrows(UncheckedIOException.class, machine::step);
+
+        Assertions.assertTrue(refused.getMessage().contains(second.toString()), "the refusal names the sender");
+        Assertions.assertEquals(0, machine.getGame().getClock().getTick(), "no tick ran");
+        Assertions.assertEquals(0, machine.getExecuted());
+    }
+
+    @Test
     void a_peer_with_another_game_is_reported_as_a_desync_by_every_participant() throws IOException {
         List<LockstepGameScenario.Machine> machines = this.createMachines(LockstepGameScenario.SEED, LockstepGameScenario.SEED + 1);
 
@@ -88,6 +112,18 @@ final class LockstepSessionTest {
         Assertions.assertEquals(machines.get(0).getDepartures(), machines.get(2).getDepartures());
         Assertions.assertEquals(List.of(), machines.get(1).getDepartures());
         Assertions.assertEquals(3, machines.get(0).getExecuted());
+    }
+
+    private int findFirstCommandId() {
+        CommandRegistry<CommandType<?>> commands = this.scenario.getCommands();
+
+        for (int id = 0; id < commands.getIdCount(); id++) {
+            if (commands.find(id) != null) {
+                return id;
+            }
+        }
+
+        throw Exceptions.newIllegalStateException("The scenario registers no command type.");
     }
 
     private @NotNull List<LockstepGameScenario.@NotNull Machine> createMachines(long firstSeed, long secondSeed) throws IOException {

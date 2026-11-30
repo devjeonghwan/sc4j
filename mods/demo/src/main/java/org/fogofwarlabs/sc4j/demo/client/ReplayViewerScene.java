@@ -321,7 +321,7 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
     }
 
     private @NotNull String answerPause(boolean paused) {
-        this.getPlayer().getPacer().setPaused(paused);
+        this.getPlayer().setPaused(paused);
 
         return paused ? "Paused." : "Resumed.";
     }

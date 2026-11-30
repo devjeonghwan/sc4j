@@ -120,6 +120,29 @@ final class TickRunnerTest {
     }
 
     @Test
+    void a_held_tick_runs_its_commands_and_the_paused_phases_and_keeps_the_game_pause_flag() {
+        List<String> log = new ArrayList<>();
+        Game game = createGame(log);
+        Simulation simulation = new Simulation(game, (commandGame, tick, sink) -> log.add("commands held " + commandGame.getClock().isHeld()));
+        long hash = simulation.computeTickHash();
+
+        game.getClock().holdTick();
+
+        Assertions.assertEquals(hash, simulation.computeTickHash(), "the hold is not hashed");
+
+        simulation.tick();
+        simulation.tick();
+
+        Assertions.assertEquals(List.of("commands held true", "paused 0/0 active", "every 0/0 active",
+                                        "commands held false", "running 1/1 active", "paused 1/1 active", "setup 1/1 active", "every 1/1 active"),
+                                log);
+        Assertions.assertFalse(game.getClock().isPaused(), "the game's own pause flag stays");
+        Assertions.assertFalse(game.getClock().isHeld(), "the hold ends with its tick");
+        Assertions.assertEquals(2, game.getClock().getTick());
+        Assertions.assertEquals(1, game.getClock().getGameTime());
+    }
+
+    @Test
     void periodic_hash_should_report_the_hash_between_ticks_of_every_interval_tick() {
         Game game = createGame(new ArrayList<>());
         Simulation simulation = new Simulation(game);

@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener;
 import org.fogofwarlabs.sc4j.engine.lockstep.DesyncMonitor;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.StateHashCheck;
+import org.fogofwarlabs.sc4j.engine.lockstep.SyncMismatch;
 import org.fogofwarlabs.sc4j.engine.simulation.HashSchedule;
 import org.fogofwarlabs.sc4j.engine.simulation.TickHashListener;
 import org.jetbrains.annotations.NotNull;
@@ -181,10 +182,10 @@ public final class HashExchange {
     }
 
     private void compare(@NotNull LockstepPeer peer, int tick, long hash, int currentTick) {
-        String failure = this.check.check(peer, tick, hash);
+        SyncMismatch mismatch = this.check.check(peer, tick, hash);
 
-        if (failure != null) {
-            this.monitor.report(peer, currentTick, failure);
+        if (mismatch != null) {
+            this.monitor.report(mismatch, currentTick);
         }
     }
 }

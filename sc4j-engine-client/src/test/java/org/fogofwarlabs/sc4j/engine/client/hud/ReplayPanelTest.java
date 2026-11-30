@@ -178,7 +178,7 @@ final class ReplayPanelTest {
         }
 
         Assertions.assertEquals(List.of("seek", "slower", "faster", "next player"), viewer.calls);
-        Assertions.assertTrue(player.getPacer().isPaused(), "the pause button pauses the player");
+        Assertions.assertTrue(player.isPaused(), "the pause button pauses the player");
 
         font.lines.clear();
         canvas.begin(WIDTH, HEIGHT);

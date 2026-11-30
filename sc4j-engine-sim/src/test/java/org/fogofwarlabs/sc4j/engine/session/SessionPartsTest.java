@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.DepartureKind;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
+import org.fogofwarlabs.sc4j.engine.lockstep.SyncMismatch;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.HashSchedule;
@@ -85,9 +86,13 @@ final class SessionPartsTest {
     @Test
     void hash_exchange_should_check_a_received_hash_once_when_the_local_hash_of_its_tick_is_known() throws IOException {
         List<String> desyncs = new ArrayList<>();
+        List<SyncMismatch> mismatches = new ArrayList<>();
         CommandTurnWriter outgoing = new CommandTurnWriter(this.player);
         HashExchange hashes = new HashExchange(this.roster, HashSchedule.every(HASH_INTERVAL), HASH_CAPACITY, outgoing,
-                                               (peer, tick, failure, count) -> desyncs.add(peer + " " + tick));
+                                               (mismatch, tick, count) -> {
+                                                   desyncs.add(mismatch.getPeer() + " " + tick);
+                                                   mismatches.add(mismatch);
+                                               });
         CommandTurn received = this.createTurn(HASH_INTERVAL, HASH + 1);
         List<Long> recorded = new ArrayList<>();
 
@@ -100,6 +105,10 @@ final class SessionPartsTest {
         hashes.check(received, HASH_INTERVAL + 2);
 
         Assertions.assertEquals(List.of("Peer 2 " + (HASH_INTERVAL + 1)), desyncs, "checked once, when the local hash came");
+        Assertions.assertEquals(SyncMismatch.Kind.DIFFERENT_VALUE, mismatches.getFirst().getKind());
+        Assertions.assertEquals(HASH_INTERVAL, mismatches.getFirst().getTick(), "the listener hears the checked tick");
+        Assertions.assertEquals(HASH, mismatches.getFirst().getLocalValue(), "the listener hears the local hash");
+        Assertions.assertEquals(HASH + 1, mismatches.getFirst().getReceivedValue(), "the listener hears the received hash");
         Assertions.assertEquals(List.of(HASH), recorded);
         Assertions.assertEquals(1, hashes.getDesyncMonitor().getMismatchCount());
         Assertions.assertTrue(CommandTurn.read(new PeerTurn(this.local, outgoing.takeTurn()), this.player, this.commands).hasStateHash(),

@@ -17,7 +17,8 @@ import java.io.UncheckedIOException;
 
 /**
  * Runs one game along a timeline of ticks that it can rewind and run again, without any network: the core of a rollback session, a replay
- * seek and anything else that rewinds a game. The timeline runs the ticks of its game through the game's {@link Simulation}, which it creates, with each tick's {@link TickInputs}, and keeps the inputs
+ * seek and anything else that rewinds a game. The timeline runs the ticks of its game through the game's {@link Simulation}, which it creates
+ * or takes before its first regular tick (after the game's setup ticks), with each tick's {@link TickInputs}, and keeps the inputs
  * of every tick it can still reach. Before a run of a tick whose inputs are not confirmed yet it captures the game's state into a ring of reused
  * {@link StateSnapshotBuffer}s: every {@link #getSnapshotInterval()}-th tick, and any tick with no snapshot within one interval before it. A
  * snapshot is captured between ticks, before the tick's commands, and holds the state hash of the tick.
@@ -28,7 +29,8 @@ import java.io.UncheckedIOException;
  *     most a budget of ticks per call;</li>
  *     <li>{@link #rewind} restores the nearest snapshot at or before a tick and runs the ticks up to it;</li>
  *     <li>{@link #confirm} makes the inputs of the ticks below a count final: the timeline releases the snapshots no rewind needs any more and
- *     confirms the ticks that ran with final inputs in the simulation.</li>
+ *     confirms the ticks that ran with final inputs in the simulation;</li>
+ *     <li>{@link #truncate} drops the ticks after the game's tick, so that a rewound game goes on along a new course.</li>
  * </ul>
  * The timeline runs every tick unrecorded ({@link Simulation#tickUnrecorded}): its owner records each tick once its inputs are final
  * ({@link Simulation#recordTick}). The simulation's {@link TickListener}s hear every run and restore, and its {@link TickEffects} journal
@@ -122,13 +124,31 @@ public final class Timeline {
      * @throws IllegalArgumentException if the interval is below {@code 1}
      */
     public Timeline(@NotNull Game game, int snapshotInterval) {
+        this(new Simulation(game), snapshotInterval);
+    }
+
+    /**
+     * Creates a {@link Timeline} instance over a simulation created without inputs, before its first regular tick (after the game's setup
+     * ticks): the timeline binds the simulation's inputs. The timeline starts at the game's tick: the ticks before it are confirmed.
+     *
+     * @param simulation       the simulation of the game, created without inputs
+     * @param snapshotInterval the ticks between two snapshots, at least {@code 1}: a rewind restores at most that many ticks before its
+     *                         target and runs the ticks between again
+     * @throws IllegalArgumentException if the interval is below {@code 1}
+     * @throws IllegalStateException    if the simulation is bound to its inputs already or ran a regular tick
+     */
+    public Timeline(@NotNull Simulation simulation, int snapshotInterval) {
         if (snapshotInterval < 1) {
             throw Exceptions.newIllegalArgumentException("Invalid snapshot interval: {0}", snapshotInterval);
         }
 
+        Game game = simulation.getGame();
+
+        simulation.setInputs(new RunningInputs());
+
         this.snapshotInterval = snapshotInterval;
 
-        this.simulation = new Simulation(game, new RunningInputs());
+        this.simulation = simulation;
         this.costs      = new TimelineCosts();
 
         this.inputs        = new TickInputs[INITIAL_CAPACITY];
@@ -368,6 +388,30 @@ public final class Timeline {
         this.confirmed = ticks;
         this.releaseSnapshots();
         this.simulation.confirm(Math.min(this.confirmed, this.getOldestTick()));
+    }
+
+    /**
+     * Drops the ticks after the game's tick: the present becomes the game's tick, the snapshots after it are released, and the next
+     * {@link #advance} runs a new tick there with new inputs. An owner calls it when a rewound game goes on along a new course, for example a
+     * replay player that runs a paused tick after a seek back.
+     *
+     * @throws IllegalStateException if a tick is dirty or the game's tick lies before the confirmed ticks
+     */
+    public void truncate() {
+        if (this.dirty != NO_TICK || this.tick < this.confirmed) {
+            throw Exceptions.newIllegalStateException("The timeline drops no tick before its confirmed tick {0} or with a dirty tick, at tick {1}.",
+                                                      this.confirmed, this.tick);
+        }
+
+        while (this.snapshotCount > 0 && this.getSnapshotTick(this.snapshotCount - 1) > this.tick) {
+            this.snapshotCount--;
+        }
+
+        for (int dropped = this.tick; dropped < this.present; dropped++) {
+            this.inputs[dropped & (this.inputs.length - 1)] = null;
+        }
+
+        this.present = this.tick;
     }
 
     /**

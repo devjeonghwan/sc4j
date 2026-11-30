@@ -21,11 +21,16 @@ import java.io.IOException;
  *     ticks; during an advancing tick it includes the running one, {@code 1} for the first. Game rules read it.</li>
  * </ul>
  * Both counters and the paused flag are part of the state hash and the state snapshot.
+ * <p>
+ * A driver may hold one tick paused from outside the game ({@link #holdTick()}), for example a replay viewer's pause that keeps running
+ * ticks: the held tick runs as a paused tick, the game's own paused flag stays as it is. The hold is runner state: it lasts until the end of
+ * the tick and is neither hashed nor snapshotted.
  */
 public final class GameClock implements StateHashContributor, SnapshotContributor {
     private int tick;
     private int gameTime;
     private boolean paused;
+    private boolean held;
 
     /**
      * Creates a {@link GameClock} instance before the first tick, not paused.
@@ -34,6 +39,7 @@ public final class GameClock implements StateHashContributor, SnapshotContributo
         this.tick     = 0;
         this.gameTime = 0;
         this.paused   = false;
+        this.held     = false;
     }
 
     /**
@@ -68,6 +74,30 @@ public final class GameClock implements StateHashContributor, SnapshotContributo
         this.paused = paused;
     }
 
+    /**
+     * @return {@code true} if a driver holds the next or running tick paused ({@link #holdTick()}), {@code false} otherwise
+     */
+    public boolean isHeld() {
+        return this.held;
+    }
+
+    /**
+     * @return {@code true} if the next or running tick does not advance the game: the game is paused or a driver holds the tick,
+     *         {@code false} otherwise
+     */
+    public boolean isTickPaused() {
+        return this.paused || this.held;
+    }
+
+    /**
+     * Holds the next tick paused from outside the game: its inputs still hand over their commands, then only the phases that run while paused
+     * run, and the game time does not advance; the game's own paused flag is not changed. A driver calls it between ticks, before the tick
+     * runs (in its inputs' {@link org.fogofwarlabs.sc4j.engine.simulation.TickInputs#prepare}); the hold ends with the tick.
+     */
+    public void holdTick() {
+        this.held = true;
+    }
+
 
     /**
      * Advances the game time at the start of a tick that advances the game.
@@ -80,6 +110,7 @@ public final class GameClock implements StateHashContributor, SnapshotContributo
      * Advances the tick number at the end of a tick.
      */
     void endTick() {
+        this.held = false;
         this.tick++;
     }
 
@@ -108,7 +139,7 @@ public final class GameClock implements StateHashContributor, SnapshotContributo
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values.
+     * Reads this part of the simulation state back, replacing the current values; a hold of the next tick ends.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early
@@ -118,5 +149,6 @@ public final class GameClock implements StateHashContributor, SnapshotContributo
         this.tick     = reader.readInt();
         this.gameTime = reader.readInt();
         this.paused   = reader.readBoolean();
+        this.held     = false;
     }
 }

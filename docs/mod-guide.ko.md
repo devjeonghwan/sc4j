@@ -257,7 +257,7 @@ registration.getSimulation()
 
 **명령**: `OrderType`은 콘텐츠이고, 그 `OrderBehavior`(`MoveBehavior`, `AttackBehavior`, `GatherBehavior`, `BuildBehavior` 등)는 게임마다 등록합니다: `new StandardOrderSystem((game, behaviors) -> behaviors.register(move, new MoveBehavior(16)))`(도착 거리 16 월드 픽셀). 데모: [`DemoOrders`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/order/DemoOrders.java).
 
-**커맨드**: 플레이어의 모든 행동은 고정 id를 가진 `CommandType`들의 `CommandRegistry`에 속한 커맨드입니다(`IssueOrderCommandType`, `TrainUnitCommandType`, `ConstructBuildingCommandType`, 자기 타입). `CommandSink`로 보내고, 게임의 `Simulation`이 `TickInputs`에서 받아 틱 단계 전에 적용합니다. 리플레이와 네트워크 턴이 이를 담으므로 id나 인코딩은 새 모드 버전에서만 바꿉니다.
+**커맨드**: 플레이어의 모든 행동은 고정 id를 가진 `CommandType`들의 `CommandRegistry`에 속한 커맨드입니다(`IssueOrderCommandType`, `TrainUnitCommandType`, `ConstructBuildingCommandType`, 자기 타입). `CommandSink`로 보내고, 게임의 `Simulation`이 `TickInputs`에서 받아 틱 단계 전에 적용합니다. 리플레이와 네트워크 턴이 이를 담으므로 id나 인코딩은 새 모드 버전에서만 바꿉니다. 받거나 기록된 커맨드는 어떤 틱보다 먼저 디코딩됩니다(`CommandRegistry.readCommand`). `read`는 잘못된 페이로드를 `IOException`으로 거부하고 세션은 그 턴을 거부하므로 실행되지 않습니다. `execute`는 형식은 맞지만 게임에 더 없는 것을 가리키는 커맨드를 무시하며, `execute`에서 예외를 던지는 커맨드는 게임을 실패시킵니다.
 
 **자기만의 메커니즘**의 연결 지점:
 
@@ -356,7 +356,7 @@ for (String file : List.of("maps/first-field.json")) {
 
 **게임 보여 주기**:
 
-- `SessionFactory.createLocal`, `createReplay`, `createNetwork`(헤드리스 `GameSession`, 속도는 `SimulationPacer`). 게임의 `GameView`에서 그리고 세션의 `CommandSink`로 커맨드를 보냅니다.
+- `SessionFactory.createLocal`, `createReplay`, `createNetwork`(헤드리스 `GameSession`, 게임 자신의 `SimulationDriver`로도 만듦. 속도는 `SimulationPacer`, 틱 속도는 실행 중 `setTickRate`로 바꿀 수 있음). 게임의 `GameView`에서 그리고 세션의 `CommandSink`로 커맨드를 보냅니다.
 - `CameraScroll`이 `Camera`를 스크롤합니다(`ContinuousScrollRate`, `SteppedScrollRate`).
 - `WorldLayer`들의 `WorldView`: 그림 없이 `TerrainLayer`와 `UnitLayer`, 팩의 그림으로 `TilesetLayer`와 `UnitSpriteLayer`(배율 있는 화면에서는 고해상도 판 `<id>-2x`부터 `<id>-4x`까지, `DetailUtils`, `spriteSheetDetails`).
 - `GameScreen`: HUD 스킨 안의 기본 게임 화면(선택, 커맨드 카드, 미니맵, 자원 표시줄, 선택 패널, 안개). 팩 글꼴이 필요합니다.
@@ -391,7 +391,7 @@ for (String file : List.of("maps/first-field.json")) {
 
 ## 13. 리플레이와 저장 게임
 
-`EngineReplayFormat`(`.sc4r`, 매직 `SC4R`)은 설정, 저장에서 이어 한 게임의 시작 스냅샷, 모든 커맨드를 기록하고 n 틱마다 상태 해시 체크포인트를 남깁니다(`createRecorder(game, interval)`, 게임의 `Simulation`에 설정). `read`, `restoreStart`, `createInputs`가 재생하며 불일치를 셉니다. `ReplayPlayer`는 클라이언트 없이 재생, 일시정지, 속도 변경, 탐색을 합니다. `EngineSaveFormat`(매직 `SC4S`)은 게임 상태를 저장합니다. 둘 다 같은 정체성에서만 불러옵니다. 자기 형식은 `GameFileFormat`(`engine.file`)을 구현합니다. 파일은 저장 폴더(`replays/`, `saves/`)에 두며, `GameFileListScene`이 목록을 보여 줍니다.
+`EngineReplayFormat`(`.sc4r`, 매직 `SC4R`)은 설정, 저장에서 이어 한 게임의 시작 스냅샷, 모든 커맨드를 기록하고 n 틱마다 상태 해시 체크포인트를 남깁니다(`createRecorder(game, interval)`, 게임의 `Simulation`에 설정). `read`, `restoreStart`, `createInputs`가 재생하며 불일치를 셉니다. `ReplayPlayer`는 클라이언트 없이 재생, 일시정지, 속도 변경, 탐색을 합니다. 스냅샷을 못 만드는 게임(`Game.canSnapshot`)은 앞으로만 재생하고, 끝은 입력이 정할 수 있으며(`ReplayEnd`), 일시정지는 틱을 멈추거나 일시정지된 틱을 계속 돌립니다(`ReplayPlayer.PauseMode`). `EngineSaveFormat`(매직 `SC4S`)은 게임 상태를 저장합니다. 둘 다 같은 정체성에서만 불러옵니다. 자기 형식은 `GameFileFormat`(`engine.file`)을 구현합니다. 파일은 저장 폴더(`replays/`, `saves/`)에 두며, `GameFileListScene`이 목록을 보여 줍니다.
 
 ## 14. 네트워크 플레이
 

@@ -1,0 +1,318 @@
+package org.fogofwarlabs.sc4j.engine.session;
+
+import org.fogofwarlabs.sc4j.engine.command.CommandInput;
+import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
+import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.engine.game.GameSetup;
+import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
+import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+
+/**
+ * Tests the playback modes of a {@link ReplayPlayer} on an engine test game: a game that cannot snapshot plays forward only, the inputs may
+ * decide the end of a replay, a viewer pause runs no tick, and a pause with paused ticks runs the inputs' commands and the paused phases
+ * through the simulation that ran the game's setup ticks, also after a seek back.
+ */
+final class ReplayPlayerModesTest {
+    private static final int END_TICK = 8;
+    private static final int SEEK_TICK = 5;
+    private static final int LAST_GAME_TIME = 6;
+    private static final int PLAYED_TICKS = 2;
+    private static final int PAUSED_TICKS = 3;
+    private static final int SNAPSHOT_INTERVAL = 1;
+    private static final int HELD_COMMAND = -1;
+
+    private static final @NotNull SystemKey<CounterSystem> KEY = SystemKey.of("counter", CounterSystem.class);
+
+    /**
+     * Counts the commands and the phase runs of the test game; it contributes to the state hash but writes no snapshot.
+     */
+    private static class CounterSystem implements GameSystem, StateHashContributor {
+        int commands;
+        int heldCommands;
+        int runningPhases;
+        int pausedPhases;
+        int setupPhases;
+
+        @Override
+        public void attach(@NotNull Game game) {
+        }
+
+        @Override
+        public void contributeStateHash(@NotNull StateHash hash) {
+            hash.mix(this.commands);
+            hash.mix(this.heldCommands);
+            hash.mix(this.runningPhases);
+            hash.mix(this.pausedPhases);
+        }
+    }
+
+    /**
+     * Counts like {@link CounterSystem} and writes its counts into the state snapshot, so that its game can snapshot.
+     */
+    private static final class SavedCounterSystem extends CounterSystem implements SnapshotContributor {
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            writer.writeInt(this.commands);
+            writer.writeInt(this.heldCommands);
+            writer.writeInt(this.runningPhases);
+            writer.writeInt(this.pausedPhases);
+        }
+
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            this.commands      = reader.readInt();
+            this.heldCommands  = reader.readInt();
+            this.runningPhases = reader.readInt();
+            this.pausedPhases  = reader.readInt();
+        }
+    }
+
+    /**
+     * Counts one run of a phase schedule in the counter system.
+     */
+    private static final class CountingPhase implements TickPhase {
+        private final @NotNull PhaseSchedule schedule;
+
+        private CountingPhase(@NotNull PhaseSchedule schedule) {
+            this.schedule = schedule;
+        }
+
+        @Override
+        public @NotNull PhaseSchedule getSchedule() {
+            return this.schedule;
+        }
+
+        @Override
+        public void run(@NotNull Game game) {
+            CounterSystem counter = game.getModSystem(KEY);
+
+            switch (this.schedule) {
+                case RUNNING -> counter.runningPhases++;
+                case RUNNING_AND_PAUSED -> counter.pausedPhases++;
+                default -> counter.setupPhases++;
+            }
+        }
+    }
+
+    /**
+     * Counts a command: a game time, or {@value #HELD_COMMAND} for a command of a held tick.
+     */
+    private static final class CountType implements CommandType<Integer> {
+        @Override
+        public int getId() {
+            return 0;
+        }
+
+        @Override
+        public @NotNull Integer read(@NotNull CommandInput input) throws IOException {
+            return input.readInt();
+        }
+
+        @Override
+        public void write(@NotNull Integer command, @NotNull CommandOutput output) {
+            output.writeInt(command);
+        }
+
+        @Override
+        public void execute(@NotNull Game game, @NotNull Player player, @NotNull Integer command) {
+            CounterSystem counter = game.getModSystem(KEY);
+
+            if (command == HELD_COMMAND) {
+                counter.heldCommands++;
+            } else {
+                counter.commands++;
+            }
+        }
+    }
+
+    /**
+     * A command stream that follows the game time: one command at each game time up to its last one, and one at every held tick, as a
+     * viewer's control that acts while paused.
+     */
+    private static final class GameTimeInputs implements TickInputs {
+        private final @NotNull CountType type;
+
+        private GameTimeInputs() {
+            this.type = new CountType();
+        }
+
+        @Override
+        public void submitInputs(@NotNull Game game, int tick, @NotNull CommandSink sink) {
+            int gameTime = game.getClock().getGameTime();
+
+            if (game.getClock().isHeld()) {
+                sink.submit(game.getPlayer(0), this.type, HELD_COMMAND);
+            } else if (gameTime < LAST_GAME_TIME) {
+                sink.submit(game.getPlayer(0), this.type, gameTime);
+            }
+        }
+
+        /**
+         * Ends the replay at the stream's last game time; paused ticks run on.
+         */
+        private boolean isEnded(@NotNull Game game, boolean pausedTick) {
+            return !pausedTick && game.getClock().getGameTime() >= LAST_GAME_TIME;
+        }
+    }
+
+    private static @NotNull Game createGame(boolean snapshots) {
+        GameDefinition definition = new GameDefinition.Builder()
+                .useSystem(KEY, context -> snapshots ? new SavedCounterSystem() : new CounterSystem())
+                .addTickPhase(new CountingPhase(PhaseSchedule.RUNNING))
+                .addTickPhase(new CountingPhase(PhaseSchedule.RUNNING_AND_PAUSED))
+                .addTickPhase(new CountingPhase(PhaseSchedule.RUNNING_AND_SETUP))
+                .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                                                                                       .build();
+
+        return Game.create(definition, setup);
+    }
+
+
+    @Test
+    void a_game_that_cannot_snapshot_plays_forward_only() throws IOException {
+        Game game = createGame(false);
+        ReplayPlayer player = new ReplayPlayer(game, new GameTimeInputs(), END_TICK);
+
+        Assertions.assertFalse(game.canSnapshot());
+        Assertions.assertFalse(player.canSeekBack());
+        Assertions.assertNull(player.findTimeline());
+        Assertions.assertEquals(0, player.getSnapshotInterval());
+
+        player.seek(SEEK_TICK);
+
+        Assertions.assertEquals(SEEK_TICK, player.getTick());
+        Assertions.assertEquals(SEEK_TICK, game.getModSystem(KEY).commands);
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> player.seek(SEEK_TICK - 1), "no seek back");
+
+        while (player.runTick()) {
+            Assertions.assertFalse(player.getSimulation().isFailed());
+        }
+
+        Assertions.assertTrue(player.isFinished());
+        Assertions.assertEquals(END_TICK, player.getTick());
+        Assertions.assertEquals(LAST_GAME_TIME, game.getModSystem(KEY).commands);
+    }
+
+    @Test
+    void the_inputs_may_decide_the_end_of_a_replay() throws IOException {
+        Game game = createGame(true);
+        GameTimeInputs inputs = new GameTimeInputs();
+        ReplayPlayer player = new ReplayPlayer(new Simulation(game), inputs, inputs::isEnded, ReplayPlayer.PauseMode.NO_TICKS, SNAPSHOT_INTERVAL);
+
+        Assertions.assertTrue(game.canSnapshot());
+        Assertions.assertTrue(player.canSeekBack());
+        Assertions.assertEquals(ReplayEnd.UNKNOWN_TICK, player.getEndTick());
+
+        player.seek(Integer.MAX_VALUE);
+
+        Assertions.assertTrue(player.isFinished());
+        Assertions.assertEquals(LAST_GAME_TIME, player.getTick(), "a seek stops where the inputs end the replay");
+        Assertions.assertFalse(player.runTick());
+
+        player.seek(SEEK_TICK - 1);
+
+        Assertions.assertEquals(SEEK_TICK - 1, game.getModSystem(KEY).commands, "a seek back restores the game");
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ReplayEnd.atTick(-1));
+    }
+
+    @Test
+    void a_viewer_pause_runs_no_tick() {
+        Game game = createGame(true);
+        ReplayPlayer player = new ReplayPlayer(game, new GameTimeInputs(), END_TICK);
+        int tickMilliseconds = game.getDefinition().getTickRate().getMilliseconds();
+
+        player.setPaused(true);
+
+        Assertions.assertEquals(ReplayPlayer.PauseMode.NO_TICKS, player.getPauseMode());
+        Assertions.assertEquals(0, player.update(tickMilliseconds * PAUSED_TICKS));
+        Assertions.assertEquals(0, player.getTick());
+    }
+
+    @Test
+    void a_pause_with_paused_ticks_runs_the_inputs_and_the_paused_phases() {
+        Game game = createGame(false);
+        GameTimeInputs inputs = new GameTimeInputs();
+        Simulation simulation = new Simulation(game);
+        CounterSystem counter = game.getModSystem(KEY);
+        int tickMilliseconds = game.getDefinition().getTickRate().getMilliseconds();
+
+        simulation.setupTick();
+
+        ReplayPlayer player = new ReplayPlayer(simulation, inputs, inputs::isEnded, ReplayPlayer.PauseMode.PAUSED_TICKS, SNAPSHOT_INTERVAL);
+
+        Assertions.assertEquals(1, counter.setupPhases, "the setup tick ran through the player's simulation");
+        Assertions.assertEquals(PLAYED_TICKS, player.update(tickMilliseconds * PLAYED_TICKS));
+
+        player.setPaused(true);
+
+        Assertions.assertEquals(PAUSED_TICKS, player.update(tickMilliseconds * PAUSED_TICKS));
+        Assertions.assertEquals(PLAYED_TICKS + PAUSED_TICKS, player.getTick(), "paused ticks count");
+        Assertions.assertEquals(PLAYED_TICKS, game.getClock().getGameTime(), "paused ticks do not advance the game");
+        Assertions.assertEquals(PAUSED_TICKS, counter.heldCommands, "the inputs act while paused");
+        Assertions.assertEquals(PLAYED_TICKS, counter.runningPhases);
+        Assertions.assertEquals(PLAYED_TICKS + PAUSED_TICKS, counter.pausedPhases);
+        Assertions.assertFalse(game.getClock().isPaused(), "the game's own pause flag stays");
+
+        player.setPaused(false);
+
+        while (player.runTick()) {
+            Assertions.assertFalse(game.getClock().isHeld());
+        }
+
+        Assertions.assertEquals(LAST_GAME_TIME, game.getClock().getGameTime());
+        Assertions.assertTrue(player.runPausedTick(), "the end lets paused ticks run on");
+        Assertions.assertEquals(PAUSED_TICKS + 1, counter.heldCommands);
+    }
+
+    @Test
+    void paused_ticks_after_a_seek_back_go_on_from_there_and_play_again_held() throws IOException {
+        Game game = createGame(true);
+        GameTimeInputs inputs = new GameTimeInputs();
+        ReplayPlayer player = new ReplayPlayer(new Simulation(game), inputs, inputs::isEnded, ReplayPlayer.PauseMode.PAUSED_TICKS,
+                                               SNAPSHOT_INTERVAL);
+        CounterSystem counter = game.getModSystem(KEY);
+        Timeline timeline = player.findTimeline();
+
+        Assertions.assertNotNull(timeline);
+
+        player.seek(SEEK_TICK);
+        player.seek(PLAYED_TICKS);
+
+        Assertions.assertTrue(player.runPausedTick());
+        Assertions.assertEquals(PLAYED_TICKS + 1, timeline.getPresentTick(), "the ticks after the seek target are dropped");
+        Assertions.assertEquals(PLAYED_TICKS, game.getClock().getGameTime());
+        Assertions.assertTrue(player.runTick());
+
+        long hash = game.computeStateHash();
+
+        player.seek(1);
+        player.seek(PLAYED_TICKS + 2);
+
+        Assertions.assertEquals(hash, game.computeStateHash(), "the held tick plays again held");
+        Assertions.assertEquals(1, counter.heldCommands);
+        Assertions.assertEquals(PLAYED_TICKS + 1, counter.commands);
+    }
+}

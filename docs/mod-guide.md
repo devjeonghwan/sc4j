@@ -257,7 +257,7 @@ Demo: [`DemoRules`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/rules/
 
 **Orders**: an `OrderType` is content; its `OrderBehavior` (`MoveBehavior`, `AttackBehavior`, `GatherBehavior`, `BuildBehavior`, ...) is registered per game: `new StandardOrderSystem((game, behaviors) -> behaviors.register(move, new MoveBehavior(16)))` (arrival distance 16 world pixels). Demo: [`DemoOrders`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/order/DemoOrders.java).
 
-**Commands**: every player action is a command of a `CommandRegistry` of `CommandType`s with fixed ids (`IssueOrderCommandType`, `TrainUnitCommandType`, `ConstructBuildingCommandType`, own types), sent through a `CommandSink` and applied by the game's `Simulation` from its `TickInputs` before the tick phases. Replays and network turns carry them: change ids or encoding only with a new mod version.
+**Commands**: every player action is a command of a `CommandRegistry` of `CommandType`s with fixed ids (`IssueOrderCommandType`, `TrainUnitCommandType`, `ConstructBuildingCommandType`, own types), sent through a `CommandSink` and applied by the game's `Simulation` from its `TickInputs` before the tick phases. Replays and network turns carry them: change ids or encoding only with a new mod version. A received or recorded command is decoded before any tick runs it (`CommandRegistry.readCommand`): `read` refuses a malformed payload with an `IOException` and the session refuses the turn, so it never executes; `execute` ignores a well-formed command that names what the game no longer has, and a command that throws from `execute` fails the game.
 
 **Mechanics of your own** plug in here:
 
@@ -356,7 +356,7 @@ The mod host opens window, audio and input on the client platform, creates the f
 
 **Showing a game**:
 
-- `SessionFactory.createLocal`, `createReplay`, `createNetwork` (headless `GameSession`, paced by `SimulationPacer`); draw from a `GameView` of the game, send commands to the session's `CommandSink`.
+- `SessionFactory.createLocal`, `createReplay`, `createNetwork` (headless `GameSession`, also around a game's own `SimulationDriver`; paced by `SimulationPacer`, whose tick rate may change at run time with `setTickRate`); draw from a `GameView` of the game, send commands to the session's `CommandSink`.
 - `CameraScroll` scrolls the `Camera` (`ContinuousScrollRate`, `SteppedScrollRate`).
 - `WorldView` of `WorldLayer`s: `TerrainLayer` and `UnitLayer` without art; `TilesetLayer` and `UnitSpriteLayer` with the pack's art (detail versions `<id>-2x` to `<id>-4x` on scaled displays, `DetailUtils`, `spriteSheetDetails`).
 - `GameScreen`: default in-game screen (selection, command card, minimap, resource bar, selection panel, fog) in a HUD skin; needs a pack font.
@@ -391,7 +391,7 @@ The client may use anything. Check like `determinismCheck`: two runs and the rep
 
 ## 13. Replays and saved games
 
-`EngineReplayFormat` (`.sc4r`, magic `SC4R`) records the setup, a start snapshot for a game resumed from a save, and every command with a state hash checkpoint every n ticks (`createRecorder(game, interval)`, set on the game's `Simulation`); `read`, `restoreStart` and `createInputs` play it back and count mismatches. `ReplayPlayer` plays, pauses, changes speed and seeks a replay without a client. `EngineSaveFormat` (magic `SC4S`) stores a game's state. Both load only with an equal identity. Own formats implement `GameFileFormat` (`engine.file`). Keep files in the storage (`replays/`, `saves/`); `GameFileListScene` lists them.
+`EngineReplayFormat` (`.sc4r`, magic `SC4R`) records the setup, a start snapshot for a game resumed from a save, and every command with a state hash checkpoint every n ticks (`createRecorder(game, interval)`, set on the game's `Simulation`); `read`, `restoreStart` and `createInputs` play it back and count mismatches. `ReplayPlayer` plays, pauses, changes speed and seeks a replay without a client; a game that cannot snapshot (`Game.canSnapshot`) plays forward only, the inputs may decide the end (`ReplayEnd`), and the pause runs no tick or ticks held paused (`ReplayPlayer.PauseMode`). `EngineSaveFormat` (magic `SC4S`) stores a game's state. Both load only with an equal identity. Own formats implement `GameFileFormat` (`engine.file`). Keep files in the storage (`replays/`, `saves/`); `GameFileListScene` lists them.
 
 ## 14. Network play
 

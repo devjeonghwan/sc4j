@@ -18,6 +18,13 @@ import java.io.IOException;
  * ({@link org.fogofwarlabs.sc4j.engine.simulation.TickInputs}), in the recorded order of the commands, and changes the game
  * only through its systems, its units and the random generator; what it does depends only on the game, the issuing
  * player and the command.
+ * <p>
+ * Input rule: a command that comes from outside this machine (a received turn of a network session, a replay file) is decoded before any
+ * tick runs it ({@link CommandRegistry#readCommand}). {@link #read} refuses with an {@link IOException} every payload that is not one
+ * well-formed command of the type (a value outside its range included), and the session or the file refuses the whole turn, so a malformed
+ * command never reaches {@link #execute}. A well-formed command may still name what the game no longer has (a unit that died, a type the
+ * content lacks); {@link #execute} ignores such a command. A command that throws from {@link #execute} fails the game
+ * ({@link org.fogofwarlabs.sc4j.engine.game.tick.TickRunner}), so {@link #execute} throws for no command {@link #read} accepts.
  *
  * @param <C> the command class: a decoded payload
  */
@@ -32,7 +39,7 @@ public interface CommandType<C> {
      *
      * @param input the payload of one command, positioned at its first byte
      * @return the command
-     * @throws IOException if the payload is not a command of this type
+     * @throws IOException if the payload is not a well-formed command of this type
      */
     @NotNull C read(@NotNull CommandInput input) throws IOException;
 

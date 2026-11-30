@@ -144,6 +144,36 @@ final class SimulationTest {
     }
 
     @Test
+    void a_simulation_without_inputs_runs_its_setup_ticks_then_takes_its_inputs_once_before_its_first_tick() {
+        List<String> log = new ArrayList<>();
+        NoteType type = new NoteType(log);
+        RecordedNotes inputs = new RecordedNotes(type, Map.of(0, List.of(3)));
+        Simulation simulation = new Simulation(createGame());
+
+        simulation.setupTick();
+        simulation.setupTick();
+        simulation.setInputs(inputs);
+
+        Assertions.assertFalse(simulation.isStarted());
+        Assertions.assertThrows(IllegalStateException.class, () -> simulation.setInputs(inputs), "the inputs are bound once");
+
+        simulation.tick();
+
+        Assertions.assertEquals(List.of("0 0 3"), log);
+        Assertions.assertSame(inputs, simulation.getInputs());
+        Assertions.assertTrue(simulation.isStarted());
+        Assertions.assertThrows(IllegalStateException.class, simulation::setupTick, "no setup tick after a regular tick");
+        Assertions.assertThrows(IllegalStateException.class, () -> new Simulation(createGame(), inputs).setInputs(TickInputs.NONE),
+                                "a simulation created with inputs keeps them");
+
+        Simulation started = new Simulation(createGame());
+
+        started.tick();
+
+        Assertions.assertThrows(IllegalStateException.class, () -> started.setInputs(inputs), "no inputs after a regular tick");
+    }
+
+    @Test
     void the_recorder_should_hear_each_recorded_tick_once_at_its_command_point() {
         List<String> notes = new ArrayList<>();
         List<String> recorded = new ArrayList<>();

@@ -305,7 +305,8 @@ final class InputHistory {
         try {
             input.read(bytes, this.commands);
         } catch (IOException exception) {
-            throw Exceptions.newUncheckedIOException(exception);
+            throw Exceptions.newUncheckedIOException(exception, "The input of {0} for tick {1} is refused before it runs: {2}", input.getPeer(),
+                                                     tick, exception.getMessage());
         }
 
         if (tick > this.latestTicks[index]) {

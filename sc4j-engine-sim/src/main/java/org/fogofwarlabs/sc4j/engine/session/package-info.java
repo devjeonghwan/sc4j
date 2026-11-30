@@ -3,10 +3,11 @@
  * <p>
  * A {@link org.fogofwarlabs.sc4j.engine.session.GameSession} holds one game this machine runs (local, replay or network) with its simulation,
  * the driver of its ticks, the local player and the sink of the local player's commands; the
- * {@link org.fogofwarlabs.sc4j.engine.session.SessionFactory} creates it from a created game, and the
- * {@link org.fogofwarlabs.sc4j.engine.session.SimulationPacer} paces its ticks in real time at a speed. A
- * {@link org.fogofwarlabs.sc4j.engine.session.ReplayPlayer} drives a replay: play, pause, speed and seek to any tick over a
- * {@link org.fogofwarlabs.sc4j.engine.timeline.Timeline}. A client shows a session on top; a headless run, a server or a test uses it alone.
+ * {@link org.fogofwarlabs.sc4j.engine.session.SessionFactory} creates it from a created game or around a game's own driver, and the
+ * {@link org.fogofwarlabs.sc4j.engine.session.SimulationPacer} paces its ticks in real time at a tick rate that may change and a speed. A
+ * {@link org.fogofwarlabs.sc4j.engine.session.ReplayPlayer} drives a replay up to its {@link org.fogofwarlabs.sc4j.engine.session.ReplayEnd}:
+ * play, pause (no ticks or paused ticks), speed and seek to any tick over a {@link org.fogofwarlabs.sc4j.engine.timeline.Timeline}, or
+ * forward only for a game that cannot snapshot. A client shows a session on top; a headless run, a server or a test uses it alone.
  * <p>
  * A {@link org.fogofwarlabs.sc4j.engine.session.NetworkSession} runs one machine's part of a network game under its
  * {@link org.fogofwarlabs.sc4j.engine.session.SessionRules} ({@link org.fogofwarlabs.sc4j.engine.session.SessionKind}); every kind is driven

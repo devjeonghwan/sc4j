@@ -43,13 +43,13 @@ public final class DesyncMonitor {
      * @return {@code true} if the turn matches or carries no sync value, {@code false} otherwise
      */
     public boolean check(@NotNull PeerTurn turn, int tick) {
-        String failure = this.check.check(turn);
+        SyncMismatch mismatch = this.check.check(turn);
 
-        if (failure == null) {
+        if (mismatch == null) {
             return true;
         }
 
-        this.report(turn.getPeer(), tick, failure);
+        this.report(mismatch, tick);
 
         return false;
     }
@@ -57,17 +57,16 @@ public final class DesyncMonitor {
     /**
      * Counts a mismatch that a session found itself, for example in a turn it decoded already, and reports it.
      *
-     * @param peer    the participant whose sync value did not match
-     * @param tick    the tick about to run, with the game in its state before it
-     * @param failure the description of the mismatch
+     * @param mismatch    what was checked and did not match
+     * @param currentTick the tick about to run, with the game in its state before it
      */
-    public void report(@NotNull LockstepPeer peer, int tick, @NotNull String failure) {
+    public void report(@NotNull SyncMismatch mismatch, int currentTick) {
         this.mismatchCount++;
 
         DesyncListener desyncListener = this.listener;
 
         if (desyncListener != null) {
-            desyncListener.onDesync(peer, tick, failure, this.mismatchCount);
+            desyncListener.onDesync(mismatch, currentTick, this.mismatchCount);
         }
     }
 }

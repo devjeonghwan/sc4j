@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.save.EngineSave;
 import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -92,7 +93,10 @@ final class ReplayPlayerTest {
 
         Assertions.assertEquals(SEEK_BACK_TICK, player.getTick());
         Assertions.assertEquals(getRecordedHash(live, SEEK_BACK_TICK), game.computeStateHash());
-        Assertions.assertEquals(1, player.getTimeline().getRestoreCount(), "a seek back restores the snapshot before it");
+        Timeline timeline = player.findTimeline();
+
+        Assertions.assertNotNull(timeline, "the game can snapshot");
+        Assertions.assertEquals(1, timeline.getRestoreCount(), "a seek back restores the snapshot before it");
         Assertions.assertTrue(player.runTick());
         Assertions.assertEquals(getRecordedHash(live, SEEK_BACK_TICK + 1), game.computeStateHash(), "the playback goes on after a seek back");
 
@@ -118,11 +122,11 @@ final class ReplayPlayerTest {
 
         Assertions.assertEquals(1, player.update(tickMilliseconds));
 
-        player.getPacer().setPaused(true);
+        player.setPaused(true);
 
         Assertions.assertEquals(0, player.update(tickMilliseconds));
 
-        player.getPacer().setPaused(false);
+        player.setPaused(false);
         player.getPacer().setSpeed(4);
 
         Assertions.assertEquals(4, player.update(tickMilliseconds));

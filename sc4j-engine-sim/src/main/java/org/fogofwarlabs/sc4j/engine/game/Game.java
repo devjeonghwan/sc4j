@@ -525,6 +525,24 @@ public final class Game implements SnapshotContributor {
 
 
     /**
+     * Tests whether the game can write and read a state snapshot: every system that contributes to the state hash also contributes to the
+     * snapshot. A game that cannot snapshot runs forward only: no timeline, rollback or seek back.
+     *
+     * @return {@code true} if the game can snapshot, {@code false} otherwise
+     */
+    public boolean canSnapshot() {
+        for (int index = 0; index < this.systems.getCount(); index++) {
+            GameSystem system = this.systems.get(index);
+
+            if (system instanceof StateHashContributor && !(system instanceof SnapshotContributor)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * Computes the state hash in the order of the class description. The computation reuses one {@link StateHash} and
      * allocates nothing.
      *

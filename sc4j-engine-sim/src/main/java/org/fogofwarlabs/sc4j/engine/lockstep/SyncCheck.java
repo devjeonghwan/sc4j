@@ -16,7 +16,7 @@ public interface SyncCheck {
      * Checks one received turn.
      *
      * @param turn the received turn
-     * @return the description of the mismatch, or {@code null} if the turn matches or carries no sync value
+     * @return what did not match, or {@code null} if the turn matches or carries no sync value
      */
-    @Nullable String check(@NotNull PeerTurn turn);
+    @Nullable SyncMismatch check(@NotNull PeerTurn turn);
 }

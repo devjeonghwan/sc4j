@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.lockstep;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.*;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -18,6 +19,7 @@ import java.util.List;
  */
 final class CommandTurnTest {
     private static final int NOTE_ID = 1;
+    private static final int CHECKED_NOTE_ID = 0;
     private static final int FRAME = 48;
     private static final long HASH = 0x0123_4567_89AB_CDEFL;
 
@@ -42,6 +44,37 @@ final class CommandTurnTest {
 
         @Override
         public void execute(@NotNull Game game, @NotNull Player player, @NotNull Integer command) {
+        }
+    }
+
+    /**
+     * A test command type whose read refuses a negative note when it builds the command.
+     */
+    private static final class CheckedNoteType implements CommandType<Integer> {
+        @Override
+        public int getId() {
+            return CHECKED_NOTE_ID;
+        }
+
+        @Override
+        public @NotNull Integer read(@NotNull CommandInput input) throws IOException {
+            int note = input.readInt();
+
+            if (note < 0) {
+                throw Exceptions.newIllegalArgumentException("Invalid note: {0}", note);
+            }
+
+            return note;
+        }
+
+        @Override
+        public void write(@NotNull Integer command, @NotNull CommandOutput output) {
+            output.writeInt(command);
+        }
+
+        @Override
+        public void execute(@NotNull Game game, @NotNull Player player, @NotNull Integer command) {
+            throw Exceptions.newIllegalStateException("A refused command executes.");
         }
     }
 
@@ -115,6 +148,29 @@ final class CommandTurnTest {
         Assertions.assertThrows(IOException.class, () -> CommandTurn.read(new PeerTurn(this.peer, unknown), this.player, this.registry));
         Assertions.assertThrows(IOException.class, () -> CommandTurn.read(new PeerTurn(this.peer, turn), null, this.registry));
         Assertions.assertThrows(IOException.class, () -> CommandTurn.read(new PeerTurn(this.peer, truncated), this.player, this.registry));
+    }
+
+    @Test
+    void read_should_refuse_a_command_its_type_fails_to_read_and_keep_none_of_the_turn() throws IOException {
+        CommandRegistry<CommandType<?>> checked = new CommandRegistry<>(CHECKED_NOTE_ID + 1);
+        CheckedNoteType type = new CheckedNoteType();
+        CommandTurnWriter writer = new CommandTurnWriter(this.player);
+        CommandTurn turn = new CommandTurn(this.peer, this.player);
+        LogSink sink = new LogSink();
+
+        checked.register(type);
+        checked.freeze();
+        writer.submit(this.player, type, 1);
+        writer.submit(this.player, type, -1);
+
+        byte[] malformed = writer.takeTurn();
+        IOException refused = Assertions.assertThrows(IOException.class, () -> turn.read(malformed, checked));
+
+        turn.submitTo(sink);
+
+        Assertions.assertTrue(refused.getMessage().contains(this.peer.toString()), "the refusal names the sender");
+        Assertions.assertEquals(0, turn.getCommandCount(), "a refused turn keeps no command");
+        Assertions.assertEquals(List.of(), sink.log);
     }
 
     @Test

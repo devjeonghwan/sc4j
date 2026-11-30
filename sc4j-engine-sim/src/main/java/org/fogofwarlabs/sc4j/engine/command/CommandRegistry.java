@@ -33,6 +33,33 @@ public final class CommandRegistry<T extends CommandType<?>> {
         type.execute(game, player, type.read(input));
     }
 
+    /**
+     * Reads one command of a type from a payload that comes from outside this machine (a received turn, a file), at decode time, before any
+     * tick runs it: the payload must be exactly one command its type reads. A codec that fails with an unchecked exception refuses the payload
+     * as well, so that a malformed command is refused here with a clear reason and never reaches {@link CommandType#execute}.
+     *
+     * @param <C>     the command class
+     * @param type    the command type
+     * @param payload the payload of one command, positioned at its first byte
+     * @return the command
+     * @throws IOException if the type does not read the payload, fails reading it or leaves bytes of it unread
+     */
+    public static <C> @NotNull C readCommand(@NotNull CommandType<C> type, @NotNull CommandInput payload) throws IOException {
+        C command;
+
+        try {
+            command = type.read(payload);
+        } catch (RuntimeException exception) {
+            throw Exceptions.newIOException(exception, "The command id {0} is malformed: its type fails reading it.", type.getId());
+        }
+
+        if (payload.getRemaining() != 0) {
+            throw Exceptions.newIOException("The command id {0} has {1} bytes its type does not read.", type.getId(), payload.getRemaining());
+        }
+
+        return command;
+    }
+
 
     private final @Nullable Object @NotNull [] types;
     private boolean frozen;

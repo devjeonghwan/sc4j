@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.simulation;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -14,8 +15,10 @@ import java.util.List;
 import java.util.function.LongSupplier;
 
 /**
- * Runs the ticks of one game: the one driver of every game, local, headless, network or replay. The simulation is bound to its game and its
- * {@link TickInputs} when it is created; each {@link #tick} prepares the inputs, takes the periodic state hash of its {@link HashSchedule},
+ * Runs the ticks of one game: the one driver of every game, local, headless, network or replay. The simulation is bound to its game when it
+ * is created, and to its {@link TickInputs} either then or, for a game whose input source exists only after its setup ticks, once before
+ * its first regular tick ({@link #setInputs}); the same simulation runs the setup ticks ({@link #setupTick}) and then the regular ticks.
+ * Each {@link #tick} prepares the inputs, takes the periodic state hash of its {@link HashSchedule},
  * runs the game's tick skeleton ({@link org.fogofwarlabs.sc4j.engine.game.tick.TickRunner}) with the inputs' commands at the command point,
  * then tells its {@link TickListener}s and ends the tick in its {@link TickEffects} journal. Network sessions, rollback timelines and replay
  * players are drivers on top of it: they run its ticks and supply its inputs.
@@ -57,7 +60,8 @@ public final class Simulation {
     }
 
     private final @NotNull Game game;
-    private final @NotNull TickInputs inputs;
+    private @NotNull TickInputs inputs;
+    private boolean inputsBound;
 
     private final @NotNull TickEffects effects;
     private final @NotNull List<@NotNull TickListener> listeners;
@@ -70,25 +74,32 @@ public final class Simulation {
     private @Nullable TickHashListener hashListener;
     private int runningTick;
     private boolean recording;
+    private boolean started;
 
     /**
-     * Creates a {@link Simulation} instance of a game without commands.
+     * Creates a {@link Simulation} instance of a game without commands, whose inputs may be set once before its first regular tick
+     * ({@link #setInputs}).
      *
      * @param game the game
      */
     public Simulation(@NotNull Game game) {
-        this(game, TickInputs.NONE);
+        this(game, TickInputs.NONE, false);
     }
 
     /**
-     * Creates a {@link Simulation} instance.
+     * Creates a {@link Simulation} instance bound to its inputs.
      *
      * @param game   the game
      * @param inputs the inputs of every tick
      */
     public Simulation(@NotNull Game game, @NotNull TickInputs inputs) {
-        this.game   = game;
-        this.inputs = inputs;
+        this(game, inputs, true);
+    }
+
+    private Simulation(@NotNull Game game, @NotNull TickInputs inputs, boolean inputsBound) {
+        this.game        = game;
+        this.inputs      = inputs;
+        this.inputsBound = inputsBound;
 
         this.effects      = new TickEffects();
         this.listeners    = new ArrayList<>();
@@ -101,6 +112,7 @@ public final class Simulation {
         this.hashListener = null;
         this.runningTick  = 0;
         this.recording    = false;
+        this.started      = false;
     }
 
     /**
@@ -111,10 +123,26 @@ public final class Simulation {
     }
 
     /**
-     * @return the inputs of every tick
+     * @return the inputs of every tick, {@link TickInputs#NONE} while a simulation created without inputs has none set
      */
     public @NotNull TickInputs getInputs() {
         return this.inputs;
+    }
+
+    /**
+     * Binds the inputs of a simulation created without inputs, once, before its first regular tick: a game whose input source exists only
+     * after its setup ticks runs them through this simulation, then sets the inputs.
+     *
+     * @param inputs the inputs of every tick
+     * @throws IllegalStateException if the simulation is bound to its inputs already or ran a regular tick
+     */
+    public void setInputs(@NotNull TickInputs inputs) {
+        if (this.inputsBound || this.started) {
+            throw Exceptions.newIllegalStateException("The simulation takes its inputs once, before its first regular tick.");
+        }
+
+        this.inputs      = inputs;
+        this.inputsBound = true;
     }
 
     /**
@@ -122,6 +150,14 @@ public final class Simulation {
      */
     public int getTick() {
         return this.game.getClock().getTick();
+    }
+
+    /**
+     * @return {@code true} if the simulation ran a regular tick, so that it runs no further setup tick and takes no inputs any more,
+     *         {@code false} otherwise
+     */
+    public boolean isStarted() {
+        return this.started;
     }
 
     /**
@@ -226,11 +262,15 @@ public final class Simulation {
 
     /**
      * Runs one setup tick: the setup phases inside an active random range, without inputs, tick number, game time or hash, for worlds that
-     * settle before the first tick.
+     * settle before the first tick. The game runs its setup ticks through the simulation that then runs its regular ticks.
      *
-     * @throws IllegalStateException if an earlier tick failed
+     * @throws IllegalStateException if an earlier tick failed or the simulation ran a regular tick
      */
     public void setupTick() {
+        if (this.started) {
+            throw Exceptions.newIllegalStateException("The simulation runs setup ticks only before its first regular tick.");
+        }
+
         this.game.getTickRunner().runSetupTick();
     }
 
@@ -295,6 +335,7 @@ public final class Simulation {
 
         this.runningTick = tick;
         this.recording   = record && this.recorder != null;
+        this.started     = true;
 
         try {
             current.getTickRunner().runTick(this.commandPoint);

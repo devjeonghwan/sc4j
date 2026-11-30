@@ -58,10 +58,10 @@ public final class StateHashCheck implements SyncCheck {
      * Checks one received turn: reads the state hash its header carries and compares it ({@link #check(LockstepPeer, int, long)}).
      *
      * @param turn the received turn
-     * @return the description of the mismatch, or {@code null} if the turn matches or carries no sync value
+     * @return what did not match, or {@code null} if the turn matches or carries no sync value
      */
     @Override
-    public @Nullable String check(@NotNull PeerTurn turn) {
+    public @Nullable SyncMismatch check(@NotNull PeerTurn turn) {
         byte[] bytes = turn.getTurn();
         CommandInput header = this.input.reset(bytes, 0, bytes.length);
         int tick;
@@ -75,7 +75,7 @@ public final class StateHashCheck implements SyncCheck {
             tick = header.readInt();
             hash = header.readUnsigned(CommandTurn.STATE_HASH_BYTES);
         } catch (IOException exception) {
-            return "the turn of " + turn.getPeer() + " ends in its state hash";
+            return SyncMismatch.ofUnreadableValue(turn.getPeer(), "the turn ends in its state hash");
         }
 
         return this.check(turn.getPeer(), tick, hash);
@@ -87,17 +87,17 @@ public final class StateHashCheck implements SyncCheck {
      * @param peer the sending participant
      * @param tick the tick the hash belongs to
      * @param hash the sent state hash
-     * @return the description of the mismatch, or {@code null} if the hashes match
+     * @return what did not match, or {@code null} if the hashes match
      */
-    public @Nullable String check(@NotNull LockstepPeer peer, int tick, long hash) {
+    public @Nullable SyncMismatch check(@NotNull LockstepPeer peer, int tick, long hash) {
         int index = this.find(tick);
 
         if (index < 0) {
-            return "tick " + tick + ": " + peer + " sent " + Long.toHexString(hash) + ", no local state hash";
+            return SyncMismatch.ofNoLocalValue(peer, tick, hash);
         }
 
         if (this.hashes[index] != hash) {
-            return "tick " + tick + ": " + peer + " sent " + Long.toHexString(hash) + ", local " + Long.toHexString(this.hashes[index]);
+            return SyncMismatch.ofDifferentValue(peer, tick, this.hashes[index], hash);
         }
 
         return null;

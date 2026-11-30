@@ -14,7 +14,8 @@ import org.jetbrains.annotations.Nullable;
  * Creates the {@link GameSession}s of a created engine {@link Game}: a local game, a replay or a network game. The mod creates the game and
  * its inputs (its own input stream), its {@link ReplayPlayer} or its network session; the factory binds them to a simulation and its driver.
  * A local game runs each tick when asked and confirms it at once; a replay runs as its player says; a network game runs as its session lets
- * it.
+ * it. A game with its own driver (its own rules of when ticks run, over its own {@link Simulation}) gets a session of any kind around that
+ * driver.
  */
 public final class SessionFactory {
     /**
@@ -80,14 +81,27 @@ public final class SessionFactory {
     }
 
     /**
-     * Creates a {@link GameSession} instance of a replay without local player whose ticks a replay player runs: forward, paused or after a
-     * seek.
+     * Creates a {@link GameSession} instance of a local game whose ticks the game's own driver runs: the local player's commands go to the
+     * game's sink, and the driver's simulation hands over every command through its inputs, the local player's included.
      *
-     * @param player the player of the replay
+     * @param driver      the driver of the game's simulation
+     * @param localPlayer the player of the person at this machine
+     * @param local       the sink of the local player's commands
      * @return the created {@link GameSession} instance
      */
-    public static @NotNull GameSession createReplay(@NotNull ReplayPlayer player) {
-        return new GameSession(GameSession.Kind.REPLAY, player, null, null, null);
+    public static @NotNull GameSession createLocal(@NotNull SimulationDriver driver, @NotNull Player localPlayer, @NotNull CommandSink local) {
+        return new GameSession(GameSession.Kind.LOCAL, driver, localPlayer, local, null);
+    }
+
+    /**
+     * Creates a {@link GameSession} instance of a replay without local player whose ticks a replay driver runs: the engine
+     * {@link ReplayPlayer} (forward, paused or after a seek) or the game's own replay driver.
+     *
+     * @param driver the driver of the replay
+     * @return the created {@link GameSession} instance
+     */
+    public static @NotNull GameSession createReplay(@NotNull SimulationDriver driver) {
+        return new GameSession(GameSession.Kind.REPLAY, driver, null, null, null);
     }
 
     /**
@@ -101,6 +115,20 @@ public final class SessionFactory {
      */
     public static @NotNull GameSession createNetwork(@NotNull NetworkSession session, @Nullable Player localPlayer) {
         return new GameSession(GameSession.Kind.NETWORK, session, localPlayer, session.getOutgoingSink(), session);
+    }
+
+    /**
+     * Creates a {@link GameSession} instance of a network game whose ticks the game's own network driver runs, without an engine
+     * {@link NetworkSession}: the local player's commands go to the game's outgoing sink, and every player's commands come back through the
+     * driver's inputs.
+     *
+     * @param driver      the game's network driver
+     * @param localPlayer the player of the person at this machine, or {@code null} for an observer
+     * @param outgoing    the sink of the local player's commands
+     * @return the created {@link GameSession} instance
+     */
+    public static @NotNull GameSession createNetwork(@NotNull SimulationDriver driver, @Nullable Player localPlayer, @NotNull CommandSink outgoing) {
+        return new GameSession(GameSession.Kind.NETWORK, driver, localPlayer, outgoing, null);
     }
 
 

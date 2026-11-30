@@ -52,8 +52,8 @@ public final class TickRunner {
 
     /**
      * Runs one tick for the game's simulation: activates the random generator, runs the command point, advances the game time and runs the
-     * running phases (or, while paused, only the phases that run while paused), advances the tick number and deactivates the random
-     * generator.
+     * running phases (or, while the game is paused or its driver holds the tick, only the phases that run while paused), advances the tick
+     * number and deactivates the random generator.
      *
      * @param commandPoint applies the commands of the tick, the only external input of the simulation
      * @throws IllegalStateException if an earlier tick failed
@@ -71,7 +71,7 @@ public final class TickRunner {
         try {
             commandPoint.run();
 
-            if (clock.isPaused()) {
+            if (clock.isTickPaused()) {
                 this.phases.runPaused(this.game);
             } else {
                 clock.advanceGameTime();

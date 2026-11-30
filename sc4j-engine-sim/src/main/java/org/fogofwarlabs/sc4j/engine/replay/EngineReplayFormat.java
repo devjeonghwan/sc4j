@@ -351,11 +351,11 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
                                                         tick);
                     }
 
-                    type.read(payloadInput.reset(payload, 0, payload.length));
-
-                    if (payloadInput.getRemaining() != 0) {
-                        throw Exceptions.newIOException("The command id {0} at tick {1} has {2} bytes its type does not read.", typeId, tick,
-                                                        payloadInput.getRemaining());
+                    try {
+                        CommandRegistry.readCommand(type, payloadInput.reset(payload, 0, payload.length));
+                    } catch (IOException exception) {
+                        throw Exceptions.newIOException(exception, "The engine replay's command at tick {0} is refused: {1}", tick,
+                                                        exception.getMessage());
                     }
 
                     recordedCommands.add(new RecordedCommand(tick, playerIndex, type, payload));

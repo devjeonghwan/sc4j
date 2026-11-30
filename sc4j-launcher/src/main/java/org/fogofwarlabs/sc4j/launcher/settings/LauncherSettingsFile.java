@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
-import org.fogofwarlabs.sc4j.catalog.ReleaseVersion;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationDevice;
@@ -164,7 +164,7 @@ public final class LauncherSettingsFile {
 
         Object skippedVersion = object.get(SKIPPED_VERSION_FIELD);
 
-        if (skippedVersion != null && (!(skippedVersion instanceof String version) || ReleaseVersion.parse(version) == null)) {
+        if (skippedVersion != null && (!(skippedVersion instanceof String version) || SemanticVersion.parseTag(version) == null)) {
             throw Exceptions.newIOException("Invalid launcher settings file {0}: skippedVersion must be a version", this.path);
         }
 

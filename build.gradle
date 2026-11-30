@@ -224,6 +224,31 @@ configure((apiModules + publishedTestFixtureModules).unique().collect { name -> 
     }
 }
 
+// The mod API packages: the root packages (org.fogofwarlabs.sc4j.<root>) of the API modules above, which mods compile against. The mod
+// class loader of sc4j-engine (engine.mod.loading.ModClassLoader) takes them from the resource mod-api-packages.txt and loads them only
+// from the runtime, so a mod jar that ships a class of one of them cannot shadow it.
+def modApiPackages = apiModules.collectMany { name ->
+    def packageRoot = file(name + '/src/main/java/org/fogofwarlabs/sc4j')
+    (packageRoot.listFiles() ?: []).findAll { folder -> folder.isDirectory() }.collect { folder -> 'org.fogofwarlabs.sc4j.' + folder.name + '.' }
+}.unique().sort()
+project(':sc4j-engine') { module ->
+    def modApiResources = module.layout.buildDirectory.dir('generated/mod-api-packages')
+    def writeModApiPackages = module.tasks.register('writeModApiPackages') {
+        description = 'Writes the mod API packages into the resources of the engine module (mod-api-packages.txt of ModClassLoader).'
+        inputs.property('modApiPackages', modApiPackages)
+        outputs.dir(modApiResources)
+        doLast {
+            def folder = modApiResources.get().dir('org/fogofwarlabs/sc4j/engine/mod/loading').asFile
+            modApiResources.get().asFile.deleteDir()
+            folder.mkdirs()
+            new File(folder, 'mod-api-packages.txt').setText(modApiPackages.collect { prefix -> prefix + '\n' }.join(''), 'UTF-8')
+        }
+    }
+    module.plugins.withId('java-library') {
+        module.sourceSets.main.resources.srcDir(writeModApiPackages)
+    }
+}
+
 // The Java runtime of the user package: an image of the JDK that runs this build, made with that JDK's own jlink, with the modules that the
 // launcher, the runtime and the mods use: what jdeps finds in their jars and in the JavaFX modules (which stay in launcher/lib/javafx), and
 // the charsets and locale data they look up by name.

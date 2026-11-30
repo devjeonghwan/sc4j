@@ -48,7 +48,7 @@ The annotation on a package-info covers that package (not subpackages); on a cla
 
 The SC4J version (`version` in `gradle.properties`) is a semantic version `MAJOR.MINOR.PATCH`; section 3.2 says which part a change raises.
 
-The engine API version `EngineVersion.CURRENT` (`sc4j-mod-manifest`) is `MAJOR.MINOR` of the SC4J version, taken from the build: `0.1.0-SNAPSHOT` gives `0.1`. The mod plugin writes it into the `engine` field of a mod's `sc4j-mod.json`; the launcher and the runtime run a mod only when the majors are equal and the mod's minor is not higher.
+The engine API version `EngineVersion.CURRENT` (`sc4j-mod-manifest`) is `MAJOR.MINOR` of the SC4J version `Sc4jVersion.CURRENT` (`sc4j-base`), taken from the build: `0.1.0-SNAPSHOT` gives `0.1`. The mod plugin writes it into the `engine` field of a mod's `sc4j-mod.json`; the launcher and the runtime run a mod only when the majors are equal and, at major 0, the minors are equal, or from 1.0 on the mod's minor is not higher.
 
 ### 3.2 What changes which number
 

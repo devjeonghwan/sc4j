@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.pack;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.engine.animation.*;
 import org.fogofwarlabs.sc4j.engine.content.type.ImageType;
 import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
-import org.fogofwarlabs.sc4j.engine.json.JsonObjectReader;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

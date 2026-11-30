@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.demo;
 
-import org.fogofwarlabs.sc4j.base.log.Logging;
+import org.fogofwarlabs.sc4j.base.log.RollingLogFile;
 import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
 import org.fogofwarlabs.sc4j.runtime.cli.ExitCode;
 import org.fogofwarlabs.sc4j.runtime.session.RuntimeSession;
@@ -41,7 +41,7 @@ final class DemoModTest {
 
         Assertions.assertFalse(live.isEmpty());
         Assertions.assertEquals(live, Files.readAllLines(replayHashes));
-        Assertions.assertTrue(Files.readString(install.getLogDirectory(MOD_ID).resolve(Logging.FILE_NAME)).contains("DEMO: replay"));
+        Assertions.assertTrue(Files.readString(install.getLogDirectory(MOD_ID).resolve(RollingLogFile.FILE_NAME)).contains("DEMO: replay"));
     }
 
     @Test

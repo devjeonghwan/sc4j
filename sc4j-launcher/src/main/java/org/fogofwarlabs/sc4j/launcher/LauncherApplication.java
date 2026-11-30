@@ -4,6 +4,7 @@ import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.stage.Stage;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
 import org.fogofwarlabs.sc4j.launcher.launch.LauncherLinkHost;
 import org.fogofwarlabs.sc4j.launcher.peer.LauncherNodeRunner;
 import org.fogofwarlabs.sc4j.launcher.session.LauncherSession;
@@ -11,7 +12,6 @@ import org.fogofwarlabs.sc4j.launcher.translation.LauncherTranslation;
 import org.fogofwarlabs.sc4j.launcher.ui.LauncherWindow;
 import org.fogofwarlabs.sc4j.launcher.ui.session.ChatTone;
 import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
-import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.fogofwarlabs.sc4j.translate.service.TranslationPresetUtils;
 import org.fogofwarlabs.sc4j.translate.service.TranslationStorage;
 import org.fogofwarlabs.sc4j.translate.service.link.TranslationLinkService;
@@ -65,7 +65,7 @@ public final class LauncherApplication extends Application {
         }
 
         InstallLayout install = InstallLayout.of(Path.of(installParameter));
-        LauncherLinkHost link = LauncherLinkHost.open(install, EngineVersion.SC4J_VERSION);
+        LauncherLinkHost link = LauncherLinkHost.open(install, Sc4jVersion.CURRENT.toString());
         LauncherTranslation launcherTranslation = new LauncherTranslation(TranslationStorage.of(install.getUserDataDirectory()),
                                                                           TranslationPresetUtils.getPresets());
         LauncherNodeRunner runner = new LauncherNodeRunner(install);

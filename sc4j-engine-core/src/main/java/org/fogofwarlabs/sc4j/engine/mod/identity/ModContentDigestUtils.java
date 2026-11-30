@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.mod.identity;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -9,7 +9,6 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Enumeration;
@@ -24,11 +23,6 @@ import java.util.zip.ZipFile;
  */
 public final class ModContentDigestUtils {
     /**
-     * The digest algorithm.
-     */
-    public static final @NotNull String DIGEST_ALGORITHM = "SHA-256";
-
-    /**
      * Computes the content digest of a jar.
      *
      * @param jar the mod jar
@@ -36,7 +30,7 @@ public final class ModContentDigestUtils {
      * @throws IOException if the jar cannot be read as a zip file
      */
     public static byte @NotNull [] compute(@NotNull Path jar) throws IOException {
-        MessageDigest digest = createDigest();
+        MessageDigest digest = DigestUtils.newSha256();
         ByteBuffer size = ByteBuffer.allocate(Long.BYTES);
 
         try (ZipFile zip = new ZipFile(jar.toFile())) {
@@ -68,20 +62,6 @@ public final class ModContentDigestUtils {
         }
 
         return digest.digest();
-    }
-
-    /**
-     * Creates a SHA-256 digest.
-     *
-     * @return the created {@link MessageDigest} instance
-     * @throws AssertionError if the SHA-256 algorithm is unavailable
-     */
-    static @NotNull MessageDigest createDigest() {
-        try {
-            return MessageDigest.getInstance(DIGEST_ALGORITHM);
-        } catch (NoSuchAlgorithmException exception) {
-            throw Exceptions.newAssertionError(exception, "Required SHA-256 algorithm is unavailable");
-        }
     }
 
 

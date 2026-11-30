@@ -192,7 +192,7 @@ Players install a released mod from the launcher: the latest GitHub release of t
 | `id` | yes | mod id |
 | `name` | yes | per language: `{"en": "My Mod", "ko": "...", "zh": "..."}`; the launcher shows `en`, `ko` or `zh` (Simplified Chinese), English when the display language is missing |
 | `version` | written by the mod plugin | mod version: the Gradle project's `version`; part of the identity |
-| `engine` | written by the mod plugin | engine API version `MAJOR.MINOR` of the plugin's SC4J version; runs when the majors are equal and the mod's minor is not higher ([API policy 3.1](api-policy.md#31-the-sc4j-version-and-the-engine-api-version)) |
+| `engine` | written by the mod plugin | engine API version `MAJOR.MINOR` of the plugin's SC4J version; runs when the majors are equal and, at major 0, the minors are equal, or from 1.0 on the mod's minor is not higher ([API policy 3.1](api-policy.md#31-the-sc4j-version-and-the-engine-api-version)) |
 | `entry` | yes | fully qualified entry class |
 | `description`, `authors`, `website`, `license` | no | launcher mod details; `license` holds the notation your asset licences ask for |
 | `notices` | no | short legal notices per language like `name`: `[{"en": "Example Game is a trademark of Example Company.", "ko": "..."}]`; the About box lists them under the mod name, in the display language or English |
@@ -312,7 +312,7 @@ The mod id is the `id` of `src/main/resources/sc4j-mod.json`; the mod version is
 | `installMod` | copies the jar into `<install>/mods/` (Gradle property `sc4j.install`) |
 | `sc4jMod` | `id` (optional, must equal the manifest `id`; needed when a build task writes the manifest), `sourceSets` (more source sets in the jar), `install`, `licenses` (files of `META-INF/`) |
 
-The catalog reader `sc4j-catalog` reads what is published: SC4J releases (`ReleaseCheck`, `ReleaseVersion`, `catalog.github`) and the mod catalog (`catalog.mods`). `ReleaseCheck.read(new ReleaseClient(ReleaseClient.GITHUB_API), ReleaseCheck.DEFAULT_REPOSITORY, ReleaseVersion.CURRENT)` reads the latest SC4J release over the network; call it off the frame thread.
+The catalog reader `sc4j-catalog` reads what is published: SC4J releases (`ReleaseCheck`, `catalog.github`, tags read as `SemanticVersion` of `sc4j-base`) and the mod catalog (`catalog.mods`). `ReleaseCheck.read(new ReleaseClient(ReleaseClient.GITHUB_API), ReleaseCheck.DEFAULT_REPOSITORY, Sc4jVersion.CURRENT)` reads the latest SC4J release over the network; call it off the frame thread.
 
 The tasks form the group `sc4j`; `tasks.named('jar') { from(...) }` adds files. A run-time library goes into the jar unless the runtime's `lib/` has it (LWJGL, FFmpeg, ...); check its licence (chapter 17).
 

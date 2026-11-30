@@ -1,13 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.net.transfer;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.HexFormat;
 
@@ -19,14 +19,13 @@ public final class TransferPayload {
     /**
      * The length of a payload digest in bytes.
      */
-    public static final int DIGEST_LENGTH = 32;
+    public static final int DIGEST_LENGTH = DigestUtils.SHA_256_LENGTH;
 
     /**
      * The size of the blocks a payload's bytes are read in to compute their digest.
      */
     static final int READ_BLOCK_SIZE = 0x10000;
 
-    private static final @NotNull String DIGEST_ALGORITHM = "SHA-256";
     private static final int HASH_MULTIPLIER = 31;
 
     /**
@@ -54,7 +53,7 @@ public final class TransferPayload {
      * @throws IOException if the source cannot be read
      */
     public static @NotNull TransferPayload of(@NotNull TransferSource source) throws IOException {
-        MessageDigest digest = createDigest();
+        MessageDigest digest = DigestUtils.newSha256();
         ByteBuffer block = ByteBuffer.allocate(READ_BLOCK_SIZE);
         long size = source.getSize();
 
@@ -65,19 +64,6 @@ public final class TransferPayload {
         }
 
         return new TransferPayload(size, digest.digest());
-    }
-
-    /**
-     * Creates a digest of the payloads' algorithm.
-     *
-     * @return the created {@link MessageDigest} instance
-     */
-    static @NotNull MessageDigest createDigest() {
-        try {
-            return MessageDigest.getInstance(DIGEST_ALGORITHM);
-        } catch (NoSuchAlgorithmException exception) {
-            throw Exceptions.newIllegalStateException(exception, "The digest {0} is not available.", DIGEST_ALGORITHM);
-        }
     }
 
 

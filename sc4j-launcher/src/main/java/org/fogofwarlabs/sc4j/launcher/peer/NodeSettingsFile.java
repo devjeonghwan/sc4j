@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.launcher.peer;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
-import org.fogofwarlabs.sc4j.base.json.JsonReader;
+import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
@@ -90,19 +90,17 @@ public final class NodeSettingsFile {
             return NodeSettings.DEFAULT;
         }
 
-        if (!(JsonReader.parse(contents) instanceof Map<?, ?> object) || !(object.get(FORMAT_FIELD) instanceof Long format) || format != FORMAT ||
-            !(object.get(ROLE_FIELD) instanceof String roleName) || !(NodeRole.fromName(roleName) instanceof NodeRole role) ||
-            !(object.get(PORT_FIELD) instanceof Long port) || port < ConfiguredNode.MINIMUM_PORT || port > ConfiguredNode.MAXIMUM_PORT) {
+        JsonObjectReader file = JsonObjectReader.parse(contents, this.path.toString());
+        long format = file.getLong(FORMAT_FIELD);
+        NodeRole role = NodeRole.fromName(file.getText(ROLE_FIELD));
+        int port = file.getInt(PORT_FIELD);
+        boolean portMapping = file.getBoolean(PORT_MAPPING_FIELD, true);
+
+        if (format != FORMAT || role == null || port < ConfiguredNode.MINIMUM_PORT || port > ConfiguredNode.MAXIMUM_PORT) {
             throw Exceptions.newIOException("Invalid node settings file {0}: expected format {1} with a role and a port", this.path, FORMAT);
         }
 
-        Object portMapping = object.get(PORT_MAPPING_FIELD);
-
-        if (portMapping != null && !(portMapping instanceof Boolean)) {
-            throw Exceptions.newIOException("Invalid node settings file {0}: portMapping must be true or false", this.path);
-        }
-
-        return new NodeSettings(role, port.intValue(), !Boolean.FALSE.equals(portMapping));
+        return new NodeSettings(role, port, portMapping);
     }
 
     /**

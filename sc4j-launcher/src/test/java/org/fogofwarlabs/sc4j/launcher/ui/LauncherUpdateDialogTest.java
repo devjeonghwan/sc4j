@@ -7,7 +7,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.TextArea;
-import org.fogofwarlabs.sc4j.catalog.ReleaseVersion;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseClient;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseProblem;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository;
@@ -261,7 +261,7 @@ final class LauncherUpdateDialogTest {
         LauncherRelease release;
 
         Assertions.assertNotNull(repository);
-        release = updater.findUpdate(repository, ReleaseVersion.parse(RUNNING_VERSION));
+        release = updater.findUpdate(repository, SemanticVersion.parseTag(RUNNING_VERSION));
         Assertions.assertNotNull(release);
 
         return release;

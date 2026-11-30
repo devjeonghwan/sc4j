@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.runtime.session;
 
-import org.fogofwarlabs.sc4j.base.log.Logging;
+import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.log.RollingLogFile;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountException;
@@ -49,6 +50,7 @@ import java.util.function.BooleanSupplier;
  */
 final class RuntimeSessionTest {
     private static final @NotNull String MOD_ID = "recording";
+    private static final @NotNull String AFTER_RUN_MESSAGE = "AFTER RUN: not in the run's log file";
     private static final @NotNull String MANIFEST = """
                                                     {"format": 1, "id": "recording", "name": {"en": "Recording"}, "version": "1.0.0", "engine": "%s", "entry": "%s",
                                                      "settings": [
@@ -103,8 +105,12 @@ final class RuntimeSessionTest {
                                         "replayFormat=" + EngineReplayFormat.NAME, "saveFormats=1"),
                                 Files.readAllLines(storage.resolve(RecordingApplication.LAUNCH_FILE)));
         Assertions.assertTrue(Files.isRegularFile(storage.resolve(RecordingMod.CLOSED_FILE)));
-        Assertions.assertTrue(Files.readString(install.getLogDirectory(MOD_ID).resolve(Logging.FILE_NAME)).contains("RUNTIME END: exit code 0"));
-        Assertions.assertFalse(Logging.isFileEnabled());
+        Path logFile = install.getLogDirectory(MOD_ID).resolve(RollingLogFile.FILE_NAME);
+
+        Logger.of(RuntimeSessionTest.class).info(AFTER_RUN_MESSAGE);
+
+        Assertions.assertTrue(Files.readString(logFile).contains("RUNTIME END: exit code 0"));
+        Assertions.assertFalse(Files.readString(logFile).contains(AFTER_RUN_MESSAGE));
     }
 
     @Test
@@ -113,7 +119,7 @@ final class RuntimeSessionTest {
         Path foreign = Files.writeString(directory.resolve("foreign.bin"), "not a replay of this mod");
 
         Assertions.assertEquals(ExitCode.CONFIGURATION_ERROR, run(install, "--replay", foreign.toString()));
-        Assertions.assertTrue(Files.readString(install.getLogDirectory(MOD_ID).resolve(Logging.FILE_NAME)).contains("is no replay of the mod"));
+        Assertions.assertTrue(Files.readString(install.getLogDirectory(MOD_ID).resolve(RollingLogFile.FILE_NAME)).contains("is no replay of the mod"));
         Assertions.assertEquals(ExitCode.CONFIGURATION_ERROR, run(install, "--replay", directory.resolve("missing.sc4r").toString()));
         Assertions.assertFalse(Files.exists(install.getStorageDirectory(MOD_ID).resolve(RecordingApplication.LAUNCH_FILE)));
     }
@@ -140,7 +146,7 @@ final class RuntimeSessionTest {
         InstallLayout install = createInstall(directory, MANIFEST.formatted("0.1", RefusingMod.class.getName()), true, true);
 
         Assertions.assertEquals(ExitCode.MOD_FAILURE, run(install));
-        Assertions.assertTrue(Files.readString(install.getLogDirectory(MOD_ID).resolve(Logging.FILE_NAME)).contains("is not supported"));
+        Assertions.assertTrue(Files.readString(install.getLogDirectory(MOD_ID).resolve(RollingLogFile.FILE_NAME)).contains("is not supported"));
     }
 
     @Test
@@ -148,7 +154,7 @@ final class RuntimeSessionTest {
         InstallLayout install = createInstall(directory, MANIFEST.formatted("0.1", InvalidSimulationMod.class.getName()), true, true);
 
         Assertions.assertEquals(ExitCode.MOD_FAILURE, run(install));
-        Assertions.assertTrue(Files.readString(install.getLogDirectory(MOD_ID).resolve(Logging.FILE_NAME)).contains("invalid simulation"));
+        Assertions.assertTrue(Files.readString(install.getLogDirectory(MOD_ID).resolve(RollingLogFile.FILE_NAME)).contains("invalid simulation"));
     }
 
     @Test
@@ -172,11 +178,11 @@ final class RuntimeSessionTest {
 
         Files.delete(runner.getStorageDirectory(MOD_ID).resolve(HeadlessMod.RUN_FILE));
         Assertions.assertEquals(ExitCode.MOD_FAILURE, run(runner));
-        Assertions.assertTrue(Files.readString(runner.getLogDirectory(MOD_ID).resolve(Logging.FILE_NAME)).contains("has no client"));
+        Assertions.assertTrue(Files.readString(runner.getLogDirectory(MOD_ID).resolve(RollingLogFile.FILE_NAME)).contains("has no client"));
         Assertions.assertFalse(Files.exists(runner.getStorageDirectory(MOD_ID).resolve(HeadlessMod.RUN_FILE)));
 
         Assertions.assertEquals(ExitCode.MOD_FAILURE, run(nothing, "--headless"));
-        Assertions.assertTrue(Files.readString(nothing.getLogDirectory(MOD_ID).resolve(Logging.FILE_NAME))
+        Assertions.assertTrue(Files.readString(nothing.getLogDirectory(MOD_ID).resolve(RollingLogFile.FILE_NAME))
                                    .contains("registered no first scene, headless runner or application"));
     }
 
@@ -186,7 +192,7 @@ final class RuntimeSessionTest {
         Path socket = directory.resolve("launcher-1.sock");
 
         Assertions.assertEquals(ExitCode.SUCCESS, run(install, "--headless", "--launcher-link", socket.toString()));
-        Assertions.assertTrue(Files.readString(install.getLogDirectory(MOD_ID).resolve(Logging.FILE_NAME)).contains("LAUNCHER LINK: none"));
+        Assertions.assertTrue(Files.readString(install.getLogDirectory(MOD_ID).resolve(RollingLogFile.FILE_NAME)).contains("LAUNCHER LINK: none"));
         Assertions.assertTrue(Files.isRegularFile(install.getStorageDirectory(MOD_ID).resolve(HeadlessMod.RUN_FILE)));
     }
 
@@ -194,7 +200,7 @@ final class RuntimeSessionTest {
     void run_should_give_the_mod_an_unavailable_translator_without_an_installed_preset(@TempDir @NotNull Path directory) throws IOException {
         InstallLayout install = createInstall(directory.resolve("install"), MANIFEST.formatted("0.1", HeadlessMod.class.getName()), true, true);
         Path translationFile = install.getStorageDirectory(MOD_ID).resolve(HeadlessMod.TRANSLATION_FILE);
-        Path logFile = install.getLogDirectory(MOD_ID).resolve(Logging.FILE_NAME);
+        Path logFile = install.getLogDirectory(MOD_ID).resolve(RollingLogFile.FILE_NAME);
 
         Assertions.assertEquals(ExitCode.SUCCESS, run(install, "--headless"));
         Assertions.assertEquals("UNAVAILABLE", Files.readString(translationFile));
@@ -235,7 +241,7 @@ final class RuntimeSessionTest {
         }
 
         Assertions.assertEquals(ExitCode.CONFIGURATION_ERROR, runMod(install, GAME_MOD_IDS.getFirst(), "--headless"));
-        Assertions.assertTrue(Files.readString(install.getLogDirectory(GAME_MOD_IDS.getFirst()).resolve(Logging.FILE_NAME)).contains("value.required"));
+        Assertions.assertTrue(Files.readString(install.getLogDirectory(GAME_MOD_IDS.getFirst()).resolve(RollingLogFile.FILE_NAME)).contains("value.required"));
 
         Files.writeString(game.resolve("game.info"), "info");
         new SettingValuesFile(install.getSharedSettingsFile()).write(Map.of("test-game", game.toString()));
@@ -464,7 +470,7 @@ final class RuntimeSessionTest {
     }
 
     private static @NotNull String readOutput(@NotNull Path folder) throws IOException {
-        Path log = folder.resolve("logs").resolve(Logging.FILE_NAME);
+        Path log = folder.resolve("logs").resolve(RollingLogFile.FILE_NAME);
 
         return Files.readString(folder.resolve("output.txt"), StandardCharsets.UTF_8) + (Files.exists(log) ? Files.readString(log) : "");
     }

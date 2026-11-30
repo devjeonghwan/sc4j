@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.manifest;
 
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationResult;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
-import org.fogofwarlabs.sc4j.manifest.version.ModVersion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -21,7 +21,7 @@ import java.util.List;
 public final class ModManifest {
     private final int format;
     private final @NotNull String id;
-    private final @NotNull ModVersion version;
+    private final @NotNull SemanticVersion version;
     private final @NotNull EngineVersion engine;
     private final @NotNull String entry;
 
@@ -56,7 +56,7 @@ public final class ModManifest {
      * @param tools       the command line tools, in listed order
      * @param folders     the storage folders the launcher offers to open, in listed order
      */
-    ModManifest(int format, @NotNull String id, @NotNull ModVersion version, @NotNull EngineVersion engine, @NotNull String entry,
+    ModManifest(int format, @NotNull String id, @NotNull SemanticVersion version, @NotNull EngineVersion engine, @NotNull String entry,
                 @NotNull LocalizedText name, @Nullable LocalizedText description, @NotNull List<@NotNull String> authors,
                 @Nullable String license, @NotNull List<@NotNull LocalizedText> notices, @Nullable String website, @NotNull ModImages images,
                 @NotNull SettingsSchema settings, @NotNull List<@NotNull ModTool> tools, @NotNull List<@NotNull ModFolder> folders) {
@@ -96,7 +96,7 @@ public final class ModManifest {
     /**
      * @return the mod version ({@code version})
      */
-    public @NotNull ModVersion getVersion() {
+    public @NotNull SemanticVersion getVersion() {
         return this.version;
     }
 

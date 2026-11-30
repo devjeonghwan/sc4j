@@ -1,9 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.mod.loading;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.catalog.ReleaseCheck;
 import org.fogofwarlabs.sc4j.engine.mod.Mod;
+import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
 import org.fogofwarlabs.sc4j.testmod.ExampleMod;
 import org.fogofwarlabs.sc4j.testmod.NotAMod;
+import org.fogofwarlabs.sc4j.translate.Translator;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -11,31 +15,79 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
 /**
- * Tests the isolation of the mod class loader: engine-side packages come only from the runtime, mod classes from the jar
+ * Tests the isolation of the mod class loader: the platform and every mod API package come only from the runtime, mod classes from the jar
  * first.
  */
 final class ModClassLoaderTest {
     private static final @NotNull String MANIFEST = "{}";
-    private static final @NotNull String INJECTED_CLASS = "org.fogofwarlabs.sc4j.engine.mod.InjectedType";
+    private static final @NotNull String INJECTED_CLASS_NAME = "InjectedType";
+    private static final @NotNull List<@NotNull String> MOD_API_PACKAGES = List.of(
+            "org.fogofwarlabs.sc4j.base.",
+            "org.fogofwarlabs.sc4j.catalog.",
+            "org.fogofwarlabs.sc4j.engine.",
+            "org.fogofwarlabs.sc4j.manifest.",
+            "org.fogofwarlabs.sc4j.translate."
+    );
+    /**
+     * One class of each mod API package; the test jar ships its own copy of each.
+     */
+    private static final @NotNull List<@NotNull Class<?>> MOD_API_CLASSES = List.of(
+            Exceptions.class,
+            ReleaseCheck.class,
+            Mod.class,
+            ModManifest.class,
+            Translator.class
+    );
 
     @Test
-    void protected_classes_come_from_the_parent_even_when_the_jar_ships_them(@TempDir @NotNull Path directory) throws IOException,
-                                                                                                                      ClassNotFoundException {
+    void protected_packages_should_be_the_platform_and_the_mod_api_packages() {
+        Assertions.assertEquals(MOD_API_PACKAGES, ModClassLoader.readModApiPackages());
+        Assertions.assertTrue(ModClassLoader.PROTECTED_PACKAGES.containsAll(MOD_API_PACKAGES));
+        Assertions.assertTrue(ModClassLoader.isProtected("java.lang.String"));
+        Assertions.assertTrue(ModClassLoader.isProtected("org.fogofwarlabs.sc4j.translate.service.TranslationService"));
+        Assertions.assertFalse(ModClassLoader.isProtected("org.fogofwarlabs.sc4j.demo.DemoMod"));
+        Assertions.assertFalse(ModClassLoader.isProtected("org.example.ExampleMod"));
+    }
+
+    @Test
+    void a_mod_jar_cannot_shadow_a_class_of_the_mod_api(@TempDir @NotNull Path directory) throws IOException, ClassNotFoundException {
         Map<String, byte[]> entries = TestJarUtils.createEntries(MANIFEST, ExampleMod.class);
         byte[] foreignClass = TestJarUtils.readClass(NotAMod.class);
 
-        entries.put(TestJarUtils.getEntryName(Mod.class), foreignClass);
-        entries.put(INJECTED_CLASS.replace('.', '/') + ".class", foreignClass);
+        for (Class<?> type : MOD_API_CLASSES) {
+            entries.put(TestJarUtils.getEntryName(type), foreignClass);
+        }
 
         try (ModClassLoader loader = createLoader(directory, entries)) {
-            Assertions.assertSame(Mod.class, Class.forName(Mod.class.getName(), false, loader));
-            Assertions.assertThrows(ClassNotFoundException.class, () -> Class.forName(INJECTED_CLASS, false, loader));
-            Assertions.assertNull(loader.getResource(INJECTED_CLASS.replace('.', '/') + ".class"));
-            Assertions.assertTrue(ModClassLoader.isProtected("org.fogofwarlabs.sc4j.runtime.RuntimeMain"));
-            Assertions.assertFalse(ModClassLoader.isProtected("org.example.ExampleMod"));
+            for (Class<?> type : MOD_API_CLASSES) {
+                String entryName = TestJarUtils.getEntryName(type);
+
+                Assertions.assertSame(type, Class.forName(type.getName(), false, loader), type.getName());
+                Assertions.assertEquals(ModClassLoaderTest.class.getClassLoader().getResource(entryName), loader.getResource(entryName), entryName);
+            }
+        }
+    }
+
+    @Test
+    void a_mod_jar_cannot_add_a_class_to_a_mod_api_package(@TempDir @NotNull Path directory) throws IOException {
+        Map<String, byte[]> entries = TestJarUtils.createEntries(MANIFEST, ExampleMod.class);
+        byte[] foreignClass = TestJarUtils.readClass(NotAMod.class);
+
+        for (String prefix : MOD_API_PACKAGES) {
+            entries.put(toEntryName(prefix + INJECTED_CLASS_NAME), foreignClass);
+        }
+
+        try (ModClassLoader loader = createLoader(directory, entries)) {
+            for (String prefix : MOD_API_PACKAGES) {
+                String injected = prefix + INJECTED_CLASS_NAME;
+
+                Assertions.assertThrows(ClassNotFoundException.class, () -> Class.forName(injected, false, loader), injected);
+                Assertions.assertNull(loader.getResource(toEntryName(injected)), injected);
+            }
         }
     }
 
@@ -51,6 +103,10 @@ final class ModClassLoaderTest {
             Assertions.assertSame(Assertions.class, parentOnly);
             Assertions.assertNotNull(loader.getResource(TestJarUtils.MANIFEST_ENTRY));
         }
+    }
+
+    private static @NotNull String toEntryName(@NotNull String className) {
+        return className.replace('.', '/') + ".class";
     }
 
     private static @NotNull ModClassLoader createLoader(@NotNull Path directory, @NotNull Map<String, byte[]> entries) throws IOException {

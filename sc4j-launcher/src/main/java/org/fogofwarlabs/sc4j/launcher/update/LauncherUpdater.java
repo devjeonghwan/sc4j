@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.launcher.update;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.catalog.ReleaseCheck;
-import org.fogofwarlabs.sc4j.catalog.ReleaseVersion;
 import org.fogofwarlabs.sc4j.catalog.github.*;
 import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
 import org.jetbrains.annotations.NotNull;
@@ -59,7 +59,7 @@ public final class LauncherUpdater {
      * @param running the running launcher's version, or {@code null} when it is not a semantic version
      * @return {@code true} if the version is a release version, {@code false} otherwise
      */
-    public static boolean isAutomaticCheckAllowed(@Nullable ReleaseVersion running) {
+    public static boolean isAutomaticCheckAllowed(@Nullable SemanticVersion running) {
         return running != null && !running.isSnapshot();
     }
 
@@ -150,10 +150,10 @@ public final class LauncherUpdater {
      * @throws ReleaseException if the release cannot be read, its tag is not a version, it lacks the package of this platform
      *                          ({@link ReleaseProblem#PLATFORM_MISSING}) or the package's checksum file
      */
-    public @Nullable LauncherRelease findUpdate(@NotNull ReleaseRepository repository, @Nullable ReleaseVersion running) throws ReleaseException {
+    public @Nullable LauncherRelease findUpdate(@NotNull ReleaseRepository repository, @Nullable SemanticVersion running) throws ReleaseException {
         ReleaseCheck check = ReleaseCheck.read(this.client, repository, running);
         Release release = check.getRelease();
-        ReleaseVersion latest = check.getLatestVersion();
+        SemanticVersion latest = check.getLatestVersion();
 
         if (!check.isNewer()) {
             return null;

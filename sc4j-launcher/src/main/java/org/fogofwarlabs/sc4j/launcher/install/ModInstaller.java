@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.install;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.catalog.ReleaseVersion;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseClient;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseException;
 import org.fogofwarlabs.sc4j.catalog.mods.ModRelease;
@@ -239,8 +239,8 @@ public final class ModInstaller {
                 continue;
             }
 
-            ReleaseVersion latestVersion = ReleaseVersion.parse(latest.getTag());
-            ReleaseVersion installedVersion = ReleaseVersion.parse(source.getRelease());
+            SemanticVersion latestVersion = SemanticVersion.parseTag(latest.getTag());
+            SemanticVersion installedVersion = SemanticVersion.parseTag(source.getRelease());
             boolean newer = latestVersion != null && installedVersion != null ? latestVersion.isNewerThan(installedVersion)
                                                                               : !latest.getTag().equals(source.getRelease());
 

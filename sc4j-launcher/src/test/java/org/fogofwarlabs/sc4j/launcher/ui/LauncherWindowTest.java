@@ -14,12 +14,12 @@ import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.beaconlink.client.firewall.FirewallState;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountStore;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
-import org.fogofwarlabs.sc4j.catalog.ReleaseVersion;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseClient;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository;
 import org.fogofwarlabs.sc4j.catalog.test.ReleaseServerScenario;
@@ -338,26 +338,26 @@ final class LauncherWindowTest {
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
             LauncherUpdater updater = new LauncherUpdater(InstallLayout.of(directory), new ReleaseClient(server.getApi()), PackagePlatform.LINUX_X64);
             ReleaseRepository repository = ReleaseRepository.parse(UPDATE_REPOSITORY);
-            ReleaseVersion olderSkipped = ReleaseVersion.parse("1.1.5");
+            SemanticVersion olderSkipped = SemanticVersion.parseTag("1.1.5");
             LauncherRelease newer;
             LauncherSettings skipped;
 
             Assertions.assertNotNull(repository);
             Assertions.assertNotNull(olderSkipped);
             server.addCheckedRelease(UPDATE_REPOSITORY, "v1.2.0", Map.of("SC4J-1.2.0-linux-x64.zip", new byte[]{1}));
-            newer = updater.findUpdate(repository, ReleaseVersion.parse("1.1.0"));
+            newer = updater.findUpdate(repository, SemanticVersion.parseTag("1.1.0"));
             Assertions.assertNotNull(newer);
             skipped = LauncherSettings.DEFAULT.withSkippedVersion(newer.getVersion());
 
             Assertions.assertTrue(LauncherWindow.isUpdateOffered(newer, LauncherSettings.DEFAULT, true, false, null), "newer");
-            Assertions.assertFalse(LauncherWindow.isUpdateOffered(updater.findUpdate(repository, ReleaseVersion.parse("1.2.0")), LauncherSettings.DEFAULT,
+            Assertions.assertFalse(LauncherWindow.isUpdateOffered(updater.findUpdate(repository, SemanticVersion.parseTag("1.2.0")), LauncherSettings.DEFAULT,
                                                                   true, false, null), "same");
             Assertions.assertFalse(LauncherWindow.isUpdateOffered(newer, skipped, true, false, null), "skipped");
             Assertions.assertTrue(LauncherWindow.isUpdateOffered(newer, LauncherSettings.DEFAULT.withSkippedVersion(olderSkipped), true, false, null),
                                   "a release after the skipped one");
             Assertions.assertFalse(LauncherWindow.isUpdateOffered(newer, LauncherSettings.DEFAULT, true, true, null), "running game");
             Assertions.assertFalse(LauncherWindow.isUpdateOffered(newer, LauncherSettings.DEFAULT, false, false, null), "login step");
-            Assertions.assertFalse(LauncherWindow.isUpdateOffered(newer, LauncherSettings.DEFAULT, true, false, ReleaseVersion.parse("v1.2.0")),
+            Assertions.assertFalse(LauncherWindow.isUpdateOffered(newer, LauncherSettings.DEFAULT, true, false, SemanticVersion.parseTag("v1.2.0")),
                                    "once per version");
             Assertions.assertTrue(LauncherWindow.isUpdateOffered(newer, LauncherSettings.DEFAULT, true, false, olderSkipped),
                                   "a release after the one offered");

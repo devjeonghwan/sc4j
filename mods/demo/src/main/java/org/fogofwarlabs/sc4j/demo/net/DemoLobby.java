@@ -15,7 +15,7 @@ import org.fogofwarlabs.sc4j.engine.net.discovery.LanRoomDiscovery;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyState;
 import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart;
 import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkLobby;
-import org.fogofwarlabs.sc4j.engine.rollback.RollbackSettings;
+import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -247,7 +247,7 @@ public final class DemoLobby implements Closeable {
     private @Nullable DatagramLink<@NotNull LinkParticipant> gamePort;
     private int publishedMembers;
     private boolean transportCreated;
-    private @Nullable RollbackSettings rollbackSettings;
+    private @Nullable SessionRules sessionRules;
 
     private boolean closed;
 
@@ -271,26 +271,25 @@ public final class DemoLobby implements Closeable {
         this.gamePort         = null;
         this.publishedMembers = 1;
         this.transportCreated = false;
-        this.rollbackSettings = null;
+        this.sessionRules     = null;
 
         this.closed = false;
     }
 
     /**
-     * @return the rules of a tick-stamped game the host starts, or {@code null} for a turn-based game
+     * @return the session rules the host starts the game with, or {@code null} for the turn-based rules of the room's turn rate
      */
-    public @Nullable RollbackSettings getRollbackSettings() {
-        return this.rollbackSettings;
+    public @Nullable SessionRules getSessionRules() {
+        return this.sessionRules;
     }
 
     /**
-     * Sets whether the host starts a tick-stamped game ({@link org.fogofwarlabs.sc4j.engine.rollback.RollbackSession}) under rules, or a
-     * turn-based one; a joiner takes the host's choice with the start.
+     * Sets the session rules the host starts the game with, for example tick-stamped rules; a joiner takes the host's rules with the start.
      *
-     * @param rollbackSettings the rules of a tick-stamped game, or {@code null} for a turn-based game
+     * @param sessionRules the rules, or {@code null} for the turn-based rules of the room's turn rate
      */
-    public void setRollbackSettings(@Nullable RollbackSettings rollbackSettings) {
-        this.rollbackSettings = rollbackSettings;
+    public void setSessionRules(@Nullable SessionRules sessionRules) {
+        this.sessionRules = sessionRules;
     }
 
     /**
@@ -403,8 +402,13 @@ public final class DemoLobby implements Closeable {
             throw Exceptions.newIllegalStateException("The room has no map.");
         }
 
-        return this.lobby.start(games.createNetworkSetup(map, this.lobby.getMembers(), kind, seed), DemoNetworkSettings.createSchedule(this.turnRate),
-                                this.rollbackSettings);
+        SessionRules rules = this.sessionRules;
+
+        if (rules == null) {
+            rules = SessionRules.turnBased(DemoNetworkSettings.createSchedule(this.turnRate));
+        }
+
+        return this.lobby.start(games.createNetworkSetup(map, this.lobby.getMembers(), kind, seed), rules);
     }
 
     /**

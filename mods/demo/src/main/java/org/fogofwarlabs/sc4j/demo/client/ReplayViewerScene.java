@@ -19,12 +19,12 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplay;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayController;
 import org.fogofwarlabs.sc4j.engine.replay.ReplaySummary;
-import org.fogofwarlabs.sc4j.engine.rollback.RollbackTimeline;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
+import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -38,7 +38,7 @@ import java.util.List;
 /**
  * Plays a replay of the engine format back on the {@link DemoGameScreen}: the replay's game in a replay session without local player (every
  * unit shown), paced by the engine {@link SimulationPacer} at a speed of up to {@value #MAXIMUM_SPEED} times normal, pausable and seekable.
- * The game runs through an engine {@link RollbackTimeline} with the replay's inputs, which takes a state snapshot every
+ * The game runs through an engine {@link Timeline} with the replay's inputs, which takes a state snapshot every
  * {@value #SNAPSHOT_INTERVAL} ticks while playing: a seek forward runs the ticks at once, a seek back restores the nearest earlier snapshot and
  * plays on from there. The
  * console's queue region holds the engine {@link ReplayPanel}: the game time reached and the replay's game time, the speed, a bar to seek
@@ -89,7 +89,7 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Playbac
         @Override
         public boolean runTick() {
             ReplayViewerScene scene = ReplayViewerScene.this;
-            RollbackTimeline playback = scene.requireTimeline();
+            Timeline playback = scene.requireTimeline();
 
             if (scene.isFinished()) {
                 return false;
@@ -113,7 +113,7 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Playbac
     private @Nullable EngineReplay replay;
     private @Nullable Game game;
     private @Nullable ReplayController controller;
-    private @Nullable RollbackTimeline timeline;
+    private @Nullable Timeline timeline;
     private @Nullable GameSession session;
     private @Nullable DemoGameScreen screen;
 
@@ -236,7 +236,7 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Playbac
         }
 
         ReplayController started = read.createController(null);
-        RollbackTimeline playback = new RollbackTimeline(created, SNAPSHOT_INTERVAL);
+        Timeline playback = new Timeline(created, SNAPSHOT_INTERVAL);
 
         this.replay     = read;
         this.game       = created;
@@ -357,7 +357,7 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Playbac
      */
     public void seekTo(int target) throws IOException {
         int tick = Math.clamp(target, 0, this.requireReplay().getTickCount());
-        RollbackTimeline playback = this.requireTimeline();
+        Timeline playback = this.requireTimeline();
         GameSession playing = this.requireSession();
 
         try {
@@ -499,8 +499,8 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Playbac
         return current;
     }
 
-    private @NotNull RollbackTimeline requireTimeline() {
-        RollbackTimeline current = this.timeline;
+    private @NotNull Timeline requireTimeline() {
+        Timeline current = this.timeline;
 
         if (current == null) {
             throw Exceptions.newIllegalStateException("The replay viewer is not open.");

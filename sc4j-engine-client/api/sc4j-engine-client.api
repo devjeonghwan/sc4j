@@ -1529,7 +1529,9 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.WaitingDialog extends
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public boolean isDropButtonAt(float, float);
   public boolean isShown();
-  public org.fogofwarlabs.sc4j.engine.client.hud.WaitingDialog(org.fogofwarlabs.sc4j.engine.lockstep.NetworkSession, org.fogofwarlabs.sc4j.engine.client.text.Font);
+  public int getCountdownSeconds();
+  public org.fogofwarlabs.sc4j.engine.client.hud.WaitingDialog(org.fogofwarlabs.sc4j.engine.session.NetworkSession, org.fogofwarlabs.sc4j.engine.client.text.Font);
+  public static final int HIDDEN = -1;
   public static final java.lang.String DROP_LABEL = "Drop";
   public static final java.lang.String TITLE = "Waiting for players";
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas);

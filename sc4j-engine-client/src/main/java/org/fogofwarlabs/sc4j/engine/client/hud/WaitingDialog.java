@@ -6,10 +6,9 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.skin.HudSkin;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
-import org.fogofwarlabs.sc4j.engine.lockstep.NetworkSession;
-import org.fogofwarlabs.sc4j.engine.lockstep.WaitCountdown;
 import org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -18,8 +17,8 @@ import java.util.function.Function;
 /**
  * Shows the network waiting dialog of a network game in a HUD rectangle: the engine default dialog over the waiting state of the session's
  * barrier of the turns or confirmed inputs ({@link NetworkSession#getWaitingPeers()}). It is shown while the barrier has overdue participants ({@link #isShown}):
- * the title {@value #TITLE} with the countdown's seconds ({@link WaitingPeers#getCountdownSeconds()}) at its right, the name of each overdue
- * participant under it, and the {@value #DROP_LABEL} button, whose left press drops the overdue participants
+ * the title {@value #TITLE} with the seconds until the first overdue participant is dropped ({@link #getCountdownSeconds()}) at its right, the
+ * name of each overdue participant under it, and the {@value #DROP_LABEL} button, whose left press drops the overdue participants
  * ({@link NetworkSession#dropWaitingPeers()}). The names come from the mod ({@link #setPeerNames}), by default {@code Player <n>} of the
  * participant's player. The host lays the dialog out around a point ({@link #placeAt}): its size follows its lines.
  * <p>
@@ -35,6 +34,10 @@ public final class WaitingDialog extends HudBlock {
      * The label of the drop button.
      */
     public static final @NotNull String DROP_LABEL = "Drop";
+    /**
+     * The seconds of a hidden dialog.
+     */
+    public static final int HIDDEN = -1;
 
     private static final @NotNull String PLAYER_PREFIX = "Player ";
     private static final @NotNull String OBSERVER_NAME = "Observer";
@@ -47,6 +50,7 @@ public final class WaitingDialog extends HudBlock {
     private static final float BUTTON_MARGIN = 6;
     private static final float MINIMUM_BUTTON_WIDTH = 96;
     private static final float HALF_DIVISOR = 2;
+    private static final long MILLISECONDS_PER_SECOND = 1000L;
 
     private final @NotNull NetworkSession session;
     private final @NotNull Font font;
@@ -69,7 +73,7 @@ public final class WaitingDialog extends HudBlock {
         this.countdownText = new StringBuilder();
 
         this.peerNames = peer -> {
-            Player player = session.getPlayer(peer);
+            Player player = session.getRoster().getPlayer(peer);
 
             return player != null ? PLAYER_PREFIX + (player.getIndex() + 1) : OBSERVER_NAME;
         };
@@ -89,15 +93,27 @@ public final class WaitingDialog extends HudBlock {
 
 
     /**
+     * Returns the seconds the dialog shows: the time from the waiting state's latest update until the first overdue participant is dropped,
+     * rounded up to whole seconds.
+     *
+     * @return the seconds, {@code 0} once the overdue participants are due to be dropped, or {@link #HIDDEN} while no participant is overdue
+     */
+    public int getCountdownSeconds() {
+        WaitingPeers waiting = this.session.getWaitingPeers();
+        long countdownMillis = waiting == null ? -1L : waiting.getCountdownMillis();
+
+        return countdownMillis < 0L ? HIDDEN : (int) Math.ceilDiv(countdownMillis, MILLISECONDS_PER_SECOND);
+    }
+
+
+    /**
      * Returns whether the block shows something now: the dialog shows while the session's barrier has overdue participants.
      *
-     * @return {@code true} if the session has a waiting state with a countdown open, {@code false} otherwise
+     * @return {@code true} if the session has a waiting state with an overdue participant, {@code false} otherwise
      */
     @Override
     public boolean isShown() {
-        WaitingPeers waiting = this.session.getWaitingPeers();
-
-        return waiting != null && waiting.getCountdownSeconds() != WaitCountdown.CLOSED && !waiting.getOverduePeers().isEmpty();
+        return this.getCountdownSeconds() != HIDDEN;
     }
 
     /**
@@ -117,7 +133,7 @@ public final class WaitingDialog extends HudBlock {
         }
 
         float padding = this.getSkin().getDialogPadding();
-        float contentWidth = this.font.measure(TITLE) + COUNTDOWN_GAP + this.font.measure(this.writeCountdown(waiting));
+        float contentWidth = this.font.measure(TITLE) + COUNTDOWN_GAP + this.font.measure(this.writeCountdown());
 
         for (LockstepPeer peer : overdue) {
             contentWidth = Math.max(contentWidth, this.font.measure(this.peerNames.apply(peer)));
@@ -163,7 +179,7 @@ public final class WaitingDialog extends HudBlock {
         float left = this.getX() + padding;
         float lineHeight = this.font.getLineHeight();
         float lineY = this.getY() + padding;
-        StringBuilder countdown = this.writeCountdown(waiting);
+        StringBuilder countdown = this.writeCountdown();
 
         skin.getDialogBackground().draw(canvas, this.getX(), this.getY(), this.getWidth(), this.getHeight());
         this.font.draw(canvas, TITLE, left, lineY, TITLE_COLOR);
@@ -213,10 +229,10 @@ public final class WaitingDialog extends HudBlock {
         return super.handleInput(event);
     }
 
-    private @NotNull StringBuilder writeCountdown(@NotNull WaitingPeers waiting) {
+    private @NotNull StringBuilder writeCountdown() {
         this.countdownText.setLength(0);
 
-        return this.countdownText.append(Math.max(waiting.getCountdownSeconds(), 0));
+        return this.countdownText.append(Math.max(this.getCountdownSeconds(), 0));
     }
 
     private float getButtonWidth() {

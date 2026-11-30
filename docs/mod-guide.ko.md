@@ -398,7 +398,8 @@ for (String file : List.of("maps/first-field.json")) {
 `sc4j-engine-net`은 락스텝 게임을 실행합니다. 모든 컴퓨터가 시뮬레이션을 실행하고 턴마다 커맨드를 주고받습니다.
 
 - `NetworkLobby`: 멤버, 슬롯, 진영, 준비 표시, 맵 전송(`LobbyMaps`. 기본 `FolderLobbyMaps`는 `MapFolders.of(context.getFiles())` 위에서 `maps/`의 맵을 다이제스트로 찾고 받은 맵을 `maps/downloads/`에 저장), 시작(`NetworkGameStart`). 다른 정체성은 거부합니다.
-- `DatagramLockstepTransport`, `LockstepSession`: 턴. `SessionFactory.createNetwork`가 게임을 실행합니다.
+- `NetworkLobby.start(setup, SessionRules)`: 세션 규칙(`SessionRules.turnBased` 또는 `tickStamped`). `NetworkGameStart.createNetworkSession`이 규칙이 정한 세션을 만듭니다.
+- `DatagramLockstepTransport`, `NetworkSession`(턴 방식 `LockstepSession`, 틱 스탬프 방식 `RollbackSession`): 입력. `SessionFactory.createNetwork`가 게임을 실행합니다.
 - `LanRoomDiscovery`: LAN 방.
 - Beacon.Link(`ModRun.getServices().findBeaconLink()`): 인터넷 방과 커뮤니티.
 

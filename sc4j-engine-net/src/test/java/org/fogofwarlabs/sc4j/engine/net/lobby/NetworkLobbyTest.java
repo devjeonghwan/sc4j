@@ -378,8 +378,8 @@ final class NetworkLobbyTest {
         LockstepPeer second = new LockstepPeer(1);
         InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(List.of(first, second));
         List<LockstepGameScenario.Machine> machines = List.of(
-                this.scenario.createMachine(first, network.getTransport(first), 2, LockstepGameScenario.SEED, PATROL_TICK),
-                this.scenario.createMachine(second, network.getTransport(second), 2, LockstepGameScenario.SEED, NO_ORDER)
+                this.scenario.createMachine(first, network.getTransport(first), LockstepGameScenario.SEED, PATROL_TICK),
+                this.scenario.createMachine(second, network.getTransport(second), LockstepGameScenario.SEED, NO_ORDER)
         );
 
         LockstepGameScenario.run(machines, FRAME_COUNT, () -> {

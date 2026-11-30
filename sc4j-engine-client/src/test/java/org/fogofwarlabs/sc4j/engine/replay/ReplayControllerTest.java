@@ -105,8 +105,8 @@ final class ReplayControllerTest {
         LockstepPeer second = new LockstepPeer(1);
         InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(List.of(first, second));
         List<LockstepGameScenario.Machine> machines = List.of(
-                lockstep.createMachine(first, network.getTransport(first), 2, LockstepGameScenario.SEED, PATROL_TICK),
-                lockstep.createMachine(second, network.getTransport(second), 2, LockstepGameScenario.SEED, MOVE_TICK)
+                lockstep.createMachine(first, network.getTransport(first), LockstepGameScenario.SEED, PATROL_TICK),
+                lockstep.createMachine(second, network.getTransport(second), LockstepGameScenario.SEED, MOVE_TICK)
         );
         GameSetupCodec setupCodec = new GameSetupCodec(List.of(lockstep.getScenario().getWardens(), lockstep.getScenario().getRaiders()), List.of());
         EngineReplayFormat lockstepFormat = new EngineReplayFormat(ReplayGameScenario.createIdentity("1.0.0", 1), lockstep.getCommands(), setupCodec);

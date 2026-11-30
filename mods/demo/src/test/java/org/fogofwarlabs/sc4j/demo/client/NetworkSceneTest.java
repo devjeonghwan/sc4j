@@ -21,6 +21,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.lobby.RecentMaps;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.*;
@@ -294,7 +295,7 @@ final class NetworkSceneTest {
                                   joinerState.getSetup().getPlayers().get(DemoGames.SECOND_SLOT).getFaction());
             runUntil("both games reach the middle",
                      () -> hostState.getClock().getGameTime() >= MID_GAME_TICK && joinerState.getClock().getGameTime() >= MID_GAME_TICK, host, joiner);
-            Assertions.assertEquals(0, hostGame.getNetwork().getNetworkSession().getDesyncMonitor().getMismatchCount(), "no desync");
+            Assertions.assertEquals(0, hostGame.getNetwork().getNetworkSession().getHashExchange().getDesyncMonitor().getMismatchCount(), "no desync");
             host.runFrame();
 
             DemoGameScreen joinerScreen = joinerGame.getScreen();
@@ -552,11 +553,13 @@ final class NetworkSceneTest {
                 Assertions.assertNotNull(hostState);
                 Assertions.assertNotNull(hostGame.getNetwork());
                 Assertions.assertNotNull(joinerGame.getNetwork());
-                Assertions.assertEquals(DemoNetworkSettings.createSchedule(FAST_TURN_RATE).getTicksPerTurn(),
-                                        joinerGame.getNetwork().getStart().getSchedule().getTicksPerTurn(),
+                TurnSchedule joinerSchedule = joinerGame.getNetwork().getStart().getRules().getTurnSchedule();
+
+                Assertions.assertNotNull(joinerSchedule, "the game is turn-based");
+                Assertions.assertEquals(DemoNetworkSettings.createSchedule(FAST_TURN_RATE).getTicksPerTurn(), joinerSchedule.getTicksPerTurn(),
                                         "the game runs at the host's turn rate");
                 runUntil("the game runs", () -> hostState.getClock().getGameTime() >= FIRST_TICKS, host, joiner, pollNode);
-                Assertions.assertEquals(0, hostGame.getNetwork().getNetworkSession().getDesyncMonitor().getMismatchCount(), "no desync");
+                Assertions.assertEquals(0, hostGame.getNetwork().getNetworkSession().getHashExchange().getDesyncMonitor().getMismatchCount(), "no desync");
             }
         }
     }

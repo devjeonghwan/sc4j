@@ -25,8 +25,8 @@ import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplay;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
-import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
-import org.fogofwarlabs.sc4j.engine.rollback.RollbackSettings;
+import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
+import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -61,14 +61,14 @@ final class DemoRollbackTest {
      */
     private static final class Machine {
         private final @NotNull DemoNetworkGame network;
-        private final @NotNull RollbackSession session;
+        private final @NotNull NetworkSession session;
 
         private final @NotNull List<@NotNull Long> tickHashes;
         private boolean ordered;
 
         private Machine(@NotNull DemoNetworkGame network) {
             this.network = network;
-            this.session = (RollbackSession) network.getNetworkSession();
+            this.session = network.getNetworkSession();
 
             this.tickHashes = new ArrayList<>();
             this.ordered    = false;
@@ -85,11 +85,11 @@ final class DemoRollbackTest {
         }
 
         /**
-         * Runs the next tick up to the game's last tick; the person sends a worker to scout with the input stamped at the order tick. Past the
-         * last tick the machine only brings its game up to date.
+         * Runs the next tick up to the game's last tick; the person sends a worker to scout once the game reached the order tick. Past the last
+         * tick the machine only brings its game up to date.
          */
         private void step(@NotNull DemoGames games, @NotNull DemoOrders orders) {
-            if (this.session.getTick() >= TICK_COUNT) {
+            if (this.session.getSimulation().getTick() >= TICK_COUNT) {
                 this.network.update();
 
                 return;
@@ -98,7 +98,7 @@ final class DemoRollbackTest {
             Player person = this.network.getLocalPlayer();
             CommandSink sink = this.network.getSession().getCommandSink();
 
-            if (!this.ordered && this.session.getStampTick() >= ORDER_TICK && person != null && sink != null) {
+            if (!this.ordered && this.session.getSimulation().getTick() >= ORDER_TICK && person != null && sink != null) {
                 IssueOrderCommand command = games.createScoutOrder(this.network.getGame(), person);
 
                 Assertions.assertNotNull(command, "the person has a worker and the map another start location");
@@ -110,7 +110,7 @@ final class DemoRollbackTest {
         }
 
         private boolean isDone() {
-            return this.session.getTick() >= TICK_COUNT && this.session.getConfirmedTick() >= TICK_COUNT;
+            return this.session.getSimulation().getTick() >= TICK_COUNT && this.session.isSettled();
         }
     }
 
@@ -135,8 +135,8 @@ final class DemoRollbackTest {
         Assertions.assertArrayEquals(firstReplay, format.write(second.network.getRecorder().createReplay()), "both machines record the same replay");
         Assertions.assertEquals(COMMAND_COUNT, replay.getCommandCount(), "the scout orders of both people");
         Assertions.assertEquals(first.tickHashes, playedBack.subList(0, TICK_COUNT), "the replay plays the game back");
-        Assertions.assertEquals(0, first.session.getDesyncMonitor().getMismatchCount());
-        Assertions.assertEquals(0, second.session.getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, first.session.getHashExchange().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, second.session.getHashExchange().getDesyncMonitor().getMismatchCount());
     }
 
     @Test
@@ -170,7 +170,7 @@ final class DemoRollbackTest {
                 joiner.getLobby().setReady(true);
                 host.getLobby().setReady(true);
                 waitUntil(host.getLobby()::isReadyToStart, poll);
-                host.setRollbackSettings(RollbackSettings.DEFAULTS);
+                host.setSessionRules(SessionRules.TICK_STAMPED_DEFAULTS);
 
                 NetworkGameStart hostStart = host.start(games, ControllerKind.COMPUTER, SEED);
 
@@ -239,7 +239,7 @@ final class DemoRollbackTest {
             host.getLobby().setReady(true);
             joiner.getLobby().setReady(true);
             link.advanceUntil(host.getLobby()::isReadyToStart, LINK_MILLIS, LINK_STEP_MILLIS, "every member is ready and connected");
-            host.setRollbackSettings(RollbackSettings.DEFAULTS);
+            host.setSessionRules(SessionRules.TICK_STAMPED_DEFAULTS);
 
             NetworkGameStart hostStart = host.start(games, ControllerKind.COMPUTER, SEED);
 

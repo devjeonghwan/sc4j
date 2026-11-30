@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.demo.client.DemoGameScene;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.lockstep.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.net.DatagramLockstepTransport;
 import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMember;
@@ -13,8 +12,8 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
-import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -181,10 +180,9 @@ public final class DemoNetworkGame implements Closeable {
     }
 
     /**
-     * Brings a tick-stamped game up to date without running a new tick ({@link RollbackSession#update}): first receives the network's
-     * datagrams. A turn-based game only receives.
+     * Brings the game up to date without running a new tick ({@link NetworkSession#update}): first receives the network's datagrams.
      *
-     * @return {@code true} if every tick that ran is confirmed, {@code false} otherwise
+     * @return {@code true} if every tick that ran is final ({@link NetworkSession#isSettled()}), {@code false} otherwise
      */
     public boolean update() {
         if (this.left) {
@@ -194,11 +192,7 @@ public final class DemoNetworkGame implements Closeable {
         this.room.pollNetwork();
         this.transport.poll();
 
-        if (this.network instanceof RollbackSession rollback) {
-            return rollback.update() && rollback.getConfirmedTick() >= rollback.getTick();
-        }
-
-        return true;
+        return this.network.update() && this.network.isSettled();
     }
 
     /**

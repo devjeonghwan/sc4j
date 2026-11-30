@@ -6,6 +6,9 @@ import org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
+import org.fogofwarlabs.sc4j.engine.session.InputMode;
+import org.fogofwarlabs.sc4j.engine.session.SessionRules;
+import org.fogofwarlabs.sc4j.engine.session.SessionStatistics;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
@@ -108,11 +111,11 @@ final class RollbackSessionTest {
 
         Assertions.assertEquals(reference, machines.get(0).getConfirmedHashes().subList(0, FRAME_COUNT));
         Assertions.assertEquals(reference, machines.get(1).getConfirmedHashes().subList(0, FRAME_COUNT));
-        Assertions.assertTrue(machines.get(0).getSession().getRollbackCount() > 0);
-        Assertions.assertTrue(machines.get(0).getSession().getResimulatedTicks() > 0);
-        Assertions.assertTrue(machines.get(0).getSession().getTimeSyncHolds() > 0);
-        Assertions.assertEquals(0, machines.get(0).getSession().getDesyncMonitor().getMismatchCount());
-        Assertions.assertEquals(0, machines.get(1).getSession().getDesyncMonitor().getMismatchCount());
+        Assertions.assertTrue(machines.get(0).getSession().getStatistics().getRollbackCount() > 0);
+        Assertions.assertTrue(machines.get(0).getSession().getStatistics().getResimulatedTicks() > 0);
+        Assertions.assertTrue(machines.get(0).getSession().getStatistics().getHeldTicks() > 0);
+        Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, machines.get(1).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
         this.assertSameReplays(recorders);
     }
 
@@ -131,11 +134,11 @@ final class RollbackSessionTest {
 
         for (RollbackGameScenario.Machine machine : machines) {
             Assertions.assertEquals(reference, machine.getConfirmedHashes().subList(0, FRAME_COUNT));
-            Assertions.assertEquals(0, machine.getSession().getDesyncMonitor().getMismatchCount());
+            Assertions.assertEquals(0, machine.getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
         }
 
-        Assertions.assertTrue(machines.get(0).getSession().getRollbackCount() + machines.get(2).getSession().getRollbackCount() > 0);
-        Assertions.assertEquals(0, machines.get(1).getSession().getRollbackCount());
+        Assertions.assertTrue(machines.get(0).getSession().getStatistics().getRollbackCount() + machines.get(2).getSession().getStatistics().getRollbackCount() > 0);
+        Assertions.assertEquals(0, machines.get(1).getSession().getStatistics().getRollbackCount());
         this.assertSameReplays(recorders);
     }
 
@@ -143,14 +146,22 @@ final class RollbackSessionTest {
     void a_delay_change_never_stamps_before_a_sent_input_and_sends_the_skipped_ticks_empty() throws IOException {
         LockstepPeer peer = new LockstepPeer(0);
         InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(List.of(peer));
-        DelayPolicy policy = (tick, costs, settings, current) -> {
-            int delay = tick < LONG_DELAY_TICK ? SHORT_DELAY : tick < SHORT_DELAY_TICK ? LONG_DELAY : ROLLBACK_DELAY;
+        DelayPolicy policy = new DelayPolicy() {
+            @Override
+            public @NotNull DelayChoice chooseInitial(@NotNull SessionRules rules) {
+                return new DelayChoice(SHORT_DELAY, InputMode.DELAY);
+            }
 
-            return new DelayChoice(delay, InputMode.DELAY);
+            @Override
+            public @NotNull DelayChoice choose(@NotNull DelayContext context) {
+                int tick = context.getTick();
+                int delay = tick < LONG_DELAY_TICK ? SHORT_DELAY : tick < SHORT_DELAY_TICK ? LONG_DELAY : ROLLBACK_DELAY;
+
+                return new DelayChoice(delay, InputMode.DELAY);
+            }
         };
-        RollbackGameScenario.Machine machine = this.scenario.createMachine(peer, network.getTransport(peer), 1, RollbackGameScenario.SETTINGS,
-                                                                           policy, LONG_DELAY_TICK - 1, LONG_DELAY_TICK, SHORT_DELAY_TICK,
-                                                                           LAST_ORDER_TICK);
+        RollbackGameScenario.Machine machine = this.scenario.createMachine(peer, network.getTransport(peer), RollbackGameScenario.RULES, policy,
+                                                                           LONG_DELAY_TICK - 1, LONG_DELAY_TICK, SHORT_DELAY_TICK, LAST_ORDER_TICK);
         CommandTickRecorder recorder = new CommandTickRecorder();
 
         machine.setRecorder(recorder);
@@ -171,8 +182,8 @@ final class RollbackSessionTest {
         RollbackGameScenario.run(machines, FRAME_COUNT, (round, machine) -> true, () -> {
         });
 
-        Assertions.assertTrue(machines.get(0).getSession().getDesyncMonitor().getMismatchCount() > 0);
-        Assertions.assertTrue(machines.get(1).getSession().getDesyncMonitor().getMismatchCount() > 0);
+        Assertions.assertTrue(machines.get(0).getSession().getHashExchange().getDesyncMonitor().getMismatchCount() > 0);
+        Assertions.assertTrue(machines.get(1).getSession().getHashExchange().getDesyncMonitor().getMismatchCount() > 0);
         Assertions.assertEquals(machines.get(0).getConfirmedHashes().subList(0, ALTER_TICK - 1),
                                 machines.get(1).getConfirmedHashes().subList(0, ALTER_TICK - 1));
     }
@@ -190,7 +201,7 @@ final class RollbackSessionTest {
         Assertions.assertEquals(List.of((LEAVE_TICK + DELAY) + " Peer 1 LEFT (" + LEAVE_REASON + ")"), machines.get(0).getDepartures());
         Assertions.assertEquals(machines.get(0).getDepartures(), machines.get(2).getDepartures());
         Assertions.assertEquals(machines.get(0).getConfirmedHashes().subList(0, FRAME_COUNT), machines.get(2).getConfirmedHashes().subList(0, FRAME_COUNT));
-        Assertions.assertEquals(0, machines.get(0).getSession().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
     }
 
     @Test
@@ -205,7 +216,7 @@ final class RollbackSessionTest {
 
         TickEffects effects = session.getSimulation().getEffects();
 
-        Assertions.assertTrue(session.getRollbackCount() > 0);
+        Assertions.assertTrue(session.getStatistics().getRollbackCount() > 0);
         Assertions.assertTrue(effects.getSkippedCount() > 0);
         Assertions.assertTrue(effects.getCancelledCount() > 0);
         Assertions.assertEquals(effects.getPlayedCount() - effects.getCancelledCount(), EFFECTS_PER_TICK * session.getTick());
@@ -226,7 +237,7 @@ final class RollbackSessionTest {
         for (int index = 0; index < peers.size(); index++) {
             LockstepPeer peer = peers.get(index);
 
-            machines.add(this.scenario.createMachine(peer, network.getTransport(peer), peers.size(), RollbackGameScenario.SETTINGS,
+            machines.add(this.scenario.createMachine(peer, network.getTransport(peer), RollbackGameScenario.RULES,
                                                      RollbackGameScenario.createFixedPolicy(delays[index], modes[index]),
                                                      orderTicks[index % orderTicks.length]));
         }
@@ -248,7 +259,7 @@ final class RollbackSessionTest {
         });
 
         for (RollbackGameScenario.Machine machine : machines) {
-            Assertions.assertEquals(0, machine.getSession().getRollbackCount());
+            Assertions.assertEquals(0, machine.getSession().getStatistics().getRollbackCount());
         }
 
         return machines.get(0).getConfirmedHashes().subList(0, FRAME_COUNT);

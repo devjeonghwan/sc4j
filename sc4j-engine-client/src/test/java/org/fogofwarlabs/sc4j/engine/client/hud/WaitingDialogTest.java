@@ -21,6 +21,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -120,15 +121,17 @@ final class WaitingDialogTest {
         }
     }
 
-    private static @NotNull GameSession createNetworkSession(@NotNull SkirmishSessionScenario skirmish, @NotNull LockstepTransport transport) {
+    private static @NotNull GameSession createNetworkSession(@NotNull SkirmishSessionScenario skirmish, @NotNull LockstepTransport transport,
+                                                             @NotNull LockstepPeer remote) {
         Game game = skirmish.getSession().getGame();
         CommandRegistry<CommandType<?>> commands = new CommandRegistry<>(1);
         Player localPlayer = game.getPlayer(SkirmishSessionScenario.LOCAL_SLOT);
 
         commands.freeze();
 
-        LockstepSession lockstep = new LockstepSession(game, transport, commands, new LockstepPeer(0),
-                                                       List.of(localPlayer, game.getPlayer(REMOTE_SLOT)), new TurnSchedule(1, 1), null, null);
+        LockstepPeer local = new LockstepPeer(0);
+        SessionRoster roster = SessionRoster.of(List.of(local, remote), List.of(localPlayer, game.getPlayer(REMOTE_SLOT)), local);
+        LockstepSession lockstep = new LockstepSession(game, transport, commands, roster, new TurnSchedule(1, 1), null, null);
 
         return SessionFactory.createNetwork(lockstep, localPlayer);
     }
@@ -143,7 +146,7 @@ final class WaitingDialogTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         LockstepPeer remote = new LockstepPeer(1);
         StalledTransport transport = new StalledTransport();
-        GameSession session = createNetworkSession(skirmish, transport);
+        GameSession session = createNetworkSession(skirmish, transport, remote);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
         PressListener listener = new PressListener();
 
@@ -169,7 +172,7 @@ final class WaitingDialogTest {
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertTrue(dialog.isShown());
-            Assertions.assertEquals(COUNTDOWN_SECONDS, transport.getWaitingPeers().getCountdownSeconds());
+            Assertions.assertEquals(COUNTDOWN_SECONDS, dialog.getCountdownSeconds());
             Assertions.assertEquals(WIDTH / HALF_DIVISOR, dialog.getX() + dialog.getWidth() / HALF_DIVISOR,
                                     "the dialog stands at the world's centre");
             Assertions.assertEquals((GameScreen.RESOURCE_BAR_HEIGHT + HEIGHT - GameScreen.PANEL_HEIGHT) / HALF_DIVISOR,
@@ -207,7 +210,7 @@ final class WaitingDialogTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         LockstepPeer remote = new LockstepPeer(1);
         StalledTransport transport = new StalledTransport();
-        GameSession session = createNetworkSession(skirmish, transport);
+        GameSession session = createNetworkSession(skirmish, transport, remote);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
         try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), new FixedFont(), new SquareProjection(),

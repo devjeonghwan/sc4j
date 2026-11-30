@@ -39,8 +39,8 @@ final class LockstepSessionTest {
         Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(1).getTickHashes());
         Assertions.assertEquals(2, machines.get(0).getExecuted());
         Assertions.assertEquals(2, machines.get(1).getExecuted());
-        Assertions.assertEquals(0, machines.get(0).getSession().getDesyncMonitor().getMismatchCount());
-        Assertions.assertEquals(0, machines.get(1).getSession().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, machines.get(1).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
     }
 
     @Test
@@ -62,8 +62,8 @@ final class LockstepSessionTest {
         LockstepGameScenario.run(machines, FRAME_COUNT, () -> {
         });
 
-        Assertions.assertTrue(machines.get(0).getSession().getDesyncMonitor().getMismatchCount() > 0);
-        Assertions.assertTrue(machines.get(1).getSession().getDesyncMonitor().getMismatchCount() > 0);
+        Assertions.assertTrue(machines.get(0).getSession().getHashExchange().getDesyncMonitor().getMismatchCount() > 0);
+        Assertions.assertTrue(machines.get(1).getSession().getHashExchange().getDesyncMonitor().getMismatchCount() > 0);
     }
 
     @Test
@@ -73,9 +73,9 @@ final class LockstepSessionTest {
         LockstepPeer third = new LockstepPeer(2);
         InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(List.of(first, second, third));
         List<LockstepGameScenario.Machine> machines = List.of(
-                this.scenario.createMachine(first, network.getTransport(first), 3, LockstepGameScenario.SEED, PATROL_TICK),
-                this.scenario.createMachine(second, network.getTransport(second), 3, LockstepGameScenario.SEED, MOVE_TICK),
-                this.scenario.createMachine(third, network.getTransport(third), 3, LockstepGameScenario.SEED, THIRD_ORDER_TICK)
+                this.scenario.createMachine(first, network.getTransport(first), LockstepGameScenario.SEED, PATROL_TICK),
+                this.scenario.createMachine(second, network.getTransport(second), LockstepGameScenario.SEED, MOVE_TICK),
+                this.scenario.createMachine(third, network.getTransport(third), LockstepGameScenario.SEED, THIRD_ORDER_TICK)
         );
 
         machines.get(1).setLeave(LEAVE_TICK, LEAVE_REASON);
@@ -96,7 +96,7 @@ final class LockstepSessionTest {
         InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(List.of(first, second));
 
         // Both peers play the scout's player, each machine's session with its own game's player object.
-        return List.of(this.scenario.createMachine(first, network.getTransport(first), 2, firstSeed, PATROL_TICK),
-                       this.scenario.createMachine(second, network.getTransport(second), 2, secondSeed, MOVE_TICK));
+        return List.of(this.scenario.createMachine(first, network.getTransport(first), firstSeed, PATROL_TICK),
+                       this.scenario.createMachine(second, network.getTransport(second), secondSeed, MOVE_TICK));
     }
 }

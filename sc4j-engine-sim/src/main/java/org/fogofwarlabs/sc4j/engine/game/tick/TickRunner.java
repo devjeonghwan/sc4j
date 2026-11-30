@@ -3,12 +3,14 @@ package org.fogofwarlabs.sc4j.engine.game.tick;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Runs the ticks of one game inside the engine tick skeleton (see the package description): random range, command application point, game
  * time, phases and tick number. The game creates its runner; the game's {@link org.fogofwarlabs.sc4j.engine.simulation.Simulation}, the one
- * driver of its ticks, runs them and fills the command point.
+ * driver of its ticks, runs them and fills the command point. Its construction and its tick runs are engine internals: no other caller runs a
+ * game's ticks.
  * <p>
  * A tick whose command point or phase throws fails the game: the random generator becomes inactive, the exception propagates and every later
  * tick is refused, because the game state is then only partly updated.
@@ -20,11 +22,12 @@ public final class TickRunner {
     private boolean failed;
 
     /**
-     * Creates a {@link TickRunner} instance. The game creates its runner.
+     * Creates a {@link TickRunner} instance. Only the game creates its runner.
      *
      * @param game   the game
      * @param phases the phases of the game's ticks
      */
+    @ApiStatus.Internal
     public TickRunner(@NotNull Game game, @NotNull TickPhaseList phases) {
         this.game   = game;
         this.phases = phases;
@@ -55,6 +58,7 @@ public final class TickRunner {
      * @param commandPoint applies the commands of the tick, the only external input of the simulation
      * @throws IllegalStateException if an earlier tick failed
      */
+    @ApiStatus.Internal
     public void runTick(@NotNull Runnable commandPoint) {
         this.requireUsable();
 
@@ -92,6 +96,7 @@ public final class TickRunner {
      *
      * @throws IllegalStateException if an earlier tick failed
      */
+    @ApiStatus.Internal
     public void runSetupTick() {
         this.requireUsable();
 

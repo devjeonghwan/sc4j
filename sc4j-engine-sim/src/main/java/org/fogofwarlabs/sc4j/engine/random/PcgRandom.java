@@ -2,7 +2,11 @@ package org.fogofwarlabs.sc4j.engine.random;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
+
+import java.io.IOException;
 
 /**
  * Generates random numbers with PCG32 (the XSH RR output of a {@code 64}-bit linear congruential state), the engine
@@ -191,6 +195,43 @@ public final class PcgRandom implements DeterministicRandom {
 
         this.state     = joinWords(state.getWord(SAVED_STATE_LOW), state.getWord(SAVED_STATE_HIGH));
         this.increment = joinWords(state.getWord(SAVED_INCREMENT_LOW), state.getWord(SAVED_INCREMENT_HIGH));
+    }
+
+    /**
+     * Writes this part of the simulation state: the words of {@link #saveState()}, straight to the writer without a saved state.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(SAVED_LENGTH);
+        writer.writeInt((int) this.state);
+        writer.writeInt((int) (this.state >>> Integer.SIZE));
+        writer.writeInt((int) this.increment);
+        writer.writeInt((int) (this.increment >>> Integer.SIZE));
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values: the saved words, straight from the reader; the active
+     * flag stays as it is.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or the words are no state of a PCG generator
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        reader.readLength(SAVED_LENGTH);
+
+        long readState = joinWords(reader.readInt(), reader.readInt());
+        int incrementLow = reader.readInt();
+        int incrementHigh = reader.readInt();
+
+        if ((incrementLow & 1) == 0) {
+            throw Exceptions.newIOException("The state snapshot holds no random state of a PCG generator.");
+        }
+
+        this.state     = readState;
+        this.increment = joinWords(incrementLow, incrementHigh);
     }
 
     /**

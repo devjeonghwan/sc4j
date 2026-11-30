@@ -35,6 +35,7 @@ import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
+import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -293,7 +294,8 @@ final class DemoLockstepTest {
                 Game game = games.createGame(setup);
                 List<Player> peerPlayers = List.of(game.getPlayer(DemoGames.FIRST_SLOT), game.getPlayer(DemoGames.SECOND_SLOT));
                 LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), scenario.getContent().getOrders().getCommands(),
-                                                               peer, peerPlayers, DemoNetworkSettings.ANY_PORTS.getSchedule(), null, null);
+                                                               SessionRoster.of(peers, peerPlayers, peer), DemoNetworkSettings.ANY_PORTS.getSchedule(), null,
+                                                               null);
                 GameSession session = SessionFactory.createNetwork(lockstep, peerPlayers.get(peer.getNumber()));
                 ReplayRecorder recorder = format.createRecorder(setup, CHECKPOINT_INTERVAL);
 
@@ -328,8 +330,9 @@ final class DemoLockstepTest {
             for (LockstepPeer peer : peers) {
                 Game game = games.createGame(setup);
                 List<Player> peerPlayers = List.of(game.getPlayer(DemoGames.FIRST_SLOT), game.getPlayer(DemoGames.SECOND_SLOT));
-                LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), content.getOrders().getCommands(), peer,
-                                                               peerPlayers, DemoNetworkSettings.ANY_PORTS.getSchedule(), null, null);
+                LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), content.getOrders().getCommands(),
+                                                               SessionRoster.of(peers, peerPlayers, peer), DemoNetworkSettings.ANY_PORTS.getSchedule(), null,
+                                                               null);
                 GameSession session = SessionFactory.createNetwork(lockstep, peerPlayers.get(peer.getNumber()));
                 ReplayRecorder recorder = format.createRecorder(setup, CHECKPOINT_INTERVAL);
 
@@ -433,8 +436,8 @@ final class DemoLockstepTest {
                         joinerGame.poll();
                     });
 
-                    Assertions.assertEquals(0, hostGame.getNetworkSession().getDesyncMonitor().getMismatchCount());
-                    Assertions.assertEquals(0, joinerGame.getNetworkSession().getDesyncMonitor().getMismatchCount());
+                    Assertions.assertEquals(0, hostGame.getNetworkSession().getHashExchange().getDesyncMonitor().getMismatchCount());
+                    Assertions.assertEquals(0, joinerGame.getNetworkSession().getHashExchange().getDesyncMonitor().getMismatchCount());
                     assertSameGame(scenario, format, hostStart.getSetup(), first, second);
                 }
             }
@@ -585,7 +588,7 @@ final class DemoLockstepTest {
                 });
 
                 for (DemoNetworkGame network : networks) {
-                    Assertions.assertEquals(0, network.getNetworkSession().getDesyncMonitor().getMismatchCount());
+                    Assertions.assertEquals(0, network.getNetworkSession().getHashExchange().getDesyncMonitor().getMismatchCount());
                 }
 
                 assertSameGame(scenario, format, starts.getFirst().getSetup(), machines.get(0), machines.get(1));

@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.engine.rollback;
+package org.fogofwarlabs.sc4j.engine.timeline;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
@@ -16,8 +16,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 
 /**
- * Rolls one game back and runs it again, without any network: the shared core of a {@link RollbackSession} and of a replay seek. The timeline
- * runs the ticks of its game through the game's {@link Simulation}, which it creates, with each tick's {@link TickInputs}, and keeps the inputs
+ * Runs one game along a timeline of ticks that it can rewind and run again, without any network: the core of a rollback session, a replay
+ * seek and anything else that rewinds a game. The timeline runs the ticks of its game through the game's {@link Simulation}, which it creates, with each tick's {@link TickInputs}, and keeps the inputs
  * of every tick it can still reach. Before a run of a tick whose inputs are not confirmed yet it captures the game's state into a ring of reused
  * {@link StateSnapshotBuffer}s: every {@link #getSnapshotInterval()}-th tick, and any tick with no snapshot within one interval before it. A
  * snapshot is captured between ticks, before the tick's commands, and holds the state hash of the tick.
@@ -33,13 +33,13 @@ import java.io.UncheckedIOException;
  * The timeline runs every tick unrecorded ({@link Simulation#tickUnrecorded}): its owner records each tick once its inputs are final
  * ({@link Simulation#recordTick}). The simulation's {@link TickListener}s hear every run and restore, and its {@link TickEffects} journal
  * keeps the effects of the ticks that may run again; the timeline measures its captures, restores and simulation in its
- * {@link RollbackCosts}. An owner that never confirms (a replay viewer) keeps every snapshot and the inputs of every tick, so its timeline
+ * {@link TimelineCosts}. An owner that never confirms (a replay viewer) keeps every snapshot and the inputs of every tick, so its timeline
  * rewinds to any tick it ran.
  * <p>
  * Determinism contract: the game state is complete in the game's snapshot, the inputs of a tick depend only on the tick and the game, and a
  * tick listener only reads. The timeline is not thread-safe; it runs on the game's thread.
  */
-public final class RollbackTimeline {
+public final class Timeline {
     /**
      * The ticks between two snapshots of a timeline created without its own interval: a snapshot before every tick.
      */
@@ -57,7 +57,7 @@ public final class RollbackTimeline {
      */
     private static final int INITIAL_CAPACITY = 16;
 
-    private static final @NotNull Logger LOGGER = Logger.of(RollbackTimeline.class);
+    private static final @NotNull Logger LOGGER = Logger.of(Timeline.class);
 
     /**
      * Hands over the commands of the running tick: the inputs of the timeline's simulation.
@@ -73,10 +73,10 @@ public final class RollbackTimeline {
          */
         @Override
         public void submitInputs(@NotNull Game game, int tick, @NotNull CommandSink sink) {
-            TickInputs inputs = RollbackTimeline.this.running;
+            TickInputs inputs = Timeline.this.running;
 
             if (inputs == null) {
-                throw Exceptions.newIllegalStateException("The game runs a tick outside its rollback timeline.");
+                throw Exceptions.newIllegalStateException("The game runs a tick outside its timeline.");
             }
 
             inputs.submitInputs(game, tick, sink);
@@ -86,7 +86,7 @@ public final class RollbackTimeline {
     private final int snapshotInterval;
 
     private final @NotNull Simulation simulation;
-    private final @NotNull RollbackCosts costs;
+    private final @NotNull TimelineCosts costs;
 
     private @Nullable TickInputs @NotNull [] inputs;
     private @Nullable StateSnapshotBuffer @NotNull [] snapshots;
@@ -99,27 +99,27 @@ public final class RollbackTimeline {
     private int confirmed;
     private int dirty;
     private @Nullable TickInputs running;
-    private int rollbackCount;
+    private int restoreCount;
     private int resimulatedTicks;
 
     /**
-     * Creates a {@link RollbackTimeline} instance of a game before its first tick, with a snapshot before every tick that is not confirmed yet.
+     * Creates a {@link Timeline} instance of a game before its first tick, with a snapshot before every tick that is not confirmed yet.
      *
      * @param game the game, whose simulation the timeline creates
      */
-    public RollbackTimeline(@NotNull Game game) {
+    public Timeline(@NotNull Game game) {
         this(game, DEFAULT_SNAPSHOT_INTERVAL);
     }
 
     /**
-     * Creates a {@link RollbackTimeline} instance of a game before its first tick.
+     * Creates a {@link Timeline} instance of a game before its first tick.
      *
      * @param game             the game, whose simulation the timeline creates
      * @param snapshotInterval the ticks between two snapshots, at least {@code 1}: a rewind restores at most that many ticks before its
      *                         target and runs the ticks between again
      * @throws IllegalArgumentException if the interval is below {@code 1}
      */
-    public RollbackTimeline(@NotNull Game game, int snapshotInterval) {
+    public Timeline(@NotNull Game game, int snapshotInterval) {
         if (snapshotInterval < 1) {
             throw Exceptions.newIllegalArgumentException("Invalid snapshot interval: {0}", snapshotInterval);
         }
@@ -127,7 +127,7 @@ public final class RollbackTimeline {
         this.snapshotInterval = snapshotInterval;
 
         this.simulation = new Simulation(game, new RunningInputs());
-        this.costs      = new RollbackCosts();
+        this.costs      = new TimelineCosts();
 
         this.inputs        = new TickInputs[INITIAL_CAPACITY];
         this.snapshots     = new StateSnapshotBuffer[INITIAL_CAPACITY];
@@ -140,7 +140,7 @@ public final class RollbackTimeline {
         this.confirmed        = 0;
         this.dirty            = NO_TICK;
         this.running          = null;
-        this.rollbackCount    = 0;
+        this.restoreCount     = 0;
         this.resimulatedTicks = 0;
     }
 
@@ -161,7 +161,7 @@ public final class RollbackTimeline {
     /**
      * @return the measured costs of the timeline's captures, restores and simulation
      */
-    public @NotNull RollbackCosts getCosts() {
+    public @NotNull TimelineCosts getCosts() {
         return this.costs;
     }
 
@@ -230,17 +230,17 @@ public final class RollbackTimeline {
         int index = this.findSnapshot(tick);
 
         if (index < 0 || this.getSnapshotTick(index) != tick) {
-            throw Exceptions.newIllegalStateException("The rollback timeline holds no snapshot of tick {0}.", tick);
+            throw Exceptions.newIllegalStateException("The timeline holds no snapshot of tick {0}.", tick);
         }
 
         return this.requireSnapshot(index).getStateHash();
     }
 
     /**
-     * @return the restores of the game to an earlier tick so far
+     * @return the restores of the game to an earlier tick so far, by a re-simulation or a rewind
      */
-    public int getRollbackCount() {
-        return this.rollbackCount;
+    public int getRestoreCount() {
+        return this.restoreCount;
     }
 
     /**
@@ -259,7 +259,7 @@ public final class RollbackTimeline {
      */
     public void advance(@NotNull TickInputs inputs) {
         if (this.tick != this.present || this.dirty != NO_TICK) {
-            throw Exceptions.newIllegalStateException("The rollback timeline runs a new tick only at its present {0} without dirty tick, not at {1}.",
+            throw Exceptions.newIllegalStateException("The timeline runs a new tick only at its present {0} without dirty tick, not at {1}.",
                                                       this.present, this.tick);
         }
 
@@ -278,7 +278,7 @@ public final class RollbackTimeline {
      */
     public void setInputs(int tick, @NotNull TickInputs inputs) {
         if (tick < this.confirmed || tick < this.getOldestTick() || tick >= this.present) {
-            throw Exceptions.newIllegalArgumentException("The rollback timeline reaches ticks {0} to {1} confirmed below {2}, not tick {3}.",
+            throw Exceptions.newIllegalArgumentException("The timeline reaches ticks {0} to {1} confirmed below {2}, not tick {3}.",
                                                          this.getOldestTick(), this.present - 1, this.confirmed, tick);
         }
 
@@ -335,7 +335,7 @@ public final class RollbackTimeline {
      */
     public void rewind(int tick) {
         if (tick < this.getOldestTick() || tick > this.present) {
-            throw Exceptions.newIllegalArgumentException("The rollback timeline reaches ticks {0} to {1}, not tick {2}.", this.getOldestTick(),
+            throw Exceptions.newIllegalArgumentException("The timeline reaches ticks {0} to {1}, not tick {2}.", this.getOldestTick(),
                                                          this.present, tick);
         }
 
@@ -378,12 +378,12 @@ public final class RollbackTimeline {
         TickInputs tickInputs = this.inputs[tick & (this.inputs.length - 1)];
 
         if (game.getClock().getTick() != tick) {
-            throw Exceptions.newIllegalStateException("The game is at tick {0}, outside its rollback timeline at tick {1}.",
+            throw Exceptions.newIllegalStateException("The game is at tick {0}, outside its timeline at tick {1}.",
                                                       game.getClock().getTick(), tick);
         }
 
         if (tickInputs == null) {
-            throw Exceptions.newIllegalStateException("The rollback timeline holds no inputs of tick {0}.", tick);
+            throw Exceptions.newIllegalStateException("The timeline holds no inputs of tick {0}.", tick);
         }
 
         tickInputs.prepare(game, tick);
@@ -419,7 +419,7 @@ public final class RollbackTimeline {
         int index = this.findSnapshot(target);
 
         if (index < 0) {
-            throw Exceptions.newIllegalStateException("The rollback timeline holds no snapshot at or before tick {0}.", target);
+            throw Exceptions.newIllegalStateException("The timeline holds no snapshot at or before tick {0}.", target);
         }
 
         int tick = this.getSnapshotTick(index);
@@ -432,8 +432,8 @@ public final class RollbackTimeline {
         }
 
         this.costs.addRestore(System.nanoTime() - start);
-        this.rollbackCount++;
-        LOGGER.debug("ROLLBACK: back to tick {0}, {1} ticks run again.", tick, this.present - tick);
+        this.restoreCount++;
+        LOGGER.debug("TIMELINE: back to tick {0}, {1} ticks run again.", tick, this.present - tick);
 
         this.snapshotCount = index + 1;
         this.tick          = this.simulation.getTick();
@@ -526,7 +526,7 @@ public final class RollbackTimeline {
         StateSnapshotBuffer snapshot = this.snapshots[this.toSnapshotSlot(index)];
 
         if (snapshot == null) {
-            throw Exceptions.newIllegalStateException("The rollback timeline lost the buffer of snapshot {0}.", index);
+            throw Exceptions.newIllegalStateException("The timeline lost the buffer of snapshot {0}.", index);
         }
 
         return snapshot;

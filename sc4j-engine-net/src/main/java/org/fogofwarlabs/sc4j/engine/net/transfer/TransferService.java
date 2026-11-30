@@ -3,7 +3,9 @@ package org.fogofwarlabs.sc4j.engine.net.transfer;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.net.DatagramLink;
+import org.fogofwarlabs.sc4j.engine.net.GameNetwork;
 import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
+import org.fogofwarlabs.sc4j.engine.net.PeerReachability;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -18,9 +20,9 @@ import java.util.*;
  * beside the lobby and the lockstep transport, one routine for every network. A peer offers a payload under a key ({@link #offer}); another
  * peer requests the key ({@link #request}) into a sink, and the offering peer accepts with the payload's size and digest and sends it in
  * chunks that fill a datagram of the link. The requesting side acknowledges the chunks it holds; the sending side keeps a congestion window of
- * chunks in flight and sends at most {@link #getDatagramRate} datagrams a second to each peer, so the transfer takes the bandwidth the path
- * has without crowding out the other traffic on it. A request resumes after the bytes its sink already holds,
- * and the whole payload's digest is checked before the download is complete ({@link TransferDownload}). Either side can cancel; a side that
+ * chunks in flight with a retransmission timeout from the measured round trip and sends at most the {@link DatagramRate} of each peer in
+ * datagrams a second, so the transfer takes the bandwidth the path has without crowding out the other traffic on it. A request resumes after
+ * the bytes its sink already holds, and the whole payload's digest is checked before the download is complete ({@link TransferDownload}). Either side can cancel; a side that
  * hears nothing of a transfer for {@value #IDLE_MILLIS} ms ends it.
  * <p>
  * Memory stays bounded: the sending side reads every chunk from its source when it sends it, and the requesting side keeps at most
@@ -33,7 +35,7 @@ import java.util.*;
  *
  * @param <A> the type of the peers' addresses on the link
  */
-public abstract class TransferService<A> implements Closeable {
+public final class TransferService<A> implements Closeable {
     /**
      * The largest congestion window, in chunks: the most chunks in flight to a peer per upload, and the most chunks a download keeps ahead of
      * the first missing one.
@@ -44,9 +46,14 @@ public abstract class TransferService<A> implements Closeable {
      */
     public static final int MAXIMUM_UPLOADS = 16;
     /**
-     * The datagrams a second a service sends to one peer unless the network gives another rate ({@link #getDatagramRate}).
+     * The datagrams a second a service sends to a peer reached directly unless its {@link DatagramRate} gives another rate.
      */
     public static final int DEFAULT_DATAGRAM_RATE = 8192;
+    /**
+     * The datagrams a second a service on a {@link GameNetwork} sends to a peer reached through a relay: about half of what a relay passes
+     * on for a pair, so the pair's other traffic keeps its share.
+     */
+    public static final int RELAYED_DATAGRAM_RATE = 1024;
     /**
      * The time without a datagram of a transfer from its peer after which the transfer ends, in milliseconds.
      */
@@ -78,6 +85,24 @@ public abstract class TransferService<A> implements Closeable {
     private static final @NotNull Logger LOGGER = Logger.of(TransferService.class);
 
     /**
+     * Creates a {@link TransferService} instance on the transfer port of a network ({@link GameNetwork#TRANSFER_PORT}), with
+     * {@value #DEFAULT_DATAGRAM_RATE} datagrams a second to a peer reached directly and {@value #RELAYED_DATAGRAM_RATE} to a peer reached
+     * through a relay.
+     *
+     * @param <A>     the type of the network's addresses
+     * @param network the network, whose transfer port the service opens and closes
+     * @param clock   the clock of the timeouts and rates
+     * @return the created {@link TransferService} instance
+     * @throws IllegalStateException if the transfer port is open already or the network is closed
+     */
+    public static <A> @NotNull TransferService<A> open(@NotNull GameNetwork<A> network, @NotNull NetworkClock clock) {
+        PeerReachability<A> reachability = network.getReachability();
+
+        return new TransferService<>(network.openPort(GameNetwork.TRANSFER_PORT), clock,
+                                     peer -> reachability.isRelayed(peer) ? RELAYED_DATAGRAM_RATE : DEFAULT_DATAGRAM_RATE);
+    }
+
+    /**
      * Holds the datagrams the service may send to one peer: a token bucket refilled at the peer's rate.
      */
     private static final class PeerBudget {
@@ -94,6 +119,7 @@ public abstract class TransferService<A> implements Closeable {
     private final @NotNull DatagramLink<A> link;
     private final int maximumDatagramLength;
     private final @NotNull NetworkClock clock;
+    private final @NotNull DatagramRate<A> rate;
 
     private final @NotNull ByteBuffer receiveBuffer;
     private final @NotNull ByteBuffer sendBuffer;
@@ -108,14 +134,27 @@ public abstract class TransferService<A> implements Closeable {
     private boolean closed;
 
     /**
-     * Creates a {@link TransferService} instance over a link.
+     * Creates a {@link TransferService} instance over a link, sending {@value #DEFAULT_DATAGRAM_RATE} datagrams a second to every peer.
      *
-     * @param link                  the link, which the service owns
-     * @param maximumDatagramLength the longest datagram the link carries
-     * @param clock                 the clock of the timeouts and rates
+     * @param link  the link, which the service owns
+     * @param clock the clock of the timeouts and rates
      * @throws IllegalArgumentException if a datagram cannot hold a request with the longest key
      */
-    protected TransferService(@NotNull DatagramLink<A> link, int maximumDatagramLength, @NotNull NetworkClock clock) {
+    public TransferService(@NotNull DatagramLink<A> link, @NotNull NetworkClock clock) {
+        this(link, clock, peer -> DEFAULT_DATAGRAM_RATE);
+    }
+
+    /**
+     * Creates a {@link TransferService} instance over a link.
+     *
+     * @param link  the link, which the service owns
+     * @param clock the clock of the timeouts and rates
+     * @param rate  the datagrams a second the service sends to each peer
+     * @throws IllegalArgumentException if a datagram cannot hold a request with the longest key
+     */
+    public TransferService(@NotNull DatagramLink<A> link, @NotNull NetworkClock clock, @NotNull DatagramRate<A> rate) {
+        int maximumDatagramLength = link.getMaximumDatagramLength();
+
         if (maximumDatagramLength < TransferWire.REQUEST_MINIMUM_SIZE + TransferKey.MAXIMUM_LENGTH) {
             throw Exceptions.newIllegalArgumentException("A transfer needs datagrams of at least {0} bytes, not {1}.",
                                                          TransferWire.REQUEST_MINIMUM_SIZE + TransferKey.MAXIMUM_LENGTH, maximumDatagramLength);
@@ -124,6 +163,7 @@ public abstract class TransferService<A> implements Closeable {
         this.link                  = link;
         this.maximumDatagramLength = maximumDatagramLength;
         this.clock                 = clock;
+        this.rate                  = rate;
 
         this.receiveBuffer = ByteBuffer.allocate(maximumDatagramLength);
         this.sendBuffer    = ByteBuffer.allocate(maximumDatagramLength);
@@ -273,16 +313,6 @@ public abstract class TransferService<A> implements Closeable {
         } catch (IOException exception) {
             LOGGER.debug("TRANSFER: the link did not close: {0}", exception.getMessage());
         }
-    }
-
-    /**
-     * Gives the datagrams a second the service sends to a peer: the rate the path to the peer carries beside its other traffic.
-     *
-     * @param peer the peer
-     * @return the datagrams a second, at least {@code 1}
-     */
-    protected int getDatagramRate(@NotNull A peer) {
-        return DEFAULT_DATAGRAM_RATE;
     }
 
     @NotNull ByteBuffer getSendBuffer() {
@@ -494,7 +524,7 @@ public abstract class TransferService<A> implements Closeable {
         for (TransferUpload<A> upload : order) {
             A peer = upload.getPeer();
             PeerBudget budget = this.budgets.computeIfAbsent(peer, ignored -> new PeerBudget(nowMillis));
-            int rate = Math.max(1, this.getDatagramRate(peer));
+            int rate = Math.max(1, this.rate.getDatagramRate(peer));
             long capacity = Math.max(MINIMUM_BURST, rate * BURST_MILLIS / MILLIS_PER_SECOND) * MILLIS_PER_SECOND;
 
             // Tokens are counted in thousandths, so that the refill per millisecond stays an integer.

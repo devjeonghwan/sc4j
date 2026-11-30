@@ -1,6 +1,6 @@
 public final class org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario implements java.lang.AutoCloseable {
   public org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient openClient(org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantIdentity, java.util.List<org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode>) throws java.io.IOException;
-  public org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient openClient(org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantIdentity, java.util.List<org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode>, org.fogofwarlabs.sc4j.engine.net.DatagramEndpoint);
+  public org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient openClient(org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantIdentity, java.util.List<org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode>, org.fogofwarlabs.sc4j.engine.net.udp.DatagramEndpoint);
   public org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient openConnection(org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient, org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantIdentity, java.util.List<org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode>) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient openConnection(org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient, org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantIdentity, java.util.List<org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode>, org.fogofwarlabs.sc4j.beaconlink.protocol.ProtocolClock) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.beaconlink.client.ClientConfiguration getConfiguration();
@@ -90,7 +90,8 @@ public final class org.fogofwarlabs.sc4j.beaconlink.test.nat.LoopbackNat impleme
   public void setLossRate(double);
 }
 
-public final class org.fogofwarlabs.sc4j.beaconlink.test.nat.NatEndpoint implements org.fogofwarlabs.sc4j.engine.net.DatagramEndpoint {
+public final class org.fogofwarlabs.sc4j.beaconlink.test.nat.NatEndpoint implements org.fogofwarlabs.sc4j.engine.net.udp.DatagramEndpoint {
+  public int getMaximumDatagramLength();
   public java.lang.Object receive(java.nio.ByteBuffer) throws java.io.IOException;
   public java.net.InetSocketAddress getLocalAddress();
   public java.net.InetSocketAddress receive(java.nio.ByteBuffer) throws java.io.IOException;

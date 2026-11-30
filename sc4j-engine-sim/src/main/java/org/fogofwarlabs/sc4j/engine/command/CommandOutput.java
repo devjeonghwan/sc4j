@@ -115,6 +115,17 @@ public final class CommandOutput {
     }
 
     /**
+     * Copies the written bytes into an array.
+     *
+     * @param target the array, with room for {@link #getLength()} bytes from the offset
+     * @param offset the index of the first byte in the array
+     * @throws IndexOutOfBoundsException if the array has no room for the bytes
+     */
+    public void copyInto(byte @NotNull [] target, int offset) {
+        System.arraycopy(this.buffer, 0, target, offset, this.length);
+    }
+
+    /**
      * Empties this output and keeps its buffer.
      */
     public void clear() {

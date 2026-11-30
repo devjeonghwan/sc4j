@@ -80,7 +80,7 @@ public final class BeaconLinkMod implements Mod {
                 LinkFailure failure = session.getFailure();
 
                 if (failure != null) {
-                    throw ModException.create("Beacon.Link is not available: {0} ({1})", failure, failure.getDescription());
+                    throw ModException.create("Beacon.Link is not available: {0} ({1})", failure, failure.getTranslationKey());
                 }
 
                 if (System.nanoTime() > deadline) {

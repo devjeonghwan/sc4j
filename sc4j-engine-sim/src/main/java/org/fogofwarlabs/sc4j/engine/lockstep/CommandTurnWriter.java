@@ -11,14 +11,21 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Queues the local participant's commands into its next outgoing turn of the engine format ({@link CommandTurn}): the client submits them as
  * a {@link CommandSink} between turn steps, and as the session's {@link TurnSource} the writer takes them as the next turn, with the latest
- * state hash it was given. The commands run when the turn comes back through the transport, on every machine at the same step.
+ * state hash it was given. The commands run when the turn comes back through the transport, on every machine at the same step. A taken turn
+ * of up to {@value #REUSED_TURN_LENGTH_LIMIT} bytes is written into an array the writer reuses for its next turn of that length.
  */
 public final class CommandTurnWriter implements CommandSink, TurnSource {
+    /**
+     * The longest turn whose array the writer reuses.
+     */
+    public static final int REUSED_TURN_LENGTH_LIMIT = 64;
+
     private final @Nullable Player localPlayer;
 
     private final @NotNull CommandOutput commands;
     private final @NotNull CommandOutput payload;
     private final @NotNull CommandOutput turn;
+    private final byte @Nullable [] @NotNull [] turnArrays;
     private int commandCount;
     private boolean stateHashPresent;
     private int hashTick;
@@ -35,6 +42,7 @@ public final class CommandTurnWriter implements CommandSink, TurnSource {
         this.commands         = new CommandOutput();
         this.payload          = new CommandOutput();
         this.turn             = new CommandOutput();
+        this.turnArrays       = new byte[REUSED_TURN_LENGTH_LIMIT + 1][];
         this.commandCount     = 0;
         this.stateHashPresent = false;
         this.hashTick         = 0;
@@ -101,7 +109,7 @@ public final class CommandTurnWriter implements CommandSink, TurnSource {
      * <p>
      * The turn carries the latest state hash, if one was set, and every command queued since the previous turn in submission order.
      *
-     * @return the turn bytes
+     * @return the turn bytes, valid until the next call
      */
     @Override
     public byte @NotNull [] takeTurn() {
@@ -121,6 +129,19 @@ public final class CommandTurnWriter implements CommandSink, TurnSource {
         this.commands.clear();
         this.commandCount = 0;
 
-        return output.toByteArray();
+        int length = output.getLength();
+        byte[] taken = length <= REUSED_TURN_LENGTH_LIMIT ? this.turnArrays[length] : null;
+
+        if (taken == null) {
+            taken = new byte[length];
+
+            if (length <= REUSED_TURN_LENGTH_LIMIT) {
+                this.turnArrays[length] = taken;
+            }
+        }
+
+        output.copyInto(taken, 0);
+
+        return taken;
     }
 }

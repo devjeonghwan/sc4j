@@ -8,10 +8,7 @@ import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.net.*;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkLockstepTransport;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkOverlay;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkPeer;
+import org.fogofwarlabs.sc4j.engine.net.transport.*;
 import org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy;
 import org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy;
 import org.fogofwarlabs.sc4j.engine.rollback.InputPrediction;
@@ -30,18 +27,19 @@ import java.util.List;
 
 /**
  * Holds a network game as its lobby started it, the same on every machine: the session id, the session rules, the game setup (with its seed),
- * the members with their slots, and every participant's game address in execution order (peer number order): the address of its UDP endpoint
- * on a local network, or its Beacon.Link participant over Beacon.Link. It creates this machine's transport (the engine's lockstep transport over
- * UDP or over the overlay, with {@link TurnDelivery#REDUNDANT} for a tick-stamped game) and the network session the rules name
- * ({@link #createNetworkSession}); the mod creates the game from the setup.
+ * the members with their slots, and every participant's address on the network in execution order (peer number order). It creates this
+ * machine's transport (the engine's lockstep transport on the network's game port, with a {@link RedundantDelivery} for a tick-stamped game
+ * and a {@link ResendDelivery} otherwise) and the network session the rules name ({@link #createNetworkSession}); the mod creates the game
+ * from the setup.
+ *
+ * @param <A> the type of the network's addresses
  */
-public final class NetworkGameStart {
+public final class NetworkGameStart<A> {
     private final int sessionId;
     private final @NotNull SessionRules rules;
     private final @NotNull GameSetup setup;
     private final @NotNull List<@NotNull LobbyMember> members;
-    private final @NotNull List<@NotNull PeerAddress> addresses;
-    private final @NotNull List<@NotNull LinkPeer> linkPeers;
+    private final @NotNull List<@NotNull PeerRoute<A>> routes;
     private final @NotNull LockstepPeer localPeer;
 
     /**
@@ -51,18 +49,16 @@ public final class NetworkGameStart {
      * @param rules     the rules of the game's session
      * @param setup     the game setup
      * @param members   the members in peer number order; copied
-     * @param addresses the participants' UDP game addresses in the members' order, empty over Beacon.Link; copied
-     * @param linkPeers the participants' Beacon.Link participants in the members' order, empty on a local network; copied
+     * @param routes    the participants' addresses on the network in the members' order; copied
      * @param localPeer the local participant
      */
     NetworkGameStart(int sessionId, @NotNull SessionRules rules, @NotNull GameSetup setup, @NotNull List<@NotNull LobbyMember> members,
-                     @NotNull List<@NotNull PeerAddress> addresses, @NotNull List<@NotNull LinkPeer> linkPeers, @NotNull LockstepPeer localPeer) {
+                     @NotNull List<@NotNull PeerRoute<A>> routes, @NotNull LockstepPeer localPeer) {
         this.sessionId = sessionId;
         this.rules     = rules;
         this.setup     = setup;
         this.members   = List.copyOf(members);
-        this.addresses = List.copyOf(addresses);
-        this.linkPeers = List.copyOf(linkPeers);
+        this.routes    = List.copyOf(routes);
         this.localPeer = localPeer;
     }
 
@@ -81,13 +77,6 @@ public final class NetworkGameStart {
     }
 
     /**
-     * @return the transport delivery of the game: {@link TurnDelivery#REDUNDANT} for a tick-stamped game, {@link TurnDelivery#RESEND} otherwise
-     */
-    public @NotNull TurnDelivery getDelivery() {
-        return this.rules.getKind() == SessionKind.TICK_STAMPED ? TurnDelivery.REDUNDANT : TurnDelivery.RESEND;
-    }
-
-    /**
      * @return the game setup, the seed included
      */
     public @NotNull GameSetup getSetup() {
@@ -102,24 +91,10 @@ public final class NetworkGameStart {
     }
 
     /**
-     * @return the participants' UDP game addresses in execution order, empty for a game over Beacon.Link
+     * @return the participants' addresses on the network in execution order
      */
-    public @NotNull List<@NotNull PeerAddress> getAddresses() {
-        return this.addresses;
-    }
-
-    /**
-     * @return the participants' Beacon.Link participants in execution order, empty for a game on a local network
-     */
-    public @NotNull List<@NotNull LinkPeer> getLinkPeers() {
-        return this.linkPeers;
-    }
-
-    /**
-     * @return {@code true} if the game runs over Beacon.Link, {@code false} otherwise (it runs on a local network)
-     */
-    public boolean isOverBeaconLink() {
-        return !this.linkPeers.isEmpty();
+    public @NotNull List<@NotNull PeerRoute<A>> getRoutes() {
+        return this.routes;
     }
 
     /**
@@ -131,41 +106,43 @@ public final class NetworkGameStart {
 
 
     /**
-     * Creates this machine's UDP transport of the game.
+     * Creates the delivery of the game's transport: a {@link RedundantDelivery} for a tick-stamped game, a {@link ResendDelivery} otherwise.
      *
-     * @param endpoint the local datagram endpoint at the game port this machine announced in the lobby
-     * @param clock    the clock of the resends and timeouts
-     * @param timeouts the timing
-     * @return the created {@link UdpLockstepTransport} instance
-     * @throws IllegalStateException if the game runs over Beacon.Link
+     * @return the created delivery
      */
-    public @NotNull UdpLockstepTransport createTransport(@NotNull DatagramEndpoint endpoint, @NotNull NetworkClock clock,
-                                                         @NotNull TransportTimeouts timeouts) {
-        if (this.isOverBeaconLink()) {
-            throw Exceptions.newIllegalStateException("The game runs over Beacon.Link, not over UDP.");
-        }
-
-        return new UdpLockstepTransport(endpoint, clock, timeouts, this.getDelivery(), this.sessionId, this.addresses, this.localPeer);
+    public @NotNull TurnDelivery createDelivery() {
+        return this.rules.getKind() == SessionKind.TICK_STAMPED ? new RedundantDelivery() : new ResendDelivery();
     }
 
     /**
-     * Creates this machine's transport of a game over Beacon.Link, which keeps the other participants in the overlay until it reports their
-     * departure ({@link LinkOverlay#keepParticipant}).
+     * Creates this machine's transport of the game on the network's game port ({@link GameNetwork#GAME_PORT}), which the network closes.
      *
-     * @param overlay  the overlay of this machine's Beacon.Link session
-     * @param port     this machine's game port of the overlay ({@link LinkOverlay#GAME_PORT})
+     * @param network  the network of the lobby
      * @param clock    the clock of the resends and timeouts
      * @param timeouts the timing
-     * @return the created {@link LinkLockstepTransport} instance
-     * @throws IllegalStateException if the game runs on a local network, the overlay is closed or the session holds the most channels it allows
+     * @return the created {@link DatagramLockstepTransport} instance
+     * @throws IllegalStateException if the game port is open already or the network cannot keep a participant reachable
      */
-    public @NotNull LinkLockstepTransport createTransport(@NotNull LinkOverlay overlay, @NotNull DatagramLink<@NotNull LinkParticipant> port,
-                                                          @NotNull NetworkClock clock, @NotNull TransportTimeouts timeouts) {
-        if (!this.isOverBeaconLink()) {
-            throw Exceptions.newIllegalStateException("The game runs on a local network, not over Beacon.Link.");
-        }
+    public @NotNull DatagramLockstepTransport<A> createTransport(@NotNull GameNetwork<A> network, @NotNull NetworkClock clock,
+                                                                 @NotNull TransportTimeouts timeouts) {
+        return this.createTransport(network.openPort(GameNetwork.GAME_PORT), network.getReachability(), clock, timeouts);
+    }
 
-        return new LinkLockstepTransport(overlay, port, clock, timeouts, this.getDelivery(), this.sessionId, this.linkPeers, this.localPeer);
+    /**
+     * Creates this machine's transport of the game over a link of the network's addresses, for example the game port wrapped by a
+     * {@link DelayedDatagramLink}.
+     *
+     * @param link         the link of the game, which the caller closes after the game
+     * @param reachability the reachability of the network's peers
+     * @param clock        the clock of the resends and timeouts
+     * @param timeouts     the timing
+     * @return the created {@link DatagramLockstepTransport} instance
+     * @throws IllegalStateException if the network cannot keep a participant reachable
+     */
+    public @NotNull DatagramLockstepTransport<A> createTransport(@NotNull DatagramLink<A> link, @NotNull PeerReachability<A> reachability,
+                                                                 @NotNull NetworkClock clock, @NotNull TransportTimeouts timeouts) {
+        return new DatagramLockstepTransport<>(link, reachability, clock, timeouts, this.createDelivery(), this.sessionId, this.routes,
+                                               this.localPeer);
     }
 
     /**
@@ -212,7 +189,7 @@ public final class NetworkGameStart {
      * Creates this machine's tick-stamped session of the game under the start's rules, bound to the game ({@link #createRoster}).
      *
      * @param game              this machine's game, created from the setup
-     * @param transport         this machine's transport ({@link #createTransport}), of {@link TurnDelivery#REDUNDANT}
+     * @param transport         this machine's transport ({@link #createTransport}), with a {@link RedundantDelivery}
      * @param commands          the command types of the game by id
      * @param tickRate          the duration of a tick at the client's game speed
      * @param policy            the choice of the local delay and mode

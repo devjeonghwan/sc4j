@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.engine.net;
+package org.fogofwarlabs.sc4j.engine.net.udp;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
@@ -13,22 +13,49 @@ import java.nio.channels.DatagramChannel;
  * Sends and receives UDP datagrams at one local IPv4 address: the engine network's default {@link DatagramEndpoint}, a non-blocking
  * {@link DatagramChannel}. A port unreachable notice of an earlier send (a participant that closed its endpoint) is not an error of the
  * receive. The endpoint asks the system for send and receive buffers of {@value #SOCKET_BUFFER_SIZE} bytes, so that the datagrams arriving
- * between two receives of its owner's loop are kept; the system may give less.
+ * between two receives of its owner's loop are kept; the system may give less. A datagram is at most the endpoint's maximum length, by default
+ * {@value #DEFAULT_MAXIMUM_DATAGRAM_LENGTH} bytes, below the usual path MTU.
  */
 public final class UdpDatagramEndpoint implements DatagramEndpoint {
     /**
      * The size of the send and receive buffers the endpoint asks the system for, in bytes.
      */
     public static final int SOCKET_BUFFER_SIZE = 4 * 1024 * 1024;
+    /**
+     * The longest datagram an endpoint carries by default, below the usual path MTU.
+     */
+    public static final int DEFAULT_MAXIMUM_DATAGRAM_LENGTH = 1200;
+    /**
+     * The longest datagram UDP over IPv4 carries.
+     */
+    public static final int LARGEST_DATAGRAM_LENGTH = 65507;
 
     /**
-     * Creates a {@link UdpDatagramEndpoint} instance bound to a local address.
+     * Creates a {@link UdpDatagramEndpoint} instance bound to a local address, carrying datagrams of at most
+     * {@value #DEFAULT_MAXIMUM_DATAGRAM_LENGTH} bytes.
      *
      * @param address the local address, for example {@code 127.0.0.1} with port {@code 0} for any free port
      * @return the created {@link UdpDatagramEndpoint} instance
      * @throws IOException if the address cannot be bound
      */
     public static @NotNull UdpDatagramEndpoint open(@NotNull InetSocketAddress address) throws IOException {
+        return open(address, DEFAULT_MAXIMUM_DATAGRAM_LENGTH);
+    }
+
+    /**
+     * Creates a {@link UdpDatagramEndpoint} instance bound to a local address.
+     *
+     * @param address               the local address, for example {@code 127.0.0.1} with port {@code 0} for any free port
+     * @param maximumDatagramLength the longest datagram the endpoint carries, {@code 1} to {@value #LARGEST_DATAGRAM_LENGTH}
+     * @return the created {@link UdpDatagramEndpoint} instance
+     * @throws IOException              if the address cannot be bound
+     * @throws IllegalArgumentException if the maximum length is out of range
+     */
+    public static @NotNull UdpDatagramEndpoint open(@NotNull InetSocketAddress address, int maximumDatagramLength) throws IOException {
+        if (maximumDatagramLength < 1 || maximumDatagramLength > LARGEST_DATAGRAM_LENGTH) {
+            throw Exceptions.newIllegalArgumentException("Invalid UDP datagram length: {0}", maximumDatagramLength);
+        }
+
         DatagramChannel channel = DatagramChannel.open(StandardProtocolFamily.INET);
 
         try {
@@ -42,14 +69,16 @@ public final class UdpDatagramEndpoint implements DatagramEndpoint {
             throw exception;
         }
 
-        return new UdpDatagramEndpoint(channel);
+        return new UdpDatagramEndpoint(channel, maximumDatagramLength);
     }
 
 
     private final @NotNull DatagramChannel channel;
+    private final int maximumDatagramLength;
 
-    private UdpDatagramEndpoint(@NotNull DatagramChannel channel) {
-        this.channel = channel;
+    private UdpDatagramEndpoint(@NotNull DatagramChannel channel, int maximumDatagramLength) {
+        this.channel               = channel;
+        this.maximumDatagramLength = maximumDatagramLength;
     }
 
     /**
@@ -67,16 +96,29 @@ public final class UdpDatagramEndpoint implements DatagramEndpoint {
         return local;
     }
 
+    /**
+     * @return the longest datagram the link carries, in bytes
+     */
+    @Override
+    public int getMaximumDatagramLength() {
+        return this.maximumDatagramLength;
+    }
+
 
     /**
      * Sends one datagram: the remaining bytes of the buffer.
      *
      * @param datagram the datagram, read from its position to its limit
      * @param target   the receiver's address
-     * @throws IOException if the endpoint is closed or the datagram cannot be sent
+     * @throws IOException if the endpoint is closed, the datagram is longer than the maximum or cannot be sent
      */
     @Override
     public void send(@NotNull ByteBuffer datagram, @NotNull InetSocketAddress target) throws IOException {
+        if (datagram.remaining() > this.maximumDatagramLength) {
+            throw Exceptions.newIOException("A datagram of the endpoint has at most {0} bytes, not {1}.", this.maximumDatagramLength,
+                                            datagram.remaining());
+        }
+
         this.channel.send(datagram, target);
     }
 

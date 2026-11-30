@@ -13,8 +13,8 @@ import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
-import org.fogofwarlabs.sc4j.engine.net.TurnDelivery;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.FoundRoom;
+import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.RoomSearch;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState;
@@ -26,6 +26,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplay;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
+import org.fogofwarlabs.sc4j.engine.session.SessionKind;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.jetbrains.annotations.NotNull;
@@ -33,6 +34,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -149,10 +151,10 @@ final class DemoRollbackTest {
             MapReference map = scenario.getMaps().requireReference(DemoMaps.ASHEN_FORD);
             EngineReplayFormat format = new EngineReplayFormat(identity, orders.getCommands(), scenario.getContent().createSetupCodec());
 
-            try (DemoLobby host = DemoLobby.host(settings, identity, scenario.getContent().createSetupCodec(), scenario.getMaps(), "host",
+            try (DemoLobby<InetSocketAddress> host = DemoLobby.host(settings, identity, scenario.getContent().createSetupCodec(), scenario.getMaps(), "host",
                                                  DemoLobby.createRoomName("host"), map, NetworkClock.SYSTEM);
-                 DemoLobby joiner = DemoLobby.join(settings, identity, scenario.getContent().createSetupCodec(), scenario.getMaps(), "joiner",
-                                                   host.getLobby().getLocalAddress())) {
+                 DemoLobby<InetSocketAddress> joiner = DemoLobby.join(settings, identity, scenario.getContent().createSetupCodec(), scenario.getMaps(),
+                                                                      "joiner", host.getNetwork().getLocalAddress(), NetworkClock.SYSTEM)) {
                 Runnable poll = () -> {
                     try {
                         host.poll();
@@ -172,14 +174,14 @@ final class DemoRollbackTest {
                 waitUntil(host.getLobby()::isReadyToStart, poll);
                 host.setSessionRules(SessionRules.TICK_STAMPED_DEFAULTS);
 
-                NetworkGameStart hostStart = host.start(games, ControllerKind.COMPUTER, SEED);
+                NetworkGameStart<InetSocketAddress> hostStart = host.start(games, ControllerKind.COMPUTER, SEED);
 
                 waitUntil(() -> joiner.getLobby().getLobbyState() == LobbyState.STARTED, poll);
 
-                NetworkGameStart joinerStart = joiner.getLobby().getStart();
+                NetworkGameStart<InetSocketAddress> joinerStart = joiner.getLobby().getStart();
 
                 Assertions.assertNotNull(joinerStart);
-                Assertions.assertEquals(TurnDelivery.REDUNDANT, joinerStart.getDelivery(), "the joiner takes the host's tick-stamped game");
+                Assertions.assertEquals(SessionKind.TICK_STAMPED, joinerStart.getRules().getKind(), "the joiner takes the host's tick-stamped game");
 
                 try (DemoNetworkGame hostGame = new DemoNetworkGame(hostStart, host, NetworkClock.SYSTEM, settings, scenario.getContent(),
                                                                     games, format, CHECKPOINT_INTERVAL);
@@ -220,10 +222,10 @@ final class DemoRollbackTest {
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             BeaconLinkClient hostClient = openLinkClient(link, node, NatType.PORT_RESTRICTED, identity);
             BeaconLinkClient joinerClient = openLinkClient(link, node, NatType.ADDRESS_RESTRICTED, identity);
-            DemoLobby host = DemoLobby.host(hostClient, identity, scenario.getContent().createSetupCodec(), scenario.getMaps(), "host",
+            DemoLobby<LinkParticipant> host = DemoLobby.host(hostClient, identity, scenario.getContent().createSetupCodec(), scenario.getMaps(), "host",
                                             DemoLobby.createRoomName("host"), map, DemoNetworkSettings.ROOM_CAPACITY, DemoNetworkSettings.DEFAULT_TURN_RATE,
                                             "", lobbyClock);
-            DemoLobby joiner = DemoLobby.join(joinerClient, findLinkRoom(link, joinerClient), identity, scenario.getContent().createSetupCodec(),
+            DemoLobby<LinkParticipant> joiner = DemoLobby.join(joinerClient, findLinkRoom(link, joinerClient), identity, scenario.getContent().createSetupCodec(),
                                               scenario.getMaps(), "joiner", "", lobbyClock);
             ClientScenario.PollAction pollRooms = () -> {
                 host.poll();
@@ -241,16 +243,15 @@ final class DemoRollbackTest {
             link.advanceUntil(host.getLobby()::isReadyToStart, LINK_MILLIS, LINK_STEP_MILLIS, "every member is ready and connected");
             host.setSessionRules(SessionRules.TICK_STAMPED_DEFAULTS);
 
-            NetworkGameStart hostStart = host.start(games, ControllerKind.COMPUTER, SEED);
+            NetworkGameStart<LinkParticipant> hostStart = host.start(games, ControllerKind.COMPUTER, SEED);
 
             link.advanceUntil(() -> joiner.getLobby().getLobbyState() == LobbyState.STARTED, LINK_MILLIS, LINK_STEP_MILLIS, "the start reaches the joiner");
             link.removePollAction(pollRooms);
 
-            NetworkGameStart joinerStart = joiner.getLobby().getStart();
+            NetworkGameStart<LinkParticipant> joinerStart = joiner.getLobby().getStart();
 
             Assertions.assertNotNull(joinerStart);
-            Assertions.assertTrue(joinerStart.isOverBeaconLink());
-            Assertions.assertEquals(TurnDelivery.REDUNDANT, joinerStart.getDelivery(), "the joiner takes the host's tick-stamped game");
+            Assertions.assertEquals(SessionKind.TICK_STAMPED, joinerStart.getRules().getKind(), "the joiner takes the host's tick-stamped game");
 
             try (DemoNetworkGame hostGame = new DemoNetworkGame(hostStart, host, NetworkClock.SYSTEM, settings, scenario.getContent(),
                                                                 games, format, CHECKPOINT_INTERVAL);

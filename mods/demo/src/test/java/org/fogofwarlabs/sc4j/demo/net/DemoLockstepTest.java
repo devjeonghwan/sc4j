@@ -22,6 +22,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.FoundRoom;
+import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.RoomSearch;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState;
@@ -43,6 +44,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -383,10 +385,10 @@ final class DemoLockstepTest {
             EngineReplayFormat format = new EngineReplayFormat(identity, scenario.getContent().getOrders().getCommands(),
                                                                scenario.getContent().createSetupCodec());
 
-            try (DemoLobby host = DemoLobby.host(settings, identity, scenario.getContent().createSetupCodec(), scenario.getMaps(), "host",
+            try (DemoLobby<InetSocketAddress> host = DemoLobby.host(settings, identity, scenario.getContent().createSetupCodec(), scenario.getMaps(), "host",
                                                  DemoLobby.createRoomName("host"), map, NetworkClock.SYSTEM);
-                 DemoLobby joiner = DemoLobby.join(settings, identity, scenario.getContent().createSetupCodec(), scenario.getMaps(), "joiner",
-                                                   host.getLobby().getLocalAddress())) {
+                 DemoLobby<InetSocketAddress> joiner = DemoLobby.join(settings, identity, scenario.getContent().createSetupCodec(), scenario.getMaps(),
+                                                                      "joiner", host.getNetwork().getLocalAddress(), NetworkClock.SYSTEM)) {
                 Runnable poll = () -> {
                     try {
                         host.poll();
@@ -407,11 +409,11 @@ final class DemoLockstepTest {
                 host.getLobby().setReady(true);
                 waitUntil(host.getLobby()::isReadyToStart, poll);
 
-                NetworkGameStart hostStart = host.start(games, ControllerKind.COMPUTER, SEED);
+                NetworkGameStart<InetSocketAddress> hostStart = host.start(games, ControllerKind.COMPUTER, SEED);
 
                 waitUntil(() -> joiner.getLobby().getLobbyState() == LobbyState.STARTED, poll);
 
-                NetworkGameStart joinerStart = joiner.getLobby().getStart();
+                NetworkGameStart<InetSocketAddress> joinerStart = joiner.getLobby().getStart();
 
                 Assertions.assertNotNull(joinerStart);
                 Assertions.assertSame(scenario.getContent().getCindermaw(),
@@ -494,14 +496,14 @@ final class DemoLockstepTest {
             NetworkClock lobbyClock = link.getClock()::getEpochMillis;
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             BeaconLinkClient hostClient = openLinkClient(link, node, hostType, identity);
-            List<DemoLobby> rooms = new ArrayList<>();
+            List<DemoLobby<LinkParticipant>> rooms = new ArrayList<>();
 
             rooms.add(DemoLobby.host(hostClient, identity, scenario.getContent().createSetupCodec(),
                                      scenario.getMaps(), "host", DemoLobby.createRoomName("host"), map,
                                      joinerTypes.length + 1, DemoNetworkSettings.DEFAULT_TURN_RATE, "", lobbyClock));
 
             ClientScenario.PollAction pollRooms = () -> {
-                for (DemoLobby room : rooms) {
+                for (DemoLobby<LinkParticipant> room : rooms) {
                     room.poll();
                 }
             };
@@ -510,7 +512,7 @@ final class DemoLockstepTest {
 
             for (NatType joinerType : joinerTypes) {
                 BeaconLinkClient joinerClient = openLinkClient(link, node, joinerType, identity);
-                DemoLobby joiner = DemoLobby.join(joinerClient, findLinkRoom(link, joinerClient), identity, scenario.getContent().createSetupCodec(),
+                DemoLobby<LinkParticipant> joiner = DemoLobby.join(joinerClient, findLinkRoom(link, joinerClient), identity, scenario.getContent().createSetupCodec(),
                                                   scenario.getMaps(), "joiner " + rooms.size(), "", lobbyClock);
 
                 rooms.add(joiner);
@@ -521,28 +523,28 @@ final class DemoLockstepTest {
                 }, LINK_MILLIS, LINK_STEP_MILLIS, "the joiner has the map");
             }
 
-            DemoLobby host = rooms.getFirst();
+            DemoLobby<LinkParticipant> host = rooms.getFirst();
 
             rooms.get(1).getLobby().setFaction(scenario.getContent().getCindermaw());
             host.getLobby().setFaction(scenario.getContent().getDawnhold());
 
-            for (DemoLobby room : rooms) {
+            for (DemoLobby<LinkParticipant> room : rooms) {
                 room.getLobby().setReady(true);
             }
 
             link.advanceUntil(host.getLobby()::isReadyToStart, LINK_MILLIS, LINK_STEP_MILLIS, "every member is ready and connected");
 
-            List<NetworkGameStart> starts = new ArrayList<>(List.of(host.start(games, ControllerKind.COMPUTER, SEED)));
+            List<NetworkGameStart<LinkParticipant>> starts = new ArrayList<>(List.of(host.start(games, ControllerKind.COMPUTER, SEED)));
 
             link.advanceUntil(() -> rooms.stream().allMatch(room -> room.getLobby().getLobbyState() == LobbyState.STARTED), LINK_MILLIS,
                               LINK_STEP_MILLIS, "the start reaches every member");
             link.removePollAction(pollRooms);
 
-            for (DemoLobby joiner : rooms.subList(1, rooms.size())) {
-                NetworkGameStart start = joiner.getLobby().getStart();
+            for (DemoLobby<LinkParticipant> joiner : rooms.subList(1, rooms.size())) {
+                NetworkGameStart<LinkParticipant> start = joiner.getLobby().getStart();
 
                 Assertions.assertNotNull(start);
-                Assertions.assertTrue(start.isOverBeaconLink());
+                Assertions.assertEquals(rooms.size(), start.getRoutes().size());
                 starts.add(start);
             }
 
@@ -606,7 +608,7 @@ final class DemoLockstepTest {
                     network.close();
                 }
 
-                for (DemoLobby room : rooms.subList(networks.size(), rooms.size())) {
+                for (DemoLobby<LinkParticipant> room : rooms.subList(networks.size(), rooms.size())) {
                     room.close();
                 }
             }

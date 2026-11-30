@@ -266,7 +266,7 @@ An all-zero secret is refused; secrets are zeroed after use.
 
 ### Overlay (`LinkOverlay`, `ChannelOverlay`)
 
-An overlay datagram is a port byte and at most 1023 bytes, addressed by participant. Ports 1 to 15 are the engine's: `1` engine lobby (its participant lists name each member's participant in wire form), `2` engine lockstep transport. Ports 16 to 255 (`LinkOverlay.FIRST_MOD_PORT`) are for a mod's own protocols, documented by the mod.
+An overlay datagram is a port byte and at most 1023 bytes, addressed by participant (`DatagramPorts` over the channels). Ports 1 to 15 are the engine's (`GameNetwork`): `1` engine lobby (reliable stream segments; its participant lists name each member's participant in wire form), `2` engine lockstep transport, `3` engine transfer of payloads. Ports 16 to 255 (`GameNetwork.FIRST_MOD_PORT`) are for a mod's own protocols, documented by the mod.
 
 ## Files
 

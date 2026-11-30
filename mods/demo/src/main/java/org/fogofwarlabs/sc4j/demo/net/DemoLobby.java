@@ -8,13 +8,17 @@ import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
-import org.fogofwarlabs.sc4j.engine.net.*;
+import org.fogofwarlabs.sc4j.engine.net.DatagramLink;
+import org.fogofwarlabs.sc4j.engine.net.GameNetwork;
+import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
 import org.fogofwarlabs.sc4j.engine.net.discovery.LanRoom;
 import org.fogofwarlabs.sc4j.engine.net.discovery.LanRoomDiscovery;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyState;
 import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart;
 import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkLobby;
+import org.fogofwarlabs.sc4j.engine.net.transport.DatagramLockstepTransport;
+import org.fogofwarlabs.sc4j.engine.net.udp.LanNetwork;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -25,17 +29,19 @@ import java.net.InetSocketAddress;
 
 /**
  * Holds one machine's room of a demo network game before the start: the engine {@link NetworkLobby} (the demo's maps as its
- * {@link org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps}, the two player slots) and the network the game runs on. On this computer that
- * is the machine's game endpoint on the loopback address and, for the host, the room discovery that answers the joiners' room queries; over
- * Beacon.Link it is the machine's Beacon.Link session, whose published room is the lobby and whose overlay carries the lobby and the game.
- * The host starts the game with a setup of the room's map and the members' factions ({@link DemoGames#createNetworkSetup}) at the room's turn
- * rate ({@link DemoNetworkSettings#createSchedule}); every machine then creates its {@link DemoNetworkGame} from the start. Over Beacon.Link
- * the host chooses the room's name, its turn rate and a password, which makes the room private; the room's advertisement carries the turn
- * rate as its mod data (one byte), so a joiner knows it before the start.
+ * {@link org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps}, the two player slots) on the room's {@link GameNetwork}. On this computer that is
+ * the machine's {@link LanNetwork} on the loopback address, one socket for the lobby, the game and, for the host, the room discovery that
+ * answers the joiners' room queries; over Beacon.Link it is the {@link LinkNetwork} of the machine's Beacon.Link session, whose published room
+ * is the lobby. The host starts the game with a setup of the room's map and the members' factions ({@link DemoGames#createNetworkSetup}) at
+ * the room's turn rate ({@link DemoNetworkSettings#createSchedule}); every machine then creates its {@link DemoNetworkGame} from the start.
+ * Over Beacon.Link the host chooses the room's name, its turn rate and a password, which makes the room private; the room's advertisement
+ * carries the turn rate as its mod data (one byte), so a joiner knows it before the start.
  * <p>
  * The lobby is polled on the thread that drives it and never blocks.
+ *
+ * @param <A> the type of the network's addresses
  */
-public final class DemoLobby implements Closeable {
+public final class DemoLobby<A> implements Closeable {
     /**
      * The length of a room advertisement's mod data: the room's turn rate.
      */
@@ -53,7 +59,7 @@ public final class DemoLobby implements Closeable {
     }
 
     /**
-     * Hosts a room on the loopback address: opens the game endpoint, the lobby and the room discovery.
+     * Hosts a room on the loopback address: opens the network at the settings' host port, the lobby and the room discovery.
      *
      * @param settings the network settings
      * @param identity the host's mod identity
@@ -62,41 +68,26 @@ public final class DemoLobby implements Closeable {
      * @param name     the host's name in the room, with its tag
      * @param roomName the room's name
      * @param map      the room's map, one of the demo's maps
-     * @param clock    the clock of the discovery
+     * @param clock    the clock of the lobby and the discovery
      * @return the created {@link DemoLobby} instance
-     * @throws IOException if a socket cannot be bound, for example because its fixed port is taken
+     * @throws IOException if the network cannot be bound, for example because its fixed port is taken
      */
-    public static @NotNull DemoLobby host(@NotNull DemoNetworkSettings settings, @NotNull ModIdentity identity, @NotNull GameSetupCodec codec,
-                                          @NotNull DemoMaps maps, @NotNull String name, @NotNull String roomName, @NotNull MapReference map,
-                                          @NotNull NetworkClock clock) throws IOException {
-        DatagramEndpoint gameEndpoint = UdpDatagramEndpoint.open(settings.getGameAddress());
-        NetworkLobby lobby = null;
-        DatagramEndpoint discoveryEndpoint = null;
+    public static @NotNull DemoLobby<InetSocketAddress> host(@NotNull DemoNetworkSettings settings, @NotNull ModIdentity identity,
+                                                             @NotNull GameSetupCodec codec, @NotNull DemoMaps maps, @NotNull String name,
+                                                             @NotNull String roomName, @NotNull MapReference map,
+                                                             @NotNull NetworkClock clock) throws IOException {
+        LanNetwork network = LanNetwork.open(settings.getHostAddress());
 
         try {
-            lobby             = NetworkLobby.host(settings.getLobbyAddress(), gameEndpoint.getLocalAddress(), name, identity, codec, maps, map,
-                                                  new int[]{DemoGames.FIRST_SLOT, DemoGames.SECOND_SLOT}, DemoNetworkSettings.ROOM_CAPACITY);
-            discoveryEndpoint = UdpDatagramEndpoint.open(settings.getDiscoveryAddress());
+            LanRoomDiscovery discovery = new LanRoomDiscovery(network.openPort(GameNetwork.DISCOVERY_PORT), clock, identity);
+            NetworkLobby<InetSocketAddress> lobby = NetworkLobby.host(network, clock, name, identity, codec, maps, map,
+                                                                      new int[]{DemoGames.FIRST_SLOT, DemoGames.SECOND_SLOT},
+                                                                      DemoNetworkSettings.ROOM_CAPACITY);
 
-            return new DemoLobby(lobby, identity, name, roomName, DemoNetworkSettings.ROOM_CAPACITY, DemoNetworkSettings.DEFAULT_TURN_RATE,
-                                 discoveryEndpoint, new LanRoomDiscovery(discoveryEndpoint, clock, identity), gameEndpoint, null, null);
-        } catch (IOException | RuntimeException exception) {
-            NetworkLobby opened = lobby;
-            DatagramEndpoint openedDiscovery = discoveryEndpoint;
-
-            IgnoreException.execute(
-                    () -> {
-                        if (openedDiscovery != null) {
-                            openedDiscovery.close();
-                        }
-                    },
-                    () -> {
-                        if (opened != null) {
-                            opened.close();
-                        }
-                    },
-                    gameEndpoint::close
-            );
+            return new DemoLobby<>(lobby, network, identity, name, roomName, DemoNetworkSettings.ROOM_CAPACITY, DemoNetworkSettings.DEFAULT_TURN_RATE,
+                                   discovery, null);
+        } catch (RuntimeException exception) {
+            network.close();
 
             throw exception;
         }
@@ -104,7 +95,7 @@ public final class DemoLobby implements Closeable {
 
     /**
      * Hosts a room over Beacon.Link: publishes the room at the session's nodes, private with a password, and opens the lobby on the session's
-     * overlay. The room takes the session; closing the room closes it.
+     * network. The room takes the session; closing the room closes it.
      *
      * @param session  the Beacon.Link session, registered at its nodes or registering
      * @param identity the host's mod identity
@@ -120,20 +111,22 @@ public final class DemoLobby implements Closeable {
      * @return the created {@link DemoLobby} instance
      * @throws IllegalArgumentException if a name is longer than a room advertisement allows, the capacity is out of range or the turn rate is not one of the demo's
      */
-    public static @NotNull DemoLobby host(@NotNull BeaconLinkSession session, @NotNull ModIdentity identity, @NotNull GameSetupCodec codec,
-                                          @NotNull DemoMaps maps, @NotNull String name, @NotNull String roomName, @NotNull MapReference map,
-                                          int capacity, int turnRate, @NotNull String password, @NotNull NetworkClock clock) {
+    public static @NotNull DemoLobby<LinkParticipant> host(@NotNull BeaconLinkSession session, @NotNull ModIdentity identity,
+                                                           @NotNull GameSetupCodec codec, @NotNull DemoMaps maps, @NotNull String name,
+                                                           @NotNull String roomName, @NotNull MapReference map, int capacity, int turnRate,
+                                                           @NotNull String password, @NotNull NetworkClock clock) {
         if (!DemoNetworkSettings.TURN_RATES.contains(turnRate)) {
             throw Exceptions.newIllegalArgumentException("Invalid turn rate {0}; the rates are {1}.", turnRate, DemoNetworkSettings.TURN_RATES);
         }
 
         HostedRoom room = session.publishRoom(new RoomSettings(roomName, map.getName(), 1, capacity, new byte[]{(byte) turnRate}), password);
+        LinkNetwork network = new LinkNetwork(session);
 
         try {
-            NetworkLobby lobby = NetworkLobby.host(room, session.getOverlay(), clock, name, identity, codec, maps, map,
-                                                   new int[]{DemoGames.FIRST_SLOT, DemoGames.SECOND_SLOT}, capacity);
+            NetworkLobby<LinkParticipant> lobby = NetworkLobby.host(room, network, clock, name, identity, codec, maps, map,
+                                                                    new int[]{DemoGames.FIRST_SLOT, DemoGames.SECOND_SLOT}, capacity);
 
-            return new DemoLobby(lobby, identity, name, roomName, capacity, turnRate, null, null, null, session, room);
+            return new DemoLobby<>(lobby, network, identity, name, roomName, capacity, turnRate, null, room);
         } catch (RuntimeException exception) {
             room.withdraw();
 
@@ -142,30 +135,30 @@ public final class DemoLobby implements Closeable {
     }
 
     /**
-     * Joins a room on the loopback address: opens the game endpoint and connects to the host's lobby.
+     * Joins a room on the loopback address: opens the network at any free port and joins the host's lobby there.
      *
-     * @param settings     the network settings
-     * @param identity     this machine's mod identity
-     * @param codec        the codec of the game setup
-     * @param maps         the demo's maps, which keep a map the host sends
-     * @param name         this member's name
-     * @param lobbyAddress the address of the host's lobby
+     * @param settings    the network settings
+     * @param identity    this machine's mod identity
+     * @param codec       the codec of the game setup
+     * @param maps        the demo's maps, which keep a map the host sends
+     * @param name        this member's name
+     * @param hostAddress the address of the host's network
+     * @param clock       the clock of the lobby messages' resends and timeouts
      * @return the created {@link DemoLobby} instance
-     * @throws IOException if the game endpoint cannot be bound or the connection cannot be opened
+     * @throws IOException if the network cannot be bound
      */
-    public static @NotNull DemoLobby join(@NotNull DemoNetworkSettings settings, @NotNull ModIdentity identity, @NotNull GameSetupCodec codec,
-                                          @NotNull DemoMaps maps, @NotNull String name, @NotNull InetSocketAddress lobbyAddress) throws IOException {
-        DatagramEndpoint gameEndpoint = UdpDatagramEndpoint.open(settings.getGameAddress());
+    public static @NotNull DemoLobby<InetSocketAddress> join(@NotNull DemoNetworkSettings settings, @NotNull ModIdentity identity,
+                                                             @NotNull GameSetupCodec codec, @NotNull DemoMaps maps, @NotNull String name,
+                                                             @NotNull InetSocketAddress hostAddress, @NotNull NetworkClock clock) throws IOException {
+        LanNetwork network = LanNetwork.open(settings.getJoinAddress());
 
         try {
-            NetworkLobby lobby = NetworkLobby.join(lobbyAddress, gameEndpoint.getLocalAddress().getPort(), name, identity, codec, maps);
+            NetworkLobby<InetSocketAddress> lobby = NetworkLobby.join(network, hostAddress, clock, name, identity, codec, maps);
 
-            return new DemoLobby(lobby, identity, name, "", DemoNetworkSettings.ROOM_CAPACITY, DemoNetworkSettings.DEFAULT_TURN_RATE, null, null,
-                                 gameEndpoint, null, null);
-        } catch (IOException | RuntimeException exception) {
-            IgnoreException.execute(
-                    gameEndpoint::close
-            );
+            return new DemoLobby<>(lobby, network, identity, name, "", DemoNetworkSettings.ROOM_CAPACITY, DemoNetworkSettings.DEFAULT_TURN_RATE,
+                                   null, null);
+        } catch (RuntimeException exception) {
+            network.close();
 
             throw exception;
         }
@@ -173,7 +166,7 @@ public final class DemoLobby implements Closeable {
 
     /**
      * Joins a room over Beacon.Link: asks the room's host to let this machine join, with the password of a private room, and opens the lobby
-     * on the session's overlay; the room's turn rate comes from its advertisement. The room takes the session; closing the room closes it. A
+     * on the session's network; the room's turn rate comes from its advertisement. The room takes the session; closing the room closes it. A
      * wrong password ends the lobby refused ({@link org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal#WRONG_PASSWORD}).
      *
      * @param session  the Beacon.Link session that found the room
@@ -188,14 +181,14 @@ public final class DemoLobby implements Closeable {
      * @throws IllegalArgumentException if the room is the session's own
      * @throws IllegalStateException    if the session has a channel to the host already
      */
-    public static @NotNull DemoLobby join(@NotNull BeaconLinkSession session, @NotNull FoundRoom room, @NotNull ModIdentity identity,
-                                          @NotNull GameSetupCodec codec, @NotNull DemoMaps maps, @NotNull String name, @NotNull String password,
-                                          @NotNull NetworkClock clock) {
-        NetworkLobby lobby = NetworkLobby.join(session.joinRoom(room, password), session.getOverlay(), clock, name, identity, codec, maps);
+    public static @NotNull DemoLobby<LinkParticipant> join(@NotNull BeaconLinkSession session, @NotNull FoundRoom room,
+                                                           @NotNull ModIdentity identity, @NotNull GameSetupCodec codec, @NotNull DemoMaps maps,
+                                                           @NotNull String name, @NotNull String password, @NotNull NetworkClock clock) {
+        LinkNetwork network = new LinkNetwork(session);
+        NetworkLobby<LinkParticipant> lobby = NetworkLobby.join(session.joinRoom(room, password), network, clock, name, identity, codec, maps);
         RoomSettings settings = room.getSettings();
 
-        return new DemoLobby(lobby, identity, name, settings.getRoomName(), settings.getCapacity(), readTurnRate(settings), null, null, null,
-                             session, null);
+        return new DemoLobby<>(lobby, network, identity, name, settings.getRoomName(), settings.getCapacity(), readTurnRate(settings), null, null);
     }
 
     /**
@@ -212,7 +205,7 @@ public final class DemoLobby implements Closeable {
     }
 
     /**
-     * Parses the address of a host's lobby, as a person types it or the runtime's {@code --join} passes it.
+     * Parses the address of a host's network, as a person types it or the runtime's {@code --join} passes it.
      *
      * @param text the address, {@code host:port}, or a port alone for the loopback address
      * @return the address
@@ -231,44 +224,34 @@ public final class DemoLobby implements Closeable {
     }
 
 
-    private final @NotNull NetworkLobby lobby;
+    private final @NotNull NetworkLobby<A> lobby;
+    private final @NotNull GameNetwork<A> network;
     private final @NotNull ModIdentity identity;
     private final @NotNull String name;
     private final @NotNull String roomName;
     private final int capacity;
     private final int turnRate;
 
-    private final @Nullable DatagramEndpoint discoveryEndpoint;
     private final @Nullable LanRoomDiscovery discovery;
-    private final @Nullable DatagramEndpoint gameEndpoint;
-
-    private final @Nullable BeaconLinkSession session;
     private final @Nullable HostedRoom room;
-    private @Nullable DatagramLink<@NotNull LinkParticipant> gamePort;
     private int publishedMembers;
     private boolean transportCreated;
     private @Nullable SessionRules sessionRules;
 
     private boolean closed;
 
-    private DemoLobby(@NotNull NetworkLobby lobby, @NotNull ModIdentity identity, @NotNull String name, @NotNull String roomName,
-                      int capacity, int turnRate,
-                      @Nullable DatagramEndpoint discoveryEndpoint, @Nullable LanRoomDiscovery discovery, @Nullable DatagramEndpoint gameEndpoint,
-                      @Nullable BeaconLinkSession session, @Nullable HostedRoom room) {
+    private DemoLobby(@NotNull NetworkLobby<A> lobby, @NotNull GameNetwork<A> network, @NotNull ModIdentity identity, @NotNull String name,
+                      @NotNull String roomName, int capacity, int turnRate, @Nullable LanRoomDiscovery discovery, @Nullable HostedRoom room) {
         this.lobby    = lobby;
+        this.network  = network;
         this.identity = identity;
         this.name     = name;
         this.roomName = roomName;
         this.capacity = capacity;
         this.turnRate = turnRate;
 
-        this.discoveryEndpoint = discoveryEndpoint;
-        this.discovery         = discovery;
-        this.gameEndpoint      = gameEndpoint;
-
-        this.session          = session;
+        this.discovery        = discovery;
         this.room             = room;
-        this.gamePort         = null;
         this.publishedMembers = 1;
         this.transportCreated = false;
         this.sessionRules     = null;
@@ -295,18 +278,15 @@ public final class DemoLobby implements Closeable {
     /**
      * @return the engine lobby of the room
      */
-    public @NotNull NetworkLobby getLobby() {
+    public @NotNull NetworkLobby<A> getLobby() {
         return this.lobby;
     }
 
     /**
-     * @return the address the host's room discovery answers at, or {@code null} for a joiner or a room over Beacon.Link
-     * @throws IOException if the discovery is closed
+     * @return the room's network
      */
-    public @Nullable InetSocketAddress getDiscoveryAddress() throws IOException {
-        DatagramEndpoint endpoint = this.discoveryEndpoint;
-
-        return endpoint == null ? null : endpoint.getLocalAddress();
+    public @NotNull GameNetwork<A> getNetwork() {
+        return this.network;
     }
 
     /**
@@ -317,31 +297,21 @@ public final class DemoLobby implements Closeable {
     }
 
     /**
-     * @return the room's Beacon.Link session, or {@code null} for a room on this computer
-     */
-    public @Nullable BeaconLinkSession getSession() {
-        return this.session;
-    }
-
-    /**
      * @return {@code true} if the room runs over Beacon.Link, {@code false} if it runs on this computer
      */
     public boolean isOverBeaconLink() {
-        return this.session != null;
+        return this.network instanceof LinkNetwork;
     }
 
 
     /**
-     * Handles the lobby's connections and messages: over Beacon.Link it first polls the session and, at the host, keeps the published room's
-     * player count up to date and withdraws it at the start; on this computer the host answers the room queries with the room as it is now.
+     * Handles the network and the lobby's messages: the host keeps the published room's player count up to date and withdraws it at the
+     * start over Beacon.Link, and answers the room queries with the room as it is now on this computer.
      *
-     * @throws IOException if the lobby's, the discovery's or the session's socket fails
+     * @throws IOException if the network fails
      */
     public void poll() throws IOException {
-        if (this.session != null) {
-            this.session.poll();
-        }
-
+        this.network.poll();
         this.lobby.poll();
 
         LanRoomDiscovery hostDiscovery = this.discovery;
@@ -349,8 +319,8 @@ public final class DemoLobby implements Closeable {
         int members = this.lobby.getMembers().size();
 
         if (hostDiscovery != null) {
-            hostDiscovery.setRoom(new LanRoom(this.roomName, this.name, this.lobby.getLocalAddress().getPort(), members,
-                                              DemoNetworkSettings.ROOM_CAPACITY, this.lobby.getLobbyState() == LobbyState.OPEN, this.identity));
+            hostDiscovery.setRoom(new LanRoom(this.roomName, this.name, members, DemoNetworkSettings.ROOM_CAPACITY,
+                                              this.lobby.getLobbyState() == LobbyState.OPEN, this.identity));
             hostDiscovery.poll();
         }
 
@@ -366,20 +336,15 @@ public final class DemoLobby implements Closeable {
     }
 
     /**
-     * Receives the network's datagrams between the game's ticks: polls the Beacon.Link session (its channels carry the game); on this
-     * computer the game's transport receives from its endpoint itself.
+     * Carries out the network's own work between the game's ticks and keeps the lobby answering, so that the start reaches every member: polls
+     * the Beacon.Link session (its channels carry the game; a local network has no work of its own) and the lobby.
      *
-     * @throws java.io.UncheckedIOException if the session's socket fails
+     * @throws java.io.UncheckedIOException if the network fails
      */
     public void pollNetwork() {
-        BeaconLinkSession linkSession = this.session;
-
-        if (linkSession == null) {
-            return;
-        }
-
         try {
-            linkSession.poll();
+            this.network.poll();
+            this.lobby.poll();
         } catch (IOException exception) {
             throw Exceptions.newUncheckedIOException(exception);
         }
@@ -392,10 +357,10 @@ public final class DemoLobby implements Closeable {
      * @param kind  the controller kind of the members' slots
      * @param seed  the seed of the game
      * @return the started game
-     * @throws IOException           if a joiner's connection fails
+     * @throws IOException           if a message cannot be written
      * @throws IllegalStateException if this machine joined, the room has no map, a member is not ready or misses the map
      */
-    public @NotNull NetworkGameStart start(@NotNull DemoGames games, @NotNull ControllerKind kind, long seed) throws IOException {
+    public @NotNull NetworkGameStart<A> start(@NotNull DemoGames games, @NotNull ControllerKind kind, long seed) throws IOException {
         MapReference map = this.lobby.getMap();
 
         if (map == null) {
@@ -412,80 +377,44 @@ public final class DemoLobby implements Closeable {
     }
 
     /**
-     * Creates the started game's transport on the room's network: the engine's lockstep transport over the machine's game endpoint on this
-     * computer, or over the game port of the session's overlay over Beacon.Link. The room keeps the endpoint or the port and closes it.
+     * Creates the started game's transport on the network's game port, with the latency, jitter and loss of the settings' game link. The
+     * network closes the port.
      *
      * @param start    the started game of the room
      * @param clock    the clock of the transport's resends and timeouts
-     * @param settings the network settings with the transport's timing
+     * @param settings the network settings with the transport's timing and the game link
      * @return the created transport
-     * @throws IllegalStateException if the room created a transport already, or the start is of another network than the room's
+     * @throws IllegalStateException if the room created a transport already or is closed
      */
-    public @NotNull DatagramLockstepTransport<?> createTransport(@NotNull NetworkGameStart start, @NotNull NetworkClock clock,
+    public @NotNull DatagramLockstepTransport<A> createTransport(@NotNull NetworkGameStart<A> start, @NotNull NetworkClock clock,
                                                                  @NotNull DemoNetworkSettings settings) {
-        BeaconLinkSession linkSession = this.session;
-        DatagramEndpoint endpoint = this.gameEndpoint;
-
-        if (this.transportCreated || (linkSession == null && endpoint == null)) {
+        if (this.transportCreated || this.closed) {
             throw Exceptions.newIllegalStateException("The room created its game's transport already or is closed.");
         }
 
         this.transportCreated = true;
 
-        if (linkSession == null) {
-            return start.createTransport(settings.createGameLink(endpoint, clock, start.getSessionId() + start.getLocalPeer().getNumber()), clock,
-                                         settings.getTimeouts());
-        }
+        DatagramLink<A> link = settings.createGameLink(this.network.openPort(GameNetwork.GAME_PORT), clock,
+                                                       start.getSessionId() + start.getLocalPeer().getNumber());
 
-        LinkOverlay overlay = linkSession.getOverlay();
-        DatagramLink<LinkParticipant> port = overlay.openPort(LinkOverlay.GAME_PORT);
-
-        this.gamePort = port;
-
-        return start.createTransport(overlay, port, clock, settings.getTimeouts());
+        return start.createTransport(link, this.network.getReachability(), clock, settings.getTimeouts());
     }
 
     /**
-     * Closes the room: the discovery, the lobby (a joiner leaves the room) and the game endpoint, or over Beacon.Link the game port, the
-     * lobby and the session (which withdraws a published room), in reverse order of opening. A socket that cannot be closed is logged and
-     * ignored; closing a closed room does nothing.
+     * Closes the room: the lobby (a joiner leaves the room) and the network with its ports, over Beacon.Link the session (which withdraws a
+     * published room). A socket that cannot be closed is logged and ignored; closing a closed room does nothing.
      */
     @Override
     public void close() {
-        DatagramEndpoint discoverySocket = this.discoveryEndpoint;
-        DatagramEndpoint gameSocket = this.gameEndpoint;
-        DatagramLink<LinkParticipant> port = this.gamePort;
-        BeaconLinkSession linkSession = this.session;
-
         if (this.closed) {
             return;
         }
 
-        this.closed   = true;
-        this.gamePort = null;
+        this.closed = true;
 
         IgnoreException.execute(
-                () -> {
-                    if (discoverySocket != null) {
-                        discoverySocket.close();
-                    }
-                },
-                () -> {
-                    if (port != null) {
-                        port.close();
-                    }
-                },
                 this.lobby::close,
-                () -> {
-                    if (gameSocket != null) {
-                        gameSocket.close();
-                    }
-                },
-                () -> {
-                    if (linkSession != null) {
-                        linkSession.close();
-                    }
-                }
+                this.network::close
         );
     }
 }

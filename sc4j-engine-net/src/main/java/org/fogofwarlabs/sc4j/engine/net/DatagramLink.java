@@ -9,18 +9,23 @@ import java.nio.ByteBuffer;
 
 /**
  * Sends and receives datagrams between this machine and the other participants of a network without blocking, each datagram addressed by the
- * network's own address: the socket address of a UDP endpoint on a local network ({@link DatagramEndpoint}), or a participant of a Beacon.Link
- * overlay ({@link org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkOverlay}). The engine's lockstep transport
- * ({@link DatagramLockstepTransport}) runs over every link the same way. Datagrams may be lost, duplicated or reordered; the protocols above
- * handle it.
+ * network's own address type: the socket address of a UDP endpoint, or a participant of an overlay network. A port of a {@link DatagramPorts}
+ * multiplexer is a link too. Datagrams may be lost, duplicated or reordered; the protocols above handle it. A datagram is at most
+ * {@link #getMaximumDatagramLength()} bytes.
  *
  * @param <A> the type of the addresses
  */
 public interface DatagramLink<A> extends Closeable {
     /**
+     * @return the longest datagram the link carries, in bytes
+     */
+    int getMaximumDatagramLength();
+
+
+    /**
      * Sends one datagram: the remaining bytes of the buffer.
      *
-     * @param datagram the datagram, read from its position to its limit
+     * @param datagram the datagram, read from its position to its limit, at most {@link #getMaximumDatagramLength()} bytes
      * @param target   the receiver's address
      * @throws IOException if the link is closed or the datagram cannot be sent
      */

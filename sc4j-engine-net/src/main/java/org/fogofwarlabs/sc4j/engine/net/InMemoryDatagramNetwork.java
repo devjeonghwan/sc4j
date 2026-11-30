@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.net;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.net.udp.DatagramEndpoint;
+import org.fogofwarlabs.sc4j.engine.net.udp.UdpDatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -13,9 +15,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Connects datagram endpoints inside one process, for tests and local multi-machine simulations of the engine's network transports: a sent
+ * Connects datagram endpoints inside one process, for tests and local multi-machine simulations of the engine's network protocols: a sent
  * datagram is queued at its target endpoint at once and received in sending order. Every endpoint has its own loopback address with a port
- * of its own. A {@link DelayedDatagramEndpoint} around an endpoint adds latency, jitter and loss.
+ * of its own and carries datagrams of at most {@value UdpDatagramEndpoint#DEFAULT_MAXIMUM_DATAGRAM_LENGTH} bytes, as a UDP endpoint does. A
+ * {@link DelayedDatagramLink} around an endpoint adds latency, jitter and loss; a {@code LanNetwork} over an endpoint is an in-memory game
+ * network.
  * <p>
  * The network is not thread-safe: the endpoints are used on one thread, or the caller synchronizes them.
  */
@@ -66,15 +70,29 @@ public final class InMemoryDatagramNetwork {
         }
 
         /**
+         * @return the longest datagram the link carries, in bytes
+         */
+        @Override
+        public int getMaximumDatagramLength() {
+            return UdpDatagramEndpoint.DEFAULT_MAXIMUM_DATAGRAM_LENGTH;
+        }
+
+
+        /**
          * Sends one datagram: queues the remaining bytes of the buffer at the target endpoint; a datagram to no open endpoint is lost.
          *
          * @param datagram the datagram, read from its position to its limit
          * @param target   the receiver's address
-         * @throws IOException if the endpoint is closed
+         * @throws IOException if the endpoint is closed or the datagram is too long
          */
         @Override
         public void send(@NotNull ByteBuffer datagram, @NotNull InetSocketAddress target) throws IOException {
             this.requireOpen();
+
+            if (datagram.remaining() > this.getMaximumDatagramLength()) {
+                throw Exceptions.newIOException("An in-memory datagram has at most {0} bytes, not {1}.", this.getMaximumDatagramLength(),
+                                                datagram.remaining());
+            }
 
             byte[] bytes = new byte[datagram.remaining()];
 

@@ -1,14 +1,15 @@
 package org.fogofwarlabs.sc4j.demo.net;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
-import org.fogofwarlabs.sc4j.demo.client.DemoGameScene;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.net.DatagramLockstepTransport;
+import org.fogofwarlabs.sc4j.engine.lockstep.DepartureKind;
+import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMember;
 import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart;
+import org.fogofwarlabs.sc4j.engine.net.transport.NetworkTransport;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
@@ -24,10 +25,10 @@ import java.util.concurrent.locks.LockSupport;
 
 /**
  * Runs one machine's part of a demo network game as its room started it: the game of the start's setup, the engine's lockstep transport on
- * the room's network (the machine's game endpoint on this computer, the overlay over Beacon.Link), the engine network session the start
- * names (the turn-based lockstep session, or the tick-stamped rollback session at the demo's tick time) bound to the game and the headless
- * network game session of the engine's {@link SessionFactory}, with a replay recorder of the confirmed ticks on the game's simulation. Every
- * machine records the same commands at the same ticks, so the replays of one game are equal on every machine.
+ * the room's network, the engine network session the start names (the turn-based lockstep session, or the tick-stamped rollback session at
+ * the demo's tick time) bound to the game and the headless network game session of the engine's {@link SessionFactory}, with a replay
+ * recorder of the confirmed ticks on the game's simulation. Every machine records the same commands at the same ticks, so the replays of one
+ * game are equal on every machine.
  * <p>
  * The computer players of the setup run on every machine (the engine computer player system); the person at this machine plays the slot of
  * its member and submits to the session's command sink.
@@ -44,7 +45,7 @@ public final class DemoNetworkGame implements Closeable {
 
     private static final long POLL_WAIT_NANOS = TimeUnit.MICROSECONDS.toNanos(200L);
 
-    private static @Nullable Player findLocalPlayer(@NotNull NetworkGameStart start, @NotNull Game game) {
+    private static @Nullable Player findLocalPlayer(@NotNull NetworkGameStart<?> start, @NotNull Game game) {
         for (LobbyMember member : start.getMembers()) {
             if (member.getPeer() == start.getLocalPeer() && !member.isObserver()) {
                 return game.getPlayer(member.getSlotIndex());
@@ -55,9 +56,9 @@ public final class DemoNetworkGame implements Closeable {
     }
 
 
-    private final @NotNull NetworkGameStart start;
-    private final @NotNull DemoLobby room;
-    private final @NotNull DatagramLockstepTransport<?> transport;
+    private final @NotNull NetworkGameStart<?> start;
+    private final @NotNull DemoLobby<?> room;
+    private final @NotNull NetworkTransport transport;
     private final @NotNull Game game;
     private final @NotNull NetworkSession network;
     private final @NotNull GameSession session;
@@ -69,6 +70,7 @@ public final class DemoNetworkGame implements Closeable {
      * Creates a {@link DemoNetworkGame} instance before the game's first tick. The game keeps the room's connections open while it runs, so
      * that the start reaches every member, and closes the room with itself.
      *
+     * @param <A>                the type of the network's addresses
      * @param start              the started game of the room
      * @param room               the machine's room, which creates the game's transport
      * @param clock              the clock of the transport's resends and timeouts
@@ -79,11 +81,11 @@ public final class DemoNetworkGame implements Closeable {
      * @param checkpointInterval the ticks between two state hash checkpoints of the recording
      * @throws IllegalArgumentException if the demo has no map of the start's setup
      */
-    public DemoNetworkGame(@NotNull NetworkGameStart start, @NotNull DemoLobby room, @NotNull NetworkClock clock,
-                           @NotNull DemoNetworkSettings settings, @NotNull DemoContent content, @NotNull DemoGames games,
-                           @NotNull EngineReplayFormat format, int checkpointInterval) {
+    public <A> DemoNetworkGame(@NotNull NetworkGameStart<A> start, @NotNull DemoLobby<A> room, @NotNull NetworkClock clock,
+                               @NotNull DemoNetworkSettings settings, @NotNull DemoContent content, @NotNull DemoGames games,
+                               @NotNull EngineReplayFormat format, int checkpointInterval) {
         Game created = games.createGame(start.getSetup());
-        DatagramLockstepTransport<?> createdTransport;
+        NetworkTransport createdTransport;
         NetworkSession createdNetwork;
         GameSession createdSession;
 
@@ -115,7 +117,7 @@ public final class DemoNetworkGame implements Closeable {
     /**
      * @return the started game of the room
      */
-    public @NotNull NetworkGameStart getStart() {
+    public @NotNull NetworkGameStart<?> getStart() {
         return this.start;
     }
 
@@ -173,8 +175,7 @@ public final class DemoNetworkGame implements Closeable {
             return false;
         }
 
-        this.room.pollNetwork();
-        this.transport.poll();
+        this.poll();
 
         return this.session.runTick();
     }
@@ -189,8 +190,7 @@ public final class DemoNetworkGame implements Closeable {
             return false;
         }
 
-        this.room.pollNetwork();
-        this.transport.poll();
+        this.poll();
 
         return this.network.update() && this.network.isSettled();
     }
@@ -234,11 +234,13 @@ public final class DemoNetworkGame implements Closeable {
      * @return {@code true} if this machine left and every other machine acknowledged it, or the others dropped this machine, {@code false} otherwise
      */
     public boolean isDepartureComplete() {
-        return this.transport.isDepartureComplete() || this.transport.isLocalDropped();
+        PeerDeparture departure = this.transport.getLocalDeparture();
+
+        return this.transport.isDepartureComplete() || departure != null && departure.getKind() == DepartureKind.DROPPED;
     }
 
     /**
-     * Closes the room with the game's endpoint or port. A socket that cannot be closed is logged and ignored.
+     * Closes the room with the game's network. A socket that cannot be closed is logged and ignored.
      */
     @Override
     public void close() {

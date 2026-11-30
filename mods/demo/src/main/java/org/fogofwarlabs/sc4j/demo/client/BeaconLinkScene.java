@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.demo.client;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
+import org.fogofwarlabs.sc4j.demo.net.DemoNetworkTexts;
 import org.fogofwarlabs.sc4j.engine.client.community.ChatLogBox;
 import org.fogofwarlabs.sc4j.engine.client.community.RoomFilter;
 import org.fogofwarlabs.sc4j.engine.client.community.TableBox;
@@ -624,7 +625,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
         }
 
         try {
-            DemoLobby lobby = DemoLobby.host(current, demo.getClient().getRun().getIdentity(), demo.getContent().createSetupCodec(),
+            DemoLobby<LinkParticipant> lobby = DemoLobby.host(current, demo.getClient().getRun().getIdentity(), demo.getContent().createSetupCodec(),
                                              demo.getMaps(), demo.getTaggedPlayerName(), roomName, map,
                                              DemoNetworkSettings.ROOM_CAPACITY, turnRate, password, NetworkClock.SYSTEM);
 
@@ -679,7 +680,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
         }
 
         try {
-            DemoLobby lobby = DemoLobby.join(current, room, demo.getClient().getRun().getIdentity(), demo.getContent().createSetupCodec(),
+            DemoLobby<LinkParticipant> lobby = DemoLobby.join(current, room, demo.getClient().getRun().getIdentity(), demo.getContent().createSetupCodec(),
                                              demo.getMaps(), demo.getTaggedPlayerName(), password, NetworkClock.SYSTEM);
 
             this.leaveChat();
@@ -924,7 +925,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
         String text;
 
         if (failure != null) {
-            text = failure.getDescription();
+            text = DemoNetworkTexts.describe(failure);
         } else if (observed == null) {
             text = "Connecting";
         } else {

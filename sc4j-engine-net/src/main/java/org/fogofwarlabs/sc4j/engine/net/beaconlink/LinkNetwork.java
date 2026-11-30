@@ -1,0 +1,220 @@
+package org.fogofwarlabs.sc4j.engine.net.beaconlink;
+
+import org.fogofwarlabs.sc4j.engine.net.*;
+import org.jetbrains.annotations.NotNull;
+
+import java.io.DataInput;
+import java.io.DataOutput;
+import java.io.IOException;
+
+/**
+ * Connects the machines of a game over Beacon.Link: the engine's {@link GameNetwork} on the {@link LinkOverlay} of a
+ * {@link BeaconLinkSession}. A machine's network address is its session's {@link LinkParticipant}; the ports are the overlay's, shared by the
+ * participants' channels; a peer is reachable while its channel is open, and connecting, keeping, releasing and disconnecting a peer adds,
+ * keeps, releases and removes its participant in the overlay. The network's poll polls the session.
+ * <p>
+ * The network owns the session: closing the network closes the session. It is used by the session's thread.
+ */
+public final class LinkNetwork implements GameNetwork<LinkParticipant> {
+    /**
+     * The wire form of a participant: its {@value LinkParticipant#LENGTH} bytes ({@link LinkParticipant#getBytes()}).
+     */
+    public static final @NotNull AddressCodec<LinkParticipant> ADDRESS_CODEC = new ParticipantCodec();
+
+    /**
+     * Writes and reads a participant as its {@value LinkParticipant#LENGTH} bytes.
+     */
+    private static final class ParticipantCodec implements AddressCodec<LinkParticipant> {
+        /**
+         * Writes an address.
+         *
+         * @param address the address
+         * @param output  the output
+         * @throws IOException if the output fails
+         */
+        @Override
+        public void write(@NotNull LinkParticipant address, @NotNull DataOutput output) throws IOException {
+            output.write(address.getBytes());
+        }
+
+        /**
+         * Reads an address as {@link #write} wrote it.
+         *
+         * @param input the input
+         * @return the address
+         * @throws IOException if the input fails
+         */
+        @Override
+        public @NotNull LinkParticipant read(@NotNull DataInput input) throws IOException {
+            byte[] bytes = new byte[LinkParticipant.LENGTH];
+
+            input.readFully(bytes);
+
+            return LinkParticipant.of(bytes);
+        }
+    }
+
+    /**
+     * Reports the participants' channels of the overlay as the reachability of the network.
+     */
+    private final class ChannelReachability implements PeerReachability<LinkParticipant> {
+        /**
+         * @param peer the peer's address
+         * @return {@link Reachability#REACHABLE} while its channel is open, {@link Reachability#CONNECTING} while it opens, {@link Reachability#UNREACHABLE} otherwise
+         */
+        @Override
+        public @NotNull Reachability getReachability(@NotNull LinkParticipant peer) {
+            ParticipantChannel channel = LinkNetwork.this.overlay.getChannel(peer);
+
+            if (channel == null) {
+                return Reachability.UNREACHABLE;
+            }
+
+            return switch (channel.getState()) {
+                case CONNECTING -> Reachability.CONNECTING;
+                case OPEN -> Reachability.REACHABLE;
+                case CLOSED -> Reachability.UNREACHABLE;
+            };
+        }
+
+        /**
+         * @param peer the peer's address
+         * @return {@code true} if the peer's channel goes through a relay, {@code false} otherwise
+         */
+        @Override
+        public boolean isRelayed(@NotNull LinkParticipant peer) {
+            ParticipantChannel channel = LinkNetwork.this.overlay.getChannel(peer);
+
+            return channel != null && channel.isRelayed();
+        }
+
+
+        /**
+         * Connects a peer: adds its participant to the overlay ({@link LinkOverlay#addParticipant}).
+         *
+         * @param peer the peer's address
+         * @throws IllegalStateException if the overlay is closed or the session holds the most channels it allows
+         */
+        @Override
+        public void connect(@NotNull LinkParticipant peer) {
+            LinkNetwork.this.overlay.addParticipant(peer);
+        }
+
+        /**
+         * Keeps a peer: keeps its participant in the overlay ({@link LinkOverlay#keepParticipant}).
+         *
+         * @param peer the peer's address
+         * @throws IllegalStateException if the overlay is closed or the session holds the most channels it allows
+         */
+        @Override
+        public void keep(@NotNull LinkParticipant peer) {
+            LinkNetwork.this.overlay.keepParticipant(peer);
+        }
+
+        /**
+         * Releases a kept peer ({@link LinkOverlay#releaseParticipant}).
+         *
+         * @param peer the peer's address
+         */
+        @Override
+        public void release(@NotNull LinkParticipant peer) {
+            LinkNetwork.this.overlay.releaseParticipant(peer);
+        }
+
+        /**
+         * Disconnects a peer: removes its participant from the overlay ({@link LinkOverlay#removeParticipant}).
+         *
+         * @param peer the peer's address
+         */
+        @Override
+        public void disconnect(@NotNull LinkParticipant peer) {
+            LinkNetwork.this.overlay.removeParticipant(peer);
+        }
+    }
+
+    private final @NotNull BeaconLinkSession session;
+    private final @NotNull LinkOverlay overlay;
+    private final @NotNull ChannelReachability reachability;
+
+    /**
+     * Creates a {@link LinkNetwork} instance over a session's overlay.
+     *
+     * @param session the Beacon.Link session, which the network owns and closes
+     */
+    public LinkNetwork(@NotNull BeaconLinkSession session) {
+        this.session      = session;
+        this.overlay      = session.getOverlay();
+        this.reachability = new ChannelReachability();
+    }
+
+    /**
+     * @return the Beacon.Link session of the network
+     */
+    public @NotNull BeaconLinkSession getSession() {
+        return this.session;
+    }
+
+    /**
+     * @return this machine's address on the network: the session's participant
+     */
+    @Override
+    public @NotNull LinkParticipant getLocalAddress() {
+        return this.session.getParticipant();
+    }
+
+    /**
+     * @return the wire form of participants ({@link #ADDRESS_CODEC})
+     */
+    @Override
+    public @NotNull AddressCodec<LinkParticipant> getAddressCodec() {
+        return ADDRESS_CODEC;
+    }
+
+    /**
+     * @return the reachability of the participants by their channels
+     */
+    @Override
+    public @NotNull PeerReachability<LinkParticipant> getReachability() {
+        return this.reachability;
+    }
+
+    /**
+     * @return the longest datagram a port carries, in bytes: a channel's payload less the port number
+     */
+    @Override
+    public int getMaximumDatagramLength() {
+        return ParticipantChannel.MAXIMUM_PAYLOAD_LENGTH - DatagramPorts.PORT_LENGTH;
+    }
+
+
+    /**
+     * Opens a port of the overlay ({@link LinkOverlay#openPort}).
+     *
+     * @param port the port number, {@code 0} to {@value DatagramPorts#MAXIMUM_PORT}
+     * @return the port's link
+     * @throws IllegalArgumentException if the port number is out of range
+     * @throws IllegalStateException    if the port is open already or the network is closed
+     */
+    @Override
+    public @NotNull DatagramLink<LinkParticipant> openPort(int port) {
+        return this.overlay.openPort(port);
+    }
+
+    /**
+     * Polls the session: its nodes and channels carry out their work.
+     *
+     * @throws IOException if the session's socket fails
+     */
+    @Override
+    public void poll() throws IOException {
+        this.session.poll();
+    }
+
+    /**
+     * Closes the network with its session, which withdraws its published rooms and closes its channels.
+     */
+    @Override
+    public void close() {
+        this.session.close();
+    }
+}

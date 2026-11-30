@@ -438,6 +438,7 @@ public final class org.fogofwarlabs.sc4j.engine.command.CommandOutput {
   public org.fogofwarlabs.sc4j.engine.command.CommandOutput writeUnsigned(long, int);
   public org.fogofwarlabs.sc4j.engine.command.CommandOutput();
   public void clear();
+  public void copyInto(byte[], int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.command.CommandRegistry<T extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>> {
@@ -2234,6 +2235,7 @@ public final class org.fogofwarlabs.sc4j.engine.lockstep.CommandTurnWriter imple
   public byte[] takeTurn();
   public int getQueuedCount();
   public org.fogofwarlabs.sc4j.engine.lockstep.CommandTurnWriter(org.fogofwarlabs.sc4j.engine.player.Player);
+  public static final int REUSED_TURN_LENGTH_LIMIT = 64;
   public void setStateHash(int, long);
 }
 
@@ -2255,10 +2257,30 @@ public final class org.fogofwarlabs.sc4j.engine.lockstep.DesyncMonitor {
   public void report(org.fogofwarlabs.sc4j.engine.lockstep.SyncMismatch, int);
 }
 
+public interface org.fogofwarlabs.sc4j.engine.lockstep.DropMessenger {
+  public abstract void relayTurn(int, int, int, byte[]);
+  public abstract void sendDropReport(int, int, org.fogofwarlabs.sc4j.engine.lockstep.DropReport);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.lockstep.DropReport {
+  public int getDropCount();
+  public int getHeldTurns();
+  public int getLastTurns();
+  public int getReason();
+  public java.lang.String toString();
+  public java.util.BitSet getDepartedSet();
+  public org.fogofwarlabs.sc4j.engine.lockstep.DepartureKind getKind();
+  public org.fogofwarlabs.sc4j.engine.lockstep.DropReport();
+  public static final int NOT_AGREED = -1;
+  public void set(int, int, int, org.fogofwarlabs.sc4j.engine.lockstep.DepartureKind, int);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork {
   public java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer> getPeers();
   public org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork(java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer>);
+  public org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork(java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer>, java.util.function.LongSupplier, long, long);
   public org.fogofwarlabs.sc4j.engine.session.TickInputTransport getTransport(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  public void disconnect(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer {
@@ -2314,6 +2336,7 @@ public final class org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn {
   public byte[] getTurn();
   public org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer getPeer();
   public org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, byte[]);
+  public void setTurn(byte[]);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.lockstep.StateHashCheck implements org.fogofwarlabs.sc4j.engine.lockstep.SyncCheck {
@@ -2351,10 +2374,54 @@ public final class org.fogofwarlabs.sc4j.engine.lockstep.SyncMismatch$Kind exten
   public static org.fogofwarlabs.sc4j.engine.lockstep.SyncMismatch$Kind[] values();
 }
 
+public final class org.fogofwarlabs.sc4j.engine.lockstep.TurnBarrier {
+  public boolean acceptsTurn(int, int);
+  public boolean isDeparting(int);
+  public boolean isDepartureReported(int);
+  public boolean isDropped(int);
+  public boolean isExpected(int, int);
+  public boolean isLocalDropped();
+  public byte[] obtainTurnArray(int, int);
+  public byte[] peekTurn(int, int);
+  public int getHeldTurns(int);
+  public int getLocalIndex();
+  public int getReadableTurns(int);
+  public int getReceived();
+  public int indexOf(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  public java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer> getPeers();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture> takeDepartures();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn> receive(long);
+  public org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture getLocalDeparture();
+  public org.fogofwarlabs.sc4j.engine.lockstep.TurnBarrier(java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer>, org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers, long, org.fogofwarlabs.sc4j.engine.lockstep.DropMessenger);
+  public org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers getWaitingPeers();
+  public void addLocalTurn(byte[], int);
+  public void addTurn(int, int, byte[]);
+  public void leave(int);
+  public void resend(long);
+  public void takeDepartureNotice(int, int, int, long);
+  public void takeDropReport(int, int, org.fogofwarlabs.sc4j.engine.lockstep.DropReport, long);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.lockstep.TurnExchange {
   public java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn> exchange(int);
   public org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport getTransport();
   public org.fogofwarlabs.sc4j.engine.lockstep.TurnExchange(org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport, org.fogofwarlabs.sc4j.engine.lockstep.TurnSource);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.lockstep.TurnLog {
+  public boolean isExpected(int);
+  public byte[] getTurn(int);
+  public byte[] obtainArray(int);
+  public int getFirstKeptTurn();
+  public int getHeldTurns();
+  public org.fogofwarlabs.sc4j.engine.lockstep.TurnLog();
+  public static final int KEPT_TURNS = 256;
+  public static final int RECYCLED_LENGTH_LIMIT = 64;
+  public static final int TURNS_AHEAD_LIMIT = 1024;
+  public void add(int, byte[]);
+  public void discard(byte[]);
+  public void discardFrom(int);
+  public void forget(int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule {

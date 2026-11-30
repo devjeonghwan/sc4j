@@ -10,9 +10,14 @@ import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
 import org.fogofwarlabs.sc4j.engine.net.DatagramLink;
+import org.fogofwarlabs.sc4j.engine.net.DatagramPorts;
+import org.fogofwarlabs.sc4j.engine.net.GameNetwork;
 import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
-import org.fogofwarlabs.sc4j.engine.net.TransportTimeouts;
+import org.fogofwarlabs.sc4j.engine.net.PeerRoute;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
+import org.fogofwarlabs.sc4j.engine.net.transport.DatagramLockstepTransport;
+import org.fogofwarlabs.sc4j.engine.net.transport.ResendDelivery;
+import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
@@ -58,13 +63,13 @@ final class ChannelOverlayTest {
      * the departures it took.
      */
     private static final class Machine {
-        private final @NotNull LinkLockstepTransport transport;
+        private final @NotNull DatagramLockstepTransport<LinkParticipant> transport;
         private final @NotNull List<@NotNull PeerDeparture> departures;
         private int sent;
         private int receivedSteps;
         private boolean left;
 
-        private Machine(@NotNull LinkLockstepTransport transport) {
+        private Machine(@NotNull DatagramLockstepTransport<LinkParticipant> transport) {
             this.transport     = transport;
             this.departures    = new ArrayList<>();
             this.sent          = 0;
@@ -101,7 +106,7 @@ final class ChannelOverlayTest {
     }
 
     private static @NotNull String receiveText(@NotNull DatagramLink<@NotNull LinkParticipant> port, @NotNull LinkParticipant expectedSender) throws IOException {
-        ByteBuffer buffer = ByteBuffer.allocate(LinkOverlay.MAXIMUM_DATAGRAM_LENGTH);
+        ByteBuffer buffer = ByteBuffer.allocate(port.getMaximumDatagramLength());
         LinkParticipant sender = port.receive(buffer);
 
         if (sender == null) {
@@ -227,7 +232,7 @@ final class ChannelOverlayTest {
         Assertions.assertEquals("", receiveText(secondPort, first.getParticipant()), "nothing of the other port");
         Assertions.assertEquals(List.of(second.getParticipant()), first.getOverlay().getParticipants());
         Assertions.assertThrows(IllegalStateException.class, () -> first.getOverlay().openPort(TEST_PORT));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> first.getOverlay().openPort(LinkOverlay.MAXIMUM_PORT + 1));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> first.getOverlay().openPort(DatagramPorts.MAXIMUM_PORT + 1));
         Assertions.assertThrows(IllegalArgumentException.class, () -> first.getOverlay().addParticipant(first.getParticipant()));
 
         ParticipantChannel secondChannel = second.getOverlay().getChannel(first.getParticipant());
@@ -287,16 +292,16 @@ final class ChannelOverlayTest {
         BeaconLinkClient cut = this.openClient(node, cutNat);
         BeaconLinkClient other = this.openClient(node, this.scenario.openNat(NatType.PORT_RESTRICTED));
         NetworkClock clock = this.scenario.getClock()::getEpochMillis;
-        List<LinkPeer> peers = List.of(new LinkPeer(new LockstepPeer(0), cut.getParticipant()),
-                                       new LinkPeer(new LockstepPeer(1), other.getParticipant()));
+        List<PeerRoute<LinkParticipant>> peers = List.of(new PeerRoute<>(new LockstepPeer(0), cut.getParticipant()),
+                                                         new PeerRoute<>(new LockstepPeer(1), other.getParticipant()));
         List<BeaconLinkClient> clients = List.of(cut, other);
         List<Machine> machines = new ArrayList<>();
 
         for (int index = 0; index < clients.size(); index++) {
-            LinkOverlay overlay = clients.get(index).getOverlay();
-            DatagramLink<LinkParticipant> port = overlay.openPort(LinkOverlay.GAME_PORT);
+            LinkNetwork network = new LinkNetwork(clients.get(index));
 
-            machines.add(new Machine(new LinkLockstepTransport(overlay, port, clock, PATIENT_TIMEOUTS, SESSION_ID, peers, peers.get(index).getPeer())));
+            machines.add(new Machine(new DatagramLockstepTransport<>(network.openPort(GameNetwork.GAME_PORT), network.getReachability(), clock,
+                                                                     PATIENT_TIMEOUTS, new ResendDelivery(), SESSION_ID, peers, peers.get(index).getPeer())));
         }
 
         Machine cutMachine = machines.get(0);

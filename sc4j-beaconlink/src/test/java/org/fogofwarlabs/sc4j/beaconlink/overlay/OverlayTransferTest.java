@@ -26,11 +26,11 @@ import java.util.Random;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Transfers payloads between Beacon.Link participants on 127.0.0.1 ({@link LinkTransferService}) while every client runs its network once a
+ * Transfers payloads between Beacon.Link participants on 127.0.0.1 (a {@link TransferService} on a {@link LinkNetwork}) while every client runs its network once a
  * frame in real time: a large payload arrives byte for byte on a direct channel while the participants' other datagrams on another port keep
  * arriving within a frame or two, and a payload arrives through a relay at the relayed rate.
  */
-final class LinkTransferServiceTest {
+final class OverlayTransferTest {
     private static final @NotNull ParticipantIdentity IDENTITY = ClientScenario.createParticipant("1.0.0");
     private static final @NotNull TransferKey KEY = TransferKey.of("map");
     private static final long CHANNEL_STEP_MILLIS = 100L;
@@ -63,7 +63,7 @@ final class LinkTransferServiceTest {
 
     private final @NotNull ClientScenario scenario;
 
-    LinkTransferServiceTest() {
+    OverlayTransferTest() {
         this.scenario = new ClientScenario();
     }
 
@@ -98,7 +98,7 @@ final class LinkTransferServiceTest {
      * Runs the scenario in real time, once a frame, until the download ends: the clock follows the real time, every session is polled and
      * every service updated, and the frame's action runs.
      */
-    private long runUntilDone(@NotNull TransferDownload<?> download, @NotNull List<@NotNull LinkTransferService> services,
+    private long runUntilDone(@NotNull TransferDownload<?> download, @NotNull List<@NotNull TransferService<LinkParticipant>> services,
                               @NotNull Runnable frame) throws IOException, InterruptedException {
         long start = System.nanoTime();
         long protocolStart = this.scenario.getClock().getEpochMillis();
@@ -116,7 +116,7 @@ final class LinkTransferServiceTest {
 
             this.scenario.pollAll();
 
-            for (LinkTransferService service : services) {
+            for (TransferService<LinkParticipant> service : services) {
                 service.update();
             }
 
@@ -144,10 +144,10 @@ final class LinkTransferServiceTest {
         NetworkClock clock = this.createClock();
         List<Long> delays = new ArrayList<>();
         long[] sent = new long[1];
-        ByteBuffer buffer = ByteBuffer.allocate(LinkOverlay.MAXIMUM_DATAGRAM_LENGTH);
+        ByteBuffer buffer = ByteBuffer.allocate(holderLobby.getMaximumDatagramLength());
 
-        try (LinkTransferService holderService = new LinkTransferService(holder.getOverlay(), clock);
-             LinkTransferService requesterService = new LinkTransferService(requester.getOverlay(), clock);
+        try (TransferService<LinkParticipant> holderService = TransferService.open(new LinkNetwork(holder), clock);
+             TransferService<LinkParticipant> requesterService = TransferService.open(new LinkNetwork(requester), clock);
              FileTransferSource input = FileTransferSource.open(source);
              FileTransferSink output = FileTransferSink.open(target)) {
             TransferOffer offer = holderService.offer(KEY, input);
@@ -211,8 +211,8 @@ final class LinkTransferServiceTest {
         Path target = folder.resolve("target");
         NetworkClock clock = this.createClock();
 
-        try (LinkTransferService holderService = new LinkTransferService(holder.getOverlay(), clock);
-             LinkTransferService requesterService = new LinkTransferService(requester.getOverlay(), clock);
+        try (TransferService<LinkParticipant> holderService = TransferService.open(new LinkNetwork(holder), clock);
+             TransferService<LinkParticipant> requesterService = TransferService.open(new LinkNetwork(requester), clock);
              FileTransferSource input = FileTransferSource.open(source);
              FileTransferSink output = FileTransferSink.open(target)) {
             holderService.offer(KEY, input);

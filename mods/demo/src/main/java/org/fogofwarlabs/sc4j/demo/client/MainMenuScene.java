@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
 import org.fogofwarlabs.sc4j.engine.mod.JoinTarget;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
+import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -86,8 +87,8 @@ public final class MainMenuScene extends DemoMenuScene implements GameFileListSc
 
         if (join != null) {
             try {
-                DemoLobby lobby = DemoLobby.join(DemoNetworkSettings.DEFAULTS, client.getRun().getIdentity(), content.createSetupCodec(), maps,
-                                                 demo.getTaggedPlayerName(), requireAddress(join));
+                DemoLobby<InetSocketAddress> lobby = DemoLobby.join(DemoNetworkSettings.DEFAULTS, client.getRun().getIdentity(), content.createSetupCodec(),
+                                                                    maps, demo.getTaggedPlayerName(), requireAddress(join), NetworkClock.SYSTEM);
 
                 return new NetworkRoomScene(demo, menu, DemoNetworkSettings.DEFAULTS, lobby);
             } catch (IOException | IllegalArgumentException exception) {

@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkGame;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
+import org.fogofwarlabs.sc4j.demo.net.DemoNetworkTexts;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.game.*;
@@ -326,7 +327,7 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
         }
 
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(NETWORK_TIMEOUT_MILLIS);
-        DemoLobby lobby;
+        DemoLobby<InetSocketAddress> lobby;
 
         if (hostFile == null && address == null) {
             throw ModException.create("The demo joins a network game at an address, not {0}.", join);
@@ -335,19 +336,19 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
         try {
             lobby = hostFile != null ? DemoLobby.host(settings, run.getIdentity(), codec, this.maps, HOST_NAME, DemoLobby.createRoomName(HOST_NAME),
                                                       map, NetworkClock.SYSTEM)
-                                     : DemoLobby.join(settings, run.getIdentity(), codec, this.maps, JOINER_NAME, address);
+                                     : DemoLobby.join(settings, run.getIdentity(), codec, this.maps, JOINER_NAME, address, NetworkClock.SYSTEM);
         } catch (IllegalArgumentException exception) {
             throw ModException.create(exception, "The demo cannot join {0}.", join);
         }
 
-        NetworkGameStart start;
+        NetworkGameStart<InetSocketAddress> start;
 
         try {
             if (hostFile != null) {
                 Path portFile = Path.of(hostFile);
                 Path partFile = Path.of(hostFile + PORT_FILE_SUFFIX);
 
-                Files.writeString(partFile, Integer.toString(lobby.getLobby().getLocalAddress().getPort()), StandardCharsets.UTF_8);
+                Files.writeString(partFile, Integer.toString(lobby.getNetwork().getLocalAddress().getPort()), StandardCharsets.UTF_8);
                 Files.move(partFile, portFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             }
 
@@ -386,8 +387,8 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
             throw ModException.create(exception, "The demo cannot open a Beacon.Link session: {0}", exception.getMessage());
         }
 
-        DemoLobby lobby;
-        NetworkGameStart start;
+        DemoLobby<LinkParticipant> lobby;
+        NetworkGameStart<LinkParticipant> start;
 
         try {
             this.waitForRegistration(session, deadline);
@@ -419,7 +420,7 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
             LinkFailure failure = session.getFailure();
 
             if (failure != null) {
-                throw ModException.create("Beacon.Link is not available: {0}", failure.getDescription());
+                throw ModException.create("Beacon.Link is not available: {0}", DemoNetworkTexts.describe(failure));
             }
 
             if (System.nanoTime() > deadline) {
@@ -454,9 +455,9 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
         }
     }
 
-    private @NotNull Game playStartedGame(@NotNull DemoGames games, @NotNull EngineReplayFormat format, @NotNull MapReference map,
-                                          @NotNull DemoLobby lobby, @NotNull NetworkGameStart start, @NotNull DemoNetworkSettings settings,
-                                          @NotNull List<@NotNull Long> tickHashes) throws ModException, IOException {
+    private <A> @NotNull Game playStartedGame(@NotNull DemoGames games, @NotNull EngineReplayFormat format, @NotNull MapReference map,
+                                              @NotNull DemoLobby<A> lobby, @NotNull NetworkGameStart<A> start, @NotNull DemoNetworkSettings settings,
+                                              @NotNull List<@NotNull Long> tickHashes) throws ModException, IOException {
         try (DemoNetworkGame network = new DemoNetworkGame(start, lobby, NetworkClock.SYSTEM, settings, this.content, games, format,
                                                            CHECKPOINT_INTERVAL)) {
             this.playNetworkTicks(network, games, tickHashes);
@@ -468,14 +469,14 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
         }
     }
 
-    private @NotNull NetworkGameStart waitForStart(@NotNull DemoLobby room, @NotNull DemoGames games, long seed, long deadline) throws ModException, IOException {
-        NetworkLobby lobby = room.getLobby();
+    private <A> @NotNull NetworkGameStart<A> waitForStart(@NotNull DemoLobby<A> room, @NotNull DemoGames games, long seed, long deadline) throws ModException, IOException {
+        NetworkLobby<A> lobby = room.getLobby();
         boolean readySent = false;
 
         while (true) {
             room.poll();
 
-            NetworkGameStart start = lobby.getStart();
+            NetworkGameStart<A> start = lobby.getStart();
             LobbyMember local = lobby.getLocalMember();
 
             if (start != null) {
@@ -483,7 +484,10 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
             }
 
             if (lobby.getLobbyState() == LobbyState.REFUSED || lobby.getLobbyState() == LobbyState.CLOSED) {
-                throw ModException.create("The network room ended before the start: {0} {1}", lobby.getLobbyState(), lobby.getRefusalText());
+                LobbyFailure failure = lobby.getFailure();
+
+                throw ModException.create("The network room ended before the start: {0} {1}", lobby.getLobbyState(),
+                                          failure == null ? "" : DemoNetworkTexts.describe(failure));
             }
 
             if (!readySent && local != null && local.getMapState() == LobbyMapState.PRESENT &&

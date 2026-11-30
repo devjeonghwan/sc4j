@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.demo.client;
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkGame;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
+import org.fogofwarlabs.sc4j.demo.net.DemoNetworkTexts;
 import org.fogofwarlabs.sc4j.engine.client.community.TableBox;
 import org.fogofwarlabs.sc4j.engine.client.community.TableRow;
 import org.fogofwarlabs.sc4j.engine.client.dialog.ComboBox;
@@ -22,8 +23,7 @@ import java.util.List;
  * Shows a room of a demo network game before the start: the room's map, its turn rate and a table of its members (player, slot, faction, and whether
  * they are ready or still wait for the map); the faction of this machine's slot, Ready (toggles this machine's ready flag), Start (the host, once
  * every member is ready) and Leave (back to the network screen). When the game starts, every machine opens its game scene over its
- * {@link DemoNetworkGame}; a refused or closed room goes back to the network screen with the reason ({@value #WRONG_PASSWORD_TEXT} for a wrong
- * password).
+ * {@link DemoNetworkGame}; a refused or closed room goes back to the network screen with the reason ({@link DemoNetworkTexts}).
  */
 public final class NetworkRoomScene extends DemoMenuScene {
     /**
@@ -62,10 +62,6 @@ public final class NetworkRoomScene extends DemoMenuScene {
      * The id of the leave button.
      */
     public static final int LEAVE_ID = 22;
-    /**
-     * The reason shown when the host refused the password.
-     */
-    public static final @NotNull String WRONG_PASSWORD_TEXT = "Wrong password.";
 
     private static final @NotNull String TURN_RATE_PREFIX = "Turn rate ";
     /**
@@ -86,7 +82,7 @@ public final class NetworkRoomScene extends DemoMenuScene {
 
     private final @NotNull MainMenuScene menu;
     private final @NotNull DemoNetworkSettings settings;
-    private final @NotNull DemoLobby lobby;
+    private final @NotNull DemoLobby<?> lobby;
 
     private int shownFaction;
     private boolean started;
@@ -99,7 +95,7 @@ public final class NetworkRoomScene extends DemoMenuScene {
      * @param settings where the network games run
      * @param lobby    this machine's room
      */
-    public NetworkRoomScene(@NotNull DemoClient demo, @NotNull MainMenuScene menu, @NotNull DemoNetworkSettings settings, @NotNull DemoLobby lobby) {
+    public NetworkRoomScene(@NotNull DemoClient demo, @NotNull MainMenuScene menu, @NotNull DemoNetworkSettings settings, @NotNull DemoLobby<?> lobby) {
         super(demo, DIALOG);
 
         this.menu     = menu;
@@ -113,7 +109,7 @@ public final class NetworkRoomScene extends DemoMenuScene {
     /**
      * @return this machine's room
      */
-    public @NotNull DemoLobby getLobby() {
+    public @NotNull DemoLobby<?> getLobby() {
         return this.lobby;
     }
 
@@ -151,7 +147,7 @@ public final class NetworkRoomScene extends DemoMenuScene {
      */
     @Override
     public void update(long time) {
-        NetworkLobby room = this.lobby.getLobby();
+        NetworkLobby<?> room = this.lobby.getLobby();
 
         try {
             this.lobby.poll();
@@ -168,12 +164,12 @@ public final class NetworkRoomScene extends DemoMenuScene {
             return;
         }
 
-        NetworkGameStart start = room.getStart();
+        LobbyFailure failure = room.getFailure();
 
-        if (start != null) {
-            this.openGame(start);
+        if (room.getStart() != null) {
+            this.openGame(this.lobby);
         } else if (room.getLobbyState() == LobbyState.REFUSED || room.getLobbyState() == LobbyState.CLOSED) {
-            this.leave(room.getRefusal() == JoinRefusal.WRONG_PASSWORD ? WRONG_PASSWORD_TEXT : room.getRefusalText());
+            this.leave(failure == null ? "" : DemoNetworkTexts.describe(failure));
         } else {
             this.showRoom();
         }
@@ -188,14 +184,15 @@ public final class NetworkRoomScene extends DemoMenuScene {
      */
     @Override
     protected void onActivated(int id) {
-        NetworkLobby room = this.lobby.getLobby();
+        NetworkLobby<?> room = this.lobby.getLobby();
         LobbyMember local = room.getLocalMember();
 
         try {
             if (id == READY_ID && local != null && room.getLobbyState() == LobbyState.OPEN) {
                 room.setReady(!local.isReady());
             } else if (id == START_ID && room.isReadyToStart()) {
-                this.openGame(this.lobby.start(this.getDemo().getGames(), ControllerKind.HUMAN, this.getDemo().getClient().getTime()));
+                this.lobby.start(this.getDemo().getGames(), ControllerKind.HUMAN, this.getDemo().getClient().getTime());
+                this.openGame(this.lobby);
             } else if (id == LEAVE_ID) {
                 this.leave("");
             }
@@ -215,13 +212,18 @@ public final class NetworkRoomScene extends DemoMenuScene {
                                                                            : new NetworkScene(demo, this.menu, this.settings));
     }
 
-    private void openGame(@NotNull NetworkGameStart start) {
-        if (this.started) {
+    /**
+     * Opens the game scene over the room's started game.
+     */
+    private <A> void openGame(@NotNull DemoLobby<A> room) {
+        NetworkGameStart<A> start = room.getLobby().getStart();
+
+        if (this.started || start == null) {
             return;
         }
 
         DemoClient demo = this.getDemo();
-        DemoNetworkGame network = new DemoNetworkGame(start, this.lobby, NetworkClock.SYSTEM, this.settings, demo.getContent(),
+        DemoNetworkGame network = new DemoNetworkGame(start, room, NetworkClock.SYSTEM, this.settings, demo.getContent(),
                                                       demo.getGames(), demo.getReplayFormat(), DemoGameScene.CHECKPOINT_INTERVAL);
 
         this.started = true;
@@ -229,7 +231,7 @@ public final class NetworkRoomScene extends DemoMenuScene {
     }
 
     private void showRoom() {
-        NetworkLobby room = this.lobby.getLobby();
+        NetworkLobby<?> room = this.lobby.getLobby();
         MapReference map = room.getMap();
         List<TableRow> rows = new ArrayList<>();
         LobbyMember local = room.getLocalMember();

@@ -3,16 +3,22 @@ package org.fogofwarlabs.sc4j.engine.net;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
+import org.fogofwarlabs.sc4j.engine.net.transport.DatagramLockstepTransport;
+import org.fogofwarlabs.sc4j.engine.net.transport.RedundantDelivery;
+import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
+import org.fogofwarlabs.sc4j.engine.net.udp.DatagramEndpoint;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
 import org.fogofwarlabs.sc4j.engine.rollback.RollbackGameScenario;
 import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
 import org.fogofwarlabs.sc4j.engine.session.InputMode;
+import org.fogofwarlabs.sc4j.engine.session.PeerTiming;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -47,7 +53,7 @@ final class RollbackGameTest {
 
     private final @NotNull RollbackGameScenario scenario;
     private final @NotNull ManualNetworkClock clock;
-    private final @NotNull List<@NotNull DatagramEndpoint> endpoints;
+    private final @NotNull List<@NotNull DatagramLink<InetSocketAddress>> endpoints;
 
     RollbackGameTest() {
         this.scenario  = new RollbackGameScenario();
@@ -57,7 +63,7 @@ final class RollbackGameTest {
 
     @AfterEach
     void closeEndpoints() {
-        for (DatagramEndpoint endpoint : this.endpoints) {
+        for (DatagramLink<InetSocketAddress> endpoint : this.endpoints) {
             IgnoreException.execute(
                     endpoint::close
             );
@@ -107,7 +113,7 @@ final class RollbackGameTest {
 
     @Test
     void a_machine_that_leaves_a_rollback_game_is_reported_at_the_same_tick_by_every_other_one() throws IOException {
-        List<UdpLockstepTransport> transports = this.createTransports(THREE_PEERS);
+        List<DatagramLockstepTransport<InetSocketAddress>> transports = this.createTransports(THREE_PEERS);
         List<RollbackGameScenario.Machine> machines = this.createMachines(transports, new int[]{ROLLBACK_DELAY, DELAY, ROLLBACK_DELAY},
                                                                           new InputMode[]{InputMode.ROLLBACK, InputMode.ROLLBACK, InputMode.ROLLBACK});
 
@@ -123,7 +129,7 @@ final class RollbackGameTest {
 
     @Test
     void a_silent_machine_is_dropped_at_the_same_tick_by_every_other_one_which_play_on_alike() throws IOException {
-        List<UdpLockstepTransport> transports = this.createTransports(THREE_PEERS);
+        List<DatagramLockstepTransport<InetSocketAddress>> transports = this.createTransports(THREE_PEERS);
         List<RollbackGameScenario.Machine> machines = this.createMachines(transports, new int[]{ROLLBACK_DELAY, SHORT_DELAY, ROLLBACK_DELAY},
                                                                           new InputMode[]{InputMode.ROLLBACK, InputMode.DELAY, InputMode.ROLLBACK});
 
@@ -144,7 +150,7 @@ final class RollbackGameTest {
      * replay of the reference run.
      */
     private @NotNull List<RollbackGameScenario.@NotNull Machine> assertReference(int @NotNull [] delays, @NotNull InputMode @NotNull [] modes) throws IOException {
-        List<UdpLockstepTransport> transports = this.createTransports(delays.length);
+        List<DatagramLockstepTransport<InetSocketAddress>> transports = this.createTransports(delays.length);
         List<RollbackGameScenario.Machine> machines = this.createMachines(transports, delays, modes);
         List<ReplayRecorder> recorders = new ArrayList<>();
 
@@ -154,7 +160,10 @@ final class RollbackGameTest {
 
         this.run(machines, transports);
 
-        Assertions.assertTrue(transports.get(0).getRoundTripMillis(transports.get(1).getLocalPeer()) >= 2 * LATENCY_MILLIS);
+        PeerTiming timing = transports.get(0).getPeerTiming();
+
+        Assertions.assertNotNull(timing);
+        Assertions.assertTrue(timing.getRoundTripMillis(transports.get(1).getLocalPeer()) >= 2 * LATENCY_MILLIS);
 
         InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(this.createPeers(delays.length));
         List<RollbackGameScenario.Machine> reference = new ArrayList<>();
@@ -185,7 +194,7 @@ final class RollbackGameTest {
         return machines;
     }
 
-    private void run(@NotNull List<RollbackGameScenario.@NotNull Machine> machines, @NotNull List<@NotNull UdpLockstepTransport> transports) {
+    private void run(@NotNull List<RollbackGameScenario.@NotNull Machine> machines, @NotNull List<@NotNull DatagramLockstepTransport<InetSocketAddress>> transports) {
         RollbackGameScenario.run(machines, FRAME_COUNT, (round, machine) -> true, () -> {
             this.clock.advance(ROUND_MILLIS);
 
@@ -207,38 +216,39 @@ final class RollbackGameTest {
         return peers;
     }
 
-    private @NotNull List<@NotNull UdpLockstepTransport> createTransports(int count) throws IOException {
+    private @NotNull List<@NotNull DatagramLockstepTransport<InetSocketAddress>> createTransports(int count) throws IOException {
         InMemoryDatagramNetwork network = new InMemoryDatagramNetwork();
         List<LockstepPeer> peers = this.createPeers(count);
-        List<PeerAddress> addresses = new ArrayList<>(count);
-        List<DatagramEndpoint> opened = new ArrayList<>(count);
+        List<PeerRoute<InetSocketAddress>> addresses = new ArrayList<>(count);
+        List<DatagramLink<InetSocketAddress>> opened = new ArrayList<>(count);
         TransportTimeouts timeouts = new TransportTimeouts(RESEND_MILLIS, OVERDUE_MILLIS, DROP_MILLIS);
-        List<UdpLockstepTransport> transports = new ArrayList<>(count);
+        List<DatagramLockstepTransport<InetSocketAddress>> transports = new ArrayList<>(count);
 
         for (int index = 0; index < count; index++) {
-            DatagramEndpoint endpoint = new DelayedDatagramEndpoint(network.open(), this.clock, LINK_SEED + index, LATENCY_MILLIS, JITTER_MILLIS,
-                                                                    LOSS_PERCENT);
+            DatagramEndpoint endpoint = network.open();
+            DatagramLink<InetSocketAddress> link = new DelayedDatagramLink<>(endpoint, this.clock, LINK_SEED + index, LATENCY_MILLIS, JITTER_MILLIS,
+                                                                             LOSS_PERCENT);
 
-            opened.add(endpoint);
-            this.endpoints.add(endpoint);
-            addresses.add(new PeerAddress(peers.get(index), endpoint.getLocalAddress()));
+            opened.add(link);
+            this.endpoints.add(link);
+            addresses.add(new PeerRoute<>(peers.get(index), endpoint.getLocalAddress()));
         }
 
         for (int index = 0; index < count; index++) {
-            transports.add(new UdpLockstepTransport(opened.get(index), this.clock, timeouts, TurnDelivery.REDUNDANT, SESSION_ID, addresses,
-                                                    peers.get(index)));
+            transports.add(new DatagramLockstepTransport<>(opened.get(index), PeerReachability.direct(), this.clock, timeouts, new RedundantDelivery(),
+                                                           SESSION_ID, addresses, peers.get(index)));
         }
 
         return transports;
     }
 
-    private @NotNull List<RollbackGameScenario.@NotNull Machine> createMachines(@NotNull List<@NotNull UdpLockstepTransport> transports,
+    private @NotNull List<RollbackGameScenario.@NotNull Machine> createMachines(@NotNull List<@NotNull DatagramLockstepTransport<InetSocketAddress>> transports,
                                                                                 int @NotNull [] delays,
                                                                                 @NotNull InputMode @NotNull [] modes) throws IOException {
         List<RollbackGameScenario.Machine> machines = new ArrayList<>(transports.size());
 
         for (int index = 0; index < transports.size(); index++) {
-            UdpLockstepTransport transport = transports.get(index);
+            DatagramLockstepTransport<InetSocketAddress> transport = transports.get(index);
 
             machines.add(this.scenario.createMachine(transport.getLocalPeer(), transport, RollbackGameScenario.RULES,
                                                      RollbackGameScenario.createFixedPolicy(delays[index], modes[index]), ORDER_TICKS[index]));

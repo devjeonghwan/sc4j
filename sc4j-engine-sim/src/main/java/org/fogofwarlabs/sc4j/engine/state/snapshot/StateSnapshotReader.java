@@ -31,11 +31,12 @@ public final class StateSnapshotReader {
      * Creates a {@link StateSnapshotReader} instance over the values of a snapshot.
      *
      * @param game   the game the snapshot is read into
-     * @param values the values of the snapshot
+     * @param values the array that holds the values of the snapshot from index {@code 0}
+     * @param length the number of bytes of the values
      */
-    StateSnapshotReader(@NotNull Game game, byte @NotNull [] values) {
+    StateSnapshotReader(@NotNull Game game, byte @NotNull [] values, int length) {
         this.game  = game;
-        this.input = new DataInputStream(new ByteArrayInputStream(values));
+        this.input = new DataInputStream(new ByteArrayInputStream(values, 0, length));
     }
 
     /**

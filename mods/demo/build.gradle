@@ -139,7 +139,9 @@ def checkDemoNames = tasks.register('checkDemoNames') {
 // network game on 127.0.0.1; their per-loop state hash files, outcomes and (network) replays must be equal, the people's orders of the
 // network game must change it (its hashes leave the local game's), and a fifth JVM plays the host's replay back to the same hashes. Then
 // a host and a joiner JVM play the same network game over Beacon.Link with a node on 127.0.0.1 in the harness JVM: equal hashes, outcomes
-// and replays, and the network game's hashes. Report: build/determinism/determinism-report.txt. "check" runs it.
+// and replays, and the network game's hashes. Last a host and a joiner JVM play a frame-stamped game that allows rollback over a jittery
+// game link on 127.0.0.1: equal hashes of the confirmed loops, outcomes and replays, and the host's replay played back to the same hashes.
+// Report: build/determinism/determinism-report.txt. "check" runs it.
 def determinismCheck = tasks.register('determinismCheck', JavaExec) {
     description = 'Plays the same demo games in two runtime JVMs, local and over the loopback network, and compares their state hashes.'
     group = 'verification'

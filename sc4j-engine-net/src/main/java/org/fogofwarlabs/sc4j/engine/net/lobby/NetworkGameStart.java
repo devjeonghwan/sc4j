@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkOverlay;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkPeer;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.rollback.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -20,14 +21,16 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Holds a network game as its lobby started it, the same on every machine: the session id, the turn timing, the game setup (with its seed),
- * the members with their slots, and every participant's game address in execution order (peer number order): the address of its UDP endpoint
- * on a local network, or its Beacon.Link participant over Beacon.Link. It creates this machine's transport (the engine's lockstep transport
- * over UDP or over the overlay) and lockstep session; the mod creates the game from the setup.
+ * Holds a network game as its lobby started it, the same on every machine: the session id, the turn timing, the rules of a frame-stamped game
+ * (none for a turn-based game), the game setup (with its seed), the members with their slots, and every participant's game address in
+ * execution order (peer number order): the address of its UDP endpoint on a local network, or its Beacon.Link participant over Beacon.Link.
+ * It creates this machine's transport (the engine's lockstep transport over UDP or over the overlay, with {@link TurnDelivery#REDUNDANT} for a
+ * frame-stamped game) and network session ({@link #createNetworkSession}); the mod creates the game from the setup.
  */
 public final class NetworkGameStart {
     private final int sessionId;
     private final @NotNull TurnSchedule schedule;
+    private final @Nullable RollbackSettings rollbackSettings;
     private final @NotNull GameSetup setup;
     private final @NotNull List<@NotNull LobbyMember> members;
     private final @NotNull List<@NotNull PeerAddress> addresses;
@@ -37,23 +40,26 @@ public final class NetworkGameStart {
     /**
      * Creates a {@link NetworkGameStart} instance.
      *
-     * @param sessionId the session id of the game's transport
-     * @param schedule  the turn timing
-     * @param setup     the game setup
+     * @param sessionId        the session id of the game's transport
+     * @param schedule         the turn timing
+     * @param rollbackSettings the rules of a frame-stamped game, or {@code null} for a turn-based game
+     * @param setup            the game setup
      * @param members   the members in peer number order; copied
      * @param addresses the participants' UDP game addresses in the members' order, empty over Beacon.Link; copied
      * @param linkPeers the participants' Beacon.Link participants in the members' order, empty on a local network; copied
      * @param localPeer the local participant
      */
-    NetworkGameStart(int sessionId, @NotNull TurnSchedule schedule, @NotNull GameSetup setup, @NotNull List<@NotNull LobbyMember> members,
+    NetworkGameStart(int sessionId, @NotNull TurnSchedule schedule, @Nullable RollbackSettings rollbackSettings, @NotNull GameSetup setup,
+                     @NotNull List<@NotNull LobbyMember> members,
                      @NotNull List<@NotNull PeerAddress> addresses, @NotNull List<@NotNull LinkPeer> linkPeers, @NotNull LockstepPeer localPeer) {
-        this.sessionId = sessionId;
-        this.schedule  = schedule;
-        this.setup     = setup;
-        this.members   = List.copyOf(members);
-        this.addresses = List.copyOf(addresses);
-        this.linkPeers = List.copyOf(linkPeers);
-        this.localPeer = localPeer;
+        this.sessionId        = sessionId;
+        this.schedule         = schedule;
+        this.rollbackSettings = rollbackSettings;
+        this.setup            = setup;
+        this.members          = List.copyOf(members);
+        this.addresses        = List.copyOf(addresses);
+        this.linkPeers        = List.copyOf(linkPeers);
+        this.localPeer        = localPeer;
     }
 
     /**
@@ -68,6 +74,20 @@ public final class NetworkGameStart {
      */
     public @NotNull TurnSchedule getSchedule() {
         return this.schedule;
+    }
+
+    /**
+     * @return the rules of a frame-stamped game, or {@code null} for a turn-based game
+     */
+    public @Nullable RollbackSettings getRollbackSettings() {
+        return this.rollbackSettings;
+    }
+
+    /**
+     * @return the transport delivery of the game: {@link TurnDelivery#REDUNDANT} for a frame-stamped game, {@link TurnDelivery#RESEND} otherwise
+     */
+    public @NotNull TurnDelivery getDelivery() {
+        return this.rollbackSettings != null ? TurnDelivery.REDUNDANT : TurnDelivery.RESEND;
     }
 
     /**
@@ -128,7 +148,7 @@ public final class NetworkGameStart {
             throw Exceptions.newIllegalStateException("The game runs over Beacon.Link, not over UDP.");
         }
 
-        return new UdpLockstepTransport(endpoint, clock, timeouts, this.sessionId, this.addresses, this.localPeer);
+        return new UdpLockstepTransport(endpoint, clock, timeouts, this.getDelivery(), this.sessionId, this.addresses, this.localPeer);
     }
 
     /**
@@ -148,7 +168,7 @@ public final class NetworkGameStart {
             throw Exceptions.newIllegalStateException("The game runs on a local network, not over Beacon.Link.");
         }
 
-        return new LinkLockstepTransport(overlay, port, clock, timeouts, this.sessionId, this.linkPeers, this.localPeer);
+        return new LinkLockstepTransport(overlay, port, clock, timeouts, this.getDelivery(), this.sessionId, this.linkPeers, this.localPeer);
     }
 
     /**
@@ -164,6 +184,62 @@ public final class NetworkGameStart {
     public @NotNull LockstepSession createSession(@NotNull Game game, @NotNull LockstepTransport transport,
                                                   @NotNull CommandRegistry<? extends CommandType<?>> commands,
                                                   @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
+        return new LockstepSession(transport, commands, this.localPeer, this.createPeerPlayers(game), this.schedule, desyncListener,
+                                   departureListener);
+    }
+
+    /**
+     * Creates this machine's frame-stamped session of the game under the start's rules: each member plays the game's player of its slot, an
+     * observer none.
+     *
+     * @param game              this machine's game, created from the setup
+     * @param transport         this machine's transport ({@link #createTransport}), of {@link TurnDelivery#REDUNDANT}
+     * @param commands          the command types of the game by id
+     * @param policy            the choice of the local delay and mode
+     * @param prediction        the prediction of the missing remote inputs
+     * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
+     * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them
+     * @return the created {@link RollbackSession} instance
+     * @throws IllegalStateException if the game is turn-based
+     */
+    public @NotNull RollbackSession createRollbackSession(@NotNull Game game, @NotNull FrameInputTransport transport,
+                                                          @NotNull CommandRegistry<? extends CommandType<?>> commands,
+                                                          @NotNull DelayPolicy policy, @NotNull InputPrediction prediction,
+                                                          @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
+        RollbackSettings settings = this.rollbackSettings;
+
+        if (settings == null) {
+            throw Exceptions.newIllegalStateException("The game is turn-based, not frame-stamped.");
+        }
+
+        return new RollbackSession(transport, commands, this.localPeer, this.createPeerPlayers(game), settings, policy, prediction, desyncListener,
+                                   departureListener);
+    }
+
+    /**
+     * Creates this machine's session of the game as the start says: a frame-stamped {@link RollbackSession} with the engine default policy
+     * ({@link AdaptiveDelayPolicy}) and prediction ({@link InputPrediction#NO_COMMANDS}) under the start's rules, or a turn-based
+     * {@link LockstepSession}.
+     *
+     * @param game              this machine's game, created from the setup
+     * @param transport         this machine's transport ({@link #createTransport})
+     * @param commands          the command types of the game by id
+     * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
+     * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them
+     * @return the created session
+     */
+    public @NotNull NetworkSession createNetworkSession(@NotNull Game game, @NotNull FrameInputTransport transport,
+                                                        @NotNull CommandRegistry<? extends CommandType<?>> commands,
+                                                        @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
+        if (this.rollbackSettings == null) {
+            return this.createSession(game, transport, commands, desyncListener, departureListener);
+        }
+
+        return this.createRollbackSession(game, transport, commands, new AdaptiveDelayPolicy(), InputPrediction.NO_COMMANDS, desyncListener,
+                                          departureListener);
+    }
+
+    private @NotNull List<@Nullable Player> createPeerPlayers(@NotNull Game game) {
         int peerCount = this.members.getLast().getPeer().getNumber() + 1;
         List<Player> peerPlayers = new ArrayList<>(Collections.nCopies(peerCount, (Player) null));
 
@@ -173,6 +249,6 @@ public final class NetworkGameStart {
             }
         }
 
-        return new LockstepSession(transport, commands, this.localPeer, peerPlayers, this.schedule, desyncListener, departureListener);
+        return peerPlayers;
     }
 }

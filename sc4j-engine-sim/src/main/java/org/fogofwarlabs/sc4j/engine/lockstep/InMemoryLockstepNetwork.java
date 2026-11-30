@@ -4,14 +4,14 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Connects the participants of a lockstep session inside one process: the engine's in-memory {@link LockstepTransport}, for tests, local
- * multi-machine simulations and a single-machine session (one participant, its turns come back to it). A sent turn is queued for every
- * participant at once; a receive takes the next turn of every participant once each has one, in the participants' list order.
+ * Connects the participants of a lockstep session inside one process: the engine's in-memory {@link LockstepTransport} and
+ * {@link FrameInputTransport}, for tests, local multi-machine simulations and a single-machine session (one participant, its turns come back
+ * to it). A sent turn is queued for every participant at once; a receive takes the next turn of every participant once each has one, in the
+ * participants' list order. A participant's reported game loop is the loop it set last, at once, and the round trip time is {@code 0}.
  * <p>
  * A participant that left ({@link LockstepTransport#leave}) is no longer waited for once its queued turns were received, and each other
  * participant's transport reports its departure ({@link LockstepTransport#takeDepartures()}) at that receive; its own transport accepts no
@@ -21,14 +21,16 @@ public final class InMemoryLockstepNetwork {
     /**
      * The transport of one participant.
      */
-    private final class Transport implements LockstepTransport {
+    private final class Transport implements FrameInputTransport {
         private final int index;
-        private final @NotNull List<@NotNull ArrayDeque<byte @NotNull []>> inbox;
+        private final @NotNull List<@NotNull List<byte @NotNull []>> inbox;
+        private final int @NotNull [] taken;
         private final boolean @NotNull [] departureReported;
         private final @NotNull List<@NotNull PeerDeparture> departures;
 
         private int sent;
         private int received;
+        private int localFrame;
         private boolean left;
         private int leaveReason;
 
@@ -37,16 +39,26 @@ public final class InMemoryLockstepNetwork {
             this.inbox = new ArrayList<>(participantCount);
 
             for (int sender = 0; sender < participantCount; sender++) {
-                this.inbox.add(new ArrayDeque<>());
+                this.inbox.add(new ArrayList<>());
             }
 
+            this.taken             = new int[participantCount];
             this.departureReported = new boolean[participantCount];
             this.departures        = new ArrayList<>();
 
             this.sent        = 0;
             this.received    = 0;
+            this.localFrame  = 0;
             this.left        = false;
             this.leaveReason = PeerDeparture.NO_REASON;
+        }
+
+        /**
+         * @return every participant in execution order, the local one included
+         */
+        @Override
+        public @NotNull List<@NotNull LockstepPeer> getPeers() {
+            return InMemoryLockstepNetwork.this.peers;
         }
 
         /**
@@ -70,7 +82,7 @@ public final class InMemoryLockstepNetwork {
             byte[] copy = turn.clone();
 
             for (Transport receiver : InMemoryLockstepNetwork.this.transports) {
-                receiver.inbox.get(this.index).addLast(copy);
+                receiver.inbox.get(this.index).add(copy);
             }
 
             this.sent++;
@@ -97,10 +109,11 @@ public final class InMemoryLockstepNetwork {
             List<PeerTurn> turns = new ArrayList<>(this.inbox.size());
 
             for (int sender = 0; sender < this.inbox.size(); sender++) {
-                byte[] turn = this.inbox.get(sender).pollFirst();
+                List<byte[]> queued = this.inbox.get(sender);
 
-                if (turn != null) {
-                    turns.add(new PeerTurn(InMemoryLockstepNetwork.this.peers.get(sender), turn));
+                if (!queued.isEmpty()) {
+                    turns.add(new PeerTurn(InMemoryLockstepNetwork.this.peers.get(sender), queued.removeFirst()));
+                    this.taken[sender]++;
                 } else if (!this.departureReported[sender]) {
                     this.departureReported[sender] = true;
                     this.departures.add(new PeerDeparture(InMemoryLockstepNetwork.this.peers.get(sender), DepartureKind.LEFT,
@@ -111,6 +124,82 @@ public final class InMemoryLockstepNetwork {
             this.received++;
 
             return turns;
+        }
+
+        /**
+         * Returns how many inputs of a participant the transport holds without gap from its first one.
+         *
+         * @param peer the participant
+         * @return the count of the participant's inputs held without gap, the local participant's sent inputs for itself
+         * @throws IllegalArgumentException if the peer does not take part
+         */
+        @Override
+        public int getHeldTurns(@NotNull LockstepPeer peer) {
+            int sender = InMemoryLockstepNetwork.this.requireIndex(peer);
+
+            return this.taken[sender] + this.inbox.get(sender).size();
+        }
+
+        /**
+         * Returns a held input of a participant without taking it.
+         *
+         * @param peer the participant
+         * @param loop the game loop of the input
+         * @return the input bytes, without copying, or {@code null} if the transport does not hold it
+         * @throws IllegalArgumentException if the peer does not take part
+         */
+        @Override
+        public byte @Nullable [] peekTurn(@NotNull LockstepPeer peer, int loop) {
+            int sender = InMemoryLockstepNetwork.this.requireIndex(peer);
+            List<byte[]> queued = this.inbox.get(sender);
+            int position = loop - this.taken[sender];
+
+            return position >= 0 && position < queued.size() ? queued.get(position) : null;
+        }
+
+        /**
+         * Sets the local game loop, which the other participants see at once.
+         *
+         * @param frame the next game loop the local participant runs
+         */
+        @Override
+        public void setLocalFrame(int frame) {
+            this.localFrame = frame;
+        }
+
+        /**
+         * Returns the game loop a participant set last.
+         *
+         * @param peer the participant
+         * @return the participant's latest game loop
+         * @throws IllegalArgumentException if the peer does not take part
+         */
+        @Override
+        public int getRemoteFrame(@NotNull LockstepPeer peer) {
+            return InMemoryLockstepNetwork.this.transports.get(InMemoryLockstepNetwork.this.requireIndex(peer)).localFrame;
+        }
+
+        /**
+         * Returns how many game loops a participant runs ahead of the local participant.
+         *
+         * @param peer the participant
+         * @return the participant's game loop less the local one, negative if it runs behind
+         * @throws IllegalArgumentException if the peer does not take part
+         */
+        @Override
+        public int getRemoteAdvantage(@NotNull LockstepPeer peer) {
+            return this.getRemoteFrame(peer) - this.localFrame;
+        }
+
+        /**
+         * Returns the round trip time to a participant: none in memory.
+         *
+         * @param peer the participant
+         * @return {@code 0}
+         */
+        @Override
+        public long getRoundTripMillis(@NotNull LockstepPeer peer) {
+            return 0L;
         }
 
         /**
@@ -192,13 +281,17 @@ public final class InMemoryLockstepNetwork {
      * @return the participant's transport
      * @throws IllegalArgumentException if the peer does not take part
      */
-    public @NotNull LockstepTransport getTransport(@NotNull LockstepPeer peer) {
+    public @NotNull FrameInputTransport getTransport(@NotNull LockstepPeer peer) {
+        return this.transports.get(this.requireIndex(peer));
+    }
+
+    private int requireIndex(@NotNull LockstepPeer peer) {
         int index = this.peers.indexOf(peer);
 
         if (index < 0) {
             throw Exceptions.newIllegalArgumentException("{0} does not take part in the in-memory session.", peer);
         }
 
-        return this.transports.get(index);
+        return index;
     }
 }

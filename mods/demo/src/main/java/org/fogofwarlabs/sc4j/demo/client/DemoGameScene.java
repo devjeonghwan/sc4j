@@ -44,9 +44,10 @@ import java.util.List;
  * rally for a producer, and cancel) with the queue panel, whose slots cancel on a press, and the demo's right press ({@link DemoSmartAction}). The
  * game runs at {@value #LOOP_MILLISECONDS} milliseconds per game loop times the game speed, a local game starting at the speed of the options
  * ({@link DemoOptions#getGameSpeed}); a network game runs a loop only once the other machine's turn for it arrived, and while it waits for an overdue
- * machine the screen's waiting dialog names the room's members ({@link WaitingDialog}). The person's notifications play and show after each update
- * ({@link DemoNotifications}). The replay is recorded through the engine replay format and stored in the replay folder of the mod storage when the
- * game ends or is left, for a network game on every machine with the same contents; then the outcome screen shows.
+ * machine the screen's waiting dialog names the room's members ({@link WaitingDialog}). The person's notifications play and show after each game
+ * loop through the session's effect journal ({@link DemoNotifications}). The replay is recorded through the engine replay format and stored in
+ * the replay folder of the mod storage when the game ends or is left, for a network game on every machine with the same contents; then the
+ * outcome screen shows.
  * <p>
  * Escape that cancels nothing, or F10, opens the game menu ({@value #MENU_DIALOG}) over the game, which pauses a local game while it is
  * open: Resume closes it, Options opens the options over it ({@link OptionsPopup}; a changed scroll speed applies to the game at once),
@@ -231,7 +232,7 @@ public final class DemoGameScene implements ClientScene {
             session         = DemoClient.createSessionFactory(this.demo.getContent(), created, map).createLocal(created, person, List.of());
             startedRecorder = this.demo.getReplayFormat().createRecorder(this.setup, CHECKPOINT_INTERVAL);
 
-            session.getCommandSource().setRecorder(startedRecorder);
+            session.setRecorder(startedRecorder);
         }
 
         DemoGameScreen startedScreen = new DemoGameScreen(this.demo, session, map, person);
@@ -269,7 +270,10 @@ public final class DemoGameScene implements ClientScene {
         this.session       = session;
         this.recorder      = startedRecorder;
         this.screen        = startedScreen;
-        this.notifications = person == null ? null : new DemoNotifications(this.demo, startedScreen, person);
+        this.notifications = person == null ? null : new DemoNotifications(this.demo, startedScreen, person, session.getView(),
+                                                                           session.getFrameEffects());
+
+        session.setFrameListener(this.notifications);
 
         if (networkGame == null) {
             this.speed = this.demo.getOptions().getGameSpeed();
@@ -323,13 +327,10 @@ public final class DemoGameScene implements ClientScene {
 
         shown.update(elapsed);
 
-        DemoNotifications currentNotifications = this.notifications;
+        DemoNetworkGame networkGame = this.network;
 
-        if (currentNotifications != null) {
-            currentNotifications.update(this.requireSession().getView());
-        }
-
-        if (DemoGames.isOver(current)) {
+        // A frame-stamped game ends only once the loops that decided it are confirmed.
+        if (DemoGames.isOver(current) && (networkGame == null || networkGame.update()) && DemoGames.isOver(current)) {
             Player person = this.requireSession().getLocalPlayer();
 
             this.end(person != null ? person : current.getPlayer(DemoGames.FIRST_SLOT));

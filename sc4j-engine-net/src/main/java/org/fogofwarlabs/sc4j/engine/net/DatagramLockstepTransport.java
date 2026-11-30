@@ -12,13 +12,24 @@ import java.util.*;
 
 /**
  * Carries the turns of a lockstep session in datagrams between the participants, over the {@link DatagramLink} of a network: the engine's
- * network {@link LockstepTransport}, one routine for every network the engine plays on. {@link UdpLockstepTransport} binds it to UDP
- * datagram endpoints on a local network, {@link org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkLockstepTransport} to the participants of a
- * Beacon.Link overlay; both send the same datagrams. Every turn gets a sequence number per participant and goes to every other participant,
- * cut into fragments that fit one datagram of the link; a receiver reassembles it, acknowledges what it holds without gap, and the sender
- * sends every unacknowledged turn again after the resend interval of its {@link TransportTimeouts}. Lost, duplicated and reordered
- * datagrams therefore change only when a turn arrives, never which turns a receive returns: the receive is the all-turns barrier over the
- * participants in their list order (the execution order), the local participant's own turns included.
+ * network {@link LockstepTransport} and {@link FrameInputTransport}, one routine for every network the engine plays on.
+ * {@link UdpLockstepTransport} binds it to UDP datagram endpoints on a local network,
+ * {@link org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkLockstepTransport} to the participants of a Beacon.Link overlay; both send the same
+ * datagrams. Every turn gets a sequence number per participant and goes to every other participant; a receiver acknowledges what it holds
+ * without gap. How the turns get through lost datagrams is the transport's {@link TurnDelivery}:
+ * <ul>
+ *     <li>{@link TurnDelivery#RESEND} (turn-based sessions): each turn is cut into fragments that fit one datagram of the link, the receiver
+ *     reassembles it and answers with an acknowledgement, and the sender sends every unacknowledged turn again after the resend interval of
+ *     its {@link TransportTimeouts};</li>
+ *     <li>{@link TurnDelivery#REDUNDANT} (frame-stamped inputs, one turn per game loop): every inputs datagram repeats the oldest
+ *     unacknowledged turns up to {@value #REDUNDANCY_WINDOW} (as many as fit), with the sender's game loop, its advantage, the times of the
+ *     round trip measurement and its acknowledgement of the receiver's turns. A new turn sends the datagram at once; only while no new turn
+ *     goes out is it sent again after the resend interval, also to acknowledge the receiver's turns. A turn too long for an inputs datagram
+ *     goes out in fragments with resends as in the other delivery.</li>
+ * </ul>
+ * Lost, duplicated and reordered datagrams therefore change only when a turn arrives, never which turns a receive returns: the receive is the
+ * all-turns barrier over the participants in their list order (the execution order), the local participant's own turns included. The turns
+ * held before their receive can be read ahead ({@link #getHeldTurns}, {@link #peekTurn}).
  * <p>
  * A participant that leaves ({@link #leave}) sends a departure notice with the number of turns it sent; it keeps answering through
  * {@link #poll()} until every other participant acknowledged its turns and its notice ({@link #isDepartureComplete()}). The others stop
@@ -63,7 +74,11 @@ import java.util.*;
  *     <li>drop report (5): the dropped participant's peer number (two bytes), the number of its turns the sender holds without gap (four),
  *     the sender's drop count (four), the agreed last turn count ({@code -1} while not agreed, four), the departure kind the sender knows
  *     ({@code 0} dropped, {@code 1} left; one byte) and its reason (four), the number of participants in the
- *     sender's departed set (two) and their peer numbers (two each).</li>
+ *     sender's departed set (two) and their peer numbers (two each);</li>
+ *     <li>inputs (6): the sender's game loop (four bytes), its advantage over the receiver (its loop less the receiver's latest loop it
+ *     received; four), its clock's time in milliseconds (four), the latest such time it received from the receiver ({@code -1} for none;
+ *     four) and the milliseconds since it received it (four), the number of the receiver's turns it holds without gap (four), the sequence
+ *     number of the first carried turn (four), the number of carried turns (two) and for each turn its length (two) and its bytes.</li>
  * </ul>
  * <p>
  * The transport is not thread-safe and never blocks: the client calls it from its game loop; {@link #poll()} answers the other participants
@@ -71,7 +86,7 @@ import java.util.*;
  *
  * @param <A> the type of the participants' addresses on the link
  */
-public abstract class DatagramLockstepTransport<A> implements LockstepTransport {
+public abstract class DatagramLockstepTransport<A> implements FrameInputTransport {
     /**
      * The first two bytes of every datagram of the transport.
      */
@@ -85,6 +100,16 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
     private static final int ACKNOWLEDGEMENT_LENGTH = HEADER_LENGTH + 6;
     private static final int DEPARTURE_LENGTH = HEADER_LENGTH + 8;
     private static final int DROP_REPORT_LENGTH = HEADER_LENGTH + 21;
+    private static final int INPUTS_HEADER_LENGTH = HEADER_LENGTH + 30;
+    private static final int INPUT_LENGTH_BYTES = Short.BYTES;
+    /**
+     * The most unacknowledged turns an inputs datagram repeats.
+     */
+    public static final int REDUNDANCY_WINDOW = 16;
+    /**
+     * The echo time of an inputs datagram whose sender received none from the receiver yet.
+     */
+    private static final int NO_ECHO = -1;
     private static final int MAXIMUM_WIRE_NUMBER = 0xFFFF;
     /**
      * The most participants a drop report names in its departed set: the most members of a lobby.
@@ -131,7 +156,8 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
         ACKNOWLEDGEMENT(2),
         DEPARTURE(3),
         DEPARTURE_ACKNOWLEDGEMENT(4),
-        DROP_REPORT(5);
+        DROP_REPORT(5),
+        INPUTS(6);
 
         private static @Nullable MessageType find(int code) {
             for (MessageType type : values()) {
@@ -196,15 +222,21 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
     }
 
     /**
-     * Holds one sent local turn as its datagrams, with the time it was last sent to every participant.
+     * Holds one sent local turn, with its datagrams once it goes out in fragments and the time it was last sent so to every participant.
      */
     private static final class OutgoingTurn {
-        private final byte @NotNull [] @NotNull [] datagrams;
+        private final byte @NotNull [] turn;
         private final long @NotNull [] sentTimes;
 
-        private OutgoingTurn(byte @NotNull [] @NotNull [] datagrams, int participantCount) {
-            this.datagrams = datagrams;
+        private byte @NotNull [] @Nullable [] datagrams;
+
+        private OutgoingTurn(byte @NotNull [] turn, byte @NotNull [] @Nullable [] datagrams, int participantCount) {
+            this.turn      = turn;
             this.sentTimes = new long[participantCount];
+
+            this.datagrams = datagrams;
+
+            Arrays.fill(this.sentTimes, NEVER);
         }
     }
 
@@ -237,6 +269,14 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
         private long @Nullable [] dropReportSentTimes;
         private long @Nullable [] relaySentTimes;
 
+        private long inputsSentTime;
+        private int acknowledgementSent;
+        private int remoteFrame;
+        private int remoteAdvantage;
+        private int remoteSendTime;
+        private long remoteSendReceivedAt;
+        private long roundTripMillis;
+
         private Participant(@NotNull PeerRoute<A> route, int index) {
             this.peer    = route.getPeer();
             this.address = route.getAddress();
@@ -261,6 +301,14 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
             this.reportedDepartedSets = null;
             this.dropReportSentTimes  = null;
             this.relaySentTimes       = null;
+
+            this.inputsSentTime       = NEVER;
+            this.acknowledgementSent  = 0;
+            this.remoteFrame          = UNKNOWN;
+            this.remoteAdvantage      = 0;
+            this.remoteSendTime       = NO_ECHO;
+            this.remoteSendReceivedAt = 0L;
+            this.roundTripMillis      = UNKNOWN;
         }
 
         /**
@@ -268,6 +316,13 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
          */
         private int getHeldTurns() {
             return this.firstKeptTurn + this.turns.size();
+        }
+
+        /**
+         * @return the participant's turns held without gap, none past its agreed last turn
+         */
+        private int getReadableTurns() {
+            return this.departure != null ? Math.min(this.getHeldTurns(), this.departureTurns) : this.getHeldTurns();
         }
 
         /**
@@ -365,11 +420,14 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
     }
 
     private final @NotNull DatagramLink<A> link;
+    private final int maximumDatagramLength;
     private final int fragmentLength;
     private final @NotNull NetworkClock clock;
     private final @NotNull TransportTimeouts timeouts;
+    private final @NotNull TurnDelivery delivery;
     private final int sessionId;
     private final @NotNull List<@NotNull Participant<A>> participants;
+    private final @NotNull List<@NotNull LockstepPeer> peers;
     private final @NotNull Participant<A> local;
 
     private final @NotNull ByteBuffer receiveBuffer;
@@ -383,9 +441,10 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
     private int leaveReason;
     private boolean localDropped;
     private @Nullable PeerDeparture localDeparture;
+    private int localFrame;
 
     /**
-     * Creates a {@link DatagramLockstepTransport} instance before the first turn.
+     * Creates a {@link DatagramLockstepTransport} instance of {@link TurnDelivery#RESEND} before the first turn.
      * <p>
      * The participants must not be empty, must name each participant once with a peer number up to {@code 0xFFFF} and must include the local
      * participant.
@@ -401,6 +460,28 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
      */
     protected DatagramLockstepTransport(@NotNull DatagramLink<A> link, int maximumDatagramLength, @NotNull NetworkClock clock,
                                         @NotNull TransportTimeouts timeouts, int sessionId,
+                                        @NotNull List<? extends @NotNull PeerRoute<A>> participants, @NotNull LockstepPeer localPeer) {
+        this(link, maximumDatagramLength, clock, timeouts, TurnDelivery.RESEND, sessionId, participants, localPeer);
+    }
+
+    /**
+     * Creates a {@link DatagramLockstepTransport} instance before the first turn.
+     * <p>
+     * The participants must not be empty, must name each participant once with a peer number up to {@code 0xFFFF} and must include the local
+     * participant.
+     *
+     * @param link                  this machine's datagram link of the network, which the caller closes after the session
+     * @param maximumDatagramLength the longest datagram the link carries; a turn is cut into fragments that fit it
+     * @param clock                 the clock of the resends and timeouts
+     * @param timeouts              the timing
+     * @param delivery              how the local turns get through lost datagrams
+     * @param sessionId             the id of the session, the same on every machine (the lobby's), which tells its datagrams from others
+     * @param participants          every participant in execution order with its address on the link, the local one included; copied
+     * @param localPeer             the local participant, one of the participants
+     * @throws IllegalArgumentException if the participants break these rules or a datagram of the link cannot hold every message
+     */
+    protected DatagramLockstepTransport(@NotNull DatagramLink<A> link, int maximumDatagramLength, @NotNull NetworkClock clock,
+                                        @NotNull TransportTimeouts timeouts, @NotNull TurnDelivery delivery, int sessionId,
                                         @NotNull List<? extends @NotNull PeerRoute<A>> participants, @NotNull LockstepPeer localPeer) {
         if (maximumDatagramLength < DROP_REPORT_LENGTH + Short.BYTES * MAXIMUM_PARTICIPANTS) {
             throw Exceptions.newIllegalArgumentException("A datagram of {0} bytes cannot hold every message of the lockstep transport.",
@@ -436,13 +517,22 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
             throw Exceptions.newIllegalArgumentException("{0} does not take part in the lockstep session.", localPeer);
         }
 
-        this.link           = link;
-        this.fragmentLength = maximumDatagramLength - TURN_HEADER_LENGTH;
-        this.clock          = clock;
-        this.timeouts       = timeouts;
-        this.sessionId      = sessionId;
-        this.participants   = List.copyOf(states);
-        this.local          = localState;
+        List<LockstepPeer> peerList = new ArrayList<>(states.size());
+
+        for (Participant<A> state : states) {
+            peerList.add(state.peer);
+        }
+
+        this.link                  = link;
+        this.maximumDatagramLength = maximumDatagramLength;
+        this.fragmentLength        = maximumDatagramLength - TURN_HEADER_LENGTH;
+        this.clock                 = clock;
+        this.timeouts              = timeouts;
+        this.delivery              = delivery;
+        this.sessionId             = sessionId;
+        this.participants          = List.copyOf(states);
+        this.peers                 = List.copyOf(peerList);
+        this.local                 = localState;
 
         this.receiveBuffer     = ByteBuffer.allocate(RECEIVE_BUFFER_LENGTH);
         this.outgoing          = new ArrayList<>();
@@ -455,6 +545,7 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
         this.leaveReason       = PeerDeparture.NO_REASON;
         this.localDropped      = false;
         this.localDeparture    = null;
+        this.localFrame        = 0;
     }
 
     /**
@@ -465,11 +556,104 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
     }
 
     /**
+     * @return how the local turns get through lost datagrams
+     */
+    public @NotNull TurnDelivery getDelivery() {
+        return this.delivery;
+    }
+
+    /**
+     * @return every participant in execution order, the local one included
+     */
+    @Override
+    public @NotNull List<@NotNull LockstepPeer> getPeers() {
+        return this.peers;
+    }
+
+    /**
      * @return the local turns sent and not yet received back
      */
     @Override
     public int getTurnsInTransit() {
         return this.sent - this.received;
+    }
+
+    /**
+     * Returns how many turns of a participant the transport holds without gap from its first one: none past the agreed last turn of a
+     * departed participant.
+     *
+     * @param peer the participant
+     * @return the count of the participant's turns held without gap, the local participant's sent turns for itself
+     * @throws IllegalStateException if the peer does not take part
+     */
+    @Override
+    public int getHeldTurns(@NotNull LockstepPeer peer) {
+        return this.requireParticipant(peer).getReadableTurns();
+    }
+
+    /**
+     * Returns a held turn of a participant without taking it: the receive still takes it at its step.
+     *
+     * @param peer the participant
+     * @param loop the sequence number of the turn, the game loop of a frame-stamped input
+     * @return the turn bytes, without copying, or {@code null} if the transport does not hold it (not arrived yet, or forgotten after its receive)
+     * @throws IllegalStateException if the peer does not take part
+     */
+    @Override
+    public byte @Nullable [] peekTurn(@NotNull LockstepPeer peer, int loop) {
+        Participant<A> participant = this.requireParticipant(peer);
+
+        if (loop < participant.firstKeptTurn || loop >= participant.getReadableTurns()) {
+            return null;
+        }
+
+        return participant.turns.get(loop - participant.firstKeptTurn);
+    }
+
+    /**
+     * Sets the local game loop the transport reports with its next inputs datagrams.
+     *
+     * @param frame the next game loop the local participant runs
+     */
+    @Override
+    public void setLocalFrame(int frame) {
+        this.localFrame = frame;
+    }
+
+    /**
+     * Returns the latest game loop a participant reported in its inputs datagrams.
+     *
+     * @param peer the participant
+     * @return the participant's latest reported game loop, or {@link #UNKNOWN} before its first report
+     * @throws IllegalStateException if the peer does not take part
+     */
+    @Override
+    public int getRemoteFrame(@NotNull LockstepPeer peer) {
+        return this.requireParticipant(peer).remoteFrame;
+    }
+
+    /**
+     * Returns how many game loops a participant reported to run ahead of the local participant, as it saw the local loop.
+     *
+     * @param peer the participant
+     * @return the participant's reported advantage in game loops, negative if it runs behind, {@code 0} before its first report
+     * @throws IllegalStateException if the peer does not take part
+     */
+    @Override
+    public int getRemoteAdvantage(@NotNull LockstepPeer peer) {
+        return this.requireParticipant(peer).remoteAdvantage;
+    }
+
+    /**
+     * Returns the round trip time to a participant measured with the inputs datagrams, a running average.
+     *
+     * @param peer the participant
+     * @return the round trip time in milliseconds, or {@link #UNKNOWN} before the first measurement
+     * @throws IllegalStateException if the peer does not take part
+     */
+    @Override
+    public long getRoundTripMillis(@NotNull LockstepPeer peer) {
+        return this.requireParticipant(peer).roundTripMillis;
     }
 
     /**
@@ -526,16 +710,25 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
     public void sendTurn(byte @NotNull [] turn) {
         this.requireJoined();
 
-        OutgoingTurn outgoingTurn = new OutgoingTurn(this.createTurnDatagrams(this.local, this.sent, turn), this.participants.size());
+        byte[] copy = turn.clone();
+        boolean redundant = this.delivery == TurnDelivery.REDUNDANT;
+        OutgoingTurn outgoingTurn = new OutgoingTurn(copy, redundant ? null : this.createTurnDatagrams(this.local, this.sent, copy),
+                                                     this.participants.size());
         long now = this.clock.getMillis();
 
         this.outgoing.add(outgoingTurn);
-        this.local.turns.add(turn.clone());
+        this.local.turns.add(copy);
         this.sent++;
 
         try {
             for (Participant<A> participant : this.participants) {
-                if (participant != this.local && !participant.isDeparting()) {
+                if (participant == this.local || participant.isDeparting()) {
+                    continue;
+                }
+
+                if (redundant) {
+                    this.sendInputs(participant, now);
+                } else {
                     this.sendTurn(outgoingTurn, participant, now);
                 }
             }
@@ -962,6 +1155,7 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
             case DEPARTURE -> this.handleDeparture(sender, datagram);
             case DEPARTURE_ACKNOWLEDGEMENT -> sender.departureAcknowledged = true;
             case DROP_REPORT -> this.handleDropReport(sender, datagram);
+            case INPUTS -> this.handleInputs(sender, datagram);
         }
     }
 
@@ -996,7 +1190,16 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
         int owner = Short.toUnsignedInt(datagram.getShort());
         int held = datagram.getInt();
 
-        if (owner != this.local.peer.getNumber() || held <= sender.acknowledgedTurns) {
+        if (owner == this.local.peer.getNumber()) {
+            this.acknowledge(sender, held);
+        }
+    }
+
+    /**
+     * Takes a participant's acknowledgement of the local turns and forgets the turns every remaining participant acknowledged.
+     */
+    private void acknowledge(@NotNull Participant<A> sender, int held) {
+        if (held <= sender.acknowledgedTurns) {
             return;
         }
 
@@ -1013,6 +1216,69 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
         if (acknowledgedByAll > this.firstOutgoingTurn) {
             this.outgoing.subList(0, acknowledgedByAll - this.firstOutgoingTurn).clear();
             this.firstOutgoingTurn = acknowledgedByAll;
+        }
+    }
+
+    private void handleInputs(@NotNull Participant<A> sender, @NotNull ByteBuffer datagram) throws IOException {
+        int frame = datagram.getInt();
+        int advantage = datagram.getInt();
+        int sendTime = datagram.getInt();
+        int echoTime = datagram.getInt();
+        int echoDelay = datagram.getInt();
+        int held = datagram.getInt();
+        int firstSequence = datagram.getInt();
+        int count = Short.toUnsignedInt(datagram.getShort());
+        long now = this.clock.getMillis();
+
+        // A participant's own turns stop at its drop.
+        if (sender.dropped || firstSequence < 0) {
+            return;
+        }
+
+        if (frame >= sender.remoteFrame) {
+            sender.remoteFrame     = frame;
+            sender.remoteAdvantage = advantage;
+        }
+
+        sender.remoteSendTime       = sendTime;
+        sender.remoteSendReceivedAt = now;
+
+        if (echoTime != NO_ECHO && echoDelay >= 0) {
+            long roundTrip = (int) now - echoTime - echoDelay;
+
+            if (roundTrip >= 0L) {
+                sender.roundTripMillis = sender.roundTripMillis == UNKNOWN ? roundTrip
+                                                                           : sender.roundTripMillis + (roundTrip - sender.roundTripMillis) / 2L;
+            }
+        }
+
+        this.acknowledge(sender, held);
+
+        for (int index = 0; index < count; index++) {
+            int length = Short.toUnsignedInt(datagram.getShort());
+            int sequence = firstSequence + index;
+            int heldTurns = sender.getHeldTurns();
+
+            if (length > datagram.remaining()) {
+                return;
+            }
+
+            if (sequence >= heldTurns && sequence - heldTurns < TURNS_AHEAD_LIMIT && !sender.isGoneAt(sequence)) {
+                byte[] bytes = new byte[length];
+
+                datagram.get(bytes);
+                sender.addFragment(sequence, 0, 1, bytes);
+            } else {
+                datagram.position(datagram.position() + length);
+            }
+        }
+
+        // A participant that left gets no inputs datagrams any more; it waits for the acknowledgement of its last turns.
+        if (sender.isDeparting()) {
+            ByteBuffer acknowledgement = this.startDatagram(MessageType.ACKNOWLEDGEMENT, ACKNOWLEDGEMENT_LENGTH);
+
+            acknowledgement.putShort((short) sender.peer.getNumber()).putInt(sender.getHeldTurns());
+            this.link.send(acknowledgement.flip(), sender.address);
         }
     }
 
@@ -1095,11 +1361,20 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
                 continue;
             }
 
-            for (int sequence = Math.max(participant.acknowledgedTurns, this.firstOutgoingTurn); sequence < this.sent; sequence++) {
-                OutgoingTurn turn = this.outgoing.get(sequence - this.firstOutgoingTurn);
+            if (this.delivery == TurnDelivery.REDUNDANT) {
+                boolean unacknowledged = participant.acknowledgedTurns < this.sent;
+                boolean acknowledgementOwed = participant.getHeldTurns() > participant.acknowledgementSent;
 
-                if (this.isResendDue(turn.sentTimes[participant.index], now)) {
-                    this.sendTurn(turn, participant, now);
+                if ((unacknowledged || acknowledgementOwed) && this.isResendDue(participant.inputsSentTime, now)) {
+                    this.sendInputs(participant, now);
+                }
+            } else {
+                for (int sequence = Math.max(participant.acknowledgedTurns, this.firstOutgoingTurn); sequence < this.sent; sequence++) {
+                    OutgoingTurn turn = this.outgoing.get(sequence - this.firstOutgoingTurn);
+
+                    if (this.isResendDue(turn.sentTimes[participant.index], now)) {
+                        this.sendTurn(turn, participant, now);
+                    }
                 }
             }
 
@@ -1204,11 +1479,77 @@ public abstract class DatagramLockstepTransport<A> implements LockstepTransport 
     }
 
     private void sendTurn(@NotNull OutgoingTurn turn, @NotNull Participant<A> receiver, long now) throws IOException {
-        for (byte[] datagram : turn.datagrams) {
+        byte[][] datagrams = turn.datagrams;
+
+        if (datagrams == null) {
+            throw Exceptions.newIllegalStateException("A turn of the inputs datagrams goes out in fragments without its datagrams.");
+        }
+
+        for (byte[] datagram : datagrams) {
             this.link.send(ByteBuffer.wrap(datagram), receiver.address);
         }
 
         turn.sentTimes[receiver.index] = now;
+    }
+
+    /**
+     * Sends a participant the inputs datagram: the oldest local turns it did not acknowledge, up to the redundancy window and as many as fit,
+     * with the local game loop, the round trip times and the acknowledgement of its turns. A turn too long for the datagram at its front goes
+     * out in fragments, when its resend is due, and the datagram carries the turns after it.
+     */
+    private void sendInputs(@NotNull Participant<A> receiver, long now) throws IOException {
+        int first = Math.max(receiver.acknowledgedTurns, this.firstOutgoingTurn);
+        int space = this.maximumDatagramLength - INPUTS_HEADER_LENGTH;
+
+        while (first < this.sent) {
+            OutgoingTurn turn = this.outgoing.get(first - this.firstOutgoingTurn);
+
+            if (turn.turn.length + INPUT_LENGTH_BYTES <= space) {
+                break;
+            }
+
+            if (this.isResendDue(turn.sentTimes[receiver.index], now)) {
+                if (turn.datagrams == null) {
+                    turn.datagrams = this.createTurnDatagrams(this.local, first, turn.turn);
+                }
+
+                this.sendTurn(turn, receiver, now);
+            }
+
+            first++;
+        }
+
+        int count = 0;
+        int length = INPUTS_HEADER_LENGTH;
+
+        while (first + count < this.sent && count < REDUNDANCY_WINDOW) {
+            int turnLength = this.outgoing.get(first + count - this.firstOutgoingTurn).turn.length + INPUT_LENGTH_BYTES;
+
+            if (length + turnLength > this.maximumDatagramLength) {
+                break;
+            }
+
+            length += turnLength;
+            count++;
+        }
+
+        ByteBuffer datagram = this.startDatagram(MessageType.INPUTS, length);
+        int advantage = receiver.remoteFrame == UNKNOWN ? 0 : this.localFrame - receiver.remoteFrame;
+        boolean echoed = receiver.remoteSendTime != NO_ECHO;
+        int heldTurns = receiver.getHeldTurns();
+
+        datagram.putInt(this.localFrame).putInt(advantage).putInt((int) now).putInt(echoed ? receiver.remoteSendTime : NO_ECHO)
+                .putInt(echoed ? (int) (now - receiver.remoteSendReceivedAt) : 0).putInt(heldTurns).putInt(first).putShort((short) count);
+
+        for (int index = 0; index < count; index++) {
+            byte[] turn = this.outgoing.get(first + index - this.firstOutgoingTurn).turn;
+
+            datagram.putShort((short) turn.length).put(turn);
+        }
+
+        this.link.send(datagram.flip(), receiver.address);
+        receiver.inputsSentTime      = now;
+        receiver.acknowledgementSent = heldTurns;
     }
 
     private void sendDeparture(@NotNull Participant<A> receiver, long now) throws IOException {

@@ -2,12 +2,13 @@ package org.fogofwarlabs.sc4j.demo.net;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.demo.client.DemoClient;
+import org.fogofwarlabs.sc4j.demo.client.DemoGameScene;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.engine.client.game.GameSession;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.lockstep.LockstepSession;
+import org.fogofwarlabs.sc4j.engine.lockstep.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.net.DatagramLockstepTransport;
 import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMember;
@@ -15,6 +16,7 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
+import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -25,10 +27,10 @@ import java.util.concurrent.locks.LockSupport;
 
 /**
  * Runs one machine's part of a demo network game as its room started it: the game of the start's setup, the engine's lockstep transport on
- * the room's network (the machine's game endpoint on this computer, the overlay over Beacon.Link), the engine lockstep session and the
- * network game session of the engine's
- * {@link org.fogofwarlabs.sc4j.engine.client.game.GameSessionFactory}, with a replay recorder on the session's command source. Every machine
- * records the same commands at the same game loops, so the replays of one game are equal on every machine.
+ * the room's network (the machine's game endpoint on this computer, the overlay over Beacon.Link), the engine network session the start
+ * names (the turn-based lockstep session, or the frame-stamped rollback session at the demo's game loop time) and the network game session of
+ * the engine's {@link org.fogofwarlabs.sc4j.engine.client.game.GameSessionFactory}, with a replay recorder of the confirmed game loops. Every
+ * machine records the same commands at the same game loops, so the replays of one game are equal on every machine.
  * <p>
  * The computer players of the setup run on every machine (the engine computer player system); the person at this machine plays the slot of
  * its member and submits to the session's command sink.
@@ -60,7 +62,7 @@ public final class DemoNetworkGame implements Closeable {
     private final @NotNull DemoLobby room;
     private final @NotNull DatagramLockstepTransport<?> transport;
     private final @NotNull Game game;
-    private final @NotNull LockstepSession lockstep;
+    private final @NotNull NetworkSession network;
     private final @NotNull GameSession session;
     private final @NotNull ReplayRecorder recorder;
 
@@ -86,14 +88,14 @@ public final class DemoNetworkGame implements Closeable {
                            @NotNull EngineReplayFormat format, int checkpointInterval) {
         Game created = games.createGame(start.getSetup());
         DatagramLockstepTransport<?> createdTransport;
-        LockstepSession createdLockstep;
+        NetworkSession createdNetwork;
         GameSession createdSession;
 
         try {
             createdTransport = room.createTransport(start, clock, settings);
-            createdLockstep  = start.createSession(created, createdTransport, content.getOrders().getCommands(), null, null);
+            createdNetwork   = start.createNetworkSession(created, createdTransport, content.getOrders().getCommands(), null, null);
             createdSession   = DemoClient.createSessionFactory(content, created, maps.require(start.getSetup()))
-                                         .createNetwork(created, findLocalPlayer(start, created), createdLockstep, List.of());
+                                         .createNetwork(created, findLocalPlayer(start, created), createdNetwork, List.of());
         } catch (RuntimeException exception) {
             IgnoreException.execute(
                     room::close
@@ -106,13 +108,17 @@ public final class DemoNetworkGame implements Closeable {
         this.room      = room;
         this.transport = createdTransport;
         this.game      = created;
-        this.lockstep  = createdLockstep;
+        this.network   = createdNetwork;
         this.session   = createdSession;
         this.recorder  = format.createRecorder(start.getSetup(), checkpointInterval);
 
         this.left = false;
 
-        this.session.getCommandSource().setRecorder(this.recorder);
+        this.session.setRecorder(this.recorder);
+
+        if (this.network instanceof RollbackSession rollback) {
+            rollback.getCosts().setFrameMillis(DemoGameScene.LOOP_MILLISECONDS);
+        }
     }
 
     /**
@@ -137,10 +143,10 @@ public final class DemoNetworkGame implements Closeable {
     }
 
     /**
-     * @return the lockstep session of this machine
+     * @return the network session of this machine
      */
-    public @NotNull LockstepSession getLockstep() {
-        return this.lockstep;
+    public @NotNull NetworkSession getNetworkSession() {
+        return this.network;
     }
 
     /**
@@ -183,13 +189,34 @@ public final class DemoNetworkGame implements Closeable {
     }
 
     /**
+     * Brings a frame-stamped game up to date without running a new game loop ({@link RollbackSession#update}): first receives the network's
+     * datagrams. A turn-based game only receives.
+     *
+     * @return {@code true} if every game loop that ran is confirmed, {@code false} otherwise
+     */
+    public boolean update() {
+        if (this.left) {
+            return false;
+        }
+
+        this.room.pollNetwork();
+        this.transport.poll();
+
+        if (this.network instanceof RollbackSession rollback) {
+            return rollback.update(this.game) && rollback.getConfirmedFrame() >= rollback.getFrame();
+        }
+
+        return true;
+    }
+
+    /**
      * Leaves the game: the other machines take this machine's departure once they received its last turns. {@link #poll()} keeps answering
      * until they acknowledged it.
      */
     public void leave() {
         if (!this.left) {
             this.left = true;
-            this.lockstep.leave(LEAVE_REASON);
+            this.network.leave(LEAVE_REASON);
         }
     }
 

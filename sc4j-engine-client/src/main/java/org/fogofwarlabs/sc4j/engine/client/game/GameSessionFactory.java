@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.game;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.StandardGameView;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
@@ -9,7 +10,9 @@ import org.fogofwarlabs.sc4j.engine.controller.PlayerController;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepSession;
+import org.fogofwarlabs.sc4j.engine.lockstep.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.jetbrains.annotations.NotNull;
@@ -127,21 +130,27 @@ public final class GameSessionFactory {
     }
 
     /**
-     * Creates a {@link GameSession} instance of a network game over the engine's lockstep session: the local player's commands go to the
-     * session's outgoing sink, every player's commands, the local player's included, come back with the turns through the session's
-     * controller, then the other controllers hand over theirs (for example the computer players every machine runs). The factory attaches the
-     * session to the game (its state hash exchange), and the game session runs a frame only once its turns arrived.
+     * Creates a {@link GameSession} instance of a network game over an engine network session, the turn-based {@link LockstepSession} or the
+     * frame-stamped {@link RollbackSession}: the local player's commands go to the session's outgoing sink, every player's commands, the local
+     * player's included, come back through the session's controller, then the other controllers hand over theirs (for example the computer
+     * players every machine runs). The factory attaches the session to the game (its state hashes), and the game session runs a frame only once
+     * the network session lets it. A rollback session runs game loops again after a rollback, so its game takes no other controller.
      *
      * @param game        the game
      * @param localPlayer the player of the person at this machine, or {@code null} for an observer
-     * @param session     the lockstep session of this machine
-     * @param controllers the other controllers, in their order
+     * @param session     the network session of this machine
+     * @param controllers the other controllers, in their order; none for a rollback session
      * @return the created {@link GameSession} instance
+     * @throws IllegalArgumentException if a rollback session gets other controllers
      */
     public @NotNull GameSession createNetwork(@NotNull Game game,
                                               @Nullable Player localPlayer,
-                                              @NotNull LockstepSession session,
+                                              @NotNull NetworkSession session,
                                               @NotNull List<@NotNull PlayerController> controllers) {
+        if (session instanceof RollbackSession && !controllers.isEmpty()) {
+            throw Exceptions.newIllegalArgumentException("A rollback session takes no other controller, not {0}.", controllers.size());
+        }
+
         List<PlayerController> all = new ArrayList<>(controllers.size() + 1);
 
         all.add(session.getController());
@@ -173,7 +182,7 @@ public final class GameSessionFactory {
                                                @NotNull Game game, @Nullable Player localPlayer,
                                                @NotNull List<@NotNull PlayerController> controllers,
                                                @Nullable CommandSink commandSink,
-                                               @Nullable LockstepSession lockstepSession) {
+                                               @Nullable NetworkSession networkSession) {
         GameView view = this.viewFactory.createView(game, localPlayer);
         ControllerCommandSource source = new ControllerCommandSource(controllers);
 
@@ -181,6 +190,6 @@ public final class GameSessionFactory {
             game.getFrameRunner().setCommandSource(source);
         }
 
-        return new GameSession(kind, game, localPlayer, view, this.commandPoint, source, commandSink, lockstepSession);
+        return new GameSession(kind, game, localPlayer, view, this.commandPoint, source, commandSink, networkSession);
     }
 }

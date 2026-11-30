@@ -434,8 +434,8 @@ final class DemoLockstepTest {
                         joinerGame.poll();
                     });
 
-                    Assertions.assertEquals(0, hostGame.getLockstep().getDesyncMonitor().getMismatchCount());
-                    Assertions.assertEquals(0, joinerGame.getLockstep().getDesyncMonitor().getMismatchCount());
+                    Assertions.assertEquals(0, hostGame.getNetworkSession().getDesyncMonitor().getMismatchCount());
+                    Assertions.assertEquals(0, joinerGame.getNetworkSession().getDesyncMonitor().getMismatchCount());
                     assertSameGame(scenario, format, hostStart.getSetup(), first, second);
                 }
             }
@@ -586,7 +586,7 @@ final class DemoLockstepTest {
                 });
 
                 for (DemoNetworkGame network : networks) {
-                    Assertions.assertEquals(0, network.getLockstep().getDesyncMonitor().getMismatchCount());
+                    Assertions.assertEquals(0, network.getNetworkSession().getDesyncMonitor().getMismatchCount());
                 }
 
                 assertSameGame(scenario, format, starts.getFirst().getSetup(), machines.get(0), machines.get(1));

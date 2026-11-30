@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.net.DatagramLink;
 import org.fogofwarlabs.sc4j.engine.net.DatagramLockstepTransport;
 import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
 import org.fogofwarlabs.sc4j.engine.net.TransportTimeouts;
+import org.fogofwarlabs.sc4j.engine.net.TurnDelivery;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -14,7 +15,7 @@ import java.util.List;
  * Carries the turns of a lockstep session over a port of a Beacon.Link overlay ({@link LinkOverlay#GAME_PORT}): the engine's lockstep
  * transport ({@link DatagramLockstepTransport}) between Beacon.Link participants, each reached on its channel, directly or through a relay. A
  * datagram from another participant than the sender is ignored. The wire format, the resends, the departures and the drop agreement are those
- * of {@link DatagramLockstepTransport}, the same as on a local network; a datagram is at most {@value LinkOverlay#MAXIMUM_DATAGRAM_LENGTH}
+ * of {@link DatagramLockstepTransport}, the same as on a local network, with either delivery; a datagram is at most {@value LinkOverlay#MAXIMUM_DATAGRAM_LENGTH}
  * bytes.
  * <p>
  * The transport keeps the other participants in the overlay ({@link LinkOverlay#keepParticipant}) from its creation until it reports their
@@ -44,7 +45,31 @@ public final class LinkLockstepTransport extends DatagramLockstepTransport<LinkP
     public LinkLockstepTransport(@NotNull LinkOverlay overlay, @NotNull DatagramLink<@NotNull LinkParticipant> port, @NotNull NetworkClock clock,
                                  @NotNull TransportTimeouts timeouts, int sessionId, @NotNull List<@NotNull LinkPeer> participants,
                                  @NotNull LockstepPeer localPeer) {
-        super(port, LinkOverlay.MAXIMUM_DATAGRAM_LENGTH, clock, timeouts, sessionId, participants, localPeer);
+        this(overlay, port, clock, timeouts, TurnDelivery.RESEND, sessionId, participants, localPeer);
+    }
+
+    /**
+     * Creates a {@link LinkLockstepTransport} instance before the first turn, with a delivery of the local turns, and keeps the other
+     * participants in the overlay.
+     * <p>
+     * The participants must not be empty, must name each participant once with a peer number up to {@code 0xFFFF} and must include the local
+     * participant.
+     *
+     * @param overlay      the overlay of this machine's Beacon.Link session, which opened the port
+     * @param port         this machine's port of the overlay, which the caller closes after the session
+     * @param clock        the clock of the resends and timeouts
+     * @param timeouts     the timing
+     * @param delivery     how the local turns get through lost datagrams: {@link TurnDelivery#REDUNDANT} for frame-stamped inputs
+     * @param sessionId    the id of the session, the same on every machine (the lobby's), which tells its datagrams from others
+     * @param participants every participant in execution order with its Beacon.Link participant, the local one included; copied
+     * @param localPeer    the local participant, one of the participants
+     * @throws IllegalArgumentException if the participants break these rules
+     * @throws IllegalStateException    if the overlay is closed or the session holds the most channels it allows
+     */
+    public LinkLockstepTransport(@NotNull LinkOverlay overlay, @NotNull DatagramLink<@NotNull LinkParticipant> port, @NotNull NetworkClock clock,
+                                 @NotNull TransportTimeouts timeouts, @NotNull TurnDelivery delivery, int sessionId,
+                                 @NotNull List<@NotNull LinkPeer> participants, @NotNull LockstepPeer localPeer) {
+        super(port, LinkOverlay.MAXIMUM_DATAGRAM_LENGTH, clock, timeouts, delivery, sessionId, participants, localPeer);
 
         this.overlay          = overlay;
         this.keptParticipants = new ArrayList<>(participants.size());

@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.engine.net.discovery.LanRoomDiscovery;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyState;
 import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart;
 import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkLobby;
+import org.fogofwarlabs.sc4j.engine.rollback.RollbackSettings;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -246,6 +247,7 @@ public final class DemoLobby implements Closeable {
     private @Nullable DatagramLink<@NotNull LinkParticipant> gamePort;
     private int publishedMembers;
     private boolean transportCreated;
+    private @Nullable RollbackSettings rollbackSettings;
 
     private boolean closed;
 
@@ -269,8 +271,26 @@ public final class DemoLobby implements Closeable {
         this.gamePort         = null;
         this.publishedMembers = 1;
         this.transportCreated = false;
+        this.rollbackSettings = null;
 
         this.closed = false;
+    }
+
+    /**
+     * @return the rules of a frame-stamped game the host starts, or {@code null} for a turn-based game
+     */
+    public @Nullable RollbackSettings getRollbackSettings() {
+        return this.rollbackSettings;
+    }
+
+    /**
+     * Sets whether the host starts a frame-stamped game ({@link org.fogofwarlabs.sc4j.engine.rollback.RollbackSession}) under rules, or a
+     * turn-based one; a joiner takes the host's choice with the start.
+     *
+     * @param rollbackSettings the rules of a frame-stamped game, or {@code null} for a turn-based game
+     */
+    public void setRollbackSettings(@Nullable RollbackSettings rollbackSettings) {
+        this.rollbackSettings = rollbackSettings;
     }
 
     /**
@@ -383,7 +403,8 @@ public final class DemoLobby implements Closeable {
             throw Exceptions.newIllegalStateException("The room has no map.");
         }
 
-        return this.lobby.start(games.createNetworkSetup(map, this.lobby.getMembers(), kind, seed), DemoNetworkSettings.createSchedule(this.turnRate));
+        return this.lobby.start(games.createNetworkSetup(map, this.lobby.getMembers(), kind, seed), DemoNetworkSettings.createSchedule(this.turnRate),
+                                this.rollbackSettings);
     }
 
     /**
@@ -408,7 +429,8 @@ public final class DemoLobby implements Closeable {
         this.transportCreated = true;
 
         if (linkSession == null) {
-            return start.createTransport(endpoint, clock, settings.getTimeouts());
+            return start.createTransport(settings.createGameLink(endpoint, clock, start.getSessionId() + start.getLocalPeer().getNumber()), clock,
+                                         settings.getTimeouts());
         }
 
         LinkOverlay overlay = linkSession.getOverlay();

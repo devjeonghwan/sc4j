@@ -2,11 +2,16 @@ package org.fogofwarlabs.sc4j.engine.client.game;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
+import org.fogofwarlabs.sc4j.engine.command.CommandRecorder;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.controller.ControllerCommandSource;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepSession;
+import org.fogofwarlabs.sc4j.engine.lockstep.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.rollback.FrameEffects;
+import org.fogofwarlabs.sc4j.engine.rollback.FrameListener;
+import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -15,8 +20,13 @@ import org.jetbrains.annotations.Nullable;
  * the local player and the {@link CommandSink} the client's commands go to (a local queue, the mod's own turn buffer or the network session's
  * outgoing turns), or no sink for a replay. The session's {@link ControllerCommandSource} is the one path of the commands into the game; its
  * {@link CommandPoint} says who applies it. With {@link CommandPoint#FRAME_RUNNER} the client advances the game with {@link #runFrame} at the
- * game speed it chooses, and a network game over the engine's {@link LockstepSession} runs a frame only once its turns arrived; with
- * {@link CommandPoint#MOD_LOOP} the mod's own game loop applies the source and runs the frames.
+ * game speed it chooses, and a network game over an engine {@link NetworkSession} runs a frame only once the session lets it (the turns of a
+ * {@link LockstepSession} arrived, or a {@link RollbackSession} confirmed or predicted the loop's inputs); with {@link CommandPoint#MOD_LOOP}
+ * the mod's own game loop applies the source and runs the frames.
+ * <p>
+ * The effects the client derives from the simulation (sounds, messages, pings) go through the session's {@link FrameEffects} journal
+ * ({@link #getFrameEffects()}), fed by a {@link FrameListener} ({@link #setFrameListener}) that hears every game loop the game runs: a rollback
+ * session runs loops again, and the journal plays each effect once and cancels the ones a loop run again no longer has.
  */
 public final class GameSession {
     /**
@@ -44,7 +54,11 @@ public final class GameSession {
     private final @NotNull CommandPoint commandPoint;
     private final @NotNull ControllerCommandSource commandSource;
     private final @Nullable CommandSink commandSink;
-    private final @Nullable LockstepSession lockstepSession;
+    private final @Nullable NetworkSession networkSession;
+    private final @NotNull FrameEffects frameEffects;
+
+    private @Nullable FrameListener frameListener;
+    private int loop;
 
     /**
      * Creates a {@link GameSession} instance.
@@ -56,7 +70,7 @@ public final class GameSession {
      * @param commandPoint    who applies the session's commands
      * @param commandSource   the game's command source over the session's controllers
      * @param commandSink     the sink of the local player's commands, or {@code null} for a session without local player
-     * @param lockstepSession the engine lockstep session whose turns the frames wait for, or {@code null} for a session without one
+     * @param networkSession  the engine network session the frames wait for, or {@code null} for a session without one
      */
     GameSession(@NotNull Kind kind,
                 @NotNull Game game,
@@ -65,15 +79,19 @@ public final class GameSession {
                 @NotNull CommandPoint commandPoint,
                 @NotNull ControllerCommandSource commandSource,
                 @Nullable CommandSink commandSink,
-                @Nullable LockstepSession lockstepSession) {
-        this.kind            = kind;
-        this.game            = game;
-        this.localPlayer     = localPlayer;
-        this.view            = view;
-        this.commandPoint    = commandPoint;
-        this.commandSource   = commandSource;
-        this.commandSink     = commandSink;
-        this.lockstepSession = lockstepSession;
+                @Nullable NetworkSession networkSession) {
+        this.kind           = kind;
+        this.game           = game;
+        this.localPlayer    = localPlayer;
+        this.view           = view;
+        this.commandPoint   = commandPoint;
+        this.commandSource  = commandSource;
+        this.commandSink    = commandSink;
+        this.networkSession = networkSession;
+        this.frameEffects   = networkSession instanceof RollbackSession rollback ? rollback.getEffects() : new FrameEffects();
+
+        this.frameListener = null;
+        this.loop          = 0;
     }
 
     /**
@@ -129,18 +147,55 @@ public final class GameSession {
     }
 
     /**
-     * @return the engine lockstep session of a network game (its waiting state and departures), or {@code null} for a session without one
+     * @return the engine network session of a network game (its waiting state and departures), or {@code null} for a session without one
      */
-    public @Nullable LockstepSession getLockstepSession() {
-        return this.lockstepSession;
+    public @Nullable NetworkSession getNetworkSession() {
+        return this.networkSession;
+    }
+
+    /**
+     * @return the journal of the effects the client derives from the simulation: the rollback session's, or one that confirms each loop after
+     *         it ran
+     */
+    public @NotNull FrameEffects getFrameEffects() {
+        return this.frameEffects;
+    }
+
+    /**
+     * Sets the listener of the game loops the game runs, which derives the effects of each loop: the rollback session calls it for every run of
+     * a loop and every restore, the session itself after every frame of {@link #runFrame}.
+     *
+     * @param listener the listener, or {@code null} for none
+     */
+    public void setFrameListener(@Nullable FrameListener listener) {
+        if (this.networkSession instanceof RollbackSession rollback) {
+            rollback.setFrameListener(listener);
+        }
+
+        this.frameListener = listener;
+    }
+
+    /**
+     * Sets the recorder of the commands of every loop the game runs for good, for example a replay recorder, before the first loop: on the
+     * command source ({@link ControllerCommandSource#setRecorder}), or on a rollback session, which records each loop once it is confirmed.
+     *
+     * @param recorder the recorder, or {@code null} to record nothing
+     */
+    public void setRecorder(@Nullable CommandRecorder recorder) {
+        if (this.networkSession instanceof RollbackSession rollback) {
+            rollback.setRecorder(recorder);
+        } else {
+            this.commandSource.setRecorder(recorder);
+        }
     }
 
 
     /**
      * Runs one frame of the game if it may run: the frame runner applies the due commands and runs the frame's phases. A session with a
-     * lockstep session first prepares the frame ({@link LockstepSession#prepareFrame}) and runs nothing while a participant's turn is missing.
+     * network session lets it run the frame ({@link NetworkSession#runFrame}), which runs nothing while it waits for a participant. Without a
+     * rollback session, the frame listener hears the frame and the effect journal confirms it.
      *
-     * @return {@code true} if the frame ran, {@code false} otherwise (a participant's turn is missing)
+     * @return {@code true} if a new frame ran, {@code false} otherwise (the network session waits)
      * @throws IllegalStateException if the mod's own game loop runs the session's frames ({@link CommandPoint#MOD_LOOP})
      */
     public boolean runFrame() {
@@ -148,13 +203,29 @@ public final class GameSession {
             throw Exceptions.newIllegalStateException("The own game loop of the mod runs the frames of this session ({0}).", this.commandPoint);
         }
 
-        LockstepSession lockstep = this.lockstepSession;
+        NetworkSession network = this.networkSession;
 
-        if (lockstep != null && !lockstep.prepareFrame(this.game)) {
-            return false;
+        if (network instanceof RollbackSession) {
+            return network.runFrame(this.game);
         }
 
-        this.game.getFrameRunner().runFrame();
+        if (network != null) {
+            if (!network.runFrame(this.game)) {
+                return false;
+            }
+        } else {
+            this.game.getFrameRunner().runFrame();
+        }
+
+        FrameListener listener = this.frameListener;
+        int ran = this.loop++;
+
+        if (listener != null) {
+            listener.onFrame(this.game, ran);
+        }
+
+        this.frameEffects.endFrame(ran);
+        this.frameEffects.confirm(this.loop);
 
         return true;
     }

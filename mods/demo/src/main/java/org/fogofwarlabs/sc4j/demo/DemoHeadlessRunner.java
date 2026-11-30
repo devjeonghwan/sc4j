@@ -20,6 +20,8 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.*;
+import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
+import org.fogofwarlabs.sc4j.engine.rollback.RollbackSettings;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -54,7 +56,10 @@ import java.util.concurrent.locks.LockSupport;
  * The demo's own arguments (after {@code --}): {@code --map <name>} (default {@value DemoMaps#ASHEN_FORD}), {@code --seed <number>},
  * {@value #HOST_ARGUMENT} {@code <file>}, {@code --frame-hashes <file>}, which writes the state hash after every game loop as one
  * hexadecimal number per line, so that two runs can be compared, and {@value #OUTCOME_ARGUMENT} {@code <file>}, which writes the game loops
- * and every player's outcome.
+ * and every player's outcome. For trying the frame-stamped session: {@value #ROLLBACK_ARGUMENT} makes a host start a frame-stamped game that
+ * allows rollback ({@link RollbackSettings#DEFAULTS}), which every machine plays for {@value #ROLLBACK_LOOP_COUNT} game loops (the per-loop
+ * hashes are those of the confirmed loops), and {@value #JITTER_ARGUMENT} {@code <milliseconds>} adds that much jitter, half of it as
+ * latency, and {@value #JITTER_LOSS_PERCENT}% loss to the game link of a network game on the loopback address.
  */
 public final class DemoHeadlessRunner implements HeadlessRunner {
     /**
@@ -94,6 +99,22 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
      */
     public static final @NotNull String BEACON_LINK_JOIN_ARGUMENT = "--beaconlink-join";
     /**
+     * The argument that makes a host start a frame-stamped game that allows rollback.
+     */
+    public static final @NotNull String ROLLBACK_ARGUMENT = "--rollback";
+    /**
+     * The argument that adds jitter, latency and loss to the game link of a network game on the loopback address.
+     */
+    public static final @NotNull String JITTER_ARGUMENT = "--jitter";
+    /**
+     * The share of game datagrams the link of {@value #JITTER_ARGUMENT} loses, in percent.
+     */
+    public static final int JITTER_LOSS_PERCENT = 5;
+    /**
+     * The game loops every machine of a frame-stamped network game plays.
+     */
+    public static final int ROLLBACK_LOOP_COUNT = 2000;
+    /**
      * The seed of a game without {@value #SEED_ARGUMENT}.
      */
     public static final long DEFAULT_SEED = 1L;
@@ -119,6 +140,7 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
     private static final @NotNull String PORT_FILE_SUFFIX = ".part";
     private static final long WAIT_NANOS = TimeUnit.MICROSECONDS.toNanos(200L);
     private static final long SEARCH_PAUSE_NANOS = TimeUnit.MILLISECONDS.toNanos(200L);
+    private static final long JITTER_LATENCY_DIVISOR = 2L;
 
     private static long parseSeed(@Nullable String seedText) throws ModException {
         if (seedText == null) {
@@ -130,6 +152,22 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
         } catch (NumberFormatException exception) {
             throw ModException.create(exception, "The seed {0} is not a number.", seedText);
         }
+    }
+
+    private static long parseMillis(@NotNull String text) throws ModException {
+        long millis;
+
+        try {
+            millis = Long.parseLong(text.trim());
+        } catch (NumberFormatException exception) {
+            throw ModException.create(exception, "The demo argument {0} needs a time in milliseconds, not {1}.", JITTER_ARGUMENT, text);
+        }
+
+        if (millis < 0L) {
+            throw ModException.create("The demo argument {0} needs a time of 0 or more milliseconds, not {1}.", JITTER_ARGUMENT, text);
+        }
+
+        return millis;
     }
 
     private static void writeFrameHashes(@NotNull Path file, @NotNull List<@NotNull Long> frameHashes) throws IOException {
@@ -271,9 +309,17 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
     private @NotNull Game playNetworkGame(@NotNull DemoGames games, @NotNull EngineReplayFormat format, @NotNull ModLaunch launch,
                                           @NotNull MapReference map, long seed, @Nullable String hostFile,
                                           @NotNull List<@NotNull Long> frameHashes) throws ModException, IOException {
+        String jitterText = this.findArgument(JITTER_ARGUMENT);
         DemoNetworkSettings settings = DemoNetworkSettings.ANY_PORTS;
         GameSetupCodec codec = this.content.createSetupCodec();
         String join = launch.getJoin();
+
+        if (jitterText != null) {
+            long jitterMillis = parseMillis(jitterText);
+
+            settings = settings.withLink(jitterMillis / JITTER_LATENCY_DIVISOR, jitterMillis, JITTER_LOSS_PERCENT);
+        }
+
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(NETWORK_TIMEOUT_MILLIS);
         DemoLobby lobby;
 
@@ -439,6 +485,8 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
             }
 
             if (lobby.isHost() && lobby.getMembers().size() == DemoNetworkSettings.ROOM_CAPACITY && lobby.isReadyToStart()) {
+                room.setRollbackSettings(this.arguments.contains(ROLLBACK_ARGUMENT) ? RollbackSettings.DEFAULTS : null);
+
                 return room.start(games, ControllerKind.COMPUTER, seed);
             }
 
@@ -451,6 +499,12 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
     }
 
     private void playNetworkLoops(@NotNull DemoNetworkGame network, @NotNull DemoGames games, @NotNull List<@NotNull Long> frameHashes) throws ModException {
+        if (network.getNetworkSession() instanceof RollbackSession rollback) {
+            this.playRollbackLoops(network, rollback, games, frameHashes);
+
+            return;
+        }
+
         Game game = network.getGame();
         long waitStart = System.nanoTime();
         boolean ordered = false;
@@ -470,6 +524,58 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
                 waitBriefly();
             }
         }
+    }
+
+    /**
+     * Plays {@value #ROLLBACK_LOOP_COUNT} game loops of a frame-stamped network game and waits until all of them are confirmed: the hashes are
+     * those after each loop's latest run, which is its confirmed run once every loop is confirmed. The person's order goes out with the input of
+     * the first loop stamped at or after {@value #NETWORK_ORDER_LOOP}.
+     */
+    private void playRollbackLoops(@NotNull DemoNetworkGame network, @NotNull RollbackSession rollback, @NotNull DemoGames games,
+                                   @NotNull List<@NotNull Long> frameHashes) throws ModException {
+        long waitStart = System.nanoTime();
+        boolean ordered = false;
+
+        network.getSession().setFrameListener((game, loop) -> {
+            long hash = game.computeStateHash();
+
+            if (loop < frameHashes.size()) {
+                frameHashes.set(loop, hash);
+            } else {
+                frameHashes.add(hash);
+            }
+        });
+
+        while (rollback.getFrame() < ROLLBACK_LOOP_COUNT) {
+            if (!ordered && rollback.getStampFrame() >= NETWORK_ORDER_LOOP) {
+                this.sendScout(network, games);
+                ordered = true;
+            }
+
+            if (network.runFrame()) {
+                waitStart = System.nanoTime();
+            } else {
+                waitStart = this.waitForNetwork(waitStart, rollback.getFrame());
+            }
+        }
+
+        while (!network.update()) {
+            waitStart = this.waitForNetwork(waitStart, rollback.getFrame());
+        }
+
+        this.logger.info("DEMO: frame-stamped game: {0} rollbacks, {1} loops run again, {2} mispredictions, {3} held loops, last choice {4}.",
+                         rollback.getRollbackCount(), rollback.getResimulatedFrames(), rollback.getMispredictionCount(), rollback.getTimeSyncHolds(),
+                         rollback.getChoice());
+    }
+
+    private long waitForNetwork(long waitStart, int loop) throws ModException {
+        if (System.nanoTime() - waitStart > TimeUnit.MILLISECONDS.toNanos(NETWORK_TIMEOUT_MILLIS)) {
+            throw ModException.create("The network game waited too long for an input at game loop {0}.", loop);
+        }
+
+        waitBriefly();
+
+        return waitStart;
     }
 
     /**

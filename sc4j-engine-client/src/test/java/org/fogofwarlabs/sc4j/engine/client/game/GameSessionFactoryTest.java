@@ -121,7 +121,7 @@ final class GameSessionFactoryTest {
         OrderAction move = new OrderAction(game, orders, skirmish.getScenario().getMove(), true);
 
         Assertions.assertEquals(GameSession.Kind.NETWORK, session.getKind());
-        Assertions.assertSame(lockstep, session.getLockstepSession());
+        Assertions.assertSame(lockstep, session.getNetworkSession());
         Assertions.assertSame(lockstep.getOutgoingSink(), sink);
         Assertions.assertNotNull(sink);
         Assertions.assertNotNull(scout);

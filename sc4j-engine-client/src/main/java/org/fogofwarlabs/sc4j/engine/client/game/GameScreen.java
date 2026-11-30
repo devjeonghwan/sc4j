@@ -32,7 +32,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
-import org.fogofwarlabs.sc4j.engine.lockstep.LockstepSession;
+import org.fogofwarlabs.sc4j.engine.lockstep.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -69,7 +69,7 @@ import java.util.function.Function;
  * {@link CursorContext} at every update ({@link #findCursorContext}). A {@link HudListener} ({@link #setListener}) hears each press that runs a
  * command card button or a queue slot, each change of the selection by the player's input, each refused action ({@link CommandRefusal}) with its
  * message line, and each producer of the local player whose front entry starts waiting for supply ({@link UnitView#isWaitingForSupply}), once per
- * wait. A network session over a {@link LockstepSession} ({@link GameSession#getLockstepSession()}) shows the {@link WaitingDialog} over the world's
+ * wait. A network session ({@link GameSession#getNetworkSession()}) shows the {@link WaitingDialog} over the world's
  * centre while the session waits for overdue participants ({@link #getWaitingDialog}); it takes the input first.
  * <p>
  * A replay session has no local player: its screen shows everything and issues nothing.
@@ -260,7 +260,7 @@ public final class GameScreen implements AutoCloseable {
         GameView view = session.getView();
         Player player = session.getLocalPlayer();
         CommandSink sink = session.getCommandSink();
-        LockstepSession lockstep = session.getLockstepSession();
+        NetworkSession network = session.getNetworkSession();
 
         this.session       = session;
         this.canvas        = canvas;
@@ -294,7 +294,7 @@ public final class GameScreen implements AutoCloseable {
                                                     new KeyBindingTable<>(),
                                                     this::pickTarget);
         this.commandCard    = new CommandCard(this.translator, font, typeNames, resourceNames, supplyName, COMMAND_COLUMNS, COMMAND_ROWS);
-        this.waitingDialog  = lockstep != null ? new WaitingDialog(lockstep, font) : null;
+        this.waitingDialog  = network != null ? new WaitingDialog(network, font) : null;
         this.blocks         = new ArrayList<>(List.of(this.resourceBar, this.minimap, this.selectionPanel, this.commandCard));
 
         this.queuePanel      = null;

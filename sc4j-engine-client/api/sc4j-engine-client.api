@@ -1072,8 +1072,11 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameSession {
   public org.fogofwarlabs.sc4j.engine.command.CommandSink getCommandSink();
   public org.fogofwarlabs.sc4j.engine.controller.ControllerCommandSource getCommandSource();
   public org.fogofwarlabs.sc4j.engine.game.Game getGame();
-  public org.fogofwarlabs.sc4j.engine.lockstep.LockstepSession getLockstepSession();
+  public org.fogofwarlabs.sc4j.engine.lockstep.NetworkSession getNetworkSession();
   public org.fogofwarlabs.sc4j.engine.player.Player getLocalPlayer();
+  public org.fogofwarlabs.sc4j.engine.rollback.FrameEffects getFrameEffects();
+  public void setFrameListener(org.fogofwarlabs.sc4j.engine.rollback.FrameListener);
+  public void setRecorder(org.fogofwarlabs.sc4j.engine.command.CommandRecorder);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.game.GameSession$Kind extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.game.GameSession$Kind> {
@@ -1089,7 +1092,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameSessionFactory {
   public org.fogofwarlabs.sc4j.engine.client.game.GameSession createLocal(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player, java.util.List<org.fogofwarlabs.sc4j.engine.controller.PlayerController>);
   public org.fogofwarlabs.sc4j.engine.client.game.GameSession createLocal(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.command.CommandSink, java.util.List<org.fogofwarlabs.sc4j.engine.controller.PlayerController>);
   public org.fogofwarlabs.sc4j.engine.client.game.GameSession createNetwork(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.command.CommandSink, java.util.List<org.fogofwarlabs.sc4j.engine.controller.PlayerController>);
-  public org.fogofwarlabs.sc4j.engine.client.game.GameSession createNetwork(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.lockstep.LockstepSession, java.util.List<org.fogofwarlabs.sc4j.engine.controller.PlayerController>);
+  public org.fogofwarlabs.sc4j.engine.client.game.GameSession createNetwork(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.lockstep.NetworkSession, java.util.List<org.fogofwarlabs.sc4j.engine.controller.PlayerController>);
   public org.fogofwarlabs.sc4j.engine.client.game.GameSession createReplay(org.fogofwarlabs.sc4j.engine.game.Game, java.util.List<org.fogofwarlabs.sc4j.engine.controller.PlayerController>);
   public org.fogofwarlabs.sc4j.engine.client.game.GameSessionFactory(org.fogofwarlabs.sc4j.engine.client.game.GameViewFactory, org.fogofwarlabs.sc4j.engine.client.game.CommandPoint);
   public org.fogofwarlabs.sc4j.engine.client.game.GameSessionFactory(org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid, org.fogofwarlabs.sc4j.engine.spatial.UnitBounds<org.fogofwarlabs.sc4j.engine.entity.Unit>, int, java.util.List<org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind>, int[]);
@@ -1569,7 +1572,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.WaitingDialog extends
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public boolean isDropButtonAt(float, float);
   public boolean isShown();
-  public org.fogofwarlabs.sc4j.engine.client.hud.WaitingDialog(org.fogofwarlabs.sc4j.engine.lockstep.LockstepSession, org.fogofwarlabs.sc4j.engine.client.text.Font);
+  public org.fogofwarlabs.sc4j.engine.client.hud.WaitingDialog(org.fogofwarlabs.sc4j.engine.lockstep.NetworkSession, org.fogofwarlabs.sc4j.engine.client.text.Font);
   public static final java.lang.String DROP_LABEL = "Drop";
   public static final java.lang.String TITLE = "Waiting for players";
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas);

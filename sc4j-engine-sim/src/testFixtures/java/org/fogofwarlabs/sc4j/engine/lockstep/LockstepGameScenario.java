@@ -200,14 +200,8 @@ public final class LockstepGameScenario {
                 return false;
             }
 
-            Player player = this.game.getPlayer(SCOUT_SLOT);
-            Unit scout = findUnit(this.game, player);
-
-            if (frame == this.orderFrame && scout != null) {
-                IssueOrderCommandType orders = LockstepGameScenario.this.orders;
-
-                this.session.getOutgoingSink().submit(player, orders, orders.create(this.game, scout, LockstepGameScenario.this.scenario.getPatrol(),
-                                                                                    TARGET_X, TARGET_Y, null, false));
+            if (frame == this.orderFrame) {
+                LockstepGameScenario.this.submitScoutOrder(this.game, this.session.getOutgoingSink());
             }
 
             this.game.getFrameRunner().runFrame();
@@ -287,6 +281,54 @@ public final class LockstepGameScenario {
         return this.commands;
     }
 
+
+    /**
+     * Returns the scout's player of a game, the player every participant plays.
+     *
+     * @param game the game
+     * @return the scout's player
+     */
+    public @NotNull Player getScoutPlayer(@NotNull Game game) {
+        return game.getPlayer(SCOUT_SLOT);
+    }
+
+    /**
+     * Finds the scout of a game.
+     *
+     * @param game the game
+     * @return the scout, or {@code null} if the game has none
+     */
+    public @Nullable Unit findScout(@NotNull Game game) {
+        return findUnit(game, game.getPlayer(SCOUT_SLOT));
+    }
+
+    /**
+     * Submits the person's patrol order of the scout to a sink, if the game has the scout.
+     *
+     * @param game the game
+     * @param sink the sink of the person's commands
+     */
+    public void submitScoutOrder(@NotNull Game game, @NotNull CommandSink sink) {
+        Player player = game.getPlayer(SCOUT_SLOT);
+        Unit scout = findUnit(game, player);
+
+        if (scout != null) {
+            sink.submit(player, this.orders, this.orders.create(game, scout, this.scenario.getPatrol(), TARGET_X, TARGET_Y, null, false));
+        }
+    }
+
+    /**
+     * Changes the scout's hit points outside the game's commands, so that the game no longer matches the others.
+     *
+     * @param game the game
+     */
+    public void alterScout(@NotNull Game game) {
+        Unit scout = findUnit(game, game.getPlayer(SCOUT_SLOT));
+
+        if (scout != null) {
+            scout.setHitPoints(scout.getHitPoints() - 1);
+        }
+    }
 
     /**
      * Creates a machine with a new game.

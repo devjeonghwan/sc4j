@@ -1,0 +1,326 @@
+package org.fogofwarlabs.sc4j.demo.net;
+
+import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
+import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
+import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
+import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
+import org.fogofwarlabs.sc4j.demo.game.DemoGameScenario;
+import org.fogofwarlabs.sc4j.demo.game.DemoGames;
+import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
+import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
+import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
+import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
+import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
+import org.fogofwarlabs.sc4j.engine.net.TurnDelivery;
+import org.fogofwarlabs.sc4j.engine.net.beaconlink.FoundRoom;
+import org.fogofwarlabs.sc4j.engine.net.beaconlink.RoomSearch;
+import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState;
+import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMember;
+import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyState;
+import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart;
+import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand;
+import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.replay.EngineReplay;
+import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
+import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
+import org.fogofwarlabs.sc4j.engine.rollback.RollbackSettings;
+import org.fogofwarlabs.sc4j.manifest.ManifestException;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+
+/**
+ * Tests the demo's frame-stamped network games: two machines that start a game allowing rollback from the demo's lobby, over UDP on 127.0.0.1
+ * through a link with latency, jitter and loss, and over Beacon.Link on 127.0.0.1 behind emulated NATs, play the same confirmed game loops
+ * (the same state hash after every loop), record the same replay, which plays back to the same state hashes, and detect no desync.
+ */
+final class DemoRollbackTest {
+    private static final long SEED = 20261201L;
+    private static final int CHECKPOINT_INTERVAL = 100;
+    private static final int ORDER_LOOP = 120;
+    private static final int LOOP_COUNT = 600;
+    private static final int COMMAND_COUNT = 2;
+    private static final long WAIT_SECONDS = 120L;
+    private static final long LINK_MILLIS = 60_000L;
+    private static final long LINK_STEP_MILLIS = 100L;
+    private static final long LATENCY_MILLIS = 15L;
+    private static final long JITTER_MILLIS = 30L;
+    private static final int LOSS_PERCENT = 5;
+
+    /**
+     * Holds one machine of a game in this JVM: its network game and the state hash after the latest run of every game loop.
+     */
+    private static final class Machine {
+        private final @NotNull DemoNetworkGame network;
+        private final @NotNull RollbackSession session;
+
+        private final @NotNull List<@NotNull Long> frameHashes;
+        private boolean ordered;
+
+        private Machine(@NotNull DemoNetworkGame network) {
+            this.network = network;
+            this.session = (RollbackSession) network.getNetworkSession();
+
+            this.frameHashes = new ArrayList<>();
+            this.ordered     = false;
+
+            network.getSession().setFrameListener((game, loop) -> {
+                long hash = game.computeStateHash();
+
+                if (loop < this.frameHashes.size()) {
+                    this.frameHashes.set(loop, hash);
+                } else {
+                    this.frameHashes.add(hash);
+                }
+            });
+        }
+
+        /**
+         * Runs the next loop up to the game's last loop; the person sends a worker to scout with the input stamped at the order loop. Past the
+         * last loop the machine only brings its game up to date.
+         */
+        private void step(@NotNull DemoGames games, @NotNull DemoOrders orders) {
+            if (this.session.getFrame() >= LOOP_COUNT) {
+                this.network.update();
+
+                return;
+            }
+
+            Player person = this.network.getLocalPlayer();
+            CommandSink sink = this.network.getSession().getCommandSink();
+
+            if (!this.ordered && this.session.getStampFrame() >= ORDER_LOOP && person != null && sink != null) {
+                IssueOrderCommand command = games.createScoutOrder(this.network.getGame(), person);
+
+                Assertions.assertNotNull(command, "the person has a worker and the map another start location");
+                sink.submit(person, orders.getOrderCommand(), command);
+                this.ordered = true;
+            }
+
+            this.network.runFrame();
+        }
+
+        private boolean isDone() {
+            return this.session.getFrame() >= LOOP_COUNT && this.session.getConfirmedFrame() >= LOOP_COUNT;
+        }
+    }
+
+    private static void waitUntil(@NotNull BooleanSupplier condition, @NotNull Runnable round) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
+
+        while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
+            round.run();
+        }
+
+        Assertions.assertTrue(condition.getAsBoolean(), "the machines did not get there in time");
+    }
+
+    private static void assertSameGame(@NotNull DemoGameScenario scenario, @NotNull EngineReplayFormat format, @NotNull Machine first,
+                                       @NotNull Machine second) throws IOException {
+        byte[] firstReplay = format.write(first.network.getRecorder().createReplay());
+        EngineReplay replay = format.read(firstReplay);
+        List<Long> playedBack = scenario.playBack(replay.getSetup(), replay.createController(null)).getFrameHashes();
+
+        Assertions.assertEquals(LOOP_COUNT, first.frameHashes.size(), "a state hash after every game loop");
+        Assertions.assertEquals(first.frameHashes, second.frameHashes, "the same state hash after every game loop");
+        Assertions.assertArrayEquals(firstReplay, format.write(second.network.getRecorder().createReplay()), "both machines record the same replay");
+        Assertions.assertEquals(COMMAND_COUNT, replay.getCommandCount(), "the scout orders of both people");
+        Assertions.assertEquals(first.frameHashes, playedBack.subList(0, LOOP_COUNT), "the replay plays the game back");
+        Assertions.assertEquals(0, first.session.getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, second.session.getDesyncMonitor().getMismatchCount());
+    }
+
+    @Test
+    void two_machines_over_a_jittery_udp_link_start_a_rollback_game_from_the_lobby_and_play_the_same_loops() throws IOException, ManifestException {
+        try (DemoGameScenario scenario = new DemoGameScenario()) {
+            DemoGames games = scenario.getGames();
+            DemoNetworkSettings settings = DemoNetworkSettings.ANY_PORTS.withLink(LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT);
+            DemoOrders orders = scenario.getContent().getOrders();
+            ModIdentity identity = DemoGameScenario.createIdentity();
+            MapReference map = scenario.getMaps().requireReference(DemoMaps.ASHEN_FORD);
+            EngineReplayFormat format = new EngineReplayFormat(identity, orders.getCommands(), scenario.getContent().createSetupCodec());
+
+            try (DemoLobby host = DemoLobby.host(settings, identity, scenario.getContent().createSetupCodec(), scenario.getMaps(), "host",
+                                                 DemoLobby.createRoomName("host"), map, NetworkClock.SYSTEM);
+                 DemoLobby joiner = DemoLobby.join(settings, identity, scenario.getContent().createSetupCodec(), scenario.getMaps(), "joiner",
+                                                   host.getLobby().getLocalAddress())) {
+                Runnable poll = () -> {
+                    try {
+                        host.poll();
+                        joiner.poll();
+                    } catch (IOException exception) {
+                        Assertions.fail(exception);
+                    }
+                };
+
+                waitUntil(() -> {
+                    LobbyMember local = joiner.getLobby().getLocalMember();
+
+                    return local != null && local.getMapState() == LobbyMapState.PRESENT;
+                }, poll);
+                joiner.getLobby().setReady(true);
+                host.getLobby().setReady(true);
+                waitUntil(host.getLobby()::isReadyToStart, poll);
+                host.setRollbackSettings(RollbackSettings.DEFAULTS);
+
+                NetworkGameStart hostStart = host.start(games, ControllerKind.COMPUTER, SEED);
+
+                waitUntil(() -> joiner.getLobby().getLobbyState() == LobbyState.STARTED, poll);
+
+                NetworkGameStart joinerStart = joiner.getLobby().getStart();
+
+                Assertions.assertNotNull(joinerStart);
+                Assertions.assertEquals(TurnDelivery.REDUNDANT, joinerStart.getDelivery(), "the joiner takes the host's frame-stamped game");
+
+                try (DemoNetworkGame hostGame = new DemoNetworkGame(hostStart, host, NetworkClock.SYSTEM, settings, scenario.getContent(),
+                                                                    scenario.getMaps(), games, format, CHECKPOINT_INTERVAL);
+                     DemoNetworkGame joinerGame = new DemoNetworkGame(joinerStart, joiner, NetworkClock.SYSTEM, settings, scenario.getContent(),
+                                                                      scenario.getMaps(), games, format, CHECKPOINT_INTERVAL)) {
+                    Machine first = new Machine(hostGame);
+                    Machine second = new Machine(joinerGame);
+
+                    waitUntil(() -> first.isDone() && second.isDone(), () -> {
+                        first.step(games, orders);
+                        second.step(games, orders);
+                    });
+
+                    hostGame.leave();
+                    joinerGame.leave();
+                    waitUntil(() -> hostGame.isDepartureComplete() && joinerGame.isDepartureComplete(), () -> {
+                        hostGame.poll();
+                        joinerGame.poll();
+                    });
+
+                    assertSameGame(scenario, format, first, second);
+                }
+            }
+        }
+    }
+
+    @Test
+    void two_machines_over_beacon_link_start_a_rollback_game_from_the_room_and_play_the_same_loops() throws IOException, ManifestException {
+        try (DemoGameScenario scenario = new DemoGameScenario();
+             ClientScenario link = new ClientScenario()) {
+            DemoGames games = scenario.getGames();
+            DemoNetworkSettings settings = DemoNetworkSettings.ANY_PORTS;
+            DemoOrders orders = scenario.getContent().getOrders();
+            ModIdentity identity = DemoGameScenario.createIdentity();
+            MapReference map = scenario.getMaps().requireReference(DemoMaps.ASHEN_FORD);
+            EngineReplayFormat format = new EngineReplayFormat(identity, orders.getCommands(), scenario.getContent().createSetupCodec());
+            NetworkClock lobbyClock = link.getClock()::getEpochMillis;
+            PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
+            BeaconLinkClient hostClient = openLinkClient(link, node, NatType.PORT_RESTRICTED, identity);
+            BeaconLinkClient joinerClient = openLinkClient(link, node, NatType.ADDRESS_RESTRICTED, identity);
+            DemoLobby host = DemoLobby.host(hostClient, identity, scenario.getContent().createSetupCodec(), scenario.getMaps(), "host",
+                                            DemoLobby.createRoomName("host"), map, DemoNetworkSettings.ROOM_CAPACITY, DemoNetworkSettings.DEFAULT_TURN_RATE,
+                                            "", lobbyClock);
+            DemoLobby joiner = DemoLobby.join(joinerClient, findLinkRoom(link, joinerClient), identity, scenario.getContent().createSetupCodec(),
+                                              scenario.getMaps(), "joiner", "", lobbyClock);
+            ClientScenario.PollAction pollRooms = () -> {
+                host.poll();
+                joiner.poll();
+            };
+
+            link.addPollAction(pollRooms);
+            link.advanceUntil(() -> {
+                LobbyMember local = joiner.getLobby().getLocalMember();
+
+                return local != null && local.getMapState() == LobbyMapState.PRESENT;
+            }, LINK_MILLIS, LINK_STEP_MILLIS, "the joiner has the map");
+            host.getLobby().setReady(true);
+            joiner.getLobby().setReady(true);
+            link.advanceUntil(host.getLobby()::isReadyToStart, LINK_MILLIS, LINK_STEP_MILLIS, "every member is ready and connected");
+            host.setRollbackSettings(RollbackSettings.DEFAULTS);
+
+            NetworkGameStart hostStart = host.start(games, ControllerKind.COMPUTER, SEED);
+
+            link.advanceUntil(() -> joiner.getLobby().getLobbyState() == LobbyState.STARTED, LINK_MILLIS, LINK_STEP_MILLIS, "the start reaches the joiner");
+            link.removePollAction(pollRooms);
+
+            NetworkGameStart joinerStart = joiner.getLobby().getStart();
+
+            Assertions.assertNotNull(joinerStart);
+            Assertions.assertTrue(joinerStart.isOverBeaconLink());
+            Assertions.assertEquals(TurnDelivery.REDUNDANT, joinerStart.getDelivery(), "the joiner takes the host's frame-stamped game");
+
+            try (DemoNetworkGame hostGame = new DemoNetworkGame(hostStart, host, NetworkClock.SYSTEM, settings, scenario.getContent(),
+                                                                scenario.getMaps(), games, format, CHECKPOINT_INTERVAL);
+                 DemoNetworkGame joinerGame = new DemoNetworkGame(joinerStart, joiner, NetworkClock.SYSTEM, settings, scenario.getContent(),
+                                                                  scenario.getMaps(), games, format, CHECKPOINT_INTERVAL)) {
+                Machine first = new Machine(hostGame);
+                Machine second = new Machine(joinerGame);
+                long gameStart = System.nanoTime();
+                long protocolStart = link.getClock().getEpochMillis();
+
+                waitUntil(() -> first.isDone() && second.isDone(), () -> {
+                    first.step(games, orders);
+                    second.step(games, orders);
+
+                    // The protocol clock follows real time while the game runs, so that the relay's budget refills as it would.
+                    long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - gameStart);
+
+                    link.getClock().advance(protocolStart + elapsed - link.getClock().getEpochMillis());
+                    pollLink(link);
+                });
+
+                hostGame.leave();
+                joinerGame.leave();
+                waitUntil(() -> hostGame.isDepartureComplete() && joinerGame.isDepartureComplete(), () -> {
+                    hostGame.poll();
+                    joinerGame.poll();
+                    pollLink(link);
+                });
+
+                assertSameGame(scenario, format, first, second);
+            }
+        }
+    }
+
+    /**
+     * Opens a Beacon.Link client behind an emulated NAT of the scenario and waits until it registers at the node.
+     */
+    private static @NotNull BeaconLinkClient openLinkClient(@NotNull ClientScenario link, @NotNull PeerSocket node, @NotNull NatType type,
+                                                            @NotNull ModIdentity identity) throws IOException {
+        BeaconLinkClient client = link.openClient(identity, List.of(ClientScenario.listed(node)), link.openNat(type).openEndpoint());
+
+        link.await(() -> client.getObservedAddress() != null, "the client registers");
+
+        return client;
+    }
+
+    /**
+     * Searches the rooms of the demo with a client until a search finds one.
+     */
+    private static @NotNull FoundRoom findLinkRoom(@NotNull ClientScenario link, @NotNull BeaconLinkClient client) throws IOException {
+        FoundRoom[] found = new FoundRoom[1];
+        RoomSearch[] search = {client.searchRooms()};
+
+        link.advanceUntil(() -> {
+            if (search[0].isComplete() && !search[0].getRooms().isEmpty()) {
+                found[0] = search[0].getRooms().getFirst();
+            } else if (search[0].isComplete()) {
+                search[0] = client.searchRooms();
+            }
+
+            return found[0] != null;
+        }, LINK_MILLIS, LINK_STEP_MILLIS, "a search finds the room");
+
+        return found[0];
+    }
+
+    private static void pollLink(@NotNull ClientScenario link) {
+        try {
+            link.pollAll();
+        } catch (IOException exception) {
+            Assertions.fail(exception);
+        }
+    }
+}

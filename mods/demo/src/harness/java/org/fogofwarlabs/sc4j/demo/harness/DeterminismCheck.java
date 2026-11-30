@@ -36,6 +36,9 @@ import java.util.stream.Stream;
  *     joiner JVM finds it and joins it, and both play the same network game over the overlay's channels. Their per-loop state hashes,
  *     outcomes and replay files must be equal, and the hashes and outcome must equal those of the network run (the same seed, map and
  *     orders on another network).</li>
+ *     <li>A rollback run: a host and a joiner JVM play a frame-stamped network game that allows rollback on 127.0.0.1, over a game link with
+ *     {@value #JITTER_MILLIS} ms of jitter, half of it as latency, and some loss; their per-loop hashes of the confirmed loops, outcomes and
+ *     replay files must be equal, and a JVM that plays the host's replay back must reach the same hashes and outcome.</li>
  * </ul>
  * Each JVM gets its own install folder under the work folder with the demo jar in {@code mods/}. The check starts every JVM itself with a
  * known command line, records its process id in the report, and stops only those processes when one fails or runs too long; the node
@@ -67,6 +70,10 @@ public final class DeterminismCheck {
     private static final int SEED_INDEX = 3;
     private static final int MAP_INDEX = 4;
     private static final int FAILURE_EXIT = 1;
+    /**
+     * The jitter of the rollback run's game link in milliseconds.
+     */
+    private static final int JITTER_MILLIS = 40;
 
     /**
      * Holds one started runtime JVM: its name, install folder and process.
@@ -189,7 +196,8 @@ public final class DeterminismCheck {
                                 localPassed && this.compareChanged(first, host);
         boolean replayPassed = networkPassed && this.compareReplay(host);
         boolean linkPassed = networkPassed && this.compareBeaconLink(host);
-        boolean passed = localPassed && networkPassed && replayPassed && linkPassed;
+        boolean rollbackPassed = this.compareRollback();
+        boolean passed = localPassed && networkPassed && replayPassed && linkPassed && rollbackPassed;
 
         this.report.add("Time: " + TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) + " ms");
         this.report.add(passed ? "PASSED" : "FAILED");
@@ -302,17 +310,36 @@ public final class DeterminismCheck {
      * Plays the host's replay of the network game back in a new JVM and compares its per-loop state hashes and outcome with the host's.
      */
     private boolean compareReplay(@NotNull Run host) throws IOException, InterruptedException {
+        return this.compareReplay(host, "network-replay", "replay");
+    }
+
+    private boolean compareReplay(@NotNull Run host, @NotNull String name, @NotNull String kind) throws IOException, InterruptedException {
         Path replay = findFile(host.install, NETWORK_REPLAY_FILE);
 
         if (replay == null) {
-            this.report.add("replay: the host wrote no replay");
+            this.report.add(kind + ": the host wrote no replay");
 
             return false;
         }
 
-        Run playback = this.start("network-replay", List.of("--replay", replay.toString()), List.of());
+        Run playback = this.start(name, List.of("--replay", replay.toString()), List.of());
 
-        return this.await(playback) && this.compare("replay", host, playback, null);
+        return this.await(playback) && this.compare(kind, host, playback, null);
+    }
+
+    /**
+     * Plays a frame-stamped network game that allows rollback over a jittery game link on 127.0.0.1, compares the host's and the joiner's
+     * hashes, outcomes and replays, and plays the host's replay back.
+     */
+    private boolean compareRollback() throws IOException, InterruptedException {
+        String jitter = Integer.toString(JITTER_MILLIS);
+        Run host = this.start("rollback-host", List.of(), List.of("--host", this.workFolder.resolve("rollback-host").resolve(PORT_FILE).toString(),
+                                                                  "--rollback", "--jitter", jitter, "--seed", this.seed, "--map", this.map));
+        String port = this.readPort(host);
+        Run joiner = this.start("rollback-joiner", List.of("--join", LOOPBACK + ':' + port), List.of("--jitter", jitter));
+
+        return this.await(host) & this.await(joiner) && this.compare("rollback", host, joiner, NETWORK_REPLAY_FILE) &&
+               this.compareReplay(host, "rollback-replay", "rollback replay");
     }
 
     /**

@@ -443,6 +443,7 @@ public final class org.fogofwarlabs.sc4j.engine.command.CommandOutput {
 
 public interface org.fogofwarlabs.sc4j.engine.command.CommandRecorder extends org.fogofwarlabs.sc4j.engine.command.CommandSink {
   public abstract void startLoop(org.fogofwarlabs.sc4j.engine.game.Game);
+  public default void startConfirmedLoop(long);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.command.CommandRegistry<T extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>> {
@@ -2198,6 +2199,7 @@ public interface org.fogofwarlabs.sc4j.engine.lifecycle.UnitRemovedHook {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.lockstep.CommandFrame {
+  public boolean hasSameCommands(org.fogofwarlabs.sc4j.engine.lockstep.CommandFrame);
   public boolean hasStateHash();
   public int getCommandCount();
   public int getHashFrame();
@@ -2206,6 +2208,7 @@ public final class org.fogofwarlabs.sc4j.engine.lockstep.CommandFrame {
   public org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer getPeer();
   public org.fogofwarlabs.sc4j.engine.player.Player getPlayer();
   public static final int STATE_HASH_FLAG = 1;
+  public static org.fogofwarlabs.sc4j.engine.lockstep.CommandFrame createEmpty(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, org.fogofwarlabs.sc4j.engine.player.Player);
   public static org.fogofwarlabs.sc4j.engine.lockstep.CommandFrame read(org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>) throws java.io.IOException;
   public void submitTo(org.fogofwarlabs.sc4j.engine.command.CommandSink);
 }
@@ -2235,10 +2238,21 @@ public final class org.fogofwarlabs.sc4j.engine.lockstep.DesyncMonitor {
   public org.fogofwarlabs.sc4j.engine.lockstep.DesyncMonitor(org.fogofwarlabs.sc4j.engine.lockstep.SyncCheck, org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener);
 }
 
+public interface org.fogofwarlabs.sc4j.engine.lockstep.FrameInputTransport extends org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport {
+  public abstract byte[] peekTurn(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, int);
+  public abstract int getHeldTurns(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  public abstract int getRemoteAdvantage(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  public abstract int getRemoteFrame(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  public abstract java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer> getPeers();
+  public abstract long getRoundTripMillis(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  public abstract void setLocalFrame(int);
+  public static final int UNKNOWN = -1;
+}
+
 public final class org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork {
   public java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer> getPeers();
+  public org.fogofwarlabs.sc4j.engine.lockstep.FrameInputTransport getTransport(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
   public org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork(java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer>);
-  public org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport getTransport(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer {
@@ -2247,8 +2261,9 @@ public final class org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer {
   public org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer(int);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.lockstep.LockstepSession {
+public final class org.fogofwarlabs.sc4j.engine.lockstep.LockstepSession implements org.fogofwarlabs.sc4j.engine.lockstep.NetworkSession {
   public boolean prepareFrame(org.fogofwarlabs.sc4j.engine.game.Game);
+  public boolean runFrame(org.fogofwarlabs.sc4j.engine.game.Game);
   public java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture> getDepartures();
   public long getStep();
   public org.fogofwarlabs.sc4j.engine.command.CommandSink getOutgoingSink();
@@ -2276,6 +2291,20 @@ public interface org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport {
   public default void leave(int);
 }
 
+public interface org.fogofwarlabs.sc4j.engine.lockstep.NetworkSession {
+  public abstract boolean runFrame(org.fogofwarlabs.sc4j.engine.game.Game);
+  public abstract java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture> getDepartures();
+  public abstract org.fogofwarlabs.sc4j.engine.command.CommandSink getOutgoingSink();
+  public abstract org.fogofwarlabs.sc4j.engine.controller.PlayerController getController();
+  public abstract org.fogofwarlabs.sc4j.engine.lockstep.DesyncMonitor getDesyncMonitor();
+  public abstract org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer getLocalPeer();
+  public abstract org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers getWaitingPeers();
+  public abstract org.fogofwarlabs.sc4j.engine.player.Player getPlayer(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  public abstract void attach(org.fogofwarlabs.sc4j.engine.game.Game);
+  public abstract void dropWaitingPeers();
+  public abstract void leave(int);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture {
   public int getReason();
   public java.lang.String toString();
@@ -2293,6 +2322,12 @@ public final class org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn {
   public byte[] getTurn();
   public org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer getPeer();
   public org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, byte[]);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.lockstep.StateHashCheck implements org.fogofwarlabs.sc4j.engine.lockstep.SyncCheck {
+  public java.lang.String check(org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn);
+  public org.fogofwarlabs.sc4j.engine.lockstep.StateHashCheck(int);
+  public void record(int, long);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.lockstep.SyncCheck {
@@ -3075,6 +3110,7 @@ public final class org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder implements
   public int getCheckpointInterval();
   public long getLoopCount();
   public org.fogofwarlabs.sc4j.engine.replay.EngineReplay createReplay();
+  public void startConfirmedLoop(long);
   public void startLoop(org.fogofwarlabs.sc4j.engine.game.Game);
 }
 
@@ -3179,6 +3215,124 @@ public final class org.fogofwarlabs.sc4j.engine.resource.dialog.TextAlignment ex
   public static final org.fogofwarlabs.sc4j.engine.resource.dialog.TextAlignment RIGHT;
   public static org.fogofwarlabs.sc4j.engine.resource.dialog.TextAlignment valueOf(java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.resource.dialog.TextAlignment[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy implements org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy {
+  public org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy();
+  public org.fogofwarlabs.sc4j.engine.rollback.DelayChoice choose(int, org.fogofwarlabs.sc4j.engine.rollback.RollbackCosts, org.fogofwarlabs.sc4j.engine.rollback.RollbackSettings, org.fogofwarlabs.sc4j.engine.rollback.DelayChoice);
+  public static final int BUDGET_PERCENT = 50;
+  public static final int DELAY_MARGIN = 1;
+  public static final int EVALUATION_INTERVAL = 48;
+  public static final int ROLLBACK_DELAY = 1;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.rollback.DelayChoice {
+  public boolean equals(java.lang.Object);
+  public int getDelay();
+  public int hashCode();
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.engine.rollback.DelayChoice(int, org.fogofwarlabs.sc4j.engine.rollback.InputMode);
+  public org.fogofwarlabs.sc4j.engine.rollback.InputMode getMode();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy {
+  public abstract org.fogofwarlabs.sc4j.engine.rollback.DelayChoice choose(int, org.fogofwarlabs.sc4j.engine.rollback.RollbackCosts, org.fogofwarlabs.sc4j.engine.rollback.RollbackSettings, org.fogofwarlabs.sc4j.engine.rollback.DelayChoice);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.rollback.FrameEffect {
+  public abstract void play();
+  public default void cancel();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.rollback.FrameEffects {
+  public boolean submit(int, java.lang.Object, java.lang.Object, org.fogofwarlabs.sc4j.engine.rollback.FrameEffect);
+  public int getCancelledCount();
+  public int getConfirmedLoops();
+  public int getPendingCount();
+  public int getPlayedCount();
+  public int getSkippedCount();
+  public org.fogofwarlabs.sc4j.engine.rollback.FrameEffects();
+  public void confirm(int);
+  public void endFrame(int);
+  public void rollback(int);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.rollback.FrameListener {
+  public abstract void onFrame(org.fogofwarlabs.sc4j.engine.game.Game, int);
+  public default void onRestore(org.fogofwarlabs.sc4j.engine.game.Game, int);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.rollback.InputMode extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.rollback.InputMode> {
+  public static final org.fogofwarlabs.sc4j.engine.rollback.InputMode DELAY;
+  public static final org.fogofwarlabs.sc4j.engine.rollback.InputMode ROLLBACK;
+  public static org.fogofwarlabs.sc4j.engine.rollback.InputMode valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.rollback.InputMode[] values();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.rollback.InputPrediction {
+  public abstract org.fogofwarlabs.sc4j.engine.lockstep.CommandFrame predict(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, org.fogofwarlabs.sc4j.engine.player.Player, int, org.fogofwarlabs.sc4j.engine.lockstep.CommandFrame);
+  public static final org.fogofwarlabs.sc4j.engine.rollback.InputPrediction NO_COMMANDS;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.rollback.RollbackCosts {
+  public long getCaptureNanos();
+  public long getFrameMillis();
+  public long getRestoreNanos();
+  public long getRoundTripMillis();
+  public long getSimulationNanos();
+  public org.fogofwarlabs.sc4j.engine.rollback.RollbackCosts();
+  public static final int AVERAGE_WEIGHT = 8;
+  public static final long DEFAULT_FRAME_MILLIS = 42l;
+  public static final long UNKNOWN = -1l;
+  public void setFrameMillis(long);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.rollback.RollbackSession implements org.fogofwarlabs.sc4j.engine.lockstep.NetworkSession {
+  public boolean runFrame(org.fogofwarlabs.sc4j.engine.game.Game);
+  public boolean update(org.fogofwarlabs.sc4j.engine.game.Game);
+  public int getConfirmedFrame();
+  public int getFrame();
+  public int getFrameAdvantage();
+  public int getMispredictionCount();
+  public int getResimulatedFrames();
+  public int getResimulationBudget();
+  public int getRollbackCount();
+  public int getStampFrame();
+  public int getTimeSyncHolds();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture> getDepartures();
+  public long getRoundTripMillis(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  public org.fogofwarlabs.sc4j.engine.command.CommandSink getOutgoingSink();
+  public org.fogofwarlabs.sc4j.engine.controller.PlayerController getController();
+  public org.fogofwarlabs.sc4j.engine.lockstep.DesyncMonitor getDesyncMonitor();
+  public org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer getLocalPeer();
+  public org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers getWaitingPeers();
+  public org.fogofwarlabs.sc4j.engine.player.Player getPlayer(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  public org.fogofwarlabs.sc4j.engine.rollback.DelayChoice getChoice();
+  public org.fogofwarlabs.sc4j.engine.rollback.FrameEffects getEffects();
+  public org.fogofwarlabs.sc4j.engine.rollback.RollbackCosts getCosts();
+  public org.fogofwarlabs.sc4j.engine.rollback.RollbackSession(org.fogofwarlabs.sc4j.engine.lockstep.FrameInputTransport, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>, org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, java.util.List<org.fogofwarlabs.sc4j.engine.player.Player>, org.fogofwarlabs.sc4j.engine.rollback.RollbackSettings, org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy, org.fogofwarlabs.sc4j.engine.rollback.InputPrediction, org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener, org.fogofwarlabs.sc4j.engine.lockstep.PeerDepartureListener);
+  public org.fogofwarlabs.sc4j.engine.rollback.RollbackSettings getSettings();
+  public void attach(org.fogofwarlabs.sc4j.engine.game.Game);
+  public void dropWaitingPeers();
+  public void leave(int);
+  public void setConfirmedHashListener(org.fogofwarlabs.sc4j.engine.game.frame.SyncHashListener);
+  public void setFrameListener(org.fogofwarlabs.sc4j.engine.rollback.FrameListener);
+  public void setRecorder(org.fogofwarlabs.sc4j.engine.command.CommandRecorder);
+  public void setResimulationBudget(int);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.rollback.RollbackSettings {
+  public boolean isRollbackAllowed();
+  public int getHashInterval();
+  public int getMaximumDelay();
+  public int getMaximumRollbackFrames();
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.engine.rollback.RollbackSettings(int, boolean, int, int);
+  public static final int DEFAULT_HASH_INTERVAL = 8;
+  public static final int DEFAULT_MAXIMUM_DELAY = 8;
+  public static final int DEFAULT_MAXIMUM_ROLLBACK_FRAMES = 8;
+  public static final int MAXIMUM_VALUE = 65535;
+  public static final org.fogofwarlabs.sc4j.engine.rollback.RollbackSettings DEFAULTS;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.save.EngineSave {
@@ -3344,6 +3498,17 @@ public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot {
   public static org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot read(java.io.DataInputStream) throws java.io.IOException;
   public void restore(org.fogofwarlabs.sc4j.engine.game.Game) throws java.io.IOException;
   public void write(java.io.DataOutputStream) throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer {
+  public boolean isCaptured();
+  public int getFrame();
+  public int getSize();
+  public long getStateHash();
+  public org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot toSnapshot();
+  public org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer();
+  public void capture(org.fogofwarlabs.sc4j.engine.game.Game);
+  public void restore(org.fogofwarlabs.sc4j.engine.game.Game) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader {

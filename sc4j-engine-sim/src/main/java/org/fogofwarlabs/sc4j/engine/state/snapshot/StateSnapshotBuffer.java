@@ -1,0 +1,110 @@
+package org.fogofwarlabs.sc4j.engine.state.snapshot;
+
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.jetbrains.annotations.NotNull;
+
+import java.io.IOException;
+import java.util.Arrays;
+
+/**
+ * Holds the state of one game between two frames like a {@link StateSnapshot}, in an array that every capture reuses: a capture overwrites the
+ * previous one and grows the array only when the state needs more room. A rollback session keeps a ring of buffers and captures one per game loop
+ * without allocating a new array each time.
+ * <p>
+ * A buffer is mutable and not thread-safe; {@link #toSnapshot()} copies its capture into an immutable {@link StateSnapshot}.
+ */
+public final class StateSnapshotBuffer {
+    private final @NotNull StateSnapshotWriter writer;
+
+    private boolean captured;
+    private int frame;
+    private long stateHash;
+
+    /**
+     * Creates a {@link StateSnapshotBuffer} instance without capture.
+     */
+    public StateSnapshotBuffer() {
+        this.writer = new StateSnapshotWriter();
+
+        this.captured  = false;
+        this.frame     = 0;
+        this.stateHash = 0L;
+    }
+
+    /**
+     * @return {@code true} if the buffer holds a capture, {@code false} otherwise
+     */
+    public boolean isCaptured() {
+        return this.captured;
+    }
+
+    /**
+     * @return the frame of the captured game, {@code 0} without capture
+     */
+    public int getFrame() {
+        return this.frame;
+    }
+
+    /**
+     * @return the state hash of the captured game, {@code 0} without capture
+     */
+    public long getStateHash() {
+        return this.stateHash;
+    }
+
+    /**
+     * @return the number of bytes of the captured values, {@code 0} without capture
+     */
+    public int getSize() {
+        return this.writer.getLength();
+    }
+
+
+    /**
+     * Captures the state of a game between two frames into the buffer, replacing the previous capture.
+     *
+     * @param game the game
+     * @throws IllegalStateException if a system of the game contributes to the state hash but writes no snapshot
+     */
+    public void capture(@NotNull Game game) {
+        this.captured = false;
+        this.writer.reset();
+
+        game.writeSnapshot(this.writer);
+
+        this.frame     = game.getClock().getFrame();
+        this.stateHash = game.computeStateHash();
+        this.captured  = true;
+    }
+
+    /**
+     * Restores the capture into a game created from the definition and the setup of the captured game, replacing its state, as
+     * {@link StateSnapshot#restore} does. Afterwards the game's state hash is the captured one; the buffer keeps its capture.
+     *
+     * @param game the game
+     * @throws IOException           if the values do not fit the game or the restored game does not reach the captured state hash
+     * @throws IllegalStateException if the buffer holds no capture, or a system of the game contributes to the state hash but reads no snapshot
+     */
+    public void restore(@NotNull Game game) throws IOException {
+        if (!this.captured) {
+            throw Exceptions.newIllegalStateException("The state snapshot buffer holds no capture.");
+        }
+
+        StateSnapshot.restore(game, this.writer.getBuffer(), this.writer.getLength(), this.stateHash);
+    }
+
+    /**
+     * Creates an immutable snapshot of the capture.
+     *
+     * @return the created {@link StateSnapshot} instance
+     * @throws IllegalStateException if the buffer holds no capture
+     */
+    public @NotNull StateSnapshot toSnapshot() {
+        if (!this.captured) {
+            throw Exceptions.newIllegalStateException("The state snapshot buffer holds no capture.");
+        }
+
+        return new StateSnapshot(this.frame, this.stateHash, Arrays.copyOf(this.writer.getBuffer(), this.writer.getLength()));
+    }
+}

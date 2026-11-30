@@ -29,14 +29,23 @@ public final class StateSnapshotWriter {
      */
     public static final int NO_ENTITY = 0;
 
-    private final @NotNull ByteArrayOutputStream bytes;
+    /**
+     * Collects the written values in a growable array that a reused writer keeps.
+     */
+    private static final class ValueBytes extends ByteArrayOutputStream {
+        private byte @NotNull [] getArray() {
+            return this.buf;
+        }
+    }
+
+    private final @NotNull ValueBytes bytes;
     private final @NotNull DataOutputStream output;
 
     /**
      * Creates a {@link StateSnapshotWriter} instance with no values.
      */
     StateSnapshotWriter() {
-        this.bytes  = new ByteArrayOutputStream();
+        this.bytes  = new ValueBytes();
         this.output = new DataOutputStream(this.bytes);
     }
 
@@ -148,9 +157,30 @@ public final class StateSnapshotWriter {
     }
 
     /**
-     * @return the values written so far
+     * @return the values written so far, copied
      */
     byte @NotNull [] toByteArray() {
         return this.bytes.toByteArray();
+    }
+
+    /**
+     * @return the array that holds the values written so far from index {@code 0}, without copying; it may be longer than the values
+     */
+    byte @NotNull [] getBuffer() {
+        return this.bytes.getArray();
+    }
+
+    /**
+     * @return the number of bytes written so far
+     */
+    int getLength() {
+        return this.bytes.size();
+    }
+
+    /**
+     * Discards the values written so far and keeps the array for the next ones.
+     */
+    void reset() {
+        this.bytes.reset();
     }
 }

@@ -10,12 +10,14 @@ import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
+import org.fogofwarlabs.sc4j.engine.lockstep.LockstepSession;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentityMismatch;
 import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
 import org.fogofwarlabs.sc4j.engine.net.PeerAddress;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
+import org.fogofwarlabs.sc4j.engine.rollback.RollbackSettings;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -620,7 +622,8 @@ public final class NetworkLobby implements GameLobby, Closeable {
     }
 
     /**
-     * Starts the game: sends every member the session id, the turn timing, the participants' game addresses and the setup.
+     * Starts a turn-based game ({@link LockstepSession}): sends every member the session id, the turn timing, the participants' game addresses
+     * and the setup.
      * <p>
      * The setup must be of the room's map and have a wire form; every member's slot must be one of its player slots, with the member's faction
      * if it chose one.
@@ -633,6 +636,27 @@ public final class NetworkLobby implements GameLobby, Closeable {
      * @throws IllegalArgumentException if the setup breaks these rules
      */
     public @NotNull NetworkGameStart start(@NotNull GameSetup setup, @NotNull TurnSchedule schedule) throws IOException {
+        return this.start(setup, schedule, null);
+    }
+
+    /**
+     * Starts the game: sends every member the session id, the turn timing, the rules of a frame-stamped game, the participants' game addresses
+     * and the setup. With rollback settings every machine plays the game in a frame-stamped
+     * {@link org.fogofwarlabs.sc4j.engine.rollback.RollbackSession} under these rules, which nobody changes during the game; without, in a
+     * turn-based {@link LockstepSession}.
+     * <p>
+     * The setup must be of the room's map and have a wire form; every member's slot must be one of its player slots, with the member's faction
+     * if it chose one.
+     *
+     * @param setup    the game setup with its seed
+     * @param schedule the turn timing
+     * @param rollback the rules of a frame-stamped game, or {@code null} for a turn-based game
+     * @return the started game at this machine
+     * @throws IOException              if a joiner's connection fails
+     * @throws IllegalStateException    if this machine joined the room, the game started, or a member is not ready or misses the map
+     * @throws IllegalArgumentException if the setup breaks these rules
+     */
+    public @NotNull NetworkGameStart start(@NotNull GameSetup setup, @NotNull TurnSchedule schedule, @Nullable RollbackSettings rollback) throws IOException {
         InetSocketAddress gameAddress = this.hostGameAddress;
         LinkLobbyPort port = this.linkPort;
         MapReference roomMap = this.map;
@@ -689,6 +713,14 @@ public final class NetworkLobby implements GameLobby, Closeable {
             output.writeInt(sessionId);
             output.writeShort(schedule.getFramesPerTurn());
             output.writeShort(schedule.getLatencyTurns());
+            output.writeBoolean(rollback != null);
+
+            if (rollback != null) {
+                output.writeShort(rollback.getMaximumDelay());
+                output.writeBoolean(rollback.isRollbackAllowed());
+                output.writeShort(rollback.getMaximumRollbackFrames());
+                output.writeShort(rollback.getHashInterval());
+            }
             output.writeByte(this.members.size());
 
             for (PeerAddress address : addresses) {
@@ -719,7 +751,7 @@ public final class NetworkLobby implements GameLobby, Closeable {
             }
         }
 
-        NetworkGameStart started = new NetworkGameStart(sessionId, schedule, setup, this.members, addresses, linkPeers,
+        NetworkGameStart started = new NetworkGameStart(sessionId, schedule, rollback, setup, this.members, addresses, linkPeers,
                                                         this.getPeer(HOST_PEER_NUMBER));
 
         this.start = started;
@@ -1347,6 +1379,7 @@ public final class NetworkLobby implements GameLobby, Closeable {
         int sessionId = input.readInt();
         int framesPerTurn = input.readUnsignedShort();
         int latencyTurns = input.readUnsignedShort();
+        RollbackSettings rollback = input.readBoolean() ? this.readRollbackSettings(input) : null;
         int count = input.readUnsignedByte();
         List<PeerAddress> addresses = new ArrayList<>(count);
         List<LinkPeer> linkPeers = new ArrayList<>(count);
@@ -1399,10 +1432,25 @@ public final class NetworkLobby implements GameLobby, Closeable {
         }
 
         try {
-            return new NetworkGameStart(sessionId, new TurnSchedule(framesPerTurn, latencyTurns), setup, started, addresses, linkPeers, local);
+            return new NetworkGameStart(sessionId, new TurnSchedule(framesPerTurn, latencyTurns), rollback, setup, started, addresses, linkPeers,
+                                        local);
         } catch (IllegalArgumentException exception) {
             throw Exceptions.newIOException(exception, "Invalid turn timing of the start: {0} frames per turn, {1} turns in transit",
                                             framesPerTurn, latencyTurns);
+        }
+    }
+
+    private @NotNull RollbackSettings readRollbackSettings(@NotNull DataInputStream input) throws IOException {
+        int maximumDelay = input.readUnsignedShort();
+        boolean rollbackAllowed = input.readBoolean();
+        int maximumRollbackFrames = input.readUnsignedShort();
+        int hashInterval = input.readUnsignedShort();
+
+        try {
+            return new RollbackSettings(maximumDelay, rollbackAllowed, maximumRollbackFrames, hashInterval);
+        } catch (IllegalArgumentException exception) {
+            throw Exceptions.newIOException(exception, "Invalid rollback settings of the start: delay up to {0}, {1} frames ahead, a hash every {2} frames",
+                                            maximumDelay, maximumRollbackFrames, hashInterval);
         }
     }
 

@@ -80,13 +80,26 @@ public final class ReplayRecorder implements CommandRecorder {
      */
     @Override
     public void startLoop(@NotNull Game game) {
-        long loop = this.loopCount;
-
-        if (this.checkpointInterval > 0 && loop > 0 && loop % this.checkpointInterval == 0) {
-            this.checkpoints.add(new StateCheckpoint(loop, game.computeStateHash()));
+        if (this.isCheckpointLoop()) {
+            this.checkpoints.add(new StateCheckpoint(this.loopCount, game.computeStateHash()));
         }
 
-        this.loopCount = loop + 1;
+        this.loopCount++;
+    }
+
+    /**
+     * Called in place of {@link #startLoop} for a game loop that the caller confirmed after the game ran past it: counts the loop and, at
+     * every checkpoint interval after the first loop, takes the given state hash.
+     *
+     * @param stateHash the state hash of the game in its state after the previous loop
+     */
+    @Override
+    public void startConfirmedLoop(long stateHash) {
+        if (this.isCheckpointLoop()) {
+            this.checkpoints.add(new StateCheckpoint(this.loopCount, stateHash));
+        }
+
+        this.loopCount++;
     }
 
     /**
@@ -127,5 +140,9 @@ public final class ReplayRecorder implements CommandRecorder {
      */
     public @NotNull EngineReplay createReplay() {
         return new EngineReplay(this.identity, this.setup, this.loopCount, this.commands, this.checkpoints);
+    }
+
+    private boolean isCheckpointLoop() {
+        return this.checkpointInterval > 0 && this.loopCount > 0 && this.loopCount % this.checkpointInterval == 0;
     }
 }

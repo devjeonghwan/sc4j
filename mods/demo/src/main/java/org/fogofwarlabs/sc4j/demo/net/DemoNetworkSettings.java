@@ -2,6 +2,9 @@ package org.fogofwarlabs.sc4j.demo.net;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
+import org.fogofwarlabs.sc4j.engine.net.DatagramEndpoint;
+import org.fogofwarlabs.sc4j.engine.net.DelayedDatagramEndpoint;
+import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
 import org.fogofwarlabs.sc4j.engine.net.TransportTimeouts;
 import org.fogofwarlabs.sc4j.engine.net.discovery.LanRoomDiscovery;
 import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkLobby;
@@ -15,7 +18,8 @@ import java.util.List;
  * machine only, so nothing reaches the real network and no firewall asks), the TCP port of a hosted room's lobby and the UDP port of its room
  * discovery, and the turn timing of the games: a host chooses the turn rate of its room from {@link #TURN_RATES}, by default
  * {@value #DEFAULT_TURN_RATE} turns per second, and a turn spans the game loops of one second at speed 1 ({@value #LOOPS_PER_SECOND}) shared
- * by the turns of a second. A game endpoint takes any free port; the lobby tells the others which.
+ * by the turns of a second. A game endpoint takes any free port; the lobby tells the others which. For trying a game under bad network
+ * conditions, the settings may add latency, jitter and loss to the game endpoint's link ({@link #withLink}).
  */
 public final class DemoNetworkSettings {
     /**
@@ -74,16 +78,38 @@ public final class DemoNetworkSettings {
 
     private final int lobbyPort;
     private final int discoveryPort;
+    private final long linkLatencyMillis;
+    private final long linkJitterMillis;
+    private final int linkLossPercent;
 
     /**
-     * Creates a {@link DemoNetworkSettings} instance.
+     * Creates a {@link DemoNetworkSettings} instance of a plain game link.
      *
      * @param lobbyPort     the TCP port of a hosted room's lobby, {@link #ANY_PORT} for any free port
      * @param discoveryPort the UDP port of the room discovery, {@link #ANY_PORT} for any free port
      */
     public DemoNetworkSettings(int lobbyPort, int discoveryPort) {
-        this.lobbyPort     = lobbyPort;
-        this.discoveryPort = discoveryPort;
+        this(lobbyPort, discoveryPort, 0L, 0L, 0);
+    }
+
+    private DemoNetworkSettings(int lobbyPort, int discoveryPort, long linkLatencyMillis, long linkJitterMillis, int linkLossPercent) {
+        this.lobbyPort         = lobbyPort;
+        this.discoveryPort     = discoveryPort;
+        this.linkLatencyMillis = linkLatencyMillis;
+        this.linkJitterMillis  = linkJitterMillis;
+        this.linkLossPercent   = linkLossPercent;
+    }
+
+    /**
+     * Creates the settings of these ports whose game link adds latency, jitter and loss ({@link DelayedDatagramEndpoint}).
+     *
+     * @param latencyMillis the time every game datagram is held, {@code 0} or more
+     * @param jitterMillis  the most time a game datagram is held on top of the latency, {@code 0} or more
+     * @param lossPercent   the share of game datagrams lost, {@code 0} to {@code 100}
+     * @return the created {@link DemoNetworkSettings} instance
+     */
+    public @NotNull DemoNetworkSettings withLink(long latencyMillis, long jitterMillis, int lossPercent) {
+        return new DemoNetworkSettings(this.lobbyPort, this.discoveryPort, latencyMillis, jitterMillis, lossPercent);
     }
 
     /**
@@ -112,6 +138,22 @@ public final class DemoNetworkSettings {
      */
     public @NotNull TurnSchedule getSchedule() {
         return createSchedule(DEFAULT_TURN_RATE);
+    }
+
+    /**
+     * Wraps a game endpoint with the latency, jitter and loss of the settings, if they add any.
+     *
+     * @param endpoint the game endpoint
+     * @param clock    the clock of the held datagrams
+     * @param seed     the seed of the jitter and loss choices
+     * @return the endpoint of the game link: the endpoint itself for a plain link
+     */
+    public @NotNull DatagramEndpoint createGameLink(@NotNull DatagramEndpoint endpoint, @NotNull NetworkClock clock, long seed) {
+        if (this.linkLatencyMillis == 0L && this.linkJitterMillis == 0L && this.linkLossPercent == 0) {
+            return endpoint;
+        }
+
+        return new DelayedDatagramEndpoint(endpoint, clock, seed, this.linkLatencyMillis, this.linkJitterMillis, this.linkLossPercent);
     }
 
     /**

@@ -6,7 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.skin.HudSkin;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
-import org.fogofwarlabs.sc4j.engine.lockstep.LockstepSession;
+import org.fogofwarlabs.sc4j.engine.lockstep.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.lockstep.WaitCountdown;
 import org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -16,11 +16,11 @@ import java.util.List;
 import java.util.function.Function;
 
 /**
- * Shows the network waiting dialog of a lockstep game in a HUD rectangle: the engine default dialog over the waiting state of the session's
- * all-turns barrier ({@link LockstepSession#getWaitingPeers()}). It is shown while the barrier has overdue participants ({@link #isShown}):
+ * Shows the network waiting dialog of a network game in a HUD rectangle: the engine default dialog over the waiting state of the session's
+ * barrier of the turns or confirmed inputs ({@link NetworkSession#getWaitingPeers()}). It is shown while the barrier has overdue participants ({@link #isShown}):
  * the title {@value #TITLE} with the countdown's seconds ({@link WaitingPeers#getCountdownSeconds()}) at its right, the name of each overdue
  * participant under it, and the {@value #DROP_LABEL} button, whose left press drops the overdue participants
- * ({@link LockstepSession#dropWaitingPeers()}). The names come from the mod ({@link #setPeerNames}), by default {@code Player <n>} of the
+ * ({@link NetworkSession#dropWaitingPeers()}). The names come from the mod ({@link #setPeerNames}), by default {@code Player <n>} of the
  * participant's player. The host lays the dialog out around a point ({@link #placeAt}): its size follows its lines.
  * <p>
  * The dialog draws in the skin's dialog box, padded by its padding ({@link HudSkin#getDialogBackground}, {@link HudSkin#getDialogPadding}),
@@ -48,7 +48,7 @@ public final class WaitingDialog extends HudBlock {
     private static final float MINIMUM_BUTTON_WIDTH = 96;
     private static final float HALF_DIVISOR = 2;
 
-    private final @NotNull LockstepSession session;
+    private final @NotNull NetworkSession session;
     private final @NotNull Font font;
     private final @NotNull StringBuilder countdownText;
 
@@ -60,10 +60,10 @@ public final class WaitingDialog extends HudBlock {
     /**
      * Creates a {@link WaitingDialog} instance that names the participants by their players.
      *
-     * @param session the lockstep session whose waiting state the dialog shows
+     * @param session the network session whose waiting state the dialog shows
      * @param font    the font of the texts
      */
-    public WaitingDialog(@NotNull LockstepSession session, @NotNull Font font) {
+    public WaitingDialog(@NotNull NetworkSession session, @NotNull Font font) {
         this.session       = session;
         this.font          = font;
         this.countdownText = new StringBuilder();

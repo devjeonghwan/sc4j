@@ -294,7 +294,7 @@ final class NetworkSceneTest {
                                   joinerState.getSetup().getPlayers().get(DemoGames.SECOND_SLOT).getFaction());
             runUntil("both games reach the middle",
                      () -> hostState.getClock().getFrame() >= MID_GAME_LOOP && joinerState.getClock().getFrame() >= MID_GAME_LOOP, host, joiner);
-            Assertions.assertEquals(0, hostGame.getNetwork().getLockstep().getDesyncMonitor().getMismatchCount(), "no desync");
+            Assertions.assertEquals(0, hostGame.getNetwork().getNetworkSession().getDesyncMonitor().getMismatchCount(), "no desync");
             host.runFrame();
 
             DemoGameScreen joinerScreen = joinerGame.getScreen();
@@ -414,7 +414,7 @@ final class NetworkSceneTest {
             Assertions.assertTrue(hostState.getClock().getFrame() > stalledFrame + FIRST_LOOPS, "the host's game goes on without the joiner");
             Assertions.assertFalse(dialog.isShown());
             Assertions.assertNotNull(hostGame.getNetwork());
-            Assertions.assertEquals(1, hostGame.getNetwork().getLockstep().getDepartures().size(), "the joiner is dropped");
+            Assertions.assertEquals(1, hostGame.getNetwork().getNetworkSession().getDepartures().size(), "the joiner is dropped");
         }
     }
 
@@ -553,10 +553,10 @@ final class NetworkSceneTest {
                 Assertions.assertNotNull(hostGame.getNetwork());
                 Assertions.assertNotNull(joinerGame.getNetwork());
                 Assertions.assertEquals(DemoNetworkSettings.createSchedule(FAST_TURN_RATE).getFramesPerTurn(),
-                                        joinerGame.getNetwork().getLockstep().getSchedule().getFramesPerTurn(),
+                                        joinerGame.getNetwork().getStart().getSchedule().getFramesPerTurn(),
                                         "the game runs at the host's turn rate");
                 runUntil("the game runs", () -> hostState.getClock().getFrame() >= FIRST_LOOPS, host, joiner, pollNode);
-                Assertions.assertEquals(0, hostGame.getNetwork().getLockstep().getDesyncMonitor().getMismatchCount(), "no desync");
+                Assertions.assertEquals(0, hostGame.getNetwork().getNetworkSession().getDesyncMonitor().getMismatchCount(), "no desync");
             }
         }
     }

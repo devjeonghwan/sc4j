@@ -11,6 +11,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -41,6 +42,18 @@ public final class CommandFrame {
      * The largest command count, type id and payload length a turn encodes (two bytes each).
      */
     static final int MAXIMUM_FIELD_VALUE = 0xFFFF;
+    /**
+     * The length of the flags field.
+     */
+    private static final int FLAGS_LENGTH = 1;
+    /**
+     * The length of the state hash fields: the hash's frame and the hash.
+     */
+    private static final int STATE_HASH_LENGTH = Integer.BYTES + STATE_HASH_BYTES;
+    /**
+     * The bytes of a turn without state hash and without command.
+     */
+    private static final byte @NotNull [] EMPTY_TURN = {0, 0, 0};
 
     /**
      * Holds one decoded command with its type, so that it is handed on with its own type parameter.
@@ -123,7 +136,20 @@ public final class CommandFrame {
             throw Exceptions.newIOException("The turn of {0} has {1} bytes after its commands.", turn.getPeer(), input.getRemaining());
         }
 
-        return new CommandFrame(turn.getPeer(), player, hasStateHash, hashFrame, stateHash, entries);
+        return new CommandFrame(turn.getPeer(), player, hasStateHash, hashFrame, stateHash, entries, bytes,
+                                FLAGS_LENGTH + (hasStateHash ? STATE_HASH_LENGTH : 0));
+    }
+
+    /**
+     * Creates the turn of a participant without state hash and without command, for example the predicted turn of a participant whose turn
+     * did not arrive yet.
+     *
+     * @param peer   the participant
+     * @param player the player the participant plays, or {@code null} for an observer
+     * @return the created {@link CommandFrame} instance
+     */
+    public static @NotNull CommandFrame createEmpty(@NotNull LockstepPeer peer, @Nullable Player player) {
+        return new CommandFrame(peer, player, false, 0, 0L, new ArrayList<>(), EMPTY_TURN, FLAGS_LENGTH);
     }
 
     private static <C> @NotNull Entry<C> readEntry(@NotNull CommandType<C> type, @NotNull CommandInput payload) throws IOException {
@@ -137,15 +163,19 @@ public final class CommandFrame {
     private final int hashFrame;
     private final long stateHash;
     private final @NotNull List<@NotNull Entry<?>> entries;
+    private final byte @NotNull [] turn;
+    private final int commandsOffset;
 
     private CommandFrame(@NotNull LockstepPeer peer, @Nullable Player player, boolean stateHashPresent, int hashFrame, long stateHash,
-                         @NotNull List<@NotNull Entry<?>> entries) {
+                         @NotNull List<@NotNull Entry<?>> entries, byte @NotNull [] turn, int commandsOffset) {
         this.peer             = peer;
         this.player           = player;
         this.stateHashPresent = stateHashPresent;
         this.hashFrame        = hashFrame;
         this.stateHash        = stateHash;
         this.entries          = Collections.unmodifiableList(entries);
+        this.turn             = turn;
+        this.commandsOffset   = commandsOffset;
     }
 
     /**
@@ -190,6 +220,16 @@ public final class CommandFrame {
         return this.entries.size();
     }
 
+
+    /**
+     * Tests whether another turn carries the same commands in the same order, byte for byte; the state hashes do not count.
+     *
+     * @param other the other turn
+     * @return {@code true} if both turns carry the same commands, {@code false} otherwise
+     */
+    public boolean hasSameCommands(@NotNull CommandFrame other) {
+        return Arrays.equals(this.turn, this.commandsOffset, this.turn.length, other.turn, other.commandsOffset, other.turn.length);
+    }
 
     /**
      * Hands the commands of the turn to a sink, in their order, as commands of the player the sending peer plays.

@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
 import org.fogofwarlabs.sc4j.engine.terrain.ArrayTerrainGrid;
 import org.jetbrains.annotations.NotNull;
@@ -76,6 +77,7 @@ final class StandardPathfindingSystemTest {
     void structures_block_their_cells_while_they_stand() {
         ArrayTerrainGrid terrain = createWalledTerrain(0);
         Game game = this.createGame(terrain);
+        Simulation simulation = new Simulation(game);
         Unit unit = this.createUnit(game, this.soldier, 2 * TILE_SIZE, 4 * TILE_SIZE);
         Unit structure = this.createUnit(game, this.tower, 6 * TILE_SIZE, 4 * TILE_SIZE);
         int targetX = 10 * TILE_SIZE;
@@ -101,7 +103,7 @@ final class StandardPathfindingSystemTest {
                                      "a destination on a structure is the last waypoint");
 
         game.getUnits().free(structure);
-        game.getTickRunner().runTick();
+        simulation.tick();
         unit.setPosition(2 * TILE_SIZE, 4 * TILE_SIZE);
 
         List<int[]> straight = this.walkPath(game, unit, targetX, targetY);
@@ -154,6 +156,7 @@ final class StandardPathfindingSystemTest {
         for (int run = 0; run < searchedCells.length; run++) {
             ArrayTerrainGrid terrain = createWalledTerrain(WALL_END_ROW);
             Game game = this.createGame(terrain);
+            Simulation simulation = new Simulation(game);
             Unit unit = this.createUnit(game, this.soldier, 2 * TILE_SIZE, 10 * TILE_SIZE);
             StandardPathfindingSystem paths = (StandardPathfindingSystem) game.getPathfinding();
             MutablePoint waypoint = new MutablePoint();
@@ -166,7 +169,7 @@ final class StandardPathfindingSystemTest {
             Unit structure = this.createUnit(game, this.tower, (unit.getPositionX() + waypoint.getX()) / 2,
                                              (unit.getPositionY() + waypoint.getY()) / 2);
 
-            game.getTickRunner().runTick();
+            simulation.tick();
 
             if (run == 1) {
                 paths.releasePath(unit);

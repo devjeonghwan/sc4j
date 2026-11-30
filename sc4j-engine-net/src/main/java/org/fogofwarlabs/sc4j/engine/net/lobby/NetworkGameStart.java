@@ -172,7 +172,8 @@ public final class NetworkGameStart {
     }
 
     /**
-     * Creates this machine's lockstep session of the game: each member plays the game's player of its slot, an observer none.
+     * Creates this machine's lockstep session of the game, bound to the game: each member plays the game's player of its slot, an observer
+     * none.
      *
      * @param game              this machine's game, created from the setup
      * @param transport         this machine's transport ({@link #createTransport})
@@ -184,13 +185,13 @@ public final class NetworkGameStart {
     public @NotNull LockstepSession createSession(@NotNull Game game, @NotNull LockstepTransport transport,
                                                   @NotNull CommandRegistry<? extends CommandType<?>> commands,
                                                   @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
-        return new LockstepSession(transport, commands, this.localPeer, this.createPeerPlayers(game), this.schedule, desyncListener,
+        return new LockstepSession(game, transport, commands, this.localPeer, this.createPeerPlayers(game), this.schedule, desyncListener,
                                    departureListener);
     }
 
     /**
-     * Creates this machine's tick-stamped session of the game under the start's rules: each member plays the game's player of its slot, an
-     * observer none.
+     * Creates this machine's tick-stamped session of the game under the start's rules, bound to the game: each member plays the game's player
+     * of its slot, an observer none.
      *
      * @param game              this machine's game, created from the setup
      * @param transport         this machine's transport ({@link #createTransport}), of {@link TurnDelivery#REDUNDANT}
@@ -212,8 +213,8 @@ public final class NetworkGameStart {
             throw Exceptions.newIllegalStateException("The game is turn-based, not tick-stamped.");
         }
 
-        return new RollbackSession(transport, commands, this.localPeer, this.createPeerPlayers(game), settings, policy, prediction, desyncListener,
-                                   departureListener);
+        return new RollbackSession(game, transport, commands, this.localPeer, this.createPeerPlayers(game), settings, policy, prediction,
+                                   desyncListener, departureListener);
     }
 
     /**

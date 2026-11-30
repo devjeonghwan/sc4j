@@ -7,6 +7,8 @@ import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.simulation.HashSchedule;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -15,8 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the engine tick skeleton: command application point, tick number and game time, phase order and schedules, random range,
- * sync hash point and failure.
+ * Tests the engine tick skeleton as the simulation runs it: command application point, tick number and game time, phase order and schedules,
+ * random range, periodic hash and failure.
  */
 final class TickRunnerTest {
     /**
@@ -75,7 +77,7 @@ final class TickRunnerTest {
                                                                 .build();
         Game game = Game.create(definition, createSetup());
 
-        game.getTickRunner().runTick();
+        new Simulation(game).tick();
 
         Assertions.assertEquals(List.of("second 1", "first 1"), log);
         Assertions.assertSame(game.getModSystem(key).second, game.getTickRunner().getPhases().get(0));
@@ -85,17 +87,17 @@ final class TickRunnerTest {
     void run_tick_should_apply_commands_then_advance_and_run_phases_in_order() {
         List<String> log = new ArrayList<>();
         Game game = createGame(log);
-
-        game.getTickRunner().setCommandSource(commandGame -> {
+        Simulation simulation = new Simulation(game, (commandGame, tick, sink) -> {
             GameClock clock = commandGame.getClock();
 
-            log.add("commands " + clock.getTick() + "/" + clock.getGameTime());
+            log.add("commands " + tick + "/" + clock.getTick() + "/" + clock.getGameTime());
         });
-        game.getTickRunner().runTick();
-        game.getTickRunner().runTick();
 
-        Assertions.assertEquals(List.of("commands 0/0", "running 0/1 active", "paused 0/1 active", "setup 0/1 active", "every 0/1 active",
-                                        "commands 1/1", "running 1/2 active", "paused 1/2 active", "setup 1/2 active", "every 1/2 active"), log);
+        simulation.tick();
+        simulation.tick();
+
+        Assertions.assertEquals(List.of("commands 0/0/0", "running 0/1 active", "paused 0/1 active", "setup 0/1 active", "every 0/1 active",
+                                        "commands 1/1/1", "running 1/2 active", "paused 1/2 active", "setup 1/2 active", "every 1/2 active"), log);
         Assertions.assertEquals(2, game.getClock().getTick());
         Assertions.assertEquals(2, game.getClock().getGameTime());
         Assertions.assertFalse(game.getRandom().isActive());
@@ -105,10 +107,11 @@ final class TickRunnerTest {
     void paused_and_setup_ticks_run_their_phases_without_advancing_the_game_time() {
         List<String> log = new ArrayList<>();
         Game game = createGame(log);
+        Simulation simulation = new Simulation(game);
 
-        game.getTickRunner().runSetupTick();
+        simulation.setupTick();
         game.getClock().setPaused(true);
-        game.getTickRunner().runTick();
+        simulation.tick();
 
         Assertions.assertEquals(List.of("setup 0/0 active", "every 0/0 active", "paused 0/0 active", "every 0/0 active"), log);
         Assertions.assertEquals(1, game.getClock().getTick(), "a paused tick counts, a setup tick does not");
@@ -117,31 +120,32 @@ final class TickRunnerTest {
     }
 
     @Test
-    void sync_hash_point_should_report_the_hash_between_ticks_of_every_interval_tick() {
+    void periodic_hash_should_report_the_hash_between_ticks_of_every_interval_tick() {
         Game game = createGame(new ArrayList<>());
+        Simulation simulation = new Simulation(game);
         List<Integer> ticks = new ArrayList<>();
         List<Long> hashes = new ArrayList<>();
         List<Long> between = new ArrayList<>();
 
-        game.getTickRunner().setSyncHashListener((tick, hash) -> {
+        simulation.setHashListener((tick, hash) -> {
             ticks.add(tick);
             hashes.add(hash);
-        }, 2);
+        }, HashSchedule.every(2));
 
         for (int tick = 0; tick < 4; tick++) {
-            between.add(game.computeStateHash());
-            game.getTickRunner().runTick();
+            between.add(simulation.computeTickHash());
+            simulation.tick();
         }
 
         game.getClock().setPaused(true);
-        between.add(game.computeStateHash());
-        game.getTickRunner().runTick();
-        game.getTickRunner().runTick();
+        between.add(simulation.computeTickHash());
+        simulation.tick();
+        simulation.tick();
 
         Assertions.assertEquals(List.of(2, 4), ticks);
         Assertions.assertEquals(List.of(between.get(2), between.get(4)), hashes);
         Assertions.assertNotEquals(hashes.get(0), hashes.get(1));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> game.getTickRunner().setSyncHashListener(null, 0));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> HashSchedule.every(0));
     }
 
     @Test
@@ -150,13 +154,14 @@ final class TickRunnerTest {
             throw Exceptions.newIllegalStateException("The phase fails.");
         }).build();
         Game game = Game.create(definition, createSetup());
-        TickRunner runner = game.getTickRunner();
+        Simulation simulation = new Simulation(game);
 
-        Assertions.assertThrows(IllegalStateException.class, runner::runTick);
-        Assertions.assertTrue(runner.isFailed());
+        Assertions.assertThrows(IllegalStateException.class, simulation::tick);
+        Assertions.assertTrue(simulation.isFailed());
+        Assertions.assertTrue(game.getTickRunner().isFailed());
         Assertions.assertFalse(game.getRandom().isActive());
-        Assertions.assertThrows(IllegalStateException.class, runner::runTick);
-        Assertions.assertThrows(IllegalStateException.class, runner::runSetupTick);
+        Assertions.assertThrows(IllegalStateException.class, simulation::tick);
+        Assertions.assertThrows(IllegalStateException.class, simulation::setupTick);
     }
 
     private static @NotNull Game createGame(@NotNull List<@NotNull String> log) {

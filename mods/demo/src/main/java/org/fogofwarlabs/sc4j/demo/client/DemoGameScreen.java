@@ -7,7 +7,6 @@ import org.fogofwarlabs.sc4j.engine.client.console.Console;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
-import org.fogofwarlabs.sc4j.engine.client.game.GameSession;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudListener;
 import org.fogofwarlabs.sc4j.engine.client.hud.OrderTexts;
 import org.fogofwarlabs.sc4j.engine.client.hud.ProductionQueuePanel;
@@ -31,6 +30,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -173,6 +173,7 @@ public final class DemoGameScreen implements AutoCloseable {
     }
 
     private final @NotNull GameSession session;
+    private final @NotNull GameView view;
     private final @NotNull Font font;
     private final @Nullable Player focus;
 
@@ -197,19 +198,20 @@ public final class DemoGameScreen implements AutoCloseable {
      */
     public DemoGameScreen(@NotNull DemoClient demo, @NotNull GameSession session, @NotNull MapModel map, @Nullable Player focus) throws IOException {
         Canvas canvas = demo.getClient().getCanvas();
-        GameView view = session.getView();
+        GameView view = DemoClient.createView(demo.getContent(), session.getGame(), map, session.getLocalPlayer());
         DetailSet<TileGraphics> tiles = DemoWorldUtils.loadTileGraphics(demo.getContent(), map);
         WorldProjection projection = DemoWorldUtils.createProjection(map, tiles);
         PointerCapture capture = demo.getClient().getScenes().getPointerCapture();
 
         this.session = session;
+        this.view    = view;
         this.font    = demo.getFont();
         this.focus   = focus;
 
         this.terrain     = DemoWorldUtils.createTerrainLayer(canvas, view, demo.getContent(), map, tiles);
         this.units       = new UnitSpriteLayer(canvas, view, demo.getSprites()::findSprite);
         this.projectiles = new ProjectileSpriteLayer(canvas, view, demo.getSprites()::findProjectileSprite);
-        this.screen      = new GameScreen(session, canvas, capture, demo.getFont(), projection, new TerrainColors(), this.terrain, viewport -> {
+        this.screen      = new GameScreen(session, view, canvas, capture, demo.getFont(), projection, new TerrainColors(), this.terrain, viewport -> {
             this.units.draw(viewport);
             this.projectiles.draw(viewport);
         }, DemoClient::getName, SUPPLY_NAME, DemoClient::getName);
@@ -236,7 +238,7 @@ public final class DemoGameScreen implements AutoCloseable {
      * @return the read-only view of the shown game
      */
     public @NotNull GameView getView() {
-        return this.session.getView();
+        return this.view;
     }
 
     /**
@@ -343,7 +345,7 @@ public final class DemoGameScreen implements AutoCloseable {
 
     private void centerOnStart() {
         Game game = this.session.getGame();
-        GameView view = this.session.getView();
+        GameView view = this.view;
         List<Unit> shown = view.getUnits();
 
         for (Unit shownUnit : shown) {

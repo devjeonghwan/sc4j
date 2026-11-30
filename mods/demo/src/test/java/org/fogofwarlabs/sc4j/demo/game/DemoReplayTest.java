@@ -3,8 +3,6 @@ package org.fogofwarlabs.sc4j.demo.game;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
 import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerSource;
-import org.fogofwarlabs.sc4j.engine.controller.PlayerController;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
@@ -14,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.replay.EngineReplay;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayController;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
+import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -38,7 +37,7 @@ final class DemoReplayTest {
     /**
      * Orders the first worker of the first player to move at the {@link #ORDER_TICKS}, as a person would; the second order is queued.
      */
-    private static final class WorkerOrders implements PlayerController {
+    private static final class WorkerOrders implements TickInputs {
         private final @NotNull DemoOrders orders;
 
         private int next;
@@ -50,12 +49,7 @@ final class DemoReplayTest {
         }
 
         @Override
-        public @NotNull ControllerSource getSource() {
-            return ControllerSource.HUMAN;
-        }
-
-        @Override
-        public void collectCommands(@NotNull Game game, @NotNull CommandSink sink) {
+        public void submitInputs(@NotNull Game game, int tick, @NotNull CommandSink sink) {
             Player player = game.getPlayer(DemoGames.FIRST_SLOT);
             Unit worker = DemoGameScenario.findUnit(game, player, "tiller");
 

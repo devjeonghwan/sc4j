@@ -6,8 +6,6 @@ import org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
-import org.fogofwarlabs.sc4j.engine.client.game.GameSession;
-import org.fogofwarlabs.sc4j.engine.client.game.LocalCommandQueue;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
@@ -26,6 +24,8 @@ import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.CancelProductionCommandType;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.simulation.LocalInputs;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -156,7 +156,7 @@ final class ProductionQueuePanelTest {
         Game game = session.getGame();
         Player player = session.getLocalPlayer();
         StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
-        LocalCommandQueue queue = (LocalCommandQueue) session.getCommandSink();
+        LocalInputs queue = (LocalInputs) session.getCommandSink();
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
         Assertions.assertNotNull(player);
@@ -171,9 +171,9 @@ final class ProductionQueuePanelTest {
         production.enqueueUnit(keep, content.getKeeper());
         production.enqueueUnit(keep, content.getKeeper());
 
-        try (GameScreen screen = new GameScreen(session, canvas, new PointerCapture(), new EmptyFont(), new SquareProjection(), new TerrainColors(),
-                                                ContentType::getDebugName, "supply", ContentType::getDebugName)) {
-            ProductionQueuePanel panel = new ProductionQueuePanel(session.getView(), screen.getSelection(), screen.getTranslator(), new EmptyFont(),
+        try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), new EmptyFont(), new SquareProjection(),
+                                                new TerrainColors(), ContentType::getDebugName, "supply", ContentType::getDebugName)) {
+            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getTranslator(), new EmptyFont(),
                                                                   ContentType::getDebugName, "supply");
 
             CancelAction cancel = new CancelAction(game, new CancelProductionCommandType(CANCEL_ID, 0));
@@ -255,9 +255,9 @@ final class ProductionQueuePanelTest {
 
         Unit building = placeBuilding(production, worker, content);
 
-        try (GameScreen screen = new GameScreen(session, canvas, new PointerCapture(), new EmptyFont(), new SquareProjection(), new TerrainColors(),
-                                                ContentType::getDebugName, "supply", ContentType::getDebugName)) {
-            ProductionQueuePanel panel = new ProductionQueuePanel(session.getView(), screen.getSelection(), screen.getTranslator(), new EmptyFont(),
+        try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), new EmptyFont(), new SquareProjection(),
+                                                new TerrainColors(), ContentType::getDebugName, "supply", ContentType::getDebugName)) {
+            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getTranslator(), new EmptyFont(),
                                                                   ContentType::getDebugName, "supply");
 
             screen.setQueuePanel(panel, NARROW_PANEL_WIDTH);
@@ -305,9 +305,9 @@ final class ProductionQueuePanelTest {
 
         game.getEconomy().setAmount(player, content.getGold(), GOLD);
 
-        try (GameScreen screen = new GameScreen(session, canvas, new PointerCapture(), new EmptyFont(), new SquareProjection(), new TerrainColors(),
-                                                ContentType::getDebugName, "supply", ContentType::getDebugName)) {
-            ProductionQueuePanel panel = new ProductionQueuePanel(session.getView(), screen.getSelection(), screen.getTranslator(), new EmptyFont(),
+        try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), new EmptyFont(), new SquareProjection(),
+                                                new TerrainColors(), ContentType::getDebugName, "supply", ContentType::getDebugName)) {
+            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getTranslator(), new EmptyFont(),
                                                                   ContentType::getDebugName, "supply");
 
             screen.setQueuePanel(panel, PANEL_WIDTH);
@@ -318,7 +318,7 @@ final class ProductionQueuePanelTest {
             screen.update(0);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
-            Assertions.assertTrue(session.getView().getUnitView(keep).isWaitingForSupply());
+            Assertions.assertTrue(skirmish.getView().getUnitView(keep).isWaitingForSupply());
             Assertions.assertEquals(List.of(SUPPLY_MESSAGE), listener.messages, "the wait is told");
 
             session.runTick();
@@ -332,7 +332,7 @@ final class ProductionQueuePanelTest {
             screen.update(0);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
-            Assertions.assertFalse(session.getView().getUnitView(keep).isWaitingForSupply(), "a new keep's supply starts the entry");
+            Assertions.assertFalse(skirmish.getView().getUnitView(keep).isWaitingForSupply(), "a new keep's supply starts the entry");
         }
     }
 }

@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -73,6 +74,7 @@ final class OrderBehaviorTest {
     @Test
     void stop_orders_stop_moving_units() {
         Game game = this.createGame();
+        Simulation simulation = new Simulation(game);
         Unit unit = this.createUnit(game, 20, 20);
 
         game.getOrders().issue(unit, this.move, 300, 20, null, 0);
@@ -81,7 +83,7 @@ final class OrderBehaviorTest {
         Assertions.assertTrue(unit.getCurrentSpeed() > 0);
 
         game.getOrders().issue(unit, this.stop, 0, 0, null, 0);
-        game.getTickRunner().runTick();
+        simulation.tick();
 
         int stoppedX = unit.getPositionX();
 
@@ -93,14 +95,18 @@ final class OrderBehaviorTest {
     }
 
     private void runUntilIdle(@NotNull Game game, @NotNull Unit unit) {
+        Simulation simulation = new Simulation(game);
+
         for (int tick = 0; tick < FRAME_LIMIT && unit.getOrderType() != this.idle; tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
         }
     }
 
     private void runTicks(@NotNull Game game, int count) {
+        Simulation simulation = new Simulation(game);
+
         for (int tick = 0; tick < count; tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
         }
     }
 

@@ -4,9 +4,6 @@ import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerCommandSource;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerSource;
-import org.fogofwarlabs.sc4j.engine.controller.PlayerController;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
@@ -14,6 +11,9 @@ import org.fogofwarlabs.sc4j.engine.map.*;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.HashSchedule;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.trigger.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem;
@@ -98,42 +98,37 @@ final class SkirmishTest {
     /**
      * Plays the person of the scout slot: it patrols the scout across the base, later moves it away and back, each as an order command.
      */
-    private static final class ScoutController implements PlayerController {
+    private static final class ScoutInputs implements TickInputs {
         private final @NotNull SkirmishScenario scenario;
         private final @NotNull IssueOrderCommandType commands;
         private final @NotNull RecordingSink recording;
 
-        private ScoutController(@NotNull SkirmishScenario scenario, @NotNull IssueOrderCommandType commands, @NotNull RecordingSink recording) {
+        private ScoutInputs(@NotNull SkirmishScenario scenario, @NotNull IssueOrderCommandType commands, @NotNull RecordingSink recording) {
             this.scenario  = scenario;
             this.commands  = commands;
             this.recording = recording;
         }
 
         @Override
-        public @NotNull ControllerSource getSource() {
-            return ControllerSource.HUMAN;
-        }
-
-        @Override
-        public void collectCommands(@NotNull Game game, @NotNull CommandSink sink) {
-            int tick = game.getClock().getGameTime();
+        public void submitInputs(@NotNull Game game, int tick, @NotNull CommandSink sink) {
+            int gameTime = game.getClock().getGameTime();
             Player player = game.getPlayer(SCOUT_SLOT);
             Unit scout = findUnit(game, player);
 
             this.recording.target = sink;
-            this.recording.tick   = tick;
+            this.recording.tick   = gameTime;
 
             if (scout == null) {
                 return;
             }
 
-            if (tick == PATROL_TICK) {
+            if (gameTime == PATROL_TICK) {
                 this.recording.submit(player, this.commands,
                                       this.commands.create(game, scout, this.scenario.getPatrol(), PATROL_X, PATROL_Y, null, false));
-            } else if (tick == MOVE_TICK) {
+            } else if (gameTime == MOVE_TICK) {
                 this.recording.submit(player, this.commands, this.commands.create(game, scout, this.scenario.getMove(), AWAY_X, AWAY_Y, null, false));
                 this.recording.submit(player, this.commands, this.commands.create(game, scout, this.scenario.getMove(), BACK_X, BACK_Y, null, true));
-            } else if (tick == RETURN_TICK) {
+            } else if (gameTime == RETURN_TICK) {
                 this.recording.submit(player, this.commands,
                                       this.commands.create(game, scout, this.scenario.getPatrol(), RETURN_PATROL_X, RETURN_PATROL_Y, null, false));
             }
@@ -143,13 +138,13 @@ final class SkirmishTest {
     /**
      * Replays recorded commands at their ticks.
      */
-    private static final class ReplayController implements PlayerController {
+    private static final class RecordedInputs implements TickInputs {
         private final @NotNull List<@NotNull RecordedCommand> records;
         private final @NotNull IssueOrderCommandType commands;
 
         private int next;
 
-        private ReplayController(@NotNull List<@NotNull RecordedCommand> records, @NotNull IssueOrderCommandType commands) {
+        private RecordedInputs(@NotNull List<@NotNull RecordedCommand> records, @NotNull IssueOrderCommandType commands) {
             this.records  = records;
             this.commands = commands;
 
@@ -157,15 +152,10 @@ final class SkirmishTest {
         }
 
         @Override
-        public @NotNull ControllerSource getSource() {
-            return ControllerSource.REPLAY;
-        }
+        public void submitInputs(@NotNull Game game, int tick, @NotNull CommandSink sink) {
+            int gameTime = game.getClock().getGameTime();
 
-        @Override
-        public void collectCommands(@NotNull Game game, @NotNull CommandSink sink) {
-            int tick = game.getClock().getGameTime();
-
-            while (this.next < this.records.size() && this.records.get(this.next).tick == tick) {
+            while (this.next < this.records.size() && this.records.get(this.next).tick == gameTime) {
                 RecordedCommand record = this.records.get(this.next++);
 
                 try {
@@ -221,10 +211,10 @@ final class SkirmishTest {
     void two_computer_players_play_until_one_wins_and_replays_reproduce_the_game() throws IOException {
         List<RecordedCommand> records = new ArrayList<>();
         long start = System.nanoTime();
-        Outcome live = this.play(new ScoutController(this.scenario, this.commands, new RecordingSink(records)));
+        Outcome live = this.play(new ScoutInputs(this.scenario, this.commands, new RecordingSink(records)));
         long liveTime = System.nanoTime() - start;
-        Outcome again = this.play(new ScoutController(this.scenario, this.commands, new RecordingSink(new ArrayList<>())));
-        Outcome replay = this.play(new ReplayController(records, this.commands));
+        Outcome again = this.play(new ScoutInputs(this.scenario, this.commands, new RecordingSink(new ArrayList<>())));
+        Outcome replay = this.play(new RecordedInputs(records, this.commands));
 
         System.out.println("skirmish ticks " + live.ticks + ", run time " + liveTime / NANOSECONDS_PER_MILLISECOND + " ms, commands " +
                            records.size() + ", " + live.outcomes + ", final hash " + Long.toHexString(live.finalHash));
@@ -241,7 +231,7 @@ final class SkirmishTest {
         Assertions.assertEquals(live.outcomes, replay.outcomes);
     }
 
-    private @NotNull Outcome play(@NotNull PlayerController controller) throws IOException {
+    private @NotNull Outcome play(@NotNull TickInputs inputs) throws IOException {
         byte[] contents = MapTestResources.read(MapTestResources.TWIN_ROCKS);
         MapModel map = new JsonMapLoader(this.scenario.getUnitTypes(), this.scenario.getResourceKinds()).read(contents, MapTestResources.TWIN_ROCKS);
         StandardMapData data = map.requireModData(StandardMapData.class);
@@ -254,15 +244,15 @@ final class SkirmishTest {
                 .build();
         Game game = Game.create(this.scenario.createDefinition(map.getTerrain(), data.getTriggers()).build(), setup);
         StandardTriggerSystem triggers = (StandardTriggerSystem) game.getTriggers();
+        Simulation simulation = new Simulation(game, inputs);
         StateHash tickHashes = new StateHash();
 
         this.scenario.prepare(game);
         MapPlacementUtils.placeUnits(game, map);
-        game.getTickRunner().setCommandSource(new ControllerCommandSource(List.of(controller)));
-        game.getTickRunner().setSyncHashListener((tick, hash) -> tickHashes.mixLong(hash), 1);
+        simulation.setHashListener((tick, hash) -> tickHashes.mixLong(hash), HashSchedule.EVERY_TICK);
 
         while (!triggers.isGameOver() && game.getClock().getGameTime() < FRAME_LIMIT) {
-            game.getTickRunner().runTick();
+            simulation.tick();
         }
 
         StringBuilder outcomes = new StringBuilder();

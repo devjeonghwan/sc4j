@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.*;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -61,13 +62,14 @@ final class AttackMoveBehaviorTest {
     @Test
     void attack_moving_soldiers_kill_the_enemy_on_their_way_and_arrive() {
         Game game = this.createGame();
+        Simulation simulation = new Simulation(game);
         Unit unit = this.createUnit(game, 0, this.soldier, 20, 100);
         Unit enemy = this.createUnit(game, 1, this.peasant, 200, 150);
 
         game.getOrders().issue(unit, this.attackMove, 400, 100, null, 0);
 
         for (int tick = 0; tick < FRAME_LIMIT && unit.getOrderType() != this.idle; tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
         }
 
         Assertions.assertFalse(game.getUnits().isAllocated(enemy.getIndex()));
@@ -79,6 +81,7 @@ final class AttackMoveBehaviorTest {
     @Test
     void patrolling_soldiers_turn_back_at_both_ends() {
         Game game = this.createGame();
+        Simulation simulation = new Simulation(game);
         Unit unit = this.createUnit(game, 0, this.soldier, 20, 100);
         boolean reachedFarEnd = false;
         boolean returned = false;
@@ -86,7 +89,7 @@ final class AttackMoveBehaviorTest {
         game.getOrders().issue(unit, this.patrol, 200, 100, null, 0);
 
         for (int tick = 0; tick < FRAME_LIMIT && !returned; tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
 
             reachedFarEnd |= unit.getPositionX() >= 200 - ARRIVAL_DISTANCE;
             returned = reachedFarEnd && unit.getPositionX() <= 20 + ARRIVAL_DISTANCE;
@@ -120,8 +123,10 @@ final class AttackMoveBehaviorTest {
     }
 
     private void runTicks(@NotNull Game game, int count) {
+        Simulation simulation = new Simulation(game);
+
         for (int tick = 0; tick < count; tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
         }
     }
 

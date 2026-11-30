@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.map.StartLocation;
 import org.fogofwarlabs.sc4j.engine.path.StandardPathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -60,6 +61,7 @@ final class DemoMotionTest {
     void a_settled_group_stands_still() throws IOException {
         try (DemoGameScenario scenario = new DemoGameScenario()) {
             Game game = createGame(scenario);
+            Simulation simulation = new Simulation(game);
             List<Unit> units = createGroup(scenario, game);
             OrderType move = scenario.getContent().getOrders().getMove();
 
@@ -78,7 +80,7 @@ final class DemoMotionTest {
             }
 
             for (int tick = 0; tick < STILL_TICKS; tick++) {
-                game.getTickRunner().runTick();
+                simulation.tick();
 
                 for (int index = 0; index < units.size(); index++) {
                     Unit unit = units.get(index);
@@ -155,6 +157,7 @@ final class DemoMotionTest {
     void a_fighting_unit_stands_still_while_a_teammate_presses_in_behind_it() throws IOException {
         try (DemoGameScenario scenario = new DemoGameScenario()) {
             Game game = createGame(scenario);
+            Simulation simulation = new Simulation(game);
             StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
             UnitType pikeward = scenario.getContent().requireUnitType("pikeward");
             UnitType cleaver = scenario.getContent().requireUnitType("cleaver");
@@ -168,14 +171,14 @@ final class DemoMotionTest {
             Assertions.assertNotNull(front);
             Assertions.assertNotNull(behind);
 
-            game.getTickRunner().runTick();
+            simulation.tick();
 
             for (int tick = 0; tick < FIGHT_TICKS && enemy.getHitPoints() > 0 && front.getHitPoints() > 0; tick++) {
                 boolean fighting = front.getOrderType() == attack && game.getMovement().isAtDestination(front);
                 int frontX = front.getPositionX();
                 int frontY = front.getPositionY();
 
-                game.getTickRunner().runTick();
+                simulation.tick();
 
                 if (fighting && front.getOrderType() == attack && game.getMovement().isAtDestination(front)) {
                     fightingTicks++;
@@ -194,6 +197,7 @@ final class DemoMotionTest {
      */
     private static long measureMove(@NotNull DemoGameScenario scenario, int targetX, int targetY) {
         Game game = createGame(scenario);
+        Simulation simulation = new Simulation(game);
         List<Unit> units = createGroup(scenario, game);
         StandardPathfindingSystem paths = (StandardPathfindingSystem) game.getPathfinding();
         OrderType move = scenario.getContent().getOrders().getMove();
@@ -205,7 +209,7 @@ final class DemoMotionTest {
         int searches = paths.getSearchCount();
         long start = System.nanoTime();
 
-        game.getTickRunner().runTick();
+        simulation.tick();
 
         Assertions.assertTrue(paths.getSearchCount() - searches <= MAXIMUM_ORDER_SEARCHES,
                               "searches on the order tick: " + (paths.getSearchCount() - searches));
@@ -252,8 +256,10 @@ final class DemoMotionTest {
     }
 
     private static void runTicks(@NotNull Game game, int count) {
+        Simulation simulation = new Simulation(game);
+
         for (int tick = 0; tick < count; tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
         }
     }
 }

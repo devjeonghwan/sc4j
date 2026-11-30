@@ -1014,20 +1014,13 @@ public final class org.fogofwarlabs.sc4j.engine.client.display.UiSurface {
   public static org.fogofwarlabs.sc4j.engine.client.display.UiSurface of(int, int, org.fogofwarlabs.sc4j.engine.client.display.DisplayScale);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.game.CommandPoint extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.game.CommandPoint> {
-  public static final org.fogofwarlabs.sc4j.engine.client.game.CommandPoint MOD_LOOP;
-  public static final org.fogofwarlabs.sc4j.engine.client.game.CommandPoint TICK_RUNNER;
-  public static org.fogofwarlabs.sc4j.engine.client.game.CommandPoint valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.client.game.CommandPoint[] values();
-}
-
 public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen implements java.lang.AutoCloseable {
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator getTranslator();
   public org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection getSelection();
   public org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext findCursorContext();
-  public org.fogofwarlabs.sc4j.engine.client.game.GameScreen(org.fogofwarlabs.sc4j.engine.client.game.GameSession, org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.input.PointerCapture, org.fogofwarlabs.sc4j.engine.client.text.Font, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection, org.fogofwarlabs.sc4j.engine.client.world.TerrainColors, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind, java.lang.String>, java.lang.String, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.UnitType, java.lang.String>);
-  public org.fogofwarlabs.sc4j.engine.client.game.GameScreen(org.fogofwarlabs.sc4j.engine.client.game.GameSession, org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.input.PointerCapture, org.fogofwarlabs.sc4j.engine.client.text.Font, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection, org.fogofwarlabs.sc4j.engine.client.world.TerrainColors, org.fogofwarlabs.sc4j.engine.client.render.WorldLayer, org.fogofwarlabs.sc4j.engine.client.render.WorldLayer, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind, java.lang.String>, java.lang.String, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.UnitType, java.lang.String>);
+  public org.fogofwarlabs.sc4j.engine.client.game.GameScreen(org.fogofwarlabs.sc4j.engine.session.GameSession, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.input.PointerCapture, org.fogofwarlabs.sc4j.engine.client.text.Font, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection, org.fogofwarlabs.sc4j.engine.client.world.TerrainColors, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind, java.lang.String>, java.lang.String, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.UnitType, java.lang.String>);
+  public org.fogofwarlabs.sc4j.engine.client.game.GameScreen(org.fogofwarlabs.sc4j.engine.session.GameSession, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.input.PointerCapture, org.fogofwarlabs.sc4j.engine.client.text.Font, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection, org.fogofwarlabs.sc4j.engine.client.world.TerrainColors, org.fogofwarlabs.sc4j.engine.client.render.WorldLayer, org.fogofwarlabs.sc4j.engine.client.render.WorldLayer, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind, java.lang.String>, java.lang.String, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.UnitType, java.lang.String>);
   public org.fogofwarlabs.sc4j.engine.client.hud.CommandCard getCommandCard();
   public org.fogofwarlabs.sc4j.engine.client.hud.ConsolePlate getConsolePlate();
   public org.fogofwarlabs.sc4j.engine.client.hud.HudBlock getQueuePanel();
@@ -1064,55 +1057,9 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen implement
   public void update(long);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.game.GameSession {
-  public boolean runTick();
-  public org.fogofwarlabs.sc4j.engine.client.game.CommandPoint getCommandPoint();
-  public org.fogofwarlabs.sc4j.engine.client.game.GameSession$Kind getKind();
-  public org.fogofwarlabs.sc4j.engine.client.view.GameView getView();
-  public org.fogofwarlabs.sc4j.engine.command.CommandSink getCommandSink();
-  public org.fogofwarlabs.sc4j.engine.controller.ControllerCommandSource getCommandSource();
-  public org.fogofwarlabs.sc4j.engine.game.Game getGame();
-  public org.fogofwarlabs.sc4j.engine.lockstep.NetworkSession getNetworkSession();
-  public org.fogofwarlabs.sc4j.engine.player.Player getLocalPlayer();
-  public org.fogofwarlabs.sc4j.engine.rollback.TickEffects getTickEffects();
-  public void setRecorder(org.fogofwarlabs.sc4j.engine.command.CommandRecorder);
-  public void setTickListener(org.fogofwarlabs.sc4j.engine.rollback.TickListener);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.client.game.GameSession$Kind extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.game.GameSession$Kind> {
-  public static final org.fogofwarlabs.sc4j.engine.client.game.GameSession$Kind LOCAL;
-  public static final org.fogofwarlabs.sc4j.engine.client.game.GameSession$Kind NETWORK;
-  public static final org.fogofwarlabs.sc4j.engine.client.game.GameSession$Kind REPLAY;
-  public static org.fogofwarlabs.sc4j.engine.client.game.GameSession$Kind valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.client.game.GameSession$Kind[] values();
-}
-
-public final class org.fogofwarlabs.sc4j.engine.client.game.GameSessionFactory {
-  public org.fogofwarlabs.sc4j.engine.client.game.CommandPoint getCommandPoint();
-  public org.fogofwarlabs.sc4j.engine.client.game.GameSession createLocal(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player, java.util.List<org.fogofwarlabs.sc4j.engine.controller.PlayerController>);
-  public org.fogofwarlabs.sc4j.engine.client.game.GameSession createLocal(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.command.CommandSink, java.util.List<org.fogofwarlabs.sc4j.engine.controller.PlayerController>);
-  public org.fogofwarlabs.sc4j.engine.client.game.GameSession createNetwork(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.command.CommandSink, java.util.List<org.fogofwarlabs.sc4j.engine.controller.PlayerController>);
-  public org.fogofwarlabs.sc4j.engine.client.game.GameSession createNetwork(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.lockstep.NetworkSession, java.util.List<org.fogofwarlabs.sc4j.engine.controller.PlayerController>);
-  public org.fogofwarlabs.sc4j.engine.client.game.GameSession createReplay(org.fogofwarlabs.sc4j.engine.game.Game, java.util.List<org.fogofwarlabs.sc4j.engine.controller.PlayerController>);
-  public org.fogofwarlabs.sc4j.engine.client.game.GameSessionFactory(org.fogofwarlabs.sc4j.engine.client.game.GameViewFactory, org.fogofwarlabs.sc4j.engine.client.game.CommandPoint);
-  public org.fogofwarlabs.sc4j.engine.client.game.GameSessionFactory(org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid, org.fogofwarlabs.sc4j.engine.spatial.UnitBounds<org.fogofwarlabs.sc4j.engine.entity.Unit>, int, java.util.List<org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind>, int[]);
-}
-
 public final class org.fogofwarlabs.sc4j.engine.client.game.GameTimeUtils {
   public static int parse(java.lang.String, org.fogofwarlabs.sc4j.engine.game.TickRate);
   public static java.lang.String format(int, org.fogofwarlabs.sc4j.engine.game.TickRate);
-}
-
-public interface org.fogofwarlabs.sc4j.engine.client.game.GameViewFactory {
-  public abstract org.fogofwarlabs.sc4j.engine.client.view.GameView createView(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.client.game.LocalCommandQueue implements org.fogofwarlabs.sc4j.engine.command.CommandSink,org.fogofwarlabs.sc4j.engine.controller.PlayerController {
-  public <C> void submit(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.command.CommandType<C>, C);
-  public int getQueuedCount();
-  public org.fogofwarlabs.sc4j.engine.client.game.LocalCommandQueue();
-  public org.fogofwarlabs.sc4j.engine.controller.ControllerSource getSource();
-  public void collectCommands(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.command.CommandSink);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.game.ReplayAutosave {

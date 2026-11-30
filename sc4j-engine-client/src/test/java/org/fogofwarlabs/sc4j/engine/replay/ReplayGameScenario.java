@@ -1,8 +1,5 @@
 package org.fogofwarlabs.sc4j.engine.replay;
 
-import org.fogofwarlabs.sc4j.engine.client.game.GameSession;
-import org.fogofwarlabs.sc4j.engine.client.game.GameSessionFactory;
-import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
@@ -14,6 +11,8 @@ import org.fogofwarlabs.sc4j.engine.map.*;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
@@ -94,7 +93,6 @@ public final class ReplayGameScenario {
     private final @NotNull IssueOrderCommandType orders;
     private final @NotNull CommandRegistry<CommandType<?>> commands;
     private final @NotNull GameSetupCodec setupCodec;
-    private final @NotNull GameSessionFactory factory;
 
     /**
      * Creates a {@link ReplayGameScenario} instance with the skirmish content, its map and its scout order command.
@@ -109,8 +107,6 @@ public final class ReplayGameScenario {
         this.orders      = new IssueOrderCommandType(COMMAND_ID, INSTRUCTION_LIMIT);
         this.commands    = new CommandRegistry<>(1);
         this.setupCodec  = new GameSetupCodec(List.of(this.scenario.getWardens(), this.scenario.getRaiders()), List.of());
-        this.factory     = new GameSessionFactory(this.map.getTerrain(), this.scenario.getBounds(), StandardCombatSystem.FRACTION_BITS,
-                                                  this.scenario.getResourceKinds(), TEAM_COLORS);
 
         this.commands.register(this.orders);
         this.commands.freeze();
@@ -188,14 +184,14 @@ public final class ReplayGameScenario {
         GameSetup setup = this.createSetup(SEED);
         Game game = this.createGame(setup);
         Player person = game.getPlayer(SCOUT_SLOT);
-        GameSession session = this.factory.createLocal(game, person, List.of());
+        GameSession session = SessionFactory.createLocal(game, person);
         ReplayRecorder recorder = format.createRecorder(setup, CHECKPOINT_INTERVAL);
         CommandSink sink = session.getCommandSink();
         int order = 0;
 
         Assertions.assertNotNull(sink);
 
-        session.getCommandSource().setRecorder(recorder);
+        session.getSimulation().setRecorder(recorder);
 
         for (int tick = 0; tick < tickCount; tick++) {
             Unit scout = findUnit(game, person);
@@ -214,14 +210,14 @@ public final class ReplayGameScenario {
     }
 
     /**
-     * Creates a {@link GameSession} instance: the replay session of a game with one replay controller.
+     * Creates a {@link GameSession} instance: the replay session of a game played back by a replay controller.
      *
      * @param game       the game
      * @param controller the controller that plays the replay back
      * @return the created {@link GameSession} instance
      */
     public @NotNull GameSession createReplaySession(@NotNull Game game, @NotNull ReplayController controller) {
-        return this.factory.createReplay(game, List.of(controller));
+        return SessionFactory.createReplay(game, controller);
     }
 
     /**

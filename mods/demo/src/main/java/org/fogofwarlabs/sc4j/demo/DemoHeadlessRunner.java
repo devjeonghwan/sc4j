@@ -8,7 +8,6 @@ import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkGame;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerCommandSource;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.mod.HeadlessRunner;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
@@ -22,6 +21,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.*;
 import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
 import org.fogofwarlabs.sc4j.engine.rollback.RollbackSettings;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -286,14 +286,13 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
         GameSetup setup = games.createComputerSetup(map, seed);
         Game game = games.createGame(setup);
         ReplayRecorder recorder = format.createRecorder(setup, CHECKPOINT_INTERVAL);
-        ControllerCommandSource source = new ControllerCommandSource(List.of());
+        Simulation simulation = new Simulation(game);
 
-        source.setRecorder(recorder);
-        game.getTickRunner().setCommandSource(source);
+        simulation.setRecorder(recorder);
 
-        while (!DemoGames.isOver(game) && game.getClock().getTick() < TICK_LIMIT) {
-            game.getTickRunner().runTick();
-            tickHashes.add(game.computeStateHash());
+        while (!DemoGames.isOver(game) && simulation.getTick() < TICK_LIMIT) {
+            simulation.tick();
+            tickHashes.add(simulation.computeTickHash());
         }
 
         this.writeReplay(REPLAY_PATH, format.write(recorder.createReplay()));
@@ -449,7 +448,7 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
     private @NotNull Game playStartedGame(@NotNull DemoGames games, @NotNull EngineReplayFormat format, @NotNull MapReference map,
                                           @NotNull DemoLobby lobby, @NotNull NetworkGameStart start, @NotNull DemoNetworkSettings settings,
                                           @NotNull List<@NotNull Long> tickHashes) throws ModException, IOException {
-        try (DemoNetworkGame network = new DemoNetworkGame(start, lobby, NetworkClock.SYSTEM, settings, this.content, this.maps, games, format,
+        try (DemoNetworkGame network = new DemoNetworkGame(start, lobby, NetworkClock.SYSTEM, settings, this.content, games, format,
                                                            CHECKPOINT_INTERVAL)) {
             this.playNetworkTicks(network, games, tickHashes);
             network.finishDeparture();
@@ -536,7 +535,7 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
         long waitStart = System.nanoTime();
         boolean ordered = false;
 
-        network.getSession().setTickListener((game, tick) -> {
+        network.getSession().getSimulation().addTickListener((game, tick) -> {
             long hash = game.computeStateHash();
 
             if (tick < tickHashes.size()) {
@@ -603,12 +602,11 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
         }
 
         ReplayController controller = replay.createController(null);
-
-        game.getTickRunner().setCommandSource(new ControllerCommandSource(List.of(controller)));
+        Simulation simulation = new Simulation(game, controller);
 
         while (!controller.isFinished()) {
-            game.getTickRunner().runTick();
-            tickHashes.add(game.computeStateHash());
+            simulation.tick();
+            tickHashes.add(simulation.computeTickHash());
         }
 
         if (controller.getMismatchCount() > 0) {

@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.random.PcgRandom;
 import org.fogofwarlabs.sc4j.engine.random.RandomState;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -157,25 +158,27 @@ final class StandardAnimationSystemTest {
         try (StandardPack pack = StandardPack.open(packFolder)) {
             AnimationLibrary library = pack.loadAnimations();
             Game captured = createGame(library, new RecordingEffects());
+            Simulation capturedSimulation = new Simulation(captured);
             long[] expected = new long[FRAME_COUNT - SNAPSHOT_FRAME];
             long[] restoredHashes = new long[FRAME_COUNT - SNAPSHOT_FRAME];
 
             for (int frame = 0; frame < SNAPSHOT_FRAME; frame++) {
-                captured.getTickRunner().runTick();
+                capturedSimulation.tick();
             }
 
             StateSnapshot snapshot = StateSnapshot.capture(captured);
             Game restored = createGame(library, new RecordingEffects());
+            Simulation restoredSimulation = new Simulation(restored);
 
             for (int frame = 0; frame < expected.length; frame++) {
-                captured.getTickRunner().runTick();
+                capturedSimulation.tick();
                 expected[frame] = captured.computeStateHash();
             }
 
             snapshot.restore(restored);
 
             for (int frame = 0; frame < restoredHashes.length; frame++) {
-                restored.getTickRunner().runTick();
+                restoredSimulation.tick();
                 restoredHashes[frame] = restored.computeStateHash();
             }
 
@@ -188,6 +191,7 @@ final class StandardAnimationSystemTest {
     private static @NotNull Run run(@NotNull AnimationLibrary library) {
         RecordingEffects effects = new RecordingEffects();
         Game game = createGame(library, effects);
+        Simulation simulation = new Simulation(game);
         AnimationSystem animations = game.getModSystem(AnimationSystem.KEY);
         Image image = game.getImages().get(game.getImages().getUsedSlots().getFirst());
         int[] frames = new int[FRAME_COUNT];
@@ -195,7 +199,7 @@ final class StandardAnimationSystemTest {
         long[] hashes = new long[FRAME_COUNT];
 
         for (int frame = 0; frame < FRAME_COUNT; frame++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
 
             frames[frame]    = image.getFrameIndex();
             positions[frame] = animations.getState().getPosition(image.getIndex());

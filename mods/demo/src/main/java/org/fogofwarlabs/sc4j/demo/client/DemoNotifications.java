@@ -6,8 +6,8 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.rollback.TickEffects;
-import org.fogofwarlabs.sc4j.engine.rollback.TickListener;
+import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
+import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.HashSet;

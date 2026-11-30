@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.fogofwarlabs.sc4j.engine.random.RandomState;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
@@ -255,10 +256,12 @@ final class GameTest {
     }
 
     private static long @NotNull [] runTicks(@NotNull Game game, int count) {
+        Simulation simulation = new Simulation(game);
+
         long[] hashes = new long[count];
 
         for (int index = 0; index < count; index++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
 
             hashes[index] = game.computeStateHash();
         }

@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.lockstep;
 
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
-import org.fogofwarlabs.sc4j.engine.controller.PlayerController;
-import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -11,15 +11,15 @@ import java.util.List;
 
 /**
  * Runs one machine's part of an engine network game: the turn-based {@link LockstepSession} or the tick-stamped
- * {@link org.fogofwarlabs.sc4j.engine.rollback.RollbackSession}. A client drives either the same way: it submits the local player's commands to
- * {@link #getOutgoingSink()}, makes the session's {@link #getController()} the game's command source controller, {@link #attach}es the session
- * to the game and calls {@link #runTick} at its game speed. The waiting state ({@link #getWaitingPeers()}) and the drop button
- * ({@link #dropWaitingPeers()}) feed the client's waiting dialog.
+ * {@link org.fogofwarlabs.sc4j.engine.rollback.RollbackSession}. A session is bound to this machine's game when it is created and runs the
+ * game's {@link Simulation} with every participant's commands as its inputs, as its {@link SimulationDriver}. A client drives either the same
+ * way: it submits the local player's commands to {@link #getOutgoingSink()} and calls {@link #runTick} at its game speed. The waiting state
+ * ({@link #getWaitingPeers()}) and the drop of the overdue participants ({@link #dropWaitingPeers()}) feed the client's waiting dialog.
  * <p>
  * Determinism contract: every machine runs the same commands at the same tick, in the transport's execution order of the participants
  * and each participant's submission order.
  */
-public interface NetworkSession {
+public interface NetworkSession extends SimulationDriver {
     /**
      * @return the local participant
      */
@@ -39,11 +39,6 @@ public interface NetworkSession {
     @NotNull CommandSink getOutgoingSink();
 
     /**
-     * @return the controller that hands over every participant's commands at the tick they run, for the game's command source
-     */
-    @NotNull PlayerController getController();
-
-    /**
      * @return the desync detection of the received state hashes
      */
     @NotNull DesyncMonitor getDesyncMonitor();
@@ -60,21 +55,6 @@ public interface NetworkSession {
 
 
     /**
-     * Attaches the session to this machine's game before its first tick, for the session's state hashes.
-     *
-     * @param game the game of this machine
-     */
-    void attach(@NotNull Game game);
-
-    /**
-     * Runs the next tick of the game if it may run now; the tick runner applies the commands through the session's controller.
-     *
-     * @param game the game of this machine
-     * @return {@code true} if a new tick ran, {@code false} otherwise (the session waits for a participant)
-     */
-    boolean runTick(@NotNull Game game);
-
-    /**
      * Leaves the session through its transport.
      *
      * @param reason the departure reason, the session's own code
@@ -82,7 +62,7 @@ public interface NetworkSession {
     void leave(int reason);
 
     /**
-     * Drops the overdue participants on a person's request, the waiting dialog's drop button.
+     * Drops the overdue participants on a person's request.
      */
     void dropWaitingPeers();
 }

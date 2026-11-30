@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentityException;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentityMismatch;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayGameScenario;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -26,10 +27,12 @@ final class EngineSaveFormatTest {
     private static final int FORMAT_VERSION_OFFSET = 5;
 
     private static long @NotNull [] runTicks(@NotNull Game game, int count) {
+        Simulation simulation = new Simulation(game);
+
         long[] hashes = new long[count];
 
         for (int tick = 0; tick < count; tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
             hashes[tick] = game.computeStateHash();
         }
 

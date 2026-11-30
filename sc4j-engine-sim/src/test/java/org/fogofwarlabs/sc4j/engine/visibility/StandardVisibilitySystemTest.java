@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -25,12 +26,13 @@ final class StandardVisibilitySystemTest {
     @Test
     void units_reveal_their_sight_to_their_owner() {
         Game game = createGame();
+        Simulation simulation = new Simulation(game);
         Unit unit = createUnit(game, 0, 160, 160);
         VisibilitySystem visibility = game.getVisibility();
         Player owner = game.getPlayer(0);
         Player other = game.getPlayer(1);
 
-        game.getTickRunner().runTick();
+        simulation.tick();
 
         Assertions.assertEquals(SCOUT_SIGHT_RANGE * TILE_SIZE, visibility.getSightRange(unit));
         Assertions.assertTrue(visibility.isVisible(owner, 160, 160));
@@ -40,7 +42,7 @@ final class StandardVisibilitySystemTest {
         Assertions.assertTrue(visibility.isUnitVisible(owner, unit));
 
         unit.setPosition(800, 800);
-        game.getTickRunner().runTick();
+        simulation.tick();
 
         Assertions.assertFalse(visibility.isVisible(owner, 160, 160));
         Assertions.assertTrue(visibility.isExplored(owner, 160, 160));
@@ -51,11 +53,12 @@ final class StandardVisibilitySystemTest {
     @Test
     void cloaked_units_are_detected_by_their_owner_only() {
         Game game = createGame();
+        Simulation simulation = new Simulation(game);
         Unit unit = createUnit(game, 0, 160, 160);
         Unit observer = createUnit(game, 1, 192, 160);
         VisibilitySystem visibility = game.getVisibility();
 
-        game.getTickRunner().runTick();
+        simulation.tick();
 
         Assertions.assertTrue(visibility.isUnitVisible(game.getPlayer(1), unit));
 

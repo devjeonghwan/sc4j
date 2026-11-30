@@ -25,7 +25,7 @@ final class WorldPickerTest {
     @Test
     void pick_should_use_the_pick_order() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
-        GameView view = skirmish.getSession().getView();
+        GameView view = skirmish.getView();
 
         skirmish.runTicks(TICKS);
 

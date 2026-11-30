@@ -7,7 +7,6 @@ import org.fogofwarlabs.sc4j.engine.client.command.OrderAction;
 import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
-import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
@@ -19,6 +18,10 @@ import org.fogofwarlabs.sc4j.engine.lockstep.LockstepSession;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
+import org.fogofwarlabs.sc4j.engine.simulation.LocalInputs;
+import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -26,11 +29,12 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Tests the engine game sessions on the skirmish map: the local player's commands reach the game at the next tick through the local queue,
- * a replay session has no local player and no command sink, a network session over the engine lockstep session runs the local player's
- * commands after the latency, and a session of the mod's own view and tick applies its commands only through its command source.
+ * Tests the headless game sessions under the client's commands on the skirmish map: the local player's commands reach the game at the next
+ * tick through the local inputs, a replay session has no local player and no command sink, a network session over the engine lockstep session
+ * runs the local player's commands after the latency, and a session of the mod's own command path applies its commands only through its
+ * inputs.
  */
-final class GameSessionFactoryTest {
+final class GameSessionTest {
     private static final int SCOUT_X = 400;
     private static final int SCOUT_Y = 144;
     private static final int TARGET_X = 600;
@@ -44,7 +48,7 @@ final class GameSessionFactoryTest {
     void local_session_applies_the_local_commands_at_the_next_tick() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameSession session = skirmish.getSession();
-        GameView view = session.getView();
+        GameView view = skirmish.getView();
         Player local = session.getLocalPlayer();
         CommandSink sink = session.getCommandSink();
 
@@ -54,7 +58,7 @@ final class GameSessionFactoryTest {
 
         Assertions.assertEquals(GameSession.Kind.LOCAL, session.getKind());
         Assertions.assertNotNull(local);
-        Assertions.assertInstanceOf(LocalCommandQueue.class, sink);
+        Assertions.assertInstanceOf(LocalInputs.class, sink);
         Assertions.assertNotNull(scout);
 
         OrderedSelection selection = new OrderedSelection(CAPACITY);
@@ -65,22 +69,19 @@ final class GameSessionFactoryTest {
         selection.select(scout);
         move.issue(translator, CommandTarget.at(TARGET_X, TARGET_Y), false);
 
-        Assertions.assertEquals(1, ((LocalCommandQueue) sink).getQueuedCount());
+        Assertions.assertEquals(1, ((LocalInputs) sink).getQueuedCount());
         Assertions.assertNotSame(skirmish.getScenario().getMove(), view.getUnitView(scout).getOrderType(), "nothing changes before the tick");
 
         session.runTick();
 
-        Assertions.assertEquals(0, ((LocalCommandQueue) sink).getQueuedCount());
+        Assertions.assertEquals(0, ((LocalInputs) sink).getQueuedCount());
         Assertions.assertSame(skirmish.getScenario().getMove(), view.getUnitView(scout).getOrderType());
     }
 
     @Test
     void replay_session_has_no_local_player_and_no_sink() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
-        GameSessionFactory factory = new GameSessionFactory(skirmish.getMap().getTerrain(), skirmish.getScenario().getBounds(),
-                                                            StandardCombatSystem.FRACTION_BITS, skirmish.getScenario().getResourceKinds(),
-                                                            SkirmishSessionScenario.TEAM_COLORS);
-        GameSession replay = factory.createReplay(skirmish.getSession().getGame(), List.of());
+        GameSession replay = SessionFactory.createReplay(skirmish.getSession().getGame(), TickInputs.NONE);
 
         Assertions.assertEquals(GameSession.Kind.REPLAY, replay.getKind());
         Assertions.assertNull(replay.getLocalPlayer());
@@ -88,16 +89,14 @@ final class GameSessionFactoryTest {
 
         replay.runTick();
 
-        Assertions.assertEquals(1, replay.getView().getGameTime());
+        Assertions.assertEquals(1, skirmish.getView().getGameTime());
     }
 
     @Test
     void network_session_runs_the_local_commands_after_the_latency() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         Game game = skirmish.getSession().getGame();
-        GameSessionFactory factory = new GameSessionFactory(skirmish.getMap().getTerrain(), skirmish.getScenario().getBounds(),
-                                                            StandardCombatSystem.FRACTION_BITS, skirmish.getScenario().getResourceKinds(),
-                                                            SkirmishSessionScenario.TEAM_COLORS);
+        GameView view = skirmish.getView();
         IssueOrderCommandType orders = new IssueOrderCommandType(COMMAND_ID, 0);
         CommandRegistry<CommandType<?>> commands = new CommandRegistry<>(1);
         LockstepPeer peer = new LockstepPeer(0);
@@ -107,16 +106,16 @@ final class GameSessionFactoryTest {
         commands.register(orders);
         commands.freeze();
 
-        LockstepSession lockstep = new LockstepSession(network.getTransport(peer), commands, peer, List.of(local), new TurnSchedule(1, LATENCY_TURNS),
-                                                       null, null);
-        GameSession session = factory.createNetwork(game, local, lockstep, List.of());
+        LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), commands, peer, List.of(local),
+                                                       new TurnSchedule(1, LATENCY_TURNS), null, null);
+        GameSession session = SessionFactory.createNetwork(lockstep, local);
         CommandSink sink = session.getCommandSink();
 
         for (int tick = 0; tick < TICKS; tick++) {
             Assertions.assertTrue(session.runTick());
         }
 
-        Unit scout = session.getView().findUnitAt(SCOUT_X, SCOUT_Y);
+        Unit scout = view.findUnitAt(SCOUT_X, SCOUT_Y);
         OrderedSelection selection = new OrderedSelection(CAPACITY);
         OrderAction move = new OrderAction(game, orders, skirmish.getScenario().getMove(), true);
 
@@ -134,51 +133,45 @@ final class GameSessionFactoryTest {
             session.runTick();
         }
 
-        Assertions.assertNotSame(skirmish.getScenario().getMove(), session.getView().getUnitView(scout).getOrderType(), "the turn is in transit");
+        Assertions.assertNotSame(skirmish.getScenario().getMove(), view.getUnitView(scout).getOrderType(), "the turn is in transit");
 
         session.runTick();
 
-        Assertions.assertSame(skirmish.getScenario().getMove(), session.getView().getUnitView(scout).getOrderType());
+        Assertions.assertSame(skirmish.getScenario().getMove(), view.getUnitView(scout).getOrderType());
     }
 
     @Test
-    void mod_tick_session_applies_its_commands_only_through_its_command_source() throws IOException {
+    void a_session_of_the_mods_own_command_path_applies_its_commands_only_through_its_inputs() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
-        GameView modView = skirmish.getSession().getView();
+        GameView view = skirmish.getView();
         Game game = skirmish.getSession().getGame();
         Player local = game.getPlayer(SkirmishSessionScenario.LOCAL_SLOT);
-        GameSessionFactory factory = new GameSessionFactory((viewGame, viewPlayer) -> modView, CommandPoint.MOD_LOOP);
-        LocalCommandQueue turns = new LocalCommandQueue();
-        LocalCommandQueue outgoing = new LocalCommandQueue();
-
-        game.getTickRunner().setCommandSource(null);
-
-        GameSession session = factory.createLocal(game, local, outgoing, List.of(turns));
-        Unit scout = modView.findUnitAt(SCOUT_X, SCOUT_Y);
+        LocalInputs turns = new LocalInputs();
+        LocalInputs outgoing = new LocalInputs();
+        GameSession session = SessionFactory.createLocal(game, local, outgoing, turns);
+        Unit scout = view.findUnitAt(SCOUT_X, SCOUT_Y);
         OrderedSelection selection = new OrderedSelection(CAPACITY);
         OrderAction move = new OrderAction(game, new IssueOrderCommandType(COMMAND_ID, 0), skirmish.getScenario().getMove(), true);
 
-        Assertions.assertEquals(CommandPoint.MOD_LOOP, factory.getCommandPoint());
         Assertions.assertEquals(GameSession.Kind.LOCAL, session.getKind());
-        Assertions.assertEquals(CommandPoint.MOD_LOOP, session.getCommandPoint());
-        Assertions.assertSame(modView, session.getView());
         Assertions.assertSame(local, session.getLocalPlayer());
         Assertions.assertSame(outgoing, session.getCommandSink());
-        Assertions.assertNull(game.getTickRunner().getCommandSource(), "the mod's tick applies the commands");
-        Assertions.assertThrows(IllegalStateException.class, session::runTick);
+        Assertions.assertSame(turns, session.getSimulation().getInputs());
         Assertions.assertNotNull(scout);
 
         selection.select(scout);
+        move.issue(new CommandTranslator(local, outgoing, selection, new KeyBindingTable<>(), (x, y) -> CommandTarget.at(TARGET_X, TARGET_Y)),
+                   CommandTarget.at(TARGET_X, TARGET_Y), false);
+        session.runTick();
+
+        Assertions.assertEquals(1, outgoing.getQueuedCount(), "the simulation asks only the session's inputs");
+        Assertions.assertNotSame(skirmish.getScenario().getMove(), view.getUnitView(scout).getOrderType());
+
         move.issue(new CommandTranslator(local, turns, selection, new KeyBindingTable<>(), (x, y) -> CommandTarget.at(TARGET_X, TARGET_Y)),
                    CommandTarget.at(TARGET_X, TARGET_Y), false);
-        game.getTickRunner().runTick();
-
-        Assertions.assertEquals(1, turns.getQueuedCount(), "the tick runner does not ask the session's controllers");
-
-        session.getCommandSource().applyCommands(game);
+        session.runTick();
 
         Assertions.assertEquals(0, turns.getQueuedCount());
-        Assertions.assertEquals(0, outgoing.getQueuedCount());
-        Assertions.assertSame(skirmish.getScenario().getMove(), modView.getUnitView(scout).getOrderType());
+        Assertions.assertSame(skirmish.getScenario().getMove(), view.getUnitView(scout).getOrderType());
     }
 }

@@ -1,12 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.lockstep;
 
-import org.fogofwarlabs.sc4j.engine.command.CommandRecorder;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerCommandSource;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerSource;
-import org.fogofwarlabs.sc4j.engine.controller.PlayerController;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
@@ -14,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.map.*;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -23,12 +20,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.LongSupplier;
 
 /**
  * Runs engine lockstep machines on the skirmish map: every machine has its own game and session over a transport, every participant plays the
  * scout's player, and the person at each machine orders the scout once at the machine's order tick. A machine may leave the session at a
  * tick; a machine the others dropped stops. The machines record the state hash after every tick and the departures their sessions report,
- * and a machine's game may have a command recorder, for example a replay recorder.
+ * and a machine's simulation may have a recorder, for example a replay recorder.
  */
 public final class LockstepGameScenario {
     /**
@@ -52,6 +50,39 @@ public final class LockstepGameScenario {
     private static final int ROUND_LIMIT_PER_FRAME = 200;
 
     /**
+     * Counts the commands a machine's simulation runs and hands every tick on to the machine's recorder, if one is set.
+     */
+    private static final class CountingRecorder implements TickRecorder {
+        private @Nullable TickRecorder target;
+        private int executed;
+
+        private CountingRecorder() {
+            this.target   = null;
+            this.executed = 0;
+        }
+
+        @Override
+        public void recordTick(int tick, @NotNull LongSupplier tickHash) {
+            TickRecorder recorder = this.target;
+
+            if (recorder != null) {
+                recorder.recordTick(tick, tickHash);
+            }
+        }
+
+        @Override
+        public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
+            TickRecorder recorder = this.target;
+
+            this.executed++;
+
+            if (recorder != null) {
+                recorder.submit(player, type, command);
+            }
+        }
+    }
+
+    /**
      * One machine: its game, its session and the person's scout order it submits.
      */
     public final class Machine {
@@ -61,12 +92,11 @@ public final class LockstepGameScenario {
         private final int orderTick;
 
         private final @NotNull List<@NotNull Long> tickHashes;
-        private int executed;
         private int leaveTick;
         private int leaveReason;
         private boolean left;
 
-        private final @NotNull ControllerCommandSource source;
+        private final @NotNull CountingRecorder counter;
 
         private Machine(@NotNull Game game,
                         @NotNull Function<@NotNull PeerDepartureListener, @NotNull LockstepSession> sessionFactory,
@@ -79,33 +109,13 @@ public final class LockstepGameScenario {
             this.orderTick  = orderTick;
 
             this.tickHashes  = new ArrayList<>();
-            this.executed    = 0;
             this.leaveTick   = -1;
             this.leaveReason = PeerDeparture.NO_REASON;
             this.left        = false;
 
-            PlayerController counting = new PlayerController() {
-                @Override
-                public @NotNull ControllerSource getSource() {
-                    return Machine.this.session.getController().getSource();
-                }
+            this.counter = new CountingRecorder();
 
-                @Override
-                public void collectCommands(@NotNull Game game, @NotNull CommandSink sink) {
-                    Machine.this.session.getController().collectCommands(game, new CommandSink() {
-                        @Override
-                        public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
-                            Machine.this.executed++;
-                            sink.submit(player, type, command);
-                        }
-                    });
-                }
-            };
-
-            this.source = new ControllerCommandSource(List.of(counting));
-
-            this.session.attach(this.game);
-            this.game.getTickRunner().setCommandSource(this.source);
+            this.session.getSimulation().setRecorder(this.counter);
         }
 
         /**
@@ -140,7 +150,7 @@ public final class LockstepGameScenario {
          * @return the commands the session handed over so far
          */
         public int getExecuted() {
-            return this.executed;
+            return this.counter.executed;
         }
 
         /**
@@ -157,12 +167,12 @@ public final class LockstepGameScenario {
         }
 
         /**
-         * Sets the recorder of the commands the machine's game runs, before its first tick.
+         * Sets the recorder of the ticks the machine's simulation runs, before its first tick.
          *
          * @param recorder the recorder, or {@code null} to record nothing
          */
-        public void setRecorder(@Nullable CommandRecorder recorder) {
-            this.source.setRecorder(recorder);
+        public void setRecorder(@Nullable TickRecorder recorder) {
+            this.counter.target = recorder;
         }
 
         /**
@@ -196,7 +206,7 @@ public final class LockstepGameScenario {
                 return false;
             }
 
-            if (!this.session.prepareTick(this.game)) {
+            if (!this.session.prepareTick()) {
                 return false;
             }
 
@@ -204,8 +214,8 @@ public final class LockstepGameScenario {
                 LockstepGameScenario.this.submitScoutOrder(this.game, this.session.getOutgoingSink());
             }
 
-            this.game.getTickRunner().runTick();
-            this.tickHashes.add(this.game.computeStateHash());
+            this.session.runTick();
+            this.tickHashes.add(this.session.getSimulation().computeTickHash());
 
             return true;
         }
@@ -346,7 +356,7 @@ public final class LockstepGameScenario {
         Game game = this.createGame(this.createSetup(seed));
         List<Player> peerPlayers = Collections.nCopies(peerCount, game.getPlayer(SCOUT_SLOT));
 
-        return new Machine(game, listener -> new LockstepSession(transport, this.commands, peer, peerPlayers,
+        return new Machine(game, listener -> new LockstepSession(game, transport, this.commands, peer, peerPlayers,
                                                                  new TurnSchedule(TICKS_PER_TURN, LATENCY_TURNS), null, listener), orderTick);
     }
 

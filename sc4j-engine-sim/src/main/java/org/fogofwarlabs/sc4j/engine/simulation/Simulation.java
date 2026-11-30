@@ -1,0 +1,324 @@
+package org.fogofwarlabs.sc4j.engine.simulation;
+
+import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.LongSupplier;
+
+/**
+ * Runs the ticks of one game: the one driver of every game, local, headless, network or replay. The simulation is bound to its game and its
+ * {@link TickInputs} when it is created; each {@link #tick} prepares the inputs, takes the periodic state hash of its {@link HashSchedule},
+ * runs the game's tick skeleton ({@link org.fogofwarlabs.sc4j.engine.game.tick.TickRunner}) with the inputs' commands at the command point,
+ * then tells its {@link TickListener}s and ends the tick in its {@link TickEffects} journal. Network sessions, rollback timelines and replay
+ * players are drivers on top of it: they run its ticks and supply its inputs.
+ * <p>
+ * A recorder ({@link #setRecorder}) hears each tick once, at its command point: the tick with its hash on demand, then a copy of every command
+ * before it executes. A driver whose ticks may run again with other commands runs them with {@link #tickUnrecorded} and records each tick
+ * once its commands are final ({@link #recordTick}).
+ * <p>
+ * The hash of tick {@code n} ({@link #computeTickHash()}) is the game's state hash between ticks, before tick {@code n}'s commands, with the
+ * clock at tick {@code n}: the one hash point of the lockstep exchange, rollback, replay checkpoints and state snapshots.
+ * <p>
+ * Determinism contract: the commands of a tick come only from the inputs and run at the command point in submission order; listeners and
+ * recorders only read. The simulation is not thread-safe; it runs on the game's thread.
+ */
+public final class Simulation {
+    /**
+     * Executes the commands it receives, after the recorder of a recorded tick got a copy.
+     */
+    private final class ExecutingSink implements CommandSink {
+        /**
+         * Submits one command of a player: hands a copy to the recorder while the tick is recorded and executes it now.
+         *
+         * @param <C>     the command class
+         * @param player  the issuing player
+         * @param type    the command type
+         * @param command the command
+         */
+        @Override
+        public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
+            Simulation simulation = Simulation.this;
+            TickRecorder target = simulation.recording ? simulation.recorder : null;
+
+            if (target != null) {
+                target.submit(player, type, command);
+            }
+
+            type.execute(simulation.game, player, command);
+        }
+    }
+
+    private final @NotNull Game game;
+    private final @NotNull TickInputs inputs;
+
+    private final @NotNull TickEffects effects;
+    private final @NotNull List<@NotNull TickListener> listeners;
+    private final @NotNull ExecutingSink sink;
+    private final @NotNull Runnable commandPoint;
+    private final @NotNull LongSupplier tickHash;
+
+    private @Nullable TickRecorder recorder;
+    private @NotNull HashSchedule hashSchedule;
+    private @Nullable TickHashListener hashListener;
+    private int runningTick;
+    private boolean recording;
+
+    /**
+     * Creates a {@link Simulation} instance of a game without commands.
+     *
+     * @param game the game
+     */
+    public Simulation(@NotNull Game game) {
+        this(game, TickInputs.NONE);
+    }
+
+    /**
+     * Creates a {@link Simulation} instance.
+     *
+     * @param game   the game
+     * @param inputs the inputs of every tick
+     */
+    public Simulation(@NotNull Game game, @NotNull TickInputs inputs) {
+        this.game   = game;
+        this.inputs = inputs;
+
+        this.effects      = new TickEffects();
+        this.listeners    = new ArrayList<>();
+        this.sink         = new ExecutingSink();
+        this.commandPoint = this::applyInputs;
+        this.tickHash     = this::computeTickHash;
+
+        this.recorder     = null;
+        this.hashSchedule = HashSchedule.NONE;
+        this.hashListener = null;
+        this.runningTick  = 0;
+        this.recording    = false;
+    }
+
+    /**
+     * @return the game
+     */
+    public @NotNull Game getGame() {
+        return this.game;
+    }
+
+    /**
+     * @return the inputs of every tick
+     */
+    public @NotNull TickInputs getInputs() {
+        return this.inputs;
+    }
+
+    /**
+     * @return the tick that runs next: the game clock's tick
+     */
+    public int getTick() {
+        return this.game.getClock().getTick();
+    }
+
+    /**
+     * @return {@code true} if a tick failed and the game can run no further tick, {@code false} otherwise
+     */
+    public boolean isFailed() {
+        return this.game.getTickRunner().isFailed();
+    }
+
+    /**
+     * @return the journal of the effects of the ticks that may run again
+     */
+    public @NotNull TickEffects getEffects() {
+        return this.effects;
+    }
+
+    /**
+     * @return the recorder of the ticks, or {@code null} if none is set
+     */
+    public @Nullable TickRecorder getRecorder() {
+        return this.recorder;
+    }
+
+    /**
+     * Sets the recorder of the ticks: from the next recorded tick on it hears every tick and every command. A replay recorder is set before
+     * the game's first tick.
+     *
+     * @param recorder the recorder, or {@code null} to record nothing
+     */
+    public void setRecorder(@Nullable TickRecorder recorder) {
+        this.recorder = recorder;
+    }
+
+    /**
+     * @return the schedule of the periodic state hashes
+     */
+    public @NotNull HashSchedule getHashSchedule() {
+        return this.hashSchedule;
+    }
+
+    /**
+     * Sets the periodic state hashes: before every run of a tick of the schedule, after the inputs prepared it, the listener hears the hash
+     * of the tick.
+     *
+     * @param listener the listener, or {@code null} to take no periodic hash
+     * @param schedule the ticks whose hash the listener hears
+     */
+    public void setHashListener(@Nullable TickHashListener listener, @NotNull HashSchedule schedule) {
+        this.hashListener = listener;
+        this.hashSchedule = schedule;
+    }
+
+    /**
+     * Adds a listener of the ticks and restores; listeners hear them in the order they were added.
+     *
+     * @param listener the listener
+     */
+    public void addTickListener(@NotNull TickListener listener) {
+        this.listeners.add(listener);
+    }
+
+    /**
+     * Removes a listener of the ticks and restores.
+     *
+     * @param listener the listener; a listener that was not added changes nothing
+     */
+    public void removeTickListener(@NotNull TickListener listener) {
+        this.listeners.remove(listener);
+    }
+
+
+    /**
+     * Computes the state hash of the tick that runs next: the game's state hash between ticks, before the tick's commands. At a tick's
+     * command point it gives the same value, as the game is unchanged since the end of the previous tick.
+     *
+     * @return the state hash
+     */
+    public long computeTickHash() {
+        return this.game.computeStateHash();
+    }
+
+    /**
+     * Runs the next tick and records it: prepares the inputs, takes the periodic hash if the schedule asks for it, runs the tick with the
+     * inputs' commands at its command point (the recorder hears the tick there), then tells the listeners and ends the tick in the effect
+     * journal.
+     *
+     * @throws IllegalStateException if an earlier tick failed
+     */
+    public void tick() {
+        this.runTick(true);
+    }
+
+    /**
+     * Runs the next tick as {@link #tick} does, without recording it: for a driver whose ticks may run again with other commands, which records
+     * each tick once its commands are final ({@link #recordTick}).
+     *
+     * @throws IllegalStateException if an earlier tick failed
+     */
+    public void tickUnrecorded() {
+        this.runTick(false);
+    }
+
+    /**
+     * Runs one setup tick: the setup phases inside an active random range, without inputs, tick number, game time or hash, for worlds that
+     * settle before the first tick.
+     *
+     * @throws IllegalStateException if an earlier tick failed
+     */
+    public void setupTick() {
+        this.game.getTickRunner().runSetupTick();
+    }
+
+    /**
+     * Records a tick that ran unrecorded once its commands are final: the recorder hears the tick with the hash of its last run and the commands
+     * the inputs hand over, as at the tick's command point. Each tick is recorded once, in tick order.
+     *
+     * @param tick     the tick
+     * @param tickHash supplies the state hash of the tick's last run
+     * @param inputs   the final inputs of the tick, which hand over its commands again without reading the game
+     */
+    public void recordTick(int tick, @NotNull LongSupplier tickHash, @NotNull TickInputs inputs) {
+        TickRecorder target = this.recorder;
+
+        if (target == null) {
+            return;
+        }
+
+        target.recordTick(tick, tickHash);
+        inputs.submitInputs(this.game, tick, target);
+    }
+
+    /**
+     * Restores the game from a snapshot captured between ticks: the effects of the ticks from the snapshot's tick on run again, and the
+     * listeners hear the restore.
+     *
+     * @param snapshot the snapshot
+     * @throws IOException if the snapshot does not fit the game
+     */
+    public void restore(@NotNull StateSnapshotBuffer snapshot) throws IOException {
+        snapshot.restore(this.game);
+
+        int tick = this.game.getClock().getTick();
+
+        this.effects.rollback(tick);
+
+        for (int index = 0; index < this.listeners.size(); index++) {
+            this.listeners.get(index).onRestore(this.game, tick);
+        }
+    }
+
+    /**
+     * Confirms the ticks below a count: no restore reaches them any more, so the effect journal forgets their effects. A driver that never
+     * restores confirms each tick after it ran.
+     *
+     * @param ticks the ticks confirmed so far; a count lower than the current one changes nothing
+     */
+    public void confirm(int ticks) {
+        this.effects.confirm(ticks);
+    }
+
+    private void runTick(boolean record) {
+        Game current = this.game;
+        int tick = current.getClock().getTick();
+        TickHashListener listener = this.hashListener;
+
+        this.inputs.prepare(current, tick);
+
+        if (listener != null && this.hashSchedule.isHashTick(tick)) {
+            listener.onTickHash(tick, current.computeStateHash());
+        }
+
+        this.runningTick = tick;
+        this.recording   = record && this.recorder != null;
+
+        try {
+            current.getTickRunner().runTick(this.commandPoint);
+        } finally {
+            this.recording = false;
+        }
+
+        for (int index = 0; index < this.listeners.size(); index++) {
+            this.listeners.get(index).onTick(current, tick);
+        }
+
+        this.effects.endTick(tick);
+    }
+
+    /**
+     * Applies the inputs of the running tick at its command point: the recorder of a recorded tick hears the tick first.
+     */
+    private void applyInputs() {
+        TickRecorder target = this.recording ? this.recorder : null;
+
+        if (target != null) {
+            target.recordTick(this.runningTick, this.tickHash);
+        }
+
+        this.inputs.submitInputs(this.game, this.runningTick, this.sink);
+    }
+}

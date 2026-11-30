@@ -6,7 +6,6 @@ import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
-import org.fogofwarlabs.sc4j.engine.client.game.GameSession;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
@@ -20,6 +19,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -168,7 +168,7 @@ final class CursorControllerTest {
 
         skirmish.runTicks(TICKS);
 
-        Unit scout = session.getView().findUnitAt(SCOUT_X, SCOUT_Y);
+        Unit scout = skirmish.getView().findUnitAt(SCOUT_X, SCOUT_Y);
         OrderAction move = new OrderAction(session.getGame(), new IssueOrderCommandType(COMMAND_ID, 0), skirmish.getScenario().getMove(), true);
         DetailSet<Picture> moveCursor = createCursor(1);
         CursorSet cursors = new CursorSet();
@@ -180,7 +180,7 @@ final class CursorControllerTest {
         cursors.setOrderCursor(skirmish.getScenario().getMove(), moveCursor);
         controller.setCursors(cursors);
 
-        try (GameScreen screen = new GameScreen(session, new ImageCanvas(WIDTH, HEIGHT), new PointerCapture(), new EmptyFont(),
+        try (GameScreen screen = new GameScreen(session, skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT), new PointerCapture(), new EmptyFont(),
                                                 new SquareProjection(), new TerrainColors(),
                                                 ContentType::getDebugName, "supply", ContentType::getDebugName)) {
             Assertions.assertEquals(CursorContext.NORMAL, screen.findCursorContext(), "no pointer yet");

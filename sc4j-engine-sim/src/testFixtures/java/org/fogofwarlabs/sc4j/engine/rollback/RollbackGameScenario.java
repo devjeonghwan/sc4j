@@ -1,9 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.rollback;
 
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
-import org.fogofwarlabs.sc4j.engine.command.CommandRecorder;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerCommandSource;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.lockstep.TickInputTransport;
@@ -14,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
+import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -23,6 +22,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.LongSupplier;
 
 /**
  * Runs machines of a tick-stamped engine network game on the skirmish map of {@link LockstepGameScenario}: every machine has its own game and
@@ -78,7 +78,7 @@ public final class RollbackGameScenario {
     /**
      * Records the first ticks into a replay recorder and drops the later ones.
      */
-    private static final class LimitedRecorder implements CommandRecorder {
+    private static final class LimitedRecorder implements TickRecorder {
         private final @NotNull ReplayRecorder recorder;
         private final int tickLimit;
 
@@ -92,20 +92,11 @@ public final class RollbackGameScenario {
         }
 
         @Override
-        public void startTick(@NotNull Game game) {
+        public void recordTick(int tick, @NotNull LongSupplier tickHash) {
             this.recording = this.recorder.getTickCount() < this.tickLimit;
 
             if (this.recording) {
-                this.recorder.startTick(game);
-            }
-        }
-
-        @Override
-        public void startConfirmedTick(long stateHash) {
-            this.recording = this.recorder.getTickCount() < this.tickLimit;
-
-            if (this.recording) {
-                this.recorder.startConfirmedTick(stateHash);
+                this.recorder.recordTick(tick, tickHash);
             }
         }
 
@@ -140,8 +131,9 @@ public final class RollbackGameScenario {
             List<String> reported = new ArrayList<>();
 
             this.game       = game;
-            this.session    = new RollbackSession(transport, RollbackGameScenario.this.lockstep.getCommands(), peer, peerPlayers, settings, policy,
-                                                  InputPrediction.NO_COMMANDS, null, (departure, tick) -> reported.add(tick + " " + departure));
+            this.session    = new RollbackSession(game, transport, RollbackGameScenario.this.lockstep.getCommands(), peer, peerPlayers, settings,
+                                                  policy, InputPrediction.NO_COMMANDS, null,
+                                                  (departure, tick) -> reported.add(tick + " " + departure));
             this.orderTicks = orderTicks.clone();
 
             this.ordered         = new boolean[orderTicks.length];
@@ -154,8 +146,6 @@ public final class RollbackGameScenario {
             this.left            = false;
 
             this.session.setConfirmedHashListener((tick, hash) -> this.confirmedHashes.add(hash));
-            this.session.attach(this.game);
-            this.game.getTickRunner().setCommandSource(new ControllerCommandSource(List.of(this.session.getController())));
         }
 
         /**
@@ -200,12 +190,12 @@ public final class RollbackGameScenario {
         }
 
         /**
-         * Sets the recorder of the confirmed ticks, before the first tick.
+         * Sets the recorder of the confirmed ticks on the machine's simulation, before the first tick.
          *
          * @param recorder the recorder, or {@code null} to record nothing
          */
-        public void setRecorder(@Nullable CommandRecorder recorder) {
-            this.session.setRecorder(recorder);
+        public void setRecorder(@Nullable TickRecorder recorder) {
+            this.session.getSimulation().setRecorder(recorder);
         }
 
         /**
@@ -277,7 +267,7 @@ public final class RollbackGameScenario {
                 }
             }
 
-            return this.session.runTick(this.game);
+            return this.session.runTick();
         }
 
         private boolean isFinished(int frameCount) {
@@ -352,7 +342,7 @@ public final class RollbackGameScenario {
      *
      * @param machine   the machine
      * @param tickLimit the ticks recorded
-     * @return the created recorder, set on the machine's session behind the limit
+     * @return the created recorder, set on the machine's simulation behind the limit
      */
     public @NotNull ReplayRecorder record(@NotNull Machine machine, int tickLimit) {
         ReplayRecorder recorder = this.replayFormat.createRecorder(machine.getGame().getSetup(), CHECKPOINT_INTERVAL);

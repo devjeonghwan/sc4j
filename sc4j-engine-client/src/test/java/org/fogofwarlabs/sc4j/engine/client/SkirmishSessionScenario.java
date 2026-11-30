@@ -1,14 +1,16 @@
 package org.fogofwarlabs.sc4j.engine.client;
 
-import org.fogofwarlabs.sc4j.engine.client.game.GameSession;
-import org.fogofwarlabs.sc4j.engine.client.game.GameSessionFactory;
+import org.fogofwarlabs.sc4j.engine.client.view.GameView;
+import org.fogofwarlabs.sc4j.engine.client.view.StandardGameView;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.map.*;
+import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.util.List;
 
 /**
  * Starts an engine-only client session of the skirmish map without installed game data: two engine default computer players (wardens and raiders), a
@@ -29,9 +31,11 @@ public final class SkirmishSessionScenario {
     private final @NotNull SkirmishScenario scenario;
     private final @NotNull MapModel map;
     private final @NotNull GameSession session;
+    private final @NotNull GameView view;
 
     /**
-     * Creates a {@link SkirmishSessionScenario} instance: loads the map, creates the game, places the map's units and opens a local session.
+     * Creates a {@link SkirmishSessionScenario} instance: loads the map, creates the game, places the map's units and opens a local session
+     * with the engine default view of the local player.
      *
      * @throws IOException if the map cannot be read
      */
@@ -50,12 +54,13 @@ public final class SkirmishSessionScenario {
                 .setSeed(SEED)
                 .build();
         Game game = Game.create(this.scenario.createDefinition(this.map.getTerrain(), data.getTriggers()).build(), setup);
-        GameSessionFactory factory = new GameSessionFactory(this.map.getTerrain(), this.scenario.getBounds(), StandardCombatSystem.FRACTION_BITS,
-                                                            this.scenario.getResourceKinds(), TEAM_COLORS);
+        Player localPlayer = game.getPlayer(LOCAL_SLOT);
 
         this.scenario.prepare(game);
         MapPlacementUtils.placeUnits(game, this.map);
-        this.session = factory.createLocal(game, game.getPlayer(LOCAL_SLOT), List.of());
+        this.session = SessionFactory.createLocal(game, localPlayer);
+        this.view    = new StandardGameView(game, localPlayer, this.map.getTerrain(), this.scenario.getBounds(), StandardCombatSystem.FRACTION_BITS,
+                                            this.scenario.getResourceKinds(), TEAM_COLORS);
     }
 
     /**
@@ -77,6 +82,13 @@ public final class SkirmishSessionScenario {
      */
     public @NotNull GameSession getSession() {
         return this.session;
+    }
+
+    /**
+     * @return the engine default view of the game for the local player
+     */
+    public @NotNull GameView getView() {
+        return this.view;
     }
 
     /**

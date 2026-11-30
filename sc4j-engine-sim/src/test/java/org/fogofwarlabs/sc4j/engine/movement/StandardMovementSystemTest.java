@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.path.StandardPathfindingSystem;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
@@ -118,12 +119,13 @@ final class StandardMovementSystemTest {
     @Test
     void stopped_units_stand_still_and_turn_to_a_direction() {
         Game game = createGame();
+        Simulation simulation = new Simulation(game);
         Unit unit = createUnit(game, 50, 50);
         MovementSystem movement = game.getMovement();
 
         movement.setDestination(unit, 50, 150);
-        game.getTickRunner().runTick();
-        game.getTickRunner().runTick();
+        simulation.tick();
+        simulation.tick();
         movement.stop(unit);
 
         int stoppedX = unit.getPositionX();
@@ -132,7 +134,7 @@ final class StandardMovementSystemTest {
         movement.turnTo(unit, DIRECTION_LEFT);
 
         for (int tick = 0; tick < FRAME_LIMIT; tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
         }
 
         Assertions.assertEquals(stoppedX, unit.getPositionX());
@@ -157,6 +159,7 @@ final class StandardMovementSystemTest {
     @Test
     void collision_default_finds_free_positions_and_makes_units_immovable() {
         Game game = createGame();
+        Simulation simulation = new Simulation(game);
         Unit blocker = createUnit(game, 100, 100);
         Unit unit = createUnit(game, 10, 10);
         CollisionSystem collision = game.getCollision();
@@ -172,7 +175,7 @@ final class StandardMovementSystemTest {
         Assertions.assertEquals(100 - UNIT_SIZE, position.getY());
 
         game.getMovement().setDestination(unit, 60, 10);
-        game.getTickRunner().runTick();
+        simulation.tick();
         collision.makeImmovable(unit);
 
         Assertions.assertTrue(unit.isImmovable());
@@ -188,6 +191,7 @@ final class StandardMovementSystemTest {
     void ground_units_follow_their_path_around_a_wall() {
         ArrayTerrainGrid terrain = createWalledTerrain(WALL_LENGTH);
         Game game = createPathGame(terrain);
+        Simulation simulation = new Simulation(game);
         Unit unit = createUnit(game, TILE_SIZE + TILE_SIZE / 2, TILE_SIZE + TILE_SIZE / 2);
         int destinationX = (WALL_TILE + 2) * TILE_SIZE + TILE_SIZE / 2;
         int lowestY = unit.getPositionY();
@@ -195,7 +199,7 @@ final class StandardMovementSystemTest {
         game.getMovement().setDestination(unit, destinationX, unit.getPositionY());
 
         for (int tick = 0; tick < PATH_TICK_LIMIT && !game.getMovement().isAtDestination(unit); tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
 
             lowestY = Math.max(lowestY, unit.getPositionY());
 
@@ -210,10 +214,11 @@ final class StandardMovementSystemTest {
     @Test
     void ground_units_stop_when_their_destination_cannot_be_reached() {
         Game game = createPathGame(createWalledTerrain(MAP_TILES));
+        Simulation simulation = new Simulation(game);
         Unit unit = createUnit(game, TILE_SIZE + TILE_SIZE / 2, TILE_SIZE + TILE_SIZE / 2);
 
         game.getMovement().setDestination(unit, (WALL_TILE + 2) * TILE_SIZE, TILE_SIZE);
-        game.getTickRunner().runTick();
+        simulation.tick();
 
         Assertions.assertTrue(game.getMovement().isAtDestination(unit));
         Assertions.assertEquals(TILE_SIZE + TILE_SIZE / 2, unit.getPositionX());
@@ -241,10 +246,12 @@ final class StandardMovementSystemTest {
     }
 
     private static int runUntilArrived(@NotNull Game game, @NotNull Unit unit) {
+        Simulation simulation = new Simulation(game);
+
         int maximumSpeed = 0;
 
         for (int tick = 0; tick < FRAME_LIMIT && !game.getMovement().isAtDestination(unit); tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
 
             maximumSpeed = Math.max(maximumSpeed, unit.getCurrentSpeed());
         }

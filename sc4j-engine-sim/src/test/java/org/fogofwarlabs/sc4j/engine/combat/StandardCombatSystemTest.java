@@ -27,6 +27,7 @@ import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.*;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -265,6 +266,7 @@ final class StandardCombatSystemTest {
     @Test
     void attack_orders_pursue_fire_on_cooldown_and_end_after_the_kill() {
         Game game = this.createGame();
+        Simulation simulation = new Simulation(game);
         StandardCombatSystem combat = (StandardCombatSystem) game.getCombat();
         Unit attacker = this.createUnit(game, this.soldier, 0, 10, 40);
         Unit target = this.createUnit(game, this.soldier, 1, 200, 40);
@@ -275,7 +277,7 @@ final class StandardCombatSystemTest {
         game.getOrders().issue(attacker, this.attack, 0, 0, target, INSTRUCTION_LIMIT);
 
         for (int tick = 0; tick < FRAME_LIMIT && game.getUnits().isAllocated(target.getIndex()); tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
 
             int hitPoints = target.getHitPoints() + barrier.getPoints(target);
 
@@ -293,7 +295,7 @@ final class StandardCombatSystemTest {
         Assertions.assertTrue(attacker.getPositionX() > 10);
         Assertions.assertTrue(200 - attacker.getPositionX() <= RIFLE_RANGE);
 
-        game.getTickRunner().runTick();
+        simulation.tick();
 
         Assertions.assertSame(this.guard, attacker.getOrderType());
     }

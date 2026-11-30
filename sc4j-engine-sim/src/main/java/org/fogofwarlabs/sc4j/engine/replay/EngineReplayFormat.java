@@ -145,7 +145,7 @@ public final class EngineReplayFormat implements ReplayFormat {
     }
 
     /**
-     * Creates a recorder of a game created from a setup, set on the game's command source before its first tick.
+     * Creates a recorder of a game created from a setup, set on the game's simulation before its first tick.
      *
      * @param setup              the setup the game was created from
      * @param checkpointInterval the ticks between two state hash checkpoints, {@code 0} for none

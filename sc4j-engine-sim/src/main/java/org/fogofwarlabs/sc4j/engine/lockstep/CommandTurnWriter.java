@@ -49,7 +49,7 @@ public final class CommandTurnWriter implements CommandSink, TurnSource {
     }
 
     /**
-     * Sets the state hash the next turns carry: the local hash of the latest sync hash point.
+     * Sets the state hash the next turns carry: the local hash of the latest hash tick.
      *
      * @param tick the tick the hash belongs to
      * @param hash the state hash after the tick

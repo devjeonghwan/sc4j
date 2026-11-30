@@ -3,9 +3,11 @@ package org.fogofwarlabs.sc4j.engine.rollback;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerSource;
-import org.fogofwarlabs.sc4j.engine.controller.PlayerController;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
+import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
+import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -15,25 +17,26 @@ import java.io.UncheckedIOException;
 
 /**
  * Rolls one game back and runs it again, without any network: the shared core of a {@link RollbackSession} and of a replay seek. The timeline
- * runs the ticks of its game with their {@link TickCommands} and keeps the commands of every tick it can still reach. Before a run of a
- * tick whose commands are not confirmed yet it captures the game's state into a ring of reused {@link StateSnapshotBuffer}s: every
- * {@link #getSnapshotInterval()}-th tick, and any tick with no snapshot within one interval before it. A snapshot is captured between ticks,
- * before the tick's commands, and holds the state hash of the tick.
+ * runs the ticks of its game through the game's {@link Simulation}, which it creates, with each tick's {@link TickInputs}, and keeps the inputs
+ * of every tick it can still reach. Before a run of a tick whose inputs are not confirmed yet it captures the game's state into a ring of reused
+ * {@link StateSnapshotBuffer}s: every {@link #getSnapshotInterval()}-th tick, and any tick with no snapshot within one interval before it. A
+ * snapshot is captured between ticks, before the tick's commands, and holds the state hash of the tick.
  * <ul>
- *     <li>{@link #advance} runs the next new tick with its commands;</li>
- *     <li>{@link #setCommands} replaces the commands of a tick; a tick that ran is dirty from then on;</li>
+ *     <li>{@link #advance} runs the next new tick with its inputs;</li>
+ *     <li>{@link #setInputs} replaces the inputs of a tick; a tick that ran is dirty from then on;</li>
  *     <li>{@link #resimulate} restores the nearest snapshot at or before the first dirty tick and runs the ticks up to the present again, at
  *     most a budget of ticks per call;</li>
  *     <li>{@link #rewind} restores the nearest snapshot at or before a tick and runs the ticks up to it;</li>
- *     <li>{@link #confirm} makes the commands of the ticks below a count final: the timeline releases the snapshots no rewind needs any more and
- *     confirms the effects of the ticks that ran with final commands.</li>
+ *     <li>{@link #confirm} makes the inputs of the ticks below a count final: the timeline releases the snapshots no rewind needs any more and
+ *     confirms the ticks that ran with final inputs in the simulation.</li>
  * </ul>
- * The game's command source asks only the timeline's {@link #getController()}, which hands over the commands of the running tick. The effects
- * of the ticks that may run again go through the timeline's {@link TickEffects} journal, fed by its {@link TickListener}; the timeline
- * measures its captures, restores and simulation in its {@link RollbackCosts}. An owner that never confirms (a replay viewer) keeps every
- * snapshot and the commands of every tick, so its timeline rewinds to any tick it ran.
+ * The timeline runs every tick unrecorded ({@link Simulation#tickUnrecorded}): its owner records each tick once its inputs are final
+ * ({@link Simulation#recordTick}). The simulation's {@link TickListener}s hear every run and restore, and its {@link TickEffects} journal
+ * keeps the effects of the ticks that may run again; the timeline measures its captures, restores and simulation in its
+ * {@link RollbackCosts}. An owner that never confirms (a replay viewer) keeps every snapshot and the inputs of every tick, so its timeline
+ * rewinds to any tick it ran.
  * <p>
- * Determinism contract: the game state is complete in the game's snapshot, the commands of a tick depend only on the tick and the game, and a
+ * Determinism contract: the game state is complete in the game's snapshot, the inputs of a tick depend only on the tick and the game, and a
  * tick listener only reads. The timeline is not thread-safe; it runs on the game's thread.
  */
 public final class RollbackTimeline {
@@ -50,108 +53,93 @@ public final class RollbackTimeline {
      */
     private static final int NO_SNAPSHOT = Integer.MIN_VALUE;
     /**
-     * The first capacity of the rings of commands and snapshots, a power of two.
+     * The first capacity of the rings of inputs and snapshots, a power of two.
      */
     private static final int INITIAL_CAPACITY = 16;
 
     private static final @NotNull Logger LOGGER = Logger.of(RollbackTimeline.class);
 
     /**
-     * Hands over the commands of the running tick.
+     * Hands over the commands of the running tick: the inputs of the timeline's simulation.
      */
-    private final class TimelineController implements PlayerController {
+    private final class RunningInputs implements TickInputs {
         /**
-         * @return where the commands of this controller come from, the timeline's source
-         */
-        @Override
-        public @NotNull ControllerSource getSource() {
-            return RollbackTimeline.this.source;
-        }
-
-        /**
-         * Hands over the commands due at the tick about to run, in their order: the commands of the running tick.
+         * Hands over the commands of a tick at its command point, in their order: those of the running tick's inputs.
          *
-         * @param game the game
-         * @param sink the sink of the commands
+         * @param game the game in its state before the tick's commands
+         * @param tick the tick
+         * @param sink the sink of the commands, which executes them
          * @throws IllegalStateException if the game runs a tick outside the timeline
          */
         @Override
-        public void collectCommands(@NotNull Game game, @NotNull CommandSink sink) {
-            TickCommands commands = RollbackTimeline.this.running;
+        public void submitInputs(@NotNull Game game, int tick, @NotNull CommandSink sink) {
+            TickInputs inputs = RollbackTimeline.this.running;
 
-            if (commands == null) {
+            if (inputs == null) {
                 throw Exceptions.newIllegalStateException("The game runs a tick outside its rollback timeline.");
             }
 
-            commands.submitCommands(game, RollbackTimeline.this.runningTick, sink);
+            inputs.submitInputs(game, tick, sink);
         }
     }
 
-    private final @NotNull ControllerSource source;
     private final int snapshotInterval;
 
-    private final @NotNull TimelineController controller;
-    private final @NotNull TickEffects effects;
+    private final @NotNull Simulation simulation;
     private final @NotNull RollbackCosts costs;
 
-    private @Nullable TickCommands @NotNull [] commands;
+    private @Nullable TickInputs @NotNull [] inputs;
     private @Nullable StateSnapshotBuffer @NotNull [] snapshots;
     private int @NotNull [] snapshotTicks;
     private int snapshotStart;
     private int snapshotCount;
 
-    private @Nullable TickListener tickListener;
     private int tick;
     private int present;
     private int confirmed;
     private int dirty;
-    private @Nullable TickCommands running;
-    private int runningTick;
+    private @Nullable TickInputs running;
     private int rollbackCount;
     private int resimulatedTicks;
 
     /**
-     * Creates a {@link RollbackTimeline} instance before the first tick, with a snapshot before every tick that is not confirmed yet.
+     * Creates a {@link RollbackTimeline} instance of a game before its first tick, with a snapshot before every tick that is not confirmed yet.
      *
-     * @param source where the commands of the timeline's controller come from, for example {@link ControllerSource#NETWORK}
+     * @param game the game, whose simulation the timeline creates
      */
-    public RollbackTimeline(@NotNull ControllerSource source) {
-        this(source, DEFAULT_SNAPSHOT_INTERVAL);
+    public RollbackTimeline(@NotNull Game game) {
+        this(game, DEFAULT_SNAPSHOT_INTERVAL);
     }
 
     /**
-     * Creates a {@link RollbackTimeline} instance before the first tick.
+     * Creates a {@link RollbackTimeline} instance of a game before its first tick.
      *
-     * @param source           where the commands of the timeline's controller come from, for example {@link ControllerSource#NETWORK}
+     * @param game             the game, whose simulation the timeline creates
      * @param snapshotInterval the ticks between two snapshots, at least {@code 1}: a rewind restores at most that many ticks before its
      *                         target and runs the ticks between again
      * @throws IllegalArgumentException if the interval is below {@code 1}
      */
-    public RollbackTimeline(@NotNull ControllerSource source, int snapshotInterval) {
+    public RollbackTimeline(@NotNull Game game, int snapshotInterval) {
         if (snapshotInterval < 1) {
             throw Exceptions.newIllegalArgumentException("Invalid snapshot interval: {0}", snapshotInterval);
         }
 
-        this.source           = source;
         this.snapshotInterval = snapshotInterval;
 
-        this.controller = new TimelineController();
-        this.effects    = new TickEffects();
+        this.simulation = new Simulation(game, new RunningInputs());
         this.costs      = new RollbackCosts();
 
-        this.commands      = new TickCommands[INITIAL_CAPACITY];
+        this.inputs        = new TickInputs[INITIAL_CAPACITY];
         this.snapshots     = new StateSnapshotBuffer[INITIAL_CAPACITY];
         this.snapshotTicks = new int[INITIAL_CAPACITY];
         this.snapshotStart = 0;
         this.snapshotCount = 0;
 
-        this.tickListener     = null;
         this.tick             = 0;
         this.present          = 0;
         this.confirmed        = 0;
         this.dirty            = NO_TICK;
         this.running          = null;
-        this.runningTick      = 0;
         this.rollbackCount    = 0;
         this.resimulatedTicks = 0;
     }
@@ -164,17 +152,10 @@ public final class RollbackTimeline {
     }
 
     /**
-     * @return the controller that hands over the commands of the running tick, the only one the game's command source asks
+     * @return the simulation of the game, which the timeline creates and runs; its listeners hear every run and restore
      */
-    public @NotNull PlayerController getController() {
-        return this.controller;
-    }
-
-    /**
-     * @return the journal of the effects of the ticks that may run again
-     */
-    public @NotNull TickEffects getEffects() {
-        return this.effects;
+    public @NotNull Simulation getSimulation() {
+        return this.simulation;
     }
 
     /**
@@ -182,15 +163,6 @@ public final class RollbackTimeline {
      */
     public @NotNull RollbackCosts getCosts() {
         return this.costs;
-    }
-
-    /**
-     * Sets the listener of the ticks the timeline runs, including the runs again after a restore, and of its restores.
-     *
-     * @param listener the listener, or {@code null} for none
-     */
-    public void setTickListener(@Nullable TickListener listener) {
-        this.tickListener = listener;
     }
 
     /**
@@ -208,7 +180,7 @@ public final class RollbackTimeline {
     }
 
     /**
-     * @return the ticks whose commands are final
+     * @return the ticks whose inputs are final
      */
     public int getConfirmedTick() {
         return this.confirmed;
@@ -222,7 +194,7 @@ public final class RollbackTimeline {
     }
 
     /**
-     * @return {@code true} if a tick that ran got other commands since, so that the ticks from there run again, {@code false} otherwise
+     * @return {@code true} if a tick that ran got other inputs since, so that the ticks from there run again, {@code false} otherwise
      */
     public boolean isDirty() {
         return this.dirty != NO_TICK;
@@ -280,38 +252,37 @@ public final class RollbackTimeline {
 
 
     /**
-     * Runs the next new tick at the present with its commands: the timeline keeps them for the runs again of the tick.
+     * Runs the next new tick at the present with its inputs: the timeline keeps them for the runs again of the tick.
      *
-     * @param game     the game of the timeline
-     * @param commands the commands of the tick
+     * @param inputs the inputs of the tick
      * @throws IllegalStateException if the game is not at the present or a tick is dirty
      */
-    public void advance(@NotNull Game game, @NotNull TickCommands commands) {
+    public void advance(@NotNull TickInputs inputs) {
         if (this.tick != this.present || this.dirty != NO_TICK) {
             throw Exceptions.newIllegalStateException("The rollback timeline runs a new tick only at its present {0} without dirty tick, not at {1}.",
                                                       this.present, this.tick);
         }
 
-        this.ensureCommandCapacity(this.present + 1 - this.getOldestTick());
-        this.commands[this.present & (this.commands.length - 1)] = commands;
-        this.runTick(game);
+        this.ensureInputCapacity(this.present + 1 - this.getOldestTick());
+        this.inputs[this.present & (this.inputs.length - 1)] = inputs;
+        this.runTick();
     }
 
     /**
-     * Replaces the commands of a tick of the timeline. A tick that ran is dirty from then on: the next {@link #resimulate} restores the
-     * game to it and runs it again, also when the same commands object holds other commands now.
+     * Replaces the inputs of a tick of the timeline. A tick that ran is dirty from then on: the next {@link #resimulate} restores the game to
+     * it and runs it again, also when the same inputs object holds other commands now.
      *
-     * @param tick     the tick, from {@link #getConfirmedTick()} and {@link #getOldestTick()} up to before {@link #getPresentTick()}
-     * @param commands the commands of the tick
+     * @param tick   the tick, from {@link #getConfirmedTick()} and {@link #getOldestTick()} up to before {@link #getPresentTick()}
+     * @param inputs the inputs of the tick
      * @throws IllegalArgumentException if the tick is confirmed or outside the timeline
      */
-    public void setCommands(int tick, @NotNull TickCommands commands) {
+    public void setInputs(int tick, @NotNull TickInputs inputs) {
         if (tick < this.confirmed || tick < this.getOldestTick() || tick >= this.present) {
             throw Exceptions.newIllegalArgumentException("The rollback timeline reaches ticks {0} to {1} confirmed below {2}, not tick {3}.",
                                                          this.getOldestTick(), this.present - 1, this.confirmed, tick);
         }
 
-        this.commands[tick & (this.commands.length - 1)] = commands;
+        this.inputs[tick & (this.inputs.length - 1)] = inputs;
 
         if (tick < this.tick) {
             this.dirty = Math.min(this.dirty, tick);
@@ -322,20 +293,19 @@ public final class RollbackTimeline {
      * Brings the game up to the present: restores the nearest snapshot at or before the first dirty tick, if a tick is dirty, and runs the ticks
      * up to the present again, at most a budget of ticks; a longer re-simulation continues at the next call.
      *
-     * @param game   the game of the timeline
      * @param budget the most ticks this call runs, at least {@code 1}
      * @return {@code true} if the game reached the present, {@code false} if the re-simulation continues at the next call
      * @throws IllegalArgumentException if the budget is below {@code 1}
      * @throws IllegalStateException    if the timeline holds no snapshot at or before the dirty tick
      * @throws UncheckedIOException     if a snapshot does not restore
      */
-    public boolean resimulate(@NotNull Game game, int budget) {
+    public boolean resimulate(int budget) {
         if (budget < 1) {
             throw Exceptions.newIllegalArgumentException("Invalid re-simulation budget: {0}", budget);
         }
 
         if (this.dirty != NO_TICK) {
-            this.restore(game, this.dirty);
+            this.restore(this.dirty);
         }
 
         int remaining = budget;
@@ -345,7 +315,7 @@ public final class RollbackTimeline {
                 return false;
             }
 
-            this.runTick(game);
+            this.runTick();
             this.resimulatedTicks++;
             remaining--;
         }
@@ -358,13 +328,12 @@ public final class RollbackTimeline {
      * if that is earlier, when the game is past it, and runs the ticks up to it. The ticks after it stay in the timeline; {@link #resimulate}
      * runs them again.
      *
-     * @param game the game of the timeline
      * @param tick the tick, from {@link #getOldestTick()} up to {@link #getPresentTick()}
      * @throws IllegalArgumentException if the tick is outside the timeline
      * @throws IllegalStateException    if the timeline holds no snapshot at or before the restored tick
      * @throws UncheckedIOException     if a snapshot does not restore
      */
-    public void rewind(@NotNull Game game, int tick) {
+    public void rewind(int tick) {
         if (tick < this.getOldestTick() || tick > this.present) {
             throw Exceptions.newIllegalArgumentException("The rollback timeline reaches ticks {0} to {1}, not tick {2}.", this.getOldestTick(),
                                                          this.present, tick);
@@ -373,21 +342,21 @@ public final class RollbackTimeline {
         int target = Math.min(tick, this.dirty);
 
         if (target < this.tick) {
-            this.restore(game, target);
+            this.restore(target);
         }
 
         while (this.tick < tick) {
-            this.runTick(game);
+            this.runTick();
             this.resimulatedTicks++;
         }
     }
 
     /**
-     * Makes the commands of the ticks below a count final: no {@link #setCommands} reaches them any more, and the ticks from there on are
-     * captured before they run. The timeline releases the snapshots that no rewind needs any more and confirms the effects of the ticks that
-     * ran with final commands.
+     * Makes the inputs of the ticks below a count final: no {@link #setInputs} reaches them any more, and the ticks from there on are
+     * captured before they run. The timeline releases the snapshots that no rewind needs any more and confirms the ticks that ran with final
+     * inputs in the simulation ({@link Simulation#confirm}).
      *
-     * @param ticks the ticks whose commands are final, a count lower than the current one changes nothing
+     * @param ticks the ticks whose inputs are final, a count lower than the current one changes nothing
      */
     public void confirm(int ticks) {
         if (ticks <= this.confirmed) {
@@ -396,27 +365,28 @@ public final class RollbackTimeline {
 
         this.confirmed = ticks;
         this.releaseSnapshots();
-        this.effects.confirm(Math.min(this.confirmed, this.getOldestTick()));
+        this.simulation.confirm(Math.min(this.confirmed, this.getOldestTick()));
     }
 
     /**
-     * Runs the tick {@link #tick}: lets its commands prepare, captures its snapshot if its commands are not final and the snapshot interval
-     * asks for one, and runs the game's tick; the timeline's tick then follows the game's clock.
+     * Runs the tick {@link #tick}: lets its inputs prepare, captures its snapshot if its inputs are not final and the snapshot interval asks for
+     * one, and runs the tick unrecorded through the simulation; the timeline's tick then follows the game's clock.
      */
-    private void runTick(@NotNull Game game) {
+    private void runTick() {
+        Game game = this.simulation.getGame();
         int tick = this.tick;
-        TickCommands tickCommands = this.commands[tick & (this.commands.length - 1)];
+        TickInputs tickInputs = this.inputs[tick & (this.inputs.length - 1)];
 
         if (game.getClock().getTick() != tick) {
             throw Exceptions.newIllegalStateException("The game is at tick {0}, outside its rollback timeline at tick {1}.",
                                                       game.getClock().getTick(), tick);
         }
 
-        if (tickCommands == null) {
-            throw Exceptions.newIllegalStateException("The rollback timeline holds no commands of tick {0}.", tick);
+        if (tickInputs == null) {
+            throw Exceptions.newIllegalStateException("The rollback timeline holds no inputs of tick {0}.", tick);
         }
 
-        tickCommands.prepareRun(game, tick);
+        tickInputs.prepare(game, tick);
 
         if (tick >= this.confirmed && this.isCaptureTick(tick)) {
             this.capture(game, tick);
@@ -424,11 +394,10 @@ public final class RollbackTimeline {
 
         long start = System.nanoTime();
 
-        this.running     = tickCommands;
-        this.runningTick = tick;
+        this.running = tickInputs;
 
         try {
-            game.getTickRunner().runTick();
+            this.simulation.tickUnrecorded();
         } finally {
             this.running = null;
         }
@@ -438,21 +407,15 @@ public final class RollbackTimeline {
         this.tick    = game.getClock().getTick();
         this.present = Math.max(this.present, this.tick);
 
-        TickListener listener = this.tickListener;
-
-        if (listener != null) {
-            listener.onTick(game, tick);
-        }
-
-        this.effects.endTick(tick);
         this.releaseSnapshots();
-        this.effects.confirm(Math.min(this.confirmed, this.getOldestTick()));
+        this.simulation.confirm(Math.min(this.confirmed, this.getOldestTick()));
     }
 
     /**
-     * Restores the nearest snapshot at or before a tick and drops the later ones; the ticks from there up to the present run again.
+     * Restores the nearest snapshot at or before a tick through the simulation and drops the later ones; the ticks from there up to the present
+     * run again.
      */
-    private void restore(@NotNull Game game, int target) {
+    private void restore(int target) {
         int index = this.findSnapshot(target);
 
         if (index < 0) {
@@ -463,7 +426,7 @@ public final class RollbackTimeline {
         long start = System.nanoTime();
 
         try {
-            this.requireSnapshot(index).restore(game);
+            this.simulation.restore(this.requireSnapshot(index));
         } catch (IOException exception) {
             throw Exceptions.newUncheckedIOException(exception);
         }
@@ -473,16 +436,8 @@ public final class RollbackTimeline {
         LOGGER.debug("ROLLBACK: back to tick {0}, {1} ticks run again.", tick, this.present - tick);
 
         this.snapshotCount = index + 1;
-        this.tick          = game.getClock().getTick();
+        this.tick          = this.simulation.getTick();
         this.dirty         = NO_TICK;
-
-        this.effects.rollback(tick);
-
-        TickListener listener = this.tickListener;
-
-        if (listener != null) {
-            listener.onRestore(game, tick);
-        }
     }
 
     /**
@@ -600,10 +555,10 @@ public final class RollbackTimeline {
     }
 
     /**
-     * Grows the ring of the commands so that it holds a number of ticks from the oldest reachable one on.
+     * Grows the ring of the inputs so that it holds a number of ticks from the oldest reachable one on.
      */
-    private void ensureCommandCapacity(int ticks) {
-        int capacity = this.commands.length;
+    private void ensureInputCapacity(int ticks) {
+        int capacity = this.inputs.length;
 
         if (ticks <= capacity) {
             return;
@@ -613,12 +568,12 @@ public final class RollbackTimeline {
             capacity *= 2;
         }
 
-        TickCommands[] grown = new TickCommands[capacity];
+        TickInputs[] grown = new TickInputs[capacity];
 
         for (int tick = this.getOldestTick(); tick < this.present; tick++) {
-            grown[tick & (capacity - 1)] = this.commands[tick & (this.commands.length - 1)];
+            grown[tick & (capacity - 1)] = this.inputs[tick & (this.inputs.length - 1)];
         }
 
-        this.commands = grown;
+        this.inputs = grown;
     }
 }

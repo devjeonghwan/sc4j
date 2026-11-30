@@ -4,8 +4,6 @@ import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
-import org.fogofwarlabs.sc4j.engine.client.game.GameSession;
-import org.fogofwarlabs.sc4j.engine.client.game.GameSessionFactory;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
@@ -16,13 +14,14 @@ import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.world.Camera;
 import org.fogofwarlabs.sc4j.engine.client.world.TerrainColors;
-import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -123,18 +122,15 @@ final class WaitingDialogTest {
 
     private static @NotNull GameSession createNetworkSession(@NotNull SkirmishSessionScenario skirmish, @NotNull LockstepTransport transport) {
         Game game = skirmish.getSession().getGame();
-        GameSessionFactory factory = new GameSessionFactory(skirmish.getMap().getTerrain(), skirmish.getScenario().getBounds(),
-                                                            StandardCombatSystem.FRACTION_BITS, skirmish.getScenario().getResourceKinds(),
-                                                            SkirmishSessionScenario.TEAM_COLORS);
         CommandRegistry<CommandType<?>> commands = new CommandRegistry<>(1);
         Player localPlayer = game.getPlayer(SkirmishSessionScenario.LOCAL_SLOT);
 
         commands.freeze();
 
-        LockstepSession lockstep = new LockstepSession(transport, commands, new LockstepPeer(0), List.of(localPlayer, game.getPlayer(REMOTE_SLOT)),
-                                                       new TurnSchedule(1, 1), null, null);
+        LockstepSession lockstep = new LockstepSession(game, transport, commands, new LockstepPeer(0),
+                                                       List.of(localPlayer, game.getPlayer(REMOTE_SLOT)), new TurnSchedule(1, 1), null, null);
 
-        return factory.createNetwork(game, localPlayer, lockstep, List.of());
+        return SessionFactory.createNetwork(lockstep, localPlayer);
     }
 
     private static void press(@NotNull GameScreen screen, float x, float y) {
@@ -151,11 +147,11 @@ final class WaitingDialogTest {
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
         PressListener listener = new PressListener();
 
-        try (GameScreen localScreen = new GameScreen(skirmish.getSession(), canvas, new PointerCapture(), new FixedFont(),
+        try (GameScreen localScreen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, new PointerCapture(), new FixedFont(),
                                                      new SquareProjection(), new TerrainColors(),
                                                      ContentType::getDebugName, "supply", ContentType::getDebugName);
-             GameScreen screen = new GameScreen(session, canvas, new PointerCapture(), new FixedFont(), new SquareProjection(), new TerrainColors(),
-                                                ContentType::getDebugName, "supply", ContentType::getDebugName)) {
+             GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), new FixedFont(), new SquareProjection(),
+                                                new TerrainColors(), ContentType::getDebugName, "supply", ContentType::getDebugName)) {
             WaitingDialog dialog = screen.getWaitingDialog();
 
             Assertions.assertNull(localScreen.getWaitingDialog(), "a local game has no waiting dialog");
@@ -214,8 +210,8 @@ final class WaitingDialogTest {
         GameSession session = createNetworkSession(skirmish, transport);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
-        try (GameScreen screen = new GameScreen(session, canvas, new PointerCapture(), new FixedFont(), new SquareProjection(), new TerrainColors(),
-                                                ContentType::getDebugName, "supply", ContentType::getDebugName)) {
+        try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), new FixedFont(), new SquareProjection(),
+                                                new TerrainColors(), ContentType::getDebugName, "supply", ContentType::getDebugName)) {
             WaitingDialog dialog = screen.getWaitingDialog();
             Minimap minimap = screen.getMinimap();
             Camera camera = screen.getCamera();

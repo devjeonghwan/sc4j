@@ -61,7 +61,7 @@ final class SelectionFilterTest {
 
         skirmish.runTicks(TICKS);
 
-        return skirmish.getSession().getView();
+        return skirmish.getView();
     }
 
     @Test

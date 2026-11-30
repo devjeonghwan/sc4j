@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -80,12 +81,13 @@ final class DemoSpritesTest {
         try (DemoGameScenario scenario = new DemoGameScenario()) {
             GameSetup setup = scenario.createSetup(SEED);
             Game game = scenario.getGames().createGame(setup);
+            Simulation simulation = new Simulation(game);
             GameView view = createView(scenario, game, scenario.getMaps().require(setup));
             DemoSprites sprites = DemoSprites.load(scenario.getContent(), game.getDefinition().getContent());
             UnitView building = null;
 
             for (int frame = 0; frame < FRAME_LIMIT && building == null && !DemoGames.isOver(game); frame++) {
-                game.getTickRunner().runTick();
+                simulation.tick();
                 building = findNewConstruction(game, view);
             }
 
@@ -102,7 +104,7 @@ final class DemoSpritesTest {
 
             while (building.getConstructionProgress() < UnitView.COMPLETE && building.isPlaced() && building.getType() == type) {
                 columns.add(sprite.selectFrame(building, UP, view.getGameTime()));
-                game.getTickRunner().runTick();
+                simulation.tick();
             }
 
             Assertions.assertEquals(DONE_COLUMN, sprite.selectFrame(building, UP, view.getGameTime()), "the done building");
@@ -126,6 +128,7 @@ final class DemoSpritesTest {
         try (DemoGameScenario scenario = new DemoGameScenario()) {
             GameSetup setup = scenario.createSetup(SEED);
             Game game = scenario.getGames().createGame(setup);
+            Simulation simulation = new Simulation(game);
             MapModel map = scenario.getMaps().require(setup);
             GameView view = createView(scenario, game, map);
             DemoSprites sprites = DemoSprites.load(scenario.getContent(), game.getDefinition().getContent());
@@ -134,7 +137,7 @@ final class DemoSpritesTest {
             ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
             for (int frame = 0; frame < FRAME_LIMIT && view.getProjectiles().isEmpty() && !DemoGames.isOver(game); frame++) {
-                game.getTickRunner().runTick();
+                simulation.tick();
             }
 
             Assertions.assertFalse(view.getProjectiles().isEmpty(), "a ranged unit shoots");
@@ -155,7 +158,7 @@ final class DemoSpritesTest {
                 draw(canvas, viewport, world);
 
                 for (int loop = 0; loop < IMPACT_TICKS && projectiles.getImpactCount() == 0; loop++) {
-                    game.getTickRunner().runTick();
+                    simulation.tick();
                     draw(canvas, viewport, world);
                 }
 

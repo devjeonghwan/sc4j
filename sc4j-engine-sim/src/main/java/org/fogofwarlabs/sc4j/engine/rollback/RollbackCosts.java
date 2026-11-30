@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.TickInputTransport;
 
 /**
  * Holds what a rollback session and its {@link RollbackTimeline} measured during the game, for the session's {@link DelayPolicy}: the time of
- * a tick at the client's game speed (the game's nominal tick duration from the session's attach on, until the client sets its own), the worst
+ * a tick at the client's game speed (the game's nominal tick duration from the session's creation on, until the client sets its own), the worst
  * round trip time to the other participants, and the running averages of a snapshot capture, a snapshot restore and the simulation of one tick
  * on this machine. A value not measured or set yet is {@link #UNKNOWN}.
  * <p>

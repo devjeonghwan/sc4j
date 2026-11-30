@@ -139,7 +139,7 @@ final class SelectionPanelTest {
         WeaponType weapon = game.getContent().getUnitTypes().getGroundWeapon(spearmanType);
         OrderedSelection selection = new OrderedSelection(GROUP_SIZE);
         RecordingFont font = new RecordingFont();
-        SelectionPanel panel = createPanel(skirmish.getSession().getView(), selection, font, NARROW_PANEL_WIDTH);
+        SelectionPanel panel = createPanel(skirmish.getView(), selection, font, NARROW_PANEL_WIDTH);
 
         Player enemy = game.getPlayer(ENEMY_SLOT);
         Unit enemySpearman = production.createUnit(enemy, spearmanType, UNIT_X + ENEMY_DISTANCE, UNIT_Y, 0);
@@ -196,7 +196,7 @@ final class SelectionPanelTest {
         OrderTexts texts = new OrderTexts();
         OrderedSelection selection = new OrderedSelection(GROUP_SIZE);
         RecordingFont font = new RecordingFont();
-        SelectionPanel wide = createPanel(skirmish.getSession().getView(), selection, font, WIDE_PANEL_WIDTH);
+        SelectionPanel wide = createPanel(skirmish.getView(), selection, font, WIDE_PANEL_WIDTH);
         String order = MOVING_TO + " " + content.getGoldMine().getDebugName();
         String carried = "Carrying " + harvest.getCarriedAmount(worker) + " " + content.getGold().getDebugName();
 
@@ -215,7 +215,7 @@ final class SelectionPanelTest {
         Assertions.assertTrue(font.positions.get(orderLine)[0] > font.positions.get(hitPointsLine)[0], "the order stands right of the stats");
 
         RecordingFont narrowFont = new RecordingFont();
-        SelectionPanel narrow = createPanel(skirmish.getSession().getView(), selection, narrowFont, PANEL_WIDTH);
+        SelectionPanel narrow = createPanel(skirmish.getView(), selection, narrowFont, PANEL_WIDTH);
 
         narrow.setOrderTexts(texts);
         draw(narrow);
@@ -227,7 +227,7 @@ final class SelectionPanelTest {
                               "a narrow panel shows the order under the stats");
 
         RecordingFont mineFont = new RecordingFont();
-        SelectionPanel minePanel = createPanel(skirmish.getSession().getView(), selection, mineFont, WIDE_PANEL_WIDTH);
+        SelectionPanel minePanel = createPanel(skirmish.getView(), selection, mineFont, WIDE_PANEL_WIDTH);
 
         selection.select(mine);
         draw(minePanel);
@@ -256,7 +256,7 @@ final class SelectionPanelTest {
         Assertions.assertNotNull(secondWorker);
 
         OrderedSelection selection = new OrderedSelection(GROUP_SIZE);
-        SelectionPanel panel = createPanel(skirmish.getSession().getView(), selection, new RecordingFont(), WIDE_PANEL_WIDTH);
+        SelectionPanel panel = createPanel(skirmish.getView(), selection, new RecordingFont(), WIDE_PANEL_WIDTH);
         List<Unit> cells = new ArrayList<>();
 
         selection.select(List.of(firstWorker, spearman, secondWorker));
@@ -297,7 +297,7 @@ final class SelectionPanelTest {
         }
 
         RecordingFont font = new RecordingFont();
-        SelectionPanel panel = createPanel(skirmish.getSession().getView(), selection, font, WIDE_PANEL_WIDTH);
+        SelectionPanel panel = createPanel(skirmish.getView(), selection, font, WIDE_PANEL_WIDTH);
         int hitPoints = game.getContent().getUnitTypes().getHitPoints(content.getKeeper());
         String name = content.getKeeper().getDebugName();
 
@@ -319,7 +319,7 @@ final class SelectionPanelTest {
                               "the portrait is larger than a third of the panel's height");
 
         RecordingFont narrowFont = new RecordingFont();
-        SelectionPanel narrow = createPanel(skirmish.getSession().getView(), selection, narrowFont, NARROW_PANEL_WIDTH);
+        SelectionPanel narrow = createPanel(skirmish.getView(), selection, narrowFont, NARROW_PANEL_WIDTH);
 
         narrow.setOrderTexts(texts);
         draw(narrow);
@@ -336,7 +336,7 @@ final class SelectionPanelTest {
         StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
         OrderedSelection selection = new OrderedSelection(GROUP_SIZE);
         RecordingFont font = new RecordingFont();
-        SelectionPanel panel = createPanel(skirmish.getSession().getView(), selection, font, WIDE_PANEL_WIDTH);
+        SelectionPanel panel = createPanel(skirmish.getView(), selection, font, WIDE_PANEL_WIDTH);
         String keeperName = content.getKeeper().getDebugName();
 
         Assertions.assertNotNull(player);
@@ -344,7 +344,7 @@ final class SelectionPanelTest {
 
         int keepers = 0;
 
-        for (Unit unit : skirmish.getSession().getView().getUnits()) {
+        for (Unit unit : skirmish.getView().getUnits()) {
             keepers += unit.getOwner() == player && unit.getType() == content.getKeeper() ? 1 : 0;
         }
 
@@ -369,11 +369,11 @@ final class SelectionPanelTest {
         Player enemy = game.getPlayer(ENEMY_SLOT);
         RecordingFont enemyFont = new RecordingFont();
         OrderedSelection enemySelection = new OrderedSelection(GROUP_SIZE);
-        SelectionPanel enemyPanel = createPanel(skirmish.getSession().getView(), enemySelection, enemyFont, WIDE_PANEL_WIDTH);
+        SelectionPanel enemyPanel = createPanel(skirmish.getView(), enemySelection, enemyFont, WIDE_PANEL_WIDTH);
 
         int enemyKeepers = 0;
 
-        for (Unit unit : skirmish.getSession().getView().getUnits()) {
+        for (Unit unit : skirmish.getView().getUnits()) {
             enemyKeepers += unit.getOwner() == enemy && unit.getType() == content.getKeeper() ? 1 : 0;
         }
 
@@ -410,7 +410,7 @@ final class SelectionPanelTest {
 
         RecordingFont font = new RecordingFont();
         String longName = "keeper of the long and winding road through the hills";
-        SelectionPanel panel = new SelectionPanel(skirmish.getSession().getView(), selection, font, type -> longName, ContentType::getDebugName);
+        SelectionPanel panel = new SelectionPanel(skirmish.getView(), selection, font, type -> longName, ContentType::getDebugName);
 
         panel.setBounds(PANEL_LEFT, PANEL_TOP, WIDE_PANEL_WIDTH, PANEL_HEIGHT);
         selection.select(group);
@@ -448,7 +448,7 @@ final class SelectionPanelTest {
 
         OrderedSelection selection = new OrderedSelection(GROUP_SIZE);
         RecordingFont font = new RecordingFont();
-        SelectionPanel panel = createPanel(skirmish.getSession().getView(), selection, font, PANEL_WIDTH);
+        SelectionPanel panel = createPanel(skirmish.getView(), selection, font, PANEL_WIDTH);
 
         selection.select(building);
         draw(panel);
@@ -465,7 +465,7 @@ final class SelectionPanelTest {
         StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
         OrderedSelection selection = new OrderedSelection(GROUP_SIZE);
         RecordingFont font = new RecordingFont();
-        SelectionPanel panel = createPanel(skirmish.getSession().getView(), selection, font, NARROW_PANEL_WIDTH);
+        SelectionPanel panel = createPanel(skirmish.getView(), selection, font, NARROW_PANEL_WIDTH);
         List<Unit> group = new ArrayList<>();
         float[] hovered = null;
 

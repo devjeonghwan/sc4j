@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -51,13 +52,14 @@ final class FollowBehaviorTest {
     @Test
     void followers_move_after_their_target_and_stop_in_range() {
         Game game = this.createGame();
+        Simulation simulation = new Simulation(game);
         Unit target = this.createUnit(game, this.soldier, 200, 40);
         Unit follower = this.createUnit(game, this.soldier, 20, 40);
 
         game.getOrders().issue(follower, this.follow, 0, 0, target, INSTRUCTION_LIMIT);
 
         for (int tick = 0; tick < FRAME_LIMIT; tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
         }
 
         Assertions.assertSame(this.follow, follower.getOrderType());
@@ -69,11 +71,12 @@ final class FollowBehaviorTest {
     @Test
     void a_follow_target_hook_takes_a_target_the_unit_uses() {
         Game game = this.createGame();
+        Simulation simulation = new Simulation(game);
         Unit target = this.createUnit(game, this.transport, 200, 40);
         Unit follower = this.createUnit(game, this.soldier, 20, 40);
 
         game.getOrders().issue(follower, this.follow, 0, 0, target, INSTRUCTION_LIMIT);
-        game.getTickRunner().runTick();
+        simulation.tick();
 
         Assertions.assertSame(this.enter, follower.getOrderType());
         Assertions.assertSame(target, follower.getOrderTargetUnit());
@@ -83,10 +86,11 @@ final class FollowBehaviorTest {
     @Test
     void a_follow_without_target_ends_in_the_idle_order() {
         Game game = this.createGame();
+        Simulation simulation = new Simulation(game);
         Unit follower = this.createUnit(game, this.soldier, 20, 40);
 
         game.getOrders().issue(follower, this.follow, 0, 0, null, INSTRUCTION_LIMIT);
-        game.getTickRunner().runTick();
+        simulation.tick();
 
         Assertions.assertSame(this.guard, follower.getOrderType());
     }

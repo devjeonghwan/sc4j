@@ -28,6 +28,7 @@ import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -430,6 +431,7 @@ final class StandardProductionSystemTest {
     @Test
     void a_trained_soldier_acquires_and_kills_an_enemy() {
         Game game = this.createGame(INSTRUCTION_LIMIT);
+        Simulation simulation = new Simulation(game);
         Player player = game.getPlayer(0);
         Player enemy = game.getPlayer(1);
         StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
@@ -442,7 +444,7 @@ final class StandardProductionSystemTest {
         production.enqueueUnit(producer, this.soldier);
 
         for (int tick = 0; tick < FRAME_LIMIT && game.getUnits().isAllocated(victim.getIndex()); tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
         }
 
         Unit trained = this.findUnit(game, this.soldier);
@@ -451,7 +453,7 @@ final class StandardProductionSystemTest {
         Assertions.assertEquals(0, game.getContent().getProgress().getUnitCount(enemy, this.peasant));
         Assertions.assertTrue(trained.getPositionX() > producer.getPositionX());
 
-        game.getTickRunner().runTick();
+        simulation.tick();
 
         Assertions.assertSame(this.guard, trained.getOrderType());
     }
@@ -483,8 +485,10 @@ final class StandardProductionSystemTest {
     }
 
     private void runTicks(@NotNull Game game, int count) {
+        Simulation simulation = new Simulation(game);
+
         for (int tick = 0; tick < count; tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
         }
     }
 

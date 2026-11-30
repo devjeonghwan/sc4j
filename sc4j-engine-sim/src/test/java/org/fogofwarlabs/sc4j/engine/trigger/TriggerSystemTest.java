@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.trigger;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -209,11 +210,12 @@ final class TriggerSystemTest {
                                    new Operands[]{new Operands(ACTION_LOG, 1), new Operands(ACTION_WAIT, 2), new Operands(ACTION_UNPAUSE, 0),
                                                   new Operands(ACTION_LOG, 2)});
         Game game = createGame(log, List.of(script));
+        Simulation simulation = new Simulation(game);
 
         game.getClock().setPaused(true);
 
         for (int tick = 0; tick < 4; tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
         }
 
         Assertions.assertEquals(List.of("player 1 action 1 tick 0", "player 1 action 2 tick 0"), log);
@@ -229,9 +231,10 @@ final class TriggerSystemTest {
         Script later = new Script(0, new Operands[]{new Operands(CONDITION_TICK_AT_LEAST, 2)}, new Operands[]{new Operands(ACTION_LOG, 3)});
         Script second = new Script(1, new Operands[]{new Operands(CONDITION_ALWAYS, 0)}, new Operands[]{new Operands(ACTION_LOG, 4)});
         Game game = createGame(log, List.of(second, blocked, later));
+        Simulation simulation = new Simulation(game);
 
         for (int tick = 0; tick < 2; tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
         }
 
         Assertions.assertEquals(List.of("never", "tick test 2", "player 1 action 4 tick 1",
@@ -247,8 +250,9 @@ final class TriggerSystemTest {
         Script unknownAction = new Script(0, new Operands[]{new Operands(CONDITION_ALWAYS, 0)},
                                           new Operands[]{new Operands(ACTION_COUNT, 0), new Operands(ACTION_LOG, 6)});
         Game game = createGame(log, List.of(unknownCondition, unknownAction));
+        Simulation simulation = new Simulation(game);
 
-        game.getTickRunner().runTick();
+        simulation.tick();
 
         Assertions.assertEquals(List.of("player 0 action 6 tick 1"), log);
     }

@@ -96,6 +96,13 @@ public final class DemoGames {
     }
 
     /**
+     * @return the game definition of the demo
+     */
+    public @NotNull GameDefinition getDefinition() {
+        return this.definition;
+    }
+
+    /**
      * Creates the setup of a game of two computer players on a two-player map: Dawnhold in the first slot, Cindermaw in the second, and the
      * map's neutral slot.
      *

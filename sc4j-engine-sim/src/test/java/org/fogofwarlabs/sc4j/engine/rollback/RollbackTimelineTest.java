@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.rollback;
 
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerCommandSource;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerSource;
-import org.fogofwarlabs.sc4j.engine.controller.PlayerController;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
+import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the rollback timeline alone on a headless skirmish game without any transport: rewinds to many ticks, replaced commands and
+ * Tests the rollback timeline alone on a headless skirmish game without any transport: rewinds to many ticks, replaced inputs and
  * re-simulations within a budget reach the state hashes of a straight run, a snapshot interval above one captures every interval and rewinds
  * through the nearest earlier snapshot, confirmed ticks release their snapshots, and the effects of ticks that run again are skipped as
  * duplicates or cancelled.
@@ -38,7 +38,7 @@ final class RollbackTimelineTest {
     /**
      * Orders the scout at some ticks.
      */
-    private final class ScoutOrders implements TickCommands {
+    private final class ScoutOrders implements TickInputs {
         private final int @NotNull [] ticks;
 
         private ScoutOrders(int @NotNull ... ticks) {
@@ -46,35 +46,12 @@ final class RollbackTimelineTest {
         }
 
         @Override
-        public void submitCommands(@NotNull Game game, int tick, @NotNull CommandSink sink) {
+        public void submitInputs(@NotNull Game game, int tick, @NotNull CommandSink sink) {
             for (int orderTick : this.ticks) {
                 if (orderTick == tick) {
                     RollbackTimelineTest.this.lockstep.submitScoutOrder(game, sink);
                 }
             }
-        }
-    }
-
-    /**
-     * Hands over the commands of each tick in turn, without timeline.
-     */
-    private static final class StraightController implements PlayerController {
-        private final @NotNull TickCommands commands;
-        private int tick;
-
-        private StraightController(@NotNull TickCommands commands) {
-            this.commands = commands;
-            this.tick     = 0;
-        }
-
-        @Override
-        public @NotNull ControllerSource getSource() {
-            return ControllerSource.HUMAN;
-        }
-
-        @Override
-        public void collectCommands(@NotNull Game game, @NotNull CommandSink sink) {
-            this.commands.submitCommands(game, this.tick++, sink);
         }
     }
 
@@ -92,19 +69,19 @@ final class RollbackTimelineTest {
         RollbackTimeline timeline = this.createTimeline(game, RollbackTimeline.DEFAULT_SNAPSHOT_INTERVAL);
 
         for (int tick = 0; tick < TICK_COUNT; tick++) {
-            timeline.advance(game, orders);
+            timeline.advance(orders);
             Assertions.assertEquals(reference.get(tick + 1), game.computeStateHash());
         }
 
         for (int tick = TICK_COUNT; tick >= 0; tick -= REWIND_STEP) {
-            timeline.rewind(game, tick);
+            timeline.rewind(tick);
             Assertions.assertEquals(tick, timeline.getTick());
             Assertions.assertEquals(reference.get(tick), game.computeStateHash(), "rewind to tick " + tick);
         }
 
-        timeline.rewind(game, FORWARD_REWIND_TICK);
+        timeline.rewind(FORWARD_REWIND_TICK);
         Assertions.assertEquals(reference.get(FORWARD_REWIND_TICK), game.computeStateHash());
-        Assertions.assertTrue(timeline.resimulate(game, TICK_COUNT));
+        Assertions.assertTrue(timeline.resimulate(TICK_COUNT));
         Assertions.assertEquals(reference.get(TICK_COUNT), game.computeStateHash());
         Assertions.assertEquals(TICK_COUNT, timeline.getSnapshotCount());
         Assertions.assertTrue(timeline.getRollbackCount() > 0);
@@ -119,23 +96,23 @@ final class RollbackTimelineTest {
         RollbackTimeline timeline = this.createTimeline(game, RollbackTimeline.DEFAULT_SNAPSHOT_INTERVAL);
 
         for (int tick = 0; tick < TICK_COUNT; tick++) {
-            timeline.advance(game, first);
+            timeline.advance(first);
         }
 
         timeline.confirm(CONFIRMED_TICKS);
         Assertions.assertEquals(CONFIRMED_TICKS, timeline.getOldestTick());
         Assertions.assertEquals(TICK_COUNT - CONFIRMED_TICKS, timeline.getSnapshotCount());
-        Assertions.assertThrows(IllegalArgumentException.class, () -> timeline.setCommands(CONFIRMED_TICKS - 1, replaced));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> timeline.rewind(game, CONFIRMED_TICKS - 1));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> timeline.setInputs(CONFIRMED_TICKS - 1, replaced));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> timeline.rewind(CONFIRMED_TICKS - 1));
 
-        timeline.setCommands(THIRD_ORDER_TICK, replaced);
-        timeline.setCommands(SECOND_ORDER_TICK, replaced);
+        timeline.setInputs(THIRD_ORDER_TICK, replaced);
+        timeline.setInputs(SECOND_ORDER_TICK, replaced);
         Assertions.assertTrue(timeline.isDirty());
-        Assertions.assertThrows(IllegalStateException.class, () -> timeline.advance(game, replaced));
+        Assertions.assertThrows(IllegalStateException.class, () -> timeline.advance(replaced));
 
         int calls = 1;
 
-        while (!timeline.resimulate(game, BUDGET)) {
+        while (!timeline.resimulate(BUDGET)) {
             Assertions.assertEquals(SECOND_ORDER_TICK + BUDGET * calls, timeline.getTick());
             calls++;
         }
@@ -157,7 +134,7 @@ final class RollbackTimelineTest {
         RollbackTimeline timeline = this.createTimeline(game, SNAPSHOT_INTERVAL);
 
         for (int tick = 0; tick < TICK_COUNT; tick++) {
-            timeline.advance(game, orders);
+            timeline.advance(orders);
         }
 
         for (int tick = 0; tick < TICK_COUNT; tick++) {
@@ -166,14 +143,14 @@ final class RollbackTimelineTest {
 
         Assertions.assertEquals(TICK_COUNT / SNAPSHOT_INTERVAL, timeline.getSnapshotCount());
 
-        timeline.rewind(game, INTERVAL_REWIND_TICK);
+        timeline.rewind(INTERVAL_REWIND_TICK);
         Assertions.assertEquals(reference.get(INTERVAL_REWIND_TICK), game.computeStateHash());
         Assertions.assertEquals(INTERVAL_REWIND_TICK % SNAPSHOT_INTERVAL, timeline.getResimulatedTicks());
 
         int restoredTick = REPLACED_ORDER_TICK - REPLACED_ORDER_TICK % SNAPSHOT_INTERVAL;
 
-        timeline.setCommands(REPLACED_ORDER_TICK, replaced);
-        Assertions.assertTrue(timeline.resimulate(game, TICK_COUNT));
+        timeline.setInputs(REPLACED_ORDER_TICK, replaced);
+        Assertions.assertTrue(timeline.resimulate(TICK_COUNT));
         Assertions.assertEquals(replacedReference.get(TICK_COUNT), game.computeStateHash());
         Assertions.assertEquals(INTERVAL_REWIND_TICK % SNAPSHOT_INTERVAL + TICK_COUNT - restoredTick, timeline.getResimulatedTicks());
 
@@ -187,9 +164,9 @@ final class RollbackTimelineTest {
         ScoutOrders replaced = new ScoutOrders(SECOND_ORDER_TICK);
         Game game = this.createGame();
         RollbackTimeline timeline = this.createTimeline(game, RollbackTimeline.DEFAULT_SNAPSHOT_INTERVAL);
-        TickEffects effects = timeline.getEffects();
+        TickEffects effects = timeline.getSimulation().getEffects();
 
-        timeline.setTickListener((played, tick) -> {
+        timeline.getSimulation().addTickListener((played, tick) -> {
             effects.submit(tick, "state", played.computeStateHash(), () -> {
             });
             effects.submit(tick, "players", played.getPlayerCount(), () -> {
@@ -197,12 +174,12 @@ final class RollbackTimelineTest {
         });
 
         for (int tick = 0; tick < TICK_COUNT; tick++) {
-            timeline.advance(game, first);
+            timeline.advance(first);
         }
 
         timeline.confirm(CONFIRMED_TICKS);
-        timeline.setCommands(SECOND_ORDER_TICK, replaced);
-        Assertions.assertTrue(timeline.resimulate(game, TICK_COUNT));
+        timeline.setInputs(SECOND_ORDER_TICK, replaced);
+        Assertions.assertTrue(timeline.resimulate(TICK_COUNT));
 
         Assertions.assertTrue(effects.getSkippedCount() > 0);
         Assertions.assertTrue(effects.getCancelledCount() > 0);
@@ -219,28 +196,23 @@ final class RollbackTimelineTest {
     }
 
     private @NotNull RollbackTimeline createTimeline(@NotNull Game game, int snapshotInterval) {
-        RollbackTimeline timeline = new RollbackTimeline(ControllerSource.HUMAN, snapshotInterval);
-
-        game.getTickRunner().setCommandSource(new ControllerCommandSource(List.of(timeline.getController())));
-
-        return timeline;
+        return new RollbackTimeline(game, snapshotInterval);
     }
 
     /**
-     * Runs a new game straight through the commands, without timeline.
+     * Runs a new game straight through the inputs, without timeline.
      *
      * @return the state hash before every tick and after the last one
      */
-    private @NotNull List<@NotNull Long> runStraight(@NotNull TickCommands commands) throws IOException {
-        Game game = this.createGame();
+    private @NotNull List<@NotNull Long> runStraight(@NotNull TickInputs inputs) throws IOException {
+        Simulation simulation = new Simulation(this.createGame(), inputs);
         List<Long> hashes = new ArrayList<>();
 
-        game.getTickRunner().setCommandSource(new ControllerCommandSource(List.of(new StraightController(commands))));
-        hashes.add(game.computeStateHash());
+        hashes.add(simulation.computeTickHash());
 
         for (int tick = 0; tick < TICK_COUNT; tick++) {
-            game.getTickRunner().runTick();
-            hashes.add(game.computeStateHash());
+            simulation.tick();
+            hashes.add(simulation.computeTickHash());
         }
 
         return hashes;

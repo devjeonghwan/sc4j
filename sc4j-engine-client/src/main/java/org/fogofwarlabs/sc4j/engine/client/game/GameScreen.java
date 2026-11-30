@@ -34,6 +34,7 @@ import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.lockstep.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -43,10 +44,11 @@ import java.util.List;
 import java.util.function.Function;
 
 /**
- * Shows a {@link GameSession} as the engine default in-game screen of an RTS client, built only from engine defaults: the world view (terrain, units,
- * selection, rally points of the selection ({@link RallyLayer}), placement footprint, fog) of a {@link Camera} in the mod's {@link WorldProjection}
- * over the whole framebuffer, over the screen's backdrop where no map lies ({@link #setBackdrop}, by default black, so a mod can set the ground
- * beyond the map's edge apart from unexplored ground), and the HUD over it: the {@link ResourceBar} along the top, and along the bottom the
+ * Shows a headless {@link GameSession} through its read-only {@link GameView} as the engine default in-game screen of an RTS client, built
+ * only from engine defaults: the world view (terrain, units, selection, rally points of the selection ({@link RallyLayer}), placement
+ * footprint, fog) of a {@link Camera} in the mod's {@link WorldProjection} over the whole framebuffer, over the screen's backdrop where no map
+ * lies ({@link #setBackdrop}, by default black, so a mod can set the ground beyond the map's edge apart from unexplored ground), and the HUD
+ * over it: the {@link ResourceBar} along the top, and along the bottom the
  * console: its plate ({@link ConsolePlate}) and on it, in sections apart by a gap, the {@link Minimap}, the {@link SelectionPanel}, a queue panel the
  * mod hosts ({@link #setQueuePanel}, for example a {@link ProductionQueuePanel}) and the {@link CommandCard}. The console spans the whole width at
  * {@link #PANEL_HEIGHT}, or at {@link #CONSOLE_HEIGHT_SHARE} of a lower screen ({@link #getConsoleHeight}); the minimap is as high as the console's
@@ -154,6 +156,7 @@ public final class GameScreen implements AutoCloseable {
 
 
     private final @NotNull GameSession session;
+    private final @NotNull GameView view;
     private final @NotNull Canvas canvas;
     private final @NotNull PointerCapture capture;
     private final @NotNull Function<ResourceKind, String> resourceNames;
@@ -207,6 +210,7 @@ public final class GameScreen implements AutoCloseable {
      * Creates a {@link GameScreen} instance with the colour terrain layer and the footprint unit layer; it uploads nothing until it draws.
      *
      * @param session       the session it shows
+     * @param view          the read-only view of the session's game
      * @param canvas        the canvas it draws on
      * @param capture       the client's pointer capture, which holds the drags of the minimap and the selection box
      * @param font          the font of the HUD texts
@@ -217,6 +221,7 @@ public final class GameScreen implements AutoCloseable {
      * @param typeNames     the shown name of each unit type
      */
     public GameScreen(@NotNull GameSession session,
+                      @NotNull GameView view,
                       @NotNull Canvas canvas,
                       @NotNull PointerCapture capture,
                       @NotNull Font font,
@@ -225,8 +230,7 @@ public final class GameScreen implements AutoCloseable {
                       @NotNull Function<ResourceKind, String> resourceNames,
                       @NotNull String supplyName,
                       @NotNull Function<UnitType, String> typeNames) {
-        this(session, canvas, capture, font, projection, colors,
-             new TerrainLayer(canvas, session.getView(), colors), new UnitLayer(canvas, session.getView()),
+        this(session, view, canvas, capture, font, projection, colors, new TerrainLayer(canvas, view, colors), new UnitLayer(canvas, view),
              resourceNames, supplyName, typeNames);
     }
 
@@ -235,6 +239,7 @@ public final class GameScreen implements AutoCloseable {
      * layers that hold resources.
      *
      * @param session       the session it shows
+     * @param view          the read-only view of the session's game
      * @param canvas        the canvas it draws on
      * @param capture       the client's pointer capture, which holds the drags of the minimap and the selection box
      * @param font          the font of the HUD texts
@@ -247,6 +252,7 @@ public final class GameScreen implements AutoCloseable {
      * @param typeNames     the shown name of each unit type
      */
     public GameScreen(@NotNull GameSession session,
+                      @NotNull GameView view,
                       @NotNull Canvas canvas,
                       @NotNull PointerCapture capture,
                       @NotNull Font font,
@@ -257,12 +263,12 @@ public final class GameScreen implements AutoCloseable {
                       @NotNull Function<ResourceKind, String> resourceNames,
                       @NotNull String supplyName,
                       @NotNull Function<UnitType, String> typeNames) {
-        GameView view = session.getView();
         Player player = session.getLocalPlayer();
         CommandSink sink = session.getCommandSink();
         NetworkSession network = session.getNetworkSession();
 
         this.session       = session;
+        this.view          = view;
         this.canvas        = canvas;
         this.capture       = capture;
         this.resourceNames = resourceNames;
@@ -533,7 +539,7 @@ public final class GameScreen implements AutoCloseable {
     }
 
     private @NotNull HudSkin findSkin(@NotNull HudSkinTable skins) {
-        GameView view = this.session.getView();
+        GameView view = this.view;
         Player local = view.getLocalPlayer();
         Player player = local != null ? local : this.viewedPlayer;
 
@@ -592,7 +598,7 @@ public final class GameScreen implements AutoCloseable {
      * @param milliseconds the time since the last frame
      */
     public void update(long milliseconds) {
-        GameView view = this.session.getView();
+        GameView view = this.view;
         Player player = view.getLocalPlayer();
 
         this.selection.retain(unit -> {
@@ -674,7 +680,7 @@ public final class GameScreen implements AutoCloseable {
      * @param player the local player, or {@code null} for none
      */
     private void updateWaitingProducers(@Nullable Player player) {
-        GameView view = this.session.getView();
+        GameView view = this.view;
         List<Unit> waiting = this.nextWaitingProducers;
         Unit started = null;
 
@@ -758,7 +764,7 @@ public final class GameScreen implements AutoCloseable {
     }
 
     private @NotNull CursorContext findHoverContext(@Nullable Unit unit) {
-        GameView view = this.session.getView();
+        GameView view = this.view;
         Player player = view.getLocalPlayer();
         Player owner = unit != null ? view.getUnitView(unit).getOwner() : null;
 

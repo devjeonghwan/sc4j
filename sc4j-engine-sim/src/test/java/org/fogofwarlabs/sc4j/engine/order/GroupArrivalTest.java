@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
@@ -61,6 +62,7 @@ final class GroupArrivalTest {
     @Test
     void a_group_sent_to_one_point_stops_around_it() {
         Game game = this.createGame();
+        Simulation simulation = new Simulation(game);
         List<Unit> group = new ArrayList<>();
 
         for (int index = 0; index < GROUP_SIZE; index++) {
@@ -74,7 +76,7 @@ final class GroupArrivalTest {
         int tick = 0;
 
         while (tick < FRAME_LIMIT && group.stream().anyMatch(unit -> unit.getOrderType() != this.idle)) {
-            game.getTickRunner().runTick();
+            simulation.tick();
             tick++;
         }
 

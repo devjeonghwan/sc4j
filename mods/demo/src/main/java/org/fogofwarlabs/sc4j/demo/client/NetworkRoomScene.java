@@ -222,7 +222,7 @@ public final class NetworkRoomScene extends DemoMenuScene {
 
         DemoClient demo = this.getDemo();
         DemoNetworkGame network = new DemoNetworkGame(start, this.lobby, NetworkClock.SYSTEM, this.settings, demo.getContent(),
-                                                      demo.getMaps(), demo.getGames(), demo.getReplayFormat(), DemoGameScene.CHECKPOINT_INTERVAL);
+                                                      demo.getGames(), demo.getReplayFormat(), DemoGameScene.CHECKPOINT_INTERVAL);
 
         this.started = true;
         demo.getClient().getScenes().replace(new DemoGameScene(demo, this.menu, network));

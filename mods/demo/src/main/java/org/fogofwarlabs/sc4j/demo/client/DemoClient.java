@@ -7,9 +7,10 @@ import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.dialog.*;
-import org.fogofwarlabs.sc4j.engine.client.game.GameSessionFactory;
 import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
 import org.fogofwarlabs.sc4j.engine.client.text.TextColorHook;
+import org.fogofwarlabs.sc4j.engine.client.view.GameView;
+import org.fogofwarlabs.sc4j.engine.client.view.StandardGameView;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
@@ -19,6 +20,7 @@ import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkAccount;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayFormat;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
@@ -161,17 +163,19 @@ public final class DemoClient implements AutoCloseable {
     }
 
     /**
-     * Creates the factory of a game's sessions: the engine default view with the demo's team colours, and the game's tick runner applying
-     * the commands. The client's games and replays and the headless runner's network games use it.
+     * Creates the read-only view of a game: the engine default view with the demo's team colours. The client's games and replays show their
+     * game through it.
      *
-     * @param content the demo content
-     * @param game    the game
-     * @param map     the game's map
-     * @return the created {@link GameSessionFactory} instance
+     * @param content     the demo content
+     * @param game        the game
+     * @param map         the game's map
+     * @param localPlayer the player of the person at this machine, or {@code null} for a replay or an observer
+     * @return the created {@link GameView} instance
      */
-    public static @NotNull GameSessionFactory createSessionFactory(@NotNull DemoContent content, @NotNull Game game, @NotNull MapModel map) {
-        return new GameSessionFactory(map.getTerrain(), game.getModSystem(TableUnitBounds.KEY), StandardCombatSystem.FRACTION_BITS,
-                                      content.getResourceKinds(), TEAM_COLORS);
+    public static @NotNull GameView createView(@NotNull DemoContent content, @NotNull Game game, @NotNull MapModel map,
+                                               @Nullable Player localPlayer) {
+        return new StandardGameView(game, localPlayer, map.getTerrain(), game.getModSystem(TableUnitBounds.KEY), StandardCombatSystem.FRACTION_BITS,
+                                    content.getResourceKinds(), TEAM_COLORS);
     }
 
     /**

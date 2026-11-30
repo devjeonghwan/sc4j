@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.engine.rollback;
+package org.fogofwarlabs.sc4j.engine.simulation;
 
 /**
  * Represents one effect of a tick that a client shows or plays (a sound, a message, a ping, a camera move), as a {@link TickEffects}

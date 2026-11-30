@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,7 @@ final class DetectionTest {
     @Test
     void detectors_reveal_cloaked_units_in_their_sight_range_to_their_team() {
         Game game = this.createGame();
+        Simulation simulation = new Simulation(game);
         VisibilitySystem visibility = game.getVisibility();
         StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
         Unit tower = production.createUnit(game.getPlayer(0), this.watchtower, 40, 40, 0);
@@ -44,14 +46,14 @@ final class DetectionTest {
         Assertions.assertTrue(visibility.isDetected(game.getPlayer(1), hidden));
         Assertions.assertTrue(visibility.isDetected(game.getPlayer(2), hidden));
 
-        game.getTickRunner().runTick();
+        simulation.tick();
 
         Assertions.assertTrue(visibility.isDetected(game.getPlayer(0), hidden));
         Assertions.assertTrue(visibility.isDetected(game.getPlayer(3), hidden));
         Assertions.assertFalse(visibility.isDetected(game.getPlayer(4), hidden));
 
         hidden.setPosition(40 + SIGHT_RANGE * TILE_SIZE + 10, 40);
-        game.getTickRunner().runTick();
+        simulation.tick();
 
         Assertions.assertFalse(visibility.isDetected(game.getPlayer(0), hidden));
     }

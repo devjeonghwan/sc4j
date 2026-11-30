@@ -1,9 +1,7 @@
-package org.fogofwarlabs.sc4j.engine.client.game;
+package org.fogofwarlabs.sc4j.engine.simulation;
 
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerSource;
-import org.fogofwarlabs.sc4j.engine.controller.PlayerController;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
@@ -13,9 +11,9 @@ import java.util.List;
 
 /**
  * Carries the commands of the person at this machine into a local game: the client submits them as a {@link CommandSink} between ticks, and
- * as the person's {@link PlayerController} the queue hands them to the game at the next tick's command point, in submission order.
+ * as {@link TickInputs} the queue hands them to the game at the next tick's command point, in submission order.
  */
-public final class LocalCommandQueue implements CommandSink, PlayerController {
+public final class LocalInputs implements CommandSink, TickInputs {
     /**
      * Holds one queued command with its type, so that it is handed on with its own type parameter.
      *
@@ -40,9 +38,9 @@ public final class LocalCommandQueue implements CommandSink, PlayerController {
     private final @NotNull List<@NotNull QueuedCommand<?>> commands;
 
     /**
-     * Creates a {@link LocalCommandQueue} instance without commands.
+     * Creates a {@link LocalInputs} instance without commands.
      */
-    public LocalCommandQueue() {
+    public LocalInputs() {
         this.commands = new ArrayList<>();
     }
 
@@ -53,13 +51,6 @@ public final class LocalCommandQueue implements CommandSink, PlayerController {
         return this.commands.size();
     }
 
-    /**
-     * @return where the commands of this controller come from: {@link ControllerSource#HUMAN}, the person at this machine
-     */
-    @Override
-    public @NotNull ControllerSource getSource() {
-        return ControllerSource.HUMAN;
-    }
 
     /**
      * Submits one command of a player: queues it for the next tick.
@@ -75,14 +66,15 @@ public final class LocalCommandQueue implements CommandSink, PlayerController {
     }
 
     /**
-     * Hands over the commands due at the tick about to run, in their order: every queued command in submission order; the queue is empty
+     * Hands over the commands of a tick at its command point, in their order: every queued command in submission order; the queue is empty
      * afterwards.
      *
-     * @param game the game
-     * @param sink the sink of the commands
+     * @param game the game in its state before the tick's commands
+     * @param tick the tick
+     * @param sink the sink of the commands, which executes them
      */
     @Override
-    public void collectCommands(@NotNull Game game, @NotNull CommandSink sink) {
+    public void submitInputs(@NotNull Game game, int tick, @NotNull CommandSink sink) {
         for (int index = 0; index < this.commands.size(); index++) {
             this.commands.get(index).submitTo(sink);
         }

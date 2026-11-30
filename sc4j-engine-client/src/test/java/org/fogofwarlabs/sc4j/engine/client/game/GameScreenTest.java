@@ -43,6 +43,8 @@ import org.fogofwarlabs.sc4j.engine.production.TrainUnitCommandType;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.simulation.LocalInputs;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -260,8 +262,8 @@ final class GameScreenTest {
     void game_screen_draws_the_skirmish_and_issues_commands_from_the_hud_and_the_world() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameSession session = skirmish.getSession();
-        GameView view = session.getView();
-        LocalCommandQueue queue = (LocalCommandQueue) session.getCommandSink();
+        GameView view = skirmish.getView();
+        LocalInputs queue = (LocalInputs) session.getCommandSink();
 
         Assertions.assertNotNull(queue);
 
@@ -277,7 +279,7 @@ final class GameScreenTest {
         HiddenWindowScenario.run(WIDTH, HEIGHT, () -> {
             try (GlCanvas canvas = new GlCanvas(FIELD_PAGE_SIZE);
                  BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
-                 GameScreen screen = new GameScreen(session, canvas, new PointerCapture(), font,
+                 GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), font,
                                                     new SquareProjection(), new TerrainColors(), ContentType::getDebugName,
                                                     "supply", ContentType::getDebugName)) {
                 ConsoleCommandRegistry registry = new ConsoleCommandRegistry(Integer.MAX_VALUE);
@@ -356,7 +358,7 @@ final class GameScreenTest {
         skirmish.runTicks(TICKS);
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
-             GameScreen screen = new GameScreen(skirmish.getSession(), canvas, new PointerCapture(), font,
+             GameScreen screen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, new PointerCapture(), font,
                                                 new SquareProjection(), new TerrainColors(),
                                                 ContentType::getDebugName, "supply", ContentType::getDebugName)) {
             screen.draw(UiSurface.of(WIDTH * DISPLAY_SCALE, HEIGHT * DISPLAY_SCALE, DisplayScale.of(DISPLAY_SCALE, 1)));
@@ -383,7 +385,7 @@ final class GameScreenTest {
         CountingPanel panel = new CountingPanel();
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
-             GameScreen screen = new GameScreen(skirmish.getSession(), canvas, new PointerCapture(), font,
+             GameScreen screen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, new PointerCapture(), font,
                                                 new SquareProjection(), new TerrainColors(),
                                                 ContentType::getDebugName, "supply", ContentType::getDebugName)) {
             HudBlock[] sections = {screen.getMinimap(), screen.getSelectionPanel(), panel, screen.getCommandCard()};
@@ -456,7 +458,7 @@ final class GameScreenTest {
         skirmish.runTicks(TICKS);
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
-             GameScreen screen = new GameScreen(session, canvas, new PointerCapture(), font,
+             GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), font,
                                                 new SquareProjection(), new TerrainColors(), ContentType::getDebugName,
                                                 "supply", ContentType::getDebugName)) {
             screen.setListener(listener);
@@ -466,7 +468,7 @@ final class GameScreenTest {
 
             Assertions.assertTrue(listener.selections.isEmpty(), "a selection changed by code is not reported");
 
-            UnitView keepView = session.getView().getUnitView(keep);
+            UnitView keepView = skirmish.getView().getUnitView(keep);
             float keepX = keepView.getX() - screen.getCamera().getX();
             float keepY = keepView.getY() - screen.getCamera().getY();
 
@@ -502,7 +504,7 @@ final class GameScreenTest {
         Assertions.assertNotNull(keep);
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
-             GameScreen screen = new GameScreen(session, canvas, new PointerCapture(), font,
+             GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), font,
                                                 new SquareProjection(), new TerrainColors(), ContentType::getDebugName,
                                                 "supply", ContentType::getDebugName)) {
             screen.setListener(listener);
@@ -551,7 +553,7 @@ final class GameScreenTest {
         session.runTick();
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
-             GameScreen screen = new GameScreen(session, canvas, new PointerCapture(), font,
+             GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), font,
                                                 new SquareProjection(), new TerrainColors(), ContentType::getDebugName,
                                                 "supply", ContentType::getDebugName)) {
             PlacementLayer placement = screen.getPlacement();
@@ -593,7 +595,7 @@ final class GameScreenTest {
         stack.start(new EmptyScene());
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
-             GameScreen screen = new GameScreen(skirmish.getSession(), canvas, stack.getPointerCapture(), font,
+             GameScreen screen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, stack.getPointerCapture(), font,
                                                 new SquareProjection(), new TerrainColors(),
                                                 ContentType::getDebugName, "supply", ContentType::getDebugName)) {
             Minimap minimap = screen.getMinimap();
@@ -635,17 +637,17 @@ final class GameScreenTest {
 
         skirmish.runTicks(TICKS);
 
-        Unit scout = session.getView().findUnitAt(SCOUT_X, SCOUT_Y);
+        Unit scout = skirmish.getView().findUnitAt(SCOUT_X, SCOUT_Y);
 
         Assertions.assertNotNull(scout);
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
-             GameScreen screen = new GameScreen(session, canvas, new PointerCapture(), font,
+             GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), font,
                                                 new SquareProjection(), new TerrainColors(),
                                                 ContentType::getDebugName, "supply", ContentType::getDebugName)) {
             draw(screen);
 
-            UnitView scoutView = session.getView().getUnitView(scout);
+            UnitView scoutView = skirmish.getView().getUnitView(scout);
             float scoutX = scoutView.getX() - screen.getCamera().getX();
             float scoutY = scoutView.getY() - screen.getCamera().getY();
             float plateY = HEIGHT - GameScreen.SECTION_GAP / 2f;

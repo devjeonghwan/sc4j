@@ -19,7 +19,7 @@ final class StandardMinimapStyleTest {
 
     @Test
     void standard_minimap_style_uses_team_colours_and_shrinks_pings() throws IOException {
-        GameView view = new SkirmishSessionScenario().getSession().getView();
+        GameView view = new SkirmishSessionScenario().getView();
         StandardMinimapStyle style = new StandardMinimapStyle();
         Unit unit = view.getUnits().stream().filter(candidate -> view.getUnitView(candidate).getOwner() != null).findFirst().orElseThrow();
         Player owner = view.getUnitView(unit).getOwner();

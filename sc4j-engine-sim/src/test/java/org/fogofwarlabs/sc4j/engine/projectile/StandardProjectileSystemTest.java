@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.*;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -55,13 +56,14 @@ final class StandardProjectileSystemTest {
     @Test
     void projectiles_fly_to_their_target_and_hit_on_arrival() {
         Game game = this.createGame(FRAME_LIMIT);
+        Simulation simulation = new Simulation(game);
         ProjectileSystem projectiles = game.getModSystem(ProjectileSystem.KEY);
         Unit attacker = this.createUnit(game, 0, 10, 40);
         Unit target = this.createUnit(game, 1, 130, 40);
         int fullHitPoints = target.getHitPoints();
 
         game.getOrders().issue(attacker, this.attack, 0, 0, target, INSTRUCTION_LIMIT);
-        game.getTickRunner().runTick();
+        simulation.tick();
 
         Assertions.assertEquals(1, projectiles.getActiveCount());
         Assertions.assertEquals(fullHitPoints, target.getHitPoints());
@@ -72,7 +74,7 @@ final class StandardProjectileSystemTest {
         while (projectiles.getActiveCount() != 0 && ticks < FRAME_LIMIT) {
             int previousX = projectile.getPositionX();
 
-            game.getTickRunner().runTick();
+            simulation.tick();
             ticks++;
 
             Assertions.assertTrue(projectiles.getActiveCount() == 0 || projectile.getPositionX() > previousX);
@@ -83,7 +85,7 @@ final class StandardProjectileSystemTest {
         Assertions.assertEquals(fullHitPoints - ARROW_DAMAGE * POINT, target.getHitPoints());
 
         for (int tick = 0; tick < FRAME_LIMIT && game.getUnits().isAllocated(target.getIndex()); tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
         }
 
         Assertions.assertFalse(game.getUnits().isAllocated(target.getIndex()));
@@ -92,6 +94,7 @@ final class StandardProjectileSystemTest {
     @Test
     void projectiles_of_a_dead_target_vanish_without_a_hit() {
         Game game = this.createGame(FRAME_LIMIT);
+        Simulation simulation = new Simulation(game);
         ProjectileSystem projectiles = game.getModSystem(ProjectileSystem.KEY);
         Unit attacker = this.createUnit(game, 0, 10, 40);
         Unit target = this.createUnit(game, 1, 130, 40);
@@ -103,7 +106,7 @@ final class StandardProjectileSystemTest {
         Unit bystander = this.createUnit(game, 1, 300, 40);
 
         for (int tick = 0; tick < FRAME_LIMIT && projectiles.getActiveCount() != 0; tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
         }
 
         Assertions.assertEquals(0, projectiles.getActiveCount());
@@ -115,6 +118,7 @@ final class StandardProjectileSystemTest {
     void projectiles_vanish_after_their_flight_time() {
         int flightTime = 3;
         Game game = this.createGame(flightTime);
+        Simulation simulation = new Simulation(game);
         ProjectileSystem projectiles = game.getModSystem(ProjectileSystem.KEY);
         Unit attacker = this.createUnit(game, 0, 10, 40);
         Unit target = this.createUnit(game, 1, 130, 40);
@@ -124,7 +128,7 @@ final class StandardProjectileSystemTest {
         for (int tick = 0; tick < flightTime; tick++) {
             Assertions.assertEquals(1, projectiles.getActiveCount());
 
-            game.getTickRunner().runTick();
+            simulation.tick();
         }
 
         Assertions.assertEquals(0, projectiles.getActiveCount());

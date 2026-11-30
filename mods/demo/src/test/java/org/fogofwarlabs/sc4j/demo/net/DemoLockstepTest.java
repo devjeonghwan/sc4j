@@ -4,13 +4,11 @@ import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
-import org.fogofwarlabs.sc4j.demo.client.DemoClient;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.game.DemoGameScenario;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
-import org.fogofwarlabs.sc4j.engine.client.game.GameSession;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
@@ -34,6 +32,8 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplay;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -291,13 +291,12 @@ final class DemoLockstepTest {
             for (LockstepPeer peer : peers) {
                 Game game = games.createGame(setup);
                 List<Player> peerPlayers = List.of(game.getPlayer(DemoGames.FIRST_SLOT), game.getPlayer(DemoGames.SECOND_SLOT));
-                LockstepSession lockstep = new LockstepSession(network.getTransport(peer), scenario.getContent().getOrders().getCommands(), peer,
-                                                               peerPlayers, DemoNetworkSettings.ANY_PORTS.getSchedule(), null, null);
-                GameSession session = DemoClient.createSessionFactory(scenario.getContent(), game, scenario.getMaps().require(setup))
-                                                .createNetwork(game, peerPlayers.get(peer.getNumber()), lockstep, List.of());
+                LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), scenario.getContent().getOrders().getCommands(),
+                                                               peer, peerPlayers, DemoNetworkSettings.ANY_PORTS.getSchedule(), null, null);
+                GameSession session = SessionFactory.createNetwork(lockstep, peerPlayers.get(peer.getNumber()));
                 ReplayRecorder recorder = format.createRecorder(setup, CHECKPOINT_INTERVAL);
 
-                session.getCommandSource().setRecorder(recorder);
+                session.getSimulation().setRecorder(recorder);
                 machines.add(new Machine(game, session, recorder));
             }
 
@@ -328,13 +327,12 @@ final class DemoLockstepTest {
             for (LockstepPeer peer : peers) {
                 Game game = games.createGame(setup);
                 List<Player> peerPlayers = List.of(game.getPlayer(DemoGames.FIRST_SLOT), game.getPlayer(DemoGames.SECOND_SLOT));
-                LockstepSession lockstep = new LockstepSession(network.getTransport(peer), content.getOrders().getCommands(), peer, peerPlayers,
-                                                               DemoNetworkSettings.ANY_PORTS.getSchedule(), null, null);
-                GameSession session = DemoClient.createSessionFactory(content, game, scenario.getMaps().require(setup))
-                                                .createNetwork(game, peerPlayers.get(peer.getNumber()), lockstep, List.of());
+                LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), content.getOrders().getCommands(), peer,
+                                                               peerPlayers, DemoNetworkSettings.ANY_PORTS.getSchedule(), null, null);
+                GameSession session = SessionFactory.createNetwork(lockstep, peerPlayers.get(peer.getNumber()));
                 ReplayRecorder recorder = format.createRecorder(setup, CHECKPOINT_INTERVAL);
 
-                session.getCommandSource().setRecorder(recorder);
+                session.getSimulation().setRecorder(recorder);
                 machines.add(new Machine(game, session, recorder));
             }
 
@@ -416,9 +414,9 @@ final class DemoLockstepTest {
                                       joinerStart.getSetup().getPlayers().get(DemoGames.SECOND_SLOT).getFaction(), "the joiner's faction choice");
 
                 try (DemoNetworkGame hostGame = new DemoNetworkGame(hostStart, host, NetworkClock.SYSTEM, settings,
-                                                                    scenario.getContent(), scenario.getMaps(), games, format, CHECKPOINT_INTERVAL);
+                                                                    scenario.getContent(), games, format, CHECKPOINT_INTERVAL);
                      DemoNetworkGame joinerGame = new DemoNetworkGame(joinerStart, joiner, NetworkClock.SYSTEM, settings,
-                                                                      scenario.getContent(), scenario.getMaps(), games, format, CHECKPOINT_INTERVAL)) {
+                                                                      scenario.getContent(), games, format, CHECKPOINT_INTERVAL)) {
                     Machine first = new Machine(hostGame.getGame(), hostGame.getSession(), hostGame.getRecorder());
                     Machine second = new Machine(joinerGame.getGame(), joinerGame.getSession(), joinerGame.getRecorder());
 
@@ -549,7 +547,7 @@ final class DemoLockstepTest {
             try {
                 for (int index = 0; index < rooms.size(); index++) {
                     networks.add(new DemoNetworkGame(starts.get(index), rooms.get(index), NetworkClock.SYSTEM, settings, scenario.getContent(),
-                                                     scenario.getMaps(), games, format, CHECKPOINT_INTERVAL));
+                                                     games, format, CHECKPOINT_INTERVAL));
                 }
 
                 List<Machine> machines = new ArrayList<>();

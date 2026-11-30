@@ -262,7 +262,7 @@ Demo: [`DemoRules`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/rules/
 
 **Orders**: an `OrderType` is content; its `OrderBehavior` (`MoveBehavior`, `AttackBehavior`, `GatherBehavior`, `BuildBehavior`, ...) is registered per game: `new StandardOrderSystem((game, behaviors) -> behaviors.register(move, new MoveBehavior(16)))` (arrival distance 16 world pixels). Demo: [`DemoOrders`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/order/DemoOrders.java).
 
-**Commands**: every player action is a command of a `CommandRegistry` of `CommandType`s with fixed ids (`IssueOrderCommandType`, `TrainUnitCommandType`, `ConstructBuildingCommandType`, own types), sent through a `CommandSink` and applied by `ControllerCommandSource` before the tick phases. Replays and network turns carry them: change ids or encoding only with a new mod version.
+**Commands**: every player action is a command of a `CommandRegistry` of `CommandType`s with fixed ids (`IssueOrderCommandType`, `TrainUnitCommandType`, `ConstructBuildingCommandType`, own types), sent through a `CommandSink` and applied by the game's `Simulation` from its `TickInputs` before the tick phases. Replays and network turns carry them: change ids or encoding only with a new mod version.
 
 **Mechanics of your own** plug in here:
 
@@ -361,7 +361,7 @@ The runtime opens window, audio and input, creates the first scene with the `Fir
 
 **Showing a game**:
 
-- `GameSessionFactory.createLocal`, `createReplay`, `createNetwork`; draw from the session's `GameView`, send commands to its `CommandSink`.
+- `SessionFactory.createLocal`, `createReplay`, `createNetwork` (headless `GameSession`, paced by `SimulationPacer`); draw from a `GameView` of the game, send commands to the session's `CommandSink`.
 - `CameraScroll` scrolls the `Camera` (`ContinuousScrollRate`, `SteppedScrollRate`).
 - `WorldView` of `WorldLayer`s: `TerrainLayer` and `UnitLayer` without art; `TilesetLayer` and `UnitSpriteLayer` with the pack's art (detail versions `<id>-2x` to `<id>-4x` on scaled displays, `DetailUtils`, `spriteSheetDetails`).
 - `GameScreen`: default in-game screen (selection, command card, minimap, resource bar, selection panel, fog) in a HUD skin; needs a pack font.
@@ -373,7 +373,7 @@ Demo: [client package](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/cli
 
 ## 11. Computer players
 
-A `PlayerController` whose commands depend only on the game. Default: `StandardComputerPlayerSystem` with `StandardComputerController` (`ComputerSettings`). `ControllerKind.COMPUTER` slots run on every machine of a network game.
+A `ComputerController` that acts in its system's tick phase and sends no commands. Default: `StandardComputerPlayerSystem` with `StandardComputerController` (`ComputerSettings`). `ControllerKind.COMPUTER` slots run on every machine of a network game.
 
 ## 12. Determinism
 
@@ -389,14 +389,14 @@ The client may use anything. Check like `determinismCheck`: two runs and the rep
 
 ## 13. Replays and saved games
 
-`EngineReplayFormat` (`.sc4r`, magic `SC4R`) records the setup and every command with a state hash checkpoint every n ticks (`createRecorder`, set on the `ControllerCommandSource`); `read` and `createController` play it back and count mismatches. `EngineSaveFormat` (magic `SC4S`) stores a game's state. Both load only with an equal identity. Own formats implement `ReplayFormat` and `SaveFormat`. Keep files in the storage (`replays/`, `saves/`); `GameFileListScene` lists them.
+`EngineReplayFormat` (`.sc4r`, magic `SC4R`) records the setup and every command with a state hash checkpoint every n ticks (`createRecorder`, set on the game's `Simulation`); `read` and `createController` play it back and count mismatches. `EngineSaveFormat` (magic `SC4S`) stores a game's state. Both load only with an equal identity. Own formats implement `ReplayFormat` and `SaveFormat`. Keep files in the storage (`replays/`, `saves/`); `GameFileListScene` lists them.
 
 ## 14. Network play
 
 `sc4j-engine-net` runs lockstep games: every machine runs the simulation and exchanges commands in turns.
 
 - `NetworkLobby`: members, slots, factions, ready flags, map transfer (`LobbyMaps`; default `FolderLobbyMaps` over `ModStorage.getMapFolders()` finds maps by digest in `maps/` and saves received ones in `maps/downloads/`), start (`NetworkGameStart`); refuses other identities.
-- `DatagramLockstepTransport`, `LockstepSession`: the turns; `GameSessionFactory.createNetwork` shows the game.
+- `DatagramLockstepTransport`, `LockstepSession`: the turns; `SessionFactory.createNetwork` runs the game.
 - `LanRoomDiscovery`: LAN rooms.
 - Beacon.Link (`ModLaunch.getBeaconLink()`): Internet rooms and community.
 

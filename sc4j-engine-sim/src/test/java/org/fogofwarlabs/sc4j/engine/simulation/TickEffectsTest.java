@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.engine.rollback;
+package org.fogofwarlabs.sc4j.engine.simulation;
 
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;

@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.terrain.ArrayTerrainGrid;
 import org.jetbrains.annotations.NotNull;
@@ -56,6 +57,7 @@ final class StandardComputerControllerTest {
                 .addPlayer(new PlayerSlot(2, ControllerKind.HUMAN, 2, 2, this.scenario.getRaiders()))
                 .build();
         Game game = Game.create(this.scenario.createDefinition(terrain, List.of()).build(), setup);
+        Simulation simulation = new Simulation(game);
         StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
         Player player = game.getPlayer(0);
 
@@ -89,7 +91,7 @@ final class StandardComputerControllerTest {
         controller.contributeStateHash(firstWaveHash);
 
         for (int tick = 0; tick < FRAME_LIMIT && controller.getWaveSize() == firstWave; tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
         }
 
         UnitTypeTable table = game.getContent().getUnitTypes();

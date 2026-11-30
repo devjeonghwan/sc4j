@@ -4,10 +4,10 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerSource;
-import org.fogofwarlabs.sc4j.engine.controller.PlayerController;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -22,19 +22,19 @@ import java.util.List;
  * detection over a {@link LockstepTransport}, with the turns in the engine format ({@link CommandTurn}). The session knows which player of this
  * machine's game each participant plays; a participant without one is an observer, whose turns carry no command.
  * <p>
- * The client submits the local player's commands to {@link #getOutgoingSink()} and runs each tick only once {@link #prepareTick} returns
- * {@code true}; the session's {@link #getController()} ({@link ControllerSource#NETWORK}) is the game's command source controller and hands
- * over the commands of every participant, the local one included, at the tick their turn step runs. At every turn
- * step after the first the session takes the state hash of the tick ({@link Game#computeStateHash()}, between ticks before the tick's
- * commands); each outgoing turn carries the latest one, and every received hash is compared with the local hash of its tick
- * ({@link #getDesyncMonitor()}).
+ * The client submits the local player's commands to {@link #getOutgoingSink()} and calls {@link #runTick}, which runs the game's
+ * {@link Simulation} once {@link #prepareTick} let the tick run; the simulation's inputs are the session's, which hand over the commands of
+ * every participant, the local one included, at the tick their turn step runs. A turn step is a tick whose number is a multiple of the turn's
+ * ticks ({@link TurnSchedule#isTurnTick}). At every turn step after the first the session takes the state hash of the tick
+ * ({@link Simulation#computeTickHash()}, between ticks before the tick's commands); each outgoing turn carries the latest one, and every
+ * received hash is compared with the local hash of its tick ({@link #getDesyncMonitor()}).
  * <p>
  * The session takes the transport's departures at every turn step and reports them to its {@link PeerDepartureListener} with the tick about
  * to run; the transport's
  * waiting state ({@link #getWaitingPeers()}) tells a client whom the barrier awaits and the seconds its waiting dialog shows, and the dialog's
  * drop button drops the overdue participants ({@link #dropWaitingPeers()}).
  * <p>
- * Determinism contract: what the controller hands over at a tick depends only on the received turns; every machine runs the same commands
+ * Determinism contract: what the inputs hand over at a tick depends only on the received turns; every machine runs the same commands
  * at the same tick, in the transport's execution order of the participants and each participant's submission order.
  */
 public final class LockstepSession implements NetworkSession {
@@ -44,32 +44,24 @@ public final class LockstepSession implements NetworkSession {
     private static final int HASH_HISTORY_MARGIN = 2;
 
     /**
-     * Hands over the commands of the received turns at the tick of their turn step.
+     * Hands over the commands of the received turns at the tick of their turn step: the inputs of the session's simulation.
      */
-    private final class TurnController implements PlayerController {
+    private final class TurnInputs implements TickInputs {
         /**
-         * @return where the commands of this controller come from: {@link ControllerSource#NETWORK}, the turns of the session
-         */
-        @Override
-        public @NotNull ControllerSource getSource() {
-            return ControllerSource.NETWORK;
-        }
-
-        /**
-         * Hands over the commands due at the tick about to run, in their order: at a turn step, every received participant's commands in
+         * Hands over the commands of a tick at its command point, in their order: at a turn step, every received participant's commands in
          * execution order; otherwise none.
          *
-         * @param game the game
-         * @param sink the sink of the commands
+         * @param game the game in its state before the tick's commands
+         * @param tick the tick
+         * @param sink the sink of the commands, which executes them
          * @throws IllegalStateException if the tick was not prepared ({@link LockstepSession#prepareTick})
          */
         @Override
-        public void collectCommands(@NotNull Game game, @NotNull CommandSink sink) {
+        public void submitInputs(@NotNull Game game, int tick, @NotNull CommandSink sink) {
             LockstepSession session = LockstepSession.this;
 
             if (!session.prepared) {
-                throw Exceptions.newIllegalStateException("Tick {0} of the lockstep session runs before its turns arrived.",
-                                                          game.getClock().getTick());
+                throw Exceptions.newIllegalStateException("Tick {0} of the lockstep session runs before its turns arrived.", tick);
             }
 
             for (CommandTurn turn : session.dueTurns) {
@@ -91,7 +83,7 @@ public final class LockstepSession implements NetworkSession {
     private final @NotNull StateHashCheck stateHashCheck;
     private final @NotNull DesyncMonitor desyncMonitor;
     private final @Nullable PeerDepartureListener departureListener;
-    private final @NotNull TurnController controller;
+    private final @NotNull Simulation simulation;
     private final @NotNull List<@NotNull CommandTurn> dueTurns;
     private final @NotNull List<@NotNull PeerDeparture> departures;
 
@@ -99,8 +91,9 @@ public final class LockstepSession implements NetworkSession {
     private boolean prepared;
 
     /**
-     * Creates a {@link LockstepSession} instance before the first tick.
+     * Creates a {@link LockstepSession} instance of this machine's game before its first tick: the session creates the game's simulation.
      *
+     * @param game              the game of this machine
      * @param transport         the transport of the session's participants
      * @param commands          the command types of the game by id, which decode the received turns
      * @param localPeer         the local participant, whose player submits to the outgoing sink
@@ -110,7 +103,8 @@ public final class LockstepSession implements NetworkSession {
      * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them ({@link #getDepartures()})
      * @throws IllegalArgumentException if the local participant has no entry in the players
      */
-    public LockstepSession(@NotNull LockstepTransport transport,
+    public LockstepSession(@NotNull Game game,
+                           @NotNull LockstepTransport transport,
                            @NotNull CommandRegistry<? extends CommandType<?>> commands,
                            @NotNull LockstepPeer localPeer, @NotNull List<@Nullable Player> peerPlayers,
                            @NotNull TurnSchedule schedule,
@@ -129,7 +123,7 @@ public final class LockstepSession implements NetworkSession {
         this.stateHashCheck    = new StateHashCheck(schedule.getLatencyTurns() + HASH_HISTORY_MARGIN);
         this.desyncMonitor     = new DesyncMonitor(this.stateHashCheck, desyncListener);
         this.departureListener = departureListener;
-        this.controller        = new TurnController();
+        this.simulation        = new Simulation(game, new TurnInputs());
         this.dueTurns          = new ArrayList<>();
         this.departures        = new ArrayList<>();
 
@@ -172,11 +166,11 @@ public final class LockstepSession implements NetworkSession {
     }
 
     /**
-     * @return the controller that hands over every participant's commands at their turn step, for the game's command source
+     * @return the simulation of this machine's game, whose inputs hand over every participant's commands at their turn step
      */
     @Override
-    public @NotNull PlayerController getController() {
-        return this.controller;
+    public @NotNull Simulation getSimulation() {
+        return this.simulation;
     }
 
     /**
@@ -204,39 +198,25 @@ public final class LockstepSession implements NetworkSession {
     }
 
 
-
-    /**
-     * Attaches the session to this machine's game before its first tick: the session takes the state hashes of its turn steps itself
-     * ({@link #prepareTick}), so the game's sync hash point is turned off.
-     *
-     * @param game the game of this machine
-     */
-    @Override
-    public void attach(@NotNull Game game) {
-        game.getTickRunner().setSyncHashListener(null, 1);
-    }
-
     /**
      * Prepares the next tick: at a turn step, takes the state hash of the tick (after the first step), exchanges the turns over the transport
      * ({@link TurnExchange}) with the latest hash, reports the transport's departures with the tick, checks every received turn's state hash
-     * and decodes its commands for the controller. The client runs the tick only
-     * after this returns {@code true}; while a participant's turn is missing it returns {@code false} and the client calls it again later.
-     * Preparing a prepared tick again does nothing.
+     * and decodes its commands for the session's inputs. The tick runs only after this returns {@code true}; while a participant's turn is
+     * missing it returns {@code false} and the client calls it again later. Preparing a prepared tick again does nothing.
      *
-     * @param game the game of this machine
      * @return {@code true} if the tick may run, {@code false} otherwise (a participant's turn is missing)
      * @throws UncheckedIOException if a received turn is not a turn of the engine format with commands of the game
      */
-    public boolean prepareTick(@NotNull Game game) {
+    public boolean prepareTick() {
         if (this.prepared) {
             return true;
         }
 
-        int tick = game.getClock().getTick();
+        int tick = this.simulation.getTick();
 
         if (this.schedule.isTurnTick(tick)) {
             if (tick > 0 && tick != this.hashedTick) {
-                long hash = game.computeStateHash();
+                long hash = this.simulation.computeTickHash();
 
                 this.stateHashCheck.record(tick, hash);
                 this.outgoing.setStateHash(tick, hash);
@@ -276,19 +256,20 @@ public final class LockstepSession implements NetworkSession {
     }
 
     /**
-     * Runs the next tick of the game if it may run now: prepares it ({@link #prepareTick}) and runs it with the game's tick runner.
+     * Runs the next tick of the game if it may run now: prepares it ({@link #prepareTick}), runs it through the simulation and confirms it, as
+     * a lockstep tick never runs again.
      *
-     * @param game the game of this machine
      * @return {@code true} if a new tick ran, {@code false} otherwise (a participant's turn is missing)
      * @throws UncheckedIOException if a received turn is not a turn of the engine format with commands of the game
      */
     @Override
-    public boolean runTick(@NotNull Game game) {
-        if (!this.prepareTick(game)) {
+    public boolean runTick() {
+        if (!this.prepareTick()) {
             return false;
         }
 
-        game.getTickRunner().runTick();
+        this.simulation.tick();
+        this.simulation.confirm(this.simulation.getTick());
 
         return true;
     }

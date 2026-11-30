@@ -33,6 +33,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
+import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.engine.trigger.PlayerOutcome;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.jetbrains.annotations.NotNull;
@@ -59,7 +60,7 @@ import java.util.stream.Stream;
  * cost back, and the one slot of a building under construction cancels the construction, at scale 1 and 2.
  */
 final class DemoClientTest {
-    private static final long UPDATE_MILLISECONDS = (long) DemoRules.TICK_MILLISECONDS * DemoGameScene.MAXIMUM_TICKS_PER_UPDATE;
+    private static final long UPDATE_MILLISECONDS = (long) DemoRules.TICK_MILLISECONDS * SimulationPacer.DEFAULT_MAXIMUM_TICKS_PER_UPDATE;
     private static final int TICK_LIMIT = 60000;
     private static final int TRAINING_TICKS = 200;
     private static final int START_WORKERS = 4;
@@ -444,7 +445,7 @@ final class DemoClientTest {
             Assertions.assertEquals("Tiller", engineScreen.getCommandCard().getButtons().getFirst().getLabel(), "the town hall trains tillers");
             scenario.press(Key.T);
 
-            for (int tick = 0; tick < TRAINING_TICKS; tick += DemoGameScene.MAXIMUM_TICKS_PER_UPDATE) {
+            for (int tick = 0; tick < TRAINING_TICKS; tick += SimulationPacer.DEFAULT_MAXIMUM_TICKS_PER_UPDATE) {
                 scenario.runUpdate(UPDATE_MILLISECONDS);
             }
 
@@ -466,7 +467,7 @@ final class DemoClientTest {
             scenario.click(PointerButton.RIGHT, viewport.worldToScreenX(mine.getX(), mine.getY()), viewport.worldToScreenY(mine.getX(), mine.getY()));
 
             for (int tick = 0; tick < GATHER_TICKS && game.getEconomy().getAmount(person, gameScene.getDemo().getContent().getGold()) < LARDER_COST;
-                 tick += DemoGameScene.MAXIMUM_TICKS_PER_UPDATE) {
+                 tick += SimulationPacer.DEFAULT_MAXIMUM_TICKS_PER_UPDATE) {
                 scenario.runUpdate(UPDATE_MILLISECONDS);
             }
 

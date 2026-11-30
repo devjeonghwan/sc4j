@@ -1,12 +1,14 @@
 package org.fogofwarlabs.sc4j.engine.rollback;
 
-import org.fogofwarlabs.sc4j.engine.command.CommandRecorder;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
+import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
+import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
+import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -15,6 +17,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.LongSupplier;
 
 /**
  * Tests the rollback session over the in-memory transport: machines that predict while the others run behind roll back and reach the same
@@ -45,22 +48,18 @@ final class RollbackSessionTest {
     /**
      * Records the tick of every command of the confirmed ticks.
      */
-    private static final class TickRecorder implements CommandRecorder {
+    private static final class CommandTickRecorder implements TickRecorder {
         private final @NotNull List<@NotNull Integer> commandTicks;
         private int tickCount;
 
-        private TickRecorder() {
+        private CommandTickRecorder() {
             this.commandTicks = new ArrayList<>();
             this.tickCount    = 0;
         }
 
         @Override
-        public void startTick(@NotNull Game game) {
-            this.tickCount++;
-        }
-
-        @Override
-        public void startConfirmedTick(long stateHash) {
+        public void recordTick(int tick, @NotNull LongSupplier tickHash) {
+            Assertions.assertEquals(this.tickCount, tick, "every tick is recorded once, in order");
             this.tickCount++;
         }
 
@@ -83,9 +82,9 @@ final class RollbackSessionTest {
 
         @Override
         public void onTick(@NotNull Game game, int tick) {
-            this.session.getEffects().submit(tick, "state", game.computeStateHash(), () -> {
+            this.session.getSimulation().getEffects().submit(tick, "state", game.computeStateHash(), () -> {
             });
-            this.session.getEffects().submit(tick, "players", game.getPlayerCount(), () -> {
+            this.session.getSimulation().getEffects().submit(tick, "players", game.getPlayerCount(), () -> {
             });
         }
     }
@@ -152,7 +151,7 @@ final class RollbackSessionTest {
         RollbackGameScenario.Machine machine = this.scenario.createMachine(peer, network.getTransport(peer), 1, RollbackGameScenario.SETTINGS,
                                                                            policy, LONG_DELAY_TICK - 1, LONG_DELAY_TICK, SHORT_DELAY_TICK,
                                                                            LAST_ORDER_TICK);
-        TickRecorder recorder = new TickRecorder();
+        CommandTickRecorder recorder = new CommandTickRecorder();
 
         machine.setRecorder(recorder);
         RollbackGameScenario.run(List.of(machine), DELAY_CHANGE_TICKS, (round, index) -> true, () -> {
@@ -200,11 +199,11 @@ final class RollbackSessionTest {
                                                                           new InputMode[]{InputMode.ROLLBACK, InputMode.ROLLBACK});
         RollbackSession session = machines.get(0).getSession();
 
-        session.setTickListener(new StateEffects(session));
+        session.getSimulation().addTickListener(new StateEffects(session));
         RollbackGameScenario.run(machines, FRAME_COUNT, (round, machine) -> machine == 0 || round % SLOW_PERIOD == 0, () -> {
         });
 
-        TickEffects effects = session.getEffects();
+        TickEffects effects = session.getSimulation().getEffects();
 
         Assertions.assertTrue(session.getRollbackCount() > 0);
         Assertions.assertTrue(effects.getSkippedCount() > 0);

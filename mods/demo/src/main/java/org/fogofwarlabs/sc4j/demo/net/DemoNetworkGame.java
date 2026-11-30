@@ -1,12 +1,9 @@
 package org.fogofwarlabs.sc4j.demo.net;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
-import org.fogofwarlabs.sc4j.demo.client.DemoClient;
 import org.fogofwarlabs.sc4j.demo.client.DemoGameScene;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
-import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
-import org.fogofwarlabs.sc4j.engine.client.game.GameSession;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lockstep.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.net.DatagramLockstepTransport;
@@ -17,19 +14,20 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
 import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.Closeable;
-import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
 /**
  * Runs one machine's part of a demo network game as its room started it: the game of the start's setup, the engine's lockstep transport on
  * the room's network (the machine's game endpoint on this computer, the overlay over Beacon.Link), the engine network session the start
- * names (the turn-based lockstep session, or the tick-stamped rollback session at the demo's tick time) and the network game session of
- * the engine's {@link org.fogofwarlabs.sc4j.engine.client.game.GameSessionFactory}, with a replay recorder of the confirmed ticks. Every
+ * names (the turn-based lockstep session, or the tick-stamped rollback session at the demo's tick time) bound to the game and the headless
+ * network game session of the engine's {@link SessionFactory}, with a replay recorder of the confirmed ticks on the game's simulation. Every
  * machine records the same commands at the same ticks, so the replays of one game are equal on every machine.
  * <p>
  * The computer players of the setup run on every machine (the engine computer player system); the person at this machine plays the slot of
@@ -77,14 +75,13 @@ public final class DemoNetworkGame implements Closeable {
      * @param clock              the clock of the transport's resends and timeouts
      * @param settings           the network settings with the transport's timing
      * @param content            the demo content
-     * @param maps               the demo maps
      * @param games              the demo's games
      * @param format             the replay format of the recording
      * @param checkpointInterval the ticks between two state hash checkpoints of the recording
      * @throws IllegalArgumentException if the demo has no map of the start's setup
      */
     public DemoNetworkGame(@NotNull NetworkGameStart start, @NotNull DemoLobby room, @NotNull NetworkClock clock,
-                           @NotNull DemoNetworkSettings settings, @NotNull DemoContent content, @NotNull DemoMaps maps, @NotNull DemoGames games,
+                           @NotNull DemoNetworkSettings settings, @NotNull DemoContent content, @NotNull DemoGames games,
                            @NotNull EngineReplayFormat format, int checkpointInterval) {
         Game created = games.createGame(start.getSetup());
         DatagramLockstepTransport<?> createdTransport;
@@ -94,8 +91,7 @@ public final class DemoNetworkGame implements Closeable {
         try {
             createdTransport = room.createTransport(start, clock, settings);
             createdNetwork   = start.createNetworkSession(created, createdTransport, content.getOrders().getCommands(), null, null);
-            createdSession   = DemoClient.createSessionFactory(content, created, maps.require(start.getSetup()))
-                                         .createNetwork(created, findLocalPlayer(start, created), createdNetwork, List.of());
+            createdSession   = SessionFactory.createNetwork(createdNetwork, findLocalPlayer(start, created));
         } catch (RuntimeException exception) {
             IgnoreException.execute(
                     room::close
@@ -114,7 +110,7 @@ public final class DemoNetworkGame implements Closeable {
 
         this.left = false;
 
-        this.session.setRecorder(this.recorder);
+        this.session.getSimulation().setRecorder(this.recorder);
     }
 
     /**
@@ -199,7 +195,7 @@ public final class DemoNetworkGame implements Closeable {
         this.transport.poll();
 
         if (this.network instanceof RollbackSession rollback) {
-            return rollback.update(this.game) && rollback.getConfirmedTick() >= rollback.getTick();
+            return rollback.update() && rollback.getConfirmedTick() >= rollback.getTick();
         }
 
         return true;

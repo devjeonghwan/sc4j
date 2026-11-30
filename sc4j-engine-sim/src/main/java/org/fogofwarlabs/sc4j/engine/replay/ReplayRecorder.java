@@ -2,31 +2,33 @@ package org.fogofwarlabs.sc4j.engine.replay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
-import org.fogofwarlabs.sc4j.engine.command.CommandRecorder;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
-import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.HashSchedule;
+import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.LongSupplier;
 
 /**
- * Records a running game for the engine replay format: the {@link CommandRecorder} of the game's command source
- * ({@link org.fogofwarlabs.sc4j.engine.controller.ControllerCommandSource#setRecorder}), so it sees every command the game runs, of every
- * controller (the local person, the network turns, the computer players), at the tick it runs. Every
- * {@link #getCheckpointInterval() checkpoint interval} ticks it also takes the game's state hash, which a replay viewer compares with its
- * own. {@link #createReplay()} gives the replay recorded so far; {@link EngineReplayFormat#write} writes it.
+ * Records a running game for the engine replay format: the {@link TickRecorder} of the game's simulation
+ * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#setRecorder}), so it hears every tick once and every command the game runs, of every
+ * input (the local person, the network turns, a mod's own stream), at the tick it runs. Computer players act in their system's phase and send
+ * no command; a replay runs them again. Every {@link #getCheckpointInterval() checkpoint interval} ticks it also keeps the tick's state hash,
+ * which a replay viewer compares with its own. {@link #createReplay()} gives the replay recorded so far; {@link EngineReplayFormat#write}
+ * writes it.
  * <p>
- * The recorder is set on the command source before the game's first tick and used on the game's thread. It encodes each command's payload
- * when the command runs, so a command object changed later does not change the recording.
+ * The recorder is set on the simulation before the game's first tick and used on the game's thread. It encodes each command's payload when
+ * the command runs, so a command object changed later does not change the recording.
  */
-public final class ReplayRecorder implements CommandRecorder {
+public final class ReplayRecorder implements TickRecorder {
     private final @NotNull ModIdentity identity;
     private final @NotNull GameSetup setup;
-    private final int checkpointInterval;
+    private final @NotNull HashSchedule checkpointSchedule;
 
     private final @NotNull CommandOutput payload;
     private final @NotNull List<@NotNull RecordedCommand> commands;
@@ -49,7 +51,7 @@ public final class ReplayRecorder implements CommandRecorder {
 
         this.identity           = identity;
         this.setup              = setup;
-        this.checkpointInterval = checkpointInterval;
+        this.checkpointSchedule = checkpointInterval == 0 ? HashSchedule.NONE : HashSchedule.every(checkpointInterval);
 
         this.payload     = new CommandOutput();
         this.commands    = new ArrayList<>();
@@ -61,7 +63,7 @@ public final class ReplayRecorder implements CommandRecorder {
      * @return the ticks between two state hash checkpoints, {@code 0} for none
      */
     public int getCheckpointInterval() {
-        return this.checkpointInterval;
+        return this.checkpointSchedule.getInterval();
     }
 
     /**
@@ -73,30 +75,21 @@ public final class ReplayRecorder implements CommandRecorder {
 
 
     /**
-     * Called at the command point of a tick, before the tick's commands: counts the tick and, at every checkpoint interval after the
-     * first tick, takes the state hash of the tick.
+     * Called once per recorded tick, before the tick's commands: counts the tick and, at every checkpoint interval after the first tick, keeps
+     * the state hash of the tick.
      *
-     * @param game the game, in its state after the previous tick
+     * @param tick     the tick, the next one the recorder has not recorded
+     * @param tickHash supplies the state hash of the tick on demand
+     * @throws IllegalStateException if the tick is not the next unrecorded one
      */
     @Override
-    public void startTick(@NotNull Game game) {
-        if (this.isCheckpointTick()) {
-            this.checkpoints.add(new StateCheckpoint(this.tickCount, game.computeStateHash()));
+    public void recordTick(int tick, @NotNull LongSupplier tickHash) {
+        if (tick != this.tickCount) {
+            throw Exceptions.newIllegalStateException("The replay recorder records tick {0} after {1} recorded ticks.", tick, this.tickCount);
         }
 
-        this.tickCount++;
-    }
-
-    /**
-     * Called in place of {@link #startTick} for a tick that the caller confirmed after the game ran past it: counts the tick and, at
-     * every checkpoint interval after the first tick, takes the given state hash of the tick.
-     *
-     * @param stateHash the state hash of the game in its state after the previous tick
-     */
-    @Override
-    public void startConfirmedTick(long stateHash) {
-        if (this.isCheckpointTick()) {
-            this.checkpoints.add(new StateCheckpoint(this.tickCount, stateHash));
+        if (this.checkpointSchedule.isHashTick(tick)) {
+            this.checkpoints.add(new StateCheckpoint(tick, tickHash.getAsLong()));
         }
 
         this.tickCount++;
@@ -140,9 +133,5 @@ public final class ReplayRecorder implements CommandRecorder {
      */
     public @NotNull EngineReplay createReplay() {
         return new EngineReplay(this.identity, this.setup, this.tickCount, this.commands, this.checkpoints);
-    }
-
-    private boolean isCheckpointTick() {
-        return this.checkpointInterval > 0 && this.tickCount > 0 && this.tickCount % this.checkpointInterval == 0;
     }
 }

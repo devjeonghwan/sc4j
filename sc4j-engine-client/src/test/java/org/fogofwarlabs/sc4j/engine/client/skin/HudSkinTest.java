@@ -103,7 +103,7 @@ final class HudSkinTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> HudSkin.builder().setTooltip(ColorBoxStyle.NONE, -1));
         Assertions.assertThrows(IllegalArgumentException.class, () -> HudSkin.builder().setDialog(ColorBoxStyle.NONE, -1));
 
-        try (GameScreen screen = new GameScreen(skirmish.getSession(), canvas, new PointerCapture(), new EmptyFont(),
+        try (GameScreen screen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, new PointerCapture(), new EmptyFont(),
                                                 new SquareProjection(), new TerrainColors(),
                                                 ContentType::getDebugName, "supply", ContentType::getDebugName)) {
             screen.setSkins(table);

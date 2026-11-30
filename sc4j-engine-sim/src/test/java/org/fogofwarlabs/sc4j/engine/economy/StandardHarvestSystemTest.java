@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.engine.order.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -60,6 +61,7 @@ final class StandardHarvestSystemTest {
     @Test
     void workers_carry_trips_until_the_containers_are_empty() {
         Game game = this.createGame();
+        Simulation simulation = new Simulation(game);
         Player player = game.getPlayer(0);
         StandardHarvestSystem harvest = (StandardHarvestSystem) game.getModSystem(HarvestSystem.KEY);
         Unit hallUnit = this.createUnit(game, 0, this.hall, 100, 100);
@@ -79,7 +81,7 @@ final class StandardHarvestSystemTest {
         int carriedMaximum = 0;
 
         for (int tick = 0; tick < FRAME_LIMIT && worker.getOrderType() != this.idle; tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
 
             carriedMaximum = Math.max(carriedMaximum, harvest.getCarriedAmount(worker));
         }

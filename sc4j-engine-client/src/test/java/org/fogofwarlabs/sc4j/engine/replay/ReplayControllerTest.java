@@ -1,12 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.replay;
 
-import org.fogofwarlabs.sc4j.engine.client.game.GameSession;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerCommandSource;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.jetbrains.annotations.NotNull;
@@ -120,14 +120,12 @@ final class ReplayControllerTest {
 
         EngineReplay replay = lockstepFormat.read(lockstepFormat.write(recorder.createReplay()));
         ReplayController controller = replay.createController(null);
-        Game game = lockstep.createGame(replay.getSetup());
+        Simulation simulation = new Simulation(lockstep.createGame(replay.getSetup()), controller);
         List<Long> played = new ArrayList<>();
 
-        game.getTickRunner().setCommandSource(new ControllerCommandSource(List.of(controller)));
-
         while (!controller.isFinished()) {
-            game.getTickRunner().runTick();
-            played.add(game.computeStateHash());
+            simulation.tick();
+            played.add(simulation.computeTickHash());
         }
 
         Assertions.assertEquals(2, replay.getCommandCount());

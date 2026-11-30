@@ -262,7 +262,7 @@ registration.getSimulation()
 
 **명령**: `OrderType`은 콘텐츠이고, 그 `OrderBehavior`(`MoveBehavior`, `AttackBehavior`, `GatherBehavior`, `BuildBehavior` 등)는 게임마다 등록합니다: `new StandardOrderSystem((game, behaviors) -> behaviors.register(move, new MoveBehavior(16)))`(도착 거리 16 월드 픽셀). 데모: [`DemoOrders`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/order/DemoOrders.java).
 
-**커맨드**: 플레이어의 모든 행동은 고정 id를 가진 `CommandType`들의 `CommandRegistry`에 속한 커맨드입니다(`IssueOrderCommandType`, `TrainUnitCommandType`, `ConstructBuildingCommandType`, 자기 타입). `CommandSink`로 보내고, `ControllerCommandSource`가 틱 단계 전에 적용합니다. 리플레이와 네트워크 턴이 이를 담으므로 id나 인코딩은 새 모드 버전에서만 바꿉니다.
+**커맨드**: 플레이어의 모든 행동은 고정 id를 가진 `CommandType`들의 `CommandRegistry`에 속한 커맨드입니다(`IssueOrderCommandType`, `TrainUnitCommandType`, `ConstructBuildingCommandType`, 자기 타입). `CommandSink`로 보내고, 게임의 `Simulation`이 `TickInputs`에서 받아 틱 단계 전에 적용합니다. 리플레이와 네트워크 턴이 이를 담으므로 id나 인코딩은 새 모드 버전에서만 바꿉니다.
 
 **자기만의 메커니즘**의 연결 지점:
 
@@ -361,7 +361,7 @@ for (String file : List.of("maps/first-field.json")) {
 
 **게임 보여 주기**:
 
-- `GameSessionFactory.createLocal`, `createReplay`, `createNetwork`. 세션의 `GameView`에서 그리고 `CommandSink`로 커맨드를 보냅니다.
+- `SessionFactory.createLocal`, `createReplay`, `createNetwork`(헤드리스 `GameSession`, 속도는 `SimulationPacer`). 게임의 `GameView`에서 그리고 세션의 `CommandSink`로 커맨드를 보냅니다.
 - `CameraScroll`이 `Camera`를 스크롤합니다(`ContinuousScrollRate`, `SteppedScrollRate`).
 - `WorldLayer`들의 `WorldView`: 그림 없이 `TerrainLayer`와 `UnitLayer`, 팩의 그림으로 `TilesetLayer`와 `UnitSpriteLayer`(배율 있는 화면에서는 고해상도 판 `<id>-2x`부터 `<id>-4x`까지, `DetailUtils`, `spriteSheetDetails`).
 - `GameScreen`: HUD 스킨 안의 기본 게임 화면(선택, 커맨드 카드, 미니맵, 자원 표시줄, 선택 패널, 안개). 팩 글꼴이 필요합니다.
@@ -373,7 +373,7 @@ for (String file : List.of("maps/first-field.json")) {
 
 ## 11. 컴퓨터 플레이어
 
-게임에만 의존해 커맨드를 내는 `PlayerController`입니다. 기본값: `StandardComputerController`를 쓰는 `StandardComputerPlayerSystem`(`ComputerSettings`). `ControllerKind.COMPUTER` 슬롯은 네트워크 게임의 모든 컴퓨터에서 실행됩니다.
+자기 시스템의 틱 단계에서 행동하고 커맨드를 보내지 않는 `ComputerController`입니다. 기본값: `StandardComputerController`를 쓰는 `StandardComputerPlayerSystem`(`ComputerSettings`). `ControllerKind.COMPUTER` 슬롯은 네트워크 게임의 모든 컴퓨터에서 실행됩니다.
 
 ## 12. 결정성
 
@@ -389,14 +389,14 @@ for (String file : List.of("maps/first-field.json")) {
 
 ## 13. 리플레이와 저장 게임
 
-`EngineReplayFormat`(`.sc4r`, 매직 `SC4R`)은 설정과 모든 커맨드를 기록하고 n 틱마다 상태 해시 체크포인트를 남깁니다(`createRecorder`, `ControllerCommandSource`에 설정). `read`와 `createController`가 재생하며 불일치를 셉니다. `EngineSaveFormat`(매직 `SC4S`)은 게임 상태를 저장합니다. 둘 다 같은 정체성에서만 불러옵니다. 자기 형식은 `ReplayFormat`과 `SaveFormat`을 구현합니다. 파일은 저장 폴더(`replays/`, `saves/`)에 두며, `GameFileListScene`이 목록을 보여 줍니다.
+`EngineReplayFormat`(`.sc4r`, 매직 `SC4R`)은 설정과 모든 커맨드를 기록하고 n 틱마다 상태 해시 체크포인트를 남깁니다(`createRecorder`, 게임의 `Simulation`에 설정). `read`와 `createController`가 재생하며 불일치를 셉니다. `EngineSaveFormat`(매직 `SC4S`)은 게임 상태를 저장합니다. 둘 다 같은 정체성에서만 불러옵니다. 자기 형식은 `ReplayFormat`과 `SaveFormat`을 구현합니다. 파일은 저장 폴더(`replays/`, `saves/`)에 두며, `GameFileListScene`이 목록을 보여 줍니다.
 
 ## 14. 네트워크 플레이
 
 `sc4j-engine-net`은 락스텝 게임을 실행합니다. 모든 컴퓨터가 시뮬레이션을 실행하고 턴마다 커맨드를 주고받습니다.
 
 - `NetworkLobby`: 멤버, 슬롯, 진영, 준비 표시, 맵 전송(`LobbyMaps`. 기본 `FolderLobbyMaps`는 `ModStorage.getMapFolders()` 위에서 `maps/`의 맵을 다이제스트로 찾고 받은 맵을 `maps/downloads/`에 저장), 시작(`NetworkGameStart`). 다른 정체성은 거부합니다.
-- `DatagramLockstepTransport`, `LockstepSession`: 턴. `GameSessionFactory.createNetwork`가 게임을 보여 줍니다.
+- `DatagramLockstepTransport`, `LockstepSession`: 턴. `SessionFactory.createNetwork`가 게임을 실행합니다.
 - `LanRoomDiscovery`: LAN 방.
 - Beacon.Link(`ModLaunch.getBeaconLink()`): 인터넷 방과 커뮤니티.
 

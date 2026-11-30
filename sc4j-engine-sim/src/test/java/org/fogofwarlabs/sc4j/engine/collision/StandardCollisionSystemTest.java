@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
@@ -76,13 +77,14 @@ final class StandardCollisionSystemTest {
     @Test
     void a_moving_unit_pushes_an_idle_unit_out_of_its_way() {
         Game game = this.createGame();
+        Simulation simulation = new Simulation(game);
         Unit mover = this.createUnit(game, this.soldier, 40, 100);
         Unit idle = this.createUnit(game, this.soldier, 100, 100);
 
         game.getMovement().setDestination(mover, 160, 100);
 
         for (int tick = 0; tick < FRAME_LIMIT && !game.getMovement().isAtDestination(mover); tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
         }
 
         Assertions.assertEquals(160, mover.getPositionX());
@@ -93,6 +95,7 @@ final class StandardCollisionSystemTest {
     @Test
     void units_slide_along_a_building_and_the_building_stays() {
         Game game = this.createGame();
+        Simulation simulation = new Simulation(game);
         Unit building = this.createUnit(game, this.tower, 100, 100);
         Unit mover = this.createUnit(game, this.soldier, 40, 104);
         CollisionSystem collision = game.getCollision();
@@ -103,7 +106,7 @@ final class StandardCollisionSystemTest {
         game.getMovement().setDestination(mover, 160, 104);
 
         for (int tick = 0; tick < FRAME_LIMIT && !game.getMovement().isAtDestination(mover); tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
 
             Assertions.assertFalse(this.overlapsDeeply(mover, building));
         }
@@ -117,6 +120,7 @@ final class StandardCollisionSystemTest {
     @Test
     void squeezed_units_never_move_faster_than_their_top_speed() {
         Game game = this.createGame();
+        Simulation simulation = new Simulation(game);
         List<Unit> units = new ArrayList<>();
 
         this.createUnit(game, this.tower, 100, 100);
@@ -144,7 +148,7 @@ final class StandardCollisionSystemTest {
                 previousY[index] = units.get(index).getPositionY();
             }
 
-            game.getTickRunner().runTick();
+            simulation.tick();
 
             for (int index = 0; index < units.size(); index++) {
                 int changeX = units.get(index).getPositionX() - previousX[index];
@@ -204,8 +208,10 @@ final class StandardCollisionSystemTest {
     }
 
     private void runTicks(@NotNull Game game, int count) {
+        Simulation simulation = new Simulation(game);
+
         for (int tick = 0; tick < count; tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
         }
     }
 

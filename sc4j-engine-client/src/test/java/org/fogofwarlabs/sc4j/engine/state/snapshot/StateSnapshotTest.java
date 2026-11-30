@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.state.snapshot;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayGameScenario;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -26,10 +27,12 @@ final class StateSnapshotTest {
     private static final int CLOCK_TICK_LOW_BYTE = Integer.BYTES + Long.BYTES + Integer.BYTES + Integer.BYTES - 1;
 
     private static long @NotNull [] runTicks(@NotNull Game game, int count) {
+        Simulation simulation = new Simulation(game);
+
         long[] hashes = new long[count];
 
         for (int tick = 0; tick < count; tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
             hashes[tick] = game.computeStateHash();
         }
 

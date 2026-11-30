@@ -1,17 +1,18 @@
 package org.fogofwarlabs.sc4j.engine.computer;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerSource;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.LongSupplier;
 
 /**
  * Tests the engine default computer player system without a mod: one controller per computer slot, run in slot order in its tick phase,
@@ -106,9 +107,13 @@ final class StandardComputerPlayerSystemTest {
     }
 
     /**
-     * Fails on every command: computer players submit none.
+     * Fails on every command the simulation runs: computer players submit none.
      */
-    private static final class FailingSink implements CommandSink {
+    private static final class FailingRecorder implements TickRecorder {
+        @Override
+        public void recordTick(int tick, @NotNull LongSupplier tickHash) {
+        }
+
         @Override
         public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
             throw Exceptions.newIllegalStateException("A computer player submitted a command.");
@@ -119,10 +124,13 @@ final class StandardComputerPlayerSystemTest {
     void computer_players_run_their_scripts_in_slot_order_and_submit_no_commands() {
         List<String> log = new ArrayList<>();
         Game game = createGame(log, createSetup());
+        Simulation simulation = new Simulation(game);
         ComputerPlayerSystem system = game.getComputerPlayers();
 
+        simulation.setRecorder(new FailingRecorder());
+
         for (int tick = 0; tick < 3; tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
         }
 
         Assertions.assertEquals(List.of("player 1 says 10 at tick 1", "player 3 says 30 at tick 1",
@@ -135,8 +143,6 @@ final class StandardComputerPlayerSystemTest {
 
         Assertions.assertNotNull(controller);
         Assertions.assertSame(game.getPlayer(1), controller.getPlayer());
-        Assertions.assertEquals(ControllerSource.COMPUTER, controller.getSource());
-        Assertions.assertDoesNotThrow(() -> controller.collectCommands(game, new FailingSink()));
         Assertions.assertEquals(2, ((StandardComputerPlayerSystem) system).getControllers().size());
     }
 

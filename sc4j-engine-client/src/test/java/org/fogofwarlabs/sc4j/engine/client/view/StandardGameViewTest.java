@@ -24,7 +24,7 @@ final class StandardGameViewTest {
     @Test
     void view_shows_players_units_visibility_and_resources_of_the_game() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
-        GameView view = skirmish.getSession().getView();
+        GameView view = skirmish.getView();
         SkirmishScenario scenario = skirmish.getScenario();
 
         skirmish.runTicks(TICKS);

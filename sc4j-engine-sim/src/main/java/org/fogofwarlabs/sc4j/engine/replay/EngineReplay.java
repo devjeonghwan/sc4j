@@ -93,7 +93,7 @@ public final class EngineReplay {
 
 
     /**
-     * Creates the controller that plays the replay back in a replay session of a game created from {@link #getSetup()}.
+     * Creates the tick inputs that play the replay back in the simulation of a game created from {@link #getSetup()}.
      *
      * @param listener the receiver of the checkpoints the replayed game does not reach, or {@code null} to only count them
      * @return the created {@link ReplayController} instance
@@ -103,9 +103,9 @@ public final class EngineReplay {
     }
 
     /**
-     * Creates the controller that plays the replay back from a tick on, for a seek: in a replay session of a game into which the state
+     * Creates the tick inputs that play the replay back from a tick on, for a seek: in the simulation of a game into which the state
      * snapshot of that tick was restored ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot#restore}), captured after the
-     * replayed or recorded game ran that many ticks. The controller hands over the commands and compares the checkpoints of that tick on.
+     * replayed or recorded game ran that many ticks. The inputs hand over the commands and compares the checkpoints of that tick on.
      *
      * @param listener  the receiver of the checkpoints the replayed game does not reach, or {@code null} to only count them
      * @param startTick the tick to start at, {@code 0} up to {@link #getTickCount()}

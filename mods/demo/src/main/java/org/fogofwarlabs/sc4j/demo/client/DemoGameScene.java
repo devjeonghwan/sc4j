@@ -10,7 +10,6 @@ import org.fogofwarlabs.sc4j.engine.client.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.command.RallyAction;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
-import org.fogofwarlabs.sc4j.engine.client.game.GameSession;
 import org.fogofwarlabs.sc4j.engine.client.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.client.hud.OrderButton;
 import org.fogofwarlabs.sc4j.engine.client.hud.StandardCommandCardSource;
@@ -28,6 +27,9 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMember;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
+import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.engine.trigger.PlayerOutcome;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -42,8 +44,9 @@ import java.util.List;
  * shown on the {@link DemoGameScreen} with the engine command card of the selection ({@link StandardCommandCardSource}: move, stop, attack
  * (attack-move on the ground or the minimap), patrol, hold position, gather, what the requirements let the selected worker build or building train,
  * rally for a producer, and cancel) with the queue panel, whose slots cancel on a press, and the demo's right press ({@link DemoSmartAction}). The
- * game runs its ticks at the tick rate of its definition times the game speed, a local game starting at the speed of the options
- * ({@link DemoOptions#getGameSpeed}); a network game runs a tick only once the other machine's turn for it arrived, and while it waits for an overdue
+ * game runs its ticks through the engine {@link SimulationPacer} at the tick rate of its definition times the game speed, a local game starting at
+ * the speed of the options ({@link DemoOptions#getGameSpeed}); a network game runs a tick only once the other machine's turn for it arrived, and
+ * while it waits for an overdue
  * machine the screen's waiting dialog names the room's members ({@link WaitingDialog}). The person's notifications play and show after each game
  * tick through the session's effect journal ({@link DemoNotifications}). The replay is recorded through the engine replay format and stored in
  * the replay folder of the mod storage when the game ends or is left, for a network game on every machine with the same contents; then the
@@ -61,10 +64,6 @@ public final class DemoGameScene implements ClientScene {
      * The ticks between two state hash checkpoints of the recorded replay.
      */
     public static final int CHECKPOINT_INTERVAL = 100;
-    /**
-     * The most ticks one update runs; a client that falls further behind drops the rest.
-     */
-    public static final int MAXIMUM_TICKS_PER_UPDATE = 64;
     /**
      * The game speeds {@code /speed} takes.
      */
@@ -108,6 +107,7 @@ public final class DemoGameScene implements ClientScene {
     private final @NotNull MainMenuScene menu;
     private final @NotNull GameSetup setup;
     private final @Nullable DemoNetworkGame network;
+    private final @NotNull SimulationPacer pacer;
 
     private @Nullable Game game;
     private @Nullable GameSession session;
@@ -116,9 +116,6 @@ public final class DemoGameScene implements ClientScene {
     private @Nullable DemoNotifications notifications;
 
     private long lastTime;
-    private long pendingMilliseconds;
-    private int speed;
-    private boolean paused;
     private boolean ended;
 
     /**
@@ -149,6 +146,7 @@ public final class DemoGameScene implements ClientScene {
         this.menu    = menu;
         this.setup   = setup;
         this.network = network;
+        this.pacer   = new SimulationPacer(demo.getGames().getDefinition().getTickRate());
 
         this.game          = null;
         this.session       = null;
@@ -156,11 +154,8 @@ public final class DemoGameScene implements ClientScene {
         this.screen        = null;
         this.notifications = null;
 
-        this.lastTime            = -1;
-        this.pendingMilliseconds = 0;
-        this.speed               = 1;
-        this.paused              = false;
-        this.ended               = false;
+        this.lastTime = -1;
+        this.ended    = false;
     }
 
     /**
@@ -195,7 +190,7 @@ public final class DemoGameScene implements ClientScene {
      * @return the game speed: ticks per nominal tick duration of the game
      */
     public int getSpeed() {
-        return this.speed;
+        return this.pacer.getSpeed();
     }
 
     /**
@@ -225,10 +220,10 @@ public final class DemoGameScene implements ClientScene {
         } else {
             created         = this.demo.getGames().createGame(this.setup);
             person          = created.getPlayer(DemoGames.FIRST_SLOT);
-            session         = DemoClient.createSessionFactory(this.demo.getContent(), created, map).createLocal(created, person, List.of());
+            session         = SessionFactory.createLocal(created, person);
             startedRecorder = this.demo.getReplayFormat().createRecorder(this.setup, CHECKPOINT_INTERVAL);
 
-            session.setRecorder(startedRecorder);
+            session.getSimulation().setRecorder(startedRecorder);
         }
 
         DemoGameScreen startedScreen = new DemoGameScreen(this.demo, session, map, person);
@@ -266,13 +261,15 @@ public final class DemoGameScene implements ClientScene {
         this.session       = session;
         this.recorder      = startedRecorder;
         this.screen        = startedScreen;
-        this.notifications = person == null ? null : new DemoNotifications(this.demo, startedScreen, person, session.getView(),
-                                                                           session.getTickEffects());
+        this.notifications = person == null ? null : new DemoNotifications(this.demo, startedScreen, person, startedScreen.getView(),
+                                                                           session.getSimulation().getEffects());
 
-        session.setTickListener(this.notifications);
+        if (this.notifications != null) {
+            session.getSimulation().addTickListener(this.notifications);
+        }
 
         if (networkGame == null) {
-            this.speed = this.demo.getOptions().getGameSpeed();
+            this.pacer.setSpeed(this.demo.getOptions().getGameSpeed());
         }
 
         this.demo.playMusic(DemoClient.GAME_MUSIC);
@@ -281,8 +278,8 @@ public final class DemoGameScene implements ClientScene {
     /**
      * Updates the scene at the supplied time.
      * <p>
-     * Runs the ticks the time since the last update allows at the game speed, at most {@value #MAXIMUM_TICKS_PER_UPDATE} (a network game
-     * only those whose turns arrived), notifies the person, and stores the replay and shows the outcome once the game is decided.
+     * Runs the ticks the time since the last update allows at the game speed through the pacer (a network game only those whose turns
+     * arrived), notifies the person, and stores the replay and shows the outcome once the game is decided.
      *
      * @param time the client time in milliseconds
      */
@@ -305,23 +302,9 @@ public final class DemoGameScene implements ClientScene {
             return;
         }
 
-        if (!this.paused) {
-            this.pendingMilliseconds += elapsed * this.speed;
+        GameSession playing = this.requireSession();
 
-            GameSession playing = this.requireSession();
-            long tickMilliseconds = current.getDefinition().getTickRate().getMilliseconds();
-
-            for (int tick = 0; tick < MAXIMUM_TICKS_PER_UPDATE && this.pendingMilliseconds >= tickMilliseconds && !DemoGames.isOver(current); tick++) {
-                if (!this.runTick(playing)) {
-                    break;
-                }
-
-                this.pendingMilliseconds -= tickMilliseconds;
-            }
-
-            this.pendingMilliseconds = Math.min(this.pendingMilliseconds, tickMilliseconds);
-        }
-
+        this.pacer.update(elapsed, () -> !DemoGames.isOver(current) && this.runTick(playing));
         shown.update(elapsed);
 
         DemoNetworkGame networkGame = this.network;
@@ -344,7 +327,8 @@ public final class DemoGameScene implements ClientScene {
     public void draw(@NotNull Canvas surface) throws IOException {
         Game current = this.requireGame();
         String time = GameTimeUtils.format(current.getClock().getGameTime(), current.getDefinition().getTickRate());
-        String status = time + (this.speed > 1 ? "  x" + this.speed : "") + (this.paused ? "  Paused" : "");
+        int speed = this.pacer.getSpeed();
+        String status = time + (speed > SimulationPacer.NORMAL_SPEED ? "  x" + speed : "") + (this.pacer.isPaused() ? "  Paused" : "");
 
         this.requireScreen().draw(surface, status);
     }
@@ -374,7 +358,7 @@ public final class DemoGameScene implements ClientScene {
      * Opens the game menu over the game; a local game pauses while it is open, unless it was paused already.
      */
     private void openMenu() {
-        boolean pausing = this.network == null && !this.paused;
+        boolean pausing = this.network == null && !this.pacer.isPaused();
 
         try {
             DemoPopup.open(this.demo, MENU_DIALOG, (popup, id) -> {
@@ -391,7 +375,7 @@ public final class DemoGameScene implements ClientScene {
                 popup.close();
 
                 if (pausing) {
-                    this.paused = false;
+                    this.pacer.setPaused(false);
                 }
 
                 if (id == LEAVE_ID) {
@@ -405,7 +389,7 @@ public final class DemoGameScene implements ClientScene {
         }
 
         if (pausing) {
-            this.paused = true;
+            this.pacer.setPaused(true);
         }
     }
 
@@ -437,7 +421,7 @@ public final class DemoGameScene implements ClientScene {
 
         target.getCommands().register(ConsoleCommand.of("/speed", "[1|2|4|8]", "show or set the game speed")
                                                     .describe("Sets how many ticks run in the time of one at normal speed.")
-                                                    .whenEmpty("show the game speed", arguments -> "Speed x" + this.speed + ".")
+                                                    .whenEmpty("show the game speed", arguments -> "Speed x" + this.pacer.getSpeed() + ".")
                                                     .otherwise("<speed>", "set the game speed", this::answerSpeed)
                                                     .availability("in a local game.")
                                                     .example("/speed 4"));
@@ -462,13 +446,13 @@ public final class DemoGameScene implements ClientScene {
             return "Use /speed with one of " + SPEEDS + ".";
         }
 
-        this.speed = chosen;
+        this.pacer.setSpeed(chosen);
 
-        return "Speed x" + this.speed + ".";
+        return "Speed x" + chosen + ".";
     }
 
     private @NotNull String answerPause(boolean paused) {
-        this.paused = paused;
+        this.pacer.setPaused(paused);
 
         return paused ? "Paused." : "Resumed.";
     }
@@ -484,7 +468,7 @@ public final class DemoGameScene implements ClientScene {
     private void end(@NotNull Player person) {
         Game current = this.requireGame();
         PlayerOutcome outcome = DemoGames.getOutcome(current, person);
-        Faction faction = this.requireSession().getView().getFaction(person);
+        Faction faction = this.requireScreen().getView().getFaction(person);
         String replay = this.storeReplay();
 
         this.ended = true;

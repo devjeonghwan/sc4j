@@ -72,7 +72,7 @@ final class DemoRollbackTest {
             this.tickHashes = new ArrayList<>();
             this.ordered    = false;
 
-            network.getSession().setTickListener((game, tick) -> {
+            network.getSession().getSimulation().addTickListener((game, tick) -> {
                 long hash = game.computeStateHash();
 
                 if (tick < this.tickHashes.size()) {
@@ -181,9 +181,9 @@ final class DemoRollbackTest {
                 Assertions.assertEquals(TurnDelivery.REDUNDANT, joinerStart.getDelivery(), "the joiner takes the host's tick-stamped game");
 
                 try (DemoNetworkGame hostGame = new DemoNetworkGame(hostStart, host, NetworkClock.SYSTEM, settings, scenario.getContent(),
-                                                                    scenario.getMaps(), games, format, CHECKPOINT_INTERVAL);
+                                                                    games, format, CHECKPOINT_INTERVAL);
                      DemoNetworkGame joinerGame = new DemoNetworkGame(joinerStart, joiner, NetworkClock.SYSTEM, settings, scenario.getContent(),
-                                                                      scenario.getMaps(), games, format, CHECKPOINT_INTERVAL)) {
+                                                                      games, format, CHECKPOINT_INTERVAL)) {
                     Machine first = new Machine(hostGame);
                     Machine second = new Machine(joinerGame);
 
@@ -252,9 +252,9 @@ final class DemoRollbackTest {
             Assertions.assertEquals(TurnDelivery.REDUNDANT, joinerStart.getDelivery(), "the joiner takes the host's tick-stamped game");
 
             try (DemoNetworkGame hostGame = new DemoNetworkGame(hostStart, host, NetworkClock.SYSTEM, settings, scenario.getContent(),
-                                                                scenario.getMaps(), games, format, CHECKPOINT_INTERVAL);
+                                                                games, format, CHECKPOINT_INTERVAL);
                  DemoNetworkGame joinerGame = new DemoNetworkGame(joinerStart, joiner, NetworkClock.SYSTEM, settings, scenario.getContent(),
-                                                                  scenario.getMaps(), games, format, CHECKPOINT_INTERVAL)) {
+                                                                  games, format, CHECKPOINT_INTERVAL)) {
                 Machine first = new Machine(hostGame);
                 Machine second = new Machine(joinerGame);
                 long gameStart = System.nanoTime();

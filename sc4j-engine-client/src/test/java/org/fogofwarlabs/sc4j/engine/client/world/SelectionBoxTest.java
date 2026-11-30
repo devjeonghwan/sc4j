@@ -95,7 +95,7 @@ final class SelectionBoxTest {
     @Test
     void selection_box_selects_by_click_shift_click_box_and_double_press_by_the_rules() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
-        GameView view = skirmish.getSession().getView();
+        GameView view = skirmish.getView();
         Camera camera = new Camera(new SquareProjection(), view.getMapWidth(), view.getMapHeight());
         WorldPicker picker = new WorldPicker(view, camera);
         OrderedSelection selection = new OrderedSelection(CAPACITY);
@@ -173,7 +173,7 @@ final class SelectionBoxTest {
     @Test
     void selection_box_selects_by_a_game_s_own_rules() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
-        GameView view = skirmish.getSession().getView();
+        GameView view = skirmish.getView();
         Camera camera = new Camera(new SquareProjection(), view.getMapWidth(), view.getMapHeight());
         OrderedSelection selection = new OrderedSelection(CAPACITY);
         PointerCapture capture = new PointerCapture();
@@ -192,7 +192,7 @@ final class SelectionBoxTest {
     @Test
     void selection_box_and_picker_find_units_through_the_isometric_projection() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
-        GameView view = skirmish.getSession().getView();
+        GameView view = skirmish.getView();
         IsometricProjection projection = new IsometricProjection(view.getTerrain().getTileSize(), ISOMETRIC_TILE_WIDTH, ISOMETRIC_TILE_HEIGHT);
         Camera camera = new Camera(projection, view.getMapWidth(), view.getMapHeight());
         WorldPicker picker = new WorldPicker(view, camera);

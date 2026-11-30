@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.engine.client.hud;
 
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
 import org.fogofwarlabs.sc4j.engine.client.command.*;
-import org.fogofwarlabs.sc4j.engine.client.game.GameSession;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -11,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.*;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -236,7 +236,7 @@ final class StandardCommandCardSourceTest {
         Assertions.assertNotNull(rally);
         Assertions.assertTrue(getLabels(source.createButtons(player, List.of(keep))).contains(RALLY_LABEL), "a producer shows the rally button");
         Assertions.assertFalse(getLabels(source.createButtons(player, List.of(worker))).contains(RALLY_LABEL), "a worker shows none");
-        Assertions.assertFalse(session.getView().getUnitView(keep).hasRallyPoint());
+        Assertions.assertFalse(skirmish.getView().getUnitView(keep).hasRallyPoint());
 
         selection.select(keep);
 
@@ -244,9 +244,9 @@ final class StandardCommandCardSourceTest {
 
         session.runTick();
 
-        Assertions.assertTrue(session.getView().getUnitView(keep).hasRallyPoint(), "the command sets the rally point");
-        Assertions.assertEquals(RALLY_X, session.getView().getUnitView(keep).getRallyPointX());
-        Assertions.assertEquals(RALLY_Y, session.getView().getUnitView(keep).getRallyPointY());
+        Assertions.assertTrue(skirmish.getView().getUnitView(keep).hasRallyPoint(), "the command sets the rally point");
+        Assertions.assertEquals(RALLY_X, skirmish.getView().getUnitView(keep).getRallyPointX());
+        Assertions.assertEquals(RALLY_Y, skirmish.getView().getUnitView(keep).getRallyPointY());
 
         selection.select(worker);
 

@@ -22,6 +22,7 @@ import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
@@ -103,6 +104,7 @@ final class BuildBehaviorTest {
     @Test
     void workers_place_buildings_that_complete_after_their_build_time() {
         Game game = this.createGame();
+        Simulation simulation = new Simulation(game);
         Player player = game.getPlayer(0);
         StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
         PlayerProgressTable progress = game.getContent().getProgress();
@@ -116,7 +118,7 @@ final class BuildBehaviorTest {
         Unit building = null;
 
         for (int tick = 0; tick < FRAME_LIMIT && building == null; tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
 
             building = production.getConstructedBuilding(worker);
         }
@@ -188,8 +190,10 @@ final class BuildBehaviorTest {
     }
 
     private void runTicks(@NotNull Game game, int count) {
+        Simulation simulation = new Simulation(game);
+
         for (int tick = 0; tick < count; tick++) {
-            game.getTickRunner().runTick();
+            simulation.tick();
         }
     }
 

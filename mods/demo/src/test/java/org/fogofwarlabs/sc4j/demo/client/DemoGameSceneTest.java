@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
+import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -20,7 +21,7 @@ import java.util.List;
  * returns to the main menu with the replay stored.
  */
 final class DemoGameSceneTest {
-    private static final long UPDATE_MILLISECONDS = (long) DemoRules.TICK_MILLISECONDS * DemoGameScene.MAXIMUM_TICKS_PER_UPDATE;
+    private static final long UPDATE_MILLISECONDS = (long) DemoRules.TICK_MILLISECONDS * SimulationPacer.DEFAULT_MAXIMUM_TICKS_PER_UPDATE;
 
     private static void assertMenuOpen(@NotNull DemoClientScenario scenario) {
         List<ClientScene> modals = scenario.getClient().getScenes().getModalScenes();

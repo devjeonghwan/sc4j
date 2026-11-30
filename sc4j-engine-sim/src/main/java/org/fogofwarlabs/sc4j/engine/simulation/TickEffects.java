@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.engine.rollback;
+package org.fogofwarlabs.sc4j.engine.simulation;
 
 import org.jetbrains.annotations.NotNull;
 
@@ -7,21 +7,21 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Keeps the effects of the ticks that a session may still run again, so that a rollback neither plays an effect twice nor keeps one
- * its new run no longer has. Every effect carries a key: its tick, its source (for example a unit) and its kind (for example a sound
- * name). The producer submits each effect of a tick after the tick ran ({@link #submit}); the session drives the journal:
+ * Keeps the effects of the ticks that a simulation may still run again, so that a rollback neither plays an effect twice nor keeps one its
+ * new run no longer has. Every effect carries a key: its tick, its source (for example a unit) and its kind (for example a sound name). The
+ * producer submits each effect of a tick after the tick ran ({@link #submit}); the {@link Simulation} that owns the journal drives it:
  * <ul>
  *     <li>an effect submitted for the first time plays at once, even while its tick is not confirmed yet;</li>
- *     <li>a rollback ({@link #rollback}) marks the effects of the ticks it runs again; an effect submitted again with the same key is a
- *     duplicate and is skipped;</li>
- *     <li>once a tick ran again ({@link #endTick}), its marked effects that were not submitted again vanished: they are cancelled
- *     ({@link TickEffect#cancel}) and forgotten;</li>
- *     <li>once a tick is confirmed ({@link #confirm}), no rollback reaches it, and its effects are forgotten.</li>
+ *     <li>a restore of the game to an earlier tick ({@link Simulation#restore}) marks the effects of the ticks that run again; an effect
+ *     submitted again with the same key is a duplicate and is skipped;</li>
+ *     <li>once a tick ran again, its marked effects that were not submitted again vanished: they are cancelled ({@link TickEffect#cancel})
+ *     and forgotten;</li>
+ *     <li>once a tick is confirmed ({@link Simulation#confirm}), no restore reaches it, and its effects are forgotten.</li>
  * </ul>
- * A session that never rolls back (a local game, a turn-based network game) confirms each tick after it ran, so every effect simply plays.
+ * A driver that never rolls back (a local game, a turn-based network game) confirms each tick after it ran, so every effect simply plays.
  * Presentation that is rebuilt from the game state every tick needs no journal.
  * <p>
- * The journal is not thread-safe; the session and the producer use it on the game's thread.
+ * The journal is not thread-safe; the simulation and the producer use it on the game's thread.
  */
 public final class TickEffects {
     /**
@@ -57,9 +57,9 @@ public final class TickEffects {
     private int cancelledCount;
 
     /**
-     * Creates a {@link TickEffects} instance without effects, before the first tick.
+     * Creates a {@link TickEffects} instance without effects, before the first tick. The simulation creates its journal.
      */
-    public TickEffects() {
+    TickEffects() {
         this.entries = new ArrayList<>();
 
         this.confirmedTicks = 0;
@@ -140,7 +140,7 @@ public final class TickEffects {
      *
      * @param tick the first tick that runs again
      */
-    public void rollback(int tick) {
+    void rollback(int tick) {
         for (Entry entry : this.entries) {
             if (entry.tick >= tick) {
                 entry.current = false;
@@ -153,7 +153,7 @@ public final class TickEffects {
      *
      * @param tick the tick that ran
      */
-    public void endTick(int tick) {
+    void endTick(int tick) {
         for (int index = this.entries.size() - 1; index >= 0; index--) {
             Entry entry = this.entries.get(index);
 
@@ -170,7 +170,7 @@ public final class TickEffects {
      *
      * @param ticks the ticks confirmed so far
      */
-    public void confirm(int ticks) {
+    void confirm(int ticks) {
         if (ticks <= this.confirmedTicks) {
             return;
         }

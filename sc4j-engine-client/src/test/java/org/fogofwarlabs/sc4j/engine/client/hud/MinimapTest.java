@@ -46,7 +46,7 @@ final class MinimapTest {
 
     @Test
     void minimap_maps_its_rectangle_to_the_map_from_above() throws IOException {
-        GameView view = new SkirmishSessionScenario().getSession().getView();
+        GameView view = new SkirmishSessionScenario().getView();
         Camera camera = new Camera(new SquareProjection(), view.getMapWidth(), view.getMapHeight());
         Minimap minimap = createMinimap(view, camera);
         CommandTarget centre = minimap.pick(MINIMAP_LEFT + MINIMAP_SIZE / 2, MINIMAP_TOP + MINIMAP_SIZE / 2);
@@ -62,7 +62,7 @@ final class MinimapTest {
 
     @Test
     void minimap_shows_the_isometric_diamond_and_moves_the_camera_there() throws IOException {
-        GameView view = new SkirmishSessionScenario().getSession().getView();
+        GameView view = new SkirmishSessionScenario().getView();
         WorldProjection projection = new IsometricProjection(view.getTerrain().getTileSize(), ISOMETRIC_TILE_WIDTH, ISOMETRIC_TILE_HEIGHT);
         Camera camera = new Camera(projection, view.getMapWidth(), view.getMapHeight());
         Minimap minimap = createMinimap(view, camera);
@@ -83,7 +83,7 @@ final class MinimapTest {
 
     @Test
     void minimap_fills_its_map_area_at_the_aspect_of_the_projected_map_centred_in_its_rectangle() throws IOException {
-        GameView view = new SkirmishSessionScenario().getSession().getView();
+        GameView view = new SkirmishSessionScenario().getView();
         WorldProjection projection = new IsometricProjection(view.getTerrain().getTileSize(), ISOMETRIC_TILE_WIDTH, ISOMETRIC_TILE_HEIGHT);
         Camera camera = new Camera(projection, view.getMapWidth(), view.getMapHeight());
         Minimap minimap = createMinimap(view, camera);
@@ -97,7 +97,7 @@ final class MinimapTest {
 
     @Test
     void update_should_move_pings_on_by_the_frame_interval() throws IOException {
-        GameView view = new SkirmishSessionScenario().getSession().getView();
+        GameView view = new SkirmishSessionScenario().getView();
         Minimap minimap = createMinimap(view, new Camera(new SquareProjection(), view.getMapWidth(), view.getMapHeight()));
 
         minimap.addPing(PING_X, PING_Y, PING_COLOR);

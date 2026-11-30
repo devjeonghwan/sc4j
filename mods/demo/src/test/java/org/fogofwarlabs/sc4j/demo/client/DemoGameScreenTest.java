@@ -30,6 +30,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
+import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -54,7 +55,7 @@ import java.util.List;
  * minimap shows the diamond at the map's aspect in a well wider than high.
  */
 final class DemoGameScreenTest {
-    private static final long UPDATE_MILLISECONDS = (long) DemoRules.TICK_MILLISECONDS * DemoGameScene.MAXIMUM_TICKS_PER_UPDATE;
+    private static final long UPDATE_MILLISECONDS = (long) DemoRules.TICK_MILLISECONDS * SimulationPacer.DEFAULT_MAXIMUM_TICKS_PER_UPDATE;
     private static final int GOLD = 1000;
     private static final int QUEUED_ENTRIES = 3;
     private static final int QUEUE_PROGRESS_TICKS = 20;

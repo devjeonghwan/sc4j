@@ -4,12 +4,8 @@ import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
 import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
-import org.fogofwarlabs.sc4j.engine.command.CommandRecorder;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerCommandSource;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerSource;
-import org.fogofwarlabs.sc4j.engine.controller.PlayerController;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
@@ -21,6 +17,10 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayController;
+import org.fogofwarlabs.sc4j.engine.simulation.CompositeTickInputs;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
+import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
@@ -58,7 +58,7 @@ public final class DemoGameScenario implements Closeable {
      * the queue holds entries, its own or the computer player's, it cancels the last entry and then the first one. It counts the cancels it
      * submits.
      */
-    public static final class QueueCommands implements PlayerController {
+    public static final class QueueCommands implements TickInputs {
         private final @NotNull DemoOrders orders;
         private final @NotNull UnitType townHall;
         private final @NotNull UnitType worker;
@@ -92,24 +92,16 @@ public final class DemoGameScenario implements Closeable {
         }
 
         /**
-         * @return where the commands of this controller come from: {@link ControllerSource#HUMAN}
-         */
-        @Override
-        public @NotNull ControllerSource getSource() {
-            return ControllerSource.HUMAN;
-        }
-
-        /**
-         * Hands over the commands due at the tick about to run, in their order.
+         * Hands over the commands of a tick at its command point, in their order.
          *
-         * @param game the game
-         * @param sink the sink of the commands
+         * @param game the game in its state before the tick's commands
+         * @param tick the tick
+         * @param sink the sink of the commands, which executes them
          */
         @Override
-        public void collectCommands(@NotNull Game game, @NotNull CommandSink sink) {
+        public void submitInputs(@NotNull Game game, int tick, @NotNull CommandSink sink) {
             Player player = game.getPlayer(DemoGames.FIRST_SLOT);
             Unit hall = findUnit(game, player, this.townHall.getDebugName());
-            int tick = game.getClock().getGameTime();
 
             if (hall == null) {
                 return;
@@ -296,25 +288,24 @@ public final class DemoGameScenario implements Closeable {
     /**
      * Plays a game of a setup until it is decided or reaches the {@link #TICK_LIMIT}.
      *
-     * @param setup       the setup
-     * @param controllers the controllers of the game's command source, beside the computer players
-     * @param recorder    the recorder of the command source, or {@code null}
+     * @param setup    the setup
+     * @param inputs   the inputs of the game's simulation, beside the computer players
+     * @param recorder the recorder of the simulation, or {@code null}
      * @return what the game ended with
      */
-    public @NotNull Outcome play(@NotNull GameSetup setup, @NotNull List<@NotNull PlayerController> controllers, @Nullable CommandRecorder recorder) {
+    public @NotNull Outcome play(@NotNull GameSetup setup, @NotNull List<@NotNull TickInputs> inputs, @Nullable TickRecorder recorder) {
         Game game = this.games.createGame(setup);
-        ControllerCommandSource source = new ControllerCommandSource(controllers);
+        Simulation simulation = new Simulation(game, new CompositeTickInputs(inputs));
         Set<String> startTypes = new TreeSet<>();
         Set<String> seenTypes = new TreeSet<>();
         List<Long> tickHashes = new ArrayList<>();
 
         collectTypes(game, startTypes);
-        source.setRecorder(recorder);
-        game.getTickRunner().setCommandSource(source);
+        simulation.setRecorder(recorder);
 
         while (!DemoGames.isOver(game) && game.getClock().getGameTime() < TICK_LIMIT) {
-            game.getTickRunner().runTick();
-            tickHashes.add(game.computeStateHash());
+            simulation.tick();
+            tickHashes.add(simulation.computeTickHash());
             collectTypes(game, seenTypes);
         }
 
@@ -327,18 +318,17 @@ public final class DemoGameScenario implements Closeable {
      * Plays a replay back in a game of its setup until the replay's last tick.
      *
      * @param setup      the setup of the replay
-     * @param controller the replay controller
+     * @param controller the replay's inputs
      * @return what the replayed game ended with
      */
     public @NotNull Outcome playBack(@NotNull GameSetup setup, @NotNull ReplayController controller) {
         Game game = this.games.createGame(setup);
+        Simulation simulation = new Simulation(game, controller);
         List<Long> tickHashes = new ArrayList<>();
 
-        game.getTickRunner().setCommandSource(new ControllerCommandSource(List.of(controller)));
-
         while (!controller.isFinished()) {
-            game.getTickRunner().runTick();
-            tickHashes.add(game.computeStateHash());
+            simulation.tick();
+            tickHashes.add(simulation.computeTickHash());
         }
 
         return new Outcome(game.getClock().getGameTime(), tickHashes, this.describeOutcomes(game), Set.of());

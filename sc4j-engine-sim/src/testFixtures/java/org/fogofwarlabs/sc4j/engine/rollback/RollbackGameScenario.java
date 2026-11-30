@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.rollback;
 
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.engine.command.CommandRecorder;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.controller.ControllerCommandSource;
@@ -14,7 +15,6 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
-import org.fogofwarlabs.sc4j.manifest.version.ModVersion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -332,7 +332,7 @@ public final class RollbackGameScenario {
      */
     public RollbackGameScenario() {
         this.lockstep     = new LockstepGameScenario();
-        this.replayFormat = new EngineReplayFormat(ModIdentity.createWithoutJar(EngineVersion.CURRENT, REPLAY_MOD_ID, ModVersion.parse(REPLAY_MOD_VERSION)),
+        this.replayFormat = new EngineReplayFormat(ModIdentity.createWithoutJar(EngineVersion.CURRENT, REPLAY_MOD_ID, SemanticVersion.parse(REPLAY_MOD_VERSION)),
                                                    this.lockstep.getCommands(),
                                                    new GameSetupCodec(List.of(this.lockstep.getScenario().getWardens(),
                                                                               this.lockstep.getScenario().getRaiders()), List.of()));

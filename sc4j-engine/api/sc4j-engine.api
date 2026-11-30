@@ -68,14 +68,15 @@ public final class org.fogofwarlabs.sc4j.engine.client.app.SceneClient implement
   public int getHeight();
   public int getWidth();
   public long getTime();
+  public org.fogofwarlabs.sc4j.engine.client.app.SceneClient(org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform, org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.engine.mod.LaunchRequest, org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer, org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface);
   public org.fogofwarlabs.sc4j.engine.client.app.SceneClient(org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.engine.mod.LaunchRequest, org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer);
-  public org.fogofwarlabs.sc4j.engine.client.app.SceneClient(org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.engine.mod.LaunchRequest, org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer, org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface);
   public org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer getAudio();
   public org.fogofwarlabs.sc4j.engine.client.audio.MusicPlaylist getMusic();
   public org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface getCursor();
   public org.fogofwarlabs.sc4j.engine.client.display.DisplayScale getDisplayScale();
   public org.fogofwarlabs.sc4j.engine.client.display.UiSurface getSurface();
   public org.fogofwarlabs.sc4j.engine.client.host.FrameResult runFrame(long, int, int) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform getPlatform();
   public org.fogofwarlabs.sc4j.engine.client.render.Canvas getCanvas();
   public org.fogofwarlabs.sc4j.engine.client.scene.SceneStack<org.fogofwarlabs.sc4j.engine.client.app.SceneClient, org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.app.ClientScene> getScenes();
   public org.fogofwarlabs.sc4j.engine.mod.LaunchRequest getLaunchRequest();
@@ -90,7 +91,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.app.SceneClient implement
 public final class org.fogofwarlabs.sc4j.engine.client.app.WindowClient implements org.fogofwarlabs.sc4j.engine.client.host.HostApplication {
   public int getFrameRateLimit();
   public org.fogofwarlabs.sc4j.engine.client.host.FrameResult runFrame() throws java.io.IOException;
-  public static void run(org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.engine.mod.LaunchRequest, org.fogofwarlabs.sc4j.engine.client.host.WindowSettings, float, org.fogofwarlabs.sc4j.engine.client.app.FirstSceneFactory) throws org.fogofwarlabs.sc4j.engine.mod.ModException, java.io.IOException;
+  public static void run(org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform, org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.engine.mod.LaunchRequest, org.fogofwarlabs.sc4j.engine.client.host.WindowSettings, float, org.fogofwarlabs.sc4j.engine.client.app.FirstSceneFactory) throws org.fogofwarlabs.sc4j.engine.mod.ModException, java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.community.ChatLogBox extends org.fogofwarlabs.sc4j.engine.client.dialog.Control {
@@ -289,6 +290,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions {
   public java.lang.ClassLoader getParentClassLoader();
   public java.util.List<java.lang.String> getArguments();
   public java.util.Locale getLocale();
+  public org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform getClientPlatform();
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$BeaconLinkFactory getBeaconLinkFactory();
   public org.fogofwarlabs.sc4j.install.InstallLayout getInstall();
   public org.fogofwarlabs.sc4j.install.ModFiles getFiles();
@@ -306,6 +308,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder 
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions build();
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setArguments(java.util.List<java.lang.String>);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setBeaconLinkFactory(org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$BeaconLinkFactory);
+  public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setClientPlatform(org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setFiles(org.fogofwarlabs.sc4j.install.ModFiles);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setInstallationRecords(org.fogofwarlabs.sc4j.install.records.InstallationRecords);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setLocale(java.util.Locale);

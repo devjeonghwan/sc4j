@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.mod.test;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
 import org.fogofwarlabs.sc4j.engine.mod.Mod;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.host.InstanceModSource;
@@ -54,7 +55,8 @@ public final class TestModHost {
     }
 
     /**
-     * Creates the options of a test run: the install in a test folder, no installation records and {@link #LOCALE}.
+     * Creates the options of a test run: the install in a test folder, no installation records, {@link #LOCALE} and the headless client
+     * platform.
      *
      * @param folder the folder of the test install
      * @return the created {@link ModHostOptions.Builder} instance, open for more options
@@ -62,7 +64,8 @@ public final class TestModHost {
     public static @NotNull ModHostOptions.Builder createOptions(@NotNull Path folder) {
         return ModHostOptions.builder(InstallLayout.of(folder.toAbsolutePath().normalize()))
                              .setInstallationRecords(InstallationRecords.NONE)
-                             .setLocale(LOCALE);
+                             .setLocale(LOCALE)
+                             .setClientPlatform(new HeadlessPlatform());
     }
 
     /**

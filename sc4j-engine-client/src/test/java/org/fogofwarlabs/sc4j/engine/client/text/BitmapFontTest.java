@@ -1,11 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.client.text;
 
-import org.fogofwarlabs.sc4j.engine.client.HiddenWindowScenario;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
-import org.fogofwarlabs.sc4j.engine.client.render.gl.GlCanvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
@@ -25,7 +23,6 @@ import java.util.List;
  * and pixel snapping, and the detail face picked for a scaled canvas.
  */
 final class BitmapFontTest {
-    private static final int FIELD_PAGE_SIZE = 64;
     private static final int LINE_HEIGHT = 8;
     private static final int IMAGE_WIDTH = 8;
     private static final int IMAGE_HEIGHT = 4;
@@ -156,14 +153,12 @@ final class BitmapFontTest {
 
     @Test
     void measure_should_add_advances_and_skip_color_codes_and_missing_glyphs() {
-        HiddenWindowScenario.run(() -> {
-            try (GlCanvas canvas = new GlCanvas(FIELD_PAGE_SIZE);
-                 BitmapFont font = new BitmapFont(canvas, createFace(), GREEN_CODE_HOOK)) {
-                Assertions.assertEquals(LINE_HEIGHT, font.getLineHeight());
-                Assertions.assertEquals(ADVANCE + SPACE_ADVANCE + ADVANCE, font.measure("A \u0001B"));
-                Assertions.assertEquals(ADVANCE, font.measure("A?"));
-            }
-        });
+        try (ImageCanvas canvas = new ImageCanvas(CANVAS_UNITS, CANVAS_UNITS);
+             BitmapFont font = new BitmapFont(canvas, createFace(), GREEN_CODE_HOOK)) {
+            Assertions.assertEquals(LINE_HEIGHT, font.getLineHeight());
+            Assertions.assertEquals(ADVANCE + SPACE_ADVANCE + ADVANCE, font.measure("A \u0001B"));
+            Assertions.assertEquals(ADVANCE, font.measure("A?"));
+        }
     }
 
     @Test

@@ -12,6 +12,8 @@ import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.FrameResult;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
+import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.scene.SceneStack;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
@@ -36,8 +38,8 @@ import java.util.List;
  * converted from framebuffer pixels to logical units before a scene sees them. The cursor surface shows the pointer pictures at the whole
  * number nearest the scale.
  * <p>
- * The {@link WindowClient} runs it on a window; an offscreen run (a test, a screenshot) drives the same frames on an
- * {@link org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas}.
+ * The {@link WindowClient} runs it on a window of a client platform; an offscreen run (a test, a screenshot) drives the same frames on an
+ * {@link org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas} of the {@link HeadlessPlatform}.
  */
 public final class SceneClient implements AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(SceneClient.class);
@@ -70,6 +72,7 @@ public final class SceneClient implements AutoCloseable {
         }
     }
 
+    private final @NotNull ClientPlatform platform;
     private final @NotNull ModRun run;
     private final @NotNull LaunchRequest request;
     private final @NotNull Canvas canvas;
@@ -87,7 +90,8 @@ public final class SceneClient implements AutoCloseable {
     private boolean quitRequested;
 
     /**
-     * Creates a {@link SceneClient} instance without scenes and without window pointer: its cursor surface shows nothing.
+     * Creates a {@link SceneClient} instance of an offscreen client without scenes: on the {@link HeadlessPlatform}, without window pointer (its
+     * cursor surface shows nothing).
      *
      * @param run     the mod's run
      * @param request the launch request of the run
@@ -95,26 +99,28 @@ public final class SceneClient implements AutoCloseable {
      * @param audio   the audio mixer of the scenes' sounds
      */
     public SceneClient(@NotNull ModRun run, @NotNull LaunchRequest request, @NotNull Canvas canvas, @NotNull AudioMixer audio) {
-        this(run, request, canvas, audio, new HeadlessCursorSurface());
+        this(new HeadlessPlatform(), run, request, canvas, audio, new HeadlessCursorSurface());
     }
 
     /**
      * Creates a {@link SceneClient} instance without scenes.
      *
-     * @param run     the mod's run
-     * @param request the launch request of the run
-     * @param canvas  the canvas the scenes draw on
-     * @param audio   the audio mixer of the scenes' sounds
-     * @param cursor  the surface that shows the window's pointer, closed by the caller
+     * @param platform the client platform of the run: its decoders and extras
+     * @param run      the mod's run
+     * @param request  the launch request of the run
+     * @param canvas   the canvas the scenes draw on
+     * @param audio    the audio mixer of the scenes' sounds
+     * @param cursor   the surface that shows the window's pointer, closed by the caller
      */
-    public SceneClient(@NotNull ModRun run, @NotNull LaunchRequest request, @NotNull Canvas canvas, @NotNull AudioMixer audio,
-                       @NotNull CursorSurface cursor) {
-        this.run     = run;
-        this.request = request;
-        this.canvas  = canvas;
-        this.audio   = audio;
-        this.music   = new MusicPlaylist(audio);
-        this.cursor  = cursor;
+    public SceneClient(@NotNull ClientPlatform platform, @NotNull ModRun run, @NotNull LaunchRequest request,
+                       @NotNull Canvas canvas, @NotNull AudioMixer audio, @NotNull CursorSurface cursor) {
+        this.platform = platform;
+        this.run      = run;
+        this.request  = request;
+        this.canvas   = canvas;
+        this.audio    = audio;
+        this.music    = new MusicPlaylist(audio);
+        this.cursor   = cursor;
 
         this.scenes = new SceneStack<>(this, new SwitchLog());
 
@@ -124,6 +130,13 @@ public final class SceneClient implements AutoCloseable {
         this.width         = canvas.getWidth();
         this.height        = canvas.getHeight();
         this.quitRequested = false;
+    }
+
+    /**
+     * @return the client platform of the run: its sound and video decoders, tick clock and operating system extras
+     */
+    public @NotNull ClientPlatform getPlatform() {
+        return this.platform;
     }
 
     /**

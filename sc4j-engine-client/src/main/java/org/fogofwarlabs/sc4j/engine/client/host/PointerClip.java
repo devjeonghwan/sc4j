@@ -13,19 +13,19 @@ public final class PointerClip {
     /**
      * The index of the left edge in the window bounds of a clip ({@link #toWindowBounds}).
      */
-    static final int LEFT_INDEX = 0;
+    public static final int LEFT_INDEX = 0;
     /**
      * The index of the top edge in the window bounds of a clip.
      */
-    static final int TOP_INDEX = 1;
+    public static final int TOP_INDEX = 1;
     /**
      * The index of the exclusive right edge in the window bounds of a clip.
      */
-    static final int RIGHT_INDEX = 2;
+    public static final int RIGHT_INDEX = 2;
     /**
      * The index of the exclusive bottom edge in the window bounds of a clip.
      */
-    static final int BOTTOM_INDEX = 3;
+    public static final int BOTTOM_INDEX = 3;
 
     private static final int HASH_MULTIPLIER = 31;
 
@@ -58,7 +58,7 @@ public final class PointerClip {
      * @param closed    whether the window is closed
      * @return {@code true} if the clip applies, {@code false} if it is released
      */
-    static boolean isApplied(@Nullable PointerClip clip, @NotNull PointerMode mode, boolean focused, boolean minimized, boolean closed) {
+    public static boolean isApplied(@Nullable PointerClip clip, @NotNull PointerMode mode, boolean focused, boolean minimized, boolean closed) {
         return clip != null && mode == PointerMode.CAPTURED && focused && !minimized && !closed;
     }
 
@@ -125,7 +125,7 @@ public final class PointerClip {
      * @param framebufferHeight the framebuffer's height in pixels
      * @return {@code {left, top, right, bottom}} (the {@code *_INDEX} indexes, exclusive right and bottom), or {@code null} if the clip holds no whole window coordinate
      */
-    int @Nullable [] toWindowBounds(int windowWidth, int windowHeight, int framebufferWidth, int framebufferHeight) {
+    public int @Nullable [] toWindowBounds(int windowWidth, int windowHeight, int framebufferWidth, int framebufferHeight) {
         int[] bounds = {toWindow(this.left, windowWidth, framebufferWidth), toWindow(this.top, windowHeight, framebufferHeight),
                         toWindow(this.right, windowWidth, framebufferWidth), toWindow(this.bottom, windowHeight, framebufferHeight)};
 

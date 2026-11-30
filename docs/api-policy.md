@@ -16,7 +16,9 @@ Every `public` or `protected` class, interface, constructor, method and field (c
 | `sc4j-engine-core` | JSON, fixed-point math, map grid, terrain, players, state hash, content types, session identity, resource models | `sc4j-engine-core/api/sc4j-engine-core.api` |
 | `sc4j-engine-sim` | game, units, default systems, content, animation programs, orders, commands, computer players, triggers, data pack, maps, lockstep, replays, saves | `sc4j-engine-sim/api/sc4j-engine-sim.api` |
 | `sc4j-engine-net` | datagram links, lockstep transport, payload transfer, LAN discovery, network lobby, Beacon.Link and community interfaces, channel chat | `sc4j-engine-net/api/sc4j-engine-net.api` |
-| `sc4j-engine-client` | host, scenes, input, renderer abstraction, projections, text, HUD, command card, console, dialogs, cursors, skins, world view, audio, video, settings store | `sc4j-engine-client/api/sc4j-engine-client.api` |
+| `sc4j-engine-client` | client platform contracts and the headless platform, host, scenes, input, render API, projections, text, HUD, command card, console, dialogs, cursors, skins, world view, audio, video, settings store | `sc4j-engine-client/api/sc4j-engine-client.api` |
+| `sc4j-engine-client-lwjgl` | the desktop client platform `LwjglPlatform` (GLFW, OpenGL, OpenAL, Ogg Vorbis, Windows extras); its implementations are internal | `sc4j-engine-client-lwjgl/api/sc4j-engine-client-lwjgl.api` |
+| `sc4j-engine-client-ffmpeg` | the FFmpeg video decoder `FfmpegVideoDecoder` | `sc4j-engine-client-ffmpeg/api/sc4j-engine-client-ffmpeg.api` |
 | `sc4j-engine` | mod API (`engine.mod`), mod host (`engine.mod.host`), mod identity (`engine.mod.identity`), client application (`engine.client.app`), community screen parts (`engine.client.community`), lobby parts (`engine.client.lobby`) | `sc4j-engine/api/sc4j-engine.api` |
 | `sc4j-catalog` | what is published: GitHub releases, release versions, the check for a newer release, the mod catalog | `sc4j-catalog/api/sc4j-catalog.api` |
 | `sc4j-translate` | the translation contract of `ModContext.getTranslator()`: translator, request, context and glossary entry, translation, status, priority | `sc4j-translate/api/sc4j-translate.api` |
@@ -35,10 +37,11 @@ Public for the engine's modules and the runtime, but not API: they may change or
 
 | Element | Role; what mods use instead |
 |---|---|
-| `org.fogofwarlabs.sc4j.engine.client.render.gl` | OpenGL renderer default; mods use `engine.client.render` (`GraphicsDevice.getCurrent()` creates the `GpuCanvas` and `ShaderProgram`s of own passes) |
-| `org.fogofwarlabs.sc4j.engine.client.audio.openal` | OpenAL audio default; mods use `engine.client.audio` (`AudioDevice.openDefault()`) |
-| `engine.client.host.GlfwClientHost`, `GlfwHostWindow`, `GlfwInput`, `GlfwKeyCodes`, `GlfwCursorSurface` | GLFW host; mods use the `engine.client.host` interfaces (`ClientHost.initialize()`, `HostWindow`, `WindowInput`) and value types |
-| `engine.client.host.WindowsTextInputMethod`, `WindowsSystemPointerSpeed`, `WindowsHostTickClock` | Windows platform services; mods use `HostWindow.getTextInputMethod()`, `SystemPointerSpeed.getDefault()`, `HostTickClock.getDefault()` (portable defaults `NoTextInputMethod`, `FixedSystemPointerSpeed`, `MonotonicHostTickClock` are API) |
+| `org.fogofwarlabs.sc4j.engine.client.lwjgl.gl` | OpenGL graphics device; mods use `engine.client.render` (`HostWindow.getGraphicsDevice()` creates canvases, textures, render targets, shader programs, vertex buffers and passes) |
+| `org.fogofwarlabs.sc4j.engine.client.lwjgl.openal` | OpenAL audio device; mods use `engine.client.audio` (`ClientPlatform.openAudio()`) |
+| `org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw` | GLFW host, windows, input, cursors, gamma control and Windows input method; mods use the `engine.client.host` interfaces (`ClientPlatform.createHost()`, `HostWindow`, `WindowInput`) and value types |
+| `org.fogofwarlabs.sc4j.engine.client.lwjgl.stb` | Ogg Vorbis decoder; mods use `ClientPlatform.getSoundDecoder()` |
+| `org.fogofwarlabs.sc4j.engine.client.lwjgl.windows` | Windows extras; mods use `ClientPlatform.getTickClock()` and `PlatformExtras.findPointerSpeed()` |
 
 The annotation on a package-info covers that package (not subpackages); on a class, its nested classes. `apiDump` and `apiCheck` read it from the compiled classes, so adding or removing it changes the listing, this table and the package-info in one commit. The build does not stop a mod from using an internal element.
 

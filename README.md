@@ -40,7 +40,9 @@ This repository holds the engine, the runtime, the launcher, Beacon.Link and the
 | `sc4j-engine-core` | fixed-point math, map grid, terrain, players, state hash, content types, session identity |
 | `sc4j-engine-sim` | game, units, default systems, orders, commands, data pack, maps, replays, saves |
 | `sc4j-engine-net` | datagram links, lockstep transport, LAN discovery, network lobby, Beacon.Link and community interfaces, channel chat |
-| `sc4j-engine-client` | host, scenes, input, renderer, projections, HUD, console, audio, video |
+| `sc4j-engine-client` | platform contracts, headless platform, host, scenes, input, render API, projections, HUD, console, audio, video |
+| `sc4j-engine-client-lwjgl` | desktop platform: GLFW, OpenGL, OpenAL, Ogg Vorbis |
+| `sc4j-engine-client-ffmpeg` | FFmpeg video decoder |
 | `sc4j-engine` | the mod API and client application that mods compile against |
 | `sc4j-runtime` | runs one mod jar, in a window or headless |
 | `sc4j-launcher` | the launcher (JavaFX) |

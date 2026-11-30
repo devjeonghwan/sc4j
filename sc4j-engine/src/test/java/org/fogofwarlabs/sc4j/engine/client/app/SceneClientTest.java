@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.FrameResult;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
@@ -183,7 +184,8 @@ final class SceneClientTest {
         HeadlessCursorSurface cursor = new HeadlessCursorSurface();
 
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
-             SceneClient client = new SceneClient(host.getRun(), LaunchRequest.CLIENT, canvas, new AudioMixer(new SilentAudioDevice(() -> 0)), cursor)) {
+             SceneClient client = new SceneClient(new HeadlessPlatform(), host.getRun(), LaunchRequest.CLIENT, canvas,
+                                                  new AudioMixer(new SilentAudioDevice(() -> 0)), cursor)) {
             client.setDisplayScale(DisplayScale.of(scale, 1));
             client.start(started -> scene);
             client.runFrame(FRAME_TIME, framebufferWidth, framebufferHeight);
@@ -218,7 +220,8 @@ final class SceneClientTest {
         int windowHeight = Math.round(framebufferHeight / scale);
 
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
-             SceneClient client = new SceneClient(host.getRun(), LaunchRequest.CLIENT, canvas, new AudioMixer(new SilentAudioDevice(() -> 0)), cursor)) {
+             SceneClient client = new SceneClient(new HeadlessPlatform(), host.getRun(), LaunchRequest.CLIENT, canvas,
+                                                  new AudioMixer(new SilentAudioDevice(() -> 0)), cursor)) {
             client.setDisplayScale(DisplayScale.of(scale, 1));
             client.start(started -> scene);
             client.runFrame(FRAME_TIME, framebufferWidth, framebufferHeight);

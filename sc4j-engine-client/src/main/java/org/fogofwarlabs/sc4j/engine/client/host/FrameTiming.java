@@ -21,7 +21,7 @@ import java.util.List;
 /**
  * Records optional per-frame phase timing of a client loop, a host diagnostic: each rendered frame writes one CSV row with the CPU and GPU time of
  * every phase. The loop calls {@link #beginFrame()}, {@link #mark(int)} at the end of each phase (phases are numbered in call order, and each
- * mark closes the phase that started at the previous mark) and {@link #endFrame(long)}. The system property {@value #PROPERTY} or the
+ * mark closes the phase that started at the previous mark) and {@link #endFrame(int)}. The system property {@value #PROPERTY} or the
  * environment variable {@value #ENVIRONMENT_VARIABLE} names the output file ({@link #findConfiguredFile()}); a client without it opens no
  * timing, so disabled timing costs one null check per mark. Presentation only; it never touches simulation state.
  * <p>

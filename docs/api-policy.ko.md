@@ -16,7 +16,9 @@
 | `sc4j-engine-core` | JSON, 고정소수점 연산, 맵 격자, 지형, 플레이어, 상태 해시, 콘텐츠 타입, 세션 정체성, 리소스 모델 | `sc4j-engine-core/api/sc4j-engine-core.api` |
 | `sc4j-engine-sim` | 게임, 유닛, 기본 시스템, 콘텐츠, 애니메이션 프로그램, 명령, 커맨드, 컴퓨터 플레이어, 트리거, 데이터 팩, 맵, 락스텝, 리플레이, 저장 | `sc4j-engine-sim/api/sc4j-engine-sim.api` |
 | `sc4j-engine-net` | 데이터그램 링크, 락스텝 전송, 페이로드 전송, LAN 탐색, 네트워크 로비, Beacon.Link와 커뮤니티 인터페이스, 채널 채팅 | `sc4j-engine-net/api/sc4j-engine-net.api` |
-| `sc4j-engine-client` | 호스트, 씬, 입력, 렌더러 추상화, 투영, 텍스트, HUD, 커맨드 카드, 콘솔, 대화 상자, 커서, 스킨, 월드 뷰, 오디오, 동영상, 설정 저장소 | `sc4j-engine-client/api/sc4j-engine-client.api` |
+| `sc4j-engine-client` | 클라이언트 플랫폼 계약과 헤드리스 플랫폼, 호스트, 씬, 입력, 렌더 API, 투영, 텍스트, HUD, 커맨드 카드, 콘솔, 대화 상자, 커서, 스킨, 월드 뷰, 오디오, 동영상, 설정 저장소 | `sc4j-engine-client/api/sc4j-engine-client.api` |
+| `sc4j-engine-client-lwjgl` | 데스크톱 클라이언트 플랫폼 `LwjglPlatform`(GLFW, OpenGL, OpenAL, Ogg Vorbis, Windows 부가 기능). 구현은 내부 요소입니다 | `sc4j-engine-client-lwjgl/api/sc4j-engine-client-lwjgl.api` |
+| `sc4j-engine-client-ffmpeg` | FFmpeg 동영상 디코더 `FfmpegVideoDecoder` | `sc4j-engine-client-ffmpeg/api/sc4j-engine-client-ffmpeg.api` |
 | `sc4j-engine` | 모드 API(`engine.mod`), 모드 호스트(`engine.mod.host`), 모드 정체성(`engine.mod.identity`), 클라이언트 애플리케이션(`engine.client.app`), 커뮤니티 화면 부품(`engine.client.community`), 로비 부품(`engine.client.lobby`) | `sc4j-engine/api/sc4j-engine.api` |
 | `sc4j-catalog` | 공개된 정보: GitHub 릴리즈, 릴리즈 버전, 새 릴리즈 확인, 모드 목록 | `sc4j-catalog/api/sc4j-catalog.api` |
 | `sc4j-translate` | `ModContext.getTranslator()`의 번역 계약: 번역기, 요청, 맥락과 용어집 항목, 번역, 상태, 우선순위 | `sc4j-translate/api/sc4j-translate.api` |
@@ -35,10 +37,11 @@ API 요소의 Javadoc은 계약의 일부입니다. 모든 API 요소에 Javadoc
 
 | 요소 | 역할, 모드가 대신 쓰는 것 |
 |---|---|
-| `org.fogofwarlabs.sc4j.engine.client.render.gl` | 렌더러의 OpenGL 기본값. 모드는 `engine.client.render`를 씁니다(`GraphicsDevice.getCurrent()`가 자기 패스의 `GpuCanvas`와 `ShaderProgram`을 만듦) |
-| `org.fogofwarlabs.sc4j.engine.client.audio.openal` | 오디오의 OpenAL 기본값. 모드는 `engine.client.audio`(`AudioDevice.openDefault()`)를 씁니다 |
-| `engine.client.host.GlfwClientHost`, `GlfwHostWindow`, `GlfwInput`, `GlfwKeyCodes`, `GlfwCursorSurface` | GLFW 호스트. 모드는 `engine.client.host` 인터페이스(`ClientHost.initialize()`, `HostWindow`, `WindowInput`)와 값 타입을 씁니다 |
-| `engine.client.host.WindowsTextInputMethod`, `WindowsSystemPointerSpeed`, `WindowsHostTickClock` | Windows 플랫폼 서비스. 모드는 `HostWindow.getTextInputMethod()`, `SystemPointerSpeed.getDefault()`, `HostTickClock.getDefault()`를 씁니다(이식 가능한 기본값 `NoTextInputMethod`, `FixedSystemPointerSpeed`, `MonotonicHostTickClock`은 API) |
+| `org.fogofwarlabs.sc4j.engine.client.lwjgl.gl` | OpenGL 그래픽 장치. 모드는 `engine.client.render`를 씁니다(`HostWindow.getGraphicsDevice()`가 캔버스, 텍스처, 렌더 타깃, 셰이더 프로그램, 정점 버퍼, 패스를 만듦) |
+| `org.fogofwarlabs.sc4j.engine.client.lwjgl.openal` | OpenAL 오디오 장치. 모드는 `engine.client.audio`(`ClientPlatform.openAudio()`)를 씁니다 |
+| `org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw` | GLFW 호스트, 창, 입력, 커서, 감마 제어, Windows 입력기. 모드는 `engine.client.host` 인터페이스(`ClientPlatform.createHost()`, `HostWindow`, `WindowInput`)와 값 타입을 씁니다 |
+| `org.fogofwarlabs.sc4j.engine.client.lwjgl.stb` | Ogg Vorbis 디코더. 모드는 `ClientPlatform.getSoundDecoder()`를 씁니다 |
+| `org.fogofwarlabs.sc4j.engine.client.lwjgl.windows` | Windows 부가 기능. 모드는 `ClientPlatform.getTickClock()`과 `PlatformExtras.findPointerSpeed()`를 씁니다 |
 
 package-info의 애너테이션은 그 패키지(하위 패키지 제외)에, 클래스의 애너테이션은 그 중첩 클래스에 적용됩니다. `apiDump`와 `apiCheck`는 컴파일된 클래스에서 이를 읽으므로, 붙이거나 떼면 목록, 이 표, package-info가 한 커밋에서 바뀝니다. 빌드는 모드가 내부 요소를 쓰는 것을 막지 않습니다.
 

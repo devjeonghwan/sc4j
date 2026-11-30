@@ -150,6 +150,7 @@ configure([project(':sc4j-engine-core'), project(':sc4j-engine-sim')]) { module 
 // layout and the manifest are listed too: mods compile against them through the engine. The catalog is the part of the mod API that a mod declares itself;
 // the translation contract is what the engine's mod context gives.
 def apiModules = ['sc4j-base', 'sc4j-install', 'sc4j-mod-manifest', 'sc4j-engine-core', 'sc4j-engine-sim', 'sc4j-engine-net', 'sc4j-engine-client',
+                  'sc4j-engine-client-lwjgl', 'sc4j-engine-client-ffmpeg',
                   'sc4j-engine', 'sc4j-catalog', 'sc4j-translate']
 def apiToolMainClass = 'org.fogofwarlabs.sc4j.tools.api.ApiTool'
 def createApiToolConfiguration = { module ->
@@ -732,26 +733,30 @@ tasks.register('distribution', Zip) {
 
 // The modules published to Maven Central as org.fogofwarlabs.sc4j:<module>:<version>, with their POM descriptions.
 def publishedModules = [
-    'sc4j-base'               : 'Generic base of the SC4J engine and its mods: exceptions, logging, binary and JSON helpers and small utilities.',
-    'sc4j-install'            : 'SC4J install layout: the programs, the mods, the user data, the files of each owner and the installation ' +
-                                'records of the computer.',
-    'sc4j-mod-manifest'       : 'SC4J mod manifest (sc4j-mod.json), its settings schema and the settings value files.',
-    'sc4j-engine-core'        : 'SC4J engine core: fixed-point math, the map grid, terrain, players, the state hash, content identities and ' +
-                                'resource models.',
-    'sc4j-engine-sim'         : 'SC4J engine simulation: games, units, default systems, content, orders, commands, computer players, triggers, ' +
-                                'maps, lockstep, replays and saves.',
-    'sc4j-engine-net'         : 'SC4J engine network layer: datagram links, the lockstep transport, LAN room discovery and the network lobby.',
-    'sc4j-engine-client'      : 'SC4J engine client framework: runtime host, scenes, input, renderer, text, HUD, dialogs, world view and audio.',
-    'sc4j-engine'             : 'SC4J engine that mods compile against: the mod API and the client application over the engine modules.',
-    'sc4j-beaconlink-protocol': 'Beacon.Link wire protocol of SC4J: identities, the wire reader and writer, signed rooms and messages.',
-    'sc4j-beaconlink-peer'    : 'Beacon.Link peer library of SC4J: the node roles that the launcher, the runtime and the node program run.',
-    'sc4j-beaconlink'         : 'Beacon.Link client of SC4J: node sessions, rooms, participant channels and the overlay that a mod plays over.',
-    'sc4j-catalog'            : 'SC4J catalog reader: GitHub releases, release versions, the check for a newer release and the mod catalog.',
-    'sc4j-launcher-link'      : 'SC4J launcher link: the local channel between the launcher and the runtimes it starts, with named services.',
-    'sc4j-translate'          : 'SC4J translation contract: the translator of texts shown to the player, its requests and its answers.',
-    'sc4j-translate-service'  : 'SC4J translation service: model presets and their download, the NLLB preset over CTranslate2, the worker with ' +
-                                'its batches and cache and the service on the launcher link.',
-    'sc4j-runtime'            : 'SC4J runtime: reads a mod jar, loads the mod in its own class loader and runs it in a window or headless.'
+    'sc4j-base'                : 'Generic base of the SC4J engine and its mods: exceptions, logging, binary and JSON helpers and small utilities.',
+    'sc4j-install'             : 'SC4J install layout: the programs, the mods, the user data, the files of each owner and the installation ' +
+                                 'records of the computer.',
+    'sc4j-mod-manifest'        : 'SC4J mod manifest (sc4j-mod.json), its settings schema and the settings value files.',
+    'sc4j-engine-core'         : 'SC4J engine core: fixed-point math, the map grid, terrain, players, the state hash, content identities and ' +
+                                 'resource models.',
+    'sc4j-engine-sim'          : 'SC4J engine simulation: games, units, default systems, content, orders, commands, computer players, triggers, ' +
+                                 'maps, lockstep, replays and saves.',
+    'sc4j-engine-net'          : 'SC4J engine network layer: datagram links, the lockstep transport, LAN room discovery and the network lobby.',
+    'sc4j-engine-client'       : 'SC4J engine client framework: platform contracts, headless platform, render API, scenes, input, text, HUD, ' +
+                                 'dialogs, world view and audio.',
+    'sc4j-engine-client-lwjgl' : 'SC4J engine client platform on LWJGL: GLFW windows and input, the OpenGL graphics device, OpenAL audio and ' +
+                                 'Ogg Vorbis decoding.',
+    'sc4j-engine-client-ffmpeg': 'SC4J engine client video decoder on FFmpeg: WebM clips with alpha planes and audio tracks.',
+    'sc4j-engine'              : 'SC4J engine that mods compile against: the mod API and the client application over the engine modules.',
+    'sc4j-beaconlink-protocol' : 'Beacon.Link wire protocol of SC4J: identities, the wire reader and writer, signed rooms and messages.',
+    'sc4j-beaconlink-peer'     : 'Beacon.Link peer library of SC4J: the node roles that the launcher, the runtime and the node program run.',
+    'sc4j-beaconlink'          : 'Beacon.Link client of SC4J: node sessions, rooms, participant channels and the overlay that a mod plays over.',
+    'sc4j-catalog'             : 'SC4J catalog reader: GitHub releases, release versions, the check for a newer release and the mod catalog.',
+    'sc4j-launcher-link'       : 'SC4J launcher link: the local channel between the launcher and the runtimes it starts, with named services.',
+    'sc4j-translate'           : 'SC4J translation contract: the translator of texts shown to the player, its requests and its answers.',
+    'sc4j-translate-service'   : 'SC4J translation service: model presets and their download, the NLLB preset over CTranslate2, the worker with ' +
+                                 'its batches and cache and the service on the launcher link.',
+    'sc4j-runtime'             : 'SC4J runtime: reads a mod jar, loads the mod in its own class loader and runs it in a window or headless.'
 ]
 // Inside this build the coordinates of the published modules (as the mod plugin names them) resolve to their projects.
 allprojects {

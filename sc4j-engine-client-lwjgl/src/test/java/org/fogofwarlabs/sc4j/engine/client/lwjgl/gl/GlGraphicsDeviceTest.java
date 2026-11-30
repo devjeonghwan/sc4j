@@ -1,0 +1,196 @@
+package org.fogofwarlabs.sc4j.engine.client.lwjgl.gl;
+
+import org.fogofwarlabs.sc4j.engine.client.lwjgl.HiddenWindowScenario;
+import org.fogofwarlabs.sc4j.engine.client.render.*;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+import java.nio.ByteBuffer;
+import java.nio.FloatBuffer;
+
+import static org.lwjgl.opengl.GL33C.*;
+
+/**
+ * Tests the OpenGL graphics device on a hidden window: shader programs with typed uniforms and their lifetime, render targets with their draw
+ * buffers, a pass that clears, draws and copies, texture writes, texture arrays and buffers, the capabilities and reads of the window.
+ */
+final class GlGraphicsDeviceTest {
+    private static final @NotNull String NAME = "Test";
+    private static final @NotNull String VERTEX_SHADER = """
+                                                         #version 330 core
+                                                         layout(location = 0) in vec2 position;
+                                                         void main() {
+                                                             gl_Position = vec4(position, 0.0, 1.0);
+                                                         }
+                                                         """;
+    private static final @NotNull String FRAGMENT_SHADER = """
+                                                           #version 330 core
+                                                           uniform vec4 color;
+                                                           uniform sampler2D image;
+                                                           uniform sampler2DArray layers;
+                                                           uniform samplerBuffer data;
+                                                           layout(location = 0) out vec4 first;
+                                                           layout(location = 1) out vec4 second;
+                                                           void main() {
+                                                               first = color * texture(image, vec2(0.5)) + texture(layers, vec3(0.5, 0.5, 0.0)) * 0.0
+                                                                       + texelFetch(data, 0) * 0.0;
+                                                               second = color;
+                                                           }
+                                                           """;
+    private static final @NotNull String BROKEN_SHADER = """
+                                                         #version 330 core
+                                                         void main() {
+                                                             undefinedFunction();
+                                                         }
+                                                         """;
+    private static final int TARGET_SIZE = 4;
+    private static final int RGBA_BYTES = 4;
+    private static final int RGBA_COMPONENTS = 4;
+    private static final int LAYERS = 2;
+    private static final float @NotNull [] TRIANGLE = {-1, -1, 3, -1, -1, 3};
+
+    @Test
+    void create_shader_program_should_give_typed_uniform_handles_once_per_name() {
+        HiddenWindowScenario.run((window, device) -> {
+            try (ShaderProgram program = device.createShaderProgram(NAME, VERTEX_SHADER, FRAGMENT_SHADER)) {
+                Assertions.assertSame(program.getVector4Uniform("color"), program.getVector4Uniform("color"));
+                Assertions.assertEquals(NAME, program.getName());
+
+                program.getFloatUniform("missing").set(1);
+            }
+        });
+    }
+
+    @Test
+    void close_should_release_once_and_refuse_later_use() {
+        HiddenWindowScenario.run((window, device) -> {
+            ShaderProgram program = device.createShaderProgram(NAME, VERTEX_SHADER, FRAGMENT_SHADER);
+
+            program.close();
+            program.close();
+
+            Assertions.assertThrows(IllegalStateException.class, () -> program.getIntUniform("image"));
+        });
+    }
+
+    @Test
+    void create_shader_program_should_reject_a_stage_that_does_not_compile() {
+        HiddenWindowScenario.run((window, device) -> {
+            IllegalStateException exception = Assertions.assertThrows(IllegalStateException.class, () -> {
+                device.createShaderProgram(NAME, VERTEX_SHADER, BROKEN_SHADER);
+            });
+
+            Assertions.assertTrue(exception.getMessage().startsWith(NAME));
+        });
+    }
+
+    @Test
+    void render_target_should_draw_into_its_set_color_targets_in_index_order() {
+        HiddenWindowScenario.run((window, device) -> {
+            try (Texture first = device.createTexture(TARGET_SIZE, TARGET_SIZE, TextureFormat.RGBA8, TextureSampling.NEAREST);
+                 Texture third = device.createTexture(TARGET_SIZE, TARGET_SIZE, TextureFormat.R8, TextureSampling.NEAREST);
+                 Texture other = device.createTexture(TARGET_SIZE + 1, TARGET_SIZE, TextureFormat.RGBA8, TextureSampling.NEAREST);
+                 RenderTarget target = device.createRenderTarget()) {
+                target.setColorTarget(0, first);
+                target.setColorTarget(2, third);
+
+                Assertions.assertThrows(IllegalArgumentException.class, () -> target.setColorTarget(1, other), "one size per target");
+                Assertions.assertEquals(TARGET_SIZE, target.getWidth());
+
+                RenderPass pass = device.beginPass(target);
+
+                Assertions.assertEquals(GL_FRAMEBUFFER_COMPLETE, glCheckFramebufferStatus(GL_FRAMEBUFFER));
+                Assertions.assertEquals(GL_COLOR_ATTACHMENT0, glGetInteger(GL_DRAW_BUFFER0));
+                Assertions.assertEquals(GL_NONE, glGetInteger(GL_DRAW_BUFFER1));
+                Assertions.assertEquals(GL_COLOR_ATTACHMENT0 + 2, glGetInteger(GL_DRAW_BUFFER2));
+                Assertions.assertThrows(IllegalStateException.class, () -> target.setColorTarget(0, null), "no change while a pass draws");
+
+                pass.end();
+            }
+        });
+    }
+
+    @Test
+    void pass_should_clear_draw_and_copy_with_its_state() {
+        HiddenWindowScenario.run((window, device) -> {
+            ByteBuffer pixels = ByteBuffer.allocateDirect(TARGET_SIZE * TARGET_SIZE * RGBA_BYTES);
+
+            try (Texture first = device.createTexture(TARGET_SIZE, TARGET_SIZE, TextureFormat.RGBA8, TextureSampling.NEAREST);
+                 Texture second = device.createTexture(TARGET_SIZE, TARGET_SIZE, TextureFormat.RGBA8, TextureSampling.NEAREST);
+                 Texture copy = device.createTexture(TARGET_SIZE, TARGET_SIZE, TextureFormat.RGBA8, TextureSampling.LINEAR);
+                 TextureArray layers = device.createTextureArray(TARGET_SIZE, TARGET_SIZE, LAYERS, TextureFormat.RGBA8, TextureSampling.LINEAR);
+                 TextureBuffer data = device.createTextureBuffer(TextureFormat.RGBA32F);
+                 RenderTarget target = device.createRenderTarget();
+                 ShaderProgram program = device.createShaderProgram(NAME, VERTEX_SHADER, FRAGMENT_SHADER);
+                 VertexBuffer vertices = device.createVertexBuffer(VertexLayout.of(2), VertexBufferUsage.STREAM)) {
+                layers.writeLayer(1, ByteBuffer.allocate(TextureFormat.RGBA8.getDataSize(TARGET_SIZE, TARGET_SIZE)));
+                data.write(ByteBuffer.allocate(RGBA_COMPONENTS * Float.BYTES));
+                vertices.replace(FloatBuffer.wrap(TRIANGLE));
+                program.getVector4Uniform("color").set(1, 1, 1, 1);
+                program.getIntUniform("image").set(0);
+                program.getIntUniform("layers").set(1);
+                program.getIntUniform("data").set(2);
+                target.setColorTarget(0, first);
+                target.setColorTarget(1, second);
+
+                RenderPass pass = device.beginPass(target);
+
+                pass.clear(0, 0, 0, 0, 1);
+                pass.setScissor(0, 0, TARGET_SIZE / 2, TARGET_SIZE / 2);
+                pass.setBlendMode(BlendMode.ALPHA);
+                pass.setColorMask(1, ColorMask.RED | ColorMask.ALPHA);
+                pass.setProgram(program);
+                pass.setTexture(0, copy);
+                pass.setTexture(1, layers);
+                pass.setTexture(2, data);
+                pass.draw(vertices, 0, vertices.getCapacity());
+
+                Assertions.assertThrows(IndexOutOfBoundsException.class, () -> pass.draw(vertices, 1, vertices.getCapacity()));
+
+                pass.clearScissor();
+                pass.copyToTexture(0, 0, 0, copy, 0, 0, TARGET_SIZE, TARGET_SIZE);
+                pass.end();
+                target.readPixels(1, 0, 0, TARGET_SIZE, TARGET_SIZE, pixels);
+
+                Assertions.assertEquals(GL_NO_ERROR, glGetError());
+                Assertions.assertEquals(1, data.getTexelCount());
+                Assertions.assertThrows(IllegalStateException.class, pass::end, "an ended pass");
+            }
+        });
+    }
+
+    @Test
+    void texture_should_take_writes_inside_it_and_refuse_others() {
+        HiddenWindowScenario.run((window, device) -> {
+            try (Texture texture = device.createTexture(TARGET_SIZE, TARGET_SIZE, TextureFormat.RGBA8, TextureSampling.PICTURE)) {
+                texture.write(1, 1, 2, 2, ByteBuffer.allocate(TextureFormat.RGBA8.getDataSize(2, 2)));
+                texture.writeRows(1, 2, new int[TARGET_SIZE * TARGET_SIZE]);
+                texture.setSampling(TextureSampling.LINEAR);
+
+                Assertions.assertEquals(TextureSampling.LINEAR, texture.getSampling());
+                Assertions.assertThrows(IndexOutOfBoundsException.class, () -> texture.write(TARGET_SIZE, 0, 1, 1, ByteBuffer.allocate(RGBA_BYTES)));
+                Assertions.assertThrows(IllegalArgumentException.class, () -> texture.write(0, 0, 2, 2, ByteBuffer.allocate(RGBA_BYTES)));
+                Assertions.assertEquals(GL_NO_ERROR, glGetError());
+            }
+        });
+    }
+
+    @Test
+    void capabilities_and_window_target_should_describe_the_context() {
+        HiddenWindowScenario.run((window, device) -> {
+            GraphicsCapabilities capabilities = device.getCapabilities();
+            RenderTarget windowTarget = device.getWindowTarget();
+            ByteBuffer pixels = ByteBuffer.allocate(HiddenWindowScenario.SIZE * HiddenWindowScenario.SIZE * RGBA_BYTES);
+
+            windowTarget.readPixels(0, 0, 0, HiddenWindowScenario.SIZE, HiddenWindowScenario.SIZE, pixels);
+
+            Assertions.assertTrue(capabilities.getMaximumTextureSize() > 0);
+            Assertions.assertTrue(capabilities.getMaximumColorTargets() > 1);
+            Assertions.assertTrue(capabilities.isSupported(TextureFormat.RGBA8));
+            Assertions.assertTrue(windowTarget.isWindow());
+            Assertions.assertEquals(window.getFramebufferWidth(), windowTarget.getWidth());
+            Assertions.assertThrows(UnsupportedOperationException.class, () -> windowTarget.setColorTarget(0, null));
+        });
+    }
+}

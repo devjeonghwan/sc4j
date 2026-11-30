@@ -7,7 +7,8 @@ import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.host.*;
-import org.fogofwarlabs.sc4j.engine.client.render.GpuCanvas;
+import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
+import org.fogofwarlabs.sc4j.engine.client.render.DeviceCanvas;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
@@ -17,22 +18,18 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Runs an engine-only mod's client on a window: the mod host's own main loop. It opens the window with its OpenGL context, the
- * {@link GpuCanvas} of the {@link GraphicsDevice}, the audio (the OpenAL default device, or silence without a usable output), the window's
- * cursor surface and the window input, starts the mod's first scene on a {@link SceneClient} and runs the frames on the {@link ClientHost}
- * until the window is closed or a scene asks the client to end; then it closes the scenes, the cursor surface, the audio, the canvas and the
- * window in reverse order. Each frame hands the polled input to the scenes, runs the client's frame on the framebuffer and presents it with
- * vertical sync.
+ * Runs an engine-only mod's client on a window of a {@link ClientPlatform}: the mod host's own main loop. It opens the platform's host and
+ * window, the {@link DeviceCanvas} of the window's {@link GraphicsDevice}, the platform's audio (or silence without a usable output), the
+ * window's cursor surface and the window input, starts the mod's first scene on a {@link SceneClient} and runs the frames on the
+ * {@link ClientHost} until the window is closed or a scene asks the client to end; then it closes the scenes, the cursor surface, the audio,
+ * the canvas and the host in reverse order. Each frame hands the polled input to the scenes, runs the client's frame on the framebuffer and
+ * presents it with vertical sync.
  * <p>
  * The client's display scale is the window's content scale (read every frame, so it follows the window to another monitor) times the
  * user's interface scale of the mod: the launch's setting at the start, then what the mod sets on the client ({@link SceneClient#setUserScale}).
  */
 public final class WindowClient implements HostApplication {
     private static final @NotNull Logger LOGGER = Logger.of(WindowClient.class);
-    /**
-     * The page size of the canvas's distance field glyph pages.
-     */
-    private static final int FIELD_PAGE_SIZE = 64;
     private static final double MILLISECONDS_PER_SECOND = 1000.0;
     /**
      * The longest wait for a window event in seconds while the window has no framebuffer (minimized).
@@ -42,6 +39,7 @@ public final class WindowClient implements HostApplication {
     /**
      * Runs the client until the window is closed or a scene asks it to end.
      *
+     * @param platform  the client platform of the window and the devices
      * @param run       the mod's run
      * @param request   the launch request of the run
      * @param settings  the settings of the window
@@ -51,19 +49,19 @@ public final class WindowClient implements HostApplication {
      * @throws IOException           if a scene cannot read a resource it opens or draws
      * @throws IllegalStateException if the window cannot be opened
      */
-    public static void run(@NotNull ModRun run, @NotNull LaunchRequest request, @NotNull WindowSettings settings, float userScale,
-                           @NotNull FirstSceneFactory factory) throws ModException, IOException {
-        try (ClientHost host = ClientHost.initialize()) {
+    public static void run(@NotNull ClientPlatform platform, @NotNull ModRun run, @NotNull LaunchRequest request, @NotNull WindowSettings settings,
+                           float userScale, @NotNull FirstSceneFactory factory) throws ModException, IOException {
+        try (ClientHost host = platform.createHost()) {
             HostWindow window = host.createWindow(settings);
+            GraphicsDevice device = window.getGraphicsDevice();
 
-            window.makeContextCurrent();
-            host.createCapabilities();
-            window.setSwapInterval(HostWindow.SWAP_INTERVAL_ON);
+            LOGGER.info("GRAPHICS: {0} on {1}", device.getCapabilities().getDescription(), platform.getName());
+            window.setVsync(VsyncMode.ON);
 
-            try (GpuCanvas canvas = GraphicsDevice.getCurrent().createCanvas(FIELD_PAGE_SIZE);
-                 AudioMixer audio = new AudioMixer(openAudio(host));
+            try (DeviceCanvas canvas = device.createCanvas();
+                 AudioMixer audio = new AudioMixer(openAudio(platform));
                  CursorSurface cursor = window.createCursorSurface();
-                 SceneClient client = new SceneClient(run, request, canvas, audio, cursor)) {
+                 SceneClient client = new SceneClient(platform, run, request, canvas, audio, cursor)) {
                 WindowInput input = window.createInput(client::handleInput);
                 WindowClient application = new WindowClient(host, window, input, client);
 
@@ -76,13 +74,13 @@ public final class WindowClient implements HostApplication {
         }
     }
 
-    private static @NotNull AudioDevice openAudio(@NotNull ClientHost host) {
+    private static @NotNull AudioDevice openAudio(@NotNull ClientPlatform platform) {
         try {
-            return AudioDevice.openDefault();
+            return platform.openAudio();
         } catch (RuntimeException | LinkageError exception) {
             LOGGER.warning("SOUND DISABLED: {0}", exception.getMessage());
 
-            return new SilentAudioDevice(() -> Math.round(host.getTime() * MILLISECONDS_PER_SECOND));
+            return new SilentAudioDevice(System::nanoTime);
         }
     }
 
@@ -135,7 +133,7 @@ public final class WindowClient implements HostApplication {
 
         FrameResult result = this.client.runFrame(Math.round(this.host.getTime() * MILLISECONDS_PER_SECOND), width, height);
 
-        this.window.swapBuffers();
+        this.window.present();
 
         if (result == FrameResult.LAST) {
             this.window.requestClose();

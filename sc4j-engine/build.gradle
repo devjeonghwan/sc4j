@@ -16,4 +16,6 @@ dependencies {
 
     // Test mod jars (org.fogofwarlabs.sc4j.manifest.test.TestJarUtils).
     testImplementation testFixtures(project(':sc4j-mod-manifest'))
+    // The catalog, the part of the mod API outside this module, whose classes a test mod jar tries to shadow (ModClassLoaderTest).
+    testImplementation project(':sc4j-catalog')
 }

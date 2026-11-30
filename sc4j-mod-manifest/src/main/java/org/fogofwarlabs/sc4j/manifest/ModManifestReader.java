@@ -1,13 +1,13 @@
 package org.fogofwarlabs.sc4j.manifest;
 
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.manifest.validation.JsonFieldReader;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationResult;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
-import org.fogofwarlabs.sc4j.manifest.version.ModVersion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -167,7 +167,7 @@ public final class ModManifestReader {
             problems.add(ProblemCode.ID_SYNTAX, ID_FIELD, "Invalid id {0}: expected lower case letters and digits, separated by single hyphens.", id);
         }
 
-        ModVersion version = parseVersion(root.readRequiredString(VERSION_FIELD), problems);
+        SemanticVersion version = parseVersion(root.readRequiredString(VERSION_FIELD), problems);
         EngineVersion engine = parseEngine(root.readRequiredString(ENGINE_FIELD), problems);
         String entry = root.readRequiredString(ENTRY_FIELD);
 
@@ -331,13 +331,13 @@ public final class ModManifestReader {
         return normalized;
     }
 
-    private static @Nullable ModVersion parseVersion(@Nullable String text, @NotNull ValidationResult.Builder problems) {
+    private static @Nullable SemanticVersion parseVersion(@Nullable String text, @NotNull ValidationResult.Builder problems) {
         if (text == null) {
             return null;
         }
 
         try {
-            return ModVersion.parse(text);
+            return SemanticVersion.parse(text);
         } catch (IllegalArgumentException exception) {
             problems.add(ProblemCode.VERSION_SYNTAX, VERSION_FIELD, "Invalid version {0}: expected major.minor.patch such as 1.0.0.", text);
 

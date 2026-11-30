@@ -48,7 +48,7 @@ package-info의 애너테이션은 그 패키지(하위 패키지 제외)에, �
 
 SC4J 버전(`gradle.properties`의 `version`)은 유의적 버전 `MAJOR.MINOR.PATCH`입니다. 변경이 어느 부분을 올리는지는 3.2절이 정합니다.
 
-엔진 API 버전 `EngineVersion.CURRENT`(`sc4j-mod-manifest`)는 빌드에서 가져온 SC4J 버전의 `MAJOR.MINOR`입니다: `0.1.0-SNAPSHOT`이면 `0.1`. 모드 플러그인이 이 값을 모드 `sc4j-mod.json`의 `engine` 필드에 쓰고, 런처와 런타임은 major가 같고 모드의 minor가 더 높지 않을 때만 모드를 실행합니다.
+엔진 API 버전 `EngineVersion.CURRENT`(`sc4j-mod-manifest`)는 빌드에서 가져온 SC4J 버전 `Sc4jVersion.CURRENT`(`sc4j-base`)의 `MAJOR.MINOR`입니다: `0.1.0-SNAPSHOT`이면 `0.1`. 모드 플러그인이 이 값을 모드 `sc4j-mod.json`의 `engine` 필드에 쓰고, 런처와 런타임은 major가 같고, major 0에서는 minor도 같을 때, 1.0부터는 모드의 minor가 더 높지 않을 때만 모드를 실행합니다.
 
 ### 3.2 무엇이 어느 번호를 바꾸는가
 

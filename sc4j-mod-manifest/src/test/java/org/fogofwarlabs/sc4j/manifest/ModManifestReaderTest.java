@@ -271,14 +271,15 @@ final class ModManifestReaderTest {
     }
 
     @Test
-    void check_engine_should_reject_another_major_and_a_higher_minor_version() throws ManifestException {
+    void check_engine_should_reject_another_major_and_another_minor_version_at_major_zero() throws ManifestException {
         ModManifest higherMinor = ModManifestReader.parse(VALID_MANIFEST.replace("\"engine\": \"0.1\"", "\"engine\": \"0.2\"")
                                                                         .getBytes(StandardCharsets.UTF_8));
         ModManifest otherMajor = ModManifestReader.parse(VALID_MANIFEST.replace("\"engine\": \"0.1\"", "\"engine\": \"1.0\"")
                                                                        .getBytes(StandardCharsets.UTF_8));
 
         Assertions.assertTrue(higherMinor.checkEngine(EngineVersion.parse("0.1")).hasProblem(ProblemCode.ENGINE_UNSUPPORTED));
-        Assertions.assertTrue(higherMinor.checkEngine(EngineVersion.parse("0.3")).isValid());
+        Assertions.assertTrue(higherMinor.checkEngine(EngineVersion.parse("0.3")).hasProblem(ProblemCode.ENGINE_UNSUPPORTED));
+        Assertions.assertTrue(higherMinor.checkEngine(EngineVersion.parse("0.2")).isValid());
         Assertions.assertTrue(otherMajor.checkEngine(EngineVersion.parse("0.9")).hasProblem(ProblemCode.ENGINE_UNSUPPORTED));
     }
 

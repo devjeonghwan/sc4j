@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.launcher.session;
 
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientBeaconLink;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientSetup;
@@ -20,7 +21,6 @@ import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChatEntryKind;
 import org.fogofwarlabs.sc4j.launcher.launch.RuntimeCommandLine;
 import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
-import org.fogofwarlabs.sc4j.manifest.version.ModVersion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -61,7 +61,7 @@ public final class LauncherSession implements LauncherSessionView {
     private static final long POLL_MILLIS = 20L;
     private static final long RECONNECT_MILLIS = 10_000L;
     private static final int MAXIMUM_WHISPERS = 100;
-    private static final @NotNull ModVersion DEVELOPMENT_VERSION = ModVersion.parse("0.0.0-development");
+    private static final @NotNull SemanticVersion DEVELOPMENT_VERSION = SemanticVersion.parse("0.0.0-development");
 
     /**
      * Holds a whisper the session shows while the session thread may still change its state.
@@ -198,10 +198,10 @@ public final class LauncherSession implements LauncherSessionView {
      * @return the created {@link ModIdentity} instance
      */
     public static @NotNull ModIdentity createIdentity(@NotNull String launcherVersion) {
-        ModVersion version;
+        SemanticVersion version;
 
         try {
-            version = ModVersion.parse(launcherVersion);
+            version = SemanticVersion.parse(launcherVersion);
         } catch (IllegalArgumentException exception) {
             version = DEVELOPMENT_VERSION;
         }

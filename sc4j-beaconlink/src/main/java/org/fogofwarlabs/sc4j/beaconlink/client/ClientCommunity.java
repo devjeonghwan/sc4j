@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.beaconlink.channel.EphemeralKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.channel.WhisperSealUtils;
@@ -22,8 +23,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.net.InetSocketAddress;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.*;
 
@@ -69,7 +68,6 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
     private static final long RENEW_DIVISOR = 3L;
     private static final long MILLIS_PER_SECOND = 1000L;
     private static final long MAXIMUM_SEQUENCE = PresenceRecord.MAXIMUM_SEQUENCE;
-    private static final @NotNull String DIGEST = "SHA-256";
     private static final @NotNull Comparator<@NotNull PlayerPresence> MEMBER_ORDER = Comparator.comparing(PlayerPresence::getTaggedName,
                                                                                                           String.CASE_INSENSITIVE_ORDER);
 
@@ -182,13 +180,7 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
     }
 
     private static byte @NotNull [] createIdentityDigest(@NotNull BeaconLinkClient client) {
-        try {
-            byte[] digest = MessageDigest.getInstance(DIGEST).digest(client.getFingerprint().getBytes());
-
-            return Arrays.copyOf(digest, PresenceContent.IDENTITY_DIGEST_LENGTH);
-        } catch (NoSuchAlgorithmException exception) {
-            throw Exceptions.newIllegalStateException(exception, "The JDK has no {0} digest.", DIGEST);
-        }
+        return Arrays.copyOf(DigestUtils.sha256(client.getFingerprint().getBytes()), PresenceContent.IDENTITY_DIGEST_LENGTH);
     }
 
     private static @NotNull ChatLine toChatLine(@NotNull ChatLineRecord line) {

@@ -192,7 +192,7 @@ jar 루트의 `sc4j-mod.json`([데모](../mods/demo/src/main/resources/sc4j-mod.
 | `id` | 예 | 모드 id |
 | `name` | 예 | 언어별: `{"en": "My Mod", "ko": "...", "zh": "..."}`. 런처는 `en`, `ko`, `zh`(간체 중국어) 중 표시 언어로 보여 주고, 없으면 영어로 보여 줍니다 |
 | `version` | 모드 플러그인이 씀 | 모드 버전: Gradle 프로젝트의 `version`. 정체성의 일부 |
-| `engine` | 모드 플러그인이 씀 | 플러그인 SC4J 버전의 엔진 API 버전 `MAJOR.MINOR`. major가 같고 모드의 minor가 더 높지 않으면 실행([API 정책 3.1](api-policy.ko.md#31-sc4j-버전과-엔진-api-버전)) |
+| `engine` | 모드 플러그인이 씀 | 플러그인 SC4J 버전의 엔진 API 버전 `MAJOR.MINOR`. major가 같고, major 0에서는 minor도 같을 때, 1.0부터는 모드의 minor가 더 높지 않을 때 실행([API 정책 3.1](api-policy.ko.md#31-sc4j-버전과-엔진-api-버전)) |
 | `entry` | 예 | 진입 클래스의 전체 이름 |
 | `description`, `authors`, `website`, `license` | 아니요 | 런처의 모드 상세 정보. `license`에는 에셋 라이선스가 요구하는 표기를 씁니다 |
 | `notices` | 아니요 | `name`처럼 언어별인 짧은 법적 고지: `[{"en": "Example Game is a trademark of Example Company.", "ko": "..."}]`. 정보 상자가 모드 이름 아래에 표시 언어나 영어로 보여 줍니다 |
@@ -312,7 +312,7 @@ plugins {
 | `installMod` | jar를 `<install>/mods/`에 복사(Gradle 속성 `sc4j.install`) |
 | `sc4jMod` | `id`(선택, 매니페스트 `id`와 같아야 함. 빌드 태스크가 매니페스트를 쓰면 필요), `sourceSets`(jar에 더 넣을 소스 세트), `install`, `licenses`(`META-INF/`의 파일) |
 
-목록 리더 `sc4j-catalog`는 공개된 정보를 읽습니다. SC4J 릴리즈(`ReleaseCheck`, `ReleaseVersion`, `catalog.github`)와 모드 목록(`catalog.mods`)입니다. `ReleaseCheck.read(new ReleaseClient(ReleaseClient.GITHUB_API), ReleaseCheck.DEFAULT_REPOSITORY, ReleaseVersion.CURRENT)`은 네트워크로 최신 SC4J 릴리즈를 읽으므로 프레임 스레드 밖에서 호출합니다.
+목록 리더 `sc4j-catalog`는 공개된 정보를 읽습니다. SC4J 릴리즈(`ReleaseCheck`, `catalog.github`, 태그는 `sc4j-base`의 `SemanticVersion`으로 읽음)와 모드 목록(`catalog.mods`)입니다. `ReleaseCheck.read(new ReleaseClient(ReleaseClient.GITHUB_API), ReleaseCheck.DEFAULT_REPOSITORY, Sc4jVersion.CURRENT)`은 네트워크로 최신 SC4J 릴리즈를 읽으므로 프레임 스레드 밖에서 호출합니다.
 
 태스크는 그룹 `sc4j`에 있고, `tasks.named('jar') { from(...) }`로 파일을 더 넣습니다. 실행에 필요한 라이브러리는 런타임의 `lib/`에 없으면(LWJGL, FFmpeg 등은 있음) jar에 넣으며, 먼저 라이선스를 확인합니다(17장).
 

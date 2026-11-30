@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.net.transfer;
 
+import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -244,7 +245,7 @@ public final class TransferDownload<A> {
                 this.sink.truncate();
             }
 
-            this.digest = TransferPayload.createDigest();
+            this.digest = DigestUtils.newSha256();
 
             ByteBuffer block = ByteBuffer.allocate(TransferPayload.READ_BLOCK_SIZE);
 

@@ -19,6 +19,7 @@ import javafx.stage.FileChooser;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.beaconlink.client.firewall.FirewallState;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountBackup;
@@ -27,7 +28,6 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.NodeListFile;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.NodeListProblem;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.NodeListReading;
-import org.fogofwarlabs.sc4j.catalog.ReleaseVersion;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseClient;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseException;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseProblem;
@@ -274,7 +274,7 @@ public final class LauncherWindow {
      * @return {@code true} if the dialog opens, {@code false} otherwise
      */
     static boolean isUpdateOffered(@Nullable LauncherRelease update, @NotNull LauncherSettings settings, boolean loggedIn, boolean running,
-                                   @Nullable ReleaseVersion offered) {
+                                   @Nullable SemanticVersion offered) {
         return update != null && loggedIn && !running && (offered == null || !offered.toString().equals(update.getVersion().toString())) &&
                !settings.isSkipped(update.getVersion());
     }
@@ -341,7 +341,7 @@ public final class LauncherWindow {
     private boolean firewallDismissed;
 
     private @Nullable LauncherRelease launcherUpdate;
-    private @Nullable ReleaseVersion offeredVersion;
+    private @Nullable SemanticVersion offeredVersion;
     private @Nullable Instant lastUpdateCheck;
     private @Nullable Timeline updateCheckTimer;
     private boolean updateChecking;
@@ -527,7 +527,7 @@ public final class LauncherWindow {
 
         this.lastUpdateCheck = now;
 
-        if (LauncherUpdater.isAutomaticCheckAllowed(ReleaseVersion.parse(this.version))) {
+        if (LauncherUpdater.isAutomaticCheckAllowed(SemanticVersion.parseTag(this.version))) {
             this.checkLauncherUpdate(this.settings.getUpdateRepository(), false);
         }
 
@@ -1089,7 +1089,7 @@ public final class LauncherWindow {
 
         Thread thread = new Thread(() -> {
             try {
-                LauncherRelease found = this.launcherUpdater.findUpdate(repository, ReleaseVersion.parse(this.version));
+                LauncherRelease found = this.launcherUpdater.findUpdate(repository, SemanticVersion.parseTag(this.version));
 
                 Platform.runLater(() -> this.finishLauncherUpdateCheck(found, null, asked));
             } catch (ReleaseException exception) {

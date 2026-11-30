@@ -1,5 +1,5 @@
 /**
- * Loads a mod jar in its own class loader, with the engine-side packages protected, and creates its entry class.
+ * Loads a mod jar in its own class loader, with the platform and mod API packages protected, and creates its entry class.
  * <p>
  * Internal ({@code @ApiStatus.Internal}): not part of the engine API ({@code docs/api-policy.md}); it may change or disappear in any version
  * without notice. The runtime uses it.

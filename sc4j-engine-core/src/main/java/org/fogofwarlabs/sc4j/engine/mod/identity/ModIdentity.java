@@ -1,9 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.mod.identity;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.io.DigestUtils;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
-import org.fogofwarlabs.sc4j.manifest.version.ModVersion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -45,7 +46,7 @@ public final class ModIdentity {
      */
     public static @NotNull ModIdentity create(@NotNull EngineVersion engine, @NotNull ModManifest manifest, byte @NotNull [] contentDigest,
                                               @NotNull List<byte @NotNull []> identityData) {
-        MessageDigest dataDigest = ModContentDigestUtils.createDigest();
+        MessageDigest dataDigest = DigestUtils.newSha256();
         ByteBuffer size = ByteBuffer.allocate(Integer.BYTES);
 
         for (byte[] data : identityData) {
@@ -65,8 +66,8 @@ public final class ModIdentity {
      * @param modVersion the program's version
      * @return the created {@link ModIdentity} instance
      */
-    public static @NotNull ModIdentity createWithoutJar(@NotNull EngineVersion engine, @NotNull String modId, @NotNull ModVersion modVersion) {
-        byte[] emptyDigest = ModContentDigestUtils.createDigest().digest();
+    public static @NotNull ModIdentity createWithoutJar(@NotNull EngineVersion engine, @NotNull String modId, @NotNull SemanticVersion modVersion) {
+        byte[] emptyDigest = DigestUtils.newSha256().digest();
 
         return new ModIdentity(engine, modId, modVersion, emptyDigest, emptyDigest.clone());
     }
@@ -86,7 +87,7 @@ public final class ModIdentity {
         byte[] dataDigest = readDigest(input);
 
         try {
-            return new ModIdentity(EngineVersion.parse(engine), modId, ModVersion.parse(modVersion), contentDigest, dataDigest);
+            return new ModIdentity(EngineVersion.parse(engine), modId, SemanticVersion.parse(modVersion), contentDigest, dataDigest);
         } catch (IllegalArgumentException exception) {
             throw Exceptions.newIOException(exception, "Invalid mod identity: {0} {1} (engine {2})", modId, modVersion, engine);
         }
@@ -118,7 +119,7 @@ public final class ModIdentity {
 
     private final @NotNull EngineVersion engine;
     private final @NotNull String modId;
-    private final @NotNull ModVersion modVersion;
+    private final @NotNull SemanticVersion modVersion;
     private final byte @NotNull [] contentDigest;
     private final byte @NotNull [] dataDigest;
 
@@ -131,7 +132,7 @@ public final class ModIdentity {
      * @param contentDigest the content digest of the mod jar
      * @param dataDigest    the digest of the identity data
      */
-    private ModIdentity(@NotNull EngineVersion engine, @NotNull String modId, @NotNull ModVersion modVersion,
+    private ModIdentity(@NotNull EngineVersion engine, @NotNull String modId, @NotNull SemanticVersion modVersion,
                         byte @NotNull [] contentDigest, byte @NotNull [] dataDigest) {
         this.engine        = engine;
         this.modId         = modId;
@@ -157,7 +158,7 @@ public final class ModIdentity {
     /**
      * @return the mod version
      */
-    public @NotNull ModVersion getModVersion() {
+    public @NotNull SemanticVersion getModVersion() {
         return this.modVersion;
     }
 

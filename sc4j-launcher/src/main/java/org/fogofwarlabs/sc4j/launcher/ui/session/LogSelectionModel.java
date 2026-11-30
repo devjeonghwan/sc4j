@@ -1,5 +1,6 @@
-package org.fogofwarlabs.sc4j.base.text;
+package org.fogofwarlabs.sc4j.launcher.ui.session;
 
+import org.fogofwarlabs.sc4j.base.text.TextBoundaryUtils;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;

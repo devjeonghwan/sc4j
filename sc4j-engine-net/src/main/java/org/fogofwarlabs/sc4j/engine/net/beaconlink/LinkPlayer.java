@@ -1,11 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.net.beaconlink;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.HexFormat;
 
@@ -26,7 +25,6 @@ public final class LinkPlayer {
 
     private static final int DISPLAY_BYTES = 8;
     private static final int TAG_BYTES = 3;
-    private static final @NotNull String TAG_DIGEST = "SHA-256";
 
     /**
      * Creates a {@link LinkPlayer} instance.
@@ -63,11 +61,7 @@ public final class LinkPlayer {
      * @return the first six hexadecimal digits of the SHA-256 hash of the player's key
      */
     public @NotNull String getTag() {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance(TAG_DIGEST).digest(this.key), 0, TAG_BYTES);
-        } catch (NoSuchAlgorithmException exception) {
-            throw Exceptions.newIllegalStateException(exception, "The JDK has no {0} digest.", TAG_DIGEST);
-        }
+        return HexFormat.of().formatHex(DigestUtils.sha256(this.key), 0, TAG_BYTES);
     }
 
     /**

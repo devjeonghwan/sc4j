@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.settings;
 
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.catalog.ReleaseCheck;
-import org.fogofwarlabs.sc4j.catalog.ReleaseVersion;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationDevice;
 import org.jetbrains.annotations.NotNull;
@@ -139,7 +139,7 @@ public final class LauncherSettings {
      * @param version the version
      * @return {@code true} if the version is the skipped version, {@code false} otherwise
      */
-    public boolean isSkipped(@NotNull ReleaseVersion version) {
+    public boolean isSkipped(@NotNull SemanticVersion version) {
         return version.toString().equals(this.skippedVersion);
     }
 
@@ -195,7 +195,7 @@ public final class LauncherSettings {
      * @param skippedVersion the launcher version the player chose to skip, or {@code null} for none
      * @return the created {@link LauncherSettings} instance
      */
-    public @NotNull LauncherSettings withSkippedVersion(@Nullable ReleaseVersion skippedVersion) {
+    public @NotNull LauncherSettings withSkippedVersion(@Nullable SemanticVersion skippedVersion) {
         String savedVersion = skippedVersion == null ? null : skippedVersion.toString();
 
         return new LauncherSettings(this.language, this.lastMod, this.window, this.updateRepository, savedVersion, this.chatSoundMuted,

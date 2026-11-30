@@ -4,6 +4,8 @@ import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.log.Logging;
+import org.fogofwarlabs.sc4j.base.log.RollingLogFile;
+import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientBeaconLink;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientSetup;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
@@ -156,6 +158,7 @@ public final class RuntimeSession {
     private final @NotNull ClassLoader modParent;
 
     private final @NotNull Deque<IgnoreException.@NotNull Callback> shutdownSteps;
+    private @Nullable RollingLogFile logFile;
     private @Nullable LauncherLinkClient launcherLink;
 
     /**
@@ -169,6 +172,7 @@ public final class RuntimeSession {
         this.modParent   = modParent;
 
         this.shutdownSteps = new ArrayDeque<>();
+        this.logFile       = null;
         this.launcherLink  = null;
     }
 
@@ -236,7 +240,7 @@ public final class RuntimeSession {
         ModArchive archive = this.readArchive(modJar);
         ModManifest manifest = archive.getManifest();
 
-        if (!Logging.isFileEnabled()) {
+        if (this.logFile == null) {
             this.openLog(install.getLogDirectory(manifest.getId()), false);
         }
 
@@ -265,8 +269,12 @@ public final class RuntimeSession {
         }
 
         try {
-            Logging.enableFile(directory);
-            this.shutdownSteps.push(Logging::disableFile);
+            RollingLogFile opened = RollingLogFile.open(directory);
+
+            this.logFile = opened;
+            this.shutdownSteps.push(opened::close);
+            Logging.addSink(opened);
+            this.shutdownSteps.push(() -> Logging.removeSink(opened));
         } catch (IOException exception) {
             if (explicit) {
                 throw SessionFailure.create(ExitCode.CONFIGURATION_ERROR, exception, "The log folder cannot be opened: {0} ({1})", directory,
@@ -299,7 +307,7 @@ public final class RuntimeSession {
         LauncherLinkClient client;
 
         try {
-            client = LauncherLinkClient.connect(LauncherLinkAddress.of(socket, tokenText), EngineVersion.SC4J_VERSION);
+            client = LauncherLinkClient.connect(LauncherLinkAddress.of(socket, tokenText), Sc4jVersion.CURRENT.toString());
         } catch (IllegalArgumentException | LauncherLinkException exception) {
             LOGGER.warning("LAUNCHER LINK: none, {0}", exception.getMessage());
 

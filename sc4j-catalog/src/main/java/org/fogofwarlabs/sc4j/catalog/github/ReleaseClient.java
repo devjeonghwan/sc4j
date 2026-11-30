@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.catalog.github;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -18,7 +19,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
@@ -70,7 +70,6 @@ public final class ReleaseClient {
     private static final int MAXIMUM_RELEASE_LIST_SIZE = 16 * 1024 * 1024;
     private static final int MAXIMUM_CHECKSUM_SIZE = 4 * 1024;
     private static final int BUFFER_SIZE = 64 * 1024;
-    private static final @NotNull String DIGEST_ALGORITHM = "SHA-256";
     private static final @NotNull Pattern CHECKSUM_PATTERN = Pattern.compile("(?<![0-9A-Fa-f])[0-9A-Fa-f]{64}(?![0-9A-Fa-f])");
     private static final @NotNull String PARTIAL_SUFFIX = ".part";
     private static final @NotNull String TAG_FIELD = "tag_name";
@@ -133,14 +132,6 @@ public final class ReleaseClient {
         }
 
         return matcher.group().toLowerCase(Locale.ROOT);
-    }
-
-    private static @NotNull MessageDigest createDigest() {
-        try {
-            return MessageDigest.getInstance(DIGEST_ALGORITHM);
-        } catch (NoSuchAlgorithmException exception) {
-            throw Exceptions.newIllegalStateException(exception, "The Java runtime has no {0}.", DIGEST_ALGORITHM);
-        }
     }
 
 
@@ -252,7 +243,7 @@ public final class ReleaseClient {
 
         HttpResponse<InputStream> response = this.send(file.getAddress(), null, null, HttpResponse.BodyHandlers.ofInputStream());
         long total = file.getSize() > 0 ? file.getSize() : response.headers().firstValueAsLong(CONTENT_LENGTH_HEADER).orElse(0);
-        MessageDigest digest = createDigest();
+        MessageDigest digest = DigestUtils.newSha256();
         byte[] buffer = new byte[BUFFER_SIZE];
         long written = 0;
 

@@ -9,7 +9,7 @@ import java.io.IOException;
 
 /**
  * Tests that a whole clip takes its frame durations from the gaps between presentation times, with the frame period for missing times and the
- * last frame, and that the default decoder reads the test clip whole.
+ * last frame, and that a clip decoder reads a stream whole.
  */
 final class VideoClipTest {
     private static final int WIDTH = 2;
@@ -117,11 +117,21 @@ final class VideoClipTest {
     }
 
     @Test
-    void default_decoder_reads_every_frame_of_the_clip() throws IOException {
-        VideoClip clip = VideoClipDecoder.getDefault().decode(VideoTestResources.readColorClip());
+    void clip_decoder_reads_the_whole_stream_without_audio() throws IOException {
+        boolean[] audio = {true};
+        VideoClipDecoder decoder = VideoClipDecoder.of((bytes, withAudio) -> {
+            audio[0] = withAudio;
 
-        Assertions.assertEquals(VideoTestResources.COLOR_CLIP_SIZE, clip.getWidth());
-        Assertions.assertEquals(VideoTestResources.COLOR_CLIP_FRAMES, clip.getFrameCount());
-        Assertions.assertEquals(VideoTestResources.COLOR_CLIP_FRAMES * VideoTestResources.COLOR_CLIP_FRAME_MILLISECONDS, clip.getTotalDuration());
+            return new TimedFrames(new long[]{0, SECOND_START});
+        });
+        VideoClip clip = decoder.decode(new byte[0]);
+
+        Assertions.assertEquals(2, clip.getFrameCount());
+        Assertions.assertFalse(audio[0]);
+    }
+
+    @Test
+    void none_decoder_opens_no_clip() {
+        Assertions.assertThrows(IOException.class, () -> VideoDecoder.NONE.open(new byte[0], false));
     }
 }

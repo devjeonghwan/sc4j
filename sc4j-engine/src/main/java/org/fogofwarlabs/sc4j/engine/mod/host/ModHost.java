@@ -5,7 +5,10 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.app.FirstSceneFactory;
 import org.fogofwarlabs.sc4j.engine.client.app.WindowClient;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
+import org.fogofwarlabs.sc4j.engine.client.ffmpeg.FfmpegVideoDecoder;
 import org.fogofwarlabs.sc4j.engine.client.host.WindowSettings;
+import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
+import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
@@ -151,7 +154,7 @@ public final class ModHost implements AutoCloseable {
         ModServices services = new ModServices.Builder().setBeaconLink(beaconLink).build();
         ModRun run = new ModRun(context, identity, gameDefinition, registration.getResourceProvider(), replayFormats, saveFormats, services);
 
-        return new ModHost(shutdownSteps, run, registration);
+        return new ModHost(shutdownSteps, run, registration, options.getClientPlatform());
     }
 
     private static @NotNull ModFiles resolveFiles(@NotNull ModHostOptions options, @NotNull ModManifest manifest) throws ModException {
@@ -247,15 +250,18 @@ public final class ModHost implements AutoCloseable {
     private final @Nullable HeadlessRunner headlessRunner;
     private final @NotNull Map<@NotNull String, @NotNull ModTool> tools;
 
+    private final @Nullable ClientPlatform clientPlatform;
+
     /**
      * Creates a {@link ModHost} instance of a booted mod.
      *
-     * @param shutdownSteps the steps that release what the boot opened, the last one first
-     * @param run           the mod's run
-     * @param registration  the closed registration of the mod
+     * @param shutdownSteps  the steps that release what the boot opened, the last one first
+     * @param run            the mod's run
+     * @param registration   the closed registration of the mod
+     * @param clientPlatform the client platform of a windowed launch, or {@code null} for the desktop platform
      */
     private ModHost(@NotNull Deque<IgnoreException.@NotNull Callback> shutdownSteps, @NotNull ModRun run,
-                    @NotNull HostModRegistration registration) {
+                    @NotNull HostModRegistration registration, @Nullable ClientPlatform clientPlatform) {
         this.shutdownSteps = shutdownSteps;
         this.run           = run;
 
@@ -263,6 +269,8 @@ public final class ModHost implements AutoCloseable {
         this.firstScene     = registration.getFirstScene();
         this.headlessRunner = registration.getHeadlessRunner();
         this.tools          = registration.getTools();
+
+        this.clientPlatform = clientPlatform;
     }
 
     /**
@@ -292,8 +300,9 @@ public final class ModHost implements AutoCloseable {
 
     /**
      * Launches the mod and returns when its run ends: the mod's application when it registered one, its headless runner for a headless request,
-     * else its first scene on a window of the engine's client ({@link WindowClient}), titled with the manifest's name in the player's locale and
-     * drawn at the user's interface scale of the mod's settings.
+     * else its first scene on a window of the engine's client ({@link WindowClient}) on the options' client platform (the desktop platform of
+     * LWJGL and FFmpeg by default), titled with the manifest's name in the player's locale and drawn at the user's interface scale of the mod's
+     * settings.
      *
      * @param request what to start
      * @throws ModException if the mod has nothing that runs the request (no client for a windowed request, no headless runner or headless
@@ -334,7 +343,9 @@ public final class ModHost implements AutoCloseable {
                                                   .setScaledToMonitor(true)
                                                   .build();
 
-            WindowClient.run(this.run, request, window, readUserScale(context.getSettings()), factory);
+            ClientPlatform platform = this.clientPlatform != null ? this.clientPlatform : new LwjglPlatform(new FfmpegVideoDecoder());
+
+            WindowClient.run(platform, this.run, request, window, readUserScale(context.getSettings()), factory);
         }
     }
 

@@ -1,0 +1,84 @@
+package org.fogofwarlabs.sc4j.engine.client.lwjgl.gl;
+
+import org.fogofwarlabs.sc4j.engine.client.lwjgl.HiddenWindowScenario;
+import org.fogofwarlabs.sc4j.engine.client.render.DeviceCanvas;
+import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
+import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
+import org.fogofwarlabs.sc4j.engine.client.text.GlyphAtlas;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+import static org.lwjgl.opengl.GL11C.GL_NO_ERROR;
+import static org.lwjgl.opengl.GL11C.glGetError;
+
+/**
+ * Tests the OpenGL canvas on a hidden window: the target size, uploaded textures, drawing into a render target and distance field glyphs of an
+ * atlas.
+ */
+final class GlCanvasTest {
+    private static final int RED_ARGB = 0xFFFF0000;
+    private static final int BLUE_ARGB = 0xFF0000FF;
+    private static final int OPAQUE_WHITE = -1;
+    private static final int TARGET_SIZE = 8;
+    private static final int GLYPH_SIZE = 4;
+    private static final int COORDINATE_SCALE = 2;
+
+    @Test
+    void begin_should_take_the_target_size() {
+        HiddenWindowScenario.run((window, device) -> {
+            try (DeviceCanvas canvas = device.createCanvas()) {
+                canvas.begin(HiddenWindowScenario.SIZE, HiddenWindowScenario.SIZE);
+                canvas.end();
+
+                Assertions.assertEquals(HiddenWindowScenario.SIZE, canvas.getWidth());
+            }
+        });
+    }
+
+    @Test
+    void upload_texture_should_keep_the_size_and_close_once() {
+        HiddenWindowScenario.run((window, device) -> {
+            try (DeviceCanvas canvas = device.createCanvas()) {
+                Texture texture = canvas.uploadTexture(2, 1, new int[]{RED_ARGB, BLUE_ARGB});
+
+                Assertions.assertEquals(2, texture.getWidth());
+                Assertions.assertEquals(TextureFormat.RGBA8, texture.getFormat());
+
+                texture.close();
+                texture.close();
+            }
+        });
+    }
+
+    @Test
+    void canvas_draws_into_a_target_and_draws_the_target_and_glyphs_on_the_window() {
+        HiddenWindowScenario.run((window, device) -> {
+            try (DeviceCanvas canvas = device.createCanvas();
+                 Texture layer = device.createTexture(TARGET_SIZE, TARGET_SIZE, TextureFormat.RGBA8, TextureSampling.NEAREST);
+                 RenderTarget target = device.createRenderTarget();
+                 GlyphAtlas atlas = new GlyphAtlas(device)) {
+                GlyphAtlas.Slot slot = atlas.add(new byte[GLYPH_SIZE * GLYPH_SIZE], GLYPH_SIZE, GLYPH_SIZE);
+
+                Assertions.assertNotNull(slot);
+
+                target.setColorTarget(0, layer);
+                canvas.begin(target, TARGET_SIZE * COORDINATE_SCALE, TARGET_SIZE * COORDINATE_SCALE);
+
+                Assertions.assertEquals(1.0f / COORDINATE_SCALE, canvas.getPixelScale());
+
+                canvas.fillRectangle(0, 0, TARGET_SIZE, TARGET_SIZE, OPAQUE_WHITE);
+                canvas.end();
+
+                atlas.upload();
+                canvas.begin(HiddenWindowScenario.SIZE, HiddenWindowScenario.SIZE);
+                canvas.drawTexture(layer, 0, 0, TARGET_SIZE, TARGET_SIZE, 0, 1, 1, 0, OPAQUE_WHITE);
+                canvas.drawDistanceField(slot.getPage(), 0, 0, GLYPH_SIZE, GLYPH_SIZE, 0, 0, 1, 1, OPAQUE_WHITE, 1, 1);
+                canvas.end();
+
+                Assertions.assertEquals(GL_NO_ERROR, glGetError());
+            }
+        });
+    }
+}

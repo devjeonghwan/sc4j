@@ -1,0 +1,10 @@
+public final class org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform implements org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform {
+  public java.lang.String getName();
+  public org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice openAudio();
+  public org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder getSoundDecoder();
+  public org.fogofwarlabs.sc4j.engine.client.host.ClientHost createHost();
+  public org.fogofwarlabs.sc4j.engine.client.host.HostTickClock getTickClock();
+  public org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform(org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder);
+  public org.fogofwarlabs.sc4j.engine.client.platform.PlatformExtras getExtras();
+  public org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder getVideoDecoder();
+}

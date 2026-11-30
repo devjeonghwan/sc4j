@@ -16,8 +16,8 @@ public interface org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice extends j
   public abstract long getTime();
   public abstract org.fogofwarlabs.sc4j.engine.client.audio.AudioBuffer createBuffer(org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip);
   public abstract org.fogofwarlabs.sc4j.engine.client.audio.AudioVoice createVoice();
+  public abstract org.fogofwarlabs.sc4j.engine.client.audio.StreamVoice createStreamVoice();
   public abstract void close();
-  public static org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice openDefault();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer implements java.lang.AutoCloseable {
@@ -43,10 +43,6 @@ public final class org.fogofwarlabs.sc4j.engine.client.audio.AudioStream impleme
 
 public interface org.fogofwarlabs.sc4j.engine.client.audio.AudioVoice {
   public abstract boolean isPlaying();
-  public abstract int getProcessedBufferCount();
-  public abstract int getQueuedBufferCount();
-  public abstract org.fogofwarlabs.sc4j.engine.client.audio.AudioBuffer unqueueBuffer();
-  public abstract void queueBuffer(org.fogofwarlabs.sc4j.engine.client.audio.AudioBuffer);
   public abstract void release();
   public abstract void setBuffer(org.fogofwarlabs.sc4j.engine.client.audio.AudioBuffer);
   public abstract void setGain(float);
@@ -80,6 +76,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.audio.MusicChannel implem
 public final class org.fogofwarlabs.sc4j.engine.client.audio.MusicPlayer implements java.lang.AutoCloseable {
   public boolean hasChannel();
   public boolean isActive();
+  public boolean isFadingOut();
   public boolean isPlaying();
   public float getVolume();
   public org.fogofwarlabs.sc4j.engine.client.audio.MusicPlayer(org.fogofwarlabs.sc4j.engine.client.audio.MusicChannel, org.fogofwarlabs.sc4j.engine.client.audio.AudioBus);
@@ -135,6 +132,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice i
   public org.fogofwarlabs.sc4j.engine.client.audio.AudioBuffer createBuffer(org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip);
   public org.fogofwarlabs.sc4j.engine.client.audio.AudioVoice createVoice();
   public org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice(java.util.function.LongSupplier);
+  public org.fogofwarlabs.sc4j.engine.client.audio.StreamVoice createStreamVoice();
   public void close();
 }
 
@@ -158,10 +156,26 @@ public interface org.fogofwarlabs.sc4j.engine.client.audio.SoundCue {
   public static org.fogofwarlabs.sc4j.engine.client.audio.SoundCue of(int);
 }
 
+public interface org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder {
+  public abstract org.fogofwarlabs.sc4j.engine.client.audio.WaveData decode(byte[]) throws java.io.IOException;
+  public static final org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder WAVE;
+}
+
 public final class org.fogofwarlabs.sc4j.engine.client.audio.SoundPositioning {
   public float getPan(int, int, int);
   public int getVolume(int, int, int, int, int, int, int);
   public org.fogofwarlabs.sc4j.engine.client.audio.SoundPositioning(int, int, float);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.audio.StreamVoice {
+  public abstract boolean isPlaying();
+  public abstract int getPendingClipCount();
+  public abstract void queue(org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip);
+  public abstract void release();
+  public abstract void setGain(float);
+  public abstract void setPan(float);
+  public abstract void start();
+  public abstract void stop();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.audio.WaveData {
@@ -1096,14 +1110,11 @@ public final class org.fogofwarlabs.sc4j.engine.client.host.AspectRange {
 
 public interface org.fogofwarlabs.sc4j.engine.client.host.ClientHost extends java.lang.AutoCloseable {
   public abstract double getTime();
-  public abstract org.fogofwarlabs.sc4j.engine.client.host.HostWindow createSharedContextWindow(org.fogofwarlabs.sc4j.engine.client.host.HostWindow, int, int);
   public abstract org.fogofwarlabs.sc4j.engine.client.host.HostWindow createWindow(org.fogofwarlabs.sc4j.engine.client.host.WindowSettings);
   public abstract void close();
-  public abstract void createCapabilities();
   public abstract void pollEvents();
-  public abstract void run(org.fogofwarlabs.sc4j.engine.client.host.HostWindow, org.fogofwarlabs.sc4j.engine.client.host.HostApplication) throws java.io.IOException;
   public abstract void waitEvents(double);
-  public static org.fogofwarlabs.sc4j.engine.client.host.ClientHost initialize();
+  public default void run(org.fogofwarlabs.sc4j.engine.client.host.HostWindow, org.fogofwarlabs.sc4j.engine.client.host.HostApplication) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.host.DisplayMode extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.host.DisplayMode> {
@@ -1116,12 +1127,6 @@ public final class org.fogofwarlabs.sc4j.engine.client.host.DisplayMode extends 
 
 public interface org.fogofwarlabs.sc4j.engine.client.host.FileDropListener {
   public abstract void onFilesDropped(java.util.List<java.nio.file.Path>);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.client.host.FixedSystemPointerSpeed implements org.fogofwarlabs.sc4j.engine.client.host.SystemPointerSpeed {
-  public int readSpeed();
-  public org.fogofwarlabs.sc4j.engine.client.host.FixedSystemPointerSpeed();
-  public void writeSpeed(int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.host.FramePacer {
@@ -1161,7 +1166,6 @@ public interface org.fogofwarlabs.sc4j.engine.client.host.HostApplication {
 
 public interface org.fogofwarlabs.sc4j.engine.client.host.HostTickClock {
   public abstract int readTicks();
-  public static org.fogofwarlabs.sc4j.engine.client.host.HostTickClock getDefault();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.host.HostWindow extends java.lang.AutoCloseable {
@@ -1184,11 +1188,10 @@ public interface org.fogofwarlabs.sc4j.engine.client.host.HostWindow extends jav
   public abstract org.fogofwarlabs.sc4j.engine.client.host.WindowInput createInput(org.fogofwarlabs.sc4j.engine.client.input.InputListener);
   public abstract org.fogofwarlabs.sc4j.engine.client.host.WindowInput createInput(org.fogofwarlabs.sc4j.engine.client.input.InputListener, org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector, java.util.function.LongSupplier);
   public abstract org.fogofwarlabs.sc4j.engine.client.host.WindowSettings getSettings();
-  public abstract void applyGammaRamp(short[]);
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice getGraphicsDevice();
   public abstract void center();
   public abstract void close();
-  public abstract void makeContextCurrent();
-  public abstract void releaseContext();
+  public abstract void present();
   public abstract void requestClose();
   public abstract void setClipboardText(java.lang.String);
   public abstract void setDisplayMode(org.fogofwarlabs.sc4j.engine.client.host.DisplayMode, int, int);
@@ -1196,14 +1199,8 @@ public interface org.fogofwarlabs.sc4j.engine.client.host.HostWindow extends jav
   public abstract void setPointerClip(org.fogofwarlabs.sc4j.engine.client.host.PointerClip);
   public abstract void setPointerMode(org.fogofwarlabs.sc4j.engine.client.host.PointerMode);
   public abstract void setPointerPosition(double, double);
-  public abstract void setSwapInterval(int);
+  public abstract void setVsync(org.fogofwarlabs.sc4j.engine.client.host.VsyncMode);
   public abstract void show();
-  public abstract void swapBuffers();
-  public static final int GAMMA_RAMP_CHANNEL_COUNT = 3;
-  public static final int GAMMA_RAMP_SIZE = 256;
-  public static final int SWAP_INTERVAL_ADAPTIVE = -1;
-  public static final int SWAP_INTERVAL_OFF = 0;
-  public static final int SWAP_INTERVAL_ON = 1;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.host.MonotonicHostTickClock implements org.fogofwarlabs.sc4j.engine.client.host.HostTickClock {
@@ -1227,7 +1224,13 @@ public final class org.fogofwarlabs.sc4j.engine.client.host.PointerClip {
   public float getRight();
   public float getTop();
   public int hashCode();
+  public int[] toWindowBounds(int, int, int, int);
   public java.lang.String toString();
+  public static boolean isApplied(org.fogofwarlabs.sc4j.engine.client.host.PointerClip, org.fogofwarlabs.sc4j.engine.client.host.PointerMode, boolean, boolean, boolean);
+  public static final int BOTTOM_INDEX = 3;
+  public static final int LEFT_INDEX = 0;
+  public static final int RIGHT_INDEX = 2;
+  public static final int TOP_INDEX = 1;
   public static org.fogofwarlabs.sc4j.engine.client.host.PointerClip of(float, float, float, float);
 }
 
@@ -1256,7 +1259,6 @@ public interface org.fogofwarlabs.sc4j.engine.client.host.SystemPointerSpeed {
   public static final int DEFAULT_SPEED = 10;
   public static final int MAXIMUM_SPEED = 20;
   public static final int MINIMUM_SPEED = 1;
-  public static org.fogofwarlabs.sc4j.engine.client.host.SystemPointerSpeed getDefault();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.host.TextComposition {
@@ -1279,6 +1281,14 @@ public interface org.fogofwarlabs.sc4j.engine.client.host.TextInputMethod {
   public abstract void cancelComposition();
   public abstract void setEnabled(boolean);
   public abstract void setListener(org.fogofwarlabs.sc4j.engine.client.host.TextCompositionListener);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.host.VsyncMode extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.host.VsyncMode> {
+  public static final org.fogofwarlabs.sc4j.engine.client.host.VsyncMode ADAPTIVE;
+  public static final org.fogofwarlabs.sc4j.engine.client.host.VsyncMode OFF;
+  public static final org.fogofwarlabs.sc4j.engine.client.host.VsyncMode ON;
+  public static org.fogofwarlabs.sc4j.engine.client.host.VsyncMode valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.client.host.VsyncMode[] values();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.host.WindowInput {
@@ -1789,6 +1799,93 @@ public interface org.fogofwarlabs.sc4j.engine.client.input.PointerDrag {
   public abstract void move(float, float);
 }
 
+public interface org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform {
+  public abstract java.lang.String getName();
+  public abstract org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice openAudio();
+  public abstract org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder getSoundDecoder();
+  public abstract org.fogofwarlabs.sc4j.engine.client.host.ClientHost createHost();
+  public abstract org.fogofwarlabs.sc4j.engine.client.host.HostTickClock getTickClock();
+  public abstract org.fogofwarlabs.sc4j.engine.client.platform.PlatformExtras getExtras();
+  public abstract org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder getVideoDecoder();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.platform.GammaControl {
+  public abstract void apply(short[]);
+  public static final int RAMP_CHANNEL_COUNT = 3;
+  public static final int RAMP_SIZE = 256;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.platform.HeadlessClientHost implements org.fogofwarlabs.sc4j.engine.client.host.ClientHost {
+  public double getTime();
+  public org.fogofwarlabs.sc4j.engine.client.host.HostWindow createWindow(org.fogofwarlabs.sc4j.engine.client.host.WindowSettings);
+  public org.fogofwarlabs.sc4j.engine.client.platform.HeadlessHostWindow createWindow(org.fogofwarlabs.sc4j.engine.client.host.WindowSettings);
+  public void close();
+  public void pollEvents();
+  public void waitEvents(double);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.platform.HeadlessHostWindow implements org.fogofwarlabs.sc4j.engine.client.host.HostWindow {
+  public boolean isCloseRequested();
+  public boolean isFocused();
+  public boolean isKeyDown(org.fogofwarlabs.sc4j.engine.client.input.Key);
+  public boolean isMinimized();
+  public boolean isPointerInside();
+  public boolean isShown();
+  public double getPointerX();
+  public double getPointerY();
+  public float getContentScale();
+  public int getFramebufferHeight();
+  public int getFramebufferWidth();
+  public int getHeight();
+  public int getPresentedFrameCount();
+  public int getWidth();
+  public java.lang.String getClipboardText();
+  public org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface createCursorSurface();
+  public org.fogofwarlabs.sc4j.engine.client.host.DisplayMode getDisplayMode();
+  public org.fogofwarlabs.sc4j.engine.client.host.PointerClip getPointerClip();
+  public org.fogofwarlabs.sc4j.engine.client.host.PointerMode getPointerMode();
+  public org.fogofwarlabs.sc4j.engine.client.host.TextInputMethod getTextInputMethod();
+  public org.fogofwarlabs.sc4j.engine.client.host.VsyncMode getVsync();
+  public org.fogofwarlabs.sc4j.engine.client.host.WindowInput createInput(org.fogofwarlabs.sc4j.engine.client.input.InputListener);
+  public org.fogofwarlabs.sc4j.engine.client.host.WindowInput createInput(org.fogofwarlabs.sc4j.engine.client.input.InputListener, org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector, java.util.function.LongSupplier);
+  public org.fogofwarlabs.sc4j.engine.client.host.WindowSettings getSettings();
+  public org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice getGraphicsDevice();
+  public org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice getGraphicsDevice();
+  public void center();
+  public void close();
+  public void dropFiles(java.util.List<java.nio.file.Path>);
+  public void post(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
+  public void present();
+  public void requestClose();
+  public void setClipboardText(java.lang.String);
+  public void setDisplayMode(org.fogofwarlabs.sc4j.engine.client.host.DisplayMode, int, int);
+  public void setFileDropListener(org.fogofwarlabs.sc4j.engine.client.host.FileDropListener);
+  public void setPointerClip(org.fogofwarlabs.sc4j.engine.client.host.PointerClip);
+  public void setPointerMode(org.fogofwarlabs.sc4j.engine.client.host.PointerMode);
+  public void setPointerPosition(double, double);
+  public void setVsync(org.fogofwarlabs.sc4j.engine.client.host.VsyncMode);
+  public void show();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform implements org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform {
+  public java.lang.String getName();
+  public org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice openAudio();
+  public org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder getSoundDecoder();
+  public org.fogofwarlabs.sc4j.engine.client.host.ClientHost createHost();
+  public org.fogofwarlabs.sc4j.engine.client.host.HostTickClock getTickClock();
+  public org.fogofwarlabs.sc4j.engine.client.platform.HeadlessClientHost createHost();
+  public org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform();
+  public org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform(java.util.function.LongSupplier);
+  public org.fogofwarlabs.sc4j.engine.client.platform.PlatformExtras getExtras();
+  public org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder getVideoDecoder();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.platform.PlatformExtras {
+  public default org.fogofwarlabs.sc4j.engine.client.host.SystemPointerSpeed findPointerSpeed();
+  public default org.fogofwarlabs.sc4j.engine.client.platform.GammaControl findGammaControl(org.fogofwarlabs.sc4j.engine.client.host.HostWindow);
+  public static final org.fogofwarlabs.sc4j.engine.client.platform.PlatformExtras NONE;
+}
+
 public final class org.fogofwarlabs.sc4j.engine.client.projection.IsometricProjection implements org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection {
   public float getDepth(float, float);
   public float toProjectedX(float, float);
@@ -1829,6 +1926,39 @@ public interface org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection 
   public static int toWorldDirection(int, int);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.client.render.BlendFactor extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.render.BlendFactor> {
+  public static final org.fogofwarlabs.sc4j.engine.client.render.BlendFactor DESTINATION_ALPHA;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.BlendFactor DESTINATION_COLOR;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.BlendFactor ONE;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.BlendFactor ONE_MINUS_DESTINATION_ALPHA;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.BlendFactor ONE_MINUS_DESTINATION_COLOR;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.BlendFactor ONE_MINUS_SOURCE_ALPHA;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.BlendFactor ONE_MINUS_SOURCE_COLOR;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.BlendFactor SOURCE_ALPHA;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.BlendFactor SOURCE_COLOR;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.BlendFactor ZERO;
+  public static org.fogofwarlabs.sc4j.engine.client.render.BlendFactor valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.client.render.BlendFactor[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.BlendMode {
+  public boolean equals(java.lang.Object);
+  public boolean isEnabled();
+  public int hashCode();
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.engine.client.render.BlendFactor getDestinationAlpha();
+  public org.fogofwarlabs.sc4j.engine.client.render.BlendFactor getDestinationColor();
+  public org.fogofwarlabs.sc4j.engine.client.render.BlendFactor getSourceAlpha();
+  public org.fogofwarlabs.sc4j.engine.client.render.BlendFactor getSourceColor();
+  public static final org.fogofwarlabs.sc4j.engine.client.render.BlendMode ALPHA;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.BlendMode ALPHA_COVERAGE;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.BlendMode MULTIPLY;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.BlendMode PREMULTIPLIED;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.BlendMode REPLACE;
+  public static org.fogofwarlabs.sc4j.engine.client.render.BlendMode of(org.fogofwarlabs.sc4j.engine.client.render.BlendFactor, org.fogofwarlabs.sc4j.engine.client.render.BlendFactor);
+  public static org.fogofwarlabs.sc4j.engine.client.render.BlendMode separate(org.fogofwarlabs.sc4j.engine.client.render.BlendFactor, org.fogofwarlabs.sc4j.engine.client.render.BlendFactor, org.fogofwarlabs.sc4j.engine.client.render.BlendFactor, org.fogofwarlabs.sc4j.engine.client.render.BlendFactor);
+}
+
 public interface org.fogofwarlabs.sc4j.engine.client.render.Canvas {
   public abstract int getHeight();
   public abstract int getWidth();
@@ -1843,39 +1973,29 @@ public interface org.fogofwarlabs.sc4j.engine.client.render.Canvas {
   public abstract void setClip(int, int, int, int);
   public default float getPixelScale();
   public default void begin(org.fogofwarlabs.sc4j.engine.client.display.UiSurface);
+  public default void begin(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget, int, int);
+  public default void drawDistanceField(org.fogofwarlabs.sc4j.engine.client.render.Texture, float, float, float, float, float, float, float, float, int, float, float);
   public default void drawQuadrilateral(float[], float, int);
   public default void fillQuadrilateral(float[], int);
+  public default void setBlendMode(org.fogofwarlabs.sc4j.engine.client.render.BlendMode);
+  public static final int DISTANCE_FIELD_EDGE = 180;
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.render.GlyphAtlas implements java.lang.AutoCloseable {
-  public org.fogofwarlabs.sc4j.engine.client.render.GlyphAtlas$Slot add(byte[], int, int);
-  public org.fogofwarlabs.sc4j.engine.client.render.GlyphAtlas(org.fogofwarlabs.sc4j.engine.client.render.GpuCanvas);
-  public static final int PAGE_SIZE = 1024;
-  public void close();
-  public void upload();
+public final class org.fogofwarlabs.sc4j.engine.client.render.ColorMask {
+  public static final int ALL = 15;
+  public static final int ALPHA = 8;
+  public static final int BLUE = 4;
+  public static final int GREEN = 2;
+  public static final int NONE = 0;
+  public static final int RED = 1;
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.render.GlyphAtlas$Slot {
-  public int getHeight();
-  public int getTexture();
-  public int getWidth();
-  public int getX();
-  public int getY();
-}
-
-public interface org.fogofwarlabs.sc4j.engine.client.render.GpuCanvas extends org.fogofwarlabs.sc4j.engine.client.render.Canvas,java.lang.AutoCloseable {
-  public abstract int createDynamicTexture(int, int, boolean);
-  public abstract int createSdfTexture(int, int);
-  public abstract int createTexture(int, int, byte[]);
-  public abstract void begin(int, int, int, int, int);
+public interface org.fogofwarlabs.sc4j.engine.client.render.DeviceCanvas extends org.fogofwarlabs.sc4j.engine.client.render.Canvas,java.lang.AutoCloseable {
   public abstract void close();
-  public abstract void deleteTexture(int);
-  public abstract void drawSdfTexture(int, float, float, float, float, float, float, float, float, int, float, float);
-  public abstract void drawTexture(int, float, float, float, float, float, float, float, float, int);
-  public abstract void drawTexture(int, float, float, float, float, int);
-  public abstract void updateSdfTexture(int, int, int, int, int, java.nio.ByteBuffer);
-  public abstract void updateTexture(int, int, int, int[]);
-  public abstract void updateTextureRows(int, int, int, int, int[]);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.render.FloatUniform {
+  public abstract void set(float);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.render.GpuTimestamps extends java.lang.AutoCloseable {
@@ -1886,15 +2006,37 @@ public interface org.fogofwarlabs.sc4j.engine.client.render.GpuTimestamps extend
   public abstract void write(int);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabilities {
+  public boolean isSupported(org.fogofwarlabs.sc4j.engine.client.render.TextureFormat);
+  public int getMaximumColorTargets();
+  public int getMaximumTextureSize();
+  public int getMaximumViewportHeight();
+  public int getMaximumViewportWidth();
+  public java.lang.String getDescription();
+  public org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabilities(java.lang.String, int, int, int, int, java.util.Set<org.fogofwarlabs.sc4j.engine.client.render.TextureFormat>);
+}
+
 public interface org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice {
-  public abstract org.fogofwarlabs.sc4j.engine.client.render.GpuCanvas createCanvas(int);
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.DeviceCanvas createCanvas();
   public abstract org.fogofwarlabs.sc4j.engine.client.render.GpuTimestamps createTimestamps(int);
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabilities getCapabilities();
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.RenderPass beginPass(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget);
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.RenderTarget createRenderTarget();
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.RenderTarget getWindowTarget();
   public abstract org.fogofwarlabs.sc4j.engine.client.render.ShaderProgram createShaderProgram(java.lang.String, java.lang.String, java.lang.String);
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.SharedGraphicsContext createSharedContext();
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.Texture createTexture(int, int, org.fogofwarlabs.sc4j.engine.client.render.TextureFormat, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.TextureArray createTextureArray(int, int, int, org.fogofwarlabs.sc4j.engine.client.render.TextureFormat, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.TextureBuffer createTextureBuffer(org.fogofwarlabs.sc4j.engine.client.render.TextureFormat);
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.VertexBuffer createVertexBuffer(org.fogofwarlabs.sc4j.engine.client.render.VertexLayout, org.fogofwarlabs.sc4j.engine.client.render.VertexBufferUsage);
   public abstract void flush();
-  public abstract void selectColorTargets(int);
   public static final int MAXIMUM_COLOR_TARGETS = 8;
+  public static final int MAXIMUM_TEXTURE_UNITS = 16;
   public static final int QUAD_VERTICES = 6;
-  public static org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice getCurrent();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.render.IntUniform {
+  public abstract void set(int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer implements java.lang.AutoCloseable {
@@ -1936,10 +2078,50 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.QuadrilateralUtils
   public static void fillRows(org.fogofwarlabs.sc4j.engine.client.render.Canvas, float[], int);
 }
 
-public interface org.fogofwarlabs.sc4j.engine.client.render.ShaderProgram extends java.lang.AutoCloseable {
-  public abstract int getUniformLocation(java.lang.String);
+public interface org.fogofwarlabs.sc4j.engine.client.render.RenderPass {
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.RenderTarget getTarget();
+  public abstract void clear(int, float, float, float, float);
+  public abstract void clearScissor();
+  public abstract void copyToTexture(int, int, int, org.fogofwarlabs.sc4j.engine.client.render.Texture, int, int, int, int);
+  public abstract void draw(org.fogofwarlabs.sc4j.engine.client.render.VertexBuffer, int, int);
+  public abstract void end();
+  public abstract void setBlendMode(org.fogofwarlabs.sc4j.engine.client.render.BlendMode);
+  public abstract void setColorMask(int, int);
+  public abstract void setProgram(org.fogofwarlabs.sc4j.engine.client.render.ShaderProgram);
+  public abstract void setScissor(int, int, int, int);
+  public abstract void setTexture(int, org.fogofwarlabs.sc4j.engine.client.render.SampledTexture);
+  public abstract void setViewport(int, int, int, int);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.render.RenderTarget extends java.lang.AutoCloseable {
+  public abstract boolean isWindow();
+  public abstract int getHeight();
+  public abstract int getWidth();
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.Texture getColorTarget(int);
   public abstract void close();
-  public abstract void use();
+  public abstract void readPixels(int, int, int, int, int, java.nio.ByteBuffer);
+  public abstract void setColorTarget(int, org.fogofwarlabs.sc4j.engine.client.render.Texture);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.render.SampledTexture extends java.lang.AutoCloseable {
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.TextureFormat getFormat();
+  public abstract void close();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.render.ShaderProgram extends java.lang.AutoCloseable {
+  public abstract java.lang.String getName();
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.FloatUniform getFloatUniform(java.lang.String);
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.IntUniform getIntUniform(java.lang.String);
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.Vector2Uniform getVector2Uniform(java.lang.String);
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.Vector4Uniform getVector4Uniform(java.lang.String);
+  public abstract void close();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.render.SharedGraphicsContext extends java.lang.AutoCloseable {
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice getDevice();
+  public abstract void attach();
+  public abstract void close();
+  public abstract void detach();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.render.SliceFill extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.render.SliceFill> {
@@ -1949,22 +2131,116 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.SliceFill extends 
   public static org.fogofwarlabs.sc4j.engine.client.render.SliceFill[] values();
 }
 
-public interface org.fogofwarlabs.sc4j.engine.client.render.SpriteBatch extends java.lang.AutoCloseable {
-  public abstract void begin(org.fogofwarlabs.sc4j.engine.client.render.WorldViewport);
-  public abstract void close();
-  public abstract void draw(org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet, int, int, int, boolean, int);
-  public abstract void end();
-  public abstract void setPalette(org.fogofwarlabs.sc4j.engine.resource.graphics.Palette);
-}
-
 public final class org.fogofwarlabs.sc4j.engine.client.render.TeamColorUtils {
   public static int mix(int, int, int);
 }
 
-public interface org.fogofwarlabs.sc4j.engine.client.render.Texture extends java.lang.AutoCloseable {
+public interface org.fogofwarlabs.sc4j.engine.client.render.Texture extends org.fogofwarlabs.sc4j.engine.client.render.SampledTexture {
   public abstract int getHeight();
   public abstract int getWidth();
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.TextureSampling getSampling();
   public abstract void close();
+  public abstract void setSampling(org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
+  public abstract void write(int, int, int, int, java.nio.ByteBuffer);
+  public abstract void writeRows(int, int, int[]);
+  public default void writePixels(int[]);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.render.TextureArray extends org.fogofwarlabs.sc4j.engine.client.render.SampledTexture {
+  public abstract int getHeight();
+  public abstract int getLayerCount();
+  public abstract int getWidth();
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.TextureSampling getSampling();
+  public abstract void close();
+  public abstract void setSampling(org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
+  public abstract void writeLayer(int, java.nio.ByteBuffer);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.render.TextureBuffer extends org.fogofwarlabs.sc4j.engine.client.render.SampledTexture {
+  public abstract int getTexelCount();
+  public abstract void close();
+  public abstract void write(java.nio.ByteBuffer);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.TextureFilter extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.render.TextureFilter> {
+  public static final org.fogofwarlabs.sc4j.engine.client.render.TextureFilter LINEAR;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.TextureFilter NEAREST;
+  public static org.fogofwarlabs.sc4j.engine.client.render.TextureFilter valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.client.render.TextureFilter[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.TextureFormat extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.render.TextureFormat> {
+  public boolean isCompressed();
+  public int getDataSize(int, int);
+  public int getUnitBytes();
+  public static final int BLOCK_SIZE = 4;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.TextureFormat BC1;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.TextureFormat BC2;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.TextureFormat BC3;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.TextureFormat R8;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.TextureFormat RG8;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.TextureFormat RGBA32F;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.TextureFormat RGBA8;
+  public static org.fogofwarlabs.sc4j.engine.client.render.TextureFormat valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.client.render.TextureFormat[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.TextureSampling {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.engine.client.render.TextureFilter getMagnification();
+  public org.fogofwarlabs.sc4j.engine.client.render.TextureFilter getMinification();
+  public org.fogofwarlabs.sc4j.engine.client.render.TextureWrap getWrap();
+  public static final org.fogofwarlabs.sc4j.engine.client.render.TextureSampling LINEAR;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.TextureSampling NEAREST;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.TextureSampling PICTURE;
+  public static org.fogofwarlabs.sc4j.engine.client.render.TextureSampling of(org.fogofwarlabs.sc4j.engine.client.render.TextureFilter, org.fogofwarlabs.sc4j.engine.client.render.TextureFilter, org.fogofwarlabs.sc4j.engine.client.render.TextureWrap);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.TextureWrap extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.render.TextureWrap> {
+  public static final org.fogofwarlabs.sc4j.engine.client.render.TextureWrap CLAMP;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.TextureWrap REPEAT;
+  public static org.fogofwarlabs.sc4j.engine.client.render.TextureWrap valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.client.render.TextureWrap[] values();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.render.Vector2Uniform {
+  public abstract void set(float, float);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.render.Vector4Uniform {
+  public abstract void set(float, float, float, float);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.render.VertexBuffer extends java.lang.AutoCloseable {
+  public abstract int getCapacity();
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.VertexLayout getLayout();
+  public abstract void allocate(int);
+  public abstract void close();
+  public abstract void replace(java.nio.FloatBuffer);
+  public abstract void write(int, java.nio.FloatBuffer);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.VertexBufferUsage extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.render.VertexBufferUsage> {
+  public static final org.fogofwarlabs.sc4j.engine.client.render.VertexBufferUsage DYNAMIC;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.VertexBufferUsage STATIC;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.VertexBufferUsage STREAM;
+  public static org.fogofwarlabs.sc4j.engine.client.render.VertexBufferUsage valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.client.render.VertexBufferUsage[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.VertexLayout {
+  public boolean equals(java.lang.Object);
+  public int getAttributeCount();
+  public int getComponentCount(int);
+  public int getOffset(int);
+  public int getStride();
+  public int hashCode();
+  public java.lang.String toString();
+  public static final int MAXIMUM_ATTRIBUTES = 16;
+  public static final int MAXIMUM_COMPONENTS = 4;
+  public static org.fogofwarlabs.sc4j.engine.client.render.VertexLayout of(int...);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.render.WorldLayer {
@@ -1995,15 +2271,19 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.WorldViewport {
   public void set(int, int, float, float, float);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas implements org.fogofwarlabs.sc4j.engine.client.render.Canvas {
+public final class org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas implements org.fogofwarlabs.sc4j.engine.client.render.DeviceCanvas {
   public float getPixelScale();
   public int getHeight();
   public int getWidth();
   public java.awt.image.BufferedImage getImage();
   public org.fogofwarlabs.sc4j.engine.client.render.Texture uploadTexture(int, int, int[]);
   public org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas(int, int);
+  public org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice getDevice();
   public void begin(int, int);
   public void begin(org.fogofwarlabs.sc4j.engine.client.display.UiSurface);
+  public void begin(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget, int, int);
+  public void close();
+  public void drawDistanceField(org.fogofwarlabs.sc4j.engine.client.render.Texture, float, float, float, float, float, float, float, float, int, float, float);
   public void drawLine(float, float, float, float, float, int);
   public void drawRectangle(float, float, float, float, float, int);
   public void drawTexture(org.fogofwarlabs.sc4j.engine.client.render.Texture, float, float, float, float, float, float, float, float, int);
@@ -2011,7 +2291,28 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas 
   public void end();
   public void fillQuadrilateral(float[], int);
   public void fillRectangle(float, float, float, float, int);
+  public void setBlendMode(org.fogofwarlabs.sc4j.engine.client.render.BlendMode);
   public void setClip(int, int, int, int);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice implements org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice {
+  public java.awt.image.BufferedImage getWindowImage();
+  public org.fogofwarlabs.sc4j.engine.client.render.DeviceCanvas createCanvas();
+  public org.fogofwarlabs.sc4j.engine.client.render.GpuTimestamps createTimestamps(int);
+  public org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabilities getCapabilities();
+  public org.fogofwarlabs.sc4j.engine.client.render.RenderPass beginPass(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget);
+  public org.fogofwarlabs.sc4j.engine.client.render.RenderTarget createRenderTarget();
+  public org.fogofwarlabs.sc4j.engine.client.render.RenderTarget getWindowTarget();
+  public org.fogofwarlabs.sc4j.engine.client.render.ShaderProgram createShaderProgram(java.lang.String, java.lang.String, java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.client.render.SharedGraphicsContext createSharedContext();
+  public org.fogofwarlabs.sc4j.engine.client.render.Texture createTexture(int, int, org.fogofwarlabs.sc4j.engine.client.render.TextureFormat, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
+  public org.fogofwarlabs.sc4j.engine.client.render.TextureArray createTextureArray(int, int, int, org.fogofwarlabs.sc4j.engine.client.render.TextureFormat, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
+  public org.fogofwarlabs.sc4j.engine.client.render.TextureBuffer createTextureBuffer(org.fogofwarlabs.sc4j.engine.client.render.TextureFormat);
+  public org.fogofwarlabs.sc4j.engine.client.render.VertexBuffer createVertexBuffer(org.fogofwarlabs.sc4j.engine.client.render.VertexLayout, org.fogofwarlabs.sc4j.engine.client.render.VertexBufferUsage);
+  public org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas createCanvas();
+  public org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice(int, int);
+  public org.fogofwarlabs.sc4j.engine.client.render.image.ImageTexture createTexture(int, int, org.fogofwarlabs.sc4j.engine.client.render.TextureFormat, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
+  public void flush();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.scene.FadeTransition implements org.fogofwarlabs.sc4j.engine.client.scene.SceneTransition<org.fogofwarlabs.sc4j.engine.client.render.Canvas> {
@@ -2230,6 +2531,22 @@ public interface org.fogofwarlabs.sc4j.engine.client.text.Font {
   public default float measure(java.lang.CharSequence);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.client.text.GlyphAtlas implements java.lang.AutoCloseable {
+  public org.fogofwarlabs.sc4j.engine.client.text.GlyphAtlas$Slot add(byte[], int, int);
+  public org.fogofwarlabs.sc4j.engine.client.text.GlyphAtlas(org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice);
+  public static final int PAGE_SIZE = 1024;
+  public void close();
+  public void upload();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.text.GlyphAtlas$Slot {
+  public int getHeight();
+  public int getWidth();
+  public int getX();
+  public int getY();
+  public org.fogofwarlabs.sc4j.engine.client.render.Texture getPage();
+}
+
 public final class org.fogofwarlabs.sc4j.engine.client.text.NameSubstitution implements org.fogofwarlabs.sc4j.engine.client.text.TextSubstitutionHook {
   public java.lang.String substitute(java.lang.String);
   public org.fogofwarlabs.sc4j.engine.client.text.NameSubstitution(java.lang.String, java.lang.String);
@@ -2307,7 +2624,12 @@ public final class org.fogofwarlabs.sc4j.engine.client.video.VideoClip {
 
 public interface org.fogofwarlabs.sc4j.engine.client.video.VideoClipDecoder {
   public abstract org.fogofwarlabs.sc4j.engine.client.video.VideoClip decode(byte[]) throws java.io.IOException;
-  public static org.fogofwarlabs.sc4j.engine.client.video.VideoClipDecoder getDefault();
+  public static org.fogofwarlabs.sc4j.engine.client.video.VideoClipDecoder of(org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder {
+  public abstract org.fogofwarlabs.sc4j.engine.client.video.VideoStream open(byte[], boolean) throws java.io.IOException;
+  public static final org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder NONE;
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.video.VideoStream extends java.lang.AutoCloseable {
@@ -2323,7 +2645,6 @@ public interface org.fogofwarlabs.sc4j.engine.client.video.VideoStream extends j
   public abstract long getFrameMilliseconds();
   public abstract long getLastFrameMilliseconds();
   public abstract void close();
-  public static org.fogofwarlabs.sc4j.engine.client.video.VideoStream open(byte[], boolean) throws java.io.IOException;
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.view.GameView {

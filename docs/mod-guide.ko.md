@@ -352,7 +352,7 @@ for (String file : List.of("maps/first-field.json")) {
 
 ## 10. 클라이언트 화면
 
-모드 호스트는 창, 오디오, 입력을 열고, `FirstSceneFactory`로 첫 씬을 만들어 `SceneClient`(`getRun()`, `getLaunchRequest()`, `Canvas`, `AudioMixer`, 커서 표면) 위에서 프레임을 실행합니다. 화면은 `ClientScene`(`open`, `update`, `draw`, `handleInput`, `close`)이며, `client.getScenes().replace(...)`로 바꾸고 `pushModal`로 팝업을 열고 `client.requestQuit()`로 끝냅니다.
+모드 호스트는 클라이언트 플랫폼에서 창, 오디오, 입력을 열고, `FirstSceneFactory`로 첫 씬을 만들어 `SceneClient`(`getRun()`, `getLaunchRequest()`, `getPlatform()`, `Canvas`, `AudioMixer`, 커서 표면) 위에서 프레임을 실행합니다. 화면은 `ClientScene`(`open`, `update`, `draw`, `handleInput`, `close`)이며, `client.getScenes().replace(...)`로 바꾸고 `pushModal`로 팝업을 열고 `client.requestQuit()`로 끝냅니다.
 
 **게임 보여 주기**:
 
@@ -364,7 +364,14 @@ for (String file : List.of("maps/first-field.json")) {
 
 데모: [클라이언트 패키지](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/)(`MainMenuScene`, `GameSetupScene`, `DemoGameScene`, `DemoGameScreen`, `GameFileListScene` 위의 `ReplayViewerScene`, `NetworkScene`, `BeaconLinkScene` 등).
 
-**화면 밖 테스트**: `TestModHost`로 모드를 띄우고(18장), `host.getRun()`으로 무음 오디오 장치와 `ImageCanvas` 위의 `SceneClient`를 만들어 `host.findFirstScene()`으로 시작하고, `client.handleInput`으로 입력을 보내고 `client.runFrame`을 실행합니다(데모: `DemoClientScenario`). `ImageIO.write(canvas.getImage(), "png", file)`로 그림을 저장합니다.
+**플랫폼과 그리기**:
+
+- `ClientPlatform`이 모든 장치를 고릅니다: `createHost()`(입력, 커서, 입력기, `getGraphicsDevice()`를 가진 창), `openAudio()`, `getSoundDecoder()`, `getVideoDecoder()`, `getTickClock()`, 선택적인 `getExtras()`(`PlatformExtras.findPointerSpeed()`, `findGammaControl(window)`). 애플리케이션이 고릅니다: 데스크톱은 `LwjglPlatform`과 `FfmpegVideoDecoder`(`ModHost`의 기본값, `ModHostOptions.setClientPlatform`), 테스트와 도구는 `HeadlessPlatform`.
+- `Canvas`는 인터페이스를 그립니다: 텍스처, `GlyphAtlas`의 `drawDistanceField` 글리프, 도형. 창이나 `RenderTarget`(`begin(target, width, height)`)에 그립니다.
+- 렌더러가 직접 그릴 때는 `GraphicsDevice`를 씁니다: `createTexture`(`TextureFormat`, `TextureSampling`), `createTextureArray`, `createTextureBuffer`, `createRenderTarget`(번호별 색 타깃), `createShaderProgram`(GLSL 3.30, 타입이 있는 유니폼 `getIntUniform`, `getFloatUniform`, `getVector2Uniform`, `getVector4Uniform`), `createVertexBuffer`(`VertexLayout`), 그다음 `beginPass(target)`: 뷰포트, 시저, `BlendMode`, `ColorMask`, `clear`, `setProgram`, `setTexture`, `draw`, `copyToTexture`, `end`. 로더 스레드는 `createSharedContext()`로 올립니다. OpenGL 호출은 필요 없습니다.
+- `HostWindow.setVsync(VsyncMode)`, `present()`. 오디오 스트림은 `StreamVoice`에서 재생되고, `MusicPlayer.fadeOut`은 `update`로 진행됩니다.
+
+**화면 밖 테스트**: `TestModHost`로 모드를 띄우고(18장), `host.getRun()`으로 무음 오디오 장치와 `ImageCanvas` 위의 `SceneClient`(헤드리스 플랫폼)를 만들어 `host.findFirstScene()`으로 시작하고, `client.handleInput`으로 입력을 보내고 `client.runFrame`을 실행합니다(데모: `DemoClientScenario`). `ImageIO.write(canvas.getImage(), "png", file)`로 그림을 저장합니다.
 
 ## 11. 컴퓨터 플레이어
 
@@ -431,8 +438,8 @@ for (String file : List.of("maps/first-field.json")) {
 
 자세히: [엔진 API 정책](api-policy.ko.md).
 
-- API는 `sc4j-base`, `sc4j-install`, `sc4j-mod-manifest`, `sc4j-engine-core`, `-sim`, `-net`, `-client`, `sc4j-engine`, `sc4j-catalog`, `sc4j-translate`의 public, protected 클래스와 멤버이며 `api/*.api`에 나열됩니다. 각 클래스의 Javadoc이 계약입니다.
-- API가 아닌 내부 요소(`@ApiStatus.Internal`): `engine.client.render.gl`, `engine.client.audio.openal`, `GlfwClientHost`, `GlfwHostWindow`, `GlfwInput`, `GlfwKeyCodes`, `GlfwCursorSurface`, `WindowsTextInputMethod`, `WindowsSystemPointerSpeed`, `WindowsHostTickClock`. 대신 `engine.client.render`(`GraphicsDevice.getCurrent()`), `engine.client.audio`(`AudioDevice.openDefault()`), `engine.client.host` 인터페이스(`ClientHost.initialize()`. `HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `createCursorSurface`, 포커스, 클립보드, 끌어다 놓은 파일, 감마 램프, `getTextInputMethod`. `SystemPointerSpeed`, `HostTickClock`)를 씁니다.
+- API는 `sc4j-base`, `sc4j-install`, `sc4j-mod-manifest`, `sc4j-engine-core`, `-sim`, `-net`, `-client`, `-client-lwjgl`, `-client-ffmpeg`, `sc4j-engine`, `sc4j-catalog`, `sc4j-translate`의 public, protected 클래스와 멤버이며 `api/*.api`에 나열됩니다. 각 클래스의 Javadoc이 계약입니다.
+- API가 아닌 내부 요소(`@ApiStatus.Internal`): `engine.client.lwjgl` 아래 패키지(`gl`, `glfw`, `openal`, `stb`, `windows`). 대신 `engine.client.platform`(`ClientPlatform`, `PlatformExtras`), `engine.client.render`(`HostWindow.getGraphicsDevice()`), `engine.client.audio`(`ClientPlatform.openAudio()`), `engine.client.host` 인터페이스(`ClientPlatform.createHost()`. `HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `createCursorSurface`, 포커스, 클립보드, 끌어다 놓은 파일, `getTextInputMethod`. `SystemPointerSpeed`, `HostTickClock`)를 씁니다.
 - SC4J 버전은 유의적 버전이며, 그 `MAJOR.MINOR`가 엔진 API 버전(`EngineVersion.CURRENT`)입니다. 모드 플러그인이 이 값을 매니페스트의 `engine` 필드에 씁니다. major는 모드를 깨뜨릴 수 있고 minor는 추가만 합니다. 0.x에서는 무엇이든 바뀔 수 있으며 `.api` 차이로 드러납니다.
 - 시뮬레이션 결과가 바뀌면 적어도 minor 버전을 올립니다. 리플레이와 저장 게임은 엔진 버전 사이에 호환되지 않습니다.
 
@@ -455,7 +462,7 @@ for (String file : List.of("maps/first-field.json")) {
 | | 엔진 씬 | 자체 애플리케이션 |
 |---|---|---|
 | 등록 | `registerFirstScene(FirstSceneFactory)`, `registerHeadlessRunner(HeadlessRunner)` | `registerApplication(ModApplication)` |
-| 창 실행 | 모드 호스트가 창, 캔버스, 오디오, 커서, 입력을 열고 `ClientHost` 위에서 `WindowClient`(`HostApplication`: 이벤트 폴링, 씬에 입력 전달, `SceneClient` 프레임 실행, 수직 동기화로 표시)를 실행 | 모드 호스트가 `ModApplication.run(ModRun, LaunchRequest)`을 호출하고, 모드가 창, 캔버스, 오디오, 커서를 열고 `ClientHost.initialize()`, `createWindow`, `ClientHost.run`으로 자기 `HostApplication`(`runFrame`, `getFrameRateLimit`)을 실행 |
+| 창 실행 | 모드 호스트가 클라이언트 플랫폼에서 창, 캔버스, 오디오, 커서, 입력을 열고 `ClientHost` 위에서 `WindowClient`(`HostApplication`: 이벤트 폴링, 씬에 입력 전달, `SceneClient` 프레임 실행, 수직 동기화로 표시)를 실행 | 모드 호스트가 `ModApplication.run(ModRun, LaunchRequest)`을 호출하고, 모드가 창, 캔버스, 오디오, 커서를 열고 `ClientPlatform.createHost()`, `createWindow`, `ClientHost.run`으로 자기 `HostApplication`(`runFrame`, `getFrameRateLimit`)을 실행 |
 | `--headless` | `HeadlessRunner` | `isHeadlessCapable()`이면 같은 `run` |
 | 사용 | 첫 모드, 데모 | 자체 프레임 루프를 가진 모드 |
 

@@ -1,11 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.client.dialog;
 
-import org.fogofwarlabs.sc4j.engine.client.HiddenWindowScenario;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.render.gl.GlCanvas;
+import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind;
@@ -40,11 +39,11 @@ final class DialogTest {
     private static final int SLIDER = 9;
     private static final int PANEL = 10;
     private static final int LABEL = 11;
-    private static final int FIELD_PAGE_SIZE = 64;
     private static final int MARKER_COLOR = 0x283848;
     private static final int LOWER_MARKER = 21;
     private static final int UPPER_MARKER = 22;
     private static final int MARKER_SIZE = 50;
+    private static final int CANVAS_SIZE = 32;
     private static final int MARKER_OFFSET = 25;
     private static final int OVERLAP = 30;
 
@@ -545,23 +544,21 @@ final class DialogTest {
 
     @Test
     void draw_should_report_a_failed_resource_as_a_control_draw_exception() {
-        HiddenWindowScenario.run(() -> {
-            try (GlCanvas canvas = new GlCanvas(FIELD_PAGE_SIZE)) {
-                Dialog dialog = new Dialog(createMarkerDefinition(), (owner, control) -> new MarkerControl(control), new RecordingListener(), false);
-                MarkerControl upper = (MarkerControl) requireControl(dialog, UPPER_MARKER);
-                DialogTheme theme = DialogTheme.createDefault(new EmptyFont());
+        try (ImageCanvas canvas = new ImageCanvas(CANVAS_SIZE, CANVAS_SIZE)) {
+            Dialog dialog = new Dialog(createMarkerDefinition(), (owner, control) -> new MarkerControl(control), new RecordingListener(), false);
+            MarkerControl upper = (MarkerControl) requireControl(dialog, UPPER_MARKER);
+            DialogTheme theme = DialogTheme.createDefault(new EmptyFont());
 
-                canvas.begin(HiddenWindowScenario.SIZE, HiddenWindowScenario.SIZE);
-                dialog.draw(canvas, theme);
-                upper.imageMissing = true;
+            canvas.begin(CANVAS_SIZE, CANVAS_SIZE);
+            dialog.draw(canvas, theme);
+            upper.imageMissing = true;
 
-                ControlDrawException exception = Assertions.assertThrows(ControlDrawException.class, () -> dialog.draw(canvas, theme));
+            ControlDrawException exception = Assertions.assertThrows(ControlDrawException.class, () -> dialog.draw(canvas, theme));
 
-                canvas.end();
+            canvas.end();
 
-                Assertions.assertInstanceOf(IOException.class, exception.getCause());
-                Assertions.assertEquals("Marker 22 has no image.", exception.getMessage());
-            }
-        });
+            Assertions.assertInstanceOf(IOException.class, exception.getCause());
+            Assertions.assertEquals("Marker 22 has no image.", exception.getMessage());
+        }
     }
 }

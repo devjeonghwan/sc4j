@@ -19,9 +19,10 @@ dependencies {
     // loaders see, so mod jars do not hold it.
     runtimeOnly project(':sc4j-catalog')
 
-    // The native libraries of the engine client (LWJGL, FFmpeg through JavaCPP) and of the translation service (CTranslate2) for lib/natives
-    // of the distribution.
-    nativeLibraries project(path: ':sc4j-engine-client', configuration: 'nativeLibraries')
+    // The native libraries of the engine client platform (LWJGL), its video decoder (FFmpeg through JavaCPP) and of the translation service
+    // (CTranslate2) for lib/natives of the distribution.
+    nativeLibraries project(path: ':sc4j-engine-client-lwjgl', configuration: 'nativeLibraries')
+    nativeLibraries project(path: ':sc4j-engine-client-ffmpeg', configuration: 'nativeLibraries')
     nativeLibraries project(path: ':sc4j-translate-service', configuration: 'nativeLibraries')
 
     // Test mod jars (org.fogofwarlabs.sc4j.manifest.test.TestJarUtils).

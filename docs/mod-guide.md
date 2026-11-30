@@ -352,7 +352,7 @@ Demo: [`DemoHeadlessRunner`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/de
 
 ## 10. Client screens
 
-The mod host opens window, audio and input, creates the first scene with the `FirstSceneFactory` and runs frames on a `SceneClient` (`getRun()`, `getLaunchRequest()`, `Canvas`, `AudioMixer`, cursor surface). A screen is a `ClientScene` (`open`, `update`, `draw`, `handleInput`, `close`); switch with `client.getScenes().replace(...)`, open popups with `pushModal`, end with `client.requestQuit()`.
+The mod host opens window, audio and input on the client platform, creates the first scene with the `FirstSceneFactory` and runs frames on a `SceneClient` (`getRun()`, `getLaunchRequest()`, `getPlatform()`, `Canvas`, `AudioMixer`, cursor surface). A screen is a `ClientScene` (`open`, `update`, `draw`, `handleInput`, `close`); switch with `client.getScenes().replace(...)`, open popups with `pushModal`, end with `client.requestQuit()`.
 
 **Showing a game**:
 
@@ -364,7 +364,14 @@ The mod host opens window, audio and input, creates the first scene with the `Fi
 
 Demo: [client package](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/) (`MainMenuScene`, `GameSetupScene`, `DemoGameScene`, `DemoGameScreen`, `ReplayViewerScene` over `GameFileListScene`, `NetworkScene`, `BeaconLinkScene`, ...).
 
-**Offscreen tests**: boot the mod with `TestModHost` (chapter 18), create a `SceneClient` over an `ImageCanvas` with a silent audio device from `host.getRun()`, start it with `host.findFirstScene()`, send input with `client.handleInput`, run `client.runFrame` (demo: `DemoClientScenario`); `ImageIO.write(canvas.getImage(), "png", file)` saves a picture.
+**Platform and drawing**:
+
+- `ClientPlatform` chooses every device: `createHost()` (windows with input, cursor, input method and `getGraphicsDevice()`), `openAudio()`, `getSoundDecoder()`, `getVideoDecoder()`, `getTickClock()` and the optional `getExtras()` (`PlatformExtras.findPointerSpeed()`, `findGammaControl(window)`). The application selects it: `LwjglPlatform` with `FfmpegVideoDecoder` on the desktop (default of `ModHost`, `ModHostOptions.setClientPlatform`), `HeadlessPlatform` in tests and tools.
+- `Canvas` draws the interface: textures, `drawDistanceField` glyphs of a `GlyphAtlas`, shapes; into the window or a `RenderTarget` (`begin(target, width, height)`).
+- A renderer's own drawing uses the `GraphicsDevice`: `createTexture` (`TextureFormat`, `TextureSampling`), `createTextureArray`, `createTextureBuffer`, `createRenderTarget` (color targets by index), `createShaderProgram` (GLSL 3.30, typed uniforms `getIntUniform`, `getFloatUniform`, `getVector2Uniform`, `getVector4Uniform`), `createVertexBuffer` (`VertexLayout`), then `beginPass(target)`: viewport, scissor, `BlendMode`, `ColorMask`, `clear`, `setProgram`, `setTexture`, `draw`, `copyToTexture`, `end`. A loader thread uploads through `createSharedContext()`. No OpenGL call is needed.
+- `HostWindow.setVsync(VsyncMode)`, `present()`; audio streams play on `StreamVoice`s; `MusicPlayer.fadeOut` runs on `update`.
+
+**Offscreen tests**: boot the mod with `TestModHost` (chapter 18), create a `SceneClient` over an `ImageCanvas` with a silent audio device from `host.getRun()` (the headless platform), start it with `host.findFirstScene()`, send input with `client.handleInput`, run `client.runFrame` (demo: `DemoClientScenario`); `ImageIO.write(canvas.getImage(), "png", file)` saves a picture.
 
 ## 11. Computer players
 
@@ -431,8 +438,8 @@ Demo: `DemoLobby`, [`BeaconLinkScene`](../mods/demo/src/main/java/org/fogofwarla
 
 Details: [engine API policy](api-policy.md).
 
-- The API is the public and protected classes and members of `sc4j-base`, `sc4j-install`, `sc4j-mod-manifest`, `sc4j-engine-core`, `-sim`, `-net`, `-client`, `sc4j-engine`, `sc4j-catalog` and `sc4j-translate`, listed in `api/*.api`. The Javadoc of each class is its contract.
-- Internal, not API (`@ApiStatus.Internal`): `engine.client.render.gl`, `engine.client.audio.openal`, `GlfwClientHost`, `GlfwHostWindow`, `GlfwInput`, `GlfwKeyCodes`, `GlfwCursorSurface`, `WindowsTextInputMethod`, `WindowsSystemPointerSpeed`, `WindowsHostTickClock`. Use `engine.client.render` (`GraphicsDevice.getCurrent()`), `engine.client.audio` (`AudioDevice.openDefault()`) and the `engine.client.host` interfaces (`ClientHost.initialize()`; `HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `createCursorSurface`, focus, clipboard, dropped files, gamma ramp, `getTextInputMethod`; `SystemPointerSpeed`, `HostTickClock`).
+- The API is the public and protected classes and members of `sc4j-base`, `sc4j-install`, `sc4j-mod-manifest`, `sc4j-engine-core`, `-sim`, `-net`, `-client`, `-client-lwjgl`, `-client-ffmpeg`, `sc4j-engine`, `sc4j-catalog` and `sc4j-translate`, listed in `api/*.api`. The Javadoc of each class is its contract.
+- Internal, not API (`@ApiStatus.Internal`): the packages under `engine.client.lwjgl` (`gl`, `glfw`, `openal`, `stb`, `windows`). Use `engine.client.platform` (`ClientPlatform`, `PlatformExtras`), `engine.client.render` (`HostWindow.getGraphicsDevice()`), `engine.client.audio` (`ClientPlatform.openAudio()`) and the `engine.client.host` interfaces (`ClientPlatform.createHost()`; `HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `createCursorSurface`, focus, clipboard, dropped files, `getTextInputMethod`; `SystemPointerSpeed`, `HostTickClock`).
 - The SC4J version is a semantic version; its `MAJOR.MINOR` is the engine API version (`EngineVersion.CURRENT`), which the mod plugin writes into the manifest's `engine` field. A major may break mods, a minor only adds; at 0.x anything may change, visible as `.api` diffs.
 - Changed simulation results raise at least the minor version; replays and saves do not cross engine versions.
 
@@ -455,7 +462,7 @@ A mod registers one of these in `load`; registering both throws an `IllegalState
 | | Engine scenes | Own application |
 |---|---|---|
 | Registration | `registerFirstScene(FirstSceneFactory)`, `registerHeadlessRunner(HeadlessRunner)` | `registerApplication(ModApplication)` |
-| Window run | the mod host opens window, canvas, audio, cursor and input and runs `WindowClient` (a `HostApplication`: polls events, feeds the scenes, runs the `SceneClient` frame, presents with vertical sync) on `ClientHost` | the mod host calls `ModApplication.run(ModRun, LaunchRequest)`; the mod opens window, canvas, audio and cursor and runs its own `HostApplication` (`runFrame`, `getFrameRateLimit`) with `ClientHost.initialize()`, `createWindow`, `ClientHost.run` |
+| Window run | the mod host opens window, canvas, audio, cursor and input on the client platform and runs `WindowClient` (a `HostApplication`: polls events, feeds the scenes, runs the `SceneClient` frame, presents with vertical sync) on `ClientHost` | the mod host calls `ModApplication.run(ModRun, LaunchRequest)`; the mod opens window, canvas, audio and cursor and runs its own `HostApplication` (`runFrame`, `getFrameRateLimit`) with `ClientPlatform.createHost()`, `createWindow`, `ClientHost.run` |
 | `--headless` | the `HeadlessRunner` | the same `run` if `isHeadlessCapable()` |
 | Used by | the first mod, the demo | mods that own their frame loop |
 

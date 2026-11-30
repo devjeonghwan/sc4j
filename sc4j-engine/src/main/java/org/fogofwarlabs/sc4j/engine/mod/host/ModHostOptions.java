@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.mod.host;
 
+import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
@@ -16,8 +17,8 @@ import java.util.Locale;
 /**
  * Holds what a {@link ModHost} runs a mod with: the install (its shared settings and the mods a jar requires), the mod's files, its pre-run
  * settings, the computer's installation records that fill detected settings, the player's locale, the mod's own arguments, the translator,
- * the parent class loader of mod jars and the factory of the run's Beacon.Link. Every part but the install has a default, so a test or a tool
- * sets only what it needs.
+ * the parent class loader of mod jars, the factory of the run's Beacon.Link and the client platform of a windowed launch. Every part but the
+ * install has a default, so a test or a tool sets only what it needs.
  */
 public final class ModHostOptions {
     /**
@@ -49,11 +50,12 @@ public final class ModHostOptions {
         private @NotNull Translator translator;
         private @NotNull ClassLoader parentClassLoader;
         private @Nullable BeaconLinkFactory beaconLinkFactory;
+        private @Nullable ClientPlatform clientPlatform;
 
         /**
          * Creates a {@link Builder} instance with the defaults: the install's files of the mod and the settings saved there, filled from the
          * computer's installation records, the operating system's locale, no arguments, the unavailable translator, the class loader of the
-         * engine as the parent of mod jars and no Beacon.Link.
+         * engine as the parent of mod jars, no Beacon.Link and the desktop platform.
          *
          * @param install the install
          */
@@ -69,6 +71,7 @@ public final class ModHostOptions {
             this.translator        = Translator.unavailable();
             this.parentClassLoader = ModHost.class.getClassLoader();
             this.beaconLinkFactory = null;
+            this.clientPlatform    = null;
         }
 
         /**
@@ -168,6 +171,18 @@ public final class ModHostOptions {
         }
 
         /**
+         * Sets the client platform a windowed launch runs on, for example the headless platform of a test.
+         *
+         * @param clientPlatform the platform, or {@code null} for the desktop platform of the engine
+         * @return this builder
+         */
+        public @NotNull Builder setClientPlatform(@Nullable ClientPlatform clientPlatform) {
+            this.clientPlatform = clientPlatform;
+
+            return this;
+        }
+
+        /**
          * @return the created {@link ModHostOptions} instance
          */
         public @NotNull ModHostOptions build() {
@@ -197,6 +212,7 @@ public final class ModHostOptions {
     private final @NotNull Translator translator;
     private final @NotNull ClassLoader parentClassLoader;
     private final @Nullable BeaconLinkFactory beaconLinkFactory;
+    private final @Nullable ClientPlatform clientPlatform;
 
     /**
      * Creates a {@link ModHostOptions} instance.
@@ -215,6 +231,7 @@ public final class ModHostOptions {
         this.translator        = builder.translator;
         this.parentClassLoader = builder.parentClassLoader;
         this.beaconLinkFactory = builder.beaconLinkFactory;
+        this.clientPlatform    = builder.clientPlatform;
     }
 
     /**
@@ -278,5 +295,12 @@ public final class ModHostOptions {
      */
     public @Nullable BeaconLinkFactory getBeaconLinkFactory() {
         return this.beaconLinkFactory;
+    }
+
+    /**
+     * @return the client platform a windowed launch runs on, or {@code null} for the desktop platform of the engine
+     */
+    public @Nullable ClientPlatform getClientPlatform() {
+        return this.clientPlatform;
     }
 }

@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.engine.client.game;
 
-import org.fogofwarlabs.sc4j.engine.client.HiddenWindowScenario;
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal;
 import org.fogofwarlabs.sc4j.engine.client.command.ConstructAction;
@@ -19,7 +18,6 @@ import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.render.gl.GlCanvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.scene.Scene;
 import org.fogofwarlabs.sc4j.engine.client.scene.SceneStack;
@@ -67,7 +65,6 @@ import java.util.List;
 final class GameScreenTest {
     private static final int WIDTH = 800;
     private static final int HEIGHT = 600;
-    private static final int FIELD_PAGE_SIZE = 64;
     private static final int GLYPH_SIZE = 4;
     private static final int GLYPH_ADVANCE = 5;
     private static final int LINE_HEIGHT = 6;
@@ -276,73 +273,71 @@ final class GameScreenTest {
         UnitView scoutView = view.getUnitView(scout);
         OrderAction move = new OrderAction(session.getGame(), new IssueOrderCommandType(COMMAND_ID, 0), skirmish.getScenario().getMove(), true);
 
-        HiddenWindowScenario.run(WIDTH, HEIGHT, () -> {
-            try (GlCanvas canvas = new GlCanvas(FIELD_PAGE_SIZE);
-                 BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
-                 GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), font,
-                                                    new SquareProjection(), new TerrainColors(), ContentType::getDebugName,
-                                                    "supply", ContentType::getDebugName)) {
-                ConsoleCommandRegistry registry = new ConsoleCommandRegistry(Integer.MAX_VALUE);
+        try (ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+             BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+             GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), font,
+                                                new SquareProjection(), new TerrainColors(), ContentType::getDebugName,
+                                                "supply", ContentType::getDebugName)) {
+            ConsoleCommandRegistry registry = new ConsoleCommandRegistry(Integer.MAX_VALUE);
 
-                screen.registerCommands(registry);
-                screen.setCommands(List.of(new CommandButton("Move", Key.M, move)), move);
-                draw(screen);
-                click(screen, PointerButton.LEFT, SCOUT_X, SCOUT_Y);
+            screen.registerCommands(registry);
+            screen.setCommands(List.of(new CommandButton("Move", Key.M, move)), move);
+            draw(screen);
+            click(screen, PointerButton.LEFT, SCOUT_X, SCOUT_Y);
 
-                Assertions.assertEquals(List.of(scout), screen.getSelection().getUnits());
+            Assertions.assertEquals(List.of(scout), screen.getSelection().getUnits());
 
-                draw(screen);
+            draw(screen);
 
-                float buttonX = WIDTH - COMMAND_BUTTON_RIGHT_OFFSET;
-                float buttonY = HEIGHT - GameScreen.PANEL_HEIGHT + COMMAND_BUTTON_TOP_OFFSET;
+            float buttonX = WIDTH - COMMAND_BUTTON_RIGHT_OFFSET;
+            float buttonY = HEIGHT - GameScreen.PANEL_HEIGHT + COMMAND_BUTTON_TOP_OFFSET;
 
-                click(screen, PointerButton.LEFT, buttonX, buttonY);
+            click(screen, PointerButton.LEFT, buttonX, buttonY);
 
-                Assertions.assertSame(move, screen.getTranslator().getPendingAction(), "the command card button waits for a target");
+            Assertions.assertSame(move, screen.getTranslator().getPendingAction(), "the command card button waits for a target");
 
-                click(screen, PointerButton.LEFT, GROUND_X, GROUND_Y);
+            click(screen, PointerButton.LEFT, GROUND_X, GROUND_Y);
 
-                Assertions.assertNull(screen.getTranslator().getPendingAction());
-                Assertions.assertEquals(1, queue.getQueuedCount(), "a left press on the map issues the pending move");
+            Assertions.assertNull(screen.getTranslator().getPendingAction());
+            Assertions.assertEquals(1, queue.getQueuedCount(), "a left press on the map issues the pending move");
 
-                screen.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.M, 0));
+            screen.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.M, 0));
 
-                Assertions.assertSame(move, screen.getTranslator().getPendingAction(), "the hotkey runs the button's action");
+            Assertions.assertSame(move, screen.getTranslator().getPendingAction(), "the hotkey runs the button's action");
 
-                screen.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ESCAPE, 0));
+            screen.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ESCAPE, 0));
 
-                Assertions.assertNull(screen.getTranslator().getPendingAction());
+            Assertions.assertNull(screen.getTranslator().getPendingAction());
 
-                click(screen, PointerButton.RIGHT, GameScreen.PANEL_HEIGHT / 2f, HEIGHT - GameScreen.PANEL_HEIGHT / 2f);
+            click(screen, PointerButton.RIGHT, GameScreen.PANEL_HEIGHT / 2f, HEIGHT - GameScreen.PANEL_HEIGHT / 2f);
 
-                Assertions.assertEquals(2, queue.getQueuedCount(), "a right press on the minimap issues the default action");
+            Assertions.assertEquals(2, queue.getQueuedCount(), "a right press on the minimap issues the default action");
 
-                click(screen, PointerButton.LEFT, GameScreen.PANEL_HEIGHT / 2f, HEIGHT - GameScreen.PANEL_HEIGHT / 2f);
+            click(screen, PointerButton.LEFT, GameScreen.PANEL_HEIGHT / 2f, HEIGHT - GameScreen.PANEL_HEIGHT / 2f);
 
-                Assertions.assertEquals(view.getMapWidth() / 2f, screen.getCamera().getX() + screen.getCamera().getViewWidth() / 2, 1,
-                                        "a left press on the minimap centres the camera there");
-                Assertions.assertEquals(List.of(scout), screen.getSelection().getUnits(), "presses on the HUD do not select");
+            Assertions.assertEquals(view.getMapWidth() / 2f, screen.getCamera().getX() + screen.getCamera().getViewWidth() / 2, 1,
+                                    "a left press on the minimap centres the camera there");
+            Assertions.assertEquals(List.of(scout), screen.getSelection().getUnits(), "presses on the HUD do not select");
 
-                float cameraX = screen.getCamera().getX();
+            float cameraX = screen.getCamera().getX();
 
-                Assertions.assertTrue(screen.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.RIGHT, 0)));
+            Assertions.assertTrue(screen.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.RIGHT, 0)));
 
-                screen.update(KEY_SCROLL_MILLISECONDS);
+            screen.update(KEY_SCROLL_MILLISECONDS);
 
-                Assertions.assertEquals(cameraX + ContinuousScrollRate.DEFAULT_KEY_SPEED * KEY_SCROLL_MILLISECONDS / MILLISECONDS_PER_SECOND,
-                                        screen.getCamera().getX(), 1, "a held arrow key scrolls the camera");
+            Assertions.assertEquals(cameraX + ContinuousScrollRate.DEFAULT_KEY_SPEED * KEY_SCROLL_MILLISECONDS / MILLISECONDS_PER_SECOND,
+                                    screen.getCamera().getX(), 1, "a held arrow key scrolls the camera");
 
-                screen.handleInput(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, Key.RIGHT, 0));
-                cameraX = screen.getCamera().getX();
-                screen.update(KEY_SCROLL_MILLISECONDS);
+            screen.handleInput(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, Key.RIGHT, 0));
+            cameraX = screen.getCamera().getX();
+            screen.update(KEY_SCROLL_MILLISECONDS);
 
-                Assertions.assertEquals(cameraX, screen.getCamera().getX(), 1, "a released arrow key stops the scroll");
+            Assertions.assertEquals(cameraX, screen.getCamera().getX(), 1, "a released arrow key stops the scroll");
 
-                Assertions.assertEquals("Zoom 150%, limits 50% to 200%.", registry.run("/zoom 150"));
+            Assertions.assertEquals("Zoom 150%, limits 50% to 200%.", registry.run("/zoom 150"));
 
-                draw(screen);
-            }
-        });
+            draw(screen);
+        }
 
         session.runTick();
 

@@ -5,11 +5,17 @@ import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Draws the 2D interface: textures, filled and outlined rectangles and lines, in drawing coordinates with a top-left origin.
- * Drawing happens between {@link #begin} and {@link #end}; the canvas may batch it until then. Draw colours are packed
- * {@code 0xRRGGBBAA} with straight alpha and blend over what is drawn below.
+ * Draws the 2D interface: textures, distance field glyphs, filled and outlined rectangles and lines, in drawing coordinates with a top-left
+ * origin, into the window or a {@link RenderTarget}. Drawing happens between {@link #begin} and {@link #end}; the canvas may batch it until
+ * then. Draw colours are packed {@code 0xRRGGBBAA} with straight alpha and blend over what is drawn below ({@link BlendMode#ALPHA_COVERAGE}
+ * unless {@link #setBlendMode} changes it).
  */
 public interface Canvas {
+    /**
+     * The distance field value, of {@code 255}, at a glyph's outline ({@link #drawDistanceField}).
+     */
+    int DISTANCE_FIELD_EDGE = 180;
+
     /**
      * Begins drawing over the whole window, in window pixel coordinates.
      *
@@ -35,6 +41,23 @@ public interface Canvas {
         }
 
         this.begin(surface.getFramebufferWidth(), surface.getFramebufferHeight());
+    }
+
+    /**
+     * Begins drawing into a render target whose pixel grid may differ from the drawing coordinates: the coordinates of
+     * {@code coordinateWidth} by {@code coordinateHeight} map onto the whole target (for example a low resolution target that is scaled up to
+     * the window afterwards). Only color target {@code 0} is drawn.
+     * <p>
+     * The default supports no render target; a canvas of a {@link GraphicsDevice} overrides it.
+     *
+     * @param target           the target, of the canvas's device
+     * @param coordinateWidth  the drawing coordinates' width
+     * @param coordinateHeight the drawing coordinates' height
+     * @throws UnsupportedOperationException if the canvas draws into no render target
+     * @throws IllegalArgumentException      if the target belongs to another device or has no color target {@code 0}
+     */
+    default void begin(@NotNull RenderTarget target, int coordinateWidth, int coordinateHeight) {
+        throw Exceptions.newUnsupportedOperationException("The canvas {0} draws into no render target.", this.getClass().getSimpleName());
     }
 
     /**
@@ -68,7 +91,22 @@ public interface Canvas {
     void setClip(int x, int y, int width, int height);
 
     /**
-     * Uploads an image as a texture of this canvas.
+     * Sets how the following drawing combines with what is drawn below, until the drawing ends; every drawing starts with
+     * {@link BlendMode#ALPHA_COVERAGE}.
+     * <p>
+     * The default supports only {@link BlendMode#ALPHA_COVERAGE}; a canvas that blends otherwise overrides it.
+     *
+     * @param mode the blend mode
+     * @throws UnsupportedOperationException if the canvas does not blend in that mode
+     */
+    default void setBlendMode(@NotNull BlendMode mode) {
+        if (!mode.equals(BlendMode.ALPHA_COVERAGE)) {
+            throw Exceptions.newUnsupportedOperationException("The canvas {0} does not blend in {1}.", this.getClass().getSimpleName(), mode);
+        }
+    }
+
+    /**
+     * Uploads an image as an {@link TextureFormat#RGBA8} texture of the canvas's device, sampled as {@link TextureSampling#PICTURE}.
      *
      * @param width  the image width in pixels
      * @param height the image height in pixels
@@ -81,7 +119,7 @@ public interface Canvas {
     /**
      * Draws a whole texture into a rectangle.
      *
-     * @param texture the texture of this canvas
+     * @param texture the texture, of the canvas's device
      * @param x       the left coordinate
      * @param y       the top coordinate
      * @param width   the drawn width
@@ -93,7 +131,7 @@ public interface Canvas {
     /**
      * Draws part of a texture into a rectangle.
      *
-     * @param texture the texture of this canvas
+     * @param texture the texture, of the canvas's device
      * @param x       the left coordinate
      * @param y       the top coordinate
      * @param width   the drawn width
@@ -107,6 +145,34 @@ public interface Canvas {
     void drawTexture(@NotNull Texture texture, float x, float y, float width, float height,
                      float left, float top, float right, float bottom,
                      int color);
+
+    /**
+     * Draws part of a one-byte signed distance field page ({@link TextureFormat#R8}, for example of a
+     * {@link org.fogofwarlabs.sc4j.engine.client.text.GlyphAtlas}) as a glyph: the field's edge at {@value #DISTANCE_FIELD_EDGE} of
+     * {@code 255} is the outline, smoothed over the texels around it, filled with the color, with an optional drop shadow.
+     * <p>
+     * The default draws the page as a picture; a canvas with a distance field shader overrides it.
+     *
+     * @param page         the page texture, of the canvas's device
+     * @param x            the left coordinate
+     * @param y            the top coordinate
+     * @param width        the drawn width
+     * @param height       the drawn height
+     * @param left         the left texture coordinate, {@code 0} to {@code 1}
+     * @param top          the top texture coordinate
+     * @param right        the right texture coordinate
+     * @param bottom       the bottom texture coordinate
+     * @param color        the packed glyph colour
+     * @param shadowOffset the drop shadow offset in texels right and down, or {@code 0}
+     * @param shadowPower  the drop shadow weight, or {@code 0} for none
+     */
+    default void drawDistanceField(@NotNull Texture page,
+                                   float x, float y, float width, float height,
+                                   float left, float top, float right, float bottom,
+                                   int color,
+                                   float shadowOffset, float shadowPower) {
+        this.drawTexture(page, x, y, width, height, left, top, right, bottom, color);
+    }
 
     /**
      * Fills a rectangle.

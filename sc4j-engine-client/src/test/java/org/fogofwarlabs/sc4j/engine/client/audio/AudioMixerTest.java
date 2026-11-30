@@ -27,12 +27,14 @@ final class AudioMixerTest {
     private static final class RecordingDevice implements AudioDevice {
         private final @NotNull SilentAudioDevice device;
         private final @NotNull List<RecordingVoice> voices;
+        private final @NotNull List<RecordingStreamVoice> streamVoices;
 
         private int releasedBuffers;
 
         private RecordingDevice(long @NotNull [] time) {
             this.device = new SilentAudioDevice(() -> time[0]);
-            this.voices = new ArrayList<>();
+            this.voices       = new ArrayList<>();
+            this.streamVoices = new ArrayList<>();
 
             this.releasedBuffers = 0;
         }
@@ -52,6 +54,15 @@ final class AudioMixerTest {
             RecordingVoice voice = new RecordingVoice(this.device.createVoice());
 
             this.voices.add(voice);
+
+            return voice;
+        }
+
+        @Override
+        public @NotNull StreamVoice createStreamVoice() {
+            RecordingStreamVoice voice = new RecordingStreamVoice(this.device.createStreamVoice());
+
+            this.streamVoices.add(voice);
 
             return voice;
         }
@@ -101,7 +112,6 @@ final class AudioMixerTest {
      */
     private static final class RecordingVoice implements AudioVoice {
         private final @NotNull AudioVoice voice;
-        private final @NotNull List<RecordingBuffer> queue;
 
         private float gain;
         private float pan;
@@ -109,7 +119,6 @@ final class AudioMixerTest {
 
         private RecordingVoice(@NotNull AudioVoice voice) {
             this.voice = voice;
-            this.queue = new ArrayList<>();
 
             this.gain     = 1.0f;
             this.pan      = 0.0f;
@@ -152,31 +161,63 @@ final class AudioMixerTest {
         }
 
         @Override
-        public void queueBuffer(@NotNull AudioBuffer buffer) {
-            this.voice.queueBuffer(((RecordingBuffer) buffer).buffer);
-            this.queue.add((RecordingBuffer) buffer);
+        public void release() {
+            this.released = true;
+            this.voice.release();
+        }
+    }
+
+    /**
+     * A silent stream voice that keeps its gain.
+     */
+    private static final class RecordingStreamVoice implements StreamVoice {
+        private final @NotNull StreamVoice voice;
+
+        private float gain;
+
+        private RecordingStreamVoice(@NotNull StreamVoice voice) {
+            this.voice = voice;
+
+            this.gain = 1.0f;
         }
 
         @Override
-        public int getQueuedBufferCount() {
-            return this.voice.getQueuedBufferCount();
+        public boolean isPlaying() {
+            return this.voice.isPlaying();
         }
 
         @Override
-        public int getProcessedBufferCount() {
-            return this.voice.getProcessedBufferCount();
+        public int getPendingClipCount() {
+            return this.voice.getPendingClipCount();
         }
 
         @Override
-        public @NotNull AudioBuffer unqueueBuffer() {
-            this.voice.unqueueBuffer();
+        public void setGain(float gain) {
+            this.gain = gain;
+        }
 
-            return this.queue.removeFirst();
+        @Override
+        public void setPan(float pan) {
+            this.voice.setPan(pan);
+        }
+
+        @Override
+        public void queue(@NotNull SoundClip clip) {
+            this.voice.queue(clip);
+        }
+
+        @Override
+        public void start() {
+            this.voice.start();
+        }
+
+        @Override
+        public void stop() {
+            this.voice.stop();
         }
 
         @Override
         public void release() {
-            this.released = true;
             this.voice.release();
         }
     }
@@ -343,7 +384,7 @@ final class AudioMixerTest {
     }
 
     @Test
-    void stream_plays_queued_clips_and_releases_played_ones() {
+    void stream_plays_queued_clips_and_drops_played_ones() {
         long[] time = {0L};
         RecordingDevice device = new RecordingDevice(time);
 
@@ -354,12 +395,11 @@ final class AudioMixerTest {
             stream.queue(createClip(FRAMES), 0.5f);
 
             Assertions.assertEquals(2, stream.getPendingClipCount());
-            Assertions.assertEquals(0.5f, device.voices.getFirst().gain, DELTA);
+            Assertions.assertEquals(0.5f, device.streamVoices.getFirst().gain, DELTA);
 
             time[0] = SECOND;
             stream.queue(createClip(FRAMES), 0.5f);
 
-            Assertions.assertEquals(1, device.releasedBuffers, "the played clip is released");
             Assertions.assertEquals(2, stream.getPendingClipCount());
 
             stream.close();

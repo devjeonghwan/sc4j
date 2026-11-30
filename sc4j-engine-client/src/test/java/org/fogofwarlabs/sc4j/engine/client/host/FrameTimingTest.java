@@ -1,10 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.host;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.client.render.GpuCanvas;
-import org.fogofwarlabs.sc4j.engine.client.render.GpuTimestamps;
-import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
-import org.fogofwarlabs.sc4j.engine.client.render.ShaderProgram;
+import org.fogofwarlabs.sc4j.engine.client.render.*;
+import org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -101,56 +98,67 @@ final class FrameTimingTest {
     }
 
     /**
-     * Creates counting timestamps and counts flushes; creates nothing else.
+     * Creates counting timestamps and counts flushes; everything else is the software device's.
      */
     private static final class CountingDevice implements GraphicsDevice {
+        private static final int SIZE = 1;
+
+        private final @NotNull ImageGraphicsDevice software;
         private @Nullable CountingTimestamps timestamps;
         private int flushes;
 
         private CountingDevice() {
+            this.software   = new ImageGraphicsDevice(SIZE, SIZE);
             this.timestamps = null;
             this.flushes    = 0;
         }
 
-        /**
-         * Creates a {@link GpuCanvas} instance on the current context.
-         *
-         * @param fieldPageSize the size in texels of the square distance field pages it draws glyphs from
-         * @return never
-         */
         @Override
-        public @NotNull GpuCanvas createCanvas(int fieldPageSize) {
-            throw Exceptions.newUnsupportedOperationException("No canvas in the timing test.");
+        public @NotNull GraphicsCapabilities getCapabilities() {
+            return this.software.getCapabilities();
         }
 
-        /**
-         * Creates a {@link ShaderProgram} instance.
-         *
-         * @param name           the renderer name that the failure messages start with
-         * @param vertexSource   the vertex stage source
-         * @param fragmentSource the fragment stage source
-         * @return never
-         */
+        @Override
+        public @NotNull RenderTarget getWindowTarget() {
+            return this.software.getWindowTarget();
+        }
+
+        @Override
+        public @NotNull DeviceCanvas createCanvas() {
+            return this.software.createCanvas();
+        }
+
+        @Override
+        public @NotNull Texture createTexture(int width, int height, @NotNull TextureFormat format, @NotNull TextureSampling sampling) {
+            return this.software.createTexture(width, height, format, sampling);
+        }
+
+        @Override
+        public @NotNull TextureArray createTextureArray(int width, int height, int layerCount, @NotNull TextureFormat format,
+                                                        @NotNull TextureSampling sampling) {
+            return this.software.createTextureArray(width, height, layerCount, format, sampling);
+        }
+
+        @Override
+        public @NotNull TextureBuffer createTextureBuffer(@NotNull TextureFormat format) {
+            return this.software.createTextureBuffer(format);
+        }
+
+        @Override
+        public @NotNull RenderTarget createRenderTarget() {
+            return this.software.createRenderTarget();
+        }
+
         @Override
         public @NotNull ShaderProgram createShaderProgram(@NotNull String name, @NotNull String vertexSource, @NotNull String fragmentSource) {
-            throw Exceptions.newUnsupportedOperationException("No shader in the timing test.");
+            return this.software.createShaderProgram(name, vertexSource, fragmentSource);
         }
 
-        /**
-         * Selects color targets {@code 0} through {@code count - 1} of the bound framebuffer.
-         *
-         * @param count the number of color targets
-         */
         @Override
-        public void selectColorTargets(int count) {
+        public @NotNull VertexBuffer createVertexBuffer(@NotNull VertexLayout layout, @NotNull VertexBufferUsage usage) {
+            return this.software.createVertexBuffer(layout, usage);
         }
 
-        /**
-         * Creates a {@link GpuTimestamps} instance on the current context.
-         *
-         * @param count the number of timestamp slots
-         * @return the created {@link GpuTimestamps} instance, closed by the caller
-         */
         @Override
         public @NotNull GpuTimestamps createTimestamps(int count) {
             this.timestamps = new CountingTimestamps(count);
@@ -158,9 +166,16 @@ final class FrameTimingTest {
             return this.timestamps;
         }
 
-        /**
-         * Submits the commands issued so far to the GPU without waiting for them.
-         */
+        @Override
+        public @Nullable SharedGraphicsContext createSharedContext() {
+            return null;
+        }
+
+        @Override
+        public @NotNull RenderPass beginPass(@NotNull RenderTarget target) {
+            return this.software.beginPass(target);
+        }
+
         @Override
         public void flush() {
             this.flushes++;

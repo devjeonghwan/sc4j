@@ -1,0 +1,357 @@
+package org.fogofwarlabs.sc4j.engine.client.lwjgl.gl;
+
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.client.render.*;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.lwjgl.opengl.GL;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.IntBuffer;
+import java.util.EnumSet;
+import java.util.Set;
+import java.util.function.IntSupplier;
+import java.util.function.Supplier;
+
+import static org.lwjgl.opengl.GL33C.*;
+
+/**
+ * Creates and draws the GPU resources of one OpenGL 3.3 core profile context: the {@link GraphicsDevice} of the LWJGL platform. Every
+ * operation works on the context current on the calling thread, which the window made current for its device.
+ * <p>
+ * One canvas drawing or one pass runs at a time. While a canvas draws, a change of a texture first submits the canvas's pending quads, so they
+ * draw with the texels they were batched with.
+ */
+public final class GlGraphicsDevice implements GraphicsDevice {
+    /**
+     * The components of the largest viewport size query: width and height.
+     */
+    private static final int VIEWPORT_DIMENSIONS = 2;
+
+    private final @NotNull IntSupplier windowWidth;
+    private final @NotNull IntSupplier windowHeight;
+    private final @NotNull Supplier<@Nullable SharedGraphicsContext> sharedContexts;
+
+    private final @NotNull GlRenderTarget windowTarget;
+    private final @NotNull GlRenderPass pass;
+
+    private @Nullable GraphicsCapabilities capabilities;
+    private @Nullable GlCanvas drawingCanvas;
+    private @Nullable IntBuffer stagingPixels;
+
+    /**
+     * Creates a {@link GlGraphicsDevice} instance for a context; it reads the context's limits on first use.
+     *
+     * @param windowWidth    the width of the window's framebuffer in pixels
+     * @param windowHeight   the height of the window's framebuffer in pixels
+     * @param sharedContexts the factory of the window's shared contexts, giving {@code null} when it has none
+     */
+    public GlGraphicsDevice(@NotNull IntSupplier windowWidth, @NotNull IntSupplier windowHeight,
+                            @NotNull Supplier<@Nullable SharedGraphicsContext> sharedContexts) {
+        this.windowWidth    = windowWidth;
+        this.windowHeight   = windowHeight;
+        this.sharedContexts = sharedContexts;
+
+        this.windowTarget = new GlRenderTarget(this, true);
+        this.pass         = new GlRenderPass();
+
+        this.capabilities  = null;
+        this.drawingCanvas = null;
+        this.stagingPixels = null;
+    }
+
+    /**
+     * Returns the limits of the device, read from the context on the first call.
+     *
+     * @return the limits of the device
+     */
+    @Override
+    public @NotNull GraphicsCapabilities getCapabilities() {
+        GraphicsCapabilities current = this.capabilities;
+
+        if (current == null) {
+            int[] viewport = new int[VIEWPORT_DIMENSIONS];
+            Set<TextureFormat> formats = EnumSet.of(TextureFormat.RGBA8, TextureFormat.R8, TextureFormat.RG8, TextureFormat.RGBA32F);
+
+            glGetIntegerv(GL_MAX_VIEWPORT_DIMS, viewport);
+
+            if (GL.getCapabilities().GL_EXT_texture_compression_s3tc) {
+                formats.add(TextureFormat.BC1);
+                formats.add(TextureFormat.BC2);
+                formats.add(TextureFormat.BC3);
+            }
+
+            current           = new GraphicsCapabilities(glGetString(GL_RENDERER) + " / OpenGL " + glGetString(GL_VERSION),
+                                                         glGetInteger(GL_MAX_TEXTURE_SIZE), viewport[0], viewport[1],
+                                                         Math.min(MAXIMUM_COLOR_TARGETS, glGetInteger(GL_MAX_DRAW_BUFFERS)), formats);
+            this.capabilities = current;
+        }
+
+        return current;
+    }
+
+    /**
+     * @return the target of the window's default framebuffer
+     */
+    @Override
+    public @NotNull GlRenderTarget getWindowTarget() {
+        return this.windowTarget;
+    }
+
+    /**
+     * @return the width of the window's framebuffer in pixels
+     */
+    int getWindowWidth() {
+        return this.windowWidth.getAsInt();
+    }
+
+    /**
+     * @return the height of the window's framebuffer in pixels
+     */
+    int getWindowHeight() {
+        return this.windowHeight.getAsInt();
+    }
+
+
+    /**
+     * Creates a {@link DeviceCanvas} instance that draws the device's textures into its targets.
+     *
+     * @return the created {@link DeviceCanvas} instance, closed by the caller
+     * @throws IllegalStateException if the canvas's shaders cannot be created
+     */
+    @Override
+    public @NotNull DeviceCanvas createCanvas() {
+        return new GlCanvas(this);
+    }
+
+    /**
+     * Creates a {@link Texture} instance with undefined texels.
+     *
+     * @param width    the width in texels
+     * @param height   the height in texels
+     * @param format   the texel format
+     * @param sampling the sampling
+     * @return the created texture, closed by the caller
+     * @throws IllegalArgumentException if a dimension is not positive or above the device's limit, or the device does not take the format
+     */
+    @Override
+    public @NotNull GlTexture createTexture(int width, int height, @NotNull TextureFormat format, @NotNull TextureSampling sampling) {
+        this.requireTexture(width, height, format);
+
+        return new GlTexture(this, width, height, format, sampling);
+    }
+
+    /**
+     * Creates a {@link TextureArray} instance with undefined texels.
+     *
+     * @param width      the width of a layer in texels
+     * @param height     the height of a layer in texels
+     * @param layerCount the number of layers
+     * @param format     the texel format
+     * @param sampling   the sampling
+     * @return the created {@link TextureArray} instance, closed by the caller
+     * @throws IllegalArgumentException if a dimension or the layer count is not positive, or the device does not take the format
+     */
+    @Override
+    public @NotNull TextureArray createTextureArray(int width, int height, int layerCount, @NotNull TextureFormat format,
+                                                    @NotNull TextureSampling sampling) {
+        this.requireTexture(width, height, format);
+
+        if (layerCount <= 0) {
+            throw Exceptions.newIllegalArgumentException("A texture array has at least one layer, not {0}.", layerCount);
+        }
+
+        return new GlTextureArray(this, width, height, layerCount, format, sampling);
+    }
+
+    private void requireTexture(int width, int height, @NotNull TextureFormat format) {
+        GraphicsCapabilities limits = this.getCapabilities();
+
+        if (width <= 0 || height <= 0 || width > limits.getMaximumTextureSize() || height > limits.getMaximumTextureSize()) {
+            throw Exceptions.newIllegalArgumentException("A texture of {0} by {1} is outside 1 to {2}.", width, height, limits.getMaximumTextureSize());
+        }
+
+        if (!limits.isSupported(format)) {
+            throw Exceptions.newIllegalArgumentException("The device does not take {0} textures.", format);
+        }
+    }
+
+    /**
+     * Creates an empty {@link TextureBuffer} instance.
+     *
+     * @param format the uncompressed texel format
+     * @return the created {@link TextureBuffer} instance, closed by the caller
+     * @throws IllegalArgumentException if the format is compressed
+     */
+    @Override
+    public @NotNull TextureBuffer createTextureBuffer(@NotNull TextureFormat format) {
+        if (format.isCompressed()) {
+            throw Exceptions.newIllegalArgumentException("A texture buffer holds no {0} texels.", format);
+        }
+
+        this.flushCanvas();
+
+        return new GlTextureBuffer(format);
+    }
+
+    /**
+     * Creates a {@link RenderTarget} instance without color targets: a framebuffer object.
+     *
+     * @return the created {@link RenderTarget} instance, closed by the caller
+     */
+    @Override
+    public @NotNull RenderTarget createRenderTarget() {
+        return new GlRenderTarget(this, false);
+    }
+
+    /**
+     * Creates a {@link ShaderProgram} instance: compiles a vertex and a fragment stage and links them. A failing step leaves no GPU object
+     * behind.
+     *
+     * @param name           the program name that the failure messages start with
+     * @param vertexSource   the vertex stage source
+     * @param fragmentSource the fragment stage source
+     * @return the created {@link ShaderProgram} instance, closed by the caller
+     * @throws IllegalStateException if a stage does not compile or the program does not link
+     */
+    @Override
+    public @NotNull ShaderProgram createShaderProgram(@NotNull String name, @NotNull String vertexSource, @NotNull String fragmentSource) {
+        return new GlShaderProgram(name, GlShaderProgramUtils.linkProgram(name, vertexSource, fragmentSource));
+    }
+
+    /**
+     * Creates a {@link VertexBuffer} instance without storage.
+     *
+     * @param layout the layout of the vertices
+     * @param usage  how often the vertices change
+     * @return the created {@link VertexBuffer} instance, closed by the caller
+     */
+    @Override
+    public @NotNull VertexBuffer createVertexBuffer(@NotNull VertexLayout layout, @NotNull VertexBufferUsage usage) {
+        this.flushCanvas();
+
+        return new GlVertexBuffer(layout, usage);
+    }
+
+    /**
+     * Creates a {@link GpuTimestamps} instance on the context.
+     *
+     * @param count the number of timestamp slots
+     * @return the created {@link GpuTimestamps} instance, closed by the caller
+     */
+    @Override
+    public @NotNull GpuTimestamps createTimestamps(int count) {
+        return new GlGpuTimestamps(count);
+    }
+
+    /**
+     * Creates a {@link SharedGraphicsContext} instance for a loader thread: a context on a hidden window of its own that shares this context's
+     * objects.
+     *
+     * @return the created {@link SharedGraphicsContext} instance, closed by the caller, or {@code null} if none can be created
+     */
+    @Override
+    public @Nullable SharedGraphicsContext createSharedContext() {
+        return this.sharedContexts.get();
+    }
+
+
+    /**
+     * Begins a pass of a renderer's own drawing into a target.
+     *
+     * @param target the target of this device
+     * @return the pass, the same object for every pass, valid until its {@link RenderPass#end}
+     * @throws IllegalArgumentException if the target is not an OpenGL target
+     * @throws IllegalStateException    if a pass or a canvas drawing runs
+     */
+    @Override
+    public @NotNull RenderPass beginPass(@NotNull RenderTarget target) {
+        if (!(target instanceof GlRenderTarget glTarget)) {
+            throw Exceptions.newIllegalArgumentException("The target belongs to another device: {0}", target);
+        }
+
+        if (this.pass.isActive() || this.drawingCanvas != null) {
+            throw Exceptions.newIllegalStateException("A pass or a canvas drawing runs on the device.");
+        }
+
+        this.pass.begin(glTarget);
+
+        return this.pass;
+    }
+
+    /**
+     * Submits the commands issued so far to the GPU without waiting for them.
+     */
+    @Override
+    public void flush() {
+        this.flushCanvas();
+        glFlush();
+    }
+
+
+    /**
+     * Marks a canvas as drawing.
+     *
+     * @param canvas the canvas
+     * @throws IllegalStateException if a pass or another canvas drawing runs
+     */
+    void beginCanvas(@NotNull GlCanvas canvas) {
+        if (this.pass.isActive() || this.drawingCanvas != null && this.drawingCanvas != canvas) {
+            throw Exceptions.newIllegalStateException("A pass or a canvas drawing runs on the device.");
+        }
+
+        this.drawingCanvas = canvas;
+    }
+
+    /**
+     * Marks a canvas as done drawing.
+     *
+     * @param canvas the canvas
+     */
+    void endCanvas(@NotNull GlCanvas canvas) {
+        if (this.drawingCanvas == canvas) {
+            this.drawingCanvas = null;
+        }
+    }
+
+    /**
+     * Submits the pending quads of the drawing canvas, before a resource they may draw changes.
+     */
+    void flushCanvas() {
+        GlCanvas canvas = this.drawingCanvas;
+
+        if (canvas != null) {
+            canvas.flush();
+        }
+    }
+
+    /**
+     * Throws if a pass draws into a target.
+     *
+     * @param target the target
+     * @throws IllegalStateException if the pass draws into it
+     */
+    void requireNoPassOn(@NotNull GlRenderTarget target) {
+        if (this.pass.isActive() && this.pass.getTarget() == target) {
+            throw Exceptions.newIllegalStateException("A pass draws into the target.");
+        }
+    }
+
+    /**
+     * Returns native memory for packed pixels, grown on demand and reused.
+     *
+     * @param count the pixels needed
+     * @return the staging memory, of at least the count
+     */
+    @NotNull IntBuffer getStagingPixels(int count) {
+        IntBuffer buffer = this.stagingPixels;
+
+        if (buffer == null || buffer.capacity() < count) {
+            buffer             = ByteBuffer.allocateDirect(count * Integer.BYTES).order(ByteOrder.nativeOrder()).asIntBuffer();
+            this.stagingPixels = buffer;
+        }
+
+        return buffer;
+    }
+}

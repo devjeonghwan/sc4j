@@ -11,7 +11,7 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
-import org.fogofwarlabs.sc4j.engine.game.frame.FramePhase;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -30,15 +30,15 @@ import java.io.IOException;
 /**
  * Decides what each player sees with the sight descriptors ({@link SightDescriptors}) over a {@link TileVisibilityGrid}: the engine default
  * {@link VisibilitySystem}. A mod registers it under {@link VisibilitySystem#KEY} with the map size, the tile size and the largest sight range,
- * and lists it as a frame phase.
+ * and lists it as a tick phase.
  * {@snippet :
  * builder.useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem(terrain, maximumSightRange))
- *        .addFramePhase(VisibilitySystem.KEY, visibility -> (StandardVisibilitySystem) visibility);
+ *        .addTickPhase(VisibilitySystem.KEY, visibility -> (StandardVisibilitySystem) visibility);
  *}
  * <p>
  * The content's sight ranges are tiles: a unit reveals the unit type's sight range after the owner's {@link Stat#SIGHT_RANGE} modifiers, at
  * most the largest sight range; {@link #getSightRange} returns that range in tiles times the tile width, in pixels like every position.
- * Each running frame the phase hides every tile, then reveals the sight of every owned unit of the pool for its owner by a ground reveal; over a
+ * Each running tick the phase hides every tile, then reveals the sight of every owned unit of the pool for its owner by a ground reveal; over a
  * terrain the tiles higher than the walk cell the unit stands on block its sight ({@link TileVisibilityGrid#getGroundBlockers}), without a
  * terrain nothing does. A cloaked unit is detected by its owner, by the allies of its owner (players whose setup slots that are not neutral
  * share a team) and, after each phase, by the allies of the owner of every complete detector (a unit whose type is a {@link UnitTrait#DETECTOR})
@@ -48,7 +48,7 @@ import java.io.IOException;
  * Determinism contract: the phase visits the units in slot order; the queries read the state of the last update. Nothing draws a random value or
  * allocates. The grid, the cloaked flags and the detection masks, in slot order, are mixed into the state hash.
  */
-public final class StandardVisibilitySystem implements VisibilitySystem, FramePhase, StateHashContributor, SnapshotContributor {
+public final class StandardVisibilitySystem implements VisibilitySystem, TickPhase, StateHashContributor, SnapshotContributor {
     private static @NotNull GridTopology createTiles(int mapWidth, int mapHeight, int tileSize) {
         if (tileSize <= 0) {
             throw Exceptions.newIllegalArgumentException("The standard visibility system requires a positive tile size: {0}", tileSize);
@@ -310,7 +310,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, FramePh
     }
 
     /**
-     * Runs this phase of the current frame.
+     * Runs this phase of the current tick.
      * <p>
      * Hides every tile, then reveals the sight of every unit of the pool in slot order, then detects every cloaked unit in slot order with the
      * detectors in slot order.

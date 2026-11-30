@@ -37,7 +37,7 @@ import org.jetbrains.annotations.Nullable;
  *}
  * <p>
  * A worker gathers from a container within its reach: the gap between their bounds ({@link UnitBounds#getGap}) is at most the reach. One trip
- * takes the gather time in frames, then the worker carries the gather amount, or what the container has left, of the container's kind; a
+ * takes the gather time in ticks, then the worker carries the gather amount, or what the container has left, of the container's kind; a
  * container that is emptied leaves the game ({@link UnitAccountingUtils#removeUnit}, not as a death). A worker delivers at a drop-off within its
  * reach: the nearest completed unit of its owner whose type is a {@link UnitTrait#RESOURCE_DEPOT}; what it carries is added to the owner's amount
  * of the kind ({@link EconomySystem#setAmount}). Distances of the searches are the Euclidean distances between the unit positions; equally near
@@ -72,7 +72,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
      */
     public static final @NotNull ColumnKey<IntColumn> GATHER_TARGET = ColumnKey.ofInt("harvest.gather-target", 0, ColumnReset.ON_ALLOCATE);
     /**
-     * The unit column holding the frames a worker's gathering trip still needs, {@code 0} when it gathers nothing.
+     * The unit column holding the ticks a worker's gathering trip still needs, {@code 0} when it gathers nothing.
      */
     public static final @NotNull ColumnKey<IntColumn> GATHER_REMAINING_TIME = ColumnKey.ofInt("harvest.gather-remaining-time", 0,
                                                                                               ColumnReset.ON_ALLOCATE);
@@ -131,7 +131,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
      *
      * @param bounds       reads the bounds of a unit, for the reach of workers
      * @param gatherAmount the amount a worker carries from one trip, at least {@code 1}
-     * @param gatherTime   the frames one gathering trip takes at the container, at least {@code 1}
+     * @param gatherTime   the ticks one gathering trip takes at the container, at least {@code 1}
      * @param reach        the largest gap in pixels between a worker's bounds and a container's or drop-off's bounds at which it gathers or delivers, at least {@code 0}
      * @throws IllegalArgumentException if the amount or the time is below {@code 1} or the reach is negative
      */
@@ -335,7 +335,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
     }
 
     /**
-     * Runs one frame of a worker's gathering trip at a container in reach: the first frame starts the trip, and when the gather time has passed
+     * Runs one tick of a worker's gathering trip at a container in reach: the first tick starts the trip, and when the gather time has passed
      * the worker takes the gather amount, or what is left, of the container's kind, adding it to what it carries; an emptied container leaves the
      * game.
      *

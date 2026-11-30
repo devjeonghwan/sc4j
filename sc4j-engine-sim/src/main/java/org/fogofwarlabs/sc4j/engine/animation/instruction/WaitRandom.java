@@ -55,7 +55,7 @@ public final class WaitRandom extends AnimationInstruction {
      */
     @Override
     public @NotNull AnimationStep execute(@NotNull AnimationContext context) {
-        context.setWait(context.getRandom().nextRange(context.getRandomSource(), this.minimum, this.maximum));
+        context.setWait(context.getRandom().nextRange(this.minimum, this.maximum));
 
         return AnimationStep.WAIT;
     }

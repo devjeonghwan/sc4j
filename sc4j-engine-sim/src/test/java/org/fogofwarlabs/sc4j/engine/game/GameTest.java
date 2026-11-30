@@ -9,7 +9,7 @@ import org.fogofwarlabs.sc4j.engine.entity.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.entity.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
-import org.fogofwarlabs.sc4j.engine.game.frame.FramePhase;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
@@ -28,7 +28,7 @@ import java.util.List;
 
 /**
  * Tests an engine-only game without a mod: an empty map, three players, the engine default random generator and one
- * trivial system that spawns, moves and removes units with an extension column, run headless for 1000 frames.
+ * trivial system that spawns, moves and removes units with an extension column, run headless for 1000 ticks.
  */
 final class GameTest {
     private static final int FRAME_COUNT = 1000;
@@ -44,15 +44,10 @@ final class GameTest {
                                                                      new UnitType("fourth")};
 
     /**
-     * Spawns units at random places, moves every unit a random step per frame, drains its energy and removes it when
+     * Spawns units at random places, moves every unit a random step per tick, drains its energy and removes it when
      * the energy is gone; counts the uses of each slot in a column that survives reuse.
      */
-    private static final class WanderSystem implements GameSystem, FramePhase, StateHashContributor {
-        private static final int SPAWN_SOURCE = 1;
-        private static final int OWNER_SOURCE = 2;
-        private static final int POSITION_SOURCE = 3;
-        private static final int STEP_SOURCE = 4;
-        private static final int DRAIN_SOURCE = 5;
+    private static final class WanderSystem implements GameSystem, TickPhase, StateHashContributor {
         private static final int SPAWN_CHANCE = 3;
         private static final int MAXIMUM_STEP = 6;
         private static final int MAXIMUM_DRAIN = 4;
@@ -100,13 +95,13 @@ final class GameTest {
             IntColumn livesColumn = requireValue(this.lives);
             DeterministicRandom generator = requireValue(this.random);
 
-            if (generator.nextRange(SPAWN_SOURCE, 0, SPAWN_CHANCE) == 0) {
+            if (generator.nextRange(0, SPAWN_CHANCE) == 0) {
                 Unit unit = pool.allocate();
 
                 if (unit != null) {
-                    unit.setOwner(game.getPlayer(generator.nextRange(OWNER_SOURCE, 0, this.playerCount - 1)));
+                    unit.setOwner(game.getPlayer(generator.nextRange(0, this.playerCount - 1)));
                     unit.setType(UNIT_TYPES[this.spawnCount % UNIT_TYPES.length]);
-                    unit.setPosition(generator.nextRange(POSITION_SOURCE, 0, MAP_SIZE - 1), generator.nextRange(POSITION_SOURCE, 0, MAP_SIZE - 1));
+                    unit.setPosition(generator.nextRange(0, MAP_SIZE - 1), generator.nextRange(0, MAP_SIZE - 1));
                     livesColumn.set(unit.getIndex(), livesColumn.get(unit.getIndex()) + 1);
                     this.spawnCount++;
                     this.lifecycle.add("+" + unit.getIndex());
@@ -119,9 +114,9 @@ final class GameTest {
             while (index != SlotList.NONE) {
                 int next = used.getNext(index);
                 Unit unit = pool.get(index);
-                int stepX = generator.nextRange(STEP_SOURCE, -MAXIMUM_STEP, MAXIMUM_STEP);
-                int stepY = generator.nextRange(STEP_SOURCE, -MAXIMUM_STEP, MAXIMUM_STEP);
-                int remaining = energyColumn.get(index) - generator.nextRange(DRAIN_SOURCE, 1, MAXIMUM_DRAIN);
+                int stepX = generator.nextRange(-MAXIMUM_STEP, MAXIMUM_STEP);
+                int stepY = generator.nextRange(-MAXIMUM_STEP, MAXIMUM_STEP);
+                int remaining = energyColumn.get(index) - generator.nextRange(1, MAXIMUM_DRAIN);
 
                 unit.setPosition(Math.floorMod(unit.getPositionX() + stepX, MAP_SIZE), Math.floorMod(unit.getPositionY() + stepY, MAP_SIZE));
                 energyColumn.set(index, remaining);
@@ -147,27 +142,27 @@ final class GameTest {
     void engine_only_game_hash_is_stable_across_two_runs() {
         Game first = createGame(SEED);
         Game second = createGame(SEED);
-        long[] firstHashes = runFrames(first, FRAME_COUNT);
-        long[] secondHashes = runFrames(second, FRAME_COUNT);
+        long[] firstHashes = runTicks(first, FRAME_COUNT);
+        long[] secondHashes = runTicks(second, FRAME_COUNT);
         WanderSystem wander = first.getModSystem(WANDER);
 
         Assertions.assertArrayEquals(firstHashes, secondHashes);
         Assertions.assertEquals(wander.lifecycle, second.getModSystem(WANDER).lifecycle);
-        Assertions.assertEquals(FRAME_COUNT, first.getClock().getFrame());
+        Assertions.assertEquals(FRAME_COUNT, first.getClock().getGameTime());
         Assertions.assertTrue(wander.spawnCount > UNIT_LIMIT, () -> "spawned only " + wander.spawnCount);
         Assertions.assertTrue(wander.removeCount > 0, "no unit was removed");
         Assertions.assertTrue(Arrays.stream(firstHashes).distinct().count() > FRAME_COUNT / 2, "the hash hardly changes");
-        Assertions.assertNotEquals(firstHashes[FRAME_COUNT - 1], runFrames(createGame(SEED + 1L), FRAME_COUNT)[FRAME_COUNT - 1]);
+        Assertions.assertNotEquals(firstHashes[FRAME_COUNT - 1], runTicks(createGame(SEED + 1L), FRAME_COUNT)[FRAME_COUNT - 1]);
     }
 
     @Test
-    void restoring_the_saved_random_state_keeps_the_remaining_frames_equal() {
-        long[] expected = runFrames(createGame(SEED), FRAME_COUNT);
+    void restoring_the_saved_random_state_keeps_the_remaining_ticks_equal() {
+        long[] expected = runTicks(createGame(SEED), FRAME_COUNT);
         Game restored = createGame(SEED);
         Game disturbed = createGame(SEED);
 
-        runFrames(restored, HALF_FRAME_COUNT);
-        runFrames(disturbed, HALF_FRAME_COUNT);
+        runTicks(restored, HALF_FRAME_COUNT);
+        runTicks(disturbed, HALF_FRAME_COUNT);
 
         RandomState saved = restored.getRandom().saveState();
 
@@ -175,8 +170,8 @@ final class GameTest {
         restored.getRandom().restoreState(saved);
         drawOutsideFrames(disturbed.getRandom());
 
-        long[] restoredHashes = runFrames(restored, HALF_FRAME_COUNT);
-        long[] disturbedHashes = runFrames(disturbed, HALF_FRAME_COUNT);
+        long[] restoredHashes = runTicks(restored, HALF_FRAME_COUNT);
+        long[] disturbedHashes = runTicks(disturbed, HALF_FRAME_COUNT);
 
         Assertions.assertArrayEquals(Arrays.copyOfRange(expected, HALF_FRAME_COUNT, FRAME_COUNT), restoredHashes);
         Assertions.assertNotEquals(expected[FRAME_COUNT - 1], disturbedHashes[HALF_FRAME_COUNT - 1]);
@@ -186,7 +181,7 @@ final class GameTest {
     void state_snapshot_refuses_a_system_that_hashes_state_it_does_not_write() {
         Game game = createGame(SEED);
 
-        runFrames(game, HALF_FRAME_COUNT);
+        runTicks(game, HALF_FRAME_COUNT);
 
         Assertions.assertThrows(IllegalStateException.class, () -> StateSnapshot.capture(game));
     }
@@ -197,7 +192,7 @@ final class GameTest {
         EntityPool<Unit> units = game.getUnits();
         IntColumn lives = units.getColumn(LIVES);
 
-        runFrames(game, FRAME_COUNT);
+        runTicks(game, FRAME_COUNT);
 
         List<String> lifecycle = game.getModSystem(WANDER).lifecycle;
         List<Integer> freeOrder = new ArrayList<>();
@@ -242,7 +237,7 @@ final class GameTest {
                                                                      .addColumn(EntityKind.UNIT, ENERGY)
                                                                      .addColumn(EntityKind.UNIT, LIVES)
                                                                      .useSystem(WANDER, context -> new WanderSystem(context.getSetup()))
-                                                                     .addFramePhase(WANDER);
+                                                                     .addTickPhase(WANDER);
 
         for (UnitType type : UNIT_TYPES) {
             builder.getContent().getUnitTypes().register(type, new UnitDefinition.Builder().build());
@@ -259,14 +254,13 @@ final class GameTest {
         return Game.create(definition, setup);
     }
 
-    private static long @NotNull [] runFrames(@NotNull Game game, int count) {
+    private static long @NotNull [] runTicks(@NotNull Game game, int count) {
         long[] hashes = new long[count];
-        int firstFrame = game.getClock().getFrame();
 
-        game.getFrameRunner().setSyncHashListener((frame, hash) -> hashes[frame - firstFrame - 1] = hash, 1);
+        for (int index = 0; index < count; index++) {
+            game.getTickRunner().runTick();
 
-        for (int frame = 0; frame < count; frame++) {
-            game.getFrameRunner().runFrame();
+            hashes[index] = game.computeStateHash();
         }
 
         return hashes;
@@ -276,7 +270,7 @@ final class GameTest {
         boolean previous = random.setActive(true);
 
         for (int draw = 0; draw < 10; draw++) {
-            random.next(0);
+            random.next();
         }
 
         random.setActive(previous);

@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandRecorder;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.frame.CommandSource;
+import org.fogofwarlabs.sc4j.engine.game.tick.CommandSource;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -12,13 +12,13 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Applies the commands of a fixed list of {@link PlayerController}s at each frame: the engine default {@link CommandSource}. Each frame it asks
+ * Applies the commands of a fixed list of {@link PlayerController}s at each tick: the engine default {@link CommandSource}. Each tick it asks
  * the controllers in list order and executes every submitted command at once, in submission order ({@link CommandType#execute}). A
- * {@link CommandRecorder} set on the source ({@link #setRecorder}) gets every game loop's start and a copy of every command before it executes,
+ * {@link CommandRecorder} set on the source ({@link #setRecorder}) gets every tick's start and a copy of every command before it executes,
  * for example to record a replay.
  * <p>
  * Determinism contract: the controller order is the list order, fixed when the source is created; commands run in the order the controllers
- * submit them, before the frame's phases.
+ * submit them, before the tick's phases.
  */
 public final class ControllerCommandSource implements CommandSource {
     /**
@@ -83,8 +83,8 @@ public final class ControllerCommandSource implements CommandSource {
     }
 
     /**
-     * Sets the recorder of the applied commands: from the next game loop on it gets every loop's start and every command. A replay recorder is
-     * set before the game's first loop.
+     * Sets the recorder of the applied commands: from the next tick on it gets every tick's start and every command. A replay recorder is
+     * set before the game's first tick.
      *
      * @param recorder the recorder, or {@code null} to record nothing
      */
@@ -93,8 +93,8 @@ public final class ControllerCommandSource implements CommandSource {
     }
 
     /**
-     * Applies the commands due at the frame about to run: those of every controller, in controller order, after the recorder, if one is set,
-     * got the loop's start. The sink of a game is created at its first frame and kept.
+     * Applies the commands due at the tick about to run: those of every controller, in controller order, after the recorder, if one is set,
+     * got the tick's start. The sink of a game is created at its first tick and kept.
      *
      * @param game the game
      */
@@ -110,7 +110,7 @@ public final class ControllerCommandSource implements CommandSource {
         }
 
         if (recorder != null) {
-            recorder.startLoop(game);
+            recorder.startTick(game);
         }
 
         for (PlayerController controller : this.controllers) {

@@ -7,9 +7,9 @@ import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
 import org.fogofwarlabs.sc4j.engine.entity.pool.StandardSlotPolicy;
-import org.fogofwarlabs.sc4j.engine.game.frame.FramePhase;
-import org.fogofwarlabs.sc4j.engine.game.frame.FramePhaseList;
-import org.fogofwarlabs.sc4j.engine.game.frame.FramePhaseSelector;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseSelector;
 import org.fogofwarlabs.sc4j.engine.game.system.*;
 import org.fogofwarlabs.sc4j.engine.hook.HookFactory;
 import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
@@ -24,21 +24,21 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds what a mod registered for its games: the random generator, the limits, the slot policy and the extension
- * columns of each entity kind, the systems, the hooks, the frame phases and the content. Every game of a session is created from the same
+ * Holds what a mod registered for its games: the tick rate, the random generator, the limits, the slot policy and the extension
+ * columns of each entity kind, the systems, the hooks, the tick phases and the content. Every game of a session is created from the same
  * definition; the definition is immutable.
  */
 public final class GameDefinition {
     /**
-     * Builds the {@link GameDefinition} of a mod during its registration. Without registrations, a definition has the
-     * engine default generator ({@link PcgRandom} with {@link PcgRandom#DEFAULT_SOURCE_COUNT} sources),
-     * {@link EngineLimits#EMPTY}, {@link StandardSlotPolicy#REUSE_RECENT} for every kind, no column, system, hook or phase and
-     * an empty content.
+     * Builds the {@link GameDefinition} of a mod during its registration. Without registrations, a definition has
+     * {@link TickRate#DEFAULT}, the engine default generator ({@link PcgRandom}), {@link EngineLimits#EMPTY},
+     * {@link StandardSlotPolicy#REUSE_RECENT} for every kind, no column, system, hook or phase and an empty content.
      * <p>
      * {@link #build()} closes the builder and builds the content ({@link ContentRegistry#build()}): later registrations
      * fail, and later calls of {@link #build()} return the same definition.
      */
     public static final class Builder {
+        private @NotNull TickRate tickRate;
         private @NotNull RandomFactory randomFactory;
         private @NotNull EngineLimits limits;
         private final @NotNull SlotPolicy @NotNull [] slotPolicies;
@@ -46,7 +46,7 @@ public final class GameDefinition {
         private final @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns;
         private final @NotNull SystemRegistry systems;
         private final @NotNull HookRegistry hooks;
-        private final FramePhaseList.@NotNull Builder phases;
+        private final TickPhaseList.@NotNull Builder phases;
         private final @NotNull ContentRegistry content;
 
         private @Nullable GameDefinition definition;
@@ -57,14 +57,15 @@ public final class GameDefinition {
         public Builder() {
             EntityKind[] kinds = EntityKind.values();
 
-            this.randomFactory = PcgRandom.factory(PcgRandom.DEFAULT_SOURCE_COUNT);
+            this.tickRate      = TickRate.DEFAULT;
+            this.randomFactory = PcgRandom.factory();
             this.limits        = EngineLimits.EMPTY;
             this.slotPolicies  = new SlotPolicy[kinds.length];
             this.modPools      = new boolean[kinds.length];
             this.columns       = new ArrayList<>(kinds.length);
             this.systems       = new SystemRegistry();
             this.hooks         = new HookRegistry();
-            this.phases        = new FramePhaseList.Builder();
+            this.phases        = new TickPhaseList.Builder();
             this.content       = new ContentRegistry();
 
             this.definition = null;
@@ -73,6 +74,20 @@ public final class GameDefinition {
                 this.slotPolicies[kind.ordinal()] = StandardSlotPolicy.REUSE_RECENT;
                 this.columns.add(new ArrayList<>());
             }
+        }
+
+        /**
+         * Sets the nominal duration of one tick of every game.
+         *
+         * @param tickRate the tick rate
+         * @return this instance for chaining
+         * @throws IllegalStateException if the builder is closed
+         */
+        public @NotNull Builder setTickRate(@NotNull TickRate tickRate) {
+            this.requireOpen();
+            this.tickRate = tickRate;
+
+            return this;
         }
 
         /**
@@ -193,13 +208,13 @@ public final class GameDefinition {
         }
 
         /**
-         * Appends a phase object to the frame phases.
+         * Appends a phase object to the tick phases.
          *
          * @param phase the phase, shared by every game of the definition
          * @return this instance for chaining
          * @throws IllegalStateException if the builder is closed
          */
-        public @NotNull Builder addFramePhase(@NotNull FramePhase phase) {
+        public @NotNull Builder addTickPhase(@NotNull TickPhase phase) {
             this.requireOpen();
             this.phases.add(phase);
 
@@ -207,14 +222,14 @@ public final class GameDefinition {
         }
 
         /**
-         * Appends a registered system that is also a frame phase to the frame phases.
+         * Appends a registered system that is also a tick phase to the tick phases.
          *
          * @param <S> the system type
          * @param key the key of the system
          * @return this instance for chaining
          * @throws IllegalStateException if the builder is closed
          */
-        public <S extends GameSystem & FramePhase> @NotNull Builder addFramePhase(@NotNull SystemKey<S> key) {
+        public <S extends GameSystem & TickPhase> @NotNull Builder addTickPhase(@NotNull SystemKey<S> key) {
             this.requireOpen();
             this.phases.add(key);
 
@@ -222,7 +237,7 @@ public final class GameDefinition {
         }
 
         /**
-         * Appends a phase of a registered system to the frame phases: the selector picks the phase of each game's
+         * Appends a phase of a registered system to the tick phases: the selector picks the phase of each game's
          * instance of the system once, when the game is created.
          *
          * @param <S>      the system type
@@ -231,7 +246,7 @@ public final class GameDefinition {
          * @return this instance for chaining
          * @throws IllegalStateException if the builder is closed
          */
-        public <S extends GameSystem> @NotNull Builder addFramePhase(@NotNull SystemKey<S> key, @NotNull FramePhaseSelector<? super S> selector) {
+        public <S extends GameSystem> @NotNull Builder addTickPhase(@NotNull SystemKey<S> key, @NotNull TickPhaseSelector<? super S> selector) {
             this.requireOpen();
             this.phases.add(key, selector);
 
@@ -254,7 +269,7 @@ public final class GameDefinition {
          * Builds the {@link GameDefinition} instance and closes the builder; a closed builder returns the same instance.
          *
          * @return the built {@link GameDefinition} instance
-         * @throws IllegalStateException if a frame phase names a system that is not registered
+         * @throws IllegalStateException if a tick phase names a system that is not registered
          */
         public @NotNull GameDefinition build() {
             GameDefinition built = this.definition;
@@ -271,9 +286,9 @@ public final class GameDefinition {
                 frozenColumns.add(List.copyOf(kindColumns));
             }
 
-            built = new GameDefinition(this.randomFactory, this.limits, this.slotPolicies.clone(), this.modPools.clone(), List.copyOf(frozenColumns),
-                                       new SystemRegistry(this.systems), new HookRegistry(this.hooks), new FramePhaseList.Builder(this.phases),
-                                       this.content.build());
+            built = new GameDefinition(this.tickRate, this.randomFactory, this.limits, this.slotPolicies.clone(), this.modPools.clone(),
+                                       List.copyOf(frozenColumns), new SystemRegistry(this.systems), new HookRegistry(this.hooks),
+                                       new TickPhaseList.Builder(this.phases), this.content.build());
 
             this.definition = built;
 
@@ -287,6 +302,7 @@ public final class GameDefinition {
         }
     }
 
+    private final @NotNull TickRate tickRate;
     private final @NotNull RandomFactory randomFactory;
     private final @NotNull EngineLimits limits;
     private final @NotNull SlotPolicy @NotNull [] slotPolicies;
@@ -294,14 +310,15 @@ public final class GameDefinition {
     private final @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns;
     private final @NotNull SystemRegistry systems;
     private final @NotNull HookRegistry hooks;
-    private final FramePhaseList.@NotNull Builder phases;
+    private final TickPhaseList.@NotNull Builder phases;
     private final @NotNull ContentDefinition content;
 
-    private GameDefinition(@NotNull RandomFactory randomFactory, @NotNull EngineLimits limits,
+    private GameDefinition(@NotNull TickRate tickRate, @NotNull RandomFactory randomFactory, @NotNull EngineLimits limits,
                            @NotNull SlotPolicy @NotNull [] slotPolicies, boolean @NotNull [] modPools,
                            @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns,
-                           @NotNull SystemRegistry systems, @NotNull HookRegistry hooks, FramePhaseList.@NotNull Builder phases,
+                           @NotNull SystemRegistry systems, @NotNull HookRegistry hooks, TickPhaseList.@NotNull Builder phases,
                            @NotNull ContentDefinition content) {
+        this.tickRate      = tickRate;
         this.randomFactory = randomFactory;
         this.limits        = limits;
         this.slotPolicies  = slotPolicies;
@@ -311,6 +328,13 @@ public final class GameDefinition {
         this.hooks         = hooks;
         this.phases        = phases;
         this.content       = content;
+    }
+
+    /**
+     * @return the nominal duration of one tick
+     */
+    public @NotNull TickRate getTickRate() {
+        return this.tickRate;
     }
 
     /**
@@ -382,9 +406,9 @@ public final class GameDefinition {
     }
 
     /**
-     * @return the number of frame phases
+     * @return the number of tick phases
      */
-    public int getFramePhaseCount() {
+    public int getTickPhaseCount() {
         return this.phases.getCount();
     }
 
@@ -418,12 +442,12 @@ public final class GameDefinition {
     }
 
     /**
-     * Creates the frame phase list of a new game.
+     * Creates the tick phase list of a new game.
      *
      * @param systems the systems of the game
      * @return the phase list
      */
-    @NotNull FramePhaseList createFramePhases(@NotNull SystemSet systems) {
+    @NotNull TickPhaseList createTickPhases(@NotNull SystemSet systems) {
         return this.phases.build(systems);
     }
 }

@@ -20,13 +20,13 @@ import java.util.List;
 /**
  * Runs one controller per computer slot of the setup in slot order: the engine default {@link ComputerPlayerSystem}. When it is attached
  * it creates, with the mod's {@link ComputerControllerFactory}, the controller of every player slot whose controller kind is
- * {@link ControllerKind#COMPUTER}, in ascending slot index order; each frame of its schedule it runs every controller once, in that order.
+ * {@link ControllerKind#COMPUTER}, in ascending slot index order; each tick of its schedule it runs every controller once, in that order.
  * <p>
  * The state hash mixes every controller that is a {@link StateHashContributor}, and the state snapshot holds every controller that is a
- * {@link SnapshotContributor} (a controller with state between frames is both), in the order the controllers run.
+ * {@link SnapshotContributor} (a controller with state between ticks is both), in the order the controllers run.
  * <p>
  * Determinism contract: the controllers run in ascending slot index order; the system draws no random value itself and allocates nothing
- * per frame.
+ * per tick.
  */
 public final class StandardComputerPlayerSystem implements ComputerPlayerSystem, StateHashContributor, SnapshotContributor {
     private final @NotNull ComputerControllerFactory factory;
@@ -100,7 +100,7 @@ public final class StandardComputerPlayerSystem implements ComputerPlayerSystem,
     }
 
     /**
-     * Runs the computer players of the current frame: every controller once, in ascending slot index order.
+     * Runs the computer players of the current tick: every controller once, in ascending slot index order.
      *
      * @param game the game
      */

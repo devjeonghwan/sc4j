@@ -18,7 +18,7 @@ final class ProjectileSpriteTest {
     private static final int FRAME_COUNT = 4;
     private static final int ROWS = 2;
     private static final int STEP_FRAMES = 3;
-    private static final int IMPACT_STEP_FRAMES = 2;
+    private static final int IMPACT_STEP_TICKS = 2;
 
     private static @NotNull DetailSet<SpriteSheet> createSheets() {
         List<SpriteFrame> frames = new ArrayList<>();
@@ -32,10 +32,10 @@ final class ProjectileSpriteTest {
 
     @Test
     void getters_should_return_the_steps_of_the_flight_and_the_impact() {
-        ProjectileSprite sprite = new ProjectileSprite(createSheets(), ROWS, STEP_FRAMES, null, IMPACT_STEP_FRAMES);
+        ProjectileSprite sprite = new ProjectileSprite(createSheets(), ROWS, STEP_FRAMES, null, IMPACT_STEP_TICKS);
 
-        Assertions.assertEquals(STEP_FRAMES, sprite.getStepFrames());
-        Assertions.assertEquals(IMPACT_STEP_FRAMES, sprite.getImpactStepFrames());
+        Assertions.assertEquals(STEP_FRAMES, sprite.getStepTicks());
+        Assertions.assertEquals(IMPACT_STEP_TICKS, sprite.getImpactStepTicks());
         Assertions.assertNull(sprite.getImpactSheet());
     }
 }

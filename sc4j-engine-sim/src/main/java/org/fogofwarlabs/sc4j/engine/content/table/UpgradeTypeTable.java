@@ -212,7 +212,7 @@ public final class UpgradeTypeTable extends TypeTable {
 
     /**
      * @param type the upgrade type
-     * @return the research time of the first level in frames
+     * @return the research time of the first level in ticks
      */
     public int getBaseTime(@NotNull UpgradeType type) {
         return this.baseTime[type.getIndex()];
@@ -220,14 +220,14 @@ public final class UpgradeTypeTable extends TypeTable {
 
     /**
      * @param typeIndex the index of the upgrade type
-     * @return the research time of the first level in frames
+     * @return the research time of the first level in ticks
      */
     public int getBaseTime(int typeIndex) {
         return this.baseTime[typeIndex];
     }
 
     /**
-     * Sets the research time of the first level in frames.
+     * Sets the research time of the first level in ticks.
      *
      * @param type  the upgrade type
      * @param value the value
@@ -239,7 +239,7 @@ public final class UpgradeTypeTable extends TypeTable {
     }
 
     /**
-     * Sets the research time of the first level in frames.
+     * Sets the research time of the first level in ticks.
      *
      * @param typeIndex the index of the upgrade type
      * @param value     the value
@@ -252,7 +252,7 @@ public final class UpgradeTypeTable extends TypeTable {
 
     /**
      * @param type the upgrade type
-     * @return the research time added per further level in frames
+     * @return the research time added per further level in ticks
      */
     public int getTimeFactor(@NotNull UpgradeType type) {
         return this.timeFactor[type.getIndex()];
@@ -260,14 +260,14 @@ public final class UpgradeTypeTable extends TypeTable {
 
     /**
      * @param typeIndex the index of the upgrade type
-     * @return the research time added per further level in frames
+     * @return the research time added per further level in ticks
      */
     public int getTimeFactor(int typeIndex) {
         return this.timeFactor[typeIndex];
     }
 
     /**
-     * Sets the research time added per further level in frames.
+     * Sets the research time added per further level in ticks.
      *
      * @param type  the upgrade type
      * @param value the value
@@ -279,7 +279,7 @@ public final class UpgradeTypeTable extends TypeTable {
     }
 
     /**
-     * Sets the research time added per further level in frames.
+     * Sets the research time added per further level in ticks.
      *
      * @param typeIndex the index of the upgrade type
      * @param value     the value

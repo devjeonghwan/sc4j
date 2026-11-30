@@ -23,7 +23,7 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
-import org.fogofwarlabs.sc4j.engine.game.frame.FramePhase;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitAccountingUtils;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
@@ -44,12 +44,12 @@ import java.util.List;
 
 /**
  * Trains units in a queue of each producer and researches techs and upgrades: the engine default {@link ProductionSystem}. A mod registers it
- * under {@link ProductionSystem#KEY} and as a frame phase, adds its unit columns to the game definition ({@link #addColumns}), and uses
+ * under {@link ProductionSystem#KEY} and as a tick phase, adds its unit columns to the game definition ({@link #addColumns}), and uses
  * {@link #createUnit} for the units its map places.
  * {@snippet :
  * StandardProductionSystem.addColumns(builder, 5);
  * builder.useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(5).setRallyOrder(move).build())
- *        .addFramePhase(ProductionSystem.KEY, production -> (StandardProductionSystem) production);
+ *        .addTickPhase(ProductionSystem.KEY, production -> (StandardProductionSystem) production);
  *}
  * <p>
  * A producer queues up to the queue capacity the mod declares ({@link Builder#Builder(int)}) unit types; the game definition needs the entry
@@ -58,9 +58,9 @@ import java.util.List;
  * owner and the producer, and the owner holds the whole cost of the unit type in every resource kind; the cost is spent at once. The supply
  * (supply provided by the faction of the unit type minus supply used, if the game has an economy system) is held from the start of the front
  * entry, which waits until the owner has it; with {@link Builder#setSupplyHeldWhenQueued} it is held from the enqueue instead, which the owner
- * must have then. The front entry takes the build time of the unit type, at least one frame; then the unit is created next to the producer
+ * must have then. The front entry takes the build time of the unit type, at least one tick; then the unit is created next to the producer
  * ({@link #createUnit}), the slot is announced ({@link ProductionSystem#QUEUE_SLOT_CLEARED}) and the next entry moves up. A unit that finds
- * no free position waits a frame. A producer with a rally point ({@link #setRallyPoint}) sends each unit it makes there with the rally order
+ * no free position waits a tick. A producer with a rally point ({@link #setRallyPoint}) sends each unit it makes there with the rally order
  * of the settings ({@link Builder#setRallyOrder}), if there is one. The animation programs the phase starts run with the phase instruction
  * limit of the settings ({@link Builder#setPhaseInstructionLimit}). Cancelling an entry refunds the refund share of its cost
  * ({@link Builder#setQueueRefundPercent}, the whole cost unless the mod sets a share) and the supply it holds; each later entry moves up one
@@ -78,15 +78,15 @@ import java.util.List;
  * immovable unit) overlaps it. Placing a building ({@link #placeBuilding}) needs the requirement system's {@link RequirementAction#BUILD_UNIT}
  * with the worker as actor, the supply and the whole cost, which is spent at once; the building then stands under construction for its build
  * time with a share of its hit points ({@link Builder#setConstructionStartPercent}, the full hit points unless the mod sets a share) that grows
- * each frame to the full hit points. Under construction it counts towards its owner's unit count but neither towards the completed count nor
+ * each tick to the full hit points. Under construction it counts towards its owner's unit count but neither towards the completed count nor
  * the supply it provides, and it neither queues nor researches; when the time has passed it is complete, gets its idle order and is announced
  * as completed. Cancelling a construction ({@link #cancelConstruction}) refunds a share of the cost
  * ({@link Builder#setConstructionRefundPercent}, the whole cost unless the mod sets a share) and takes the building out of the game.
  * <p>
- * Determinism contract: the phase visits the producers in unit slot order, each frame first the queue, then the research; the system draws no
+ * Determinism contract: the phase visits the producers in unit slot order, each tick first the queue, then the research; the system draws no
  * random value and allocates nothing after it is attached. Its state is in its unit columns, which the unit pool mixes into the state hash.
  */
-public final class StandardProductionSystem implements ProductionSystem, FramePhase {
+public final class StandardProductionSystem implements ProductionSystem, TickPhase {
     /**
      * The largest number of entries a producer's queue can hold.
      */
@@ -101,7 +101,7 @@ public final class StandardProductionSystem implements ProductionSystem, FramePh
     public static final @NotNull ColumnKey<BooleanColumn> QUEUE_STARTED = ColumnKey.ofBoolean("production.queue-started", false,
                                                                                               ColumnReset.ON_ALLOCATE);
     /**
-     * The unit column holding the frames the front entry of a producer's queue still needs.
+     * The unit column holding the ticks the front entry of a producer's queue still needs.
      */
     public static final @NotNull ColumnKey<IntColumn> QUEUE_REMAINING_TIME = ColumnKey.ofInt("production.queue-remaining-time", 0,
                                                                                              ColumnReset.ON_ALLOCATE);
@@ -119,7 +119,7 @@ public final class StandardProductionSystem implements ProductionSystem, FramePh
      */
     public static final @NotNull ColumnKey<IntColumn> RESEARCH_UPGRADE = ColumnKey.ofInt("production.research-upgrade", 0, ColumnReset.ON_ALLOCATE);
     /**
-     * The unit column holding the frames a producer's research still needs.
+     * The unit column holding the ticks a producer's research still needs.
      */
     public static final @NotNull ColumnKey<IntColumn> RESEARCH_REMAINING_TIME = ColumnKey.ofInt("production.research-remaining-time", 0,
                                                                                                 ColumnReset.ON_ALLOCATE);
@@ -137,7 +137,7 @@ public final class StandardProductionSystem implements ProductionSystem, FramePh
      */
     public static final @NotNull ColumnKey<IntColumn> RALLY_POINT_Y = ColumnKey.ofInt("production.rally-point-y", 0, ColumnReset.ON_ALLOCATE);
     /**
-     * The unit column holding the frames a building under construction still needs, {@code 0} for a complete unit.
+     * The unit column holding the ticks a building under construction still needs, {@code 0} for a complete unit.
      */
     public static final @NotNull ColumnKey<IntColumn> CONSTRUCTION_REMAINING_TIME = ColumnKey.ofInt("production.construction-remaining-time", 0,
                                                                                                     ColumnReset.ON_ALLOCATE);
@@ -151,7 +151,7 @@ public final class StandardProductionSystem implements ProductionSystem, FramePh
     public static final @NotNull ColumnKey<IntColumn> CONSTRUCTED_BUILDING = ColumnKey.ofInt("production.constructed-building", 0,
                                                                                              ColumnReset.ON_ALLOCATE);
     /**
-     * The smallest number of frames a production entry or research takes.
+     * The smallest number of ticks a production entry or research takes.
      */
     private static final int MINIMUM_TIME = 1;
     /**
@@ -755,10 +755,10 @@ public final class StandardProductionSystem implements ProductionSystem, FramePh
     }
 
     /**
-     * Returns the frames the front entry of a producer's queue still needs.
+     * Returns the ticks the front entry of a producer's queue still needs.
      *
      * @param producer the producing unit
-     * @return the remaining frames, or {@code 0} if the front entry has not started or the queue is empty
+     * @return the remaining ticks, or {@code 0} if the front entry has not started or the queue is empty
      * @throws IllegalStateException if the system is not attached
      */
     public int getRemainingTime(@NotNull Unit producer) {
@@ -1164,10 +1164,10 @@ public final class StandardProductionSystem implements ProductionSystem, FramePh
     }
 
     /**
-     * Returns the frames a building under construction still needs.
+     * Returns the ticks a building under construction still needs.
      *
      * @param building the building
-     * @return the remaining frames, {@code 0} for a complete unit
+     * @return the remaining ticks, {@code 0} for a complete unit
      * @throws IllegalStateException if the system is not attached
      */
     public int getConstructionRemainingTime(@NotNull Unit building) {
@@ -1281,7 +1281,7 @@ public final class StandardProductionSystem implements ProductionSystem, FramePh
     }
 
     /**
-     * Advances the construction of a building under construction by one frame: its hit points grow by an equal share of what the start share
+     * Advances the construction of a building under construction by one tick: its hit points grow by an equal share of what the start share
      * left out, at least one fixed-point unit, up to its full hit points, and it is complete when the time has passed.
      */
     private void updateConstruction(@NotNull Unit building) {
@@ -1311,7 +1311,7 @@ public final class StandardProductionSystem implements ProductionSystem, FramePh
     }
 
     /**
-     * Runs this phase of the current frame.
+     * Runs this phase of the current tick.
      * <p>
      * Advances the construction, the queue and the research of every unit in unit slot order.
      *

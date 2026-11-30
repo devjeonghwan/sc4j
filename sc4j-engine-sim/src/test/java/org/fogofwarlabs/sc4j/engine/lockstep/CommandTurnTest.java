@@ -12,10 +12,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the engine turn format: a {@link CommandFrameWriter} turn decodes into the same commands with the sender's state hash, and malformed
+ * Tests the engine turn format: a {@link CommandTurnWriter} turn decodes into the same commands with the sender's state hash, and malformed
  * turns, unknown command ids, commands of an observer and commands of another player are refused.
  */
-final class CommandFrameTest {
+final class CommandTurnTest {
     private static final int NOTE_ID = 1;
     private static final int FRAME = 48;
     private static final long HASH = 0x0123_4567_89AB_CDEFL;
@@ -65,7 +65,7 @@ final class CommandFrameTest {
     private final @NotNull Player player;
     private final @NotNull LockstepPeer peer;
 
-    CommandFrameTest() {
+    CommandTurnTest() {
         this.notes    = new NoteType();
         this.registry = new CommandRegistry<>(NOTE_ID + 1);
         this.player   = new Player(2);
@@ -77,29 +77,29 @@ final class CommandFrameTest {
 
     @Test
     void read_should_decode_the_commands_and_the_state_hash_a_writer_wrote() throws IOException {
-        CommandFrameWriter writer = new CommandFrameWriter(this.player);
+        CommandTurnWriter writer = new CommandTurnWriter(this.player);
         LogSink sink = new LogSink();
 
         writer.submit(this.player, this.notes, 7);
         writer.submit(this.player, this.notes, -3);
         writer.setStateHash(FRAME, HASH);
 
-        CommandFrame frame = CommandFrame.read(new PeerTurn(this.peer, writer.takeTurn()), this.player, this.registry);
-        CommandFrame empty = CommandFrame.read(new PeerTurn(this.peer, writer.takeTurn()), this.player, this.registry);
+        CommandTurn tick = CommandTurn.read(new PeerTurn(this.peer, writer.takeTurn()), this.player, this.registry);
+        CommandTurn empty = CommandTurn.read(new PeerTurn(this.peer, writer.takeTurn()), this.player, this.registry);
 
-        frame.submitTo(sink);
+        tick.submitTo(sink);
 
         Assertions.assertEquals(List.of("2:7", "2:-3"), sink.log);
-        Assertions.assertTrue(frame.hasStateHash());
-        Assertions.assertEquals(FRAME, frame.getHashFrame());
-        Assertions.assertEquals(HASH, frame.getStateHash());
+        Assertions.assertTrue(tick.hasStateHash());
+        Assertions.assertEquals(FRAME, tick.getHashTick());
+        Assertions.assertEquals(HASH, tick.getStateHash());
         Assertions.assertEquals(0, empty.getCommandCount());
         Assertions.assertEquals(0, writer.getQueuedCount());
     }
 
     @Test
     void read_should_refuse_unknown_ids_observer_commands_and_truncated_turns() {
-        CommandFrameWriter writer = new CommandFrameWriter(this.player);
+        CommandTurnWriter writer = new CommandTurnWriter(this.player);
 
         writer.submit(this.player, this.notes, 1);
 
@@ -111,15 +111,15 @@ final class CommandFrameTest {
         unknown[1 + Short.BYTES] = 0;
         System.arraycopy(turn, 0, truncated, 0, truncated.length);
 
-        Assertions.assertThrows(IOException.class, () -> CommandFrame.read(new PeerTurn(this.peer, unknown), this.player, this.registry));
-        Assertions.assertThrows(IOException.class, () -> CommandFrame.read(new PeerTurn(this.peer, turn), null, this.registry));
-        Assertions.assertThrows(IOException.class, () -> CommandFrame.read(new PeerTurn(this.peer, truncated), this.player, this.registry));
+        Assertions.assertThrows(IOException.class, () -> CommandTurn.read(new PeerTurn(this.peer, unknown), this.player, this.registry));
+        Assertions.assertThrows(IOException.class, () -> CommandTurn.read(new PeerTurn(this.peer, turn), null, this.registry));
+        Assertions.assertThrows(IOException.class, () -> CommandTurn.read(new PeerTurn(this.peer, truncated), this.player, this.registry));
     }
 
     @Test
     void submit_should_refuse_a_player_the_local_participant_does_not_play() {
-        CommandFrameWriter writer = new CommandFrameWriter(this.player);
-        CommandFrameWriter observer = new CommandFrameWriter(null);
+        CommandTurnWriter writer = new CommandTurnWriter(this.player);
+        CommandTurnWriter observer = new CommandTurnWriter(null);
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> writer.submit(new Player(3), this.notes, 1));
         Assertions.assertThrows(IllegalArgumentException.class, () -> observer.submit(this.player, this.notes, 1));

@@ -21,11 +21,11 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Holds a network game as its lobby started it, the same on every machine: the session id, the turn timing, the rules of a frame-stamped game
+ * Holds a network game as its lobby started it, the same on every machine: the session id, the turn timing, the rules of a tick-stamped game
  * (none for a turn-based game), the game setup (with its seed), the members with their slots, and every participant's game address in
  * execution order (peer number order): the address of its UDP endpoint on a local network, or its Beacon.Link participant over Beacon.Link.
  * It creates this machine's transport (the engine's lockstep transport over UDP or over the overlay, with {@link TurnDelivery#REDUNDANT} for a
- * frame-stamped game) and network session ({@link #createNetworkSession}); the mod creates the game from the setup.
+ * tick-stamped game) and network session ({@link #createNetworkSession}); the mod creates the game from the setup.
  */
 public final class NetworkGameStart {
     private final int sessionId;
@@ -42,7 +42,7 @@ public final class NetworkGameStart {
      *
      * @param sessionId        the session id of the game's transport
      * @param schedule         the turn timing
-     * @param rollbackSettings the rules of a frame-stamped game, or {@code null} for a turn-based game
+     * @param rollbackSettings the rules of a tick-stamped game, or {@code null} for a turn-based game
      * @param setup            the game setup
      * @param members          the members in peer number order; copied
      * @param addresses        the participants' UDP game addresses in the members' order, empty over Beacon.Link; copied
@@ -77,14 +77,14 @@ public final class NetworkGameStart {
     }
 
     /**
-     * @return the rules of a frame-stamped game, or {@code null} for a turn-based game
+     * @return the rules of a tick-stamped game, or {@code null} for a turn-based game
      */
     public @Nullable RollbackSettings getRollbackSettings() {
         return this.rollbackSettings;
     }
 
     /**
-     * @return the transport delivery of the game: {@link TurnDelivery#REDUNDANT} for a frame-stamped game, {@link TurnDelivery#RESEND} otherwise
+     * @return the transport delivery of the game: {@link TurnDelivery#REDUNDANT} for a tick-stamped game, {@link TurnDelivery#RESEND} otherwise
      */
     public @NotNull TurnDelivery getDelivery() {
         return this.rollbackSettings != null ? TurnDelivery.REDUNDANT : TurnDelivery.RESEND;
@@ -189,7 +189,7 @@ public final class NetworkGameStart {
     }
 
     /**
-     * Creates this machine's frame-stamped session of the game under the start's rules: each member plays the game's player of its slot, an
+     * Creates this machine's tick-stamped session of the game under the start's rules: each member plays the game's player of its slot, an
      * observer none.
      *
      * @param game              this machine's game, created from the setup
@@ -202,14 +202,14 @@ public final class NetworkGameStart {
      * @return the created {@link RollbackSession} instance
      * @throws IllegalStateException if the game is turn-based
      */
-    public @NotNull RollbackSession createRollbackSession(@NotNull Game game, @NotNull FrameInputTransport transport,
+    public @NotNull RollbackSession createRollbackSession(@NotNull Game game, @NotNull TickInputTransport transport,
                                                           @NotNull CommandRegistry<? extends CommandType<?>> commands,
                                                           @NotNull DelayPolicy policy, @NotNull InputPrediction prediction,
                                                           @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
         RollbackSettings settings = this.rollbackSettings;
 
         if (settings == null) {
-            throw Exceptions.newIllegalStateException("The game is turn-based, not frame-stamped.");
+            throw Exceptions.newIllegalStateException("The game is turn-based, not tick-stamped.");
         }
 
         return new RollbackSession(transport, commands, this.localPeer, this.createPeerPlayers(game), settings, policy, prediction, desyncListener,
@@ -217,7 +217,7 @@ public final class NetworkGameStart {
     }
 
     /**
-     * Creates this machine's session of the game as the start says: a frame-stamped {@link RollbackSession} with the engine default policy
+     * Creates this machine's session of the game as the start says: a tick-stamped {@link RollbackSession} with the engine default policy
      * ({@link AdaptiveDelayPolicy}) and prediction ({@link InputPrediction#NO_COMMANDS}) under the start's rules, or a turn-based
      * {@link LockstepSession}.
      *
@@ -228,7 +228,7 @@ public final class NetworkGameStart {
      * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them
      * @return the created session
      */
-    public @NotNull NetworkSession createNetworkSession(@NotNull Game game, @NotNull FrameInputTransport transport,
+    public @NotNull NetworkSession createNetworkSession(@NotNull Game game, @NotNull TickInputTransport transport,
                                                         @NotNull CommandRegistry<? extends CommandType<?>> commands,
                                                         @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
         if (this.rollbackSettings == null) {

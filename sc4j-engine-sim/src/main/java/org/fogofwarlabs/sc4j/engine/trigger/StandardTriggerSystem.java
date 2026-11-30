@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
-import org.fogofwarlabs.sc4j.engine.game.frame.PhaseSchedule;
+import org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule;
 import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
@@ -28,15 +28,15 @@ import java.util.List;
  * Stores the triggers of a game as {@link TriggerDefinition}s and runs them with the generic conditions and actions of
  * {@link StandardTriggerConditionUtils} and {@link StandardTriggerActionUtils}, and the mod's own: the engine default {@link TriggerSystem}. A mod
  * registers it under {@link TriggerSystem#KEY} with its triggers (for example the map's, or {@link StandardTriggerUtils#createAnnihilation})
- * and lists it as a frame phase.
+ * and lists it as a tick phase.
  * {@snippet :
  * builder.useSystem(TriggerSystem.KEY, context -> new StandardTriggerSystem.Builder().addTriggers(StandardTriggerUtils.createAnnihilation()).build())
- *        .addFramePhase(TriggerSystem.KEY);
+ *        .addTickPhase(TriggerSystem.KEY);
  *}
  * <p>
  * When the system is attached, every trigger gets one {@link RunningTrigger} per player it runs for: in ascending player slot order, the triggers
  * of a slot in definition order; a trigger for all players runs for every setup slot that is not {@link ControllerKind#NEUTRAL}. The phase runs
- * in the running frames whose number is a multiple of the interval: it counts the timers ({@link #TIMER_COUNT}) and the waits of waiting
+ * in the running ticks whose number is a multiple of the interval: it counts the timers ({@link #TIMER_COUNT}) and the waits of waiting
  * triggers down by the interval, then runs every running trigger in that order whose player still plays ({@link PlayerOutcome#PLAYING}) and that
  * is not done. A trigger that does not resume at an action tests its conditions in list order up to the first that does not hold (a condition
  * type without condition does not hold); then it runs its actions from the action it resumes at, in list order, up to the first that does not
@@ -83,7 +83,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         private int interval;
 
         /**
-         * Creates a {@link Builder} instance without triggers that runs every frame.
+         * Creates a {@link Builder} instance without triggers that runs every tick.
          */
         public Builder() {
             this.triggers       = new ArrayList<>();
@@ -120,7 +120,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         }
 
         /**
-         * Sets the number of frames between two runs of the triggers.
+         * Sets the number of ticks between two runs of the triggers.
          *
          * @param interval the interval, at least {@code 1}
          * @return this instance for chaining
@@ -243,7 +243,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     }
 
     /**
-     * @return the frames the triggers run in: the running frames only
+     * @return the ticks the triggers run in: the running ticks only
      */
     @Override
     public @NotNull PhaseSchedule getSchedule() {
@@ -258,10 +258,10 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     }
 
     /**
-     * Returns the frames a timer still counts down.
+     * Returns the ticks a timer still counts down.
      *
      * @param timer the timer index, {@code 0} up to {@link #TIMER_COUNT} minus one
-     * @return the remaining frames
+     * @return the remaining ticks
      * @throws IndexOutOfBoundsException if the timer index is out of range
      */
     public int getTimer(int timer) {
@@ -271,12 +271,12 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     /**
      * Sets a timer.
      *
-     * @param timer  the timer index, {@code 0} up to {@link #TIMER_COUNT} minus one
-     * @param frames the frames the timer counts down from; a negative value counts as {@code 0}
+     * @param timer the timer index, {@code 0} up to {@link #TIMER_COUNT} minus one
+     * @param ticks the ticks the timer counts down from; a negative value counts as {@code 0}
      * @throws IndexOutOfBoundsException if the timer index is out of range
      */
-    public void setTimer(int timer, int frames) {
-        this.timers[checkTimer(timer)] = Math.max(0, frames);
+    public void setTimer(int timer, int ticks) {
+        this.timers[checkTimer(timer)] = Math.max(0, ticks);
     }
 
     /**
@@ -334,9 +334,9 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     }
 
     /**
-     * Evaluates the triggers of the current frame.
+     * Evaluates the triggers of the current tick.
      * <p>
-     * Counts the timers and waits down and runs the triggers, as the class description says, in the frames of the interval.
+     * Counts the timers and waits down and runs the triggers, as the class description says, in the ticks of the interval.
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached
@@ -345,7 +345,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     public void run(@NotNull Game game) {
         StandardTriggerContext attachedContext = requireAttached(this.context);
 
-        if (game.getClock().getFrame() % this.interval != 0) {
+        if (game.getClock().getGameTime() % this.interval != 0) {
             return;
         }
 

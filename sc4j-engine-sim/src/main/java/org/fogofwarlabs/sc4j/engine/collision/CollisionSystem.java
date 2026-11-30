@@ -15,7 +15,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * Positions are pixels.
  * <p>
- * Determinism contract: the operations run at the point of the frame their caller runs, draw no random value and
+ * Determinism contract: the operations run at the point of the tick their caller runs, draw no random value and
  * allocate nothing; {@link #isBlocking} and {@link #findFreePosition} change no unit (a failed search may leave the
  * implementation's command error for the player's feedback). Candidate units are visited in spatial index order.
  */

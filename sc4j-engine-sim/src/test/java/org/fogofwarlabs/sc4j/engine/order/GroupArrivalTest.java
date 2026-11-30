@@ -71,14 +71,14 @@ final class GroupArrivalTest {
             game.getOrders().issue(unit, this.move, TARGET_X, TARGET_Y, null, 0);
         }
 
-        int frame = 0;
+        int tick = 0;
 
-        while (frame < FRAME_LIMIT && group.stream().anyMatch(unit -> unit.getOrderType() != this.idle)) {
-            game.getFrameRunner().runFrame();
-            frame++;
+        while (tick < FRAME_LIMIT && group.stream().anyMatch(unit -> unit.getOrderType() != this.idle)) {
+            game.getTickRunner().runTick();
+            tick++;
         }
 
-        Assertions.assertTrue(frame < FRAME_LIMIT, "every unit of the group arrived");
+        Assertions.assertTrue(tick < FRAME_LIMIT, "every unit of the group arrived");
 
         for (Unit unit : group) {
             Assertions.assertTrue(Math.abs(unit.getPositionX() - TARGET_X) <= GROUP_DISTANCE &&
@@ -120,9 +120,9 @@ final class GroupArrivalTest {
                 .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(this.bounds, SEARCH_DISTANCE))
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
-                .addFramePhase(GroupArrivalTest::updateOrders)
-                .addFramePhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement)
-                .addFramePhase(CollisionSystem.KEY, collision -> (StandardCollisionSystem) collision);
+                .addTickPhase(GroupArrivalTest::updateOrders)
+                .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement)
+                .addTickPhase(CollisionSystem.KEY, collision -> (StandardCollisionSystem) collision);
 
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
         builder.getContent().getOrderTypes().register(this.idle, new OrderDefinition.Builder().build());

@@ -14,10 +14,10 @@ import org.jetbrains.annotations.NotNull;
  * Units are engine {@link Unit}s: the units of the engine pool, or those of a mod that pools its units itself in a subclass of {@link Unit}.
  * Positions are pixels.
  * <p>
- * The motion step of a frame is not an operation of the interface: the frame phase that owns the unit loop runs the motion of its movement
+ * The motion step of a tick is not an operation of the interface: the tick phase that owns the unit loop runs the motion of its movement
  * implementation (an implementation may be that phase itself), so no other system advances a unit's motion.
  * <p>
- * Determinism contract: the motion step runs once per unit and running frame, in pool order, and draws random values only from the game
+ * Determinism contract: the motion step runs once per unit and running tick, in pool order, and draws random values only from the game
  * generator with the sources the implementation documents. The operations of the interface change only the moved unit's movement state and
  * allocate nothing; only {@link #recalculateSpeed} may run an animation program, bounded by its instruction limit, and draw what that program
  * draws.

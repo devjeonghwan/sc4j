@@ -339,7 +339,7 @@ public final class AnimationState implements StateHashContributor {
 
     /**
      * Grows the state to at least a number of indices, for an owner whose pool grows; the new indices are cleared. This
-     * allocates and is not meant for every frame.
+     * allocates and is not meant for every tick.
      *
      * @param minimumLength the number of indices the state must have
      */

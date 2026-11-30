@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
+import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
 import org.fogofwarlabs.sc4j.engine.client.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
@@ -46,30 +47,30 @@ public final class OutcomeScene extends DemoMenuScene {
     private final @NotNull PlayerOutcome outcome;
     private final @Nullable Faction faction;
     private final @NotNull String game;
-    private final long loops;
+    private final int gameTime;
     private final @NotNull String replay;
 
     /**
      * Creates an {@link OutcomeScene} instance.
      *
-     * @param demo    the demo's shared services
-     * @param menu    the main menu the continue button returns to
-     * @param outcome the person's outcome
-     * @param faction the person's faction, whose emblem shows, or {@code null} for none
-     * @param game    the game's description
-     * @param loops   the game loops the game ran
-     * @param replay  the stored replay's file name, or an empty text when none was stored
+     * @param demo     the demo's shared services
+     * @param menu     the main menu the continue button returns to
+     * @param outcome  the person's outcome
+     * @param faction  the person's faction, whose emblem shows, or {@code null} for none
+     * @param game     the game's description
+     * @param gameTime the game time in ticks the game ran
+     * @param replay   the stored replay's file name, or an empty text when none was stored
      */
     public OutcomeScene(@NotNull DemoClient demo, @NotNull MainMenuScene menu, @NotNull PlayerOutcome outcome, @Nullable Faction faction,
-                        @NotNull String game, long loops, @NotNull String replay) {
+                        @NotNull String game, int gameTime, @NotNull String replay) {
         super(demo, DIALOG);
 
-        this.menu    = menu;
-        this.outcome = outcome;
-        this.faction = faction;
-        this.game    = game;
-        this.loops   = loops;
-        this.replay  = replay;
+        this.menu     = menu;
+        this.outcome  = outcome;
+        this.faction  = faction;
+        this.game     = game;
+        this.gameTime = gameTime;
+        this.replay   = replay;
     }
 
     /**
@@ -88,7 +89,7 @@ public final class OutcomeScene extends DemoMenuScene {
     protected void onOpened() {
         this.requireControl(TITLE_ID).setText(this.outcome == PlayerOutcome.VICTORY ? "Victory" : "Defeat");
         this.requireControl(GAME_ID).setText(this.game);
-        this.requireControl(LENGTH_ID).setText("Game time " + GameTimeUtils.format(this.loops, DemoGameScene.LOOP_MILLISECONDS));
+        this.requireControl(LENGTH_ID).setText("Game time " + GameTimeUtils.format(this.gameTime, DemoRules.TICK_RATE));
         this.requireControl(REPLAY_ID).setText(this.replay.isEmpty() ? "No replay stored." : "Replay: " + this.replay);
     }
 

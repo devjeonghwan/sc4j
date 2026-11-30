@@ -17,7 +17,7 @@ import java.util.List;
 
 /**
  * Tests the demo's jar through the runtime: a headless run plays a computer game to its end and writes its replay, a headless run of that
- * replay reproduces the state hash of every game loop, and the runtime refuses a headless run of an unknown map and of a damaged replay. (A
+ * replay reproduces the state hash of every tick, and the runtime refuses a headless run of an unknown map and of a damaged replay. (A
  * run with a window opens the demo's client; its scenes are tested offscreen.)
  */
 final class DemoModTest {
@@ -25,17 +25,17 @@ final class DemoModTest {
     private static final @NotNull String SEED = "20261107";
 
     @Test
-    void a_headless_game_writes_a_replay_that_reproduces_every_game_loop(@TempDir @NotNull Path directory) throws IOException {
+    void a_headless_game_writes_a_replay_that_reproduces_every_game_tick(@TempDir @NotNull Path directory) throws IOException {
         InstallLayout install = createInstall(directory);
         Path liveHashes = directory.resolve("live-hashes.txt");
         Path replayHashes = directory.resolve("replay-hashes.txt");
         Path replay = install.getStorageDirectory(MOD_ID).resolve(DemoHeadlessRunner.REPLAY_PATH);
 
         Assertions.assertEquals(ExitCode.SUCCESS, run(install, "--headless", "--", DemoHeadlessRunner.SEED_ARGUMENT, SEED,
-                                                      DemoHeadlessRunner.FRAME_HASHES_ARGUMENT, liveHashes.toString()));
+                                                      DemoHeadlessRunner.TICK_HASHES_ARGUMENT, liveHashes.toString()));
         Assertions.assertTrue(Files.isRegularFile(replay));
         Assertions.assertEquals(ExitCode.SUCCESS, run(install, "--headless", "--replay", replay.toString(), "--",
-                                                      DemoHeadlessRunner.FRAME_HASHES_ARGUMENT, replayHashes.toString()));
+                                                      DemoHeadlessRunner.TICK_HASHES_ARGUMENT, replayHashes.toString()));
 
         List<String> live = Files.readAllLines(liveHashes);
 

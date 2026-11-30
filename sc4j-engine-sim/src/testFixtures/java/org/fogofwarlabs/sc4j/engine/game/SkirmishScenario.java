@@ -66,7 +66,7 @@ public final class SkirmishScenario {
      */
     public static final int START_GOLD = 50;
     /**
-     * The motion model of the units and projectiles: 256 directions, an instant stop below three quarters of a pixel per frame, braking for a
+     * The motion model of the units and projectiles: 256 directions, an instant stop below three quarters of a pixel per tick, braking for a
      * turn within 32 pixels of a waypoint with a margin of one and a half.
      */
     public static final @NotNull MotionModel MOTION_MODEL;
@@ -270,7 +270,7 @@ public final class SkirmishScenario {
     }
 
     /**
-     * Creates the game definition builder of a skirmish on a terrain: the content, every engine default system and the frame phases. The
+     * Creates the game definition builder of a skirmish on a terrain: the content, every engine default system and the tick phases. The
      * definition serves one game, since its systems are created with it.
      *
      * @param terrain  the terrain of the map
@@ -309,14 +309,14 @@ public final class SkirmishScenario {
                 .useSystem(TriggerSystem.KEY, context -> new StandardTriggerSystem.Builder().addTriggers(triggers).build())
                 .useSystem(ComputerPlayerSystem.KEY, context -> new StandardComputerPlayerSystem(StandardComputerController.createFactory(settings)))
                 .addHook(CollisionSystem.BLOCKING, context -> harvest)
-                .addFramePhase(ComputerPlayerSystem.KEY)
-                .addFramePhase(OrderSystem.KEY, orders -> (StandardOrderSystem) orders)
-                .addFramePhase(ProductionSystem.KEY, production -> (StandardProductionSystem) production)
-                .addFramePhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement)
-                .addFramePhase(CollisionSystem.KEY, collision -> (StandardCollisionSystem) collision)
-                .addFramePhase(ProjectileSystem.KEY, projectiles -> (StandardProjectileSystem) projectiles)
-                .addFramePhase(VisibilitySystem.KEY, visibility -> (StandardVisibilitySystem) visibility)
-                .addFramePhase(TriggerSystem.KEY);
+                .addTickPhase(ComputerPlayerSystem.KEY)
+                .addTickPhase(OrderSystem.KEY, orders -> (StandardOrderSystem) orders)
+                .addTickPhase(ProductionSystem.KEY, production -> (StandardProductionSystem) production)
+                .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement)
+                .addTickPhase(CollisionSystem.KEY, collision -> (StandardCollisionSystem) collision)
+                .addTickPhase(ProjectileSystem.KEY, projectiles -> (StandardProjectileSystem) projectiles)
+                .addTickPhase(VisibilitySystem.KEY, visibility -> (StandardVisibilitySystem) visibility)
+                .addTickPhase(TriggerSystem.KEY);
 
         StandardCombatSystem.addColumns(builder);
         StandardProductionSystem.addColumns(builder, QUEUE_CAPACITY);

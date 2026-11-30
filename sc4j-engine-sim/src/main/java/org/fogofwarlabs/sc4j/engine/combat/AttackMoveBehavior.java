@@ -76,7 +76,7 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext, Uni
     }
 
     /**
-     * Runs the order of one unit for one frame.
+     * Runs the order of one unit for one tick.
      *
      * @param context the context of the dispatch
      * @param unit    the unit whose order runs
@@ -98,7 +98,7 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext, Uni
      *
      * @param context the context of the dispatch
      * @param unit    the unit whose order runs
-     * @return {@code true} if the unit fights an enemy in this frame, {@code false} if it moves to the target point
+     * @return {@code true} if the unit fights an enemy in this tick, {@code false} if it moves to the target point
      */
     boolean engage(@NotNull OrderContext context, @NotNull Unit unit) {
         MovementSystem movement = context.getGame().getMovement();

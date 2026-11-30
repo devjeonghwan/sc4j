@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardHarvestSystem;
 import org.fogofwarlabs.sc4j.engine.game.EngineLimits;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemContext;
 import org.fogofwarlabs.sc4j.engine.map.StandardMapData;
 import org.fogofwarlabs.sc4j.engine.movement.MotionModel;
@@ -60,9 +61,19 @@ import org.jetbrains.annotations.NotNull;
  * {@value #MIDDLE_SPLASH_PERCENT} and its outer radius with {@value #OUTER_SPLASH_PERCENT} percent of the damage; a hit deals at least half a
  * point.
  * <p>
- * Frame phases in order: computer players, orders, production, movement, collision, projectiles, visibility, triggers.
+ * The demo's games run {@value #TICK_MILLISECONDS} milliseconds per tick at normal speed ({@link #TICK_RATE}).
+ * <p>
+ * Tick phases in order: computer players, orders, production, movement, collision, projectiles, visibility, triggers.
  */
 public final class DemoRules {
+    /**
+     * The nominal duration of one tick of the demo's games, in milliseconds.
+     */
+    public static final int TICK_MILLISECONDS = 42;
+    /**
+     * The tick rate of the demo's games.
+     */
+    public static final @NotNull TickRate TICK_RATE = TickRate.ofMilliseconds(TICK_MILLISECONDS);
     /**
      * The number of entries a producer's queue holds.
      */
@@ -117,7 +128,7 @@ public final class DemoRules {
      */
     private static final int PROJECTILE_LIMIT = 200;
     /**
-     * The frames a projectile flies at most.
+     * The ticks a projectile flies at most.
      */
     private static final int MAXIMUM_FLIGHT_TIME = 120;
     /**
@@ -137,7 +148,7 @@ public final class DemoRules {
      */
     private static final int GATHER_AMOUNT = 8;
     /**
-     * The frames of one gathering trip at the mine.
+     * The ticks of one gathering trip at the mine.
      */
     private static final int GATHER_TIME = 24;
     /**
@@ -173,15 +184,16 @@ public final class DemoRules {
     }
 
     /**
-     * Defines the demo's games on an open game definition: limits, the extension columns of the engine defaults, every system, the harvest
-     * blocking rule, the frame phases and the content.
+     * Defines the demo's games on an open game definition: the tick rate, limits, the extension columns of the engine defaults, every system,
+     * the harvest blocking rule, the tick phases and the content.
      *
      * @param builder the open game definition builder of the demo's games
      */
     public void define(GameDefinition.@NotNull Builder builder) {
         DemoOrders orders = this.content.getOrders();
 
-        builder.setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).setOrders(ORDER_LIMIT).setProjectiles(PROJECTILE_LIMIT).build())
+        builder.setTickRate(TICK_RATE)
+               .setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).setOrders(ORDER_LIMIT).setProjectiles(PROJECTILE_LIMIT).build())
                .useSystem(TableUnitBounds.KEY, context -> new TableUnitBounds())
                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(context.require(TableUnitBounds.KEY),
                                                                                 LARGEST_UNIT_SIZE, LARGEST_UNIT_SIZE))
@@ -213,14 +225,14 @@ public final class DemoRules {
                .useSystem(ComputerPlayerSystem.KEY,
                           context -> new StandardComputerPlayerSystem(StandardComputerController.createFactory(this.computerSettings)))
                .addHook(CollisionSystem.BLOCKING, context -> (StandardHarvestSystem) context.require(HarvestSystem.KEY))
-               .addFramePhase(ComputerPlayerSystem.KEY)
-               .addFramePhase(OrderSystem.KEY, system -> (StandardOrderSystem) system)
-               .addFramePhase(ProductionSystem.KEY, system -> (StandardProductionSystem) system)
-               .addFramePhase(MovementSystem.KEY, system -> (StandardMovementSystem) system)
-               .addFramePhase(CollisionSystem.KEY, system -> (StandardCollisionSystem) system)
-               .addFramePhase(ProjectileSystem.KEY, system -> (StandardProjectileSystem) system)
-               .addFramePhase(VisibilitySystem.KEY, system -> (StandardVisibilitySystem) system)
-               .addFramePhase(TriggerSystem.KEY);
+               .addTickPhase(ComputerPlayerSystem.KEY)
+               .addTickPhase(OrderSystem.KEY, system -> (StandardOrderSystem) system)
+               .addTickPhase(ProductionSystem.KEY, system -> (StandardProductionSystem) system)
+               .addTickPhase(MovementSystem.KEY, system -> (StandardMovementSystem) system)
+               .addTickPhase(CollisionSystem.KEY, system -> (StandardCollisionSystem) system)
+               .addTickPhase(ProjectileSystem.KEY, system -> (StandardProjectileSystem) system)
+               .addTickPhase(VisibilitySystem.KEY, system -> (StandardVisibilitySystem) system)
+               .addTickPhase(TriggerSystem.KEY);
 
         StandardCombatSystem.addColumns(builder);
         StandardProductionSystem.addColumns(builder, QUEUE_CAPACITY);

@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.controller.ControllerCommandSource;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
-import org.fogofwarlabs.sc4j.engine.lockstep.FrameInputTransport;
+import org.fogofwarlabs.sc4j.engine.lockstep.TickInputTransport;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
@@ -25,10 +25,10 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Runs machines of a frame-stamped engine network game on the skirmish map of {@link LockstepGameScenario}: every machine has its own game and
- * {@link RollbackSession} over a {@link FrameInputTransport}, every participant plays the scout's player, and the person at each machine orders
- * the scout at the machine's order loops. A machine may leave at a loop, change its scout outside the commands at a loop, and record its
- * replay; it keeps the confirmed state hash after every game loop (the settings' hash interval is {@code 1}) and the departures its session
+ * Runs machines of a tick-stamped engine network game on the skirmish map of {@link LockstepGameScenario}: every machine has its own game and
+ * {@link RollbackSession} over a {@link TickInputTransport}, every participant plays the scout's player, and the person at each machine orders
+ * the scout at the machine's order ticks. A machine may leave at a tick, change its scout outside the commands at a tick, and record its
+ * replay; it keeps the confirmed state hash after every tick (the settings' hash interval is {@code 1}) and the departures its session
  * reported.
  */
 public final class RollbackGameScenario {
@@ -39,26 +39,26 @@ public final class RollbackGameScenario {
     /**
      * The deepest rollback of the scenario's room.
      */
-    public static final int MAXIMUM_ROLLBACK_FRAMES = 8;
+    public static final int MAXIMUM_ROLLBACK_TICKS = 8;
     /**
-     * The game loops between two state hashes of the scenario's room: every loop.
+     * The ticks between two state hashes of the scenario's room: every tick.
      */
     public static final int HASH_INTERVAL = 1;
     /**
-     * The room's rules of the scenario: a delay up to {@value #MAXIMUM_DELAY}, rollback allowed up to {@value #MAXIMUM_ROLLBACK_FRAMES} loops
-     * ahead, a state hash after every loop.
+     * The room's rules of the scenario: a delay up to {@value #MAXIMUM_DELAY}, rollback allowed up to {@value #MAXIMUM_ROLLBACK_TICKS} ticks
+     * ahead, a state hash after every tick.
      */
-    public static final @NotNull RollbackSettings SETTINGS = new RollbackSettings(MAXIMUM_DELAY, true, MAXIMUM_ROLLBACK_FRAMES, HASH_INTERVAL);
+    public static final @NotNull RollbackSettings SETTINGS = new RollbackSettings(MAXIMUM_DELAY, true, MAXIMUM_ROLLBACK_TICKS, HASH_INTERVAL);
 
     /**
-     * The game loops between two state hash checkpoints of a recorded replay.
+     * The ticks between two state hash checkpoints of a recorded replay.
      */
     public static final int CHECKPOINT_INTERVAL = 50;
 
     private static final @NotNull String REPLAY_MOD_ID = "rollback-scenario";
     private static final @NotNull String REPLAY_MOD_VERSION = "1.0.0";
     private static final int ROUND_LIMIT_PER_FRAME = 400;
-    private static final int NO_LOOP = -1;
+    private static final int NO_TICK = -1;
 
     /**
      * Decides which machines step in a round.
@@ -76,36 +76,36 @@ public final class RollbackGameScenario {
     }
 
     /**
-     * Records the first game loops into a replay recorder and drops the later ones.
+     * Records the first ticks into a replay recorder and drops the later ones.
      */
     private static final class LimitedRecorder implements CommandRecorder {
         private final @NotNull ReplayRecorder recorder;
-        private final int loopLimit;
+        private final int tickLimit;
 
         private boolean recording;
 
-        private LimitedRecorder(@NotNull ReplayRecorder recorder, int loopLimit) {
+        private LimitedRecorder(@NotNull ReplayRecorder recorder, int tickLimit) {
             this.recorder  = recorder;
-            this.loopLimit = loopLimit;
+            this.tickLimit = tickLimit;
 
             this.recording = true;
         }
 
         @Override
-        public void startLoop(@NotNull Game game) {
-            this.recording = this.recorder.getLoopCount() < this.loopLimit;
+        public void startTick(@NotNull Game game) {
+            this.recording = this.recorder.getTickCount() < this.tickLimit;
 
             if (this.recording) {
-                this.recorder.startLoop(game);
+                this.recorder.startTick(game);
             }
         }
 
         @Override
-        public void startConfirmedLoop(long stateHash) {
-            this.recording = this.recorder.getLoopCount() < this.loopLimit;
+        public void startConfirmedTick(long stateHash) {
+            this.recording = this.recorder.getTickCount() < this.tickLimit;
 
             if (this.recording) {
-                this.recorder.startConfirmedLoop(stateHash);
+                this.recorder.startConfirmedTick(stateHash);
             }
         }
 
@@ -123,39 +123,39 @@ public final class RollbackGameScenario {
     public final class Machine {
         private final @NotNull Game game;
         private final @NotNull RollbackSession session;
-        private final int @NotNull [] orderLoops;
+        private final int @NotNull [] orderTicks;
 
         private final boolean @NotNull [] ordered;
         private final @NotNull List<@NotNull Long> confirmedHashes;
         private final @NotNull List<@NotNull String> departures;
-        private int leaveLoop;
+        private int leaveTick;
         private int leaveReason;
-        private int alterLoop;
-        private int silentLoop;
+        private int alterTick;
+        private int silentTick;
         private boolean left;
 
-        private Machine(@NotNull Game game, @NotNull FrameInputTransport transport, @NotNull LockstepPeer peer, int peerCount,
-                        @NotNull RollbackSettings settings, @NotNull DelayPolicy policy, int @NotNull [] orderLoops) {
+        private Machine(@NotNull Game game, @NotNull TickInputTransport transport, @NotNull LockstepPeer peer, int peerCount,
+                        @NotNull RollbackSettings settings, @NotNull DelayPolicy policy, int @NotNull [] orderTicks) {
             List<Player> peerPlayers = Collections.nCopies(peerCount, RollbackGameScenario.this.lockstep.getScoutPlayer(game));
             List<String> reported = new ArrayList<>();
 
             this.game       = game;
             this.session    = new RollbackSession(transport, RollbackGameScenario.this.lockstep.getCommands(), peer, peerPlayers, settings, policy,
-                                                  InputPrediction.NO_COMMANDS, null, (departure, frame) -> reported.add(frame + " " + departure));
-            this.orderLoops = orderLoops.clone();
+                                                  InputPrediction.NO_COMMANDS, null, (departure, tick) -> reported.add(tick + " " + departure));
+            this.orderTicks = orderTicks.clone();
 
-            this.ordered         = new boolean[orderLoops.length];
+            this.ordered         = new boolean[orderTicks.length];
             this.confirmedHashes = new ArrayList<>();
             this.departures      = reported;
-            this.leaveLoop       = NO_LOOP;
+            this.leaveTick       = NO_TICK;
             this.leaveReason     = PeerDeparture.NO_REASON;
-            this.alterLoop       = NO_LOOP;
-            this.silentLoop      = NO_LOOP;
+            this.alterTick       = NO_TICK;
+            this.silentTick      = NO_TICK;
             this.left            = false;
 
-            this.session.setConfirmedHashListener((frame, hash) -> this.confirmedHashes.add(hash));
+            this.session.setConfirmedHashListener((tick, hash) -> this.confirmedHashes.add(hash));
             this.session.attach(this.game);
-            this.game.getFrameRunner().setCommandSource(new ControllerCommandSource(List.of(this.session.getController())));
+            this.game.getTickRunner().setCommandSource(new ControllerCommandSource(List.of(this.session.getController())));
         }
 
         /**
@@ -173,14 +173,14 @@ public final class RollbackGameScenario {
         }
 
         /**
-         * @return the confirmed state hash after every game loop so far, from the first loop on
+         * @return the confirmed state hash after every tick so far, from the first tick on
          */
         public @NotNull List<@NotNull Long> getConfirmedHashes() {
             return this.confirmedHashes;
         }
 
         /**
-         * @return the departures the session reported, each as the loop it took effect at (counted from {@code 1}) and the departure
+         * @return the departures the session reported, each as the tick it took effect at (counted from {@code 1}) and the departure
          */
         public @NotNull List<@NotNull String> getDepartures() {
             return this.departures;
@@ -200,7 +200,7 @@ public final class RollbackGameScenario {
         }
 
         /**
-         * Sets the recorder of the confirmed loops, before the first loop.
+         * Sets the recorder of the confirmed ticks, before the first tick.
          *
          * @param recorder the recorder, or {@code null} to record nothing
          */
@@ -209,75 +209,75 @@ public final class RollbackGameScenario {
         }
 
         /**
-         * Makes the machine leave the session before it stamps a game loop: its last input is the one of that loop less one plus its delay.
+         * Makes the machine leave the session before it stamps a tick: its last input is the one of that tick less one plus its delay.
          *
-         * @param loop   the game loop it does not stamp any more
+         * @param tick   the tick it does not stamp any more
          * @param reason the departure reason
          */
-        public void setLeave(int loop, int reason) {
-            this.leaveLoop   = loop;
+        public void setLeave(int tick, int reason) {
+            this.leaveTick   = tick;
             this.leaveReason = reason;
         }
 
         /**
-         * Makes the machine fall silent before it stamps a game loop: it neither runs nor answers any more, as if its connection broke.
+         * Makes the machine fall silent before it stamps a tick: it neither runs nor answers any more, as if its connection broke.
          *
-         * @param loop the game loop it does not stamp any more
+         * @param tick the tick it does not stamp any more
          */
-        public void setSilence(int loop) {
-            this.silentLoop = loop;
+        public void setSilence(int tick) {
+            this.silentTick = tick;
         }
 
         /**
          * @return {@code true} if the machine fell silent, {@code false} otherwise
          */
         public boolean isSilent() {
-            return this.silentLoop != NO_LOOP && this.session.getStampFrame() >= this.silentLoop;
+            return this.silentTick != NO_TICK && this.session.getStampTick() >= this.silentTick;
         }
 
         /**
-         * Makes the machine change its scout outside the commands once its game reached a game loop.
+         * Makes the machine change its scout outside the commands once its game reached a tick.
          *
-         * @param loop the game loop
+         * @param tick the tick
          */
-        public void setAlteration(int loop) {
-            this.alterLoop = loop;
+        public void setAlteration(int tick) {
+            this.alterTick = tick;
         }
 
 
         /**
-         * Runs the session once: the person orders the scout first when the session stamps one of the machine's order loops next, so that the
-         * order runs at that loop plus the machine's delay.
+         * Runs the session once: the person orders the scout first when the session stamps one of the machine's order ticks next, so that the
+         * order runs at that tick plus the machine's delay.
          *
-         * @return {@code true} if a new game loop ran, {@code false} otherwise
+         * @return {@code true} if a new tick ran, {@code false} otherwise
          */
         public boolean step() {
             if (this.left || this.isDropped() || this.isSilent()) {
                 return false;
             }
 
-            int stampLoop = this.session.getStampFrame();
+            int stampTick = this.session.getStampTick();
 
-            if (stampLoop == this.leaveLoop) {
+            if (stampTick == this.leaveTick) {
                 this.session.leave(this.leaveReason);
                 this.left = true;
 
                 return false;
             }
 
-            if (this.session.getFrame() == this.alterLoop) {
+            if (this.session.getTick() == this.alterTick) {
                 RollbackGameScenario.this.lockstep.alterScout(this.game);
-                this.alterLoop = NO_LOOP;
+                this.alterTick = NO_TICK;
             }
 
-            for (int index = 0; index < this.orderLoops.length; index++) {
-                if (!this.ordered[index] && stampLoop >= this.orderLoops[index]) {
+            for (int index = 0; index < this.orderTicks.length; index++) {
+                if (!this.ordered[index] && stampTick >= this.orderTicks[index]) {
                     this.ordered[index] = true;
                     RollbackGameScenario.this.lockstep.submitScoutOrder(this.game, this.session.getOutgoingSink());
                 }
             }
 
-            return this.session.runFrame(this.game);
+            return this.session.runTick(this.game);
         }
 
         private boolean isFinished(int frameCount) {
@@ -286,10 +286,10 @@ public final class RollbackGameScenario {
     }
 
     /**
-     * Runs machines until every one confirmed the state hashes of a number of game loops, left or was dropped.
+     * Runs machines until every one confirmed the state hashes of a number of ticks, left or was dropped.
      *
      * @param machines   the machines, stepped in their order
-     * @param frameCount the game loops every machine confirms
+     * @param frameCount the ticks every machine confirms
      * @param schedule   the machines that step in each round
      * @param round      called after every round of steps, for example to advance a clock and deliver datagrams
      */
@@ -320,7 +320,7 @@ public final class RollbackGameScenario {
     public static @NotNull DelayPolicy createFixedPolicy(int delay, @NotNull InputMode mode) {
         DelayChoice choice = new DelayChoice(delay, mode);
 
-        return (loop, costs, settings, current) -> choice;
+        return (tick, costs, settings, current) -> choice;
     }
 
 
@@ -347,17 +347,17 @@ public final class RollbackGameScenario {
 
 
     /**
-     * Creates a replay recorder of a machine's game, which records the first game loops with a state hash checkpoint every
-     * {@value #CHECKPOINT_INTERVAL} loops, so that the replays of machines that ran different numbers of loops compare.
+     * Creates a replay recorder of a machine's game, which records the first ticks with a state hash checkpoint every
+     * {@value #CHECKPOINT_INTERVAL} ticks, so that the replays of machines that ran different numbers of ticks compare.
      *
      * @param machine   the machine
-     * @param loopLimit the game loops recorded
+     * @param tickLimit the ticks recorded
      * @return the created recorder, set on the machine's session behind the limit
      */
-    public @NotNull ReplayRecorder record(@NotNull Machine machine, int loopLimit) {
+    public @NotNull ReplayRecorder record(@NotNull Machine machine, int tickLimit) {
         ReplayRecorder recorder = this.replayFormat.createRecorder(machine.getGame().getSetup(), CHECKPOINT_INTERVAL);
 
-        machine.setRecorder(new LimitedRecorder(recorder, loopLimit));
+        machine.setRecorder(new LimitedRecorder(recorder, tickLimit));
 
         return recorder;
     }
@@ -380,14 +380,14 @@ public final class RollbackGameScenario {
      * @param peerCount  the participants of the session, all playing the scout's player
      * @param settings   the room's rules
      * @param policy     the machine's delay policy
-     * @param orderLoops the game loops at which the person orders the scout
+     * @param orderTicks the ticks at which the person orders the scout
      * @return the created {@link Machine} instance
      * @throws IOException if the map cannot be read
      */
-    public @NotNull Machine createMachine(@NotNull LockstepPeer peer, @NotNull FrameInputTransport transport, int peerCount,
-                                          @NotNull RollbackSettings settings, @NotNull DelayPolicy policy, int @NotNull ... orderLoops) throws IOException {
+    public @NotNull Machine createMachine(@NotNull LockstepPeer peer, @NotNull TickInputTransport transport, int peerCount,
+                                          @NotNull RollbackSettings settings, @NotNull DelayPolicy policy, int @NotNull ... orderTicks) throws IOException {
         Game game = this.lockstep.createGame(this.lockstep.createSetup(LockstepGameScenario.SEED));
 
-        return new Machine(game, transport, peer, peerCount, settings, policy, orderLoops);
+        return new Machine(game, transport, peer, peerCount, settings, policy, orderTicks);
     }
 }

@@ -21,7 +21,6 @@ final class AnimationRunnerTest {
     private static final int OBJECT = 1;
     private static final int OTHER_OBJECT = 0;
     private static final int STATE_LENGTH = 2;
-    private static final int RANDOM_SOURCE = 3;
     private static final long SEED = 42L;
     private static final int INSTRUCTION_LIMIT = 100;
     private static final int NO_FRAME = -1;
@@ -174,8 +173,8 @@ final class AnimationRunnerTest {
     }
 
     @Test
-    void random_instructions_draw_once_each_from_the_animation_source() {
-        PcgRandom random = new PcgRandom(SEED, PcgRandom.DEFAULT_STREAM, PcgRandom.DEFAULT_SOURCE_COUNT);
+    void random_instructions_draw_once_each() {
+        PcgRandom random = new PcgRandom(SEED, PcgRandom.DEFAULT_STREAM);
         AnimationRunner runner = createRunner(new FrameTarget(STATE_LENGTH), random,
                                               List.of(new RandomJump(0, 0), new RandomJump(RandomJump.CHANCE_RANGE, 2), new ShowFrame(0),
                                                       new WaitRandom(2, 5), End.INSTANCE));
@@ -185,7 +184,14 @@ final class AnimationRunnerTest {
 
         int wait = runner.getState().getWait(OBJECT);
 
-        Assertions.assertEquals(3, random.getCallCount(RANDOM_SOURCE));
+        PcgRandom expected = new PcgRandom(SEED, PcgRandom.DEFAULT_STREAM);
+
+        expected.setActive(true);
+        expected.next();
+        expected.next();
+        expected.next();
+
+        Assertions.assertEquals(expected.saveState(), random.saveState());
         Assertions.assertTrue(wait >= 1 && wait <= 4, () -> "wait timer " + wait);
         Assertions.assertEquals(4, runner.getState().getPosition(OBJECT));
     }
@@ -209,7 +215,7 @@ final class AnimationRunnerTest {
         FrameTarget target = new FrameTarget(STATE_LENGTH);
         AnimationProgram program = new AnimationProgram(0, "native", List.of(new ShowFrame(1), new ShowFrame(9), new Wait(1), End.INSTANCE),
                                                         List.of(), new int[]{2, 3, 3, 4});
-        AnimationRunner runner = createRunner(target, new PcgRandom(SEED, PcgRandom.DEFAULT_STREAM, PcgRandom.DEFAULT_SOURCE_COUNT), program);
+        AnimationRunner runner = createRunner(target, new PcgRandom(SEED, PcgRandom.DEFAULT_STREAM), program);
 
         runner.update(OBJECT_IMAGE);
 
@@ -300,7 +306,7 @@ final class AnimationRunnerTest {
     }
 
     private static @NotNull AnimationRunner createRunner(@NotNull FrameTarget target, @NotNull List<@NotNull AnimationInstruction> instructions) {
-        return createRunner(target, new PcgRandom(SEED, PcgRandom.DEFAULT_STREAM, PcgRandom.DEFAULT_SOURCE_COUNT), instructions);
+        return createRunner(target, new PcgRandom(SEED, PcgRandom.DEFAULT_STREAM), instructions);
     }
 
     private static @NotNull AnimationRunner createRunner(@NotNull FrameTarget target, @NotNull PcgRandom random,
@@ -311,7 +317,7 @@ final class AnimationRunnerTest {
     private static @NotNull AnimationRunner createRunner(@NotNull FrameTarget target, @NotNull PcgRandom random, @NotNull AnimationProgram program) {
         AnimationSet set = new AnimationSet.Builder(0, "test").setAnimation(MAIN, program, 0).build();
         AnimationRunner runner = new AnimationRunner(new AnimationState(STATE_LENGTH, 1), target, new NoEffects(),
-                                                     random, RANDOM_SOURCE, INSTRUCTION_LIMIT);
+                                                     random, INSTRUCTION_LIMIT);
 
         Assertions.assertTrue(runner.start(OBJECT_IMAGE, set, MAIN));
 

@@ -5,8 +5,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds the input delay and the mode a machine of a frame-stamped network game chose for its own inputs ({@link DelayPolicy}): its local
- * commands run that many game loops after the loop they were given in, and a missing remote input is waited for or predicted.
+ * Holds the input delay and the mode a machine of a tick-stamped network game chose for its own inputs ({@link DelayPolicy}): its local
+ * commands run that many ticks after the tick they were given in, and a missing remote input is waited for or predicted.
  */
 public final class DelayChoice {
     private final int delay;
@@ -15,7 +15,7 @@ public final class DelayChoice {
     /**
      * Creates a {@link DelayChoice} instance.
      *
-     * @param delay the input delay in game loops, {@code 0} or more
+     * @param delay the input delay in ticks, {@code 0} or more
      * @param mode  the mode
      * @throws IllegalArgumentException if the delay is negative
      */
@@ -29,7 +29,7 @@ public final class DelayChoice {
     }
 
     /**
-     * @return the input delay in game loops
+     * @return the input delay in ticks
      */
     public int getDelay() {
         return this.delay;

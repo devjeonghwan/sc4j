@@ -219,7 +219,7 @@ public final class DemoGames {
     }
 
     /**
-     * Creates a game of a setup in its start state, ready for its first frame.
+     * Creates a game of a setup in its start state, ready for its first tick.
      *
      * @param setup the setup, whose map is one of the demo's maps
      * @return the created {@link Game} instance

@@ -11,7 +11,7 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
-import org.fogofwarlabs.sc4j.engine.game.frame.FramePhase;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -30,7 +30,7 @@ import java.util.function.BiConsumer;
  * for each unit from its own unit phase or lists the system as the order phase ({@link #run}).
  * {@snippet :
  * builder.useSystem(OrderSystem.KEY, context -> new StandardOrderSystem((game, behaviors) -> behaviors.register(move, moveBehavior)))
- *        .addFramePhase(OrderSystem.KEY, orders -> (StandardOrderSystem) orders);
+ *        .addTickPhase(OrderSystem.KEY, orders -> (StandardOrderSystem) orders);
  *}
  * <p>
  * Issuing an order empties the unit's queue and makes the order current. Queuing appends an order taken from the system's pool of queued
@@ -49,7 +49,7 @@ import java.util.function.BiConsumer;
  * value and allocate nothing. A freed queued order is reused first. The phase visits the slots in ascending order. The order state is part of
  * the unit hash; the system writes the queues of the state snapshot.
  */
-public final class StandardOrderSystem implements OrderSystem, FramePhase, SnapshotContributor {
+public final class StandardOrderSystem implements OrderSystem, TickPhase, SnapshotContributor {
     /**
      * Carries the game and the instruction limit of one update to a behavior.
      */
@@ -293,7 +293,7 @@ public final class StandardOrderSystem implements OrderSystem, FramePhase, Snaps
     }
 
     /**
-     * Runs the current order of one unit for one frame.
+     * Runs the current order of one unit for one tick.
      * <p>
      * Runs the behavior of the unit's order type with the context of this system.
      *
@@ -323,7 +323,7 @@ public final class StandardOrderSystem implements OrderSystem, FramePhase, Snaps
     }
 
     /**
-     * Runs this phase of the current frame.
+     * Runs this phase of the current tick.
      * <p>
      * Updates the order of every allocated unit in ascending slot order with the phase instruction limit.
      *

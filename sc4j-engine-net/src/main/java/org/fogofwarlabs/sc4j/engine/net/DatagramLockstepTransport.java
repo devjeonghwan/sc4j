@@ -12,7 +12,7 @@ import java.util.*;
 
 /**
  * Carries the turns of a lockstep session in datagrams between the participants, over the {@link DatagramLink} of a network: the engine's
- * network {@link LockstepTransport} and {@link FrameInputTransport}, one routine for every network the engine plays on.
+ * network {@link LockstepTransport} and {@link TickInputTransport}, one routine for every network the engine plays on.
  * {@link UdpLockstepTransport} binds it to UDP datagram endpoints on a local network,
  * {@link org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkLockstepTransport} to the participants of a Beacon.Link overlay; both send the same
  * datagrams. Every turn gets a sequence number per participant and goes to every other participant; a receiver acknowledges what it holds
@@ -21,8 +21,8 @@ import java.util.*;
  *     <li>{@link TurnDelivery#RESEND} (turn-based sessions): each turn is cut into fragments that fit one datagram of the link, the receiver
  *     reassembles it and answers with an acknowledgement, and the sender sends every unacknowledged turn again after the resend interval of
  *     its {@link TransportTimeouts};</li>
- *     <li>{@link TurnDelivery#REDUNDANT} (frame-stamped inputs, one turn per game loop): every inputs datagram repeats the oldest
- *     unacknowledged turns up to {@value #REDUNDANCY_WINDOW} (as many as fit), with the sender's game loop, its advantage, the times of the
+ *     <li>{@link TurnDelivery#REDUNDANT} (tick-stamped inputs, one turn per tick): every inputs datagram repeats the oldest
+ *     unacknowledged turns up to {@value #REDUNDANCY_WINDOW} (as many as fit), with the sender's tick, its advantage, the times of the
  *     round trip measurement and its acknowledgement of the receiver's turns. A new turn sends the datagram at once; only while no new turn
  *     goes out is it sent again after the resend interval, also to acknowledge the receiver's turns. A turn too long for an inputs datagram
  *     goes out in fragments with resends as in the other delivery.</li>
@@ -75,18 +75,18 @@ import java.util.*;
  *     the sender's drop count (four), the agreed last turn count ({@code -1} while not agreed, four), the departure kind the sender knows
  *     ({@code 0} dropped, {@code 1} left; one byte) and its reason (four), the number of participants in the
  *     sender's departed set (two) and their peer numbers (two each);</li>
- *     <li>inputs (6): the sender's game loop (four bytes), its advantage over the receiver (its loop less the receiver's latest loop it
+ *     <li>inputs (6): the sender's tick (four bytes), its advantage over the receiver (its tick less the receiver's latest tick it
  *     received; four), its clock's time in milliseconds (four), the latest such time it received from the receiver ({@code -1} for none;
  *     four) and the milliseconds since it received it (four), the number of the receiver's turns it holds without gap (four), the sequence
  *     number of the first carried turn (four), the number of carried turns (two) and for each turn its length (two) and its bytes.</li>
  * </ul>
  * <p>
- * The transport is not thread-safe and never blocks: the client calls it from its game loop; {@link #poll()} answers the other participants
+ * The transport is not thread-safe and never blocks: the client calls it from its update loop; {@link #poll()} answers the other participants
  * between turn steps.
  *
  * @param <A> the type of the participants' addresses on the link
  */
-public abstract class DatagramLockstepTransport<A> implements FrameInputTransport {
+public abstract class DatagramLockstepTransport<A> implements TickInputTransport {
     /**
      * The first two bytes of every datagram of the transport.
      */
@@ -271,7 +271,7 @@ public abstract class DatagramLockstepTransport<A> implements FrameInputTranspor
 
         private long inputsSentTime;
         private int acknowledgementSent;
-        private int remoteFrame;
+        private int remoteTick;
         private int remoteAdvantage;
         private int remoteSendTime;
         private long remoteSendReceivedAt;
@@ -304,7 +304,7 @@ public abstract class DatagramLockstepTransport<A> implements FrameInputTranspor
 
             this.inputsSentTime       = NEVER;
             this.acknowledgementSent  = 0;
-            this.remoteFrame          = UNKNOWN;
+            this.remoteTick           = UNKNOWN;
             this.remoteAdvantage      = 0;
             this.remoteSendTime       = NO_ECHO;
             this.remoteSendReceivedAt = 0L;
@@ -441,7 +441,7 @@ public abstract class DatagramLockstepTransport<A> implements FrameInputTranspor
     private int leaveReason;
     private boolean localDropped;
     private @Nullable PeerDeparture localDeparture;
-    private int localFrame;
+    private int localTick;
 
     /**
      * Creates a {@link DatagramLockstepTransport} instance of {@link TurnDelivery#RESEND} before the first turn.
@@ -545,7 +545,7 @@ public abstract class DatagramLockstepTransport<A> implements FrameInputTranspor
         this.leaveReason       = PeerDeparture.NO_REASON;
         this.localDropped      = false;
         this.localDeparture    = null;
-        this.localFrame        = 0;
+        this.localTick         = 0;
     }
 
     /**
@@ -595,48 +595,48 @@ public abstract class DatagramLockstepTransport<A> implements FrameInputTranspor
      * Returns a held turn of a participant without taking it: the receive still takes it at its step.
      *
      * @param peer the participant
-     * @param loop the sequence number of the turn, the game loop of a frame-stamped input
+     * @param tick the sequence number of the turn, the tick of a tick-stamped input
      * @return the turn bytes, without copying, or {@code null} if the transport does not hold it (not arrived yet, or forgotten after its receive)
      * @throws IllegalStateException if the peer does not take part
      */
     @Override
-    public byte @Nullable [] peekTurn(@NotNull LockstepPeer peer, int loop) {
+    public byte @Nullable [] peekTurn(@NotNull LockstepPeer peer, int tick) {
         Participant<A> participant = this.requireParticipant(peer);
 
-        if (loop < participant.firstKeptTurn || loop >= participant.getReadableTurns()) {
+        if (tick < participant.firstKeptTurn || tick >= participant.getReadableTurns()) {
             return null;
         }
 
-        return participant.turns.get(loop - participant.firstKeptTurn);
+        return participant.turns.get(tick - participant.firstKeptTurn);
     }
 
     /**
-     * Sets the local game loop the transport reports with its next inputs datagrams.
+     * Sets the local tick the transport reports with its next inputs datagrams.
      *
-     * @param frame the next game loop the local participant runs
+     * @param tick the next tick the local participant runs
      */
     @Override
-    public void setLocalFrame(int frame) {
-        this.localFrame = frame;
+    public void setLocalTick(int tick) {
+        this.localTick = tick;
     }
 
     /**
-     * Returns the latest game loop a participant reported in its inputs datagrams.
+     * Returns the latest tick a participant reported in its inputs datagrams.
      *
      * @param peer the participant
-     * @return the participant's latest reported game loop, or {@link #UNKNOWN} before its first report
+     * @return the participant's latest reported tick, or {@link #UNKNOWN} before its first report
      * @throws IllegalStateException if the peer does not take part
      */
     @Override
-    public int getRemoteFrame(@NotNull LockstepPeer peer) {
-        return this.requireParticipant(peer).remoteFrame;
+    public int getRemoteTick(@NotNull LockstepPeer peer) {
+        return this.requireParticipant(peer).remoteTick;
     }
 
     /**
-     * Returns how many game loops a participant reported to run ahead of the local participant, as it saw the local loop.
+     * Returns how many ticks a participant reported to run ahead of the local participant, as it saw the local tick.
      *
      * @param peer the participant
-     * @return the participant's reported advantage in game loops, negative if it runs behind, {@code 0} before its first report
+     * @return the participant's reported advantage in ticks, negative if it runs behind, {@code 0} before its first report
      * @throws IllegalStateException if the peer does not take part
      */
     @Override
@@ -1220,7 +1220,7 @@ public abstract class DatagramLockstepTransport<A> implements FrameInputTranspor
     }
 
     private void handleInputs(@NotNull Participant<A> sender, @NotNull ByteBuffer datagram) throws IOException {
-        int frame = datagram.getInt();
+        int tick = datagram.getInt();
         int advantage = datagram.getInt();
         int sendTime = datagram.getInt();
         int echoTime = datagram.getInt();
@@ -1235,8 +1235,8 @@ public abstract class DatagramLockstepTransport<A> implements FrameInputTranspor
             return;
         }
 
-        if (frame >= sender.remoteFrame) {
-            sender.remoteFrame     = frame;
+        if (tick >= sender.remoteTick) {
+            sender.remoteTick      = tick;
             sender.remoteAdvantage = advantage;
         }
 
@@ -1494,7 +1494,7 @@ public abstract class DatagramLockstepTransport<A> implements FrameInputTranspor
 
     /**
      * Sends a participant the inputs datagram: the oldest local turns it did not acknowledge, up to the redundancy window and as many as fit,
-     * with the local game loop, the round trip times and the acknowledgement of its turns. A turn too long for the datagram at its front goes
+     * with the local tick, the round trip times and the acknowledgement of its turns. A turn too long for the datagram at its front goes
      * out in fragments, when its resend is due, and the datagram carries the turns after it.
      */
     private void sendInputs(@NotNull Participant<A> receiver, long now) throws IOException {
@@ -1534,11 +1534,11 @@ public abstract class DatagramLockstepTransport<A> implements FrameInputTranspor
         }
 
         ByteBuffer datagram = this.startDatagram(MessageType.INPUTS, length);
-        int advantage = receiver.remoteFrame == UNKNOWN ? 0 : this.localFrame - receiver.remoteFrame;
+        int advantage = receiver.remoteTick == UNKNOWN ? 0 : this.localTick - receiver.remoteTick;
         boolean echoed = receiver.remoteSendTime != NO_ECHO;
         int heldTurns = receiver.getHeldTurns();
 
-        datagram.putInt(this.localFrame).putInt(advantage).putInt((int) now).putInt(echoed ? receiver.remoteSendTime : NO_ECHO)
+        datagram.putInt(this.localTick).putInt(advantage).putInt((int) now).putInt(echoed ? receiver.remoteSendTime : NO_ECHO)
                 .putInt(echoed ? (int) (now - receiver.remoteSendReceivedAt) : 0).putInt(heldTurns).putInt(first).putShort((short) count);
 
         for (int index = 0; index < count; index++) {

@@ -11,11 +11,11 @@ import org.jetbrains.annotations.NotNull;
  * player of the game does not hold.
  * <ul>
  *     <li>{@link #ALWAYS} holds; {@link #NEVER} does not.</li>
- *     <li>{@link #ELAPSED_FRAMES}: the game's frame counter compares with the amount.</li>
+ *     <li>{@link #ELAPSED_TICKS}: the game's tick counter compares with the amount.</li>
  *     <li>{@link #UNIT_COUNT}: the number of the player's units of the unit type and trait (any if absent) in the area (the whole map if absent)
  *     compares with the amount ({@link StandardTriggerContext#countUnits}).</li>
  *     <li>{@link #OPPONENTS_DEFEATED}: every opponent of the player lost ({@link StandardTriggerContext#isEveryOpponentDefeated}).</li>
- *     <li>{@link #TIMER}: the frames the timer still counts down compare with the amount.</li>
+ *     <li>{@link #TIMER}: the ticks the timer still counts down compare with the amount.</li>
  *     <li>{@link #RESOURCE_AMOUNT}: the player's amount of the resource kind ({@link EconomySystem#getAmount}) compares with the amount; it does
  *     not hold without resource kind or economy system.</li>
  * </ul>
@@ -30,9 +30,9 @@ public final class StandardTriggerConditionUtils {
      */
     public static final int NEVER = 1;
     /**
-     * The type id of the condition on the elapsed frames.
+     * The type id of the condition on the elapsed ticks.
      */
-    public static final int ELAPSED_FRAMES = 2;
+    public static final int ELAPSED_TICKS = 2;
     /**
      * The type id of the condition on the number of a player's units.
      */
@@ -64,7 +64,7 @@ public final class StandardTriggerConditionUtils {
     public static void register(@NotNull TriggerRegistry<TriggerCondition<StandardTriggerContext, ConditionRecord>> registry) {
         registry.register(ALWAYS, (context, condition) -> true);
         registry.register(NEVER, (context, condition) -> false);
-        registry.register(ELAPSED_FRAMES, (context, condition) -> condition.getComparison().test(context.getGame().getClock().getFrame(),
+        registry.register(ELAPSED_TICKS, (context, condition) -> condition.getComparison().test(context.getGame().getClock().getGameTime(),
                                                                                                  condition.getAmount()));
         registry.register(UNIT_COUNT, StandardTriggerConditionUtils::testUnitCount);
         registry.register(OPPONENTS_DEFEATED, StandardTriggerConditionUtils::testOpponentsDefeated);

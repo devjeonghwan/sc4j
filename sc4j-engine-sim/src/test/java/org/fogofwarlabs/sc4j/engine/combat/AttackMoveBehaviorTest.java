@@ -66,8 +66,8 @@ final class AttackMoveBehaviorTest {
 
         game.getOrders().issue(unit, this.attackMove, 400, 100, null, 0);
 
-        for (int frame = 0; frame < FRAME_LIMIT && unit.getOrderType() != this.idle; frame++) {
-            game.getFrameRunner().runFrame();
+        for (int tick = 0; tick < FRAME_LIMIT && unit.getOrderType() != this.idle; tick++) {
+            game.getTickRunner().runTick();
         }
 
         Assertions.assertFalse(game.getUnits().isAllocated(enemy.getIndex()));
@@ -85,8 +85,8 @@ final class AttackMoveBehaviorTest {
 
         game.getOrders().issue(unit, this.patrol, 200, 100, null, 0);
 
-        for (int frame = 0; frame < FRAME_LIMIT && !returned; frame++) {
-            game.getFrameRunner().runFrame();
+        for (int tick = 0; tick < FRAME_LIMIT && !returned; tick++) {
+            game.getTickRunner().runTick();
 
             reachedFarEnd |= unit.getPositionX() >= 200 - ARRIVAL_DISTANCE;
             returned = reachedFarEnd && unit.getPositionX() <= 20 + ARRIVAL_DISTANCE;
@@ -103,14 +103,14 @@ final class AttackMoveBehaviorTest {
         Unit far = this.createUnit(game, 1, this.peasant, 100 + ACQUISITION_RANGE - 10, 100);
 
         game.getOrders().issue(unit, this.holdPosition, 0, 0, null, 0);
-        this.runFrames(game, 100);
+        this.runTicks(game, 100);
 
         Assertions.assertEquals(100, unit.getPositionX());
         Assertions.assertTrue(game.getUnits().isAllocated(far.getIndex()));
 
         Unit near = this.createUnit(game, 1, this.peasant, 100, 100 + WEAPON_RANGE - 4);
 
-        this.runFrames(game, 200);
+        this.runTicks(game, 200);
 
         Assertions.assertFalse(game.getUnits().isAllocated(near.getIndex()));
         Assertions.assertTrue(game.getUnits().isAllocated(far.getIndex()));
@@ -119,9 +119,9 @@ final class AttackMoveBehaviorTest {
         Assertions.assertSame(this.holdPosition, unit.getOrderType());
     }
 
-    private void runFrames(@NotNull Game game, int count) {
-        for (int frame = 0; frame < count; frame++) {
-            game.getFrameRunner().runFrame();
+    private void runTicks(@NotNull Game game, int count) {
+        for (int tick = 0; tick < count; tick++) {
+            game.getTickRunner().runTick();
         }
     }
 
@@ -140,8 +140,8 @@ final class AttackMoveBehaviorTest {
                 .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
-                .addFramePhase(AttackMoveBehaviorTest::updateOrders)
-                .addFramePhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
+                .addTickPhase(AttackMoveBehaviorTest::updateOrders)
+                .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
 
         StandardCombatSystem.addColumns(builder);
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);

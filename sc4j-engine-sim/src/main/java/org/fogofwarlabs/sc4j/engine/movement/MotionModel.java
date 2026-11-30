@@ -436,7 +436,7 @@ public final class MotionModel {
 
     /**
      * Points the desired direction at the waypoint, or at the direction target when the object stands on its waypoint, and applies the turn of
-     * one frame.
+     * one tick.
      *
      * @param object the moving object
      */
@@ -480,7 +480,7 @@ public final class MotionModel {
 
     /**
      * Turns the heading toward the desired movement direction by the turn rate; the turn rate of a motion profile with an accelerating turn
-     * grows by one each frame, and the ordered flag clears once the object faces its direction.
+     * grows by one each tick, and the ordered flag clears once the object faces its direction.
      *
      * @param <E>        the object class
      * @param object     the turning object
@@ -509,7 +509,7 @@ public final class MotionModel {
     }
 
     /**
-     * Updates the speed of one frame by the movement control: stops at the destination, accelerates toward the top speed, or decelerates when
+     * Updates the speed of one tick by the movement control: stops at the destination, accelerates toward the top speed, or decelerates when
      * the object must turn first or reaches its stopping distance.
      *
      * @param <E>        the object class
@@ -579,7 +579,7 @@ public final class MotionModel {
 
     /**
      * Checks whether an object near its waypoint must brake because its turn toward the desired direction takes longer than the way left: the
-     * frames of the turn times the next speed, times the braking margin, against the distance to the waypoint.
+     * ticks of the turn times the next speed, times the braking margin, against the distance to the waypoint.
      */
     private boolean mustBrakeForTurn(@NotNull MovingEntity object) {
         int turn = object.getTurnRate();
@@ -596,8 +596,8 @@ public final class MotionModel {
             return false;
         }
 
-        long frames = (difference + turn - 1L) / turn;
-        long turnDistance = (frames * object.getNextSpeed() >> FRACTION_BITS) * this.brakingMarginPercent / PERCENT;
+        long ticks = (difference + turn - 1L) / turn;
+        long turnDistance = (ticks * object.getNextSpeed() >> FRACTION_BITS) * this.brakingMarginPercent / PERCENT;
 
         return turnDistance > distance;
     }

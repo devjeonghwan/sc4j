@@ -20,7 +20,7 @@ import java.util.List;
 
 /**
  * Tests the motion of the demo's units on Ashen Ford: a group sent to one point settles there and then stands still (no unit is pushed to and
- * fro), a group sent across the map searches its path once on the order and rarely afterwards, so that the cost of a frame of a long move stays
+ * fro), a group sent across the map searches its path once on the order and rarely afterwards, so that the cost of a tick of a long move stays
  * near that of a short one, a scattered group attack-moved into the built base of a computer player searches few cells, and a unit that fights
  * an enemy in range stands where it is while a teammate presses in behind it.
  */
@@ -30,31 +30,31 @@ final class DemoMotionTest {
     private static final int GROUP_Y = 1250;
     private static final int GATHER_X = 1450;
     private static final int GATHER_Y = 1150;
-    private static final int SETTLE_FRAMES = 500;
-    private static final int STILL_FRAMES = 200;
+    private static final int SETTLE_TICKS = 500;
+    private static final int STILL_TICKS = 200;
     private static final int SHORT_TARGET_X = 1700;
     private static final int SHORT_TARGET_Y = 1450;
     private static final int LONG_TARGET_X = 300;
     private static final int LONG_TARGET_Y = 1700;
-    private static final int MOVE_FRAMES = 600;
+    private static final int MOVE_TICKS = 600;
     private static final int MAXIMUM_ORDER_SEARCHES = 4;
     private static final int MAXIMUM_SEARCHES_PER_UNIT = 2;
     private static final int MAXIMUM_COST_RATIO = 4;
     private static final int WARM_UP_RUNS = 2;
-    private static final int BASE_BUILDING_FRAMES = 12000;
+    private static final int BASE_BUILDING_TICKS = 12000;
     private static final int SCATTERED_GROUP_SIZE = 40;
     private static final int SCATTER_LEFT = 150;
     private static final int SCATTER_TOP = 150;
     private static final int SCATTER_SIZE = 600;
     private static final int SCATTER_STEP_X = 7919;
     private static final int SCATTER_STEP_Y = 104729;
-    private static final int ATTACK_MOVE_FRAMES = 300;
+    private static final int ATTACK_MOVE_TICKS = 300;
     private static final long MAXIMUM_ATTACK_MOVE_CELLS = 300000;
     private static final int FIGHT_X = 1000;
     private static final int FIGHT_Y = 900;
     private static final int ENEMY_OFFSET = 40;
-    private static final int FIGHT_FRAMES = 300;
-    private static final int MINIMUM_FIGHTING_FRAMES = 20;
+    private static final int FIGHT_TICKS = 300;
+    private static final int MINIMUM_FIGHTING_TICKS = 20;
 
     @Test
     void a_settled_group_stands_still() throws IOException {
@@ -67,7 +67,7 @@ final class DemoMotionTest {
                 game.getOrders().issue(unit, move, GATHER_X, GATHER_Y, null, 0);
             }
 
-            runFrames(game, SETTLE_FRAMES);
+            runTicks(game, SETTLE_TICKS);
 
             int[] positionX = new int[units.size()];
             int[] positionY = new int[units.size()];
@@ -77,15 +77,15 @@ final class DemoMotionTest {
                 positionY[index] = units.get(index).getPositionY();
             }
 
-            for (int frame = 0; frame < STILL_FRAMES; frame++) {
-                game.getFrameRunner().runFrame();
+            for (int tick = 0; tick < STILL_TICKS; tick++) {
+                game.getTickRunner().runTick();
 
                 for (int index = 0; index < units.size(); index++) {
                     Unit unit = units.get(index);
 
                     Assertions.assertTrue(game.getMovement().isAtDestination(unit), "unit " + unit.getIndex() + " arrived");
-                    Assertions.assertEquals(positionX[index], unit.getPositionX(), "x of unit " + unit.getIndex() + " in frame " + frame);
-                    Assertions.assertEquals(positionY[index], unit.getPositionY(), "y of unit " + unit.getIndex() + " in frame " + frame);
+                    Assertions.assertEquals(positionX[index], unit.getPositionX(), "x of unit " + unit.getIndex() + " in tick " + tick);
+                    Assertions.assertEquals(positionY[index], unit.getPositionY(), "y of unit " + unit.getIndex() + " in tick " + tick);
                 }
             }
         }
@@ -127,7 +127,7 @@ final class DemoMotionTest {
             Assertions.assertNotNull(enemyStart);
             List<Unit> units = new ArrayList<>();
 
-            runFrames(game, BASE_BUILDING_FRAMES);
+            runTicks(game, BASE_BUILDING_TICKS);
 
             for (int index = 0; index < SCATTERED_GROUP_SIZE; index++) {
                 Unit unit = production.createUnit(game.getPlayer(0), content.requireUnitType(index % 3 == 2 ? "longeye" : "pikeward"),
@@ -144,7 +144,7 @@ final class DemoMotionTest {
 
             long cells = paths.getSearchedCellCount();
 
-            runFrames(game, ATTACK_MOVE_FRAMES);
+            runTicks(game, ATTACK_MOVE_TICKS);
 
             Assertions.assertTrue(paths.getSearchedCellCount() - cells <= MAXIMUM_ATTACK_MOVE_CELLS,
                                   "searched cells: " + (paths.getSearchedCellCount() - cells));
@@ -162,35 +162,35 @@ final class DemoMotionTest {
             Unit front = production.createUnit(game.getPlayer(0), pikeward, FIGHT_X, FIGHT_Y, 0);
             Unit behind = production.createUnit(game.getPlayer(0), pikeward, FIGHT_X, FIGHT_Y, 0);
             OrderType attack = scenario.getContent().getOrders().getAttack();
-            int fightingFrames = 0;
+            int fightingTicks = 0;
 
             Assertions.assertNotNull(enemy);
             Assertions.assertNotNull(front);
             Assertions.assertNotNull(behind);
 
-            game.getFrameRunner().runFrame();
+            game.getTickRunner().runTick();
 
-            for (int frame = 0; frame < FIGHT_FRAMES && enemy.getHitPoints() > 0 && front.getHitPoints() > 0; frame++) {
+            for (int tick = 0; tick < FIGHT_TICKS && enemy.getHitPoints() > 0 && front.getHitPoints() > 0; tick++) {
                 boolean fighting = front.getOrderType() == attack && game.getMovement().isAtDestination(front);
                 int frontX = front.getPositionX();
                 int frontY = front.getPositionY();
 
-                game.getFrameRunner().runFrame();
+                game.getTickRunner().runTick();
 
                 if (fighting && front.getOrderType() == attack && game.getMovement().isAtDestination(front)) {
-                    fightingFrames++;
+                    fightingTicks++;
 
-                    Assertions.assertEquals(frontX, front.getPositionX(), "x of the fighting unit in frame " + frame);
-                    Assertions.assertEquals(frontY, front.getPositionY(), "y of the fighting unit in frame " + frame);
+                    Assertions.assertEquals(frontX, front.getPositionX(), "x of the fighting unit in tick " + tick);
+                    Assertions.assertEquals(frontY, front.getPositionY(), "y of the fighting unit in tick " + tick);
                 }
             }
 
-            Assertions.assertTrue(fightingFrames >= MINIMUM_FIGHTING_FRAMES, "frames the front unit fought: " + fightingFrames);
+            Assertions.assertTrue(fightingTicks >= MINIMUM_FIGHTING_TICKS, "ticks the front unit fought: " + fightingTicks);
         }
     }
 
     /**
-     * Sends a group to a point, checks its path searches and returns the simulation time of the move's frames in nanoseconds.
+     * Sends a group to a point, checks its path searches and returns the simulation time of the move's ticks in nanoseconds.
      */
     private static long measureMove(@NotNull DemoGameScenario scenario, int targetX, int targetY) {
         Game game = createGame(scenario);
@@ -205,12 +205,12 @@ final class DemoMotionTest {
         int searches = paths.getSearchCount();
         long start = System.nanoTime();
 
-        game.getFrameRunner().runFrame();
+        game.getTickRunner().runTick();
 
         Assertions.assertTrue(paths.getSearchCount() - searches <= MAXIMUM_ORDER_SEARCHES,
-                              "searches on the order frame: " + (paths.getSearchCount() - searches));
+                              "searches on the order tick: " + (paths.getSearchCount() - searches));
 
-        runFrames(game, MOVE_FRAMES - 1);
+        runTicks(game, MOVE_TICKS - 1);
 
         long time = System.nanoTime() - start;
 
@@ -251,9 +251,9 @@ final class DemoMotionTest {
         return units;
     }
 
-    private static void runFrames(@NotNull Game game, int count) {
-        for (int frame = 0; frame < count; frame++) {
-            game.getFrameRunner().runFrame();
+    private static void runTicks(@NotNull Game game, int count) {
+        for (int tick = 0; tick < count; tick++) {
+            game.getTickRunner().runTick();
         }
     }
 }

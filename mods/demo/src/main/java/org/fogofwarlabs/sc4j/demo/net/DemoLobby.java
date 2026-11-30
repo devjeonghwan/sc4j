@@ -277,17 +277,17 @@ public final class DemoLobby implements Closeable {
     }
 
     /**
-     * @return the rules of a frame-stamped game the host starts, or {@code null} for a turn-based game
+     * @return the rules of a tick-stamped game the host starts, or {@code null} for a turn-based game
      */
     public @Nullable RollbackSettings getRollbackSettings() {
         return this.rollbackSettings;
     }
 
     /**
-     * Sets whether the host starts a frame-stamped game ({@link org.fogofwarlabs.sc4j.engine.rollback.RollbackSession}) under rules, or a
+     * Sets whether the host starts a tick-stamped game ({@link org.fogofwarlabs.sc4j.engine.rollback.RollbackSession}) under rules, or a
      * turn-based one; a joiner takes the host's choice with the start.
      *
-     * @param rollbackSettings the rules of a frame-stamped game, or {@code null} for a turn-based game
+     * @param rollbackSettings the rules of a tick-stamped game, or {@code null} for a turn-based game
      */
     public void setRollbackSettings(@Nullable RollbackSettings rollbackSettings) {
         this.rollbackSettings = rollbackSettings;
@@ -367,7 +367,7 @@ public final class DemoLobby implements Closeable {
     }
 
     /**
-     * Receives the network's datagrams between the game's loops: polls the Beacon.Link session (its channels carry the game); on this
+     * Receives the network's datagrams between the game's ticks: polls the Beacon.Link session (its channels carry the game); on this
      * computer the game's transport receives from its endpoint itself.
      *
      * @throws java.io.UncheckedIOException if the session's socket fails

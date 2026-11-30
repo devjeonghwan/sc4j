@@ -9,8 +9,8 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepSession;
 import org.fogofwarlabs.sc4j.engine.lockstep.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.rollback.FrameEffects;
-import org.fogofwarlabs.sc4j.engine.rollback.FrameListener;
+import org.fogofwarlabs.sc4j.engine.rollback.TickEffects;
+import org.fogofwarlabs.sc4j.engine.rollback.TickListener;
 import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -19,14 +19,14 @@ import org.jetbrains.annotations.Nullable;
  * Holds one game a client runs, as a {@link GameSessionFactory} creates it: the game, the read-only {@link GameView} the client draws from,
  * the local player and the {@link CommandSink} the client's commands go to (a local queue, the mod's own turn buffer or the network session's
  * outgoing turns), or no sink for a replay. The session's {@link ControllerCommandSource} is the one path of the commands into the game; its
- * {@link CommandPoint} says who applies it. With {@link CommandPoint#FRAME_RUNNER} the client advances the game with {@link #runFrame} at the
- * game speed it chooses, and a network game over an engine {@link NetworkSession} runs a frame only once the session lets it (the turns of a
- * {@link LockstepSession} arrived, or a {@link RollbackSession} confirmed or predicted the loop's inputs); with {@link CommandPoint#MOD_LOOP}
- * the mod's own game loop applies the source and runs the frames.
+ * {@link CommandPoint} says who applies it. With {@link CommandPoint#TICK_RUNNER} the client advances the game with {@link #runTick} at the
+ * game speed it chooses, and a network game over an engine {@link NetworkSession} runs a tick only once the session lets it (the turns of a
+ * {@link LockstepSession} arrived, or a {@link RollbackSession} confirmed or predicted the tick's inputs); with {@link CommandPoint#MOD_LOOP}
+ * the mod's own loop applies the source and runs the ticks.
  * <p>
- * The effects the client derives from the simulation (sounds, messages, pings) go through the session's {@link FrameEffects} journal
- * ({@link #getFrameEffects()}), fed by a {@link FrameListener} ({@link #setFrameListener}) that hears every game loop the game runs: a rollback
- * session runs loops again, and the journal plays each effect once and cancels the ones a loop run again no longer has.
+ * The effects the client derives from the simulation (sounds, messages, pings) go through the session's {@link TickEffects} journal
+ * ({@link #getTickEffects()}), fed by a {@link TickListener} ({@link #setTickListener}) that hears every tick the game runs: a rollback
+ * session runs ticks again, and the journal plays each effect once and cancels the ones a tick run again no longer has.
  */
 public final class GameSession {
     /**
@@ -55,22 +55,21 @@ public final class GameSession {
     private final @NotNull ControllerCommandSource commandSource;
     private final @Nullable CommandSink commandSink;
     private final @Nullable NetworkSession networkSession;
-    private final @NotNull FrameEffects frameEffects;
+    private final @NotNull TickEffects tickEffects;
 
-    private @Nullable FrameListener frameListener;
-    private int loop;
+    private @Nullable TickListener tickListener;
 
     /**
      * Creates a {@link GameSession} instance.
      *
      * @param kind           where the session's commands come from
-     * @param game           the game, whose frame runner already has the session's command source if the frame runner applies it
+     * @param game           the game, whose tick runner already has the session's command source if the tick runner applies it
      * @param localPlayer    the player of the person at this machine, or {@code null} for a session without local player
      * @param view           the read-only view of the game
      * @param commandPoint   who applies the session's commands
      * @param commandSource  the game's command source over the session's controllers
      * @param commandSink    the sink of the local player's commands, or {@code null} for a session without local player
-     * @param networkSession the engine network session the frames wait for, or {@code null} for a session without one
+     * @param networkSession the engine network session the ticks wait for, or {@code null} for a session without one
      */
     GameSession(@NotNull Kind kind,
                 @NotNull Game game,
@@ -88,10 +87,9 @@ public final class GameSession {
         this.commandSource  = commandSource;
         this.commandSink    = commandSink;
         this.networkSession = networkSession;
-        this.frameEffects   = networkSession instanceof RollbackSession rollback ? rollback.getEffects() : new FrameEffects();
+        this.tickEffects    = networkSession instanceof RollbackSession rollback ? rollback.getEffects() : new TickEffects();
 
-        this.frameListener = null;
-        this.loop          = 0;
+        this.tickListener = null;
     }
 
     /**
@@ -123,7 +121,7 @@ public final class GameSession {
     }
 
     /**
-     * @return who applies the session's commands: the game's frame runner or the mod's own game loop
+     * @return who applies the session's commands: the game's tick runner or the mod's own loop
      */
     public @NotNull CommandPoint getCommandPoint() {
         return this.commandPoint;
@@ -131,7 +129,7 @@ public final class GameSession {
 
     /**
      * Returns the game's command source over the session's controllers, the one path of the commands into the game. A replay recorder of the
-     * game is set on it ({@link ControllerCommandSource#setRecorder}) before the first frame.
+     * game is set on it ({@link ControllerCommandSource#setRecorder}) before the first tick.
      *
      * @return the command source
      */
@@ -154,30 +152,30 @@ public final class GameSession {
     }
 
     /**
-     * @return the journal of the effects the client derives from the simulation: the rollback session's, or one that confirms each loop after
+     * @return the journal of the effects the client derives from the simulation: the rollback session's, or one that confirms each tick after
      *         it ran
      */
-    public @NotNull FrameEffects getFrameEffects() {
-        return this.frameEffects;
+    public @NotNull TickEffects getTickEffects() {
+        return this.tickEffects;
     }
 
     /**
-     * Sets the listener of the game loops the game runs, which derives the effects of each loop: the rollback session calls it for every run of
-     * a loop and every restore, the session itself after every frame of {@link #runFrame}.
+     * Sets the listener of the ticks the game runs, which derives the effects of each tick: the rollback session calls it for every run of
+     * a tick and every restore, the session itself after every tick of {@link #runTick}.
      *
      * @param listener the listener, or {@code null} for none
      */
-    public void setFrameListener(@Nullable FrameListener listener) {
+    public void setTickListener(@Nullable TickListener listener) {
         if (this.networkSession instanceof RollbackSession rollback) {
-            rollback.setFrameListener(listener);
+            rollback.setTickListener(listener);
         }
 
-        this.frameListener = listener;
+        this.tickListener = listener;
     }
 
     /**
-     * Sets the recorder of the commands of every loop the game runs for good, for example a replay recorder, before the first loop: on the
-     * command source ({@link ControllerCommandSource#setRecorder}), or on a rollback session, which records each loop once it is confirmed.
+     * Sets the recorder of the commands of every tick the game runs for good, for example a replay recorder, before the first tick: on the
+     * command source ({@link ControllerCommandSource#setRecorder}), or on a rollback session, which records each tick once it is confirmed.
      *
      * @param recorder the recorder, or {@code null} to record nothing
      */
@@ -191,41 +189,41 @@ public final class GameSession {
 
 
     /**
-     * Runs one frame of the game if it may run: the frame runner applies the due commands and runs the frame's phases. A session with a
-     * network session lets it run the frame ({@link NetworkSession#runFrame}), which runs nothing while it waits for a participant. Without a
-     * rollback session, the frame listener hears the frame and the effect journal confirms it.
+     * Runs one tick of the game if it may run: the tick runner applies the due commands and runs the tick's phases. A session with a
+     * network session lets it run the tick ({@link NetworkSession#runTick}), which runs nothing while it waits for a participant. Without a
+     * rollback session, the tick listener hears the tick and the effect journal confirms it.
      *
-     * @return {@code true} if a new frame ran, {@code false} otherwise (the network session waits)
-     * @throws IllegalStateException if the mod's own game loop runs the session's frames ({@link CommandPoint#MOD_LOOP})
+     * @return {@code true} if a new tick ran, {@code false} otherwise (the network session waits)
+     * @throws IllegalStateException if the mod's own loop runs the session's ticks ({@link CommandPoint#MOD_LOOP})
      */
-    public boolean runFrame() {
-        if (this.commandPoint != CommandPoint.FRAME_RUNNER) {
-            throw Exceptions.newIllegalStateException("The own game loop of the mod runs the frames of this session ({0}).", this.commandPoint);
+    public boolean runTick() {
+        if (this.commandPoint != CommandPoint.TICK_RUNNER) {
+            throw Exceptions.newIllegalStateException("The own loop of the mod runs the ticks of this session ({0}).", this.commandPoint);
         }
 
         NetworkSession network = this.networkSession;
 
         if (network instanceof RollbackSession) {
-            return network.runFrame(this.game);
+            return network.runTick(this.game);
         }
 
         if (network != null) {
-            if (!network.runFrame(this.game)) {
+            if (!network.runTick(this.game)) {
                 return false;
             }
         } else {
-            this.game.getFrameRunner().runFrame();
+            this.game.getTickRunner().runTick();
         }
 
-        FrameListener listener = this.frameListener;
-        int ran = this.loop++;
+        TickListener listener = this.tickListener;
+        int ran = this.game.getClock().getTick() - 1;
 
         if (listener != null) {
-            listener.onFrame(this.game, ran);
+            listener.onTick(this.game, ran);
         }
 
-        this.frameEffects.endFrame(ran);
-        this.frameEffects.confirm(this.loop);
+        this.tickEffects.endTick(ran);
+        this.tickEffects.confirm(ran + 1);
 
         return true;
     }

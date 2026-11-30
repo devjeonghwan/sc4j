@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
+import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
 import org.fogofwarlabs.sc4j.engine.client.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
@@ -22,9 +23,9 @@ import java.nio.file.Path;
  */
 final class DemoMenuSceneTest {
     /**
-     * The game loops of the shown outcome and their game time at normal speed.
+     * The ticks of the shown outcome and their game time at normal speed.
      */
-    private static final long OUTCOME_LOOPS = 5667;
+    private static final int OUTCOME_TICKS = 5667;
     private static final @NotNull String OUTCOME_TIME = "Game time 3:58";
 
     private static <S extends ClientScene> @NotNull S show(@NotNull DemoClientScenario scenario, @NotNull S scene) throws IOException {
@@ -55,7 +56,7 @@ final class DemoMenuSceneTest {
             DemoDialogAssert.assertShownWhole(scenario.getClient(), setup.requireDialog(), "the game setup");
 
             GameFileListScene replays = show(scenario, GameFileListScene.createReplayList("Replays", demo.getTheme(), DemoClient.REPLAY_FOLDER,
-                                                                                          DemoGameScene.LOOP_MILLISECONDS, menu));
+                                                                                          DemoRules.TICK_RATE, menu));
 
             DemoDialogAssert.assertShownWhole(scenario.getClient(), replays.getDialog(), "the replay list");
 
@@ -71,7 +72,7 @@ final class DemoMenuSceneTest {
             scenario.runFrame();
 
             OutcomeScene outcome = show(scenario, new OutcomeScene(demo, menu, PlayerOutcome.VICTORY, demo.getContent().getFactions().getFirst(),
-                                                                   "Ashen Ford", OUTCOME_LOOPS, ""));
+                                                                   "Ashen Ford", OUTCOME_TICKS, ""));
 
             DemoDialogAssert.assertShownWhole(scenario.getClient(), outcome.requireDialog(), "the outcome");
             Assertions.assertEquals(OUTCOME_TIME, outcome.requireControl(OutcomeScene.LENGTH_ID).getText(), "the outcome shows the game time");

@@ -21,7 +21,7 @@ This repository holds the engine, the runtime, the launcher, Beacon.Link and the
 
 ## Features
 
-- Deterministic lockstep simulation with a state hash per game loop; default systems for path finding, movement, collision, visibility, economy, harvest, combat, projectiles, production, orders, triggers and computer players, each replaceable by a mod.
+- Deterministic lockstep simulation with a state hash per tick; default systems for path finding, movement, collision, visibility, economy, harvest, combat, projectiles, production, orders, triggers and computer players, each replaceable by a mod.
 - Standard data pack (JSON, PNG, WAV) and one-file JSON maps.
 - Client: scenes, input, OpenGL renderer, square and isometric projections, a default in-game screen with HUD, audio and video.
 - Replays and saved games, bound to the mod identity that wrote them.

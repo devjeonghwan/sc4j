@@ -59,7 +59,7 @@ public final class MotionProfileDefinition {
         }
 
         /**
-         * Sets the acceleration, in the speed unit of the mod per frame.
+         * Sets the acceleration, in the speed unit of the mod per tick.
          *
          * @param acceleration the value
          * @return this instance for chaining
@@ -83,7 +83,7 @@ public final class MotionProfileDefinition {
         }
 
         /**
-         * Sets the direction change per frame, in the direction unit of the mod.
+         * Sets the direction change per tick, in the direction unit of the mod.
          *
          * @param turnRate the value
          * @return this instance for chaining
@@ -95,7 +95,7 @@ public final class MotionProfileDefinition {
         }
 
         /**
-         * Sets whether the turn rate of an object grows by one each frame it turns.
+         * Sets whether the turn rate of an object grows by one each tick it turns.
          *
          * @param acceleratingTurn the value
          * @return this instance for chaining
@@ -148,7 +148,7 @@ public final class MotionProfileDefinition {
     }
 
     /**
-     * @return the acceleration, in the speed unit of the mod per frame
+     * @return the acceleration, in the speed unit of the mod per tick
      */
     public int getAcceleration() {
         return this.acceleration;
@@ -162,14 +162,14 @@ public final class MotionProfileDefinition {
     }
 
     /**
-     * @return the direction change per frame, in the direction unit of the mod
+     * @return the direction change per tick, in the direction unit of the mod
      */
     public int getTurnRate() {
         return this.turnRate;
     }
 
     /**
-     * @return {@code true} if the turn rate of an object grows by one each frame it turns, {@code false} otherwise
+     * @return {@code true} if the turn rate of an object grows by one each tick it turns, {@code false} otherwise
      */
     public boolean isAcceleratingTurn() {
         return this.acceleratingTurn;

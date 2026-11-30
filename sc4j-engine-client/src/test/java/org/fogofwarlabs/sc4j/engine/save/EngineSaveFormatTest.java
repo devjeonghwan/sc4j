@@ -16,21 +16,21 @@ import java.util.Arrays;
 
 /**
  * Tests the engine save format with an engine-only skirmish game: a game saved to a file and loaded into a new game reaches the saved game's
- * state hash in every later frame, and a saved game of another mod identity, a truncated, damaged or foreign file and a newer format version
+ * state hash in every later tick, and a saved game of another mod identity, a truncated, damaged or foreign file and a newer format version
  * are refused.
  */
 final class EngineSaveFormatTest {
-    private static final int SAVE_FRAME = 700;
-    private static final int LATER_FRAME_COUNT = 800;
+    private static final int SAVE_TICK = 700;
+    private static final int LATER_TICK_COUNT = 800;
     private static final int TRUNCATED_BYTES = 7;
     private static final int FORMAT_VERSION_OFFSET = 5;
 
-    private static long @NotNull [] runFrames(@NotNull Game game, int count) {
+    private static long @NotNull [] runTicks(@NotNull Game game, int count) {
         long[] hashes = new long[count];
 
-        for (int frame = 0; frame < count; frame++) {
-            game.getFrameRunner().runFrame();
-            hashes[frame] = game.computeStateHash();
+        for (int tick = 0; tick < count; tick++) {
+            game.getTickRunner().runTick();
+            hashes[tick] = game.computeStateHash();
         }
 
         return hashes;
@@ -46,13 +46,13 @@ final class EngineSaveFormatTest {
     }
 
     @Test
-    void saved_skirmish_loaded_from_its_file_reaches_the_saved_game_state_hash_every_later_frame() throws IOException {
+    void saved_skirmish_loaded_from_its_file_reaches_the_saved_game_state_hash_every_later_tick() throws IOException {
         Game saved = this.scenario.createGame(this.scenario.createSetup(ReplayGameScenario.SEED));
 
-        runFrames(saved, SAVE_FRAME);
+        runTicks(saved, SAVE_TICK);
 
         byte[] contents = this.format.write(this.format.createSave(saved));
-        long[] expected = runFrames(saved, LATER_FRAME_COUNT);
+        long[] expected = runTicks(saved, LATER_TICK_COUNT);
         EngineSave loaded = this.format.read(contents);
         SaveSummary summary = this.format.readSummary(contents);
         Game resumed = this.scenario.createGame(loaded.getSetup());
@@ -62,11 +62,11 @@ final class EngineSaveFormatTest {
         Assertions.assertTrue(this.format.isSave(contents));
         Assertions.assertEquals(EngineSaveFormat.FILE_EXTENSION, this.format.getFileExtension());
         Assertions.assertEquals(saved.getSetup().getMap().getName(), summary.getMapName());
-        Assertions.assertEquals(SAVE_FRAME, summary.getFrame());
+        Assertions.assertEquals(SAVE_TICK, summary.getTick());
         Assertions.assertEquals(saved.getSetup().getPlayers().size(), summary.getPlayerCount());
         Assertions.assertEquals(ReplayGameScenario.SEED, loaded.getSetup().getSeed());
-        Assertions.assertEquals(SAVE_FRAME, resumed.getClock().getFrame());
-        Assertions.assertArrayEquals(expected, runFrames(resumed, LATER_FRAME_COUNT));
+        Assertions.assertEquals(SAVE_TICK, resumed.getClock().getGameTime());
+        Assertions.assertArrayEquals(expected, runTicks(resumed, LATER_TICK_COUNT));
     }
 
     @Test
@@ -90,7 +90,7 @@ final class EngineSaveFormatTest {
     void read_should_refuse_a_truncated_damaged_foreign_or_newer_file_with_a_clear_error() {
         Game saved = this.scenario.createGame(this.scenario.createSetup(ReplayGameScenario.SEED));
 
-        runFrames(saved, SAVE_FRAME);
+        runTicks(saved, SAVE_TICK);
 
         byte[] contents = this.format.write(this.format.createSave(saved));
         byte[] damaged = contents.clone();

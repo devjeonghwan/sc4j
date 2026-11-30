@@ -10,13 +10,13 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Runs one machine's part of an engine network game: the turn-based {@link LockstepSession} or the frame-stamped
+ * Runs one machine's part of an engine network game: the turn-based {@link LockstepSession} or the tick-stamped
  * {@link org.fogofwarlabs.sc4j.engine.rollback.RollbackSession}. A client drives either the same way: it submits the local player's commands to
  * {@link #getOutgoingSink()}, makes the session's {@link #getController()} the game's command source controller, {@link #attach}es the session
- * to the game and calls {@link #runFrame} at its game speed. The waiting state ({@link #getWaitingPeers()}) and the drop button
+ * to the game and calls {@link #runTick} at its game speed. The waiting state ({@link #getWaitingPeers()}) and the drop button
  * ({@link #dropWaitingPeers()}) feed the client's waiting dialog.
  * <p>
- * Determinism contract: every machine runs the same commands at the same game loop, in the transport's execution order of the participants
+ * Determinism contract: every machine runs the same commands at the same tick, in the transport's execution order of the participants
  * and each participant's submission order.
  */
 public interface NetworkSession {
@@ -39,7 +39,7 @@ public interface NetworkSession {
     @NotNull CommandSink getOutgoingSink();
 
     /**
-     * @return the controller that hands over every participant's commands at the game loop they run, for the game's command source
+     * @return the controller that hands over every participant's commands at the tick they run, for the game's command source
      */
     @NotNull PlayerController getController();
 
@@ -60,19 +60,19 @@ public interface NetworkSession {
 
 
     /**
-     * Attaches the session to this machine's game before its first game loop, for the session's state hashes.
+     * Attaches the session to this machine's game before its first tick, for the session's state hashes.
      *
      * @param game the game of this machine
      */
     void attach(@NotNull Game game);
 
     /**
-     * Runs the next game loop of the game if it may run now; the frame runner applies the commands through the session's controller.
+     * Runs the next tick of the game if it may run now; the tick runner applies the commands through the session's controller.
      *
      * @param game the game of this machine
-     * @return {@code true} if a new game loop ran, {@code false} otherwise (the session waits for a participant)
+     * @return {@code true} if a new tick ran, {@code false} otherwise (the session waits for a participant)
      */
-    boolean runFrame(@NotNull Game game);
+    boolean runTick(@NotNull Game game);
 
     /**
      * Leaves the session through its transport.

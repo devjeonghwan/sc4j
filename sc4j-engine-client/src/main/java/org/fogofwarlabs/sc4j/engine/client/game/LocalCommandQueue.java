@@ -12,8 +12,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Carries the commands of the person at this machine into a local game: the client submits them as a {@link CommandSink} between frames, and
- * as the person's {@link PlayerController} the queue hands them to the game at the next frame's command point, in submission order.
+ * Carries the commands of the person at this machine into a local game: the client submits them as a {@link CommandSink} between ticks, and
+ * as the person's {@link PlayerController} the queue hands them to the game at the next tick's command point, in submission order.
  */
 public final class LocalCommandQueue implements CommandSink, PlayerController {
     /**
@@ -47,7 +47,7 @@ public final class LocalCommandQueue implements CommandSink, PlayerController {
     }
 
     /**
-     * @return the number of commands waiting for the next frame
+     * @return the number of commands waiting for the next tick
      */
     public int getQueuedCount() {
         return this.commands.size();
@@ -62,7 +62,7 @@ public final class LocalCommandQueue implements CommandSink, PlayerController {
     }
 
     /**
-     * Submits one command of a player: queues it for the next frame.
+     * Submits one command of a player: queues it for the next tick.
      *
      * @param <C>     the command class
      * @param player  the issuing player
@@ -75,7 +75,7 @@ public final class LocalCommandQueue implements CommandSink, PlayerController {
     }
 
     /**
-     * Hands over the commands due at the frame about to run, in their order: every queued command in submission order; the queue is empty
+     * Hands over the commands due at the tick about to run, in their order: every queued command in submission order; the queue is empty
      * afterwards.
      *
      * @param game the game

@@ -38,15 +38,15 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
- * Tests the demo's frame-stamped network games: two machines that start a game allowing rollback from the demo's lobby, over UDP on 127.0.0.1
- * through a link with latency, jitter and loss, and over Beacon.Link on 127.0.0.1 behind emulated NATs, play the same confirmed game loops
- * (the same state hash after every loop), record the same replay, which plays back to the same state hashes, and detect no desync.
+ * Tests the demo's tick-stamped network games: two machines that start a game allowing rollback from the demo's lobby, over UDP on 127.0.0.1
+ * through a link with latency, jitter and loss, and over Beacon.Link on 127.0.0.1 behind emulated NATs, play the same confirmed ticks
+ * (the same state hash after every tick), record the same replay, which plays back to the same state hashes, and detect no desync.
  */
 final class DemoRollbackTest {
     private static final long SEED = 20261201L;
     private static final int CHECKPOINT_INTERVAL = 100;
-    private static final int ORDER_LOOP = 120;
-    private static final int LOOP_COUNT = 600;
+    private static final int ORDER_TICK = 120;
+    private static final int TICK_COUNT = 600;
     private static final int COMMAND_COUNT = 2;
     private static final long WAIT_SECONDS = 120L;
     private static final long LINK_MILLIS = 60_000L;
@@ -56,39 +56,39 @@ final class DemoRollbackTest {
     private static final int LOSS_PERCENT = 5;
 
     /**
-     * Holds one machine of a game in this JVM: its network game and the state hash after the latest run of every game loop.
+     * Holds one machine of a game in this JVM: its network game and the state hash after the latest run of every tick.
      */
     private static final class Machine {
         private final @NotNull DemoNetworkGame network;
         private final @NotNull RollbackSession session;
 
-        private final @NotNull List<@NotNull Long> frameHashes;
+        private final @NotNull List<@NotNull Long> tickHashes;
         private boolean ordered;
 
         private Machine(@NotNull DemoNetworkGame network) {
             this.network = network;
             this.session = (RollbackSession) network.getNetworkSession();
 
-            this.frameHashes = new ArrayList<>();
-            this.ordered     = false;
+            this.tickHashes = new ArrayList<>();
+            this.ordered    = false;
 
-            network.getSession().setFrameListener((game, loop) -> {
+            network.getSession().setTickListener((game, tick) -> {
                 long hash = game.computeStateHash();
 
-                if (loop < this.frameHashes.size()) {
-                    this.frameHashes.set(loop, hash);
+                if (tick < this.tickHashes.size()) {
+                    this.tickHashes.set(tick, hash);
                 } else {
-                    this.frameHashes.add(hash);
+                    this.tickHashes.add(hash);
                 }
             });
         }
 
         /**
-         * Runs the next loop up to the game's last loop; the person sends a worker to scout with the input stamped at the order loop. Past the
-         * last loop the machine only brings its game up to date.
+         * Runs the next tick up to the game's last tick; the person sends a worker to scout with the input stamped at the order tick. Past the
+         * last tick the machine only brings its game up to date.
          */
         private void step(@NotNull DemoGames games, @NotNull DemoOrders orders) {
-            if (this.session.getFrame() >= LOOP_COUNT) {
+            if (this.session.getTick() >= TICK_COUNT) {
                 this.network.update();
 
                 return;
@@ -97,7 +97,7 @@ final class DemoRollbackTest {
             Player person = this.network.getLocalPlayer();
             CommandSink sink = this.network.getSession().getCommandSink();
 
-            if (!this.ordered && this.session.getStampFrame() >= ORDER_LOOP && person != null && sink != null) {
+            if (!this.ordered && this.session.getStampTick() >= ORDER_TICK && person != null && sink != null) {
                 IssueOrderCommand command = games.createScoutOrder(this.network.getGame(), person);
 
                 Assertions.assertNotNull(command, "the person has a worker and the map another start location");
@@ -105,11 +105,11 @@ final class DemoRollbackTest {
                 this.ordered = true;
             }
 
-            this.network.runFrame();
+            this.network.runTick();
         }
 
         private boolean isDone() {
-            return this.session.getFrame() >= LOOP_COUNT && this.session.getConfirmedFrame() >= LOOP_COUNT;
+            return this.session.getTick() >= TICK_COUNT && this.session.getConfirmedTick() >= TICK_COUNT;
         }
     }
 
@@ -127,19 +127,19 @@ final class DemoRollbackTest {
                                        @NotNull Machine second) throws IOException {
         byte[] firstReplay = format.write(first.network.getRecorder().createReplay());
         EngineReplay replay = format.read(firstReplay);
-        List<Long> playedBack = scenario.playBack(replay.getSetup(), replay.createController(null)).getFrameHashes();
+        List<Long> playedBack = scenario.playBack(replay.getSetup(), replay.createController(null)).getTickHashes();
 
-        Assertions.assertEquals(LOOP_COUNT, first.frameHashes.size(), "a state hash after every game loop");
-        Assertions.assertEquals(first.frameHashes, second.frameHashes, "the same state hash after every game loop");
+        Assertions.assertEquals(TICK_COUNT, first.tickHashes.size(), "a state hash after every tick");
+        Assertions.assertEquals(first.tickHashes, second.tickHashes, "the same state hash after every tick");
         Assertions.assertArrayEquals(firstReplay, format.write(second.network.getRecorder().createReplay()), "both machines record the same replay");
         Assertions.assertEquals(COMMAND_COUNT, replay.getCommandCount(), "the scout orders of both people");
-        Assertions.assertEquals(first.frameHashes, playedBack.subList(0, LOOP_COUNT), "the replay plays the game back");
+        Assertions.assertEquals(first.tickHashes, playedBack.subList(0, TICK_COUNT), "the replay plays the game back");
         Assertions.assertEquals(0, first.session.getDesyncMonitor().getMismatchCount());
         Assertions.assertEquals(0, second.session.getDesyncMonitor().getMismatchCount());
     }
 
     @Test
-    void two_machines_over_a_jittery_udp_link_start_a_rollback_game_from_the_lobby_and_play_the_same_loops() throws IOException, ManifestException {
+    void two_machines_over_a_jittery_udp_link_start_a_rollback_game_from_the_lobby_and_play_the_same_ticks() throws IOException, ManifestException {
         try (DemoGameScenario scenario = new DemoGameScenario()) {
             DemoGames games = scenario.getGames();
             DemoNetworkSettings settings = DemoNetworkSettings.ANY_PORTS.withLink(LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT);
@@ -178,7 +178,7 @@ final class DemoRollbackTest {
                 NetworkGameStart joinerStart = joiner.getLobby().getStart();
 
                 Assertions.assertNotNull(joinerStart);
-                Assertions.assertEquals(TurnDelivery.REDUNDANT, joinerStart.getDelivery(), "the joiner takes the host's frame-stamped game");
+                Assertions.assertEquals(TurnDelivery.REDUNDANT, joinerStart.getDelivery(), "the joiner takes the host's tick-stamped game");
 
                 try (DemoNetworkGame hostGame = new DemoNetworkGame(hostStart, host, NetworkClock.SYSTEM, settings, scenario.getContent(),
                                                                     scenario.getMaps(), games, format, CHECKPOINT_INTERVAL);
@@ -206,7 +206,7 @@ final class DemoRollbackTest {
     }
 
     @Test
-    void two_machines_over_beacon_link_start_a_rollback_game_from_the_room_and_play_the_same_loops() throws IOException, ManifestException {
+    void two_machines_over_beacon_link_start_a_rollback_game_from_the_room_and_play_the_same_ticks() throws IOException, ManifestException {
         try (DemoGameScenario scenario = new DemoGameScenario();
              ClientScenario link = new ClientScenario()) {
             DemoGames games = scenario.getGames();
@@ -249,7 +249,7 @@ final class DemoRollbackTest {
 
             Assertions.assertNotNull(joinerStart);
             Assertions.assertTrue(joinerStart.isOverBeaconLink());
-            Assertions.assertEquals(TurnDelivery.REDUNDANT, joinerStart.getDelivery(), "the joiner takes the host's frame-stamped game");
+            Assertions.assertEquals(TurnDelivery.REDUNDANT, joinerStart.getDelivery(), "the joiner takes the host's tick-stamped game");
 
             try (DemoNetworkGame hostGame = new DemoNetworkGame(hostStart, host, NetworkClock.SYSTEM, settings, scenario.getContent(),
                                                                 scenario.getMaps(), games, format, CHECKPOINT_INTERVAL);

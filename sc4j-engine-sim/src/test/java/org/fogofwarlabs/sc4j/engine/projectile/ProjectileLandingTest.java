@@ -64,8 +64,8 @@ final class ProjectileLandingTest {
     }
 
     private void runUntilLanded(@NotNull Game game, @NotNull ProjectileSystem projectiles) {
-        for (int frame = 0; frame < FRAME_LIMIT && projectiles.getActiveCount() != 0; frame++) {
-            game.getFrameRunner().runFrame();
+        for (int tick = 0; tick < FRAME_LIMIT && projectiles.getActiveCount() != 0; tick++) {
+            game.getTickRunner().runTick();
         }
 
         Assertions.assertEquals(0, projectiles.getActiveCount());
@@ -86,7 +86,7 @@ final class ProjectileLandingTest {
                 .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(FRAME_LIMIT, SkirmishScenario.MOTION_MODEL))
-                .addFramePhase(ProjectileSystem.KEY, projectiles -> (StandardProjectileSystem) projectiles);
+                .addTickPhase(ProjectileSystem.KEY, projectiles -> (StandardProjectileSystem) projectiles);
 
         StandardCombatSystem.addColumns(builder);
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);

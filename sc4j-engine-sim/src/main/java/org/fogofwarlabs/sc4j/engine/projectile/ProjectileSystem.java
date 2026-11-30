@@ -12,7 +12,7 @@ import org.jetbrains.annotations.NotNull;
  * weapons then hit at once.
  * <p>
  * Determinism contract: a launch takes the first free slot of the game's projectile pool and draws no random value; the projectiles move in
- * slot order once per running frame of the system's phase, and a projectile hits in its own step, in that order.
+ * slot order once per running tick of the system's phase, and a projectile hits in its own step, in that order.
  */
 public interface ProjectileSystem extends GameSystem {
     /**

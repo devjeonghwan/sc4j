@@ -10,7 +10,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Holds the execution state of one trigger for one player in the standard trigger system: the action it resumes at, the frames a wait action
+ * Holds the execution state of one trigger for one player in the standard trigger system: the action it resumes at, the ticks a wait action
  * still waits, whether it repeats and whether it is done. An action that does not finish keeps its state here between runs.
  */
 public final class RunningTrigger implements SnapshotContributor {
@@ -78,7 +78,7 @@ public final class RunningTrigger implements SnapshotContributor {
     }
 
     /**
-     * @return the frames the waiting action still waits
+     * @return the ticks the waiting action still waits
      */
     public int getWaitRemaining() {
         return this.waitRemaining;
@@ -88,7 +88,7 @@ public final class RunningTrigger implements SnapshotContributor {
      * Sets the wait of a wait action.
      *
      * @param waiting       whether the action waits
-     * @param waitRemaining the frames it still waits
+     * @param waitRemaining the ticks it still waits
      */
     public void setWait(boolean waiting, int waitRemaining) {
         this.waiting       = waiting;

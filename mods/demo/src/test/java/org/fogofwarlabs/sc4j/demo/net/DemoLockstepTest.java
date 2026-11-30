@@ -51,23 +51,23 @@ import java.util.function.BooleanSupplier;
  * Tests the demo's two-player lockstep games: two machines over the engine's in-memory network, two machines over the UDP transport on
  * 127.0.0.1, and machines over Beacon.Link on 127.0.0.1 behind emulated NATs (two players with a direct channel; two players and an observer
  * where the symmetric pair goes through the host), started from the demo's lobby with the joiner's faction choice, play the same game to its end
- * (the same state hash after every game loop, the same outcome, no desync); the person at each machine sends a worker to scout through the
- * turns, each order runs on every machine at the same game loop and changes the game (the state hashes leave those of the same game without
- * the orders at that loop), and every machine records the same replay bytes, which play back with every checkpoint. Two people who train a
+ * (the same state hash after every tick, the same outcome, no desync); the person at each machine sends a worker to scout through the
+ * turns, each order runs on every machine at the same tick and changes the game (the state hashes leave those of the same game without
+ * the orders at that tick), and every machine records the same replay bytes, which play back with every checkpoint. Two people who train a
  * worker and cancel it run both on both machines alike: the same state hashes and replay, the gold back and no worker made.
  */
 final class DemoLockstepTest {
     private static final long SEED = 20261108L;
     private static final int CHECKPOINT_INTERVAL = 100;
-    private static final int ORDER_LOOP = 240;
+    private static final int ORDER_TICK = 240;
     private static final int PERSON_COUNT = 2;
     private static final long NOT_RUN = -1L;
     private static final long WAIT_SECONDS = 120L;
     private static final long LINK_MILLIS = 60_000L;
     private static final long LINK_STEP_MILLIS = 100L;
-    private static final int QUEUE_TRAIN_LOOP = 120;
-    private static final int QUEUE_CANCEL_LOOP = 140;
-    private static final int QUEUE_GAME_LOOPS = 400;
+    private static final int QUEUE_TRAIN_TICK = 120;
+    private static final int QUEUE_CANCEL_TICK = 140;
+    private static final int QUEUE_GAME_TICKS = 400;
     private static final int START_WORKERS = 4;
     /**
      * The commands each person submits in the queue game: one training and one cancel.
@@ -77,17 +77,17 @@ final class DemoLockstepTest {
     private static final @NotNull String @NotNull [] WORKERS = {"tiller", "grubber"};
 
     /**
-     * Holds one machine of a game in this JVM: its game session, the recorder, the state hash after every loop it ran and, for the person of
-     * each slot, the scout order and the game loop at which this machine ran it.
+     * Holds one machine of a game in this JVM: its game session, the recorder, the state hash after every tick it ran and, for the person of
+     * each slot, the scout order and the tick at which this machine ran it.
      */
     private static final class Machine {
         private final @NotNull Game game;
         private final @NotNull GameSession session;
         private final @NotNull ReplayRecorder recorder;
 
-        private final @NotNull List<@NotNull Long> frameHashes;
+        private final @NotNull List<@NotNull Long> tickHashes;
         private final @Nullable IssueOrderCommand @NotNull [] scoutOrders;
-        private final long @NotNull [] scoutLoops;
+        private final long @NotNull [] scoutTicks;
 
         private boolean ordered;
         private boolean trained;
@@ -98,19 +98,19 @@ final class DemoLockstepTest {
             this.session  = session;
             this.recorder = recorder;
 
-            this.frameHashes = new ArrayList<>();
+            this.tickHashes  = new ArrayList<>();
             this.scoutOrders = new IssueOrderCommand[PERSON_COUNT];
-            this.scoutLoops  = new long[PERSON_COUNT];
+            this.scoutTicks  = new long[PERSON_COUNT];
 
             this.ordered   = false;
             this.trained   = false;
             this.cancelled = false;
 
-            Arrays.fill(this.scoutLoops, NOT_RUN);
+            Arrays.fill(this.scoutTicks, NOT_RUN);
         }
 
         /**
-         * Runs the next loop if its turns arrived; the person sends a worker to scout once at the order loop.
+         * Runs the next tick if its turns arrived; the person sends a worker to scout once at the order tick.
          */
         private void step(@NotNull DemoGames games, @NotNull DemoOrders orders, @NotNull DemoNetworkGame network) {
             if (this.isDone()) {
@@ -121,8 +121,8 @@ final class DemoLockstepTest {
 
             this.order(games, orders);
 
-            if (network.runFrame()) {
-                this.recordFrame(orders);
+            if (network.runTick()) {
+                this.recordTick(orders);
             }
         }
 
@@ -133,19 +133,19 @@ final class DemoLockstepTest {
 
             this.order(games, orders);
 
-            if (this.session.runFrame()) {
-                this.recordFrame(orders);
+            if (this.session.runTick()) {
+                this.recordTick(orders);
             }
         }
 
         /**
-         * Creates the scout order of the person of each slot at the order loop, the same on every machine, and submits the local person's.
+         * Creates the scout order of the person of each slot at the order tick, the same on every machine, and submits the local person's.
          */
         private void order(@NotNull DemoGames games, @NotNull DemoOrders orders) {
             Player person = this.session.getLocalPlayer();
             CommandSink sink = this.session.getCommandSink();
 
-            if (this.ordered || person == null || sink == null || this.game.getClock().getFrame() != ORDER_LOOP) {
+            if (this.ordered || person == null || sink == null || this.game.getClock().getGameTime() != ORDER_TICK) {
                 return;
             }
 
@@ -161,36 +161,36 @@ final class DemoLockstepTest {
         }
 
         /**
-         * Records the state hash of the loop that ran and the loop at which each scout first runs its move order to the scout target.
+         * Records the state hash of the tick that ran and the tick at which each scout first runs its move order to the scout target.
          */
-        private void recordFrame(@NotNull DemoOrders orders) {
-            this.frameHashes.add(this.game.computeStateHash());
+        private void recordTick(@NotNull DemoOrders orders) {
+            this.tickHashes.add(this.game.computeStateHash());
 
             for (int slot = 0; slot < PERSON_COUNT; slot++) {
                 IssueOrderCommand command = this.scoutOrders[slot];
                 Unit scout = command == null ? null : this.game.getUnits().resolveHandle(command.getUnitHandle());
 
-                if (this.scoutLoops[slot] == NOT_RUN && scout != null && scout.getOrderType() == orders.getMove() &&
+                if (this.scoutTicks[slot] == NOT_RUN && scout != null && scout.getOrderType() == orders.getMove() &&
                     scout.getOrderTargetX() == command.getTargetX() && scout.getOrderTargetY() == command.getTargetY()) {
-                    this.scoutLoops[slot] = this.game.getClock().getFrame();
+                    this.scoutTicks[slot] = this.game.getClock().getGameTime();
                 }
             }
         }
 
         private boolean isDone() {
-            return DemoGames.isOver(this.game) || this.game.getClock().getFrame() >= DemoGameScenario.LOOP_LIMIT;
+            return DemoGames.isOver(this.game) || this.game.getClock().getGameTime() >= DemoGameScenario.TICK_LIMIT;
         }
 
         /**
-         * Runs the next loop up to the queue game's last loop if its turns arrived; the person trains a worker at the town hall at the train
-         * loop and cancels the front queue entry at the cancel loop.
+         * Runs the next tick up to the queue game's last tick if its turns arrived; the person trains a worker at the town hall at the train
+         * tick and cancels the front queue entry at the cancel tick.
          */
         private void stepQueue(@NotNull DemoContent content) {
             Player person = this.session.getLocalPlayer();
             CommandSink sink = this.session.getCommandSink();
-            int loop = this.game.getClock().getFrame();
+            int tick = this.game.getClock().getGameTime();
 
-            if (loop >= QUEUE_GAME_LOOPS || person == null || sink == null) {
+            if (tick >= QUEUE_GAME_TICKS || person == null || sink == null) {
                 return;
             }
 
@@ -199,19 +199,19 @@ final class DemoLockstepTest {
 
             Assertions.assertNotNull(hall, "the person has a town hall");
 
-            if (!this.trained && loop == QUEUE_TRAIN_LOOP) {
+            if (!this.trained && tick == QUEUE_TRAIN_TICK) {
                 sink.submit(person, orders.getTrainCommand(),
                             orders.getTrainCommand().create(this.game, hall, content.requireUnitType(WORKERS[person.getIndex()])));
                 this.trained = true;
             }
 
-            if (!this.cancelled && loop == QUEUE_CANCEL_LOOP) {
+            if (!this.cancelled && tick == QUEUE_CANCEL_TICK) {
                 sink.submit(person, orders.getCancelCommand(), orders.getCancelCommand().create(this.game, hall, 0));
                 this.cancelled = true;
             }
 
-            if (this.session.runFrame()) {
-                this.frameHashes.add(this.game.computeStateHash());
+            if (this.session.runTick()) {
+                this.tickHashes.add(this.game.computeStateHash());
             }
         }
     }
@@ -232,7 +232,7 @@ final class DemoLockstepTest {
         byte[] secondReplay = format.write(second.recorder.createReplay());
 
         Assertions.assertTrue(DemoGames.isOver(first.game), "the game is decided");
-        Assertions.assertEquals(first.frameHashes, second.frameHashes, "the same state hash after every game loop");
+        Assertions.assertEquals(first.tickHashes, second.tickHashes, "the same state hash after every tick");
         Assertions.assertEquals(DemoGames.getOutcome(first.game, first.game.getPlayer(DemoGames.FIRST_SLOT)),
                                 DemoGames.getOutcome(second.game, second.game.getPlayer(DemoGames.FIRST_SLOT)));
         Assertions.assertArrayEquals(firstReplay, secondReplay, "both machines record the same replay");
@@ -241,36 +241,36 @@ final class DemoLockstepTest {
         DemoGameScenario.Outcome playedBack = scenario.playBack(replay.getSetup(), replay.createController(null));
 
         Assertions.assertEquals(PERSON_COUNT, replay.getCommandCount(), "the scout orders of both people");
-        Assertions.assertEquals(first.frameHashes, playedBack.getFrameHashes(), "the replay plays the game back");
+        Assertions.assertEquals(first.tickHashes, playedBack.getTickHashes(), "the replay plays the game back");
         assertOrdersChangeTheGame(scenario, setup, first, second);
     }
 
     /**
-     * Asserts that each person's scout order ran on both machines at the same game loop within the turn latency after it was submitted, and
-     * that the game leaves the same game without the orders exactly at the first of those loops.
+     * Asserts that each person's scout order ran on both machines at the same tick within the turn latency after it was submitted, and
+     * that the game leaves the same game without the orders exactly at the first of those ticks.
      */
     private static void assertOrdersChangeTheGame(@NotNull DemoGameScenario scenario, @NotNull GameSetup setup, @NotNull Machine first,
                                                   @NotNull Machine second) {
         TurnSchedule schedule = DemoNetworkSettings.ANY_PORTS.getSchedule();
-        long latestLoop = ORDER_LOOP + (long) schedule.getFramesPerTurn() * (schedule.getLatencyTurns() + 1);
-        List<Long> withoutOrders = scenario.play(setup, List.of(), null).getFrameHashes();
-        long firstOrderLoop = Long.MAX_VALUE;
+        long latestTick = ORDER_TICK + (long) schedule.getTicksPerTurn() * (schedule.getLatencyTurns() + 1);
+        List<Long> withoutOrders = scenario.play(setup, List.of(), null).getTickHashes();
+        long firstOrderTick = Long.MAX_VALUE;
 
-        Assertions.assertArrayEquals(first.scoutLoops, second.scoutLoops, "each scout order runs at the same game loop on both machines");
+        Assertions.assertArrayEquals(first.scoutTicks, second.scoutTicks, "each scout order runs at the same tick on both machines");
 
-        for (long loop : first.scoutLoops) {
-            Assertions.assertTrue(loop > ORDER_LOOP && loop <= latestLoop, "a scout order ran at game loop " + loop);
-            firstOrderLoop = Math.min(firstOrderLoop, loop);
+        for (long tick : first.scoutTicks) {
+            Assertions.assertTrue(tick > ORDER_TICK && tick <= latestTick, "a scout order ran at tick " + tick);
+            firstOrderTick = Math.min(firstOrderTick, tick);
         }
 
         int firstDifference = 0;
 
-        while (firstDifference < first.frameHashes.size() && firstDifference < withoutOrders.size() &&
-               first.frameHashes.get(firstDifference).equals(withoutOrders.get(firstDifference))) {
+        while (firstDifference < first.tickHashes.size() && firstDifference < withoutOrders.size() &&
+               first.tickHashes.get(firstDifference).equals(withoutOrders.get(firstDifference))) {
             firstDifference++;
         }
 
-        Assertions.assertEquals(firstOrderLoop, firstDifference + 1L, "the game without the orders differs from the loop of the first order on");
+        Assertions.assertEquals(firstOrderTick, firstDifference + 1L, "the game without the orders differs from the tick of the first order on");
     }
 
     @Test
@@ -338,7 +338,7 @@ final class DemoLockstepTest {
                 machines.add(new Machine(game, session, recorder));
             }
 
-            waitUntil(() -> machines.stream().allMatch(machine -> machine.game.getClock().getFrame() >= QUEUE_GAME_LOOPS), () -> {
+            waitUntil(() -> machines.stream().allMatch(machine -> machine.game.getClock().getGameTime() >= QUEUE_GAME_TICKS), () -> {
                 machines.get(0).stepQueue(content);
                 machines.get(1).stepQueue(content);
             });
@@ -348,11 +348,11 @@ final class DemoLockstepTest {
             byte[] firstReplay = format.write(first.recorder.createReplay());
             EngineReplay replay = format.read(firstReplay);
 
-            Assertions.assertEquals(first.frameHashes, second.frameHashes, "the same state hash after every game loop");
+            Assertions.assertEquals(first.tickHashes, second.tickHashes, "the same state hash after every tick");
             Assertions.assertArrayEquals(firstReplay, format.write(second.recorder.createReplay()), "both machines record the same replay");
             Assertions.assertEquals(QUEUE_COMMANDS_PER_PERSON * PERSON_COUNT, replay.getCommandCount(),
                                     "the training and cancel commands of both people");
-            Assertions.assertEquals(first.frameHashes, scenario.playBack(replay.getSetup(), replay.createController(null)).getFrameHashes(),
+            Assertions.assertEquals(first.tickHashes, scenario.playBack(replay.getSetup(), replay.createController(null)).getTickHashes(),
                                     "the replay plays the game back");
 
             for (Machine machine : machines) {
@@ -593,7 +593,7 @@ final class DemoLockstepTest {
 
                 for (Machine observer : machines.subList(PERSON_COUNT, machines.size())) {
                     Assertions.assertNull(observer.session.getLocalPlayer(), "a later joiner observes");
-                    Assertions.assertEquals(machines.getFirst().frameHashes, observer.frameHashes, "the observer runs the same game");
+                    Assertions.assertEquals(machines.getFirst().tickHashes, observer.tickHashes, "the observer runs the same game");
                     Assertions.assertArrayEquals(format.write(machines.getFirst().recorder.createReplay()),
                                                  format.write(observer.recorder.createReplay()), "the observer records the same replay");
                 }

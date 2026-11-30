@@ -58,7 +58,7 @@ public final class EngineSave {
 
     /**
      * Restores the saved state into a game created from {@link #getSetup()} ({@link StateSnapshot#restore}); the game then runs on from the
-     * saved frame.
+     * saved tick.
      *
      * @param game the game
      * @throws IOException if the saved state does not fit the game or does not reach the saved state hash

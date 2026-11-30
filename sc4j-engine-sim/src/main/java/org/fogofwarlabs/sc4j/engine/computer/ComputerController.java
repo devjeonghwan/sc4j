@@ -10,7 +10,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Controls one computer player: the {@link PlayerController} of a slot that a computer plays. Its {@link ComputerPlayerSystem} creates one
- * controller per computer slot and runs it in the system's frame phase ({@link #update}).
+ * controller per computer slot and runs it in the system's tick phase ({@link #update}).
  * <p>
  * A computer player acts in that phase, directly through the game's systems: it issues orders through {@link Game#getOrders()} (and uses
  * the production, economy and other systems the same way), and it submits no commands ({@link #collectCommands}). Every machine of a lockstep
@@ -18,7 +18,7 @@ import org.jetbrains.annotations.NotNull;
  * the replays carry the commands of people only, and a replay replays a computer player by running it again.
  * <p>
  * Determinism contract: what {@link #update} does depends only on the game state and the game's random generator; a controller allocates
- * nothing per frame.
+ * nothing per tick.
  */
 public interface ComputerController extends PlayerController {
     /**
@@ -36,7 +36,7 @@ public interface ComputerController extends PlayerController {
 
 
     /**
-     * Hands over the commands due at the frame about to run, in their order.
+     * Hands over the commands due at the tick about to run, in their order.
      * <p>
      * A computer player submits none: it acts through the game's systems when its system runs it ({@link #update}).
      *
@@ -48,7 +48,7 @@ public interface ComputerController extends PlayerController {
     }
 
     /**
-     * Runs the decisions of this computer player at the point of the frame where its system's schedule reaches it: the player issues its
+     * Runs the decisions of this computer player at the point of the tick where its system's schedule reaches it: the player issues its
      * orders ({@link OrderSystem}) and uses the other systems of the game.
      *
      * @param game the game

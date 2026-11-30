@@ -296,7 +296,7 @@ public final class WeaponTypeTable extends TypeTable {
 
     /**
      * @param type the weapon type
-     * @return the frames between two attacks
+     * @return the ticks between two attacks
      */
     public int getCooldown(@NotNull WeaponType type) {
         return this.cooldown[type.getIndex()];
@@ -304,14 +304,14 @@ public final class WeaponTypeTable extends TypeTable {
 
     /**
      * @param typeIndex the index of the weapon type
-     * @return the frames between two attacks
+     * @return the ticks between two attacks
      */
     public int getCooldown(int typeIndex) {
         return this.cooldown[typeIndex];
     }
 
     /**
-     * Sets the frames between two attacks.
+     * Sets the ticks between two attacks.
      *
      * @param type  the weapon type
      * @param value the value
@@ -323,7 +323,7 @@ public final class WeaponTypeTable extends TypeTable {
     }
 
     /**
-     * Sets the frames between two attacks.
+     * Sets the ticks between two attacks.
      *
      * @param typeIndex the index of the weapon type
      * @param value     the value

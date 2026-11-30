@@ -101,7 +101,7 @@ final class StandardPathfindingSystemTest {
                                      "a destination on a structure is the last waypoint");
 
         game.getUnits().free(structure);
-        game.getClock().setFrame(game.getClock().getFrame() + 1);
+        game.getTickRunner().runTick();
         unit.setPosition(2 * TILE_SIZE, 4 * TILE_SIZE);
 
         List<int[]> straight = this.walkPath(game, unit, targetX, targetY);
@@ -166,7 +166,7 @@ final class StandardPathfindingSystemTest {
             Unit structure = this.createUnit(game, this.tower, (unit.getPositionX() + waypoint.getX()) / 2,
                                              (unit.getPositionY() + waypoint.getY()) / 2);
 
-            game.getClock().setFrame(game.getClock().getFrame() + 1);
+            game.getTickRunner().runTick();
 
             if (run == 1) {
                 paths.releasePath(unit);

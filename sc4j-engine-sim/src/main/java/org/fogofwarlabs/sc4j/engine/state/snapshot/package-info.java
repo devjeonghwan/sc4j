@@ -1,5 +1,5 @@
 /**
- * Defines state snapshots: the complete simulation state of a game between two frames
+ * Defines state snapshots: the complete simulation state of a game between two ticks, with the tick and the state hash of the tick
  * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot}), written and read by every part of the state
  * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor}) through
  * {@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter} and

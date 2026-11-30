@@ -113,7 +113,7 @@ public final class AnimationLibrary {
     }
 
     /**
-     * Finds a kind by name. Meant for loading, not for the frame.
+     * Finds a kind by name. Meant for loading, not for the tick.
      *
      * @param name the kind name
      * @return the kind, or {@code null} if the library has none of the name
@@ -129,7 +129,7 @@ public final class AnimationLibrary {
     }
 
     /**
-     * Finds an animation set by name. Meant for loading, not for the frame.
+     * Finds an animation set by name. Meant for loading, not for the tick.
      *
      * @param name the set name
      * @return the first set of the name, or {@code null} if the library has none

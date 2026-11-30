@@ -14,7 +14,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.frame.FramePhase;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.movement.*;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
@@ -28,15 +28,15 @@ import java.io.IOException;
 
 /**
  * Flies weapon projectiles in the game's projectile pool by a motion model ({@link MotionModel}) the mod declares: the engine default
- * {@link ProjectileSystem}. A mod registers it under {@link ProjectileSystem#KEY}, lists it as a frame phase and sets the projectile limit of the
+ * {@link ProjectileSystem}. A mod registers it under {@link ProjectileSystem#KEY}, lists it as a tick phase and sets the projectile limit of the
  * game ({@link org.fogofwarlabs.sc4j.engine.game.EngineLimits.Builder#setProjectiles}).
  * {@snippet :
  * builder.useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(255, motionModel))
- *        .addFramePhase(ProjectileSystem.KEY, projectiles -> (StandardProjectileSystem) projectiles);
+ *        .addTickPhase(ProjectileSystem.KEY, projectiles -> (StandardProjectileSystem) projectiles);
  *}
  * <p>
  * A launched projectile starts at its source with the top speed, acceleration and turn rate of the weapon's projectile motion profile
- * ({@link org.fogofwarlabs.sc4j.engine.content.table.WeaponTypeTable#getProjectile}), facing its target. Each frame a homing projectile
+ * ({@link org.fogofwarlabs.sc4j.engine.content.table.WeaponTypeTable#getProjectile}), facing its target. Each tick a homing projectile
  * ({@link org.fogofwarlabs.sc4j.engine.content.table.WeaponTypeTable#isHoming}) homes on its target while the target lives (its unit slot
  * still allocated in the generation of the launch, with hit points above {@code 0}): its destination, waypoint and direction target become the
  * target's position; a projectile that does not home keeps the target's position at the launch. Then it makes one motion step
@@ -50,7 +50,7 @@ import java.io.IOException;
  * weapon, source, target, their generations, flight time and homing flag of each slot are mixed into the state hash in slot order; the motion
  * fields are part of the pool hash.
  */
-public final class StandardProjectileSystem implements ProjectileSystem, FramePhase, StateHashContributor, SnapshotContributor {
+public final class StandardProjectileSystem implements ProjectileSystem, TickPhase, StateHashContributor, SnapshotContributor {
     private static <T> @NotNull T requireAttached(@Nullable T value) {
         if (value == null) {
             throw Exceptions.newIllegalStateException("The standard projectile system is not attached.");
@@ -79,7 +79,7 @@ public final class StandardProjectileSystem implements ProjectileSystem, FramePh
     /**
      * Creates a {@link StandardProjectileSystem} instance; it flies nothing until it is attached.
      *
-     * @param maximumFlightTime the number of frames a projectile flies at most before it vanishes, at least {@code 1}
+     * @param maximumFlightTime the number of ticks a projectile flies at most before it vanishes, at least {@code 1}
      * @param motionModel       the motion model that moves the projectiles
      * @throws IllegalArgumentException if the maximum flight time is below {@code 1}
      */
@@ -214,7 +214,7 @@ public final class StandardProjectileSystem implements ProjectileSystem, FramePh
     }
 
     /**
-     * Runs this phase of the current frame.
+     * Runs this phase of the current tick.
      * <p>
      * Moves every projectile of the pool in slot order and lets the arrived ones hit.
      *

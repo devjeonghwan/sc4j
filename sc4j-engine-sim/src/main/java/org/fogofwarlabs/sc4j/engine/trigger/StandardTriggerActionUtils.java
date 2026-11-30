@@ -17,7 +17,7 @@ import org.jetbrains.annotations.NotNull;
  *     <li>{@link #VICTORY} and {@link #DEFEAT} decide about the player ({@link StandardTriggerContext#decide}).</li>
  *     <li>{@link #DISPLAY_MESSAGE} displays the text to the player ({@link StandardTriggerContext#displayMessage}).</li>
  *     <li>{@link #SET_TIMER} sets the timer to the amount.</li>
- *     <li>{@link #WAIT} waits the amount in frames: the trigger stops at the action and the action finishes in the run after the wait.</li>
+ *     <li>{@link #WAIT} waits the amount in ticks: the trigger stops at the action and the action finishes in the run after the wait.</li>
  *     <li>{@link #REPEAT_TRIGGER} makes the running trigger run again each time its conditions hold.</li>
  *     <li>{@link #CREATE_UNITS} creates the amount of units of the unit type for the player at the free positions nearest to the center of the
  *     area ({@link StandardProductionSystem#createUnit}); without unit type, area or standard production system it does nothing.</li>
@@ -90,7 +90,7 @@ public final class StandardTriggerActionUtils {
 
             return true;
         });
-        registry.register(WAIT, StandardTriggerActionUtils::waitFrames);
+        registry.register(WAIT, StandardTriggerActionUtils::waitTicks);
         registry.register(REPEAT_TRIGGER, (context, trigger, action) -> {
             trigger.setRepeating(true);
 
@@ -121,7 +121,7 @@ public final class StandardTriggerActionUtils {
         return true;
     }
 
-    private static boolean waitFrames(@NotNull StandardTriggerContext context, @NotNull RunningTrigger trigger, @NotNull ActionRecord action) {
+    private static boolean waitTicks(@NotNull StandardTriggerContext context, @NotNull RunningTrigger trigger, @NotNull ActionRecord action) {
         if (!trigger.isWaiting()) {
             trigger.setWait(true, action.getAmount());
         }

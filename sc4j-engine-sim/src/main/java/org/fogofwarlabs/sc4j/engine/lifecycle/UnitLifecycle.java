@@ -18,7 +18,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * Determinism contract: the hooks of a point run in registration order (every point is {@link HookComposition#EVERY_IN_ORDER} but
  * {@link #UNIT_REMAINS}, {@link HookComposition#FIRST_ANSWER}, and {@link #TERRAIN_RELEASE}, {@link HookComposition#CHAINED}), inside the
- * simulation frame at the caller's point; they follow the hook contract of the {@code hook} package.
+ * simulation tick at the caller's point; they follow the hook contract of the {@code hook} package.
  */
 public final class UnitLifecycle {
     /**

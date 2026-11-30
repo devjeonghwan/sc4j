@@ -35,7 +35,7 @@ final class StandardMovementSystemTest {
     private static final int MAP_TILES = 8;
     private static final int WALL_TILE = 4;
     private static final int WALL_LENGTH = 6;
-    private static final int PATH_FRAME_LIMIT = 1000;
+    private static final int PATH_TICK_LIMIT = 1000;
 
     private static final int TOP_SPEED = 512;
     private static final int ACCELERATION = 64;
@@ -122,8 +122,8 @@ final class StandardMovementSystemTest {
         MovementSystem movement = game.getMovement();
 
         movement.setDestination(unit, 50, 150);
-        game.getFrameRunner().runFrame();
-        game.getFrameRunner().runFrame();
+        game.getTickRunner().runTick();
+        game.getTickRunner().runTick();
         movement.stop(unit);
 
         int stoppedX = unit.getPositionX();
@@ -131,8 +131,8 @@ final class StandardMovementSystemTest {
 
         movement.turnTo(unit, DIRECTION_LEFT);
 
-        for (int frame = 0; frame < FRAME_LIMIT; frame++) {
-            game.getFrameRunner().runFrame();
+        for (int tick = 0; tick < FRAME_LIMIT; tick++) {
+            game.getTickRunner().runTick();
         }
 
         Assertions.assertEquals(stoppedX, unit.getPositionX());
@@ -172,7 +172,7 @@ final class StandardMovementSystemTest {
         Assertions.assertEquals(100 - UNIT_SIZE, position.getY());
 
         game.getMovement().setDestination(unit, 60, 10);
-        game.getFrameRunner().runFrame();
+        game.getTickRunner().runTick();
         collision.makeImmovable(unit);
 
         Assertions.assertTrue(unit.isImmovable());
@@ -194,8 +194,8 @@ final class StandardMovementSystemTest {
 
         game.getMovement().setDestination(unit, destinationX, unit.getPositionY());
 
-        for (int frame = 0; frame < PATH_FRAME_LIMIT && !game.getMovement().isAtDestination(unit); frame++) {
-            game.getFrameRunner().runFrame();
+        for (int tick = 0; tick < PATH_TICK_LIMIT && !game.getMovement().isAtDestination(unit); tick++) {
+            game.getTickRunner().runTick();
 
             lowestY = Math.max(lowestY, unit.getPositionY());
 
@@ -213,7 +213,7 @@ final class StandardMovementSystemTest {
         Unit unit = createUnit(game, TILE_SIZE + TILE_SIZE / 2, TILE_SIZE + TILE_SIZE / 2);
 
         game.getMovement().setDestination(unit, (WALL_TILE + 2) * TILE_SIZE, TILE_SIZE);
-        game.getFrameRunner().runFrame();
+        game.getTickRunner().runTick();
 
         Assertions.assertTrue(game.getMovement().isAtDestination(unit));
         Assertions.assertEquals(TILE_SIZE + TILE_SIZE / 2, unit.getPositionX());
@@ -243,8 +243,8 @@ final class StandardMovementSystemTest {
     private static int runUntilArrived(@NotNull Game game, @NotNull Unit unit) {
         int maximumSpeed = 0;
 
-        for (int frame = 0; frame < FRAME_LIMIT && !game.getMovement().isAtDestination(unit); frame++) {
-            game.getFrameRunner().runFrame();
+        for (int tick = 0; tick < FRAME_LIMIT && !game.getMovement().isAtDestination(unit); tick++) {
+            game.getTickRunner().runTick();
 
             maximumSpeed = Math.max(maximumSpeed, unit.getCurrentSpeed());
         }
@@ -295,7 +295,7 @@ final class StandardMovementSystemTest {
                 .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(SQUARE_BOUNDS, UNIT_SIZE, UNIT_SIZE))
                 .useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem(terrain, SQUARE_BOUNDS))
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
-                .addFramePhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
+                .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
 
         return buildGame(builder);
     }
@@ -310,7 +310,7 @@ final class StandardMovementSystemTest {
                 .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(SQUARE_BOUNDS, UNIT_SIZE, UNIT_SIZE))
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(SQUARE_BOUNDS, SEARCH_DISTANCE, terrain))
-                .addFramePhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
+                .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
 
         return buildGame(builder);
     }

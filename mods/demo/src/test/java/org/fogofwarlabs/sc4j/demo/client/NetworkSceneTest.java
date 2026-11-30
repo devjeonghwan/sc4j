@@ -64,9 +64,9 @@ import java.util.function.BooleanSupplier;
 final class NetworkSceneTest {
     private static final long UPDATE_MILLISECONDS = 16L;
     private static final long WAIT_SECONDS = 60L;
-    private static final int MID_GAME_LOOP = 2400;
+    private static final int MID_GAME_TICK = 2400;
     private static final long NODE_SEED = 20261108L;
-    private static final int FIRST_LOOPS = 100;
+    private static final int FIRST_TICKS = 100;
     private static final int SELF_KEY = 1;
     private static final int KIRA_KEY = 2;
     private static final int TAMSIN_KEY = 3;
@@ -293,7 +293,7 @@ final class NetworkSceneTest {
             Assertions.assertSame(joinerDemo.getContent().getCindermaw(),
                                   joinerState.getSetup().getPlayers().get(DemoGames.SECOND_SLOT).getFaction());
             runUntil("both games reach the middle",
-                     () -> hostState.getClock().getFrame() >= MID_GAME_LOOP && joinerState.getClock().getFrame() >= MID_GAME_LOOP, host, joiner);
+                     () -> hostState.getClock().getGameTime() >= MID_GAME_TICK && joinerState.getClock().getGameTime() >= MID_GAME_TICK, host, joiner);
             Assertions.assertEquals(0, hostGame.getNetwork().getNetworkSession().getDesyncMonitor().getMismatchCount(), "no desync");
             host.runFrame();
 
@@ -321,9 +321,9 @@ final class NetworkSceneTest {
             DemoGameScreen viewerScreen = viewer.getScreen();
 
             Assertions.assertNotNull(viewerScreen);
-            Assertions.assertTrue(viewer.getLoopCount() >= MID_GAME_LOOP);
-            viewerScreen.runCommand("/seek " + viewer.getLoopCount());
-            Assertions.assertEquals(viewer.getLoopCount(), viewer.getLoop(), "the network game's replay plays to its end");
+            Assertions.assertTrue(viewer.getTickCount() >= MID_GAME_TICK);
+            viewerScreen.runCommand("/seek " + viewer.getTickCount());
+            Assertions.assertEquals(viewer.getTickCount(), viewer.getTick(), "the network game's replay plays to its end");
         }
     }
 
@@ -379,7 +379,7 @@ final class NetworkSceneTest {
 
             Assertions.assertNotNull(hostState);
             Assertions.assertNotNull(hostScreen);
-            runUntil("the game runs", () -> hostState.getClock().getFrame() >= FIRST_LOOPS, host, joiner);
+            runUntil("the game runs", () -> hostState.getClock().getGameTime() >= FIRST_TICKS, host, joiner);
 
             WaitingDialog dialog = hostScreen.getScreen().getWaitingDialog();
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
@@ -394,7 +394,7 @@ final class NetworkSceneTest {
 
             Assertions.assertTrue(dialog.isShown(), "the host waits for the stalled joiner");
 
-            int stalledFrame = hostState.getClock().getFrame();
+            int stalledTick = hostState.getClock().getGameTime();
 
             host.runFrame();
 
@@ -407,11 +407,11 @@ final class NetworkSceneTest {
 
             deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
 
-            while (hostState.getClock().getFrame() <= stalledFrame + FIRST_LOOPS && System.nanoTime() < deadline) {
+            while (hostState.getClock().getGameTime() <= stalledTick + FIRST_TICKS && System.nanoTime() < deadline) {
                 host.runUpdate(UPDATE_MILLISECONDS);
             }
 
-            Assertions.assertTrue(hostState.getClock().getFrame() > stalledFrame + FIRST_LOOPS, "the host's game goes on without the joiner");
+            Assertions.assertTrue(hostState.getClock().getGameTime() > stalledTick + FIRST_TICKS, "the host's game goes on without the joiner");
             Assertions.assertFalse(dialog.isShown());
             Assertions.assertNotNull(hostGame.getNetwork());
             Assertions.assertEquals(1, hostGame.getNetwork().getNetworkSession().getDepartures().size(), "the joiner is dropped");
@@ -552,10 +552,10 @@ final class NetworkSceneTest {
                 Assertions.assertNotNull(hostState);
                 Assertions.assertNotNull(hostGame.getNetwork());
                 Assertions.assertNotNull(joinerGame.getNetwork());
-                Assertions.assertEquals(DemoNetworkSettings.createSchedule(FAST_TURN_RATE).getFramesPerTurn(),
-                                        joinerGame.getNetwork().getStart().getSchedule().getFramesPerTurn(),
+                Assertions.assertEquals(DemoNetworkSettings.createSchedule(FAST_TURN_RATE).getTicksPerTurn(),
+                                        joinerGame.getNetwork().getStart().getSchedule().getTicksPerTurn(),
                                         "the game runs at the host's turn rate");
-                runUntil("the game runs", () -> hostState.getClock().getFrame() >= FIRST_LOOPS, host, joiner, pollNode);
+                runUntil("the game runs", () -> hostState.getClock().getGameTime() >= FIRST_TICKS, host, joiner, pollNode);
                 Assertions.assertEquals(0, hostGame.getNetwork().getNetworkSession().getDesyncMonitor().getMismatchCount(), "no desync");
             }
         }

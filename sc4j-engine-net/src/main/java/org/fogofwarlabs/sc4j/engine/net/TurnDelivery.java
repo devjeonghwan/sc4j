@@ -10,9 +10,9 @@ public enum TurnDelivery {
      */
     RESEND,
     /**
-     * Each datagram repeats the oldest unacknowledged turns, up to the transport's redundancy window, with the sender's game loop and its
-     * acknowledgement of the receiver's turns, so a lost datagram costs no resend wait: the frame-stamped inputs of a rollback session, one per
-     * game loop. A datagram goes out again after the resend interval only while no new turn carries the unacknowledged ones.
+     * Each datagram repeats the oldest unacknowledged turns, up to the transport's redundancy window, with the sender's tick and its
+     * acknowledgement of the receiver's turns, so a lost datagram costs no resend wait: the tick-stamped inputs of a rollback session, one per
+     * tick. A datagram goes out again after the resend interval only while no new turn carries the unacknowledged ones.
      */
     REDUNDANT
 }

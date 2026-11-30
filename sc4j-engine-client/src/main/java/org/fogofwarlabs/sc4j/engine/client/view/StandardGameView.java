@@ -118,11 +118,11 @@ public final class StandardGameView implements GameView {
     }
 
     /**
-     * @return the number of frames that advanced the game
+     * @return the game time: the number of ticks that advanced the game
      */
     @Override
-    public int getFrame() {
-        return this.game.getClock().getFrame();
+    public int getGameTime() {
+        return this.game.getClock().getGameTime();
     }
 
     /**

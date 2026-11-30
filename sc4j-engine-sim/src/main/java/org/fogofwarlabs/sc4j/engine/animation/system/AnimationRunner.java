@@ -267,14 +267,6 @@ public final class AnimationRunner {
         }
 
         /**
-         * @return the call source every animation draw uses
-         */
-        @Override
-        public int getRandomSource() {
-            return this.runner.randomSource;
-        }
-
-        /**
          * @return the owner of the animated objects
          */
         @Override
@@ -296,7 +288,6 @@ public final class AnimationRunner {
     private final @NotNull AnimationEffects effects;
 
     private final @NotNull DeterministicRandom random;
-    private final int randomSource;
     private final int instructionLimit;
 
     private @Nullable RunnerContext @NotNull [] contexts;
@@ -309,19 +300,13 @@ public final class AnimationRunner {
      * @param target           the owner of the animated objects
      * @param effects          the effects of the game
      * @param random           the random generator of the game
-     * @param randomSource     the call source of every animation draw
      * @param instructionLimit the number of instructions one update may run, at least {@code 1}
-     * @throws IllegalArgumentException if the instruction limit is below {@code 1} or the random source is out of the generator's range
+     * @throws IllegalArgumentException if the instruction limit is below {@code 1}
      */
     public AnimationRunner(@NotNull AnimationState state, @NotNull AnimationTarget target, @NotNull AnimationEffects effects,
-                           @NotNull DeterministicRandom random, int randomSource, int instructionLimit) {
+                           @NotNull DeterministicRandom random, int instructionLimit) {
         if (instructionLimit < 1) {
             throw Exceptions.newIllegalArgumentException("The instruction limit must be positive: {0}", instructionLimit);
-        }
-
-        if (randomSource < 0 || randomSource >= random.getSourceCount()) {
-            throw Exceptions.newIllegalArgumentException("The random source {0} is outside the generator's 0..{1}.",
-                                                         randomSource, random.getSourceCount() - 1);
         }
 
         this.state   = state;
@@ -329,7 +314,6 @@ public final class AnimationRunner {
         this.effects = effects;
 
         this.random           = random;
-        this.randomSource     = randomSource;
         this.instructionLimit = instructionLimit;
 
         this.contexts = new RunnerContext[INITIAL_CONTEXT_COUNT];

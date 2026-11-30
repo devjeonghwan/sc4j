@@ -7,7 +7,7 @@
  * creates its system once, in registration order, and the systems are attached in the same order
  * ({@link org.fogofwarlabs.sc4j.engine.game.system.SystemSet}). A system resolves the other systems and the columns it
  * needs in {@link org.fogofwarlabs.sc4j.engine.game.system.GameSystem#attach} and keeps them in fields; nothing looks a
- * system up per frame.
+ * system up per tick.
  * <p>
  * The replaceable engine systems have their interfaces and keys in their own packages ({@code engine.movement},
  * {@code engine.path}, {@code engine.collision}, {@code engine.spatial}, {@code engine.visibility},

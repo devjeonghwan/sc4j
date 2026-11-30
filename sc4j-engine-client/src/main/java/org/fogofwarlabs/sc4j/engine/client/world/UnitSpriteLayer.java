@@ -21,7 +21,7 @@ import java.util.function.Function;
 /**
  * Draws the units the local player sees as frames of their sprite sheets: the engine default unit {@link WorldLayer} for a mod with sprite
  * pictures, on the {@link Canvas} of the world view. Each unit's type names its {@link UnitSprite}, which selects the frame from the unit's
- * pose, its heading turned to the screen through the projection and the game loop; the sheet's anchor is placed on the screen position of
+ * pose, its heading turned to the screen through the projection and the game time; the sheet's anchor is placed on the screen position of
  * the unit's world position (the frame is screen art, scaled with the zoom). A frame is composed once per team colour like the engine sprite
  * shader (the shadow layer as black under the picture, the team colour mixed into the colour layer by the mask) and uploaded as a texture of
  * the canvas ({@link SpriteFrameTextures}); the layer keeps the textures until it is closed. Units draw in the depth order of the projection
@@ -96,7 +96,7 @@ public final class UnitSpriteLayer implements WorldLayer, PlacementGhost, AutoCl
             }
 
             SpriteSheet sheet = sprite.getSheet();
-            int frameIndex = sprite.selectFrame(unitView, projection.toScreenDirection(unitView.getHeading()), this.view.getFrame());
+            int frameIndex = sprite.selectFrame(unitView, projection.toScreenDirection(unitView.getHeading()), this.view.getGameTime());
             SpriteFrame frame = sheet.getFrame(frameIndex);
 
             if (frame.getWidth() == 0 || frame.getHeight() == 0) {

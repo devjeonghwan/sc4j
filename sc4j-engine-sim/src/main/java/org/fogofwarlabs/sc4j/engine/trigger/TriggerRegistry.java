@@ -9,7 +9,7 @@ import org.jetbrains.annotations.Nullable;
  * type id is the key a mod's trigger records store, as the command id is the key of a command stream, so the registry is indexed by it; a
  * trigger system finds the entry of a record's type here.
  * <p>
- * The mod fills a registry before the first frame and then {@link #freeze freezes} it; registering again before the freeze replaces the
+ * The mod fills a registry before the first tick and then {@link #freeze freezes} it; registering again before the freeze replaces the
  * entry of the type. What a type at or above {@link #getCount()} means is the trigger system's rule (for example: such a condition does not
  * hold, such an action does nothing). A lookup is an array read and allocates nothing.
  *

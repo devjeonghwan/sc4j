@@ -141,7 +141,7 @@
       "players": "all",
       "conditions": [
         {
-          "type": "elapsed-frames",
+          "type": "elapsed-ticks",
           "amount": 1
         }
       ],

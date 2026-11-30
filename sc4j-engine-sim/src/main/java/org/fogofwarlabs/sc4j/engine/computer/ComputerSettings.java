@@ -10,7 +10,7 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class ComputerSettings {
     /**
-     * The frames between two decisions when the mod sets none.
+     * The ticks between two decisions when the mod sets none.
      */
     public static final int DEFAULT_DECISION_INTERVAL = 8;
     /**
@@ -55,7 +55,7 @@ public final class ComputerSettings {
     public static final int DEFAULT_RESOURCE_SEARCH_RANGE = 640;
 
     /**
-     * Builds {@link ComputerSettings} instances. The defaults: a decision every {@value #DEFAULT_DECISION_INTERVAL} frames,
+     * Builds {@link ComputerSettings} instances. The defaults: a decision every {@value #DEFAULT_DECISION_INTERVAL} ticks,
      * {@value #DEFAULT_WORKER_TARGET} workers, a supply margin of {@value #DEFAULT_SUPPLY_MARGIN}, {@value #DEFAULT_PRODUCTION_BUILDING_TARGET}
      * production buildings, a first wave of {@value #DEFAULT_FIRST_WAVE_SIZE} fighting units growing by {@value #DEFAULT_WAVE_GROWTH} per wave up
      * to {@value #DEFAULT_MAXIMUM_WAVE_SIZE}, a building search radius of {@value #DEFAULT_BUILD_RADIUS} tiles, a spacing of
@@ -102,7 +102,7 @@ public final class ComputerSettings {
         }
 
         /**
-         * Sets the number of frames between two decisions.
+         * Sets the number of ticks between two decisions.
          *
          * @param decisionInterval the interval, at least {@code 1}
          * @return this instance for chaining
@@ -297,7 +297,7 @@ public final class ComputerSettings {
     }
 
     /**
-     * @return the number of frames between two decisions
+     * @return the number of ticks between two decisions
      */
     public int getDecisionInterval() {
         return this.decisionInterval;

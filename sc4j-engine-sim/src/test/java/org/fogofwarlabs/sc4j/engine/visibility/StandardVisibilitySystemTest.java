@@ -30,7 +30,7 @@ final class StandardVisibilitySystemTest {
         Player owner = game.getPlayer(0);
         Player other = game.getPlayer(1);
 
-        game.getFrameRunner().runFrame();
+        game.getTickRunner().runTick();
 
         Assertions.assertEquals(SCOUT_SIGHT_RANGE * TILE_SIZE, visibility.getSightRange(unit));
         Assertions.assertTrue(visibility.isVisible(owner, 160, 160));
@@ -40,7 +40,7 @@ final class StandardVisibilitySystemTest {
         Assertions.assertTrue(visibility.isUnitVisible(owner, unit));
 
         unit.setPosition(800, 800);
-        game.getFrameRunner().runFrame();
+        game.getTickRunner().runTick();
 
         Assertions.assertFalse(visibility.isVisible(owner, 160, 160));
         Assertions.assertTrue(visibility.isExplored(owner, 160, 160));
@@ -55,7 +55,7 @@ final class StandardVisibilitySystemTest {
         Unit observer = createUnit(game, 1, 192, 160);
         VisibilitySystem visibility = game.getVisibility();
 
-        game.getFrameRunner().runFrame();
+        game.getTickRunner().runTick();
 
         Assertions.assertTrue(visibility.isUnitVisible(game.getPlayer(1), unit));
 
@@ -82,7 +82,7 @@ final class StandardVisibilitySystemTest {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).build())
                 .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem(MAP_SIZE, MAP_SIZE, TILE_SIZE, MAXIMUM_SIGHT_RANGE))
-                .addFramePhase(VisibilitySystem.KEY, visibility -> (StandardVisibilitySystem) visibility);
+                .addTickPhase(VisibilitySystem.KEY, visibility -> (StandardVisibilitySystem) visibility);
 
         builder.getContent().getUnitTypes().register(SCOUT, new UnitDefinition.Builder().setSightRange(SCOUT_SIGHT_RANGE).build());
 

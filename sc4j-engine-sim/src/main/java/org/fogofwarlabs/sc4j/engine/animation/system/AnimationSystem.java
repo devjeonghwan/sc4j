@@ -3,24 +3,24 @@ package org.fogofwarlabs.sc4j.engine.animation.system;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.entity.Image;
-import org.fogofwarlabs.sc4j.engine.game.frame.FramePhase;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Runs the animation programs of the images of a game; the system is its own frame phase, which updates every image once.
+ * Runs the animation programs of the images of a game; the system is its own tick phase, which updates every image once.
  * The engine default is {@link StandardAnimationSystem}; a mod replaces the whole system by registering another
  * implementation under {@link #KEY}.
  * <p>
  * The animation set of an image is the set of its image type: {@link AnimationLibrary#getSet} of the index of
  * {@link Image#getType()}.
  * <p>
- * Determinism contract: images are updated once per running frame, in pool order of the used image slots, after the
+ * Determinism contract: images are updated once per running tick, in pool order of the used image slots, after the
  * phases registered before the animation phase; random values come only from the game generator with the system's one
  * random source; starting and stopping an animation draws nothing and runs no instruction.
  */
-public interface AnimationSystem extends GameSystem, FramePhase {
+public interface AnimationSystem extends GameSystem, TickPhase {
     /**
      * The key of the animation system.
      */
@@ -61,7 +61,7 @@ public interface AnimationSystem extends GameSystem, FramePhase {
     boolean isPlaying(@NotNull Image image);
 
     /**
-     * Updates the animation of one image outside the frame phase, for example right after it is started.
+     * Updates the animation of one image outside the tick phase, for example right after it is started.
      *
      * @param image the image
      * @throws IllegalStateException if the update reaches the instruction limit or the end of the program, or an instruction fails

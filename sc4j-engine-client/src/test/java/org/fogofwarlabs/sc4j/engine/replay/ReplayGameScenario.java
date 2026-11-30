@@ -37,7 +37,7 @@ public final class ReplayGameScenario {
      */
     public static final long SEED = 0x5C4A_2026_1107L;
     /**
-     * The game loops between two state hash checkpoints of the recordings.
+     * The ticks between two state hash checkpoints of the recordings.
      */
     public static final int CHECKPOINT_INTERVAL = 100;
     /**
@@ -45,9 +45,9 @@ public final class ReplayGameScenario {
      */
     public static final int SCOUT_SLOT = 3;
     /**
-     * The game loops at which the person orders the scout.
+     * The ticks at which the person orders the scout.
      */
-    public static final int @NotNull [] ORDER_LOOPS = {40, 300, 301, 650};
+    public static final int @NotNull [] ORDER_TICKS = {40, 300, 301, 650};
 
     private static final int COMMAND_ID = 0;
     private static final int INSTRUCTION_LIMIT = 100000;
@@ -177,14 +177,14 @@ public final class ReplayGameScenario {
 
     /**
      * Plays a local game of the skirmish setup with the {@link #SEED} and records it: the person orders the scout through the session's command
-     * sink at the {@link #ORDER_LOOPS}, and the recorder at the game's command source records every command.
+     * sink at the {@link #ORDER_TICKS}, and the recorder at the game's command source records every command.
      *
-     * @param format      the replay format
-     * @param loopCount   the game loops to play
-     * @param frameHashes receives the state hash after every game loop
+     * @param format     the replay format
+     * @param tickCount  the ticks to play
+     * @param tickHashes receives the state hash after every tick
      * @return the recorded replay
      */
-    public @NotNull EngineReplay record(@NotNull EngineReplayFormat format, int loopCount, @NotNull List<@NotNull Long> frameHashes) {
+    public @NotNull EngineReplay record(@NotNull EngineReplayFormat format, int tickCount, @NotNull List<@NotNull Long> tickHashes) {
         GameSetup setup = this.createSetup(SEED);
         Game game = this.createGame(setup);
         Player person = game.getPlayer(SCOUT_SLOT);
@@ -197,17 +197,17 @@ public final class ReplayGameScenario {
 
         session.getCommandSource().setRecorder(recorder);
 
-        for (int loop = 0; loop < loopCount; loop++) {
+        for (int tick = 0; tick < tickCount; tick++) {
             Unit scout = findUnit(game, person);
 
-            if (order < ORDER_LOOPS.length && ORDER_LOOPS[order] == loop && scout != null) {
+            if (order < ORDER_TICKS.length && ORDER_TICKS[order] == tick && scout != null) {
                 sink.submit(person, this.orders, this.orders.create(game, scout, order % 2 == 0 ? this.scenario.getPatrol() : this.scenario.getMove(),
                                                                     TARGETS[order * 2], TARGETS[order * 2 + 1], null, order == 2));
                 order++;
             }
 
-            Assertions.assertTrue(session.runFrame());
-            frameHashes.add(game.computeStateHash());
+            Assertions.assertTrue(session.runTick());
+            tickHashes.add(game.computeStateHash());
         }
 
         return recorder.createReplay();
@@ -225,22 +225,22 @@ public final class ReplayGameScenario {
     }
 
     /**
-     * Plays a replay back in a replay session of a game until the replay's last game loop.
+     * Plays a replay back in a replay session of a game until the replay's last tick.
      *
-     * @param replay      the replay
-     * @param game        the game, created from the replay's setup or, to test a mismatch, from another one
-     * @param listener    the receiver of the checkpoint mismatches, or {@code null}
-     * @param frameHashes receives the state hash after every game loop
+     * @param replay     the replay
+     * @param game       the game, created from the replay's setup or, to test a mismatch, from another one
+     * @param listener   the receiver of the checkpoint mismatches, or {@code null}
+     * @param tickHashes receives the state hash after every tick
      * @return the controller that played the replay back
      */
     public @NotNull ReplayController play(@NotNull EngineReplay replay, @NotNull Game game, @Nullable CheckpointMismatchListener listener,
-                                          @NotNull List<@NotNull Long> frameHashes) {
+                                          @NotNull List<@NotNull Long> tickHashes) {
         ReplayController controller = replay.createController(listener);
         GameSession session = this.createReplaySession(game, controller);
 
         while (!controller.isFinished()) {
-            Assertions.assertTrue(session.runFrame());
-            frameHashes.add(game.computeStateHash());
+            Assertions.assertTrue(session.runTick());
+            tickHashes.add(game.computeStateHash());
         }
 
         return controller;

@@ -10,7 +10,7 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class TransportTimeouts {
     /**
-     * The default resend interval: a few game loops.
+     * The default resend interval: a few ticks.
      */
     public static final long DEFAULT_RESEND_MILLIS = 100L;
     /**

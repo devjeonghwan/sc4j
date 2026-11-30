@@ -9,13 +9,13 @@ public interface org.fogofwarlabs.sc4j.engine.client.app.FirstSceneFactory {
 
 public final class org.fogofwarlabs.sc4j.engine.client.app.GameFileEntry {
   public int getPlayerCount();
+  public int getTickCount();
   public java.lang.String getFormatName();
   public java.lang.String getMapName();
   public java.nio.file.Path getPath();
   public java.time.Instant getModifiedTime();
   public java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot> getPlayers();
-  public long getFrameCount();
-  public org.fogofwarlabs.sc4j.engine.client.app.GameFileEntry(java.nio.file.Path, java.lang.String, java.time.Instant, java.lang.String, long, int, java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot>);
+  public org.fogofwarlabs.sc4j.engine.client.app.GameFileEntry(java.nio.file.Path, java.lang.String, java.time.Instant, java.lang.String, int, int, java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot>);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene implements org.fogofwarlabs.sc4j.engine.client.app.ClientScene,org.fogofwarlabs.sc4j.engine.client.dialog.DialogListener {
@@ -25,7 +25,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene imp
   public java.util.List<org.fogofwarlabs.sc4j.engine.client.app.GameFileEntry> getEntries();
   public org.fogofwarlabs.sc4j.engine.client.app.GameFileEntry getSelectedEntry();
   public org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Backdrop getBackdrop();
-  public org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene(java.lang.String, org.fogofwarlabs.sc4j.engine.client.dialog.DialogTheme, org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Source, long, org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Listener);
+  public org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene(java.lang.String, org.fogofwarlabs.sc4j.engine.client.dialog.DialogTheme, org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Source, org.fogofwarlabs.sc4j.engine.game.TickRate, org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Listener);
   public org.fogofwarlabs.sc4j.engine.client.community.TableBox getTable();
   public org.fogofwarlabs.sc4j.engine.client.dialog.Dialog getDialog();
   public static final int BACK_ID = 5;
@@ -34,9 +34,9 @@ public final class org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene imp
   public static final int STATUS_ID = 3;
   public static final int TITLE_ID = 1;
   public static final java.util.List<java.lang.String> HEADERS;
-  public static java.util.List<java.lang.String> describe(org.fogofwarlabs.sc4j.engine.client.app.GameFileEntry, long, java.util.function.Function<org.fogofwarlabs.sc4j.engine.game.PlayerSlot, java.lang.String>);
-  public static org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene createReplayList(java.lang.String, org.fogofwarlabs.sc4j.engine.client.dialog.DialogTheme, java.lang.String, long, org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Listener);
-  public static org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene createSaveList(java.lang.String, org.fogofwarlabs.sc4j.engine.client.dialog.DialogTheme, java.lang.String, long, org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Listener);
+  public static java.util.List<java.lang.String> describe(org.fogofwarlabs.sc4j.engine.client.app.GameFileEntry, org.fogofwarlabs.sc4j.engine.game.TickRate, java.util.function.Function<org.fogofwarlabs.sc4j.engine.game.PlayerSlot, java.lang.String>);
+  public static org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene createReplayList(java.lang.String, org.fogofwarlabs.sc4j.engine.client.dialog.DialogTheme, java.lang.String, org.fogofwarlabs.sc4j.engine.game.TickRate, org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Listener);
+  public static org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene createSaveList(java.lang.String, org.fogofwarlabs.sc4j.engine.client.dialog.DialogTheme, java.lang.String, org.fogofwarlabs.sc4j.engine.game.TickRate, org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Listener);
   public void close();
   public void draw(java.lang.Object) throws java.io.IOException;
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas) throws java.io.IOException;

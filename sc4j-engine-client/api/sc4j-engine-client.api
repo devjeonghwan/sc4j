@@ -1015,8 +1015,8 @@ public final class org.fogofwarlabs.sc4j.engine.client.display.UiSurface {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.game.CommandPoint extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.game.CommandPoint> {
-  public static final org.fogofwarlabs.sc4j.engine.client.game.CommandPoint FRAME_RUNNER;
   public static final org.fogofwarlabs.sc4j.engine.client.game.CommandPoint MOD_LOOP;
+  public static final org.fogofwarlabs.sc4j.engine.client.game.CommandPoint TICK_RUNNER;
   public static org.fogofwarlabs.sc4j.engine.client.game.CommandPoint valueOf(java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.client.game.CommandPoint[] values();
 }
@@ -1065,7 +1065,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen implement
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.game.GameSession {
-  public boolean runFrame();
+  public boolean runTick();
   public org.fogofwarlabs.sc4j.engine.client.game.CommandPoint getCommandPoint();
   public org.fogofwarlabs.sc4j.engine.client.game.GameSession$Kind getKind();
   public org.fogofwarlabs.sc4j.engine.client.view.GameView getView();
@@ -1074,9 +1074,9 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameSession {
   public org.fogofwarlabs.sc4j.engine.game.Game getGame();
   public org.fogofwarlabs.sc4j.engine.lockstep.NetworkSession getNetworkSession();
   public org.fogofwarlabs.sc4j.engine.player.Player getLocalPlayer();
-  public org.fogofwarlabs.sc4j.engine.rollback.FrameEffects getFrameEffects();
-  public void setFrameListener(org.fogofwarlabs.sc4j.engine.rollback.FrameListener);
+  public org.fogofwarlabs.sc4j.engine.rollback.TickEffects getTickEffects();
   public void setRecorder(org.fogofwarlabs.sc4j.engine.command.CommandRecorder);
+  public void setTickListener(org.fogofwarlabs.sc4j.engine.rollback.TickListener);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.game.GameSession$Kind extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.game.GameSession$Kind> {
@@ -1099,8 +1099,8 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameSessionFactory {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.game.GameTimeUtils {
-  public static java.lang.String format(long, long);
-  public static long parse(java.lang.String, long);
+  public static int parse(java.lang.String, org.fogofwarlabs.sc4j.engine.game.TickRate);
+  public static java.lang.String format(int, org.fogofwarlabs.sc4j.engine.game.TickRate);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.game.GameViewFactory {
@@ -1198,11 +1198,11 @@ public final class org.fogofwarlabs.sc4j.engine.client.host.FrameTiming implemen
   public static final java.lang.String PROPERTY = "sc4j.frameTiming";
   public static java.nio.file.Path findConfiguredFile();
   public static org.fogofwarlabs.sc4j.engine.client.host.FrameTiming open(java.nio.file.Path, java.util.List<java.lang.String>, org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice) throws java.io.IOException;
-  public static void addSimulationStep();
+  public static void addSimulationTick();
   public static void addSound(long);
   public void beginFrame();
   public void close();
-  public void endFrame(long);
+  public void endFrame(int);
   public void mark(int);
 }
 
@@ -1494,8 +1494,8 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.ProductionQueuePanel 
 public final class org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel extends org.fogofwarlabs.sc4j.engine.client.hud.HudBlock {
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public int findButtonAt(float, float);
-  public long findLoopAt(float, float);
-  public org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel(org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel$Playback, org.fogofwarlabs.sc4j.engine.client.text.Font, long);
+  public int findTickAt(float, float);
+  public org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel(org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel$Playback, org.fogofwarlabs.sc4j.engine.client.text.Font, org.fogofwarlabs.sc4j.engine.game.TickRate);
   public static final int BUTTON_COUNT = 4;
   public static final int FASTER_BUTTON = 2;
   public static final int NO_BUTTON = -1;
@@ -1514,12 +1514,12 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel extends o
 public interface org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel$Playback {
   public abstract boolean isPaused();
   public abstract int getSpeed();
+  public abstract int getTick();
+  public abstract int getTickCount();
   public abstract java.lang.String getViewedPlayerName();
-  public abstract long getLoop();
-  public abstract long getLoopCount();
   public abstract void decreaseSpeed();
   public abstract void increaseSpeed();
-  public abstract void seek(long);
+  public abstract void seek(int);
   public abstract void setPaused(boolean);
   public abstract void viewNextPlayer();
 }
@@ -2384,7 +2384,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.view.GameView {
   public abstract boolean isExplored(org.fogofwarlabs.sc4j.engine.player.Player, int, int);
   public abstract boolean isUnitVisible(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract boolean isVisible(org.fogofwarlabs.sc4j.engine.player.Player, int, int);
-  public abstract int getFrame();
+  public abstract int getGameTime();
   public abstract int getResourceAmount(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind);
   public abstract int getSupplyProvided(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.faction.Faction);
   public abstract int getSupplyUsed(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.faction.Faction);
@@ -2416,7 +2416,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.view.StandardGameView imp
   public boolean isExplored(org.fogofwarlabs.sc4j.engine.player.Player, int, int);
   public boolean isUnitVisible(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public boolean isVisible(org.fogofwarlabs.sc4j.engine.player.Player, int, int);
-  public int getFrame();
+  public int getGameTime();
   public int getResourceAmount(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind);
   public int getSupplyProvided(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.faction.Faction);
   public int getSupplyUsed(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.faction.Faction);
@@ -2662,8 +2662,8 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.PlacementLayer impl
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.world.ProjectileSprite {
-  public int getImpactStepFrames();
-  public int getStepFrames();
+  public int getImpactStepTicks();
+  public int getStepTicks();
   public int selectFrame(int, int);
   public int selectImpactFrame(int);
   public org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet> getImpactSheets();
@@ -2790,19 +2790,19 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.UnitPose extends ja
 public final class org.fogofwarlabs.sc4j.engine.client.world.UnitSprite {
   public int getColumnCount();
   public int getRowCount();
-  public int getStepFrames();
+  public int getStepTicks();
   public int selectFrame(org.fogofwarlabs.sc4j.engine.client.view.UnitView, int, int);
   public int selectIdleFrame();
   public org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet> getSheets();
   public org.fogofwarlabs.sc4j.engine.client.world.UnitPose findPose(org.fogofwarlabs.sc4j.engine.client.view.UnitView);
   public org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet getSheet();
-  public static final int DEFAULT_STEP_FRAMES = 4;
+  public static final int DEFAULT_STEP_TICKS = 4;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.world.UnitSprite$Builder {
   public org.fogofwarlabs.sc4j.engine.client.world.UnitSprite build();
   public org.fogofwarlabs.sc4j.engine.client.world.UnitSprite$Builder setColumns(org.fogofwarlabs.sc4j.engine.client.world.UnitPose, int...);
-  public org.fogofwarlabs.sc4j.engine.client.world.UnitSprite$Builder setStepFrames(int);
+  public org.fogofwarlabs.sc4j.engine.client.world.UnitSprite$Builder setStepTicks(int);
   public org.fogofwarlabs.sc4j.engine.client.world.UnitSprite$Builder(org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet>, int);
 }
 

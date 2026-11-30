@@ -51,7 +51,7 @@ public final class GameFileListUtils {
                 ReplaySummary summary = format.readSummary(contents);
 
                 entries.add(new GameFileEntry(file, format.getName(), Files.getLastModifiedTime(file).toInstant(), summary.getMapName(),
-                                              summary.getFrameCount(), summary.getPlayerCount(), summary.getPlayers()));
+                                              summary.getTickCount(), summary.getPlayerCount(), summary.getPlayers()));
             } catch (IOException exception) {
                 LOGGER.warning("REPLAY SKIPPED: {0} ({1})", file, exception.getMessage());
             }
@@ -85,7 +85,7 @@ public final class GameFileListUtils {
                 SaveSummary summary = format.readSummary(contents);
 
                 entries.add(new GameFileEntry(file, format.getName(), Files.getLastModifiedTime(file).toInstant(), summary.getMapName(),
-                                              summary.getFrame(), summary.getPlayerCount(), List.of()));
+                                              summary.getTick(), summary.getPlayerCount(), List.of()));
             } catch (IOException exception) {
                 LOGGER.warning("SAVE SKIPPED: {0} ({1})", file, exception.getMessage());
             }

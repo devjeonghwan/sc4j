@@ -80,13 +80,13 @@ public final class SkirmishSessionScenario {
     }
 
     /**
-     * Runs frames of the session's game.
+     * Runs ticks of the session's game.
      *
-     * @param frames the number of frames
+     * @param ticks the number of ticks
      */
-    public void runFrames(int frames) {
-        for (int frame = 0; frame < frames; frame++) {
-            this.session.runFrame();
+    public void runTicks(int ticks) {
+        for (int tick = 0; tick < ticks; tick++) {
+            this.session.runTick();
         }
     }
 }

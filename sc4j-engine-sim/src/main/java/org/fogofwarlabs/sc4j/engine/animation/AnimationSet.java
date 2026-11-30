@@ -10,7 +10,7 @@ import java.util.Arrays;
  * Holds the animations of one image type: for each {@link AnimationKind} it has, the program and the position the
  * animation starts at. A set has the index of its position in its library.
  * <p>
- * The lookups by kind index are array reads, for the frame.
+ * The lookups by kind index are array reads, for the tick.
  */
 public final class AnimationSet {
     /**

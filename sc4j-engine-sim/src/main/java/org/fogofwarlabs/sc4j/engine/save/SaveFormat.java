@@ -48,7 +48,7 @@ public interface SaveFormat {
     boolean isSave(byte @NotNull [] contents);
 
     /**
-     * Reads what a load list shows of a saved game: its map, the frame it was saved at and its players.
+     * Reads what a load list shows of a saved game: its map, the tick it was saved at and its players.
      *
      * @param contents the file contents
      * @return the created {@link SaveSummary} instance

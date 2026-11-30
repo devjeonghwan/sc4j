@@ -36,7 +36,7 @@ final class CursorControllerTest {
     private static final int WIDTH = 800;
     private static final int HEIGHT = 600;
     private static final int LINE_HEIGHT = 6;
-    private static final int FRAMES = 8;
+    private static final int TICKS = 8;
     private static final int COMMAND_ID = 0;
     private static final int SCOUT_X = 400;
     private static final int SCOUT_Y = 144;
@@ -166,7 +166,7 @@ final class CursorControllerTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameSession session = skirmish.getSession();
 
-        skirmish.runFrames(FRAMES);
+        skirmish.runTicks(TICKS);
 
         Unit scout = session.getView().findUnitAt(SCOUT_X, SCOUT_Y);
         OrderAction move = new OrderAction(session.getGame(), new IssueOrderCommandType(COMMAND_ID, 0), skirmish.getScenario().getMove(), true);

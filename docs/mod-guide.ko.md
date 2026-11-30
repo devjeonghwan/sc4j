@@ -173,14 +173,14 @@ READY   my-mod               my-mod.jar
 ### 2.6 게임으로 만들기
 
 1. **콘텐츠**(5장): `src/main/resources/<id>/pack/`의 표준 데이터 팩(`pack.json`, `content.json`). `initialize`가 `StandardPack.openResources(MyMod.class.getClassLoader(), "my-mod/pack")`과 `readContent`로 읽고, `register`가 `PackContent.register(registration.getContent())`를 호출하고 팩을 리소스 제공자로 등록합니다.
-2. **규칙**(6장): `registration.getSimulation()`의 엔진 기본 시스템과 프레임 단계.
+2. **규칙**(6장): `registration.getSimulation()`의 엔진 기본 시스템과 틱 단계.
 3. **맵**(8장): `src/main/resources/<id>/seed/maps/`의 맵. 첫 실행 때 저장 폴더로 복사되며, `"victory": "annihilation"`(유닛이 없으면 패배) 또는 `"elimination"`(건물이 없으면 패배).
-4. **유닛**(`content.json`): 건물에는 `"traits": ["building"]`, `placementWidth`, `placementHeight`, `collision` 상자가 있습니다. 진영의 `townHall`은 그 진영 플레이어마다 시작 위치에, `startUnits`는 그 옆에 놓입니다. 전투 유닛에는 `groundWeapon`(`weapons` 항목), `targetAcquisitionRange`, `buildTime`(게임 루프), `"idleOrders": {"human": "guard", "computer": "guard"}`를 줍니다. `cost`에는 `resourceKinds`와 시작 자원량(`Game.create` 뒤 `game.getEconomy().setAmount`)이, `supplyRequired`에는 `supplyProvided`가 있는 유닛이 필요합니다. `"spearman": [{"actor": "keep"}]` 같은 `requirements`로 건물이 유닛을 훈련합니다. `StandardSpatialIndex`는 가장 큰 유닛의 너비와 높이로 만들며, 그보다 큰 유닛은 찾지 못합니다.
+4. **유닛**(`content.json`): 건물에는 `"traits": ["building"]`, `placementWidth`, `placementHeight`, `collision` 상자가 있습니다. 진영의 `townHall`은 그 진영 플레이어마다 시작 위치에, `startUnits`는 그 옆에 놓입니다. 전투 유닛에는 `groundWeapon`(`weapons` 항목), `targetAcquisitionRange`, `buildTime`(틱), `"idleOrders": {"human": "guard", "computer": "guard"}`를 줍니다. `cost`에는 `resourceKinds`와 시작 자원량(`Game.create` 뒤 `game.getEconomy().setAmount`)이, `supplyRequired`에는 `supplyProvided`가 있는 유닛이 필요합니다. `"spearman": [{"actor": "keep"}]` 같은 `requirements`로 건물이 유닛을 훈련합니다. `StandardSpatialIndex`는 가장 큰 유닛의 너비와 높이로 만들며, 그보다 큰 유닛은 찾지 못합니다.
 5. **명령**: 대기 명령과 커맨드가 쓰는 명령 타입(`guard`, `attack`, `attack-move`)은 `readContent`에, `(StandardCombatSystem) game.getCombat()` 위의 `GuardBehavior`, `AttackBehavior`, `AttackMoveBehavior`는 명령 시스템에 넘깁니다.
 6. **훈련**: `TrainUnitCommandType`을 다음 id로 등록하고(레지스트리 크기 = 가장 큰 id + 1), `train.create(game, building, type)`을 `CommandSink`로 보냅니다. `StandardProductionSystem`이 실행합니다(`new StandardProductionSystem.Builder(capacity)`, `StandardProductionSystem.addColumns(builder, capacity)`).
-7. **승리**: 마지막 프레임 단계로 `StandardMapData.getTriggers()` 위의 `StandardTriggerSystem`. `((StandardTriggerSystem) game.getTriggers()).isGameOver()`와 `getOutcome(player)`(`VICTORY`, `DEFEAT`)로 루프를 끝냅니다.
+7. **승리**: 마지막 틱 단계로 `StandardMapData.getTriggers()` 위의 `StandardTriggerSystem`. `((StandardTriggerSystem) game.getTriggers()).isGameOver()`와 `getOutcome(player)`(`VICTORY`, `DEFEAT`)로 루프를 끝냅니다.
 8. **화면과 헤드리스 러너**(9장, 10장).
-9. **확인**(12장): 헤드리스 실행 두 번과 리플레이가 게임 루프마다 같은 상태 해시를 냅니다.
+9. **확인**(12장): 헤드리스 실행 두 번과 리플레이가 틱마다 같은 상태 해시를 냅니다.
 
 ## 3. 매니페스트와 정체성
 
@@ -244,16 +244,16 @@ jar 폴더 하나 아래의 JSON 정의, PNG 그림, WAV 소리이며, `Standard
 
 ## 6. 규칙: 게임 정의, 시스템, 명령, 커맨드
 
-**게임 정의**: `ModRegistration.getSimulation()`은 `GameDefinition.Builder`입니다. 개체 한계(`EngineLimits`), `useSystem(KEY, factory)`로 슬롯마다 시스템 하나(기본값은 `Standard*` 클래스: 공간 인덱스, 경로 탐색, 이동, 충돌, 시야, 경제, 채집, 요구 조건, 전투, 투사체, 생산, 명령, 트리거, 컴퓨터 플레이어. 같은 인터페이스의 클래스로 바꿀 수 있음), 확장 열(`StandardCombatSystem.addColumns` 등), 훅(`addHook`), 순서대로 프레임 단계(`addFramePhase`). 팩토리는 게임마다 실행됩니다.
+**게임 정의**: `ModRegistration.getSimulation()`은 `GameDefinition.Builder`입니다. 틱 하나의 기준 길이(`setTickRate(TickRate.ofMilliseconds(...))`, 기본값 `TickRate.DEFAULT`. 클라이언트는 이 값으로 틱 속도를 맞추고 게임 시간을 표시합니다), 개체 한계(`EngineLimits`), `useSystem(KEY, factory)`로 슬롯마다 시스템 하나(기본값은 `Standard*` 클래스: 공간 인덱스, 경로 탐색, 이동, 충돌, 시야, 경제, 채집, 요구 조건, 전투, 투사체, 생산, 명령, 트리거, 컴퓨터 플레이어. 같은 인터페이스의 클래스로 바꿀 수 있음), 확장 열(`StandardCombatSystem.addColumns` 등), 훅(`addHook`), 순서대로 틱 단계(`addTickPhase`). 팩토리는 게임마다 실행됩니다.
 
 기본값은 중립적이므로 모드가 값을 정합니다: 이동과 투사체의 `new MotionModel.Builder(directionCount)`(한 바퀴의 방향 수, 즉시 정지 속도, 회전 전 감속), `new StandardProductionSystem.Builder(capacity)`(비율이 없으면 비용 전액 환불, 건물은 체력이 가득 찬 채 시작), `StandardCombatSystem.Builder`(스플래시 비율과 최소 피해가 없으면 스플래시가 닿은 모든 유닛이 피해를 전부 받고, 공격이 피해를 주지 못할 수 있음).
 
-배치되고, 보고, 경로를 찾고, 움직이는 유닛에는 `TableUnitBounds`, 공간 인덱스, 경로 탐색, 이동, 충돌, 시야와 프레임 단계 명령, 이동, 충돌, 시야가 필요합니다.
+배치되고, 보고, 경로를 찾고, 움직이는 유닛에는 `TableUnitBounds`, 공간 인덱스, 경로 탐색, 이동, 충돌, 시야와 틱 단계 명령, 이동, 충돌, 시야가 필요합니다.
 
 ```java
 registration.getSimulation()
         .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(new MotionModel.Builder(64).build()))
-        .addFramePhase(MovementSystem.KEY, system -> (StandardMovementSystem) system);
+        .addTickPhase(MovementSystem.KEY, system -> (StandardMovementSystem) system);
 ```
 
 데모: [`DemoRules`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/rules/DemoRules.java).
@@ -262,7 +262,7 @@ registration.getSimulation()
 
 **명령**: `OrderType`은 콘텐츠이고, 그 `OrderBehavior`(`MoveBehavior`, `AttackBehavior`, `GatherBehavior`, `BuildBehavior` 등)는 게임마다 등록합니다: `new StandardOrderSystem((game, behaviors) -> behaviors.register(move, new MoveBehavior(16)))`(도착 거리 16 월드 픽셀). 데모: [`DemoOrders`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/order/DemoOrders.java).
 
-**커맨드**: 플레이어의 모든 행동은 고정 id를 가진 `CommandType`들의 `CommandRegistry`에 속한 커맨드입니다(`IssueOrderCommandType`, `TrainUnitCommandType`, `ConstructBuildingCommandType`, 자기 타입). `CommandSink`로 보내고, `ControllerCommandSource`가 프레임 단계 전에 적용합니다. 리플레이와 네트워크 턴이 이를 담으므로 id나 인코딩은 새 모드 버전에서만 바꿉니다.
+**커맨드**: 플레이어의 모든 행동은 고정 id를 가진 `CommandType`들의 `CommandRegistry`에 속한 커맨드입니다(`IssueOrderCommandType`, `TrainUnitCommandType`, `ConstructBuildingCommandType`, 자기 타입). `CommandSink`로 보내고, `ControllerCommandSource`가 틱 단계 전에 적용합니다. 리플레이와 네트워크 턴이 이를 담으므로 id나 인코딩은 새 모드 버전에서만 바꿉니다.
 
 **자기만의 메커니즘**의 연결 지점:
 
@@ -322,7 +322,7 @@ plugins {
 
 ## 8. 맵과 첫 실행 콘텐츠
 
-**맵 형식**: JSON 파일 하나(`"format": "sc4j-map"`, 버전 1): 이름, 타일셋, 타일과 보행 셀 크기, 타일 단위 크기, 범례(보행 가능, 건설 가능, 고도)가 있는 한 글자 코드 행의 지형, 중립 슬롯, 시작 위치, 유닛, 자원 컨테이너, 로케이션, 승리 규칙, 트리거. 필드: [`JsonMapLoader`](../sc4j-engine-sim/src/main/java/org/fogofwarlabs/sc4j/engine/map/JsonMapLoader.java)의 Javadoc. `new JsonMapLoader(unitTypes, resourceKinds)`로 읽어 `MapCatalog`에 둡니다(맵마다 `MapReference`: 이름과 다이제스트). 승리 규칙과 트리거에는 마지막 프레임 단계의 `StandardTriggerSystem`이 필요합니다: 맵의 `StandardMapData`로 `new StandardTriggerSystem.Builder().addTriggers(data.getTriggers()).build()`, 승리 규칙이 처음.
+**맵 형식**: JSON 파일 하나(`"format": "sc4j-map"`, 버전 1): 이름, 타일셋, 타일과 보행 셀 크기, 타일 단위 크기, 범례(보행 가능, 건설 가능, 고도)가 있는 한 글자 코드 행의 지형, 중립 슬롯, 시작 위치, 유닛, 자원 컨테이너, 로케이션, 승리 규칙, 트리거. 필드: [`JsonMapLoader`](../sc4j-engine-sim/src/main/java/org/fogofwarlabs/sc4j/engine/map/JsonMapLoader.java)의 Javadoc. `new JsonMapLoader(unitTypes, resourceKinds)`로 읽어 `MapCatalog`에 둡니다(맵마다 `MapReference`: 이름과 다이제스트). 승리 규칙과 트리거에는 마지막 틱 단계의 `StandardTriggerSystem`이 필요합니다: 맵의 `StandardMapData`로 `new StandardTriggerSystem.Builder().addTriggers(data.getTriggers()).build()`, 승리 규칙이 처음.
 
 **격자와 투영**: 시뮬레이션은 보행 셀의 정사각형 격자(`TerrainGrid`) 위에서 월드 픽셀로 동작하고, 클라이언트는 `SquareProjection`이나 `IsometricProjection`으로 투영합니다(데모: [`DemoWorldUtils`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/DemoWorldUtils.java)).
 
@@ -353,7 +353,7 @@ for (String file : List.of("maps/first-field.json")) {
 
 `HeadlessRunner.run(ModLaunch)`이 `--headless` 실행입니다(창, 오디오, 입력 없음). `ModLaunch`는 요청된 리플레이(`getReplay()`, `getReplayFormat()`)나 참가할 게임(`getJoin()`), 정체성, 게임 정의, 리소스 제공자, 형식, Beacon.Link를 줍니다.
 
-데모: [`DemoHeadlessRunner`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/DemoHeadlessRunner.java). `--map`은 컴퓨터 플레이어 둘의 게임을 진행하고 리플레이를 기록하며, `--replay`는 재생하고 체크포인트가 다르면 실패하고, `--frame-hashes`는 게임 루프마다 해시를 씁니다. `--host`와 런타임의 `--join`, 그리고 `--seed <host:port>`와 함께 `--beaconlink-host`, `--beaconlink-join`은 네트워크 게임을 진행합니다.
+데모: [`DemoHeadlessRunner`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/DemoHeadlessRunner.java). `--map`은 컴퓨터 플레이어 둘의 게임을 진행하고 리플레이를 기록하며, `--replay`는 재생하고 체크포인트가 다르면 실패하고, `--tick-hashes`는 틱마다 해시를 씁니다. `--host`와 런타임의 `--join`, 그리고 `--seed <host:port>`와 함께 `--beaconlink-host`, `--beaconlink-join`은 네트워크 게임을 진행합니다.
 
 ## 10. 클라이언트 화면
 
@@ -382,14 +382,14 @@ for (String file : List.of("maps/first-field.json")) {
 - `Math.random`, 시계(`System.currentTimeMillis`, `System.nanoTime`, `java.time`), `java.util` 난수 생성기(`Random`, `SecureRandom`, `SplittableRandom`, `ThreadLocalRandom`) 없음. 시드가 정해진 게임의 난수 생성기를 씁니다.
 - 시뮬레이션이 순서를 보는 해시 순서 컬렉션(`HashMap`, `HashSet`, `Hashtable`, `IdentityHashMap`, `WeakHashMap`, `ConcurrentHashMap`)과 identity hash code 없음. 리스트, 배열, `LinkedHashMap`, 개체 풀을 씁니다.
 - `float`, `double` 없음. 정수나 엔진 고정소수점 값을 씁니다.
-- 게임은 커맨드와 프레임 단계로만 바뀌며, 씬, 입력 처리기, 다른 스레드에서 바꾸지 않습니다.
+- 게임은 커맨드와 틱 단계로만 바뀌며, 씬, 입력 처리기, 다른 스레드에서 바꾸지 않습니다.
 - 순서 고정: 시스템과 단계는 등록 순서, 컨트롤러는 목록 순서, 커맨드는 제출 순서.
 
-클라이언트는 무엇이든 쓸 수 있습니다. `determinismCheck`처럼 두 번의 실행과 리플레이가 게임 루프마다 같은 `Game.computeStateHash`를 내는지 확인합니다(`--frame-hashes`).
+클라이언트는 무엇이든 쓸 수 있습니다. `determinismCheck`처럼 두 번의 실행과 리플레이가 틱마다 같은 `Game.computeStateHash`를 내는지 확인합니다(`--tick-hashes`).
 
 ## 13. 리플레이와 저장 게임
 
-`EngineReplayFormat`(`.sc4r`, 매직 `SC4R`)은 설정과 모든 커맨드를 기록하고 n 게임 루프마다 상태 해시 체크포인트를 남깁니다(`createRecorder`, `ControllerCommandSource`에 설정). `read`와 `createController`가 재생하며 불일치를 셉니다. `EngineSaveFormat`(매직 `SC4S`)은 게임 상태를 저장합니다. 둘 다 같은 정체성에서만 불러옵니다. 자기 형식은 `ReplayFormat`과 `SaveFormat`을 구현합니다. 파일은 저장 폴더(`replays/`, `saves/`)에 두며, `GameFileListScene`이 목록을 보여 줍니다.
+`EngineReplayFormat`(`.sc4r`, 매직 `SC4R`)은 설정과 모든 커맨드를 기록하고 n 틱마다 상태 해시 체크포인트를 남깁니다(`createRecorder`, `ControllerCommandSource`에 설정). `read`와 `createController`가 재생하며 불일치를 셉니다. `EngineSaveFormat`(매직 `SC4S`)은 게임 상태를 저장합니다. 둘 다 같은 정체성에서만 불러옵니다. 자기 형식은 `ReplayFormat`과 `SaveFormat`을 구현합니다. 파일은 저장 폴더(`replays/`, `saves/`)에 두며, `GameFileListScene`이 목록을 보여 줍니다.
 
 ## 14. 네트워크 플레이
 
@@ -448,7 +448,7 @@ for (String file : List.of("maps/first-field.json")) {
 
 ## 18. 모드 테스트
 
-- 이 저장소 밖: jar를 빌드해 임시 설치본에 설치하고, 런타임을 헤드리스로 두 번, 리플레이로 한 번 실행해 프레임 해시를 비교합니다.
+- 이 저장소 밖: jar를 빌드해 임시 설치본에 설치하고, 런타임을 헤드리스로 두 번, 리플레이로 한 번 실행해 틱 해시를 비교합니다.
 - 배포되는 테스트 픽스처([API 정책](api-policy.ko.md#1-api란)): `RecordingCommunitySession`, `RecordingBeaconLink`(`sc4j-engine-net`), 127.0.0.1에서 NAT를 에뮬레이션하는 `ClientScenario`(`sc4j-beaconlink`), `FakeInstallationRecords`(`sc4j-mod-manifest`).
 - 이 저장소 안: 테스트 JVM의 `RuntimeSession.run`(`DemoModTest`), 화면 밖 클라이언트(`DemoClientScenario`), 런타임 JVM 둘(`determinismCheck`).
 

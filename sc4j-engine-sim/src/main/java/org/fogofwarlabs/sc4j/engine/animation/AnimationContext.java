@@ -112,11 +112,6 @@ public interface AnimationContext {
     @NotNull DeterministicRandom getRandom();
 
     /**
-     * @return the call source every animation draw uses
-     */
-    int getRandomSource();
-
-    /**
      * @return the owner of the animated objects
      */
     @NotNull AnimationTarget getTarget();

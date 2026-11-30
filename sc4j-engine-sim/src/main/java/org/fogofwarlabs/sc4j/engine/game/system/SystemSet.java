@@ -10,7 +10,7 @@ import org.jetbrains.annotations.Nullable;
  * Holds the systems of one game in registration order.
  * <p>
  * Lookups by key search the registration order; they are meant for {@link GameSystem#attach} and game creation, not
- * for the frame.
+ * for the tick.
  */
 public final class SystemSet {
     private final @NotNull SystemKey<?> @NotNull [] keys;

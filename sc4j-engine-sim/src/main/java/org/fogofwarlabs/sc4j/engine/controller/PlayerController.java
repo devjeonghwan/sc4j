@@ -5,11 +5,11 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Supplies the commands of players for each frame: a person at this machine, a network session, a replay or a computer
- * player ({@link ControllerSource}). The frame's command source asks every controller once per frame, in a fixed order,
- * and each hands over the commands due at that frame.
+ * Supplies the commands of players for each tick: a person at this machine, a network session, a replay or a computer
+ * player ({@link ControllerSource}). The tick's command source asks every controller once per tick, in a fixed order,
+ * and each hands over the commands due at that tick.
  * <p>
- * Determinism contract: what a controller submits for a frame depends only on its command stream (recorded input, the
+ * Determinism contract: what a controller submits for a tick depends only on its command stream (recorded input, the
  * turns of the network session, the replay) or, for a computer player, on the game; never on a clock of this machine.
  */
 public interface PlayerController {
@@ -19,7 +19,7 @@ public interface PlayerController {
     @NotNull ControllerSource getSource();
 
     /**
-     * Hands over the commands due at the frame about to run, in their order.
+     * Hands over the commands due at the tick about to run, in their order.
      *
      * @param game the game
      * @param sink the sink of the commands

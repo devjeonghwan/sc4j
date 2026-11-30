@@ -9,11 +9,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Queues the local participant's commands into its next outgoing turn of the engine format ({@link CommandFrame}): the client submits them as
+ * Queues the local participant's commands into its next outgoing turn of the engine format ({@link CommandTurn}): the client submits them as
  * a {@link CommandSink} between turn steps, and as the session's {@link TurnSource} the writer takes them as the next turn, with the latest
  * state hash it was given. The commands run when the turn comes back through the transport, on every machine at the same step.
  */
-public final class CommandFrameWriter implements CommandSink, TurnSource {
+public final class CommandTurnWriter implements CommandSink, TurnSource {
     private final @Nullable Player localPlayer;
 
     private final @NotNull CommandOutput commands;
@@ -21,15 +21,15 @@ public final class CommandFrameWriter implements CommandSink, TurnSource {
     private final @NotNull CommandOutput turn;
     private int commandCount;
     private boolean stateHashPresent;
-    private int hashFrame;
+    private int hashTick;
     private long stateHash;
 
     /**
-     * Creates a {@link CommandFrameWriter} instance without commands and without state hash.
+     * Creates a {@link CommandTurnWriter} instance without commands and without state hash.
      *
      * @param localPlayer the player the local participant plays, the only one that submits commands, or {@code null} for an observer, which submits none
      */
-    public CommandFrameWriter(@Nullable Player localPlayer) {
+    public CommandTurnWriter(@Nullable Player localPlayer) {
         this.localPlayer = localPlayer;
 
         this.commands         = new CommandOutput();
@@ -37,7 +37,7 @@ public final class CommandFrameWriter implements CommandSink, TurnSource {
         this.turn             = new CommandOutput();
         this.commandCount     = 0;
         this.stateHashPresent = false;
-        this.hashFrame        = 0;
+        this.hashTick         = 0;
         this.stateHash        = 0L;
     }
 
@@ -51,12 +51,12 @@ public final class CommandFrameWriter implements CommandSink, TurnSource {
     /**
      * Sets the state hash the next turns carry: the local hash of the latest sync hash point.
      *
-     * @param frame the frame the hash belongs to
-     * @param hash  the state hash after the frame
+     * @param tick the tick the hash belongs to
+     * @param hash the state hash after the tick
      */
-    public void setStateHash(int frame, long hash) {
+    public void setStateHash(int tick, long hash) {
         this.stateHashPresent = true;
-        this.hashFrame        = frame;
+        this.hashTick         = tick;
         this.stateHash        = hash;
     }
 
@@ -77,7 +77,7 @@ public final class CommandFrameWriter implements CommandSink, TurnSource {
             throw Exceptions.newIllegalArgumentException("Only {0} submits here, not {1}.", this.localPlayer, player);
         }
 
-        if (type.getId() > CommandFrame.MAXIMUM_FIELD_VALUE || this.commandCount == CommandFrame.MAXIMUM_FIELD_VALUE) {
+        if (type.getId() > CommandTurn.MAXIMUM_FIELD_VALUE || this.commandCount == CommandTurn.MAXIMUM_FIELD_VALUE) {
             throw Exceptions.newIllegalArgumentException("The command id {0} does not fit the turn of {1} commands.", type.getId(),
                                                          this.commandCount);
         }
@@ -85,7 +85,7 @@ public final class CommandFrameWriter implements CommandSink, TurnSource {
         this.payload.clear();
         type.write(command, this.payload);
 
-        if (this.payload.getLength() > CommandFrame.MAXIMUM_FIELD_VALUE) {
+        if (this.payload.getLength() > CommandTurn.MAXIMUM_FIELD_VALUE) {
             throw Exceptions.newIllegalArgumentException("The payload of {0} bytes of command id {1} does not fit a turn.", this.payload.getLength(),
                                                          type.getId());
         }
@@ -108,11 +108,11 @@ public final class CommandFrameWriter implements CommandSink, TurnSource {
         CommandOutput output = this.turn;
 
         output.clear();
-        output.writeByte(this.stateHashPresent ? CommandFrame.STATE_HASH_FLAG : 0);
+        output.writeByte(this.stateHashPresent ? CommandTurn.STATE_HASH_FLAG : 0);
 
         if (this.stateHashPresent) {
-            output.writeInt(this.hashFrame)
-                  .writeUnsigned(this.stateHash, CommandFrame.STATE_HASH_BYTES);
+            output.writeInt(this.hashTick)
+                  .writeUnsigned(this.stateHash, CommandTurn.STATE_HASH_BYTES);
         }
 
         output.writeShort(this.commandCount)

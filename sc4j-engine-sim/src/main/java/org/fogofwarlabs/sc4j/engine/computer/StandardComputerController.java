@@ -41,7 +41,7 @@ import java.util.List;
  * {@snippet :
  * ComputerSettings settings = new ComputerSettings.Builder(gather, attackMove).build();
  * builder.useSystem(ComputerPlayerSystem.KEY, context -> new StandardComputerPlayerSystem(StandardComputerController.createFactory(settings)))
- *        .addFramePhase(ComputerPlayerSystem.KEY);
+ *        .addTickPhase(ComputerPlayerSystem.KEY);
  *}
  * <p>
  * The controller knows nothing of the content beyond the engine model: the faction of its player slot names the worker, the town hall and the supply
@@ -62,7 +62,7 @@ import java.util.List;
  * enemies have no building left, every idle fighting unit goes at once. A building is ordered from the worker of the lowest slot that is
  * not building, at the first free site of rings of growing size around the base ({@link #findBuildSite}).
  * <p>
- * Determinism contract: the controller acts only in the frames whose number is a multiple of the decision interval, visits units in slot order,
+ * Determinism contract: the controller acts only in the ticks whose number is a multiple of the decision interval, visits units in slot order,
  * draws no random value and allocates nothing after it is created.
  */
 public final class StandardComputerController implements ComputerController, StateHashContributor, SnapshotContributor {
@@ -210,17 +210,17 @@ public final class StandardComputerController implements ComputerController, Sta
     }
 
     /**
-     * Runs the decisions of this computer player at the point of the frame where its system's schedule reaches it: the player issues its
+     * Runs the decisions of this computer player at the point of the tick where its system's schedule reaches it: the player issues its
      * orders ({@link org.fogofwarlabs.sc4j.engine.order.OrderSystem}) and uses the other systems of the game.
      * <p>
-     * Decides as the class description says, in the frames of the decision interval.
+     * Decides as the class description says, in the ticks of the decision interval.
      *
      * @param game the game
      * @throws IllegalStateException if the game has no standard production system or no harvest system
      */
     @Override
     public void update(@NotNull Game game) {
-        if (game.getClock().getFrame() % this.settings.getDecisionInterval() != 0) {
+        if (game.getClock().getGameTime() % this.settings.getDecisionInterval() != 0) {
             return;
         }
 

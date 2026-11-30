@@ -26,29 +26,29 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Tests the engine game sessions on the skirmish map: the local player's commands reach the game at the next frame through the local queue,
+ * Tests the engine game sessions on the skirmish map: the local player's commands reach the game at the next tick through the local queue,
  * a replay session has no local player and no command sink, a network session over the engine lockstep session runs the local player's
- * commands after the latency, and a session of the mod's own view and game loop applies its commands only through its command source.
+ * commands after the latency, and a session of the mod's own view and tick applies its commands only through its command source.
  */
 final class GameSessionFactoryTest {
     private static final int SCOUT_X = 400;
     private static final int SCOUT_Y = 144;
     private static final int TARGET_X = 600;
     private static final int TARGET_Y = 400;
-    private static final int FRAMES = 4;
+    private static final int TICKS = 4;
     private static final int COMMAND_ID = 0;
     private static final int CAPACITY = 12;
     private static final int LATENCY_TURNS = 2;
 
     @Test
-    void local_session_applies_the_local_commands_at_the_next_frame() throws IOException {
+    void local_session_applies_the_local_commands_at_the_next_tick() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameSession session = skirmish.getSession();
         GameView view = session.getView();
         Player local = session.getLocalPlayer();
         CommandSink sink = session.getCommandSink();
 
-        skirmish.runFrames(FRAMES);
+        skirmish.runTicks(TICKS);
 
         Unit scout = view.findUnitAt(SCOUT_X, SCOUT_Y);
 
@@ -66,9 +66,9 @@ final class GameSessionFactoryTest {
         move.issue(translator, CommandTarget.at(TARGET_X, TARGET_Y), false);
 
         Assertions.assertEquals(1, ((LocalCommandQueue) sink).getQueuedCount());
-        Assertions.assertNotSame(skirmish.getScenario().getMove(), view.getUnitView(scout).getOrderType(), "nothing changes before the frame");
+        Assertions.assertNotSame(skirmish.getScenario().getMove(), view.getUnitView(scout).getOrderType(), "nothing changes before the tick");
 
-        session.runFrame();
+        session.runTick();
 
         Assertions.assertEquals(0, ((LocalCommandQueue) sink).getQueuedCount());
         Assertions.assertSame(skirmish.getScenario().getMove(), view.getUnitView(scout).getOrderType());
@@ -86,9 +86,9 @@ final class GameSessionFactoryTest {
         Assertions.assertNull(replay.getLocalPlayer());
         Assertions.assertNull(replay.getCommandSink());
 
-        replay.runFrame();
+        replay.runTick();
 
-        Assertions.assertEquals(1, replay.getView().getFrame());
+        Assertions.assertEquals(1, replay.getView().getGameTime());
     }
 
     @Test
@@ -112,8 +112,8 @@ final class GameSessionFactoryTest {
         GameSession session = factory.createNetwork(game, local, lockstep, List.of());
         CommandSink sink = session.getCommandSink();
 
-        for (int frame = 0; frame < FRAMES; frame++) {
-            Assertions.assertTrue(session.runFrame());
+        for (int tick = 0; tick < TICKS; tick++) {
+            Assertions.assertTrue(session.runTick());
         }
 
         Unit scout = session.getView().findUnitAt(SCOUT_X, SCOUT_Y);
@@ -130,19 +130,19 @@ final class GameSessionFactoryTest {
         move.issue(new CommandTranslator(local, sink, selection, new KeyBindingTable<>(), (x, y) -> CommandTarget.at(TARGET_X, TARGET_Y)),
                    CommandTarget.at(TARGET_X, TARGET_Y), false);
 
-        for (int frame = 0; frame < LATENCY_TURNS; frame++) {
-            session.runFrame();
+        for (int tick = 0; tick < LATENCY_TURNS; tick++) {
+            session.runTick();
         }
 
         Assertions.assertNotSame(skirmish.getScenario().getMove(), session.getView().getUnitView(scout).getOrderType(), "the turn is in transit");
 
-        session.runFrame();
+        session.runTick();
 
         Assertions.assertSame(skirmish.getScenario().getMove(), session.getView().getUnitView(scout).getOrderType());
     }
 
     @Test
-    void mod_loop_session_applies_its_commands_only_through_its_command_source() throws IOException {
+    void mod_tick_session_applies_its_commands_only_through_its_command_source() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameView modView = skirmish.getSession().getView();
         Game game = skirmish.getSession().getGame();
@@ -151,7 +151,7 @@ final class GameSessionFactoryTest {
         LocalCommandQueue turns = new LocalCommandQueue();
         LocalCommandQueue outgoing = new LocalCommandQueue();
 
-        game.getFrameRunner().setCommandSource(null);
+        game.getTickRunner().setCommandSource(null);
 
         GameSession session = factory.createLocal(game, local, outgoing, List.of(turns));
         Unit scout = modView.findUnitAt(SCOUT_X, SCOUT_Y);
@@ -164,16 +164,16 @@ final class GameSessionFactoryTest {
         Assertions.assertSame(modView, session.getView());
         Assertions.assertSame(local, session.getLocalPlayer());
         Assertions.assertSame(outgoing, session.getCommandSink());
-        Assertions.assertNull(game.getFrameRunner().getCommandSource(), "the mod's loop applies the commands");
-        Assertions.assertThrows(IllegalStateException.class, session::runFrame);
+        Assertions.assertNull(game.getTickRunner().getCommandSource(), "the mod's tick applies the commands");
+        Assertions.assertThrows(IllegalStateException.class, session::runTick);
         Assertions.assertNotNull(scout);
 
         selection.select(scout);
         move.issue(new CommandTranslator(local, turns, selection, new KeyBindingTable<>(), (x, y) -> CommandTarget.at(TARGET_X, TARGET_Y)),
                    CommandTarget.at(TARGET_X, TARGET_Y), false);
-        game.getFrameRunner().runFrame();
+        game.getTickRunner().runTick();
 
-        Assertions.assertEquals(1, turns.getQueuedCount(), "the frame runner does not ask the session's controllers");
+        Assertions.assertEquals(1, turns.getQueuedCount(), "the tick runner does not ask the session's controllers");
 
         session.getCommandSource().applyCommands(game);
 

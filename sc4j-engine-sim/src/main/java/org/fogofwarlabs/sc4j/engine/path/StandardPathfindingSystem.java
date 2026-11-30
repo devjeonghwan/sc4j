@@ -7,7 +7,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.frame.FrameClock;
+import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
@@ -33,7 +33,7 @@ import java.io.IOException;
  * neighbours), so it serves any grid layout and any client projection. Each walk cell has a clearance: how many neighbour steps it lies from the
  * nearest blocked cell. A cell is blocked by unwalkable terrain and, while they stand, by the bounds of the structures: placed units whose type is
  * a {@link UnitTrait#BUILDING} or a {@link UnitTrait#RESOURCE_CONTAINER} and not a {@link UnitTrait#FLYER}. The structures are read again once
- * per frame, at the first path query of the frame, and a change recomputes the clearance.
+ * per tick, at the first path query of the tick, and a change recomputes the clearance.
  * <p>
  * A path is an A* search over the cells from the unit's cell to the destination's cell, where a cell narrower than the unit (a clearance below
  * the unit's requirement, from the unit's bounds and the cell size) costs more, then string pulled into at most {@value #WAYPOINT_CAPACITY}
@@ -42,7 +42,7 @@ import java.io.IOException;
  * destination on unwalkable terrain ends the path at the nearest free cell, and a unit that arrives there has no path any more. A destination
  * whose nearest free cell lies in another component of the free cells is not reachable: the unit has no path.
  * <p>
- * A group sent to one destination searches once: a unit whose search would run in the frame of an earlier search to the same destination, from
+ * A group sent to one destination searches once: a unit whose search would run in the tick of an earlier search to the same destination, from
  * the same component and for the same size, takes that search's path instead: straight to the path's first waypoint when it can walk there,
  * otherwise after a search to that waypoint, so a group order costs one long search instead of one per unit.
  * <p>
@@ -54,7 +54,7 @@ import java.io.IOException;
  * path again only when the waypoint lies on a blocked cell or in another component.
  * <p>
  * Determinism contract: a path update depends only on the terrain, the structures, the unit's position and size, the destination and the
- * searches run before it in the same frame, which run in unit slot order; nothing draws a random value or allocates after the system is
+ * searches run before it in the same tick, which run in unit slot order; nothing draws a random value or allocates after the system is
  * attached. The paths, in slot order, are mixed into the state hash; the clearance is derived from the units and read again after a snapshot
  * is read.
  */
@@ -77,9 +77,9 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
      */
     private static final int LOOKAHEAD_CELLS = 3;
     /**
-     * The frame of no structure update yet.
+     * The tick of no structure update yet.
      */
-    private static final int NO_FRAME = -1;
+    private static final int NO_TICK = -1;
     /**
      * The path flag of a last waypoint on a structure, which a straight walk need not reach.
      */
@@ -108,12 +108,12 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
     private @Nullable GridPathSearch search;
     private @Nullable EntityPool<Unit> units;
     private @Nullable UnitTypeTable unitTypes;
-    private @Nullable FrameClock clock;
+    private @Nullable GameClock clock;
     private int arrivalDistance;
     private int lookaheadDistance;
     private int searchCount;
 
-    private int sharedFrame;
+    private int sharedTick;
     private int sharedGoal;
     private int sharedRequirement;
     private int sharedTargetX;
@@ -125,7 +125,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
     private final int @NotNull [] joinedX;
     private final int @NotNull [] joinedY;
 
-    private int structureFrame;
+    private int structureTick;
     private boolean @NotNull [] structurePlaced;
     private int @NotNull [] structureLeft;
     private int @NotNull [] structureTop;
@@ -160,7 +160,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
         this.lookaheadDistance = 0;
         this.searchCount       = 0;
 
-        this.sharedFrame       = NO_FRAME;
+        this.sharedTick        = NO_TICK;
         this.sharedGoal        = WalkClearance.OUTSIDE;
         this.sharedRequirement = 0;
         this.sharedTargetX     = 0;
@@ -172,7 +172,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
         this.joinedX           = new int[WAYPOINT_CAPACITY];
         this.joinedY           = new int[WAYPOINT_CAPACITY];
 
-        this.structureFrame  = NO_FRAME;
+        this.structureTick   = NO_TICK;
         this.structurePlaced = new boolean[0];
         this.structureLeft   = new int[0];
         this.structureTop    = new int[0];
@@ -209,9 +209,9 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
         this.arrivalDistance   = Math.max(1, attachedClearance.getCellSize() / ARRIVAL_DIVISOR);
         this.lookaheadDistance = attachedClearance.getCellSize() * LOOKAHEAD_CELLS;
 
-        this.sharedFrame = NO_FRAME;
+        this.sharedTick = NO_TICK;
 
-        this.structureFrame  = NO_FRAME;
+        this.structureTick   = NO_TICK;
         this.structurePlaced = new boolean[slotCount];
         this.structureLeft   = new int[slotCount];
         this.structureTop    = new int[slotCount];
@@ -426,8 +426,8 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
         reader.readInts(this.waypointX);
         reader.readInts(this.waypointY);
 
-        this.sharedFrame    = NO_FRAME;
-        this.structureFrame = NO_FRAME;
+        this.sharedTick    = NO_TICK;
+        this.structureTick = NO_TICK;
     }
 
     /**
@@ -453,9 +453,9 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
         int endX = targetFree ? targetX : attachedClearance.getCenterX(goal);
         int endY = targetFree ? targetY : attachedClearance.getCenterY(goal);
         int requirement = this.findRequirement(attachedClearance, unit);
-        int frame = requireAttached(this.clock).getFrame();
+        int tick = requireAttached(this.clock).getTick();
 
-        if (this.sharedFrame == frame && this.sharedGoal == goal && this.sharedRequirement == requirement && this.sharedTargetX == targetX &&
+        if (this.sharedTick == tick && this.sharedGoal == goal && this.sharedRequirement == requirement && this.sharedTargetX == targetX &&
             this.sharedTargetY == targetY) {
             if (attachedClearance.isSegmentClear(positionX, positionY, this.sharedX[0], this.sharedY[0], 1, false)) {
                 this.storePath(slot, targetX, targetY, this.sharedFlags, this.sharedCount, this.sharedX, this.sharedY);
@@ -498,7 +498,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
             this.sharedY[index] = destination ? targetY : attachedSearch.getWaypointY(index);
         }
 
-        this.sharedFrame       = frame;
+        this.sharedTick        = tick;
         this.sharedGoal        = goal;
         this.sharedRequirement = requirement;
         this.sharedTargetX     = targetX;
@@ -641,20 +641,20 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
     }
 
     /**
-     * Reads the structures of the unit pool once per frame: adds the bounds of new and moved structures to the clearance, removes those of
+     * Reads the structures of the unit pool once per tick: adds the bounds of new and moved structures to the clearance, removes those of
      * structures that are gone, and recomputes the clearance after a change.
      */
     private void updateStructures() {
-        FrameClock attachedClock = requireAttached(this.clock);
+        GameClock attachedClock = requireAttached(this.clock);
 
-        if (this.structureFrame == attachedClock.getFrame()) {
+        if (this.structureTick == attachedClock.getTick()) {
             return;
         }
 
         WalkClearance attachedClearance = requireAttached(this.clearance);
         EntityPool<Unit> pool = requireAttached(this.units);
 
-        this.structureFrame = attachedClock.getFrame();
+        this.structureTick = attachedClock.getTick();
 
         for (int slot = 1; slot < this.structurePlaced.length; slot++) {
             Unit unit = pool.isAllocated(slot) ? pool.get(slot) : null;

@@ -10,7 +10,7 @@ import java.util.List;
 
 /**
  * Holds one recorded game of the engine replay format ({@link EngineReplayFormat}): the identity of the mod that recorded it, the setup the game
- * was created from, the number of game loops it ran, every command it ran with its game loop and player, and the state hash checkpoints taken
+ * was created from, the number of ticks it ran, every command it ran with its tick and player, and the state hash checkpoints taken
  * on the way. A {@link ReplayRecorder} creates it from a running game, {@link EngineReplayFormat#read} from a file; {@link #createController}
  * plays it back.
  * <p>
@@ -20,7 +20,7 @@ import java.util.List;
 public final class EngineReplay {
     private final @NotNull ModIdentity identity;
     private final @NotNull GameSetup setup;
-    private final long loopCount;
+    private final int tickCount;
     private final @NotNull List<@NotNull RecordedCommand> commands;
     private final @NotNull List<@NotNull StateCheckpoint> checkpoints;
 
@@ -29,15 +29,15 @@ public final class EngineReplay {
      *
      * @param identity    the identity of the mod that recorded the game
      * @param setup       the setup of the game
-     * @param loopCount   the game loops the game ran
+     * @param tickCount   the ticks the game ran
      * @param commands    the commands in the order they ran; copied
-     * @param checkpoints the state hash checkpoints in loop order; copied
+     * @param checkpoints the state hash checkpoints in tick order; copied
      */
-    EngineReplay(@NotNull ModIdentity identity, @NotNull GameSetup setup, long loopCount, @NotNull List<@NotNull RecordedCommand> commands,
+    EngineReplay(@NotNull ModIdentity identity, @NotNull GameSetup setup, int tickCount, @NotNull List<@NotNull RecordedCommand> commands,
                  @NotNull List<@NotNull StateCheckpoint> checkpoints) {
         this.identity    = identity;
         this.setup       = setup;
-        this.loopCount   = loopCount;
+        this.tickCount   = tickCount;
         this.commands    = List.copyOf(commands);
         this.checkpoints = List.copyOf(checkpoints);
     }
@@ -57,10 +57,10 @@ public final class EngineReplay {
     }
 
     /**
-     * @return the game loops the recorded game ran, paused loops included
+     * @return the ticks the recorded game ran, paused ticks included
      */
-    public long getLoopCount() {
-        return this.loopCount;
+    public int getTickCount() {
+        return this.tickCount;
     }
 
     /**
@@ -85,7 +85,7 @@ public final class EngineReplay {
     }
 
     /**
-     * @return the state hash checkpoints in loop order
+     * @return the state hash checkpoints in tick order
      */
     @NotNull List<@NotNull StateCheckpoint> getCheckpoints() {
         return this.checkpoints;
@@ -99,24 +99,24 @@ public final class EngineReplay {
      * @return the created {@link ReplayController} instance
      */
     public @NotNull ReplayController createController(@Nullable CheckpointMismatchListener listener) {
-        return new ReplayController(this, listener, 0L);
+        return new ReplayController(this, listener, 0);
     }
 
     /**
-     * Creates the controller that plays the replay back from a game loop on, for a seek: in a replay session of a game into which the state
-     * snapshot of that loop was restored ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot#restore}), captured after the
-     * replayed or recorded game ran that many loops. The controller hands over the commands and compares the checkpoints of that loop on.
+     * Creates the controller that plays the replay back from a tick on, for a seek: in a replay session of a game into which the state
+     * snapshot of that tick was restored ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot#restore}), captured after the
+     * replayed or recorded game ran that many ticks. The controller hands over the commands and compares the checkpoints of that tick on.
      *
      * @param listener  the receiver of the checkpoints the replayed game does not reach, or {@code null} to only count them
-     * @param startLoop the game loop to start at, {@code 0} up to {@link #getLoopCount()}
+     * @param startTick the tick to start at, {@code 0} up to {@link #getTickCount()}
      * @return the created {@link ReplayController} instance
-     * @throws IllegalArgumentException if the start loop lies outside the replay
+     * @throws IllegalArgumentException if the start tick lies outside the replay
      */
-    public @NotNull ReplayController createController(@Nullable CheckpointMismatchListener listener, long startLoop) {
-        if (startLoop < 0 || startLoop > this.loopCount) {
-            throw Exceptions.newIllegalArgumentException("The replay of {0} game loops has no loop {1}.", this.loopCount, startLoop);
+    public @NotNull ReplayController createController(@Nullable CheckpointMismatchListener listener, int startTick) {
+        if (startTick < 0 || startTick > this.tickCount) {
+            throw Exceptions.newIllegalArgumentException("The replay of {0} ticks has no tick {1}.", this.tickCount, startTick);
         }
 
-        return new ReplayController(this, listener, startLoop);
+        return new ReplayController(this, listener, startTick);
     }
 }

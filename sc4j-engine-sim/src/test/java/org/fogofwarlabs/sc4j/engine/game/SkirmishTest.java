@@ -29,16 +29,16 @@ import java.util.List;
 /**
  * Tests a full engine-only game without installed game data: on the skirmish map of the engine map format, two engine default computer players of
  * the two skirmish factions gather, build, train and fight until the annihilation triggers of the map decide the game, while a person's scout gets
- * order commands; the same seed gives the same state hash every frame, and a replay of the recorded commands reproduces the game.
+ * order commands; the same seed gives the same state hash every tick, and a replay of the recorded commands reproduces the game.
  */
 final class SkirmishTest {
     private static final long SEED = 0x5C4A_2026_1104L;
     private static final int FRAME_LIMIT = 60000;
     private static final int COMMAND_ID = 0;
     private static final int SCOUT_SLOT = 3;
-    private static final int PATROL_FRAME = 40;
-    private static final int MOVE_FRAME = 3000;
-    private static final int RETURN_FRAME = 6000;
+    private static final int PATROL_TICK = 40;
+    private static final int MOVE_TICK = 3000;
+    private static final int RETURN_TICK = 6000;
     private static final int PATROL_X = 600;
     private static final int PATROL_Y = 140;
     private static final int AWAY_X = 200;
@@ -50,36 +50,36 @@ final class SkirmishTest {
     private static final int NANOSECONDS_PER_MILLISECOND = 1_000_000;
 
     /**
-     * Holds one recorded command: the frame it was submitted before, the issuing player and its encoded payload.
+     * Holds one recorded command: the tick it was submitted before, the issuing player and its encoded payload.
      */
     private static final class RecordedCommand {
-        private final int frame;
+        private final int tick;
         private final int playerIndex;
         private final byte @NotNull [] payload;
 
-        private RecordedCommand(int frame, int playerIndex, byte @NotNull [] payload) {
-            this.frame       = frame;
+        private RecordedCommand(int tick, int playerIndex, byte @NotNull [] payload) {
+            this.tick        = tick;
             this.playerIndex = playerIndex;
             this.payload     = payload;
         }
     }
 
     /**
-     * Records every command it receives with its frame and passes it on.
+     * Records every command it receives with its tick and passes it on.
      */
     private static final class RecordingSink implements CommandSink {
         private final @NotNull List<@NotNull RecordedCommand> records;
         private final @NotNull CommandOutput output;
 
         private @Nullable CommandSink target;
-        private int frame;
+        private int tick;
 
         private RecordingSink(@NotNull List<@NotNull RecordedCommand> records) {
             this.records = records;
             this.output  = new CommandOutput();
 
             this.target = null;
-            this.frame  = 0;
+            this.tick   = 0;
         }
 
         @Override
@@ -90,7 +90,7 @@ final class SkirmishTest {
 
             this.output.clear();
             type.write(command, this.output);
-            this.records.add(new RecordedCommand(this.frame, player.getIndex(), this.output.toByteArray()));
+            this.records.add(new RecordedCommand(this.tick, player.getIndex(), this.output.toByteArray()));
             sink.submit(player, type, command);
         }
     }
@@ -116,24 +116,24 @@ final class SkirmishTest {
 
         @Override
         public void collectCommands(@NotNull Game game, @NotNull CommandSink sink) {
-            int frame = game.getClock().getFrame();
+            int tick = game.getClock().getGameTime();
             Player player = game.getPlayer(SCOUT_SLOT);
             Unit scout = findUnit(game, player);
 
             this.recording.target = sink;
-            this.recording.frame  = frame;
+            this.recording.tick   = tick;
 
             if (scout == null) {
                 return;
             }
 
-            if (frame == PATROL_FRAME) {
+            if (tick == PATROL_TICK) {
                 this.recording.submit(player, this.commands,
                                       this.commands.create(game, scout, this.scenario.getPatrol(), PATROL_X, PATROL_Y, null, false));
-            } else if (frame == MOVE_FRAME) {
+            } else if (tick == MOVE_TICK) {
                 this.recording.submit(player, this.commands, this.commands.create(game, scout, this.scenario.getMove(), AWAY_X, AWAY_Y, null, false));
                 this.recording.submit(player, this.commands, this.commands.create(game, scout, this.scenario.getMove(), BACK_X, BACK_Y, null, true));
-            } else if (frame == RETURN_FRAME) {
+            } else if (tick == RETURN_TICK) {
                 this.recording.submit(player, this.commands,
                                       this.commands.create(game, scout, this.scenario.getPatrol(), RETURN_PATROL_X, RETURN_PATROL_Y, null, false));
             }
@@ -141,7 +141,7 @@ final class SkirmishTest {
     }
 
     /**
-     * Replays recorded commands at their frames.
+     * Replays recorded commands at their ticks.
      */
     private static final class ReplayController implements PlayerController {
         private final @NotNull List<@NotNull RecordedCommand> records;
@@ -163,9 +163,9 @@ final class SkirmishTest {
 
         @Override
         public void collectCommands(@NotNull Game game, @NotNull CommandSink sink) {
-            int frame = game.getClock().getFrame();
+            int tick = game.getClock().getGameTime();
 
-            while (this.next < this.records.size() && this.records.get(this.next).frame == frame) {
+            while (this.next < this.records.size() && this.records.get(this.next).tick == tick) {
                 RecordedCommand record = this.records.get(this.next++);
 
                 try {
@@ -183,16 +183,16 @@ final class SkirmishTest {
      * Holds what a run of the game ended with.
      */
     private static final class Outcome {
-        private final int frames;
+        private final int ticks;
         private final long finalHash;
-        private final long frameHashes;
+        private final long tickHashes;
         private final @NotNull String outcomes;
 
-        private Outcome(int frames, long finalHash, long frameHashes, @NotNull String outcomes) {
-            this.frames      = frames;
-            this.finalHash   = finalHash;
-            this.frameHashes = frameHashes;
-            this.outcomes    = outcomes;
+        private Outcome(int ticks, long finalHash, long tickHashes, @NotNull String outcomes) {
+            this.ticks      = ticks;
+            this.finalHash  = finalHash;
+            this.tickHashes = tickHashes;
+            this.outcomes   = outcomes;
         }
     }
 
@@ -226,17 +226,17 @@ final class SkirmishTest {
         Outcome again = this.play(new ScoutController(this.scenario, this.commands, new RecordingSink(new ArrayList<>())));
         Outcome replay = this.play(new ReplayController(records, this.commands));
 
-        System.out.println("skirmish frames " + live.frames + ", run time " + liveTime / NANOSECONDS_PER_MILLISECOND + " ms, commands " +
+        System.out.println("skirmish ticks " + live.ticks + ", run time " + liveTime / NANOSECONDS_PER_MILLISECOND + " ms, commands " +
                            records.size() + ", " + live.outcomes + ", final hash " + Long.toHexString(live.finalHash));
 
-        Assertions.assertTrue(live.frames < FRAME_LIMIT, live.outcomes);
+        Assertions.assertTrue(live.ticks < FRAME_LIMIT, live.outcomes);
         Assertions.assertTrue(live.outcomes.contains("VICTORY") && live.outcomes.contains("DEFEAT"), live.outcomes);
         Assertions.assertTrue(records.size() >= 3, "the scout orders up to the scout's death: " + records.size());
-        Assertions.assertEquals(live.frames, again.frames);
-        Assertions.assertEquals(live.frameHashes, again.frameHashes);
+        Assertions.assertEquals(live.ticks, again.ticks);
+        Assertions.assertEquals(live.tickHashes, again.tickHashes);
         Assertions.assertEquals(live.finalHash, again.finalHash);
-        Assertions.assertEquals(live.frames, replay.frames);
-        Assertions.assertEquals(live.frameHashes, replay.frameHashes);
+        Assertions.assertEquals(live.ticks, replay.ticks);
+        Assertions.assertEquals(live.tickHashes, replay.tickHashes);
         Assertions.assertEquals(live.finalHash, replay.finalHash);
         Assertions.assertEquals(live.outcomes, replay.outcomes);
     }
@@ -254,15 +254,15 @@ final class SkirmishTest {
                 .build();
         Game game = Game.create(this.scenario.createDefinition(map.getTerrain(), data.getTriggers()).build(), setup);
         StandardTriggerSystem triggers = (StandardTriggerSystem) game.getTriggers();
-        StateHash frameHashes = new StateHash();
+        StateHash tickHashes = new StateHash();
 
         this.scenario.prepare(game);
         MapPlacementUtils.placeUnits(game, map);
-        game.getFrameRunner().setCommandSource(new ControllerCommandSource(List.of(controller)));
-        game.getFrameRunner().setSyncHashListener((frame, hash) -> frameHashes.mixLong(hash), 1);
+        game.getTickRunner().setCommandSource(new ControllerCommandSource(List.of(controller)));
+        game.getTickRunner().setSyncHashListener((tick, hash) -> tickHashes.mixLong(hash), 1);
 
-        while (!triggers.isGameOver() && game.getClock().getFrame() < FRAME_LIMIT) {
-            game.getFrameRunner().runFrame();
+        while (!triggers.isGameOver() && game.getClock().getGameTime() < FRAME_LIMIT) {
+            game.getTickRunner().runTick();
         }
 
         StringBuilder outcomes = new StringBuilder();
@@ -273,6 +273,6 @@ final class SkirmishTest {
 
         Assertions.assertNotEquals(PlayerOutcome.PLAYING, triggers.getOutcome(game.getPlayer(0)), outcomes.toString());
 
-        return new Outcome(game.getClock().getFrame(), game.computeStateHash(), frameHashes.getValue(), outcomes.toString().trim());
+        return new Outcome(game.getClock().getGameTime(), game.computeStateHash(), tickHashes.getValue(), outcomes.toString().trim());
     }
 }

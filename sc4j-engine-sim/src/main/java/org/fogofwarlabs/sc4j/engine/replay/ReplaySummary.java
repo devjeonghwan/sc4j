@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds what a replay list shows of one replay ({@link ReplayFormat#readSummary}): the map name, the length in game frames, the number of
+ * Holds what a replay list shows of one replay ({@link ReplayFormat#readSummary}): the map name, the length in ticks, the number of
  * players and, when the format reads them, the slots of the players who played (people and computers, not the neutral slot or observers).
  */
 public final class ReplaySummary {
@@ -32,7 +32,7 @@ public final class ReplaySummary {
 
 
     private final @NotNull String mapName;
-    private final long frameCount;
+    private final int tickCount;
     private final int playerCount;
     private final @NotNull List<@NotNull PlayerSlot> players;
 
@@ -40,12 +40,12 @@ public final class ReplaySummary {
      * Creates a {@link ReplaySummary} instance of a format that reads only the number of players.
      *
      * @param mapName     the name of the replay's map
-     * @param frameCount  the game frames the replay runs
+     * @param tickCount   the ticks the replay runs
      * @param playerCount the players of the recorded game
      */
-    public ReplaySummary(@NotNull String mapName, long frameCount, int playerCount) {
+    public ReplaySummary(@NotNull String mapName, int tickCount, int playerCount) {
         this.mapName     = mapName;
-        this.frameCount  = frameCount;
+        this.tickCount   = tickCount;
         this.playerCount = playerCount;
         this.players     = List.of();
     }
@@ -53,13 +53,13 @@ public final class ReplaySummary {
     /**
      * Creates a {@link ReplaySummary} instance with the slots of the players who played; the number of players is their number.
      *
-     * @param mapName    the name of the replay's map
-     * @param frameCount the game frames the replay runs
-     * @param players    the slots of the players who played, copied
+     * @param mapName   the name of the replay's map
+     * @param tickCount the ticks the replay runs
+     * @param players   the slots of the players who played, copied
      */
-    public ReplaySummary(@NotNull String mapName, long frameCount, @NotNull List<@NotNull PlayerSlot> players) {
+    public ReplaySummary(@NotNull String mapName, int tickCount, @NotNull List<@NotNull PlayerSlot> players) {
         this.mapName     = mapName;
-        this.frameCount  = frameCount;
+        this.tickCount   = tickCount;
         this.playerCount = players.size();
         this.players     = List.copyOf(players);
     }
@@ -72,10 +72,10 @@ public final class ReplaySummary {
     }
 
     /**
-     * @return the game frames the replay runs
+     * @return the ticks the replay runs
      */
-    public long getFrameCount() {
-        return this.frameCount;
+    public int getTickCount() {
+        return this.tickCount;
     }
 
     /**

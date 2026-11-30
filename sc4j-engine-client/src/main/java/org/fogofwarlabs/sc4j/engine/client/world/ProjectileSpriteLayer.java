@@ -23,7 +23,7 @@ import java.util.function.Function;
  * Draws the projectiles in flight the local player sees as frames of their sprite sheets, and the impact effect where a flight ended: the
  * engine default projectile {@link WorldLayer} for a mod with sprite pictures, drawn over the units. Each projectile's motion profile names its
  * {@link ProjectileSprite}; the frame's row is the projectile's heading turned to the screen through the projection, and the sheet's anchor is
- * placed on the screen position of the projectile's ground position. A flight that is gone at a later game loop (its pool slot is free or
+ * placed on the screen position of the projectile's ground position. A flight that is gone at a later tick (its pool slot is free or
  * carries another flight) plays its sprite's impact frames once at its last position. Frames are composed and uploaded like the unit sprites
  * ({@link SpriteFrameTextures}, without team colour) and drawn from the detail sheets like them; the layer keeps the textures until it is
  * closed. An observer without local player sees every projectile.
@@ -33,6 +33,7 @@ import java.util.function.Function;
 public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
     private static final int OPAQUE_WHITE = 0xFFFFFFFF;
     private static final int NO_FRAME = -1;
+    private static final int NO_TICK = -1;
 
     /**
      * Holds one flight as the layer saw it last, or an impact effect that plays.
@@ -44,20 +45,20 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
 
         private int x;
         private int y;
-        private int impactFrame;
+        private int impactTick;
 
         private Flight(@NotNull ProjectileView view, @NotNull ProjectileSprite sprite) {
             this.view   = view;
             this.flight = view.getFlight();
             this.sprite = sprite;
 
-            this.x           = view.getX();
-            this.y           = view.getY();
-            this.impactFrame = NO_FRAME;
+            this.x          = view.getX();
+            this.y          = view.getY();
+            this.impactTick = NO_TICK;
         }
 
         private boolean isFlying() {
-            return this.view.getFlight() == this.flight && this.impactFrame == NO_FRAME;
+            return this.view.getFlight() == this.flight && this.impactTick == NO_TICK;
         }
     }
 
@@ -67,7 +68,7 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
 
     private final @NotNull SpriteFrameTextures textures;
     private final @NotNull List<@NotNull Flight> flights;
-    private int seenFrame;
+    private int seenTick;
 
     /**
      * Creates a {@link ProjectileSpriteLayer} instance; it uploads nothing until it draws.
@@ -82,9 +83,9 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
         this.view    = view;
         this.sprites = sprites;
 
-        this.textures  = new SpriteFrameTextures(canvas);
-        this.flights   = new ArrayList<>();
-        this.seenFrame = NO_FRAME;
+        this.textures = new SpriteFrameTextures(canvas);
+        this.flights  = new ArrayList<>();
+        this.seenTick = NO_TICK;
     }
 
     /**
@@ -94,7 +95,7 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
         int count = 0;
 
         for (Flight flight : this.flights) {
-            count += flight.impactFrame != NO_FRAME ? 1 : 0;
+            count += flight.impactTick != NO_TICK ? 1 : 0;
         }
 
         return count;
@@ -108,10 +109,10 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
      */
     @Override
     public void draw(@NotNull WorldViewport viewport) {
-        int frame = this.view.getFrame();
+        int tick = this.view.getGameTime();
 
-        if (frame != this.seenFrame) {
-            this.track(frame);
+        if (tick != this.seenTick) {
+            this.track(tick);
         }
 
         Player player = this.view.getLocalPlayer();
@@ -122,13 +123,13 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
                 continue;
             }
 
-            if (flight.impactFrame == NO_FRAME) {
+            if (flight.impactTick == NO_TICK) {
                 int screenDirection = projection.toScreenDirection(flight.view.getHeading());
 
-                this.drawFrame(viewport, flight.sprite.getSheets(), flight.sprite.selectFrame(screenDirection, frame), flight.x, flight.y);
+                this.drawFrame(viewport, flight.sprite.getSheets(), flight.sprite.selectFrame(screenDirection, tick), flight.x, flight.y);
             } else {
                 DetailSet<SpriteSheet> impact = flight.sprite.getImpactSheets();
-                int impactFrame = flight.sprite.selectImpactFrame(frame - flight.impactFrame);
+                int impactFrame = flight.sprite.selectImpactFrame(tick - flight.impactTick);
 
                 if (impact != null && impactFrame != NO_FRAME) {
                     this.drawFrame(viewport, impact, impactFrame, flight.x, flight.y);
@@ -138,17 +139,17 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
     }
 
     /**
-     * Takes the projectiles of a new game loop: a flight that is gone starts its impact at this loop, an impact that played is dropped, and a
+     * Takes the projectiles of a new tick: a flight that is gone starts its impact at this tick, an impact that played is dropped, and a
      * new flight is added.
      */
-    private void track(int frame) {
+    private void track(int tick) {
         List<ProjectileView> projectiles = this.view.getProjectiles();
 
-        this.seenFrame = frame;
-        this.flights.removeIf(flight -> flight.impactFrame != NO_FRAME && flight.sprite.selectImpactFrame(frame - flight.impactFrame) == NO_FRAME);
+        this.seenTick = tick;
+        this.flights.removeIf(flight -> flight.impactTick != NO_TICK && flight.sprite.selectImpactFrame(tick - flight.impactTick) == NO_FRAME);
 
         for (Flight flight : this.flights) {
-            if (flight.impactFrame != NO_FRAME) {
+            if (flight.impactTick != NO_TICK) {
                 continue;
             }
 
@@ -156,11 +157,11 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
                 flight.x = flight.view.getX();
                 flight.y = flight.view.getY();
             } else {
-                flight.impactFrame = frame;
+                flight.impactTick = tick;
             }
         }
 
-        this.flights.removeIf(flight -> flight.impactFrame == frame && flight.sprite.getImpactSheet() == null);
+        this.flights.removeIf(flight -> flight.impactTick == tick && flight.sprite.getImpactSheet() == null);
 
         for (ProjectileView projectile : projectiles) {
             MotionProfile motionProfile = projectile.getMotionProfile();

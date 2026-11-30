@@ -9,17 +9,17 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 
 /**
- * Holds the complete simulation state of one game between two frames: the values every {@link SnapshotContributor} of the game wrote, in the
- * order of {@link Game#writeSnapshot}, with the frame and the state hash of the game when it was captured. {@link #restore} reads it into another
- * game created from the same definition and setup, which then runs every later frame as the captured game would have; a save game and a
+ * Holds the complete simulation state of one game between two ticks: the values every {@link SnapshotContributor} of the game wrote, in the
+ * order of {@link Game#writeSnapshot}, with the tick and the state hash of the tick when it was captured. {@link #restore} reads it into another
+ * game created from the same definition and setup, which then runs every later tick as the captured game would have; a save game and a
  * replay seek are built on it.
  * <p>
- * Wire form ({@link #write}, big-endian): the frame (four bytes), the state hash (eight bytes), the length of the values (four bytes) and the
+ * Wire form ({@link #write}, big-endian): the tick (four bytes), the state hash (eight bytes), the length of the values (four bytes) and the
  * values ({@link StateSnapshotWriter}). A snapshot is immutable.
  */
 public final class StateSnapshot {
     /**
-     * Captures the state of a game between two frames.
+     * Captures the state of a game between two ticks.
      *
      * @param game the game
      * @return the created {@link StateSnapshot} instance
@@ -30,7 +30,7 @@ public final class StateSnapshot {
 
         game.writeSnapshot(writer);
 
-        return new StateSnapshot(game.getClock().getFrame(), game.computeStateHash(), writer.toByteArray());
+        return new StateSnapshot(game.getClock().getTick(), game.computeStateHash(), writer.toByteArray());
     }
 
     /**
@@ -41,7 +41,7 @@ public final class StateSnapshot {
      * @throws IOException if the input ends early or the length is invalid
      */
     public static @NotNull StateSnapshot read(@NotNull DataInputStream input) throws IOException {
-        int frame = input.readInt();
+        int tick = input.readInt();
         long stateHash = input.readLong();
         int length = input.readInt();
 
@@ -53,7 +53,7 @@ public final class StateSnapshot {
 
         input.readFully(values);
 
-        return new StateSnapshot(frame, stateHash, values);
+        return new StateSnapshot(tick, stateHash, values);
     }
 
     /**
@@ -83,21 +83,21 @@ public final class StateSnapshot {
     }
 
 
-    private final int frame;
+    private final int tick;
     private final long stateHash;
     private final byte @NotNull [] values;
 
-    StateSnapshot(int frame, long stateHash, byte @NotNull [] values) {
-        this.frame     = frame;
+    StateSnapshot(int tick, long stateHash, byte @NotNull [] values) {
+        this.tick      = tick;
         this.stateHash = stateHash;
         this.values    = values;
     }
 
     /**
-     * @return the frame of the captured game: the frames that had advanced it
+     * @return the tick of the captured game: the next tick it runs, paused ticks counted
      */
-    public int getFrame() {
-        return this.frame;
+    public int getTick() {
+        return this.tick;
     }
 
     /**
@@ -137,7 +137,7 @@ public final class StateSnapshot {
      * @throws IOException if the output fails
      */
     public void write(@NotNull DataOutputStream output) throws IOException {
-        output.writeInt(this.frame);
+        output.writeInt(this.tick);
         output.writeLong(this.stateHash);
         output.writeInt(this.values.length);
         output.write(this.values);

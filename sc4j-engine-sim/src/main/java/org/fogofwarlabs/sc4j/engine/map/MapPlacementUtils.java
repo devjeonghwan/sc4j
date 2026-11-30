@@ -23,7 +23,7 @@ public final class MapPlacementUtils {
     private static final int INSTRUCTION_LIMIT = 0;
 
     /**
-     * Places the units of a map, before the first frame, in this order: for a map of the engine format, the resource containers in map order for
+     * Places the units of a map, before the first tick, in this order: for a map of the engine format, the resource containers in map order for
      * the neutral player, filled through the harvest system if the game has one; the preplaced units in map order for the players of their slots;
      * then, for every player slot of the setup in ascending order that has a faction and a start location on the map, the faction's town hall at the
      * start location and each start unit of the faction at the free position nearest to it ({@link FactionDefinition#getTownHall},

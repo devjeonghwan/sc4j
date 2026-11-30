@@ -151,7 +151,7 @@ public final class MotionProfileTable extends TypeTable {
 
     /**
      * @param type the motion profile
-     * @return the acceleration, in the speed unit of the mod per frame
+     * @return the acceleration, in the speed unit of the mod per tick
      */
     public int getAcceleration(@NotNull MotionProfile type) {
         return this.acceleration[type.getIndex()];
@@ -159,14 +159,14 @@ public final class MotionProfileTable extends TypeTable {
 
     /**
      * @param typeIndex the index of the motion profile
-     * @return the acceleration, in the speed unit of the mod per frame
+     * @return the acceleration, in the speed unit of the mod per tick
      */
     public int getAcceleration(int typeIndex) {
         return this.acceleration[typeIndex];
     }
 
     /**
-     * Sets the acceleration, in the speed unit of the mod per frame.
+     * Sets the acceleration, in the speed unit of the mod per tick.
      *
      * @param type  the motion profile
      * @param value the value
@@ -178,7 +178,7 @@ public final class MotionProfileTable extends TypeTable {
     }
 
     /**
-     * Sets the acceleration, in the speed unit of the mod per frame.
+     * Sets the acceleration, in the speed unit of the mod per tick.
      *
      * @param typeIndex the index of the motion profile
      * @param value     the value
@@ -231,7 +231,7 @@ public final class MotionProfileTable extends TypeTable {
 
     /**
      * @param type the motion profile
-     * @return the direction change per frame, in the direction unit of the mod
+     * @return the direction change per tick, in the direction unit of the mod
      */
     public int getTurnRate(@NotNull MotionProfile type) {
         return this.turnRate[type.getIndex()];
@@ -239,14 +239,14 @@ public final class MotionProfileTable extends TypeTable {
 
     /**
      * @param typeIndex the index of the motion profile
-     * @return the direction change per frame, in the direction unit of the mod
+     * @return the direction change per tick, in the direction unit of the mod
      */
     public int getTurnRate(int typeIndex) {
         return this.turnRate[typeIndex];
     }
 
     /**
-     * Sets the direction change per frame, in the direction unit of the mod.
+     * Sets the direction change per tick, in the direction unit of the mod.
      *
      * @param type  the motion profile
      * @param value the value
@@ -258,7 +258,7 @@ public final class MotionProfileTable extends TypeTable {
     }
 
     /**
-     * Sets the direction change per frame, in the direction unit of the mod.
+     * Sets the direction change per tick, in the direction unit of the mod.
      *
      * @param typeIndex the index of the motion profile
      * @param value     the value
@@ -271,7 +271,7 @@ public final class MotionProfileTable extends TypeTable {
 
     /**
      * @param type the motion profile
-     * @return {@code true} if the turn rate of an object grows by one each frame it turns, {@code false} otherwise
+     * @return {@code true} if the turn rate of an object grows by one each tick it turns, {@code false} otherwise
      */
     public boolean isAcceleratingTurn(@NotNull MotionProfile type) {
         return this.acceleratingTurn[type.getIndex()];
@@ -279,14 +279,14 @@ public final class MotionProfileTable extends TypeTable {
 
     /**
      * @param typeIndex the index of the motion profile
-     * @return {@code true} if the turn rate of an object grows by one each frame it turns, {@code false} otherwise
+     * @return {@code true} if the turn rate of an object grows by one each tick it turns, {@code false} otherwise
      */
     public boolean isAcceleratingTurn(int typeIndex) {
         return this.acceleratingTurn[typeIndex];
     }
 
     /**
-     * Sets whether the turn rate of an object grows by one each frame it turns.
+     * Sets whether the turn rate of an object grows by one each tick it turns.
      *
      * @param type  the motion profile
      * @param value the value
@@ -298,7 +298,7 @@ public final class MotionProfileTable extends TypeTable {
     }
 
     /**
-     * Sets whether the turn rate of an object grows by one each frame it turns.
+     * Sets whether the turn rate of an object grows by one each tick it turns.
      *
      * @param typeIndex the index of the motion profile
      * @param value     the value

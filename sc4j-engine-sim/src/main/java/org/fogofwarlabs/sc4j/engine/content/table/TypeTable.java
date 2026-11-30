@@ -27,8 +27,8 @@ import java.util.List;
  * <p>
  * Write rules (determinism contract):
  * <ul>
- *     <li>Only the simulation writes: frame phases, systems, commands, triggers and the loading of map settings or a
- *     saved game before the first frame. A write takes effect for every later read; there is no notification and no
+ *     <li>Only the simulation writes: tick phases, systems, commands, triggers and the loading of map settings or a
+ *     saved game before the first tick. A write takes effect for every later read; there is no notification and no
  *     undo.</li>
  *     <li>A write never changes the number of types or the columns; a value is any {@code int} (or {@code boolean}) the
  *     column holds, and the engine does not validate it. A mod that needs narrower values (its own storage widths) clamps or

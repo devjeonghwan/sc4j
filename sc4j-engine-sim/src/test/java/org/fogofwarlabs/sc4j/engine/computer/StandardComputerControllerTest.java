@@ -88,8 +88,8 @@ final class StandardComputerControllerTest {
 
         controller.contributeStateHash(firstWaveHash);
 
-        for (int frame = 0; frame < FRAME_LIMIT && controller.getWaveSize() == firstWave; frame++) {
-            game.getFrameRunner().runFrame();
+        for (int tick = 0; tick < FRAME_LIMIT && controller.getWaveSize() == firstWave; tick++) {
+            game.getTickRunner().runTick();
         }
 
         UnitTypeTable table = game.getContent().getUnitTypes();

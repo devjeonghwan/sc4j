@@ -72,10 +72,10 @@ public final class StandardTriggerContext implements TriggerContext {
     }
 
     /**
-     * Returns the frames a timer still counts down.
+     * Returns the ticks a timer still counts down.
      *
      * @param timer the timer index, {@code 0} up to {@link StandardTriggerSystem#TIMER_COUNT} minus one
-     * @return the remaining frames, {@code 0} for a timer that ran out or was never set
+     * @return the remaining ticks, {@code 0} for a timer that ran out or was never set
      * @throws IndexOutOfBoundsException if the timer index is out of range
      */
     public int getTimer(int timer) {
@@ -85,12 +85,12 @@ public final class StandardTriggerContext implements TriggerContext {
     /**
      * Sets a timer.
      *
-     * @param timer  the timer index, {@code 0} up to {@link StandardTriggerSystem#TIMER_COUNT} minus one
-     * @param frames the frames the timer counts down from, at least {@code 0}
+     * @param timer the timer index, {@code 0} up to {@link StandardTriggerSystem#TIMER_COUNT} minus one
+     * @param ticks the ticks the timer counts down from, at least {@code 0}
      * @throws IndexOutOfBoundsException if the timer index is out of range
      */
-    public void setTimer(int timer, int frames) {
-        this.system.setTimer(timer, frames);
+    public void setTimer(int timer, int ticks) {
+        this.system.setTimer(timer, ticks);
     }
 
     /**

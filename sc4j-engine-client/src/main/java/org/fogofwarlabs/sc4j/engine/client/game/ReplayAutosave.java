@@ -11,7 +11,7 @@ import java.nio.file.StandardCopyOption;
 
 /**
  * Saves the replays of a client's live games without the user asking: the automatic file once at the end of each game ({@link #saveAtEnd}), the
- * same file earlier from the {@link SimulationWatchdog}'s thread while a frame stalls ({@link #saveStalled}), so a game whose window is then closed
+ * same file earlier from the {@link SimulationWatchdog}'s thread while a tick stalls ({@link #saveStalled}), so a game whose window is then closed
  * keeps its replay, and a copy under a name the user chose ({@link #saveCopy}). The mod names the file and writes the replay in its own format
  * ({@link ReplayWriter}); this class owns whether the running game's replay was written and which file the last game wrote.
  */
@@ -126,8 +126,8 @@ public final class ReplayAutosave {
     }
 
     /**
-     * Writes the running game's automatic replay from the watchdog's thread while a frame stalls: the frame may never return, and a window closed
-     * then would lose the game. The replay holds the commands run so far; the end of the game writes the file again if the frame returns. Nothing is
+     * Writes the running game's automatic replay from the watchdog's thread while a tick stalls: the tick may never return, and a window closed
+     * then would lose the game. The replay holds the commands run so far; the end of the game writes the file again if the tick returns. Nothing is
      * written after the end of the game; a failure is logged.
      *
      * @param file   the automatic file, or {@code null} if this game writes none
@@ -140,9 +140,9 @@ public final class ReplayAutosave {
 
         try {
             writer.write(file);
-            LOGGER.info("LIVE REPLAY SAVED (stalled frame): " + file);
+            LOGGER.info("LIVE REPLAY SAVED (stalled tick): " + file);
         } catch (IOException | RuntimeException exception) {
-            LOGGER.warning("LIVE REPLAY SAVE FAILED (stalled frame): " + exception);
+            LOGGER.warning("LIVE REPLAY SAVE FAILED (stalled tick): " + exception);
         }
     }
 }

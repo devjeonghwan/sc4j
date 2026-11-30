@@ -9,10 +9,9 @@ import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.controller.ControllerSource;
 import org.fogofwarlabs.sc4j.engine.controller.PlayerController;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.frame.SyncHashListener;
+import org.fogofwarlabs.sc4j.engine.game.tick.SyncHashListener;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -24,38 +23,38 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Runs one machine's part of a frame-stamped engine network game over a {@link FrameInputTransport}: every participant sends one input per
- * game loop, stamped with the loop it runs on, in the engine format ({@link CommandFrame}: the commands and the sender's latest confirmed state
+ * Runs one machine's part of a tick-stamped engine network game over a {@link TickInputTransport}: every participant sends one input per
+ * tick, stamped with the tick it runs on, in the engine format ({@link CommandTurn}: the commands and the sender's latest confirmed state
  * hash). Each machine chooses its own input delay and mode ({@link DelayPolicy}, within the room's {@link RollbackSettings}); every machine
- * runs every confirmed loop with the same inputs, whatever each one chose.
+ * runs every confirmed tick with the same inputs, whatever each one chose.
  * <p>
- * The client submits the local player's commands to {@link #getOutgoingSink()}; at each new game loop the session stamps them with the loop
- * plus its delay. A shorter delay never stamps an input before one already sent (the commands wait for the next loop that may carry them),
- * and the loops a longer delay skips get empty inputs. The client calls {@link #runFrame} at its game speed; the session's
- * {@link #getController()} hands over the inputs of the loop that runs.
+ * The client submits the local player's commands to {@link #getOutgoingSink()}; at each new tick the session stamps them with the tick
+ * plus its delay. A shorter delay never stamps an input before one already sent (the commands wait for the next tick that may carry them),
+ * and the ticks a longer delay skips get empty inputs. The client calls {@link #runTick} at its game speed; the session's
+ * {@link #getController()} hands over the inputs of the tick that runs.
  * <p>
- * A loop is confirmed once the input of every participant arrived (the transport's receive). In {@link InputMode#DELAY} the session runs only
- * confirmed loops and waits otherwise, as classic lockstep, with the transport's waiting state. In {@link InputMode#ROLLBACK} it runs up to
- * {@link RollbackSettings#getMaximumRollbackFrames()} loops past its confirmed ones and predicts the missing remote inputs
- * ({@link InputPrediction}). The session runs its game through a {@link RollbackTimeline}, which captures a snapshot before each loop that is
- * not confirmed yet; an input that arrives and differs from its prediction replaces the loop's inputs in the timeline, which restores the
- * snapshot of the loop and runs the loops up to the present again, at most {@link #getResimulationBudget()} loops per call. Beyond the depth
+ * A tick is confirmed once the input of every participant arrived (the transport's receive). In {@link InputMode#DELAY} the session runs only
+ * confirmed ticks and waits otherwise, as classic lockstep, with the transport's waiting state. In {@link InputMode#ROLLBACK} it runs up to
+ * {@link RollbackSettings#getMaximumRollbackTicks()} ticks past its confirmed ones and predicts the missing remote inputs
+ * ({@link InputPrediction}). The session runs its game through a {@link RollbackTimeline}, which captures a snapshot before each tick that is
+ * not confirmed yet; an input that arrives and differs from its prediction replaces the tick's inputs in the timeline, which restores the
+ * snapshot of the tick and runs the ticks up to the present again, at most {@link #getResimulationBudget()} ticks per call. Beyond the depth
  * the session waits like delay mode.
  * <p>
- * Only confirmed loops count: the state hashes of the desync check (every {@link RollbackSettings#getHashInterval()} loops, carried by the
+ * Only confirmed ticks count: the state hashes of the desync check (every {@link RollbackSettings#getHashInterval()} ticks, carried by the
  * outgoing inputs and compared with every participant's), the replay recording ({@link #setRecorder}) and the confirmed hash listener
- * ({@link #setConfirmedHashListener}). The effects of loops that may run again go through the timeline's {@link FrameEffects} journal, which
- * its {@link FrameListener} feeds.
+ * ({@link #setConfirmedHashListener}). The effects of ticks that may run again go through the timeline's {@link TickEffects} journal, which
+ * its {@link TickListener} feeds.
  * <p>
- * A machine that runs ahead of the others holds a game loop now and then (frame advantage balancing, {@link #getFrameAdvantage()}), so the
+ * A machine that runs ahead of the others holds a tick now and then (tick advantage balancing, {@link #getTickAdvantage()}), so the
  * others' inputs do not arrive late all the time. The session measures the round trip times, the timeline its snapshot and simulation costs
  * ({@link #getCosts()}) for the session's policy; the session logs its mispredictions and choices at debug level, the timeline its rollbacks.
  * <p>
- * The departures of the transport are reported to the {@link PeerDepartureListener} at the loop they take effect, with the game in its state
- * before that loop: a departure of a loop that already ran rolls the game back to it.
+ * The departures of the transport are reported to the {@link PeerDepartureListener} at the tick they take effect, with the game in its state
+ * before that tick: a departure of a tick that already ran rolls the game back to it.
  * <p>
  * Determinism contract: the game's command source asks only the session's controller (other controllers would run again in a rollback); the
- * game state must be complete in the game's snapshot, and a frame listener only reads.
+ * game state must be complete in the game's snapshot, and a tick listener only reads.
  */
 public final class RollbackSession implements NetworkSession {
     /**
@@ -63,7 +62,7 @@ public final class RollbackSession implements NetworkSession {
      */
     private static final int INITIAL_DELAY = 2;
     /**
-     * The input slots kept beyond the rollback depth: the loop about to run and the loop whose recording waits.
+     * The input slots kept beyond the rollback depth: the tick about to run and the tick whose recording waits.
      */
     private static final int SLOT_MARGIN = 2;
     /**
@@ -71,35 +70,35 @@ public final class RollbackSession implements NetworkSession {
      */
     private static final int HASH_HISTORY_MARGIN = 4;
     /**
-     * The frame advantage from which the session holds a game loop.
+     * The tick advantage from which the session holds a tick.
      */
     private static final int TIME_SYNC_THRESHOLD = 1;
     /**
-     * The game loops between two held loops.
+     * The ticks between two held ticks.
      */
     private static final int TIME_SYNC_SPACING = 4;
 
     private static final @NotNull Logger LOGGER = Logger.of(RollbackSession.class);
 
     /**
-     * Holds the inputs of one game loop as the session runs them, with the state hash before the loop: the loop's commands in the session's
+     * Holds the inputs of one tick as the session runs them, with the state hash before the tick: the tick's commands in the session's
      * timeline.
      */
-    private final class LoopInputs implements LoopCommands {
-        private final @Nullable CommandFrame @NotNull [] inputs;
+    private final class TickInputSlot implements TickCommands {
+        private final @Nullable CommandTurn @NotNull [] inputs;
         private final boolean @NotNull [] predicted;
 
-        private int loop;
+        private int tick;
         private long stateHash;
         private boolean hashed;
         private boolean speculative;
         private boolean live;
 
-        private LoopInputs(int peerCount) {
-            this.inputs    = new CommandFrame[peerCount];
+        private TickInputSlot(int peerCount) {
+            this.inputs    = new CommandTurn[peerCount];
             this.predicted = new boolean[peerCount];
 
-            this.loop        = -1;
+            this.tick        = -1;
             this.stateHash   = 0L;
             this.hashed      = false;
             this.speculative = false;
@@ -107,35 +106,35 @@ public final class RollbackSession implements NetworkSession {
         }
 
         /**
-         * Called before every run of the loop, before the timeline captures the loop's snapshot: completes the inputs with the local input and
-         * the predicted remote ones, reports the departures of the loop and finalizes the confirmed loops before it.
+         * Called before every run of the tick, before the timeline captures the tick's snapshot: completes the inputs with the local input and
+         * the predicted remote ones, reports the departures of the tick and finalizes the confirmed ticks before it.
          *
-         * @param game the game in its state before the loop
-         * @param loop the game loop
+         * @param game the game in its state before the tick
+         * @param tick the tick
          */
         @Override
-        public void prepareRun(@NotNull Game game, int loop) {
+        public void prepareRun(@NotNull Game game, int tick) {
             RollbackSession.this.prepareInputs(this, game);
         }
 
         /**
-         * Hands over the commands of the loop at its command point, in their order: every participant's input in execution order, confirmed or
-         * predicted. A loop that is confirmed as it runs is recorded at once.
+         * Hands over the commands of the tick at its command point, in their order: every participant's input in execution order, confirmed or
+         * predicted. A tick that is confirmed as it runs is recorded at once.
          *
-         * @param game the game in its state before the loop's commands
-         * @param loop the game loop
+         * @param game the game in its state before the tick's commands
+         * @param tick the tick
          * @param sink the sink of the commands
          */
         @Override
-        public void submitCommands(@NotNull Game game, int loop, @NotNull CommandSink sink) {
+        public void submitCommands(@NotNull Game game, int tick, @NotNull CommandSink sink) {
             RollbackSession.this.submitInputs(this, game, sink);
         }
 
-        private void reset(int loop) {
+        private void reset(int tick) {
             Arrays.fill(this.inputs, null);
             Arrays.fill(this.predicted, false);
 
-            this.loop        = loop;
+            this.tick        = tick;
             this.stateHash   = 0L;
             this.hashed      = false;
             this.speculative = false;
@@ -144,32 +143,32 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * Holds a departure that the listener hears at the game loop it takes effect.
+     * Holds a departure that the listener hears at the tick it takes effect.
      */
     private static final class DepartureNotice {
         private final @NotNull PeerDeparture departure;
-        private final int loop;
+        private final int tick;
 
-        private DepartureNotice(@NotNull PeerDeparture departure, int loop) {
+        private DepartureNotice(@NotNull PeerDeparture departure, int tick) {
             this.departure = departure;
-            this.loop      = loop;
+            this.tick      = tick;
         }
     }
 
     /**
-     * Holds a received input whose state hash waits for the local hash of its loop.
+     * Holds a received input whose state hash waits for the local hash of its tick.
      */
     private static final class PendingHash {
         private final @NotNull PeerTurn turn;
-        private final int hashFrame;
+        private final int hashTick;
 
-        private PendingHash(@NotNull PeerTurn turn, int hashFrame) {
-            this.turn      = turn;
-            this.hashFrame = hashFrame;
+        private PendingHash(@NotNull PeerTurn turn, int hashTick) {
+            this.turn     = turn;
+            this.hashTick = hashTick;
         }
     }
 
-    private final @NotNull FrameInputTransport transport;
+    private final @NotNull TickInputTransport transport;
     private final @NotNull CommandRegistry<? extends CommandType<?>> commands;
     private final @NotNull LockstepPeer localPeer;
     private final @NotNull List<@NotNull LockstepPeer> peers;
@@ -180,12 +179,12 @@ public final class RollbackSession implements NetworkSession {
     private final @NotNull InputPrediction prediction;
     private final @Nullable PeerDepartureListener departureListener;
 
-    private final @NotNull CommandFrameWriter outgoing;
+    private final @NotNull CommandTurnWriter outgoing;
     private final byte @NotNull [] emptyInput;
-    private final @NotNull CommandFrame @NotNull [] emptyFrames;
-    private final @Nullable CommandFrame @NotNull [] latestInputs;
-    private final int @NotNull [] latestLoops;
-    private final @NotNull LoopInputs @NotNull [] slots;
+    private final @NotNull CommandTurn @NotNull [] emptyTurns;
+    private final @Nullable CommandTurn @NotNull [] latestInputs;
+    private final int @NotNull [] latestTicks;
+    private final @NotNull TickInputSlot @NotNull [] slots;
     private final @NotNull RollbackTimeline timeline;
     private final @NotNull StateHashCheck stateHashCheck;
     private final @NotNull DesyncMonitor desyncMonitor;
@@ -193,7 +192,7 @@ public final class RollbackSession implements NetworkSession {
     private final @NotNull List<@NotNull DepartureNotice> notices;
     private final @NotNull List<@NotNull PendingHash> pendingHashes;
     private final int @NotNull [] checkedInputs;
-    private final int @NotNull [] checkedHashFrames;
+    private final int @NotNull [] checkedHashTicks;
     private final boolean @NotNull [] departed;
 
     private @Nullable Game game;
@@ -204,17 +203,17 @@ public final class RollbackSession implements NetworkSession {
     private int confirmed;
     private int finalized;
     private int sentInputs;
-    private int stampedLoop;
-    private int latestHashFrame;
-    private int frameAdvantage;
-    private int lastHeldLoop;
+    private int stampedTick;
+    private int latestHashTick;
+    private int tickAdvantage;
+    private int lastHeldTick;
     private boolean left;
     private int mispredictionCount;
     private int timeSyncHolds;
 
     /**
-     * Creates a {@link RollbackSession} instance before the first game loop, in rollback mode with the room's allowing it, otherwise in
-     * delay mode; the policy adjusts the choice from the first loop on.
+     * Creates a {@link RollbackSession} instance before the first tick, in rollback mode with the room's allowing it, otherwise in
+     * delay mode; the policy adjusts the choice from the first tick on.
      *
      * @param transport         the transport of the session's participants
      * @param commands          the command types of the game by id, which decode the received inputs
@@ -227,14 +226,14 @@ public final class RollbackSession implements NetworkSession {
      * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them ({@link #getDepartures()})
      * @throws IllegalArgumentException if the local participant does not take part in the transport or has no entry in the players
      */
-    public RollbackSession(@NotNull FrameInputTransport transport,
+    public RollbackSession(@NotNull TickInputTransport transport,
                            @NotNull CommandRegistry<? extends CommandType<?>> commands,
                            @NotNull LockstepPeer localPeer, @NotNull List<@Nullable Player> peerPlayers,
                            @NotNull RollbackSettings settings, @NotNull DelayPolicy policy, @NotNull InputPrediction prediction,
                            @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
         List<LockstepPeer> participants = List.copyOf(transport.getPeers());
         int peerCount = participants.size();
-        int depth = settings.getMaximumRollbackFrames();
+        int depth = settings.getMaximumRollbackTicks();
         int initialRollbackDelay = Math.min(AdaptiveDelayPolicy.ROLLBACK_DELAY, settings.getMaximumDelay());
         int initialDelay = Math.min(INITIAL_DELAY, settings.getMaximumDelay());
 
@@ -254,31 +253,31 @@ public final class RollbackSession implements NetworkSession {
         this.prediction        = prediction;
         this.departureListener = departureListener;
 
-        this.outgoing          = new CommandFrameWriter(peerPlayers.get(localPeer.getNumber()));
-        this.emptyInput        = new CommandFrameWriter(null).takeTurn();
-        this.emptyFrames       = new CommandFrame[peerCount];
-        this.latestInputs      = new CommandFrame[peerCount];
-        this.latestLoops       = new int[peerCount];
-        this.slots             = new LoopInputs[depth + SLOT_MARGIN];
-        this.timeline          = new RollbackTimeline(ControllerSource.NETWORK);
-        this.stateHashCheck    = new StateHashCheck((settings.getMaximumDelay() + depth) / settings.getHashInterval() + HASH_HISTORY_MARGIN);
-        this.desyncMonitor     = new DesyncMonitor(this.stateHashCheck, desyncListener);
-        this.departures        = new ArrayList<>();
-        this.notices           = new ArrayList<>();
-        this.pendingHashes     = new ArrayList<>();
-        this.checkedInputs     = new int[peerCount];
-        this.checkedHashFrames = new int[peerCount];
-        this.departed          = new boolean[peerCount];
+        this.outgoing         = new CommandTurnWriter(peerPlayers.get(localPeer.getNumber()));
+        this.emptyInput       = new CommandTurnWriter(null).takeTurn();
+        this.emptyTurns       = new CommandTurn[peerCount];
+        this.latestInputs     = new CommandTurn[peerCount];
+        this.latestTicks      = new int[peerCount];
+        this.slots            = new TickInputSlot[depth + SLOT_MARGIN];
+        this.timeline         = new RollbackTimeline(ControllerSource.NETWORK);
+        this.stateHashCheck   = new StateHashCheck((settings.getMaximumDelay() + depth) / settings.getHashInterval() + HASH_HISTORY_MARGIN);
+        this.desyncMonitor    = new DesyncMonitor(this.stateHashCheck, desyncListener);
+        this.departures       = new ArrayList<>();
+        this.notices          = new ArrayList<>();
+        this.pendingHashes    = new ArrayList<>();
+        this.checkedInputs    = new int[peerCount];
+        this.checkedHashTicks = new int[peerCount];
+        this.departed         = new boolean[peerCount];
 
         for (int index = 0; index < peerCount; index++) {
-            this.emptyFrames[index] = CommandFrame.createEmpty(participants.get(index), this.getPlayer(participants.get(index)));
+            this.emptyTurns[index] = CommandTurn.createEmpty(participants.get(index), this.getPlayer(participants.get(index)));
         }
 
         for (int index = 0; index < this.slots.length; index++) {
-            this.slots[index] = new LoopInputs(peerCount);
+            this.slots[index] = new TickInputSlot(peerCount);
         }
 
-        Arrays.fill(this.latestLoops, -1);
+        Arrays.fill(this.latestTicks, -1);
 
         this.game                  = null;
         this.recorder              = null;
@@ -289,10 +288,10 @@ public final class RollbackSession implements NetworkSession {
         this.confirmed             = 0;
         this.finalized             = 0;
         this.sentInputs            = 0;
-        this.stampedLoop           = -1;
-        this.latestHashFrame       = 0;
-        this.frameAdvantage        = 0;
-        this.lastHeldLoop          = -TIME_SYNC_SPACING;
+        this.stampedTick           = -1;
+        this.latestHashTick        = 0;
+        this.tickAdvantage         = 0;
+        this.lastHeldTick          = -TIME_SYNC_SPACING;
         this.left                  = false;
         this.mispredictionCount    = 0;
         this.timeSyncHolds         = 0;
@@ -325,7 +324,7 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * @return the sink of the local player's commands: they go out with the input of the next game loop plus the delay
+     * @return the sink of the local player's commands: they go out with the input of the next tick plus the delay
      */
     @Override
     public @NotNull CommandSink getOutgoingSink() {
@@ -333,7 +332,7 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * @return the controller that hands over every participant's input of the running game loop, for the game's command source
+     * @return the controller that hands over every participant's input of the running tick, for the game's command source
      */
     @Override
     public @NotNull PlayerController getController() {
@@ -357,7 +356,7 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * @return the transport's waiting state of the confirmed loops, or {@code null} for a transport that never drops a participant
+     * @return the transport's waiting state of the confirmed ticks, or {@code null} for a transport that never drops a participant
      */
     @Override
     public @Nullable WaitingPeers getWaitingPeers() {
@@ -365,14 +364,14 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * @return the journal of the effects of the game loops that may run again
+     * @return the journal of the effects of the ticks that may run again
      */
-    public @NotNull FrameEffects getEffects() {
+    public @NotNull TickEffects getEffects() {
         return this.timeline.getEffects();
     }
 
     /**
-     * @return what the session and its timeline measured, which its policy reads; the client sets the game loop time there
+     * @return what the session and its timeline measured, which its policy reads; the client sets the tick time there
      */
     public @NotNull RollbackCosts getCosts() {
         return this.timeline.getCosts();
@@ -386,16 +385,16 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * @return the most game loops the session runs again in one call of {@link #runFrame}
+     * @return the most ticks the session runs again in one call of {@link #runTick}
      */
     public int getResimulationBudget() {
         return this.resimulationBudget;
     }
 
     /**
-     * Sets the most game loops the session runs again in one call of {@link #runFrame}; a longer rollback continues at the next calls.
+     * Sets the most ticks the session runs again in one call of {@link #runTick}; a longer rollback continues at the next calls.
      *
-     * @param resimulationBudget the game loops, at least {@code 1}
+     * @param resimulationBudget the ticks, at least {@code 1}
      * @throws IllegalArgumentException if the budget is below {@code 1}
      */
     public void setResimulationBudget(int resimulationBudget) {
@@ -407,9 +406,9 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * Sets the recorder of the confirmed game loops, for example a replay recorder, before the first loop. Each loop is recorded once, when it
-     * is confirmed: at once if it runs confirmed ({@link CommandRecorder#startLoop}), otherwise once its inputs are confirmed
-     * ({@link CommandRecorder#startConfirmedLoop} with its state hash).
+     * Sets the recorder of the confirmed ticks, for example a replay recorder, before the first tick. Each tick is recorded once, when it
+     * is confirmed: at once if it runs confirmed ({@link CommandRecorder#startTick}), otherwise once its inputs are confirmed
+     * ({@link CommandRecorder#startConfirmedTick} with its state hash).
      *
      * @param recorder the recorder, or {@code null} to record nothing
      */
@@ -419,7 +418,7 @@ public final class RollbackSession implements NetworkSession {
 
     /**
      * Sets the listener of the confirmed state hashes: it hears the local state hash after every {@link RollbackSettings#getHashInterval()}-th
-     * game loop once that loop and every earlier one is confirmed, with the count of loops that ran.
+     * tick once that tick and every earlier one is confirmed, with the count of ticks that ran.
      *
      * @param listener the listener, or {@code null} for none
      */
@@ -428,33 +427,33 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * Sets the listener of the game loops the session runs, including the runs again after a rollback.
+     * Sets the listener of the ticks the session runs, including the runs again after a rollback.
      *
      * @param listener the listener, or {@code null} for none
      */
-    public void setFrameListener(@Nullable FrameListener listener) {
-        this.timeline.setFrameListener(listener);
+    public void setTickListener(@Nullable TickListener listener) {
+        this.timeline.setTickListener(listener);
     }
 
     /**
-     * @return the game loops that ran in the current timeline: the loop {@link #runFrame} runs next
+     * @return the ticks that ran in the current timeline: the tick {@link #runTick} runs next
      */
-    public int getFrame() {
-        return this.timeline.getFrame();
+    public int getTick() {
+        return this.timeline.getTick();
     }
 
     /**
-     * @return the game loop at whose start the session stamps the local commands submitted now: they run at that loop plus the delay, or at the
-     *         first loop without a sent input if that is later
+     * @return the tick at whose start the session stamps the local commands submitted now: they run at that tick plus the delay, or at the
+     *         first tick without a sent input if that is later
      */
-    public int getStampFrame() {
-        return this.stampedLoop + 1;
+    public int getStampTick() {
+        return this.stampedTick + 1;
     }
 
     /**
-     * @return the game loops whose inputs are all confirmed
+     * @return the ticks whose inputs are all confirmed
      */
-    public int getConfirmedFrame() {
+    public int getConfirmedTick() {
         return this.confirmed;
     }
 
@@ -466,10 +465,10 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * @return the game loops run again after rollbacks so far
+     * @return the ticks run again after rollbacks so far
      */
-    public int getResimulatedFrames() {
-        return this.timeline.getResimulatedFrames();
+    public int getResimulatedTicks() {
+        return this.timeline.getResimulatedTicks();
     }
 
     /**
@@ -480,25 +479,25 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * @return the game loops the session held so far to let the other participants catch up
+     * @return the ticks the session held so far to let the other participants catch up
      */
     public int getTimeSyncHolds() {
         return this.timeSyncHolds;
     }
 
     /**
-     * @return the game loops this machine ran ahead of the slowest other participant at the latest call of {@link #runFrame}, by the balanced
+     * @return the ticks this machine ran ahead of the slowest other participant at the latest call of {@link #runTick}, by the balanced
      *         estimate of both sides' reports; {@code 0} or less when it does not run ahead
      */
-    public int getFrameAdvantage() {
-        return this.frameAdvantage;
+    public int getTickAdvantage() {
+        return this.tickAdvantage;
     }
 
     /**
      * Returns the measured round trip time to a participant.
      *
      * @param peer the participant
-     * @return the round trip time in milliseconds, or {@link FrameInputTransport#UNKNOWN}
+     * @return the round trip time in milliseconds, or {@link TickInputTransport#UNKNOWN}
      */
     public long getRoundTripMillis(@NotNull LockstepPeer peer) {
         return this.transport.getRoundTripMillis(peer);
@@ -506,30 +505,32 @@ public final class RollbackSession implements NetworkSession {
 
 
     /**
-     * Attaches the session to this machine's game before its first game loop: the session computes the state hashes of the confirmed loops
-     * itself, so the game's sync hash point is turned off.
+     * Attaches the session to this machine's game before its first tick: the session computes the state hashes of the confirmed ticks
+     * itself, so the game's sync hash point is turned off, and the tick time of its costs starts at the game's nominal tick duration until
+     * the client sets its own.
      *
      * @param game the game of this machine
      */
     @Override
     public void attach(@NotNull Game game) {
         this.game = game;
-        game.getFrameRunner().setSyncHashListener(null, 1);
+        game.getTickRunner().setSyncHashListener(null, 1);
+        this.timeline.getCosts().setTickMillis(game.getDefinition().getTickRate().getMilliseconds());
     }
 
     /**
-     * Runs the next game loop of the game if it may run now. Each call first brings the game up to date ({@link #update}). Then it holds the
-     * loop if this machine runs ahead of the others; otherwise it stamps the local commands and runs the next loop if it is confirmed, or, in
+     * Runs the next tick of the game if it may run now. Each call first brings the game up to date ({@link #update}). Then it holds the
+     * tick if this machine runs ahead of the others; otherwise it stamps the local commands and runs the next tick if it is confirmed, or, in
      * rollback mode within the rollback depth, with the missing inputs predicted.
      *
      * @param game the game of this machine
-     * @return {@code true} if a new game loop ran, {@code false} otherwise (re-simulation continues, the loop is held, or the session waits)
+     * @return {@code true} if a new tick ran, {@code false} otherwise (re-simulation continues, the tick is held, or the session waits)
      * @throws IllegalStateException if the game is not the attached one
      * @throws UncheckedIOException  if a received input is not an input of the engine format with commands of the game, or a snapshot does not
      *                               restore
      */
     @Override
-    public boolean runFrame(@NotNull Game game) {
+    public boolean runTick(@NotNull Game game) {
         if (!this.update(game) || this.isHeldByTimeSync()) {
             return false;
         }
@@ -541,11 +542,11 @@ public final class RollbackSession implements NetworkSession {
             return false;
         }
 
-        int loop = this.timeline.getFrame();
+        int tick = this.timeline.getTick();
 
-        if (this.confirmed > loop ||
-            this.choice.getMode() == InputMode.ROLLBACK && this.timeline.getPresentFrame() - this.confirmed < this.settings.getMaximumRollbackFrames()) {
-            this.timeline.advance(game, this.requireSlot(loop));
+        if (this.confirmed > tick ||
+            this.choice.getMode() == InputMode.ROLLBACK && this.timeline.getPresentTick() - this.confirmed < this.settings.getMaximumRollbackTicks()) {
+            this.timeline.advance(game, this.requireSlot(tick));
 
             return true;
         }
@@ -554,9 +555,9 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * Brings the game up to date without running a new game loop: takes the confirmed loops and the inputs that arrived, rolls the game back to
-     * the first loop that ran with a wrong prediction and runs the loops up to the present again within the re-simulation budget. A client
-     * that stops at a loop (the end of a game, a pause) calls it until the loops it ran are confirmed.
+     * Brings the game up to date without running a new tick: takes the confirmed ticks and the inputs that arrived, rolls the game back to
+     * the first tick that ran with a wrong prediction and runs the ticks up to the present again within the re-simulation budget. A client
+     * that stops at a tick (the end of a game, a pause) calls it until the ticks it ran are confirmed.
      *
      * @param game the game of this machine
      * @return {@code true} if the game reached the present, {@code false} if the session left, or the re-simulation continues at the next call
@@ -573,7 +574,7 @@ public final class RollbackSession implements NetworkSession {
             return false;
         }
 
-        this.transport.setLocalFrame(this.timeline.getPresentFrame());
+        this.transport.setLocalTick(this.timeline.getPresentTick());
         this.receiveConfirmedInputs();
         this.correctPredictions();
 
@@ -581,14 +582,14 @@ public final class RollbackSession implements NetworkSession {
             return false;
         }
 
-        this.finalizeLoops(this.timeline.getFrame());
+        this.finalizeTicks(this.timeline.getTick());
         this.updateRoundTrip();
 
         return true;
     }
 
     /**
-     * Leaves the session through the transport ({@link LockstepTransport#leave}); the session runs no further loop.
+     * Leaves the session through the transport ({@link LockstepTransport#leave}); the session runs no further tick.
      *
      * @param reason the departure reason, the session's own code
      */
@@ -609,11 +610,11 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * Takes every loop the transport confirmed up to the loop about to run: replaces the inputs the session ran with the confirmed ones, marks a
-     * loop that ran with another input as wrong in the timeline and confirms the loop there.
+     * Takes every tick the transport confirmed up to the tick about to run: replaces the inputs the session ran with the confirmed ones, marks a
+     * tick that ran with another input as wrong in the timeline and confirms the tick there.
      */
     private void receiveConfirmedInputs() {
-        while (this.confirmed <= this.timeline.getFrame()) {
+        while (this.confirmed <= this.timeline.getTick()) {
             List<PeerTurn> turns = this.transport.receiveTurns();
 
             this.takeDepartures();
@@ -622,25 +623,25 @@ public final class RollbackSession implements NetworkSession {
                 return;
             }
 
-            int loop = this.confirmed;
-            LoopInputs slot = this.requireSlot(loop);
-            boolean ran = loop < this.timeline.getFrame();
+            int tick = this.confirmed;
+            TickInputSlot slot = this.requireSlot(tick);
+            boolean ran = tick < this.timeline.getTick();
             int turnIndex = 0;
 
             for (int index = 0; index < this.peers.size(); index++) {
                 LockstepPeer peer = this.peers.get(index);
-                CommandFrame actual;
+                CommandTurn actual;
 
                 if (turnIndex < turns.size() && turns.get(turnIndex).getPeer() == peer) {
                     PeerTurn turn = turns.get(turnIndex++);
 
-                    actual = this.decode(turn, index, loop);
+                    actual = this.decode(turn, index, tick);
                     this.queueHashCheck(turn, actual, index);
                 } else {
-                    actual = this.emptyFrames[index];
+                    actual = this.emptyTurns[index];
                 }
 
-                CommandFrame used = slot.inputs[index];
+                CommandTurn used = slot.inputs[index];
 
                 slot.inputs[index]    = actual;
                 slot.predicted[index] = false;
@@ -656,8 +657,8 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * Replaces the predicted inputs of the loops that ran with the remote inputs that arrived since, before their loops are confirmed, and
-     * marks a loop whose prediction was wrong.
+     * Replaces the predicted inputs of the ticks that ran with the remote inputs that arrived since, before their ticks are confirmed, and
+     * marks a tick whose prediction was wrong.
      */
     private void correctPredictions() {
         for (int index = 0; index < this.peers.size(); index++) {
@@ -667,52 +668,52 @@ public final class RollbackSession implements NetworkSession {
                 continue;
             }
 
-            int end = Math.min(this.transport.getHeldTurns(peer), this.timeline.getPresentFrame());
-            int loop = Math.max(this.checkedInputs[index], this.confirmed);
+            int end = Math.min(this.transport.getHeldTurns(peer), this.timeline.getPresentTick());
+            int tick = Math.max(this.checkedInputs[index], this.confirmed);
 
-            for (; loop < end; loop++) {
-                LoopInputs slot = this.requireSlot(loop);
+            for (; tick < end; tick++) {
+                TickInputSlot slot = this.requireSlot(tick);
 
                 if (!slot.predicted[index]) {
                     continue;
                 }
 
-                byte[] bytes = this.transport.peekTurn(peer, loop);
+                byte[] bytes = this.transport.peekTurn(peer, tick);
 
                 if (bytes == null) {
                     break;
                 }
 
-                CommandFrame actual = this.decode(new PeerTurn(peer, bytes), index, loop);
-                CommandFrame used = slot.inputs[index];
+                CommandTurn actual = this.decode(new PeerTurn(peer, bytes), index, tick);
+                CommandTurn used = slot.inputs[index];
 
                 slot.inputs[index]    = actual;
                 slot.predicted[index] = false;
 
-                if (loop < this.timeline.getFrame() && (used == null || !actual.hasSameCommands(used))) {
+                if (tick < this.timeline.getTick() && (used == null || !actual.hasSameCommands(used))) {
                     this.markWrong(slot, peer);
                 }
             }
 
-            this.checkedInputs[index] = Math.max(this.checkedInputs[index], loop);
+            this.checkedInputs[index] = Math.max(this.checkedInputs[index], tick);
         }
     }
 
     /**
-     * Counts a misprediction and marks the loop of an input slot as dirty in the timeline, which runs it again.
+     * Counts a misprediction and marks the tick of an input slot as dirty in the timeline, which runs it again.
      */
-    private void markWrong(@NotNull LoopInputs slot, @NotNull LockstepPeer peer) {
+    private void markWrong(@NotNull TickInputSlot slot, @NotNull LockstepPeer peer) {
         this.mispredictionCount++;
-        this.timeline.setCommands(slot.loop, slot);
-        LOGGER.debug("ROLLBACK: the input of {0} for loop {1} differs from its prediction.", peer, slot.loop);
+        this.timeline.setCommands(slot.tick, slot);
+        LOGGER.debug("ROLLBACK: the input of {0} for tick {1} differs from its prediction.", peer, slot.tick);
     }
 
     /**
-     * Prepares a run of the loop of an input slot, before the timeline captures its snapshot: predicts its missing inputs, reports its
-     * departures, finalizes the confirmed loops before it and, for a loop that runs confirmed, takes its state hash and its hash point.
+     * Prepares a run of the tick of an input slot, before the timeline captures its snapshot: predicts its missing inputs, reports its
+     * departures, finalizes the confirmed ticks before it and, for a tick that runs confirmed, takes its state hash and its hash point.
      */
-    private void prepareInputs(@NotNull LoopInputs slot, @NotNull Game game) {
-        int loop = slot.loop;
+    private void prepareInputs(@NotNull TickInputSlot slot, @NotNull Game game) {
+        int tick = slot.tick;
 
         for (int index = 0; index < this.peers.size(); index++) {
             if (slot.inputs[index] != null && !slot.predicted[index]) {
@@ -720,57 +721,48 @@ public final class RollbackSession implements NetworkSession {
             }
 
             if (index == this.localIndex) {
-                byte[] bytes = this.transport.peekTurn(this.localPeer, loop);
+                byte[] bytes = this.transport.peekTurn(this.localPeer, tick);
 
                 if (bytes == null) {
-                    throw Exceptions.newIllegalStateException("The local input of loop {0} was not sent.", loop);
+                    throw Exceptions.newIllegalStateException("The local input of tick {0} was not sent.", tick);
                 }
 
-                slot.inputs[index]    = this.decode(new PeerTurn(this.localPeer, bytes), index, loop);
+                slot.inputs[index]    = this.decode(new PeerTurn(this.localPeer, bytes), index, tick);
                 slot.predicted[index] = false;
             } else {
                 LockstepPeer peer = this.peers.get(index);
 
-                slot.inputs[index]    = this.departed[index] ? this.emptyFrames[index]
-                                                             : this.prediction.predict(peer, this.getPlayer(peer), loop, this.latestInputs[index]);
+                slot.inputs[index]    = this.departed[index] ? this.emptyTurns[index]
+                                                             : this.prediction.predict(peer, this.getPlayer(peer), tick, this.latestInputs[index]);
                 slot.predicted[index] = true;
             }
         }
 
-        this.notifyDepartures(game, loop);
-        this.finalizeLoops(loop);
+        this.notifyDepartures(game, tick);
+        this.finalizeTicks(tick);
 
-        slot.speculative = loop >= this.confirmed;
-        slot.live        = !slot.speculative && loop == this.finalized;
+        slot.speculative = tick >= this.confirmed;
+        slot.live        = !slot.speculative && tick == this.finalized;
         slot.hashed      = false;
 
-        if (!slot.speculative && loop % this.settings.getHashInterval() == 0) {
-            // The state hash is the one of the loop's command point, where the random range is active.
-            DeterministicRandom random = game.getRandom();
-            boolean active = random.setActive(true);
-
-            try {
-                slot.stateHash = game.computeStateHash();
-            } finally {
-                random.setActive(active);
-            }
-
-            slot.hashed = true;
+        if (!slot.speculative && tick % this.settings.getHashInterval() == 0) {
+            slot.stateHash = game.computeStateHash();
+            slot.hashed    = true;
         }
 
         if (slot.live) {
             this.recordHashPoint(slot);
-            this.finalized = loop + 1;
+            this.finalized = tick + 1;
         }
     }
 
     /**
-     * Hands over the inputs of the loop of an input slot at its command point: takes the state hash of a loop that runs before it is confirmed
-     * (the one of its snapshot), and records a loop that runs confirmed at once.
+     * Hands over the inputs of the tick of an input slot at its command point: takes the state hash of a tick that runs before it is confirmed
+     * (the one of its snapshot; the game changed nothing between ticks and the command point), and records a tick that runs confirmed at once.
      */
-    private void submitInputs(@NotNull LoopInputs slot, @NotNull Game game, @NotNull CommandSink sink) {
+    private void submitInputs(@NotNull TickInputSlot slot, @NotNull Game game, @NotNull CommandSink sink) {
         if (slot.speculative) {
-            slot.stateHash = this.timeline.hasSnapshot(slot.loop) ? this.timeline.getSnapshotHash(slot.loop) : game.computeStateHash();
+            slot.stateHash = this.timeline.hasSnapshot(slot.tick) ? this.timeline.getSnapshotHash(slot.tick) : game.computeStateHash();
             slot.hashed    = true;
         }
 
@@ -778,7 +770,7 @@ public final class RollbackSession implements NetworkSession {
         CommandSink destination = sink;
 
         if (target != null) {
-            target.startLoop(game);
+            target.startTick(game);
             destination = new CommandSink() {
                 @Override
                 public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
@@ -788,7 +780,7 @@ public final class RollbackSession implements NetworkSession {
             };
         }
 
-        for (CommandFrame input : slot.inputs) {
+        for (CommandTurn input : slot.inputs) {
             if (input != null) {
                 input.submitTo(destination);
             }
@@ -796,25 +788,25 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * Finalizes the loops that ran before they were confirmed, up to a limit: their state hash points and their recording, in loop order.
+     * Finalizes the ticks that ran before they were confirmed, up to a limit: their state hash points and their recording, in tick order.
      */
-    private void finalizeLoops(int limit) {
+    private void finalizeTicks(int limit) {
         int end = Math.min(this.confirmed, limit);
 
         while (this.finalized < end) {
-            LoopInputs slot = this.requireSlot(this.finalized);
+            TickInputSlot slot = this.requireSlot(this.finalized);
             CommandRecorder target = this.recorder;
 
             if (!slot.hashed) {
-                throw Exceptions.newIllegalStateException("Loop {0} of the rollback session ran without its state hash.", this.finalized);
+                throw Exceptions.newIllegalStateException("Tick {0} of the rollback session ran without its state hash.", this.finalized);
             }
 
             this.recordHashPoint(slot);
 
             if (target != null) {
-                target.startConfirmedLoop(slot.stateHash);
+                target.startConfirmedTick(slot.stateHash);
 
-                for (CommandFrame input : slot.inputs) {
+                for (CommandTurn input : slot.inputs) {
                     if (input != null) {
                         input.submitTo(target);
                     }
@@ -826,66 +818,66 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * Records the local state hash before a final loop at every hash interval: for the outgoing inputs, the confirmed hash listener and the
+     * Records the local state hash before a final tick at every hash interval: for the outgoing inputs, the confirmed hash listener and the
      * desync check of the received hashes that waited for it.
      */
-    private void recordHashPoint(@NotNull LoopInputs slot) {
-        int frame = slot.loop;
+    private void recordHashPoint(@NotNull TickInputSlot slot) {
+        int tick = slot.tick;
 
-        if (frame == 0 || frame % this.settings.getHashInterval() != 0) {
+        if (tick == 0 || tick % this.settings.getHashInterval() != 0) {
             return;
         }
 
-        this.stateHashCheck.record(frame, slot.stateHash);
-        this.outgoing.setStateHash(frame, slot.stateHash);
-        this.latestHashFrame = frame;
+        this.stateHashCheck.record(tick, slot.stateHash);
+        this.outgoing.setStateHash(tick, slot.stateHash);
+        this.latestHashTick = tick;
 
         SyncHashListener listener = this.confirmedHashListener;
 
         if (listener != null) {
-            listener.onSyncHash(frame, slot.stateHash);
+            listener.onSyncHash(tick, slot.stateHash);
         }
 
         for (int index = 0; index < this.pendingHashes.size(); index++) {
             PendingHash pending = this.pendingHashes.get(index);
 
-            if (pending.hashFrame <= frame) {
-                this.desyncMonitor.check(pending.turn, frame + 1);
+            if (pending.hashTick <= tick) {
+                this.desyncMonitor.check(pending.turn, this.timeline.getTick());
                 this.pendingHashes.remove(index--);
             }
         }
     }
 
     /**
-     * Queues the state hash of a confirmed input for the desync check, once per participant and hash frame.
+     * Queues the state hash of a confirmed input for the desync check, once per participant and hash tick.
      */
-    private void queueHashCheck(@NotNull PeerTurn turn, @NotNull CommandFrame input, int index) {
-        if (!input.hasStateHash() || input.getHashFrame() <= this.checkedHashFrames[index]) {
+    private void queueHashCheck(@NotNull PeerTurn turn, @NotNull CommandTurn input, int index) {
+        if (!input.hasStateHash() || input.getHashTick() <= this.checkedHashTicks[index]) {
             return;
         }
 
-        this.checkedHashFrames[index] = input.getHashFrame();
+        this.checkedHashTicks[index] = input.getHashTick();
 
-        if (input.getHashFrame() <= this.latestHashFrame) {
-            this.desyncMonitor.check(turn, this.latestHashFrame + 1);
+        if (input.getHashTick() <= this.latestHashTick) {
+            this.desyncMonitor.check(turn, this.timeline.getTick());
         } else {
-            this.pendingHashes.add(new PendingHash(turn, input.getHashFrame()));
+            this.pendingHashes.add(new PendingHash(turn, input.getHashTick()));
         }
     }
 
     /**
-     * Takes the transport's departures: a departure takes effect at the loop being confirmed, and the listener hears it with the game in its
-     * state before that loop; the local participant's own departure is heard at once. A departure of a loop that ran makes the loop dirty in
+     * Takes the transport's departures: a departure takes effect at the tick being confirmed, and the listener hears it with the game in its
+     * state before that tick; the local participant's own departure is heard at once. A departure of a tick that ran makes the tick dirty in
      * the timeline, which rolls the game back to it.
      */
     private void takeDepartures() {
         for (PeerDeparture departure : this.transport.takeDepartures()) {
             int index = this.peers.indexOf(departure.getPeer());
-            int loop = this.confirmed;
+            int tick = this.confirmed;
             PeerDepartureListener listener = this.departureListener;
 
             this.departures.add(departure);
-            LOGGER.debug("ROLLBACK: {0} at loop {1}.", departure, loop);
+            LOGGER.debug("ROLLBACK: {0} at tick {1}.", departure, tick);
 
             if (index >= 0) {
                 this.departed[index] = true;
@@ -896,46 +888,46 @@ public final class RollbackSession implements NetworkSession {
             }
 
             if (departure.getPeer() == this.localPeer) {
-                listener.onDeparture(departure, loop + 1);
+                listener.onDeparture(departure, this.timeline.getTick());
 
                 continue;
             }
 
-            this.notices.add(new DepartureNotice(departure, loop));
+            this.notices.add(new DepartureNotice(departure, tick));
 
-            if (loop < this.timeline.getFrame()) {
-                this.timeline.setCommands(loop, this.requireSlot(loop));
+            if (tick < this.timeline.getTick()) {
+                this.timeline.setCommands(tick, this.requireSlot(tick));
             }
         }
     }
 
-    private void notifyDepartures(@NotNull Game game, int loop) {
+    private void notifyDepartures(@NotNull Game game, int tick) {
         PeerDepartureListener listener = this.departureListener;
 
         for (int index = 0; index < this.notices.size(); index++) {
             DepartureNotice notice = this.notices.get(index);
 
-            if (notice.loop == loop && listener != null) {
+            if (notice.tick == tick && listener != null) {
                 this.notices.remove(index--);
-                listener.onDeparture(notice.departure, loop + 1);
+                listener.onDeparture(notice.departure, tick);
             }
         }
     }
 
     /**
-     * Stamps the local commands at the next new loop plus the delay the policy chooses: never before an input already sent; the loops a longer
+     * Stamps the local commands at the next new tick plus the delay the policy chooses: never before an input already sent; the ticks a longer
      * delay skips get empty inputs.
      */
     private void stampLocalInput() {
-        int loop = this.timeline.getFrame();
+        int tick = this.timeline.getTick();
 
-        if (this.stampedLoop >= loop) {
+        if (this.stampedTick >= tick) {
             return;
         }
 
-        this.stampedLoop = loop;
+        this.stampedTick = tick;
 
-        DelayChoice chosen = this.policy.choose(loop, this.timeline.getCosts(), this.settings, this.choice);
+        DelayChoice chosen = this.policy.choose(tick, this.timeline.getCosts(), this.settings, this.choice);
         int delay = Math.min(chosen.getDelay(), this.settings.getMaximumDelay());
         InputMode mode = this.settings.isRollbackAllowed() ? chosen.getMode() : InputMode.DELAY;
 
@@ -943,10 +935,10 @@ public final class RollbackSession implements NetworkSession {
             DelayChoice previous = this.choice;
 
             this.choice = new DelayChoice(delay, mode);
-            LOGGER.debug("ROLLBACK: {0} chose {1} from loop {2} on (was {3}).", this.localPeer, this.choice, loop, previous);
+            LOGGER.debug("ROLLBACK: {0} chose {1} from tick {2} on (was {3}).", this.localPeer, this.choice, tick, previous);
         }
 
-        int target = loop + delay;
+        int target = tick + delay;
 
         if (target < this.sentInputs) {
             return;
@@ -962,31 +954,31 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * Tests whether the session holds the next loop: when this machine runs ahead of the slowest other participant by the time sync
-     * threshold, at most every {@value #TIME_SYNC_SPACING} loops.
+     * Tests whether the session holds the next tick: when this machine runs ahead of the slowest other participant by the time sync
+     * threshold, at most every {@value #TIME_SYNC_SPACING} ticks.
      */
     private boolean isHeldByTimeSync() {
-        int present = this.timeline.getPresentFrame();
+        int present = this.timeline.getPresentTick();
         int advantage = Integer.MIN_VALUE;
 
         for (int index = 0; index < this.peers.size(); index++) {
             LockstepPeer peer = this.peers.get(index);
-            int remoteFrame = this.transport.getRemoteFrame(peer);
+            int remoteTick = this.transport.getRemoteTick(peer);
 
-            if (index == this.localIndex || this.departed[index] || remoteFrame == FrameInputTransport.UNKNOWN) {
+            if (index == this.localIndex || this.departed[index] || remoteTick == TickInputTransport.UNKNOWN) {
                 continue;
             }
 
-            advantage = Math.max(advantage, (present - remoteFrame - this.transport.getRemoteAdvantage(peer)) / 2);
+            advantage = Math.max(advantage, (present - remoteTick - this.transport.getRemoteAdvantage(peer)) / 2);
         }
 
-        this.frameAdvantage = advantage == Integer.MIN_VALUE ? 0 : advantage;
+        this.tickAdvantage = advantage == Integer.MIN_VALUE ? 0 : advantage;
 
-        if (this.frameAdvantage < TIME_SYNC_THRESHOLD || present - this.lastHeldLoop < TIME_SYNC_SPACING) {
+        if (this.tickAdvantage < TIME_SYNC_THRESHOLD || present - this.lastHeldTick < TIME_SYNC_SPACING) {
             return false;
         }
 
-        this.lastHeldLoop = present;
+        this.lastHeldTick = present;
         this.timeSyncHolds++;
 
         return true;
@@ -1004,38 +996,38 @@ public final class RollbackSession implements NetworkSession {
         this.timeline.getCosts().setRoundTripMillis(worst);
     }
 
-    private @NotNull CommandFrame decode(@NotNull PeerTurn turn, int index, int loop) {
-        CommandFrame input;
+    private @NotNull CommandTurn decode(@NotNull PeerTurn turn, int index, int tick) {
+        CommandTurn input;
 
         try {
-            input = CommandFrame.read(turn, this.getPlayer(turn.getPeer()), this.commands);
+            input = CommandTurn.read(turn, this.getPlayer(turn.getPeer()), this.commands);
         } catch (IOException exception) {
             throw Exceptions.newUncheckedIOException(exception);
         }
 
-        if (loop > this.latestLoops[index]) {
+        if (tick > this.latestTicks[index]) {
             this.latestInputs[index] = input;
-            this.latestLoops[index]  = loop;
+            this.latestTicks[index]  = tick;
         }
 
         return input;
     }
 
     /**
-     * Returns the input slot of a loop that ran or is about to run; the slot of a new loop is cleared.
+     * Returns the input slot of a tick that ran or is about to run; the slot of a new tick is cleared.
      */
-    private @NotNull LoopInputs requireSlot(int loop) {
-        LoopInputs slot = this.slots[loop % this.slots.length];
+    private @NotNull TickInputSlot requireSlot(int tick) {
+        TickInputSlot slot = this.slots[tick % this.slots.length];
 
-        if (slot.loop == loop) {
+        if (slot.tick == tick) {
             return slot;
         }
 
-        if (loop != this.timeline.getFrame() || slot.loop >= this.finalized) {
-            throw Exceptions.newIllegalStateException("The rollback session holds no inputs of loop {0}.", loop);
+        if (tick != this.timeline.getTick() || slot.tick >= this.finalized) {
+            throw Exceptions.newIllegalStateException("The rollback session holds no inputs of tick {0}.", tick);
         }
 
-        slot.reset(loop);
+        slot.reset(tick);
 
         return slot;
     }

@@ -19,7 +19,7 @@ final class StandardGameViewTest {
     private static final int SCOUT_X = 400;
     private static final int SCOUT_Y = 144;
     private static final int MAP_SIZE = 48 * 32;
-    private static final int FRAMES = 8;
+    private static final int TICKS = 8;
 
     @Test
     void view_shows_players_units_visibility_and_resources_of_the_game() throws IOException {
@@ -27,13 +27,13 @@ final class StandardGameViewTest {
         GameView view = skirmish.getSession().getView();
         SkirmishScenario scenario = skirmish.getScenario();
 
-        skirmish.runFrames(FRAMES);
+        skirmish.runTicks(TICKS);
 
         Player local = view.getLocalPlayer();
 
         Assertions.assertNotNull(local);
         Assertions.assertEquals(SkirmishSessionScenario.LOCAL_SLOT, local.getIndex());
-        Assertions.assertEquals(FRAMES, view.getFrame());
+        Assertions.assertEquals(TICKS, view.getGameTime());
         Assertions.assertEquals(MAP_SIZE, view.getMapWidth());
         Assertions.assertEquals(MAP_SIZE, view.getMapHeight());
         Assertions.assertSame(scenario.getWardens(), view.getFaction(local));

@@ -8,7 +8,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.frame.FramePhase;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
@@ -32,11 +32,11 @@ import java.io.IOException;
 /**
  * Keeps the units of the game apart over the game's spatial index and movement system: the engine default {@link CollisionSystem}. A mod
  * registers it under {@link CollisionSystem#KEY} with the bounds of its units, the largest distance a free position is searched at, the
- * terrain its ground units stand on and the distance overlapping units are pushed apart per frame, and lists it as a frame phase after the
+ * terrain its ground units stand on and the distance overlapping units are pushed apart per tick, and lists it as a tick phase after the
  * movement.
  * {@snippet :
  * builder.useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(bounds, searchDistance, terrain, pushDistance))
- *        .addFramePhase(CollisionSystem.KEY, collision -> (StandardCollisionSystem) collision);
+ *        .addTickPhase(CollisionSystem.KEY, collision -> (StandardCollisionSystem) collision);
  *}
  * <p>
  * The general blocking rule: a placed unit other than the moving unit collides with it; the {@link CollisionSystem#BLOCKING} hooks then decide
@@ -49,7 +49,7 @@ import java.io.IOException;
  * unit is pushable when it is placed, can move (top speed above {@code 0}), is not immovable and its type is neither a
  * {@link UnitTrait#BUILDING}, a {@link UnitTrait#RESOURCE_CONTAINER} nor a {@link UnitTrait#FLYER}. For every pushable unit in slot order, the
  * ground units that block it and overlap its bounds (in spatial index order, at most {@value #MAXIMUM_CONTACTS}) are pushed apart along the axis
- * of the smaller overlap, by at most the push distance per frame: a unit that cannot be pushed stays and the pushable one takes the whole push;
+ * of the smaller overlap, by at most the push distance per tick: a unit that cannot be pushed stays and the pushable one takes the whole push;
  * two idle units (ones that stand at their destinations) that overlap by at most {@value #IDLE_OVERLAP_TOLERANCE} pixels along the axis are
  * not pushed, so that a settled crowd stands still; of two pushable units an idle unit gives way to a moving one, of two moving units that go
  * the same way the one behind (whose velocity points at the other) gives way, so that a column queues through a narrow gap, and otherwise each
@@ -58,12 +58,12 @@ import java.io.IOException;
  * <p>
  * A moving unit that runs head-on (its velocity along that axis points at the other unit) into a unit that cannot be pushed, into an idle unit
  * or into a moving unit that comes the other way also steers around it: it gives back its move towards the other unit along the axis in this
- * frame and moves by the push distance across the axis. Around a unit that cannot be pushed or an idle unit it goes the way it slid in the
- * previous frame if it slid across this axis then, otherwise the way its velocity goes across the axis, or for a velocity straight along it
+ * tick and moves by the push distance across the axis. Around a unit that cannot be pushed or an idle unit it goes the way it slid in the
+ * previous tick if it slid across this axis then, otherwise the way its velocity goes across the axis, or for a velocity straight along it
  * away from the other unit's position by the same tie rule; it keeps that side while it keeps running into one across the same axis, so that it
  * does not turn back into the obstacle. Two moving units that meet each go to their right-hand side, so that they pass.
  * <p>
- * Every push is bounded by the pushed unit's speed: over the frame, a unit's position stays within its top speed (at least one pixel) of where
+ * Every push is bounded by the pushed unit's speed: over the tick, a unit's position stays within its top speed (at least one pixel) of where
  * it stood when the previous phase ended, its own motion step included; a push that would carry it farther is shortened, and a push back
  * towards that point is never shortened. So no crowd, wall or structure speeds a unit up. A push does not happen that would put the unit's
  * position on an unwalkable walk cell of the terrain, or move it towards a unit that cannot be pushed whose bounds it would then overlap
@@ -74,9 +74,9 @@ import java.io.IOException;
  * Determinism contract: the operations and the phase draw no random value and allocate nothing; candidates are visited in spatial index order,
  * pushed units in slot order. The remembered slides and the positions of the previous phase end, in slot order, are mixed into the state hash.
  */
-public final class StandardCollisionSystem implements CollisionSystem, FramePhase, StateHashContributor, SnapshotContributor {
+public final class StandardCollisionSystem implements CollisionSystem, TickPhase, StateHashContributor, SnapshotContributor {
     /**
-     * The distance in pixels overlapping units are pushed apart per frame when the mod names none.
+     * The distance in pixels overlapping units are pushed apart per tick when the mod names none.
      */
     public static final int DEFAULT_PUSH_DISTANCE = 4;
     /**
@@ -86,7 +86,7 @@ public final class StandardCollisionSystem implements CollisionSystem, FramePhas
     public static final int IDLE_OVERLAP_TOLERANCE = 2;
 
     /**
-     * The largest number of overlapping units one unit is pushed apart from in a frame.
+     * The largest number of overlapping units one unit is pushed apart from in a tick.
      */
     private static final int MAXIMUM_CONTACTS = 16;
     /**
@@ -98,7 +98,7 @@ public final class StandardCollisionSystem implements CollisionSystem, FramePhas
      */
     private static final int MAXIMUM_ESCAPE_RING = 8;
     /**
-     * The remembered slide of a unit that did not slide around a unit that cannot be pushed in the last frame.
+     * The remembered slide of a unit that did not slide around a unit that cannot be pushed in the last tick.
      */
     private static final int NO_SLIDE = 0;
     /**
@@ -114,7 +114,7 @@ public final class StandardCollisionSystem implements CollisionSystem, FramePhas
      */
     private static final int SPEED_FRACTION_BITS = 8;
     /**
-     * The smallest speed a push bound allows, one pixel per frame.
+     * The smallest speed a push bound allows, one pixel per tick.
      */
     private static final int MINIMUM_PUSH_SPEED = 1 << SPEED_FRACTION_BITS;
     /**
@@ -187,7 +187,7 @@ public final class StandardCollisionSystem implements CollisionSystem, FramePhas
      * @param bounds         reads the bounds of a unit
      * @param searchDistance the largest distance in pixels from the requested position at which a free position is searched
      * @param terrain        the terrain a free position must be walkable on, or {@code null} for none
-     * @param pushDistance   the largest distance in pixels overlapping units are pushed apart per frame, at least {@code 1}
+     * @param pushDistance   the largest distance in pixels overlapping units are pushed apart per tick, at least {@code 1}
      * @throws IllegalArgumentException if the push distance is below {@code 1}
      */
     public StandardCollisionSystem(@NotNull UnitBounds<Unit> bounds, int searchDistance, @Nullable TerrainGrid terrain, int pushDistance) {
@@ -326,10 +326,10 @@ public final class StandardCollisionSystem implements CollisionSystem, FramePhas
     }
 
     /**
-     * Runs this phase of the current frame.
+     * Runs this phase of the current tick.
      * <p>
      * Pushes the overlapping ground units apart, as the class description says, then keeps every unit's position as the point that bounds its
-     * pushes in the next frame. A unit that stands farther from its kept point than its top speed allows was put there (created, or moved by a
+     * pushes in the next tick. A unit that stands farther from its kept point than its top speed allows was put there (created, or moved by a
      * rule), so its current position bounds its pushes instead.
      *
      * @param game the game
@@ -538,11 +538,11 @@ public final class StandardCollisionSystem implements CollisionSystem, FramePhas
 
     /**
      * Steers a moving unit that runs head-on into another unit along the push axis around it, as the class description says: the same way as in
-     * the previous frame if it slid across this axis then, otherwise the way its velocity goes across the axis, or for a velocity straight along
+     * the previous tick if it slid across this axis then, otherwise the way its velocity goes across the axis, or for a velocity straight along
      * the axis away from the other unit's position (for equal positions towards the lower coordinate for the lower slot). A slide is its sign
      * times {@link #SLIDE_VERTICAL} or {@link #SLIDE_HORIZONTAL}.
      *
-     * @return the slide of this frame, {@link #NO_SLIDE} if the unit does not run head-on into the other unit
+     * @return the slide of this tick, {@link #NO_SLIDE} if the unit does not run head-on into the other unit
      */
     private int slideAround(@NotNull Unit unit, @NotNull Unit other, boolean pushHorizontal, int previousSlide) {
         if (!this.isHeadOn(unit, other, pushHorizontal)) {
@@ -593,7 +593,7 @@ public final class StandardCollisionSystem implements CollisionSystem, FramePhas
     }
 
     /**
-     * Moves a unit that runs head-on into another unit back along the push axis by its move towards the other unit in this frame, then across
+     * Moves a unit that runs head-on into another unit back along the push axis by its move towards the other unit in this tick, then across
      * the axis by the push distance the way of the sign.
      */
     private void slide(@NotNull Unit unit, @NotNull Unit other, boolean pushHorizontal, int sign) {
@@ -643,7 +643,7 @@ public final class StandardCollisionSystem implements CollisionSystem, FramePhas
     }
 
     /**
-     * Shortens a push so that the unit stays within its top speed (at least one pixel per frame) of its position at the previous phase end; a push
+     * Shortens a push so that the unit stays within its top speed (at least one pixel per tick) of its position at the previous phase end; a push
      * back towards that position is never shortened below it.
      *
      * @return the shortened signed distance

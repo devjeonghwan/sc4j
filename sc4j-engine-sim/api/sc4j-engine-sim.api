@@ -3,7 +3,6 @@ public interface org.fogofwarlabs.sc4j.engine.animation.AnimationContext {
   public abstract int getCallEntry(int);
   public abstract int getCallStackCapacity();
   public abstract int getPosition();
-  public abstract int getRandomSource();
   public abstract int popCall();
   public abstract org.fogofwarlabs.sc4j.engine.animation.AnimationEffects getEffects();
   public abstract org.fogofwarlabs.sc4j.engine.animation.AnimationProgram getProgram();
@@ -191,7 +190,7 @@ public final class org.fogofwarlabs.sc4j.engine.animation.system.AnimationRunner
   public boolean start(org.fogofwarlabs.sc4j.engine.entity.Image, org.fogofwarlabs.sc4j.engine.animation.AnimationSet, org.fogofwarlabs.sc4j.engine.animation.AnimationKind);
   public boolean update(org.fogofwarlabs.sc4j.engine.entity.Image);
   public boolean update(org.fogofwarlabs.sc4j.engine.entity.Image, org.fogofwarlabs.sc4j.engine.animation.InstructionBudget);
-  public org.fogofwarlabs.sc4j.engine.animation.system.AnimationRunner(org.fogofwarlabs.sc4j.engine.animation.system.AnimationState, org.fogofwarlabs.sc4j.engine.animation.AnimationTarget, org.fogofwarlabs.sc4j.engine.animation.AnimationEffects, org.fogofwarlabs.sc4j.engine.random.DeterministicRandom, int, int);
+  public org.fogofwarlabs.sc4j.engine.animation.system.AnimationRunner(org.fogofwarlabs.sc4j.engine.animation.system.AnimationState, org.fogofwarlabs.sc4j.engine.animation.AnimationTarget, org.fogofwarlabs.sc4j.engine.animation.AnimationEffects, org.fogofwarlabs.sc4j.engine.random.DeterministicRandom, int);
   public org.fogofwarlabs.sc4j.engine.animation.system.AnimationState getState();
   public static final int DEFAULT_INSTRUCTION_LIMIT = 65536;
 }
@@ -225,7 +224,7 @@ public final class org.fogofwarlabs.sc4j.engine.animation.system.AnimationState 
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
 
-public interface org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem,org.fogofwarlabs.sc4j.engine.game.frame.FramePhase {
+public interface org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
   public abstract boolean isPlaying(org.fogofwarlabs.sc4j.engine.entity.Image);
   public abstract boolean play(org.fogofwarlabs.sc4j.engine.entity.Image, org.fogofwarlabs.sc4j.engine.animation.AnimationKind);
   public abstract org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary getLibrary();
@@ -245,7 +244,7 @@ public final class org.fogofwarlabs.sc4j.engine.animation.system.StandardAnimati
   public boolean play(org.fogofwarlabs.sc4j.engine.entity.Image, org.fogofwarlabs.sc4j.engine.animation.AnimationKind);
   public org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary getLibrary();
   public org.fogofwarlabs.sc4j.engine.animation.system.AnimationState getState();
-  public org.fogofwarlabs.sc4j.engine.animation.system.StandardAnimationSystem(org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary, org.fogofwarlabs.sc4j.engine.animation.AnimationEffects, int, int);
+  public org.fogofwarlabs.sc4j.engine.animation.system.StandardAnimationSystem(org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary, org.fogofwarlabs.sc4j.engine.animation.AnimationEffects, int);
   public void attach(org.fogofwarlabs.sc4j.engine.game.Game);
   public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash);
   public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
@@ -284,7 +283,7 @@ public interface org.fogofwarlabs.sc4j.engine.collision.PlacementExemptionHook {
   public abstract org.fogofwarlabs.sc4j.engine.collision.CollisionAnswer answerPlacementBlocking(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.collision.StandardCollisionSystem implements org.fogofwarlabs.sc4j.engine.collision.CollisionSystem,org.fogofwarlabs.sc4j.engine.game.frame.FramePhase,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
+public final class org.fogofwarlabs.sc4j.engine.collision.StandardCollisionSystem implements org.fogofwarlabs.sc4j.engine.collision.CollisionSystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public boolean findFreePosition(org.fogofwarlabs.sc4j.engine.entity.Unit, int, int, org.fogofwarlabs.sc4j.engine.math.MutablePoint);
   public boolean isBlocking(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public boolean isPushable(org.fogofwarlabs.sc4j.engine.entity.Unit);
@@ -389,8 +388,8 @@ public final class org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem impl
   public org.fogofwarlabs.sc4j.engine.content.type.WeaponType getWeapon(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.combat.WeaponSlot);
   public org.fogofwarlabs.sc4j.engine.entity.Unit findTarget(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public static final int FRACTION_BITS = 8;
-  public static final org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey<org.fogofwarlabs.sc4j.engine.entity.column.IntColumn> AIR_WEAPON_READY_FRAME;
-  public static final org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey<org.fogofwarlabs.sc4j.engine.entity.column.IntColumn> GROUND_WEAPON_READY_FRAME;
+  public static final org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey<org.fogofwarlabs.sc4j.engine.entity.column.IntColumn> AIR_WEAPON_READY_TICK;
+  public static final org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey<org.fogofwarlabs.sc4j.engine.entity.column.IntColumn> GROUND_WEAPON_READY_TICK;
   public static final org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey<org.fogofwarlabs.sc4j.engine.entity.column.IntColumn> KILL_COUNT;
   public static final org.fogofwarlabs.sc4j.engine.hook.HookPoint<org.fogofwarlabs.sc4j.engine.combat.DamageScaleHook> DAMAGE_SCALE;
   public static final org.fogofwarlabs.sc4j.engine.hook.HookPoint<org.fogofwarlabs.sc4j.engine.combat.MissHook> MISS;
@@ -442,8 +441,8 @@ public final class org.fogofwarlabs.sc4j.engine.command.CommandOutput {
 }
 
 public interface org.fogofwarlabs.sc4j.engine.command.CommandRecorder extends org.fogofwarlabs.sc4j.engine.command.CommandSink {
-  public abstract void startLoop(org.fogofwarlabs.sc4j.engine.game.Game);
-  public default void startConfirmedLoop(long);
+  public abstract void startTick(org.fogofwarlabs.sc4j.engine.game.Game);
+  public default void startConfirmedTick(long);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.command.CommandRegistry<T extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>> {
@@ -492,7 +491,7 @@ public final class org.fogofwarlabs.sc4j.engine.computer.ComputerInstructionRegi
   public void register(int, I);
 }
 
-public interface org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem,org.fogofwarlabs.sc4j.engine.game.frame.FramePhase {
+public interface org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
   public abstract org.fogofwarlabs.sc4j.engine.computer.ComputerController getController(org.fogofwarlabs.sc4j.engine.player.Player);
   public abstract void run(org.fogofwarlabs.sc4j.engine.game.Game);
   public static final org.fogofwarlabs.sc4j.engine.game.system.SystemKey<org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem> KEY;
@@ -1408,7 +1407,7 @@ public final class org.fogofwarlabs.sc4j.engine.content.table.WeaponTypeTable ex
   public void setUpgradeIndex(int, int);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.controller.ControllerCommandSource implements org.fogofwarlabs.sc4j.engine.game.frame.CommandSource {
+public final class org.fogofwarlabs.sc4j.engine.controller.ControllerCommandSource implements org.fogofwarlabs.sc4j.engine.game.tick.CommandSource {
   public java.util.List<org.fogofwarlabs.sc4j.engine.controller.PlayerController> getControllers();
   public org.fogofwarlabs.sc4j.engine.command.CommandRecorder getRecorder();
   public org.fogofwarlabs.sc4j.engine.controller.ControllerCommandSource(java.util.List<org.fogofwarlabs.sc4j.engine.controller.PlayerController>);
@@ -1867,9 +1866,9 @@ public final class org.fogofwarlabs.sc4j.engine.game.Game implements org.fogofwa
   public org.fogofwarlabs.sc4j.engine.game.EngineLimits getLimits();
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition getDefinition();
   public org.fogofwarlabs.sc4j.engine.game.GameSetup getSetup();
-  public org.fogofwarlabs.sc4j.engine.game.frame.FrameClock getClock();
-  public org.fogofwarlabs.sc4j.engine.game.frame.FrameRunner getFrameRunner();
   public org.fogofwarlabs.sc4j.engine.game.system.SystemSet getSystems();
+  public org.fogofwarlabs.sc4j.engine.game.tick.GameClock getClock();
+  public org.fogofwarlabs.sc4j.engine.game.tick.TickRunner getTickRunner();
   public org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle getUnitLifecycle();
   public org.fogofwarlabs.sc4j.engine.movement.MovementSystem getMovement();
   public org.fogofwarlabs.sc4j.engine.order.OrderSystem getOrders();
@@ -1887,29 +1886,31 @@ public final class org.fogofwarlabs.sc4j.engine.game.Game implements org.fogofwa
 
 public final class org.fogofwarlabs.sc4j.engine.game.GameDefinition {
   public boolean isModPool(org.fogofwarlabs.sc4j.engine.entity.EntityKind);
-  public int getFramePhaseCount();
   public int getHookCount();
   public int getSystemCount();
+  public int getTickPhaseCount();
   public java.util.List<org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey<?>> getColumns(org.fogofwarlabs.sc4j.engine.entity.EntityKind);
   public org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition getContent();
   public org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy getSlotPolicy(org.fogofwarlabs.sc4j.engine.entity.EntityKind);
   public org.fogofwarlabs.sc4j.engine.game.EngineLimits getLimits();
+  public org.fogofwarlabs.sc4j.engine.game.TickRate getTickRate();
   public org.fogofwarlabs.sc4j.engine.game.system.SystemKey<?> getSystemKey(int);
   public org.fogofwarlabs.sc4j.engine.random.RandomFactory getRandomFactory();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder {
   public <H> org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addHook(org.fogofwarlabs.sc4j.engine.hook.HookPoint<H>, org.fogofwarlabs.sc4j.engine.hook.HookFactory<? extends H>);
-  public <S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem & org.fogofwarlabs.sc4j.engine.game.frame.FramePhase> org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addFramePhase(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<S>);
-  public <S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem> org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addFramePhase(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<S>, org.fogofwarlabs.sc4j.engine.game.frame.FramePhaseSelector<? super S>);
+  public <S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem & org.fogofwarlabs.sc4j.engine.game.tick.TickPhase> org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addTickPhase(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<S>);
+  public <S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem> org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addTickPhase(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<S>, org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseSelector<? super S>);
   public <S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem> org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder useSystem(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<S>, org.fogofwarlabs.sc4j.engine.game.system.SystemFactory<? extends S>);
   public org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry getContent();
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition build();
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addColumn(org.fogofwarlabs.sc4j.engine.entity.EntityKind, org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey<?>);
-  public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addFramePhase(org.fogofwarlabs.sc4j.engine.game.frame.FramePhase);
+  public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addTickPhase(org.fogofwarlabs.sc4j.engine.game.tick.TickPhase);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setLimits(org.fogofwarlabs.sc4j.engine.game.EngineLimits);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setRandomFactory(org.fogofwarlabs.sc4j.engine.random.RandomFactory);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setSlotPolicy(org.fogofwarlabs.sc4j.engine.entity.EntityKind, org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy);
+  public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setTickRate(org.fogofwarlabs.sc4j.engine.game.TickRate);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder useModPool(org.fogofwarlabs.sc4j.engine.entity.EntityKind);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder();
 }
@@ -1989,71 +1990,15 @@ public final class org.fogofwarlabs.sc4j.engine.game.PlayerSlot {
   public org.fogofwarlabs.sc4j.engine.game.PlayerSlot(int, org.fogofwarlabs.sc4j.engine.game.ControllerKind, int, int, org.fogofwarlabs.sc4j.engine.content.faction.Faction);
 }
 
-public interface org.fogofwarlabs.sc4j.engine.game.frame.CommandSource {
-  public abstract void applyCommands(org.fogofwarlabs.sc4j.engine.game.Game);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.game.frame.FrameClock implements org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
-  public boolean isPaused();
-  public int getFrame();
-  public org.fogofwarlabs.sc4j.engine.game.frame.FrameClock();
-  public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash);
-  public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
-  public void setFrame(int);
-  public void setPaused(boolean);
-  public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
-}
-
-public interface org.fogofwarlabs.sc4j.engine.game.frame.FramePhase {
-  public abstract void run(org.fogofwarlabs.sc4j.engine.game.Game);
-  public default org.fogofwarlabs.sc4j.engine.game.frame.PhaseSchedule getSchedule();
-}
-
-public final class org.fogofwarlabs.sc4j.engine.game.frame.FramePhaseList {
-  public int getCount();
-  public org.fogofwarlabs.sc4j.engine.game.frame.FramePhase get(int);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.game.frame.FramePhaseList$Builder {
-  public <S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem & org.fogofwarlabs.sc4j.engine.game.frame.FramePhase> org.fogofwarlabs.sc4j.engine.game.frame.FramePhaseList$Builder add(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<S>);
-  public <S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem> org.fogofwarlabs.sc4j.engine.game.frame.FramePhaseList$Builder add(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<S>, org.fogofwarlabs.sc4j.engine.game.frame.FramePhaseSelector<? super S>);
-  public int getCount();
-  public org.fogofwarlabs.sc4j.engine.game.frame.FramePhaseList build(org.fogofwarlabs.sc4j.engine.game.system.SystemSet);
-  public org.fogofwarlabs.sc4j.engine.game.frame.FramePhaseList$Builder add(org.fogofwarlabs.sc4j.engine.game.frame.FramePhase);
-  public org.fogofwarlabs.sc4j.engine.game.frame.FramePhaseList$Builder clear();
-  public org.fogofwarlabs.sc4j.engine.game.frame.FramePhaseList$Builder();
-  public org.fogofwarlabs.sc4j.engine.game.frame.FramePhaseList$Builder(org.fogofwarlabs.sc4j.engine.game.frame.FramePhaseList$Builder);
-  public void checkSystems(org.fogofwarlabs.sc4j.engine.game.system.SystemRegistry);
-}
-
-public interface org.fogofwarlabs.sc4j.engine.game.frame.FramePhaseSelector<S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem> {
-  public abstract org.fogofwarlabs.sc4j.engine.game.frame.FramePhase selectPhase(S);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.game.frame.FrameRunner {
-  public boolean isFailed();
-  public org.fogofwarlabs.sc4j.engine.game.frame.CommandSource getCommandSource();
-  public org.fogofwarlabs.sc4j.engine.game.frame.FramePhaseList getPhases();
-  public org.fogofwarlabs.sc4j.engine.game.frame.FrameRunner(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.game.frame.FramePhaseList);
-  public void runFrame();
-  public void runSetupFrame();
-  public void setCommandSource(org.fogofwarlabs.sc4j.engine.game.frame.CommandSource);
-  public void setSyncHashListener(org.fogofwarlabs.sc4j.engine.game.frame.SyncHashListener, int);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.game.frame.PhaseSchedule extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.game.frame.PhaseSchedule> {
-  public boolean isRunInSetup();
-  public boolean isRunWhilePaused();
-  public static final org.fogofwarlabs.sc4j.engine.game.frame.PhaseSchedule EVERY_FRAME;
-  public static final org.fogofwarlabs.sc4j.engine.game.frame.PhaseSchedule RUNNING;
-  public static final org.fogofwarlabs.sc4j.engine.game.frame.PhaseSchedule RUNNING_AND_PAUSED;
-  public static final org.fogofwarlabs.sc4j.engine.game.frame.PhaseSchedule RUNNING_AND_SETUP;
-  public static org.fogofwarlabs.sc4j.engine.game.frame.PhaseSchedule valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.game.frame.PhaseSchedule[] values();
-}
-
-public interface org.fogofwarlabs.sc4j.engine.game.frame.SyncHashListener {
-  public abstract void onSyncHash(int, long);
+public final class org.fogofwarlabs.sc4j.engine.game.TickRate {
+  public boolean equals(java.lang.Object);
+  public int getMilliseconds();
+  public int hashCode();
+  public java.lang.String toString();
+  public long toMilliseconds(long);
+  public static final int MINIMUM_MILLISECONDS = 1;
+  public static final org.fogofwarlabs.sc4j.engine.game.TickRate DEFAULT;
+  public static org.fogofwarlabs.sc4j.engine.game.TickRate ofMilliseconds(int);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.game.system.GameSystem {
@@ -2095,6 +2040,73 @@ public final class org.fogofwarlabs.sc4j.engine.game.system.SystemSet {
   public org.fogofwarlabs.sc4j.engine.game.system.SystemContext createContext(org.fogofwarlabs.sc4j.engine.game.GameSetup);
   public org.fogofwarlabs.sc4j.engine.game.system.SystemKey<?> getKey(int);
   public void attach(org.fogofwarlabs.sc4j.engine.game.Game);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.game.tick.CommandSource {
+  public abstract void applyCommands(org.fogofwarlabs.sc4j.engine.game.Game);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.game.tick.GameClock implements org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
+  public boolean isPaused();
+  public int getGameTime();
+  public int getTick();
+  public org.fogofwarlabs.sc4j.engine.game.tick.GameClock();
+  public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash);
+  public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
+  public void setPaused(boolean);
+  public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule> {
+  public boolean isRunInSetup();
+  public boolean isRunWhilePaused();
+  public static final org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule EVERY_TICK;
+  public static final org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule RUNNING;
+  public static final org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule RUNNING_AND_PAUSED;
+  public static final org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule RUNNING_AND_SETUP;
+  public static org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule[] values();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.game.tick.SyncHashListener {
+  public abstract void onSyncHash(int, long);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
+  public abstract void run(org.fogofwarlabs.sc4j.engine.game.Game);
+  public default org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule getSchedule();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList {
+  public int getCount();
+  public org.fogofwarlabs.sc4j.engine.game.tick.TickPhase get(int);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList$Builder {
+  public <S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem & org.fogofwarlabs.sc4j.engine.game.tick.TickPhase> org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList$Builder add(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<S>);
+  public <S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem> org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList$Builder add(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<S>, org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseSelector<? super S>);
+  public int getCount();
+  public org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList build(org.fogofwarlabs.sc4j.engine.game.system.SystemSet);
+  public org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList$Builder add(org.fogofwarlabs.sc4j.engine.game.tick.TickPhase);
+  public org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList$Builder clear();
+  public org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList$Builder();
+  public org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList$Builder(org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList$Builder);
+  public void checkSystems(org.fogofwarlabs.sc4j.engine.game.system.SystemRegistry);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseSelector<S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem> {
+  public abstract org.fogofwarlabs.sc4j.engine.game.tick.TickPhase selectPhase(S);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.game.tick.TickRunner {
+  public boolean isFailed();
+  public org.fogofwarlabs.sc4j.engine.game.tick.CommandSource getCommandSource();
+  public org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList getPhases();
+  public org.fogofwarlabs.sc4j.engine.game.tick.TickRunner(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList);
+  public void runSetupTick();
+  public void runTick();
+  public void setCommandSource(org.fogofwarlabs.sc4j.engine.game.tick.CommandSource);
+  public void setSyncHashListener(org.fogofwarlabs.sc4j.engine.game.tick.SyncHashListener, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.hook.HookComposition extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.hook.HookComposition> {
@@ -2198,26 +2210,26 @@ public interface org.fogofwarlabs.sc4j.engine.lifecycle.UnitRemovedHook {
   public abstract void onUnitRemoved(org.fogofwarlabs.sc4j.engine.entity.Unit, boolean);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.lockstep.CommandFrame {
-  public boolean hasSameCommands(org.fogofwarlabs.sc4j.engine.lockstep.CommandFrame);
+public final class org.fogofwarlabs.sc4j.engine.lockstep.CommandTurn {
+  public boolean hasSameCommands(org.fogofwarlabs.sc4j.engine.lockstep.CommandTurn);
   public boolean hasStateHash();
   public int getCommandCount();
-  public int getHashFrame();
+  public int getHashTick();
   public java.lang.String toString();
   public long getStateHash();
   public org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer getPeer();
   public org.fogofwarlabs.sc4j.engine.player.Player getPlayer();
   public static final int STATE_HASH_FLAG = 1;
-  public static org.fogofwarlabs.sc4j.engine.lockstep.CommandFrame createEmpty(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, org.fogofwarlabs.sc4j.engine.player.Player);
-  public static org.fogofwarlabs.sc4j.engine.lockstep.CommandFrame read(org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.engine.lockstep.CommandTurn createEmpty(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, org.fogofwarlabs.sc4j.engine.player.Player);
+  public static org.fogofwarlabs.sc4j.engine.lockstep.CommandTurn read(org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>) throws java.io.IOException;
   public void submitTo(org.fogofwarlabs.sc4j.engine.command.CommandSink);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.lockstep.CommandFrameWriter implements org.fogofwarlabs.sc4j.engine.command.CommandSink,org.fogofwarlabs.sc4j.engine.lockstep.TurnSource {
+public final class org.fogofwarlabs.sc4j.engine.lockstep.CommandTurnWriter implements org.fogofwarlabs.sc4j.engine.command.CommandSink,org.fogofwarlabs.sc4j.engine.lockstep.TurnSource {
   public <C> void submit(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.command.CommandType<C>, C);
   public byte[] takeTurn();
   public int getQueuedCount();
-  public org.fogofwarlabs.sc4j.engine.lockstep.CommandFrameWriter(org.fogofwarlabs.sc4j.engine.player.Player);
+  public org.fogofwarlabs.sc4j.engine.lockstep.CommandTurnWriter(org.fogofwarlabs.sc4j.engine.player.Player);
   public void setStateHash(int, long);
 }
 
@@ -2238,21 +2250,10 @@ public final class org.fogofwarlabs.sc4j.engine.lockstep.DesyncMonitor {
   public org.fogofwarlabs.sc4j.engine.lockstep.DesyncMonitor(org.fogofwarlabs.sc4j.engine.lockstep.SyncCheck, org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener);
 }
 
-public interface org.fogofwarlabs.sc4j.engine.lockstep.FrameInputTransport extends org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport {
-  public abstract byte[] peekTurn(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, int);
-  public abstract int getHeldTurns(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
-  public abstract int getRemoteAdvantage(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
-  public abstract int getRemoteFrame(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
-  public abstract java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer> getPeers();
-  public abstract long getRoundTripMillis(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
-  public abstract void setLocalFrame(int);
-  public static final int UNKNOWN = -1;
-}
-
 public final class org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork {
   public java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer> getPeers();
-  public org.fogofwarlabs.sc4j.engine.lockstep.FrameInputTransport getTransport(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
   public org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork(java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer>);
+  public org.fogofwarlabs.sc4j.engine.lockstep.TickInputTransport getTransport(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer {
@@ -2262,10 +2263,9 @@ public final class org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.lockstep.LockstepSession implements org.fogofwarlabs.sc4j.engine.lockstep.NetworkSession {
-  public boolean prepareFrame(org.fogofwarlabs.sc4j.engine.game.Game);
-  public boolean runFrame(org.fogofwarlabs.sc4j.engine.game.Game);
+  public boolean prepareTick(org.fogofwarlabs.sc4j.engine.game.Game);
+  public boolean runTick(org.fogofwarlabs.sc4j.engine.game.Game);
   public java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture> getDepartures();
-  public long getStep();
   public org.fogofwarlabs.sc4j.engine.command.CommandSink getOutgoingSink();
   public org.fogofwarlabs.sc4j.engine.controller.PlayerController getController();
   public org.fogofwarlabs.sc4j.engine.lockstep.DesyncMonitor getDesyncMonitor();
@@ -2292,7 +2292,7 @@ public interface org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport {
 }
 
 public interface org.fogofwarlabs.sc4j.engine.lockstep.NetworkSession {
-  public abstract boolean runFrame(org.fogofwarlabs.sc4j.engine.game.Game);
+  public abstract boolean runTick(org.fogofwarlabs.sc4j.engine.game.Game);
   public abstract java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture> getDepartures();
   public abstract org.fogofwarlabs.sc4j.engine.command.CommandSink getOutgoingSink();
   public abstract org.fogofwarlabs.sc4j.engine.controller.PlayerController getController();
@@ -2334,6 +2334,17 @@ public interface org.fogofwarlabs.sc4j.engine.lockstep.SyncCheck {
   public abstract java.lang.String check(org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn);
 }
 
+public interface org.fogofwarlabs.sc4j.engine.lockstep.TickInputTransport extends org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport {
+  public abstract byte[] peekTurn(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, int);
+  public abstract int getHeldTurns(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  public abstract int getRemoteAdvantage(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  public abstract int getRemoteTick(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  public abstract java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer> getPeers();
+  public abstract long getRoundTripMillis(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  public abstract void setLocalTick(int);
+  public static final int UNKNOWN = -1;
+}
+
 public final class org.fogofwarlabs.sc4j.engine.lockstep.TurnExchange {
   public java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn> exchange(int);
   public org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport getTransport();
@@ -2350,9 +2361,9 @@ public final class org.fogofwarlabs.sc4j.engine.lockstep.TurnRate {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule {
-  public boolean isTurnStep(long);
-  public int getFramesPerTurn();
+  public boolean isTurnTick(int);
   public int getLatencyTurns();
+  public int getTicksPerTurn();
   public java.lang.String toString();
   public org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule(int, int);
 }
@@ -2571,7 +2582,7 @@ public final class org.fogofwarlabs.sc4j.engine.movement.StandardMotionStep impl
   public void setStoppingMovement(boolean);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem implements org.fogofwarlabs.sc4j.engine.movement.MovementSystem,org.fogofwarlabs.sc4j.engine.game.frame.FramePhase,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
+public final class org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem implements org.fogofwarlabs.sc4j.engine.movement.MovementSystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public boolean isAtDestination(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public int getDirectionCount();
   public org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem(org.fogofwarlabs.sc4j.engine.movement.MotionModel);
@@ -2691,7 +2702,7 @@ public interface org.fogofwarlabs.sc4j.engine.order.OrderTimerHook {
   public abstract void onOrderTimer(org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem implements org.fogofwarlabs.sc4j.engine.order.OrderSystem,org.fogofwarlabs.sc4j.engine.game.frame.FramePhase,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
+public final class org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem implements org.fogofwarlabs.sc4j.engine.order.OrderSystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public boolean queue(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, int, int, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public int getFreeOrderCount();
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType getIdleOrder(org.fogofwarlabs.sc4j.engine.entity.Unit);
@@ -2909,7 +2920,7 @@ public final class org.fogofwarlabs.sc4j.engine.production.SetRallyPointCommandT
   public void write(org.fogofwarlabs.sc4j.engine.production.SetRallyPointCommand, org.fogofwarlabs.sc4j.engine.command.CommandOutput);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem implements org.fogofwarlabs.sc4j.engine.production.ProductionSystem,org.fogofwarlabs.sc4j.engine.game.frame.FramePhase {
+public final class org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem implements org.fogofwarlabs.sc4j.engine.production.ProductionSystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
   public boolean canPlace(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
   public boolean cancel(org.fogofwarlabs.sc4j.engine.entity.Unit, int, int);
   public boolean cancelConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, int);
@@ -3000,7 +3011,7 @@ public interface org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem extend
   public static final org.fogofwarlabs.sc4j.engine.game.system.SystemKey<org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem> KEY;
 }
 
-public final class org.fogofwarlabs.sc4j.engine.projectile.StandardProjectileSystem implements org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem,org.fogofwarlabs.sc4j.engine.game.frame.FramePhase,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
+public final class org.fogofwarlabs.sc4j.engine.projectile.StandardProjectileSystem implements org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public boolean launch(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit, int);
   public int getActiveCount();
   public int getDirectionCount();
@@ -3015,11 +3026,9 @@ public final class org.fogofwarlabs.sc4j.engine.projectile.StandardProjectileSys
 public interface org.fogofwarlabs.sc4j.engine.random.DeterministicRandom extends org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public abstract boolean isActive();
   public abstract boolean setActive(boolean);
-  public abstract int getCallCount(int);
   public abstract int getOutputBits();
-  public abstract int getSourceCount();
-  public abstract int next(int);
-  public abstract int nextRange(int, int, int);
+  public abstract int next();
+  public abstract int nextRange(int, int);
   public abstract org.fogofwarlabs.sc4j.engine.random.RandomState saveState();
   public abstract void restoreState(org.fogofwarlabs.sc4j.engine.random.RandomState);
   public default void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
@@ -3029,16 +3038,13 @@ public interface org.fogofwarlabs.sc4j.engine.random.DeterministicRandom extends
 public final class org.fogofwarlabs.sc4j.engine.random.PcgRandom implements org.fogofwarlabs.sc4j.engine.random.DeterministicRandom {
   public boolean isActive();
   public boolean setActive(boolean);
-  public int getCallCount(int);
   public int getOutputBits();
-  public int getSourceCount();
-  public int next(int);
-  public int nextRange(int, int, int);
-  public org.fogofwarlabs.sc4j.engine.random.PcgRandom(long, long, int);
+  public int next();
+  public int nextRange(int, int);
+  public org.fogofwarlabs.sc4j.engine.random.PcgRandom(long, long);
   public org.fogofwarlabs.sc4j.engine.random.RandomState saveState();
-  public static final int DEFAULT_SOURCE_COUNT = 256;
   public static final long DEFAULT_STREAM = 721347520444481703l;
-  public static org.fogofwarlabs.sc4j.engine.random.RandomFactory factory(int);
+  public static org.fogofwarlabs.sc4j.engine.random.RandomFactory factory();
   public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash);
   public void restoreState(org.fogofwarlabs.sc4j.engine.random.RandomState);
 }
@@ -3058,17 +3064,17 @@ public final class org.fogofwarlabs.sc4j.engine.random.RandomState {
 }
 
 public interface org.fogofwarlabs.sc4j.engine.replay.CheckpointMismatchListener {
-  public abstract void onCheckpointMismatch(long, long, long, int);
+  public abstract void onCheckpointMismatch(int, long, long, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.replay.EngineReplay {
   public int getCheckpointCount();
   public int getCommandCount();
-  public long getLoopCount();
+  public int getTickCount();
   public org.fogofwarlabs.sc4j.engine.game.GameSetup getSetup();
   public org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity getIdentity();
   public org.fogofwarlabs.sc4j.engine.replay.ReplayController createController(org.fogofwarlabs.sc4j.engine.replay.CheckpointMismatchListener);
-  public org.fogofwarlabs.sc4j.engine.replay.ReplayController createController(org.fogofwarlabs.sc4j.engine.replay.CheckpointMismatchListener, long);
+  public org.fogofwarlabs.sc4j.engine.replay.ReplayController createController(org.fogofwarlabs.sc4j.engine.replay.CheckpointMismatchListener, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat implements org.fogofwarlabs.sc4j.engine.replay.ReplayFormat {
@@ -3085,10 +3091,10 @@ public final class org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat implem
   public static final java.lang.String NAME = "SC4J engine replay";
 }
 
-public final class org.fogofwarlabs.sc4j.engine.replay.ReplayController implements org.fogofwarlabs.sc4j.engine.controller.PlayerController,org.fogofwarlabs.sc4j.engine.rollback.LoopCommands {
+public final class org.fogofwarlabs.sc4j.engine.replay.ReplayController implements org.fogofwarlabs.sc4j.engine.controller.PlayerController,org.fogofwarlabs.sc4j.engine.rollback.TickCommands {
   public boolean isFinished();
   public int getMismatchCount();
-  public long getLoop();
+  public int getTick();
   public org.fogofwarlabs.sc4j.engine.controller.ControllerSource getSource();
   public void collectCommands(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.command.CommandSink);
   public void submitCommands(org.fogofwarlabs.sc4j.engine.game.Game, int, org.fogofwarlabs.sc4j.engine.command.CommandSink);
@@ -3109,19 +3115,19 @@ public interface org.fogofwarlabs.sc4j.engine.replay.ReplayFormatFactory {
 public final class org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder implements org.fogofwarlabs.sc4j.engine.command.CommandRecorder {
   public <C> void submit(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.command.CommandType<C>, C);
   public int getCheckpointInterval();
-  public long getLoopCount();
+  public int getTickCount();
   public org.fogofwarlabs.sc4j.engine.replay.EngineReplay createReplay();
-  public void startConfirmedLoop(long);
-  public void startLoop(org.fogofwarlabs.sc4j.engine.game.Game);
+  public void startConfirmedTick(long);
+  public void startTick(org.fogofwarlabs.sc4j.engine.game.Game);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.replay.ReplaySummary {
   public int getPlayerCount();
+  public int getTickCount();
   public java.lang.String getMapName();
   public java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot> getPlayers();
-  public long getFrameCount();
-  public org.fogofwarlabs.sc4j.engine.replay.ReplaySummary(java.lang.String, long, int);
-  public org.fogofwarlabs.sc4j.engine.replay.ReplaySummary(java.lang.String, long, java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot>);
+  public org.fogofwarlabs.sc4j.engine.replay.ReplaySummary(java.lang.String, int, int);
+  public org.fogofwarlabs.sc4j.engine.replay.ReplaySummary(java.lang.String, int, java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot>);
   public static java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot> findPlayingSlots(java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot>);
 }
 
@@ -3240,29 +3246,6 @@ public interface org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy {
   public abstract org.fogofwarlabs.sc4j.engine.rollback.DelayChoice choose(int, org.fogofwarlabs.sc4j.engine.rollback.RollbackCosts, org.fogofwarlabs.sc4j.engine.rollback.RollbackSettings, org.fogofwarlabs.sc4j.engine.rollback.DelayChoice);
 }
 
-public interface org.fogofwarlabs.sc4j.engine.rollback.FrameEffect {
-  public abstract void play();
-  public default void cancel();
-}
-
-public final class org.fogofwarlabs.sc4j.engine.rollback.FrameEffects {
-  public boolean submit(int, java.lang.Object, java.lang.Object, org.fogofwarlabs.sc4j.engine.rollback.FrameEffect);
-  public int getCancelledCount();
-  public int getConfirmedLoops();
-  public int getPendingCount();
-  public int getPlayedCount();
-  public int getSkippedCount();
-  public org.fogofwarlabs.sc4j.engine.rollback.FrameEffects();
-  public void confirm(int);
-  public void endFrame(int);
-  public void rollback(int);
-}
-
-public interface org.fogofwarlabs.sc4j.engine.rollback.FrameListener {
-  public abstract void onFrame(org.fogofwarlabs.sc4j.engine.game.Game, int);
-  public default void onRestore(org.fogofwarlabs.sc4j.engine.game.Game, int);
-}
-
 public final class org.fogofwarlabs.sc4j.engine.rollback.InputMode extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.rollback.InputMode> {
   public static final org.fogofwarlabs.sc4j.engine.rollback.InputMode DELAY;
   public static final org.fogofwarlabs.sc4j.engine.rollback.InputMode ROLLBACK;
@@ -3271,39 +3254,33 @@ public final class org.fogofwarlabs.sc4j.engine.rollback.InputMode extends java.
 }
 
 public interface org.fogofwarlabs.sc4j.engine.rollback.InputPrediction {
-  public abstract org.fogofwarlabs.sc4j.engine.lockstep.CommandFrame predict(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, org.fogofwarlabs.sc4j.engine.player.Player, int, org.fogofwarlabs.sc4j.engine.lockstep.CommandFrame);
+  public abstract org.fogofwarlabs.sc4j.engine.lockstep.CommandTurn predict(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, org.fogofwarlabs.sc4j.engine.player.Player, int, org.fogofwarlabs.sc4j.engine.lockstep.CommandTurn);
   public static final org.fogofwarlabs.sc4j.engine.rollback.InputPrediction NO_COMMANDS;
-}
-
-public interface org.fogofwarlabs.sc4j.engine.rollback.LoopCommands {
-  public abstract void submitCommands(org.fogofwarlabs.sc4j.engine.game.Game, int, org.fogofwarlabs.sc4j.engine.command.CommandSink);
-  public default void prepareRun(org.fogofwarlabs.sc4j.engine.game.Game, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.rollback.RollbackCosts {
   public long getCaptureNanos();
-  public long getFrameMillis();
   public long getRestoreNanos();
   public long getRoundTripMillis();
   public long getSimulationNanos();
+  public long getTickMillis();
   public org.fogofwarlabs.sc4j.engine.rollback.RollbackCosts();
   public static final int AVERAGE_WEIGHT = 8;
-  public static final long DEFAULT_FRAME_MILLIS = 42l;
   public static final long UNKNOWN = -1l;
-  public void setFrameMillis(long);
+  public void setTickMillis(long);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.rollback.RollbackSession implements org.fogofwarlabs.sc4j.engine.lockstep.NetworkSession {
-  public boolean runFrame(org.fogofwarlabs.sc4j.engine.game.Game);
+  public boolean runTick(org.fogofwarlabs.sc4j.engine.game.Game);
   public boolean update(org.fogofwarlabs.sc4j.engine.game.Game);
-  public int getConfirmedFrame();
-  public int getFrame();
-  public int getFrameAdvantage();
+  public int getConfirmedTick();
   public int getMispredictionCount();
-  public int getResimulatedFrames();
+  public int getResimulatedTicks();
   public int getResimulationBudget();
   public int getRollbackCount();
-  public int getStampFrame();
+  public int getStampTick();
+  public int getTick();
+  public int getTickAdvantage();
   public int getTimeSyncHolds();
   public java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture> getDepartures();
   public long getRoundTripMillis(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
@@ -3314,29 +3291,29 @@ public final class org.fogofwarlabs.sc4j.engine.rollback.RollbackSession impleme
   public org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers getWaitingPeers();
   public org.fogofwarlabs.sc4j.engine.player.Player getPlayer(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
   public org.fogofwarlabs.sc4j.engine.rollback.DelayChoice getChoice();
-  public org.fogofwarlabs.sc4j.engine.rollback.FrameEffects getEffects();
   public org.fogofwarlabs.sc4j.engine.rollback.RollbackCosts getCosts();
-  public org.fogofwarlabs.sc4j.engine.rollback.RollbackSession(org.fogofwarlabs.sc4j.engine.lockstep.FrameInputTransport, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>, org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, java.util.List<org.fogofwarlabs.sc4j.engine.player.Player>, org.fogofwarlabs.sc4j.engine.rollback.RollbackSettings, org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy, org.fogofwarlabs.sc4j.engine.rollback.InputPrediction, org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener, org.fogofwarlabs.sc4j.engine.lockstep.PeerDepartureListener);
+  public org.fogofwarlabs.sc4j.engine.rollback.RollbackSession(org.fogofwarlabs.sc4j.engine.lockstep.TickInputTransport, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>, org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, java.util.List<org.fogofwarlabs.sc4j.engine.player.Player>, org.fogofwarlabs.sc4j.engine.rollback.RollbackSettings, org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy, org.fogofwarlabs.sc4j.engine.rollback.InputPrediction, org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener, org.fogofwarlabs.sc4j.engine.lockstep.PeerDepartureListener);
   public org.fogofwarlabs.sc4j.engine.rollback.RollbackSettings getSettings();
+  public org.fogofwarlabs.sc4j.engine.rollback.TickEffects getEffects();
   public void attach(org.fogofwarlabs.sc4j.engine.game.Game);
   public void dropWaitingPeers();
   public void leave(int);
-  public void setConfirmedHashListener(org.fogofwarlabs.sc4j.engine.game.frame.SyncHashListener);
-  public void setFrameListener(org.fogofwarlabs.sc4j.engine.rollback.FrameListener);
+  public void setConfirmedHashListener(org.fogofwarlabs.sc4j.engine.game.tick.SyncHashListener);
   public void setRecorder(org.fogofwarlabs.sc4j.engine.command.CommandRecorder);
   public void setResimulationBudget(int);
+  public void setTickListener(org.fogofwarlabs.sc4j.engine.rollback.TickListener);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.rollback.RollbackSettings {
   public boolean isRollbackAllowed();
   public int getHashInterval();
   public int getMaximumDelay();
-  public int getMaximumRollbackFrames();
+  public int getMaximumRollbackTicks();
   public java.lang.String toString();
   public org.fogofwarlabs.sc4j.engine.rollback.RollbackSettings(int, boolean, int, int);
   public static final int DEFAULT_HASH_INTERVAL = 8;
   public static final int DEFAULT_MAXIMUM_DELAY = 8;
-  public static final int DEFAULT_MAXIMUM_ROLLBACK_FRAMES = 8;
+  public static final int DEFAULT_MAXIMUM_ROLLBACK_TICKS = 8;
   public static final int MAXIMUM_VALUE = 65535;
   public static final org.fogofwarlabs.sc4j.engine.rollback.RollbackSettings DEFAULTS;
 }
@@ -3345,26 +3322,54 @@ public final class org.fogofwarlabs.sc4j.engine.rollback.RollbackTimeline {
   public boolean hasSnapshot(int);
   public boolean isDirty();
   public boolean resimulate(org.fogofwarlabs.sc4j.engine.game.Game, int);
-  public int getConfirmedFrame();
-  public int getFrame();
-  public int getOldestFrame();
-  public int getPresentFrame();
-  public int getResimulatedFrames();
+  public int getConfirmedTick();
+  public int getOldestTick();
+  public int getPresentTick();
+  public int getResimulatedTicks();
   public int getRollbackCount();
   public int getSnapshotCount();
   public int getSnapshotInterval();
+  public int getTick();
   public long getSnapshotHash(int);
   public org.fogofwarlabs.sc4j.engine.controller.PlayerController getController();
-  public org.fogofwarlabs.sc4j.engine.rollback.FrameEffects getEffects();
   public org.fogofwarlabs.sc4j.engine.rollback.RollbackCosts getCosts();
   public org.fogofwarlabs.sc4j.engine.rollback.RollbackTimeline(org.fogofwarlabs.sc4j.engine.controller.ControllerSource);
   public org.fogofwarlabs.sc4j.engine.rollback.RollbackTimeline(org.fogofwarlabs.sc4j.engine.controller.ControllerSource, int);
+  public org.fogofwarlabs.sc4j.engine.rollback.TickEffects getEffects();
   public static final int DEFAULT_SNAPSHOT_INTERVAL = 1;
-  public void advance(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.rollback.LoopCommands);
+  public void advance(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.rollback.TickCommands);
   public void confirm(int);
   public void rewind(org.fogofwarlabs.sc4j.engine.game.Game, int);
-  public void setCommands(int, org.fogofwarlabs.sc4j.engine.rollback.LoopCommands);
-  public void setFrameListener(org.fogofwarlabs.sc4j.engine.rollback.FrameListener);
+  public void setCommands(int, org.fogofwarlabs.sc4j.engine.rollback.TickCommands);
+  public void setTickListener(org.fogofwarlabs.sc4j.engine.rollback.TickListener);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.rollback.TickCommands {
+  public abstract void submitCommands(org.fogofwarlabs.sc4j.engine.game.Game, int, org.fogofwarlabs.sc4j.engine.command.CommandSink);
+  public default void prepareRun(org.fogofwarlabs.sc4j.engine.game.Game, int);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.rollback.TickEffect {
+  public abstract void play();
+  public default void cancel();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.rollback.TickEffects {
+  public boolean submit(int, java.lang.Object, java.lang.Object, org.fogofwarlabs.sc4j.engine.rollback.TickEffect);
+  public int getCancelledCount();
+  public int getConfirmedTicks();
+  public int getPendingCount();
+  public int getPlayedCount();
+  public int getSkippedCount();
+  public org.fogofwarlabs.sc4j.engine.rollback.TickEffects();
+  public void confirm(int);
+  public void endTick(int);
+  public void rollback(int);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.rollback.TickListener {
+  public abstract void onTick(org.fogofwarlabs.sc4j.engine.game.Game, int);
+  public default void onRestore(org.fogofwarlabs.sc4j.engine.game.Game, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.save.EngineSave {
@@ -3402,9 +3407,9 @@ public interface org.fogofwarlabs.sc4j.engine.save.SaveFormatFactory {
 
 public final class org.fogofwarlabs.sc4j.engine.save.SaveSummary {
   public int getPlayerCount();
+  public int getTick();
   public java.lang.String getMapName();
-  public long getFrame();
-  public org.fogofwarlabs.sc4j.engine.save.SaveSummary(java.lang.String, long, int);
+  public org.fogofwarlabs.sc4j.engine.save.SaveSummary(java.lang.String, int, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.spatial.SearchCounter {
@@ -3523,8 +3528,8 @@ public interface org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor
 }
 
 public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot {
-  public int getFrame();
   public int getSize();
+  public int getTick();
   public long getStateHash();
   public static org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot capture(org.fogofwarlabs.sc4j.engine.game.Game);
   public static org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot read(java.io.DataInputStream) throws java.io.IOException;
@@ -3534,8 +3539,8 @@ public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot {
 
 public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer {
   public boolean isCaptured();
-  public int getFrame();
   public int getSize();
+  public int getTick();
   public long getStateHash();
   public org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot toSnapshot();
   public org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer();
@@ -3683,7 +3688,7 @@ public final class org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerActionUti
 
 public final class org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerConditionUtils {
   public static final int ALWAYS = 0;
-  public static final int ELAPSED_FRAMES = 2;
+  public static final int ELAPSED_TICKS = 2;
   public static final int NEVER = 1;
   public static final int OPPONENTS_DEFEATED = 4;
   public static final int RESOURCE_AMOUNT = 6;
@@ -3712,7 +3717,7 @@ public final class org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem im
   public boolean isOpponent(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.player.Player);
   public int getTimer(int);
   public java.util.List<org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger> getRunningTriggers();
-  public org.fogofwarlabs.sc4j.engine.game.frame.PhaseSchedule getSchedule();
+  public org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule getSchedule();
   public org.fogofwarlabs.sc4j.engine.trigger.PlayerOutcome getOutcome(org.fogofwarlabs.sc4j.engine.player.Player);
   public static final int TIMER_COUNT = 8;
   public static final org.fogofwarlabs.sc4j.engine.hook.HookPoint<org.fogofwarlabs.sc4j.engine.trigger.PlayerOutcomeHook> OUTCOME;
@@ -3798,9 +3803,9 @@ public final class org.fogofwarlabs.sc4j.engine.trigger.TriggerRegistry<B> {
   public void register(int, B);
 }
 
-public interface org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem,org.fogofwarlabs.sc4j.engine.game.frame.FramePhase {
+public interface org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
   public abstract void run(org.fogofwarlabs.sc4j.engine.game.Game);
-  public default org.fogofwarlabs.sc4j.engine.game.frame.PhaseSchedule getSchedule();
+  public default org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule getSchedule();
   public static final org.fogofwarlabs.sc4j.engine.game.system.SystemKey<org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem> KEY;
 }
 
@@ -3828,7 +3833,7 @@ public interface org.fogofwarlabs.sc4j.engine.visibility.SightGrid {
   public abstract int revealTile(int, int);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.visibility.StandardVisibilitySystem implements org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem,org.fogofwarlabs.sc4j.engine.game.frame.FramePhase,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
+public final class org.fogofwarlabs.sc4j.engine.visibility.StandardVisibilitySystem implements org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public boolean isDetected(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public boolean isExplored(org.fogofwarlabs.sc4j.engine.player.Player, int, int);
   public boolean isUnitVisible(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit);

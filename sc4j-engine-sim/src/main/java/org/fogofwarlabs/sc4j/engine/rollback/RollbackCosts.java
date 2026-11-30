@@ -1,12 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.rollback;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.lockstep.FrameInputTransport;
+import org.fogofwarlabs.sc4j.engine.lockstep.TickInputTransport;
 
 /**
  * Holds what a rollback session and its {@link RollbackTimeline} measured during the game, for the session's {@link DelayPolicy}: the time of
- * a game loop at the client's game speed, the worst round trip time to the other participants, and the running averages of a snapshot
- * capture, a snapshot restore and the simulation of one game loop on this machine. A value not measured yet is {@link #UNKNOWN}.
+ * a tick at the client's game speed (the game's nominal tick duration from the session's attach on, until the client sets its own), the worst
+ * round trip time to the other participants, and the running averages of a snapshot capture, a snapshot restore and the simulation of one tick
+ * on this machine. A value not measured or set yet is {@link #UNKNOWN}.
  * <p>
  * The session and the timeline update the costs on the game's thread; the averages weigh each new measurement by {@code 1/}{@value #AVERAGE_WEIGHT}.
  */
@@ -14,11 +15,7 @@ public final class RollbackCosts {
     /**
      * The value of a cost not measured yet.
      */
-    public static final long UNKNOWN = FrameInputTransport.UNKNOWN;
-    /**
-     * The game loop time at the fastest common game speed, in milliseconds, until the client sets its own.
-     */
-    public static final long DEFAULT_FRAME_MILLIS = 42L;
+    public static final long UNKNOWN = TickInputTransport.UNKNOWN;
     /**
      * The weight of the running averages: a new measurement moves an average by its difference divided by this.
      */
@@ -29,17 +26,17 @@ public final class RollbackCosts {
     }
 
 
-    private long frameMillis;
+    private long tickMillis;
     private long roundTripMillis;
     private long captureNanos;
     private long restoreNanos;
     private long simulationNanos;
 
     /**
-     * Creates a {@link RollbackCosts} instance with the default game loop time and nothing measured.
+     * Creates a {@link RollbackCosts} instance with nothing measured or set.
      */
     public RollbackCosts() {
-        this.frameMillis     = DEFAULT_FRAME_MILLIS;
+        this.tickMillis      = UNKNOWN;
         this.roundTripMillis = UNKNOWN;
         this.captureNanos    = UNKNOWN;
         this.restoreNanos    = UNKNOWN;
@@ -47,24 +44,24 @@ public final class RollbackCosts {
     }
 
     /**
-     * @return the time of a game loop at the client's game speed, in milliseconds
+     * @return the time of a tick at the client's game speed in milliseconds, or {@link #UNKNOWN}
      */
-    public long getFrameMillis() {
-        return this.frameMillis;
+    public long getTickMillis() {
+        return this.tickMillis;
     }
 
     /**
-     * Sets the time of a game loop at the client's game speed.
+     * Sets the time of a tick at the client's game speed.
      *
-     * @param frameMillis the time in milliseconds, at least {@code 1}
+     * @param tickMillis the time in milliseconds, at least {@code 1}
      * @throws IllegalArgumentException if the time is below {@code 1}
      */
-    public void setFrameMillis(long frameMillis) {
-        if (frameMillis < 1L) {
-            throw Exceptions.newIllegalArgumentException("Invalid game loop time: {0} ms", frameMillis);
+    public void setTickMillis(long tickMillis) {
+        if (tickMillis < 1L) {
+            throw Exceptions.newIllegalArgumentException("Invalid tick time: {0} ms", tickMillis);
         }
 
-        this.frameMillis = frameMillis;
+        this.tickMillis = tickMillis;
     }
 
     /**
@@ -89,7 +86,7 @@ public final class RollbackCosts {
     }
 
     /**
-     * @return the average simulation time of one game loop in nanoseconds, or {@link #UNKNOWN}
+     * @return the average simulation time of one tick in nanoseconds, or {@link #UNKNOWN}
      */
     public long getSimulationNanos() {
         return this.simulationNanos;
@@ -124,7 +121,7 @@ public final class RollbackCosts {
     }
 
     /**
-     * Adds the measured simulation time of one game loop to its average.
+     * Adds the measured simulation time of one tick to its average.
      *
      * @param nanos the time in nanoseconds
      */

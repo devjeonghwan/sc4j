@@ -173,14 +173,14 @@ Players install a released mod from the launcher: the latest GitHub release of t
 ### 2.6 Make it a game
 
 1. **Content** (chapter 5): a standard data pack in `src/main/resources/<id>/pack/` (`pack.json`, `content.json`). `initialize` opens it with `StandardPack.openResources(MyMod.class.getClassLoader(), "my-mod/pack")` and `readContent`; `register` calls `PackContent.register(registration.getContent())` and registers the pack as resource provider.
-2. **Rules** (chapter 6): engine default systems and frame phases in `registration.getSimulation()`.
+2. **Rules** (chapter 6): engine default systems and tick phases in `registration.getSimulation()`.
 3. **Map** (chapter 8): a map in `src/main/resources/<id>/seed/maps/`, copied into the storage at the first run, with `"victory": "annihilation"` (no units loses) or `"elimination"` (no buildings loses).
-4. **Units** in `content.json`: a building has `"traits": ["building"]`, `placementWidth`, `placementHeight` and a `collision` box; a faction's `townHall` is placed at each of its players' start locations, its `startUnits` beside it. Fighters get a `groundWeapon` (a `weapons` entry), `targetAcquisitionRange`, `buildTime` (game loops) and `"idleOrders": {"human": "guard", "computer": "guard"}`. A `cost` needs `resourceKinds` and a start amount (`game.getEconomy().setAmount` after `Game.create`); `supplyRequired` needs a unit with `supplyProvided`. `requirements` such as `"spearman": [{"actor": "keep"}]` let a building train a unit. Create `StandardSpatialIndex` with the width and height of the largest unit; it finds no larger unit.
+4. **Units** in `content.json`: a building has `"traits": ["building"]`, `placementWidth`, `placementHeight` and a `collision` box; a faction's `townHall` is placed at each of its players' start locations, its `startUnits` beside it. Fighters get a `groundWeapon` (a `weapons` entry), `targetAcquisitionRange`, `buildTime` (ticks) and `"idleOrders": {"human": "guard", "computer": "guard"}`. A `cost` needs `resourceKinds` and a start amount (`game.getEconomy().setAmount` after `Game.create`); `supplyRequired` needs a unit with `supplyProvided`. `requirements` such as `"spearman": [{"actor": "keep"}]` let a building train a unit. Create `StandardSpatialIndex` with the width and height of the largest unit; it finds no larger unit.
 5. **Orders**: the order types that idle orders and commands name (`guard`, `attack`, `attack-move`) go to `readContent`; `GuardBehavior`, `AttackBehavior` and `AttackMoveBehavior` over `(StandardCombatSystem) game.getCombat()` go to the order system.
 6. **Training**: register a `TrainUnitCommandType` under the next id (registry size = highest id + 1); send `train.create(game, building, type)` through a `CommandSink`. `StandardProductionSystem` runs it (`new StandardProductionSystem.Builder(capacity)`, `StandardProductionSystem.addColumns(builder, capacity)`).
-7. **Winning**: `StandardTriggerSystem` over `StandardMapData.getTriggers()` as the last frame phase; `((StandardTriggerSystem) game.getTriggers()).isGameOver()` and `getOutcome(player)` (`VICTORY`, `DEFEAT`) end the loops.
+7. **Winning**: `StandardTriggerSystem` over `StandardMapData.getTriggers()` as the last tick phase; `((StandardTriggerSystem) game.getTriggers()).isGameOver()` and `getOutcome(player)` (`VICTORY`, `DEFEAT`) end the loops.
 8. **Screen and headless runner** (chapters 9, 10).
-9. **Check** (chapter 12): two headless runs and the replay give the same state hash after every game loop.
+9. **Check** (chapter 12): two headless runs and the replay give the same state hash after every tick.
 
 ## 3. Manifest and identity
 
@@ -244,7 +244,7 @@ Demo: [pack](../mods/demo/src/main/resources/demo/pack/), [`DemoContent`](../mod
 
 ## 6. Rules: the game definition, systems, orders and commands
 
-**Game definition**: `ModRegistration.getSimulation()` is a `GameDefinition.Builder`: entity limits (`EngineLimits`), one system per slot with `useSystem(KEY, factory)` (defaults are the `Standard*` classes: spatial index, path finding, movement, collision, visibility, economy, harvest, requirements, combat, projectiles, production, orders, triggers, computer players; any can be replaced by a class of the same interface), extension columns (`StandardCombatSystem.addColumns`, ...), hooks (`addHook`) and frame phases in order (`addFramePhase`). A factory runs per game.
+**Game definition**: `ModRegistration.getSimulation()` is a `GameDefinition.Builder`: the nominal tick duration (`setTickRate(TickRate.ofMilliseconds(...))`, default `TickRate.DEFAULT`; clients pace ticks and show game time by it), entity limits (`EngineLimits`), one system per slot with `useSystem(KEY, factory)` (defaults are the `Standard*` classes: spatial index, path finding, movement, collision, visibility, economy, harvest, requirements, combat, projectiles, production, orders, triggers, computer players; any can be replaced by a class of the same interface), extension columns (`StandardCombatSystem.addColumns`, ...), hooks (`addHook`) and tick phases in order (`addTickPhase`). A factory runs per game.
 
 The defaults are neutral; the mod sets its values: `new MotionModel.Builder(directionCount)` for movement and projectiles (directions per turn, instant stop speed, braking before a turn), `new StandardProductionSystem.Builder(capacity)` (without shares: full refunds, buildings start at full hit points), `StandardCombatSystem.Builder` (without splash shares and minimum damage: every unit a splash reaches takes full damage, and a hit may deal nothing).
 
@@ -253,7 +253,7 @@ Units that are placed, see, find paths and move need `TableUnitBounds`, spatial 
 ```java
 registration.getSimulation()
         .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(new MotionModel.Builder(64).build()))
-        .addFramePhase(MovementSystem.KEY, system -> (StandardMovementSystem) system);
+        .addTickPhase(MovementSystem.KEY, system -> (StandardMovementSystem) system);
 ```
 
 Demo: [`DemoRules`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/rules/DemoRules.java).
@@ -262,7 +262,7 @@ Demo: [`DemoRules`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/rules/
 
 **Orders**: an `OrderType` is content; its `OrderBehavior` (`MoveBehavior`, `AttackBehavior`, `GatherBehavior`, `BuildBehavior`, ...) is registered per game: `new StandardOrderSystem((game, behaviors) -> behaviors.register(move, new MoveBehavior(16)))` (arrival distance 16 world pixels). Demo: [`DemoOrders`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/order/DemoOrders.java).
 
-**Commands**: every player action is a command of a `CommandRegistry` of `CommandType`s with fixed ids (`IssueOrderCommandType`, `TrainUnitCommandType`, `ConstructBuildingCommandType`, own types), sent through a `CommandSink` and applied by `ControllerCommandSource` before the frame phases. Replays and network turns carry them: change ids or encoding only with a new mod version.
+**Commands**: every player action is a command of a `CommandRegistry` of `CommandType`s with fixed ids (`IssueOrderCommandType`, `TrainUnitCommandType`, `ConstructBuildingCommandType`, own types), sent through a `CommandSink` and applied by `ControllerCommandSource` before the tick phases. Replays and network turns carry them: change ids or encoding only with a new mod version.
 
 **Mechanics of your own** plug in here:
 
@@ -322,7 +322,7 @@ The demo uses the same plugin ([`mods/demo/build.gradle`](../mods/demo/build.gra
 
 ## 8. Maps and first-run content
 
-**Map format**: one JSON file (`"format": "sc4j-map"`, version 1): name, tileset, tile and walk cell size, size in tiles, terrain rows of one-character codes with a legend (walkable, buildable, elevation), neutral slot, start locations, units, resource containers, locations, victory rule, triggers. Fields: Javadoc of [`JsonMapLoader`](../sc4j-engine-sim/src/main/java/org/fogofwarlabs/sc4j/engine/map/JsonMapLoader.java). Read maps with `new JsonMapLoader(unitTypes, resourceKinds)` into a `MapCatalog` (gives each map its `MapReference`: name and digest). The victory rule and triggers need `StandardTriggerSystem` as the last frame phase: `new StandardTriggerSystem.Builder().addTriggers(data.getTriggers()).build()` with the map's `StandardMapData`, victory rule first.
+**Map format**: one JSON file (`"format": "sc4j-map"`, version 1): name, tileset, tile and walk cell size, size in tiles, terrain rows of one-character codes with a legend (walkable, buildable, elevation), neutral slot, start locations, units, resource containers, locations, victory rule, triggers. Fields: Javadoc of [`JsonMapLoader`](../sc4j-engine-sim/src/main/java/org/fogofwarlabs/sc4j/engine/map/JsonMapLoader.java). Read maps with `new JsonMapLoader(unitTypes, resourceKinds)` into a `MapCatalog` (gives each map its `MapReference`: name and digest). The victory rule and triggers need `StandardTriggerSystem` as the last tick phase: `new StandardTriggerSystem.Builder().addTriggers(data.getTriggers()).build()` with the map's `StandardMapData`, victory rule first.
 
 **Grids and projection**: the simulation works in world pixels on a square grid of walk cells (`TerrainGrid`); the client projects it with `SquareProjection` or `IsometricProjection` (demo: [`DemoWorldUtils`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/DemoWorldUtils.java)).
 
@@ -353,7 +353,7 @@ Changed maps are never overwritten; deleted ones come back. Then read every `*.j
 
 `HeadlessRunner.run(ModLaunch)` runs `--headless` (no window, audio or input). `ModLaunch` gives the requested replay (`getReplay()`, `getReplayFormat()`) or game to join (`getJoin()`), the identity, game definition, resource provider, formats and Beacon.Link.
 
-Demo: [`DemoHeadlessRunner`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/DemoHeadlessRunner.java): `--map` plays two computer players and records the replay; `--replay` plays back and fails on a differing checkpoint; `--frame-hashes` writes one hash per game loop; `--host` with the runtime's `--join`, and `--beaconlink-host`, `--beaconlink-join` with `--seed <host:port>`, play network games.
+Demo: [`DemoHeadlessRunner`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/DemoHeadlessRunner.java): `--map` plays two computer players and records the replay; `--replay` plays back and fails on a differing checkpoint; `--tick-hashes` writes one hash per tick; `--host` with the runtime's `--join`, and `--beaconlink-host`, `--beaconlink-join` with `--seed <host:port>`, play network games.
 
 ## 10. Client screens
 
@@ -382,14 +382,14 @@ The same commands must give the same simulation results on every machine. `check
 - no `Math.random`, clock (`System.currentTimeMillis`, `System.nanoTime`, `java.time`) or `java.util` random generator (`Random`, `SecureRandom`, `SplittableRandom`, `ThreadLocalRandom`); use the game's seeded random generator;
 - no hash-ordered collection (`HashMap`, `HashSet`, `Hashtable`, `IdentityHashMap`, `WeakHashMap`, `ConcurrentHashMap`) whose order the simulation sees, no identity hash code; use lists, arrays, `LinkedHashMap` or the entity pools;
 - no `float` or `double`: integers or engine fixed-point values;
-- the game changes only through commands and frame phases, never from scenes, input handlers or other threads;
+- the game changes only through commands and tick phases, never from scenes, input handlers or other threads;
 - fixed order: systems and phases by registration, controllers by list, commands by submission.
 
-The client may use anything. Check like `determinismCheck`: two runs and the replay give the same `Game.computeStateHash` after every game loop (`--frame-hashes`).
+The client may use anything. Check like `determinismCheck`: two runs and the replay give the same `Game.computeStateHash` after every tick (`--tick-hashes`).
 
 ## 13. Replays and saved games
 
-`EngineReplayFormat` (`.sc4r`, magic `SC4R`) records the setup and every command with a state hash checkpoint every n game loops (`createRecorder`, set on the `ControllerCommandSource`); `read` and `createController` play it back and count mismatches. `EngineSaveFormat` (magic `SC4S`) stores a game's state. Both load only with an equal identity. Own formats implement `ReplayFormat` and `SaveFormat`. Keep files in the storage (`replays/`, `saves/`); `GameFileListScene` lists them.
+`EngineReplayFormat` (`.sc4r`, magic `SC4R`) records the setup and every command with a state hash checkpoint every n ticks (`createRecorder`, set on the `ControllerCommandSource`); `read` and `createController` play it back and count mismatches. `EngineSaveFormat` (magic `SC4S`) stores a game's state. Both load only with an equal identity. Own formats implement `ReplayFormat` and `SaveFormat`. Keep files in the storage (`replays/`, `saves/`); `GameFileListScene` lists them.
 
 ## 14. Network play
 
@@ -448,7 +448,7 @@ Details: [engine API policy](api-policy.md).
 
 ## 18. Testing your mod
 
-- Outside this repository: build the jar, install it into a scratch install, run the runtime headless twice and once on the replay, compare the frame hashes.
+- Outside this repository: build the jar, install it into a scratch install, run the runtime headless twice and once on the replay, compare the tick hashes.
 - Published test fixtures ([API policy](api-policy.md#1-what-the-api-is)): `RecordingCommunitySession`, `RecordingBeaconLink` (`sc4j-engine-net`), `ClientScenario` with emulated NATs on 127.0.0.1 (`sc4j-beaconlink`), `FakeInstallationRecords` (`sc4j-mod-manifest`).
 - Inside this repository: `RuntimeSession.run` in the test JVM (`DemoModTest`), the client offscreen (`DemoClientScenario`), two runtime JVMs (`determinismCheck`).
 

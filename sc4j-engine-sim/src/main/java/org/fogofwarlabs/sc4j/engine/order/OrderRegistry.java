@@ -12,7 +12,7 @@ import java.util.List;
  * a type in the list being its slot.
  * <p>
  * An order system creates its registry when the game is created, over the order types of the content (or the mod's own identity list in
- * content order), registers the behaviors before the first frame and then {@link #freeze freezes} it. Registering again before the freeze
+ * content order), registers the behaviors before the first tick and then {@link #freeze freezes} it. Registering again before the freeze
  * replaces the behavior of the type. A lookup is an array read and allocates nothing.
  * <p>
  * The index form {@link #find(int)} is the fast path of a dispatcher whose unit stores its current order as the slot of the order type (the

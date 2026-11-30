@@ -8,8 +8,8 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Holds the state of one game between two frames like a {@link StateSnapshot}, in an array that every capture reuses: a capture overwrites the
- * previous one and grows the array only when the state needs more room. A rollback timeline keeps a ring of buffers and captures one per game loop
+ * Holds the state of one game between two ticks like a {@link StateSnapshot}, in an array that every capture reuses: a capture overwrites the
+ * previous one and grows the array only when the state needs more room. A rollback timeline keeps a ring of buffers and captures one per tick
  * without allocating a new array each time.
  * <p>
  * A buffer is mutable and not thread-safe; {@link #toSnapshot()} copies its capture into an immutable {@link StateSnapshot}.
@@ -18,7 +18,7 @@ public final class StateSnapshotBuffer {
     private final @NotNull StateSnapshotWriter writer;
 
     private boolean captured;
-    private int frame;
+    private int tick;
     private long stateHash;
 
     /**
@@ -28,7 +28,7 @@ public final class StateSnapshotBuffer {
         this.writer = new StateSnapshotWriter();
 
         this.captured  = false;
-        this.frame     = 0;
+        this.tick      = 0;
         this.stateHash = 0L;
     }
 
@@ -40,10 +40,10 @@ public final class StateSnapshotBuffer {
     }
 
     /**
-     * @return the frame of the captured game, {@code 0} without capture
+     * @return the tick of the captured game, the next tick it runs, {@code 0} without capture
      */
-    public int getFrame() {
-        return this.frame;
+    public int getTick() {
+        return this.tick;
     }
 
     /**
@@ -62,7 +62,7 @@ public final class StateSnapshotBuffer {
 
 
     /**
-     * Captures the state of a game between two frames into the buffer, replacing the previous capture.
+     * Captures the state of a game between two ticks into the buffer, replacing the previous capture.
      *
      * @param game the game
      * @throws IllegalStateException if a system of the game contributes to the state hash but writes no snapshot
@@ -73,7 +73,7 @@ public final class StateSnapshotBuffer {
 
         game.writeSnapshot(this.writer);
 
-        this.frame     = game.getClock().getFrame();
+        this.tick      = game.getClock().getTick();
         this.stateHash = game.computeStateHash();
         this.captured  = true;
     }
@@ -105,6 +105,6 @@ public final class StateSnapshotBuffer {
             throw Exceptions.newIllegalStateException("The state snapshot buffer holds no capture.");
         }
 
-        return new StateSnapshot(this.frame, this.stateHash, Arrays.copyOf(this.writer.getBuffer(), this.writer.getLength()));
+        return new StateSnapshot(this.tick, this.stateHash, Arrays.copyOf(this.writer.getBuffer(), this.writer.getLength()));
     }
 }

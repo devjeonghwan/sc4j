@@ -35,7 +35,7 @@ final class SelectionBoxTest {
     private static final float KEEP_X = 208;
     private static final float KEEP_Y = 208;
     private static final int CAPACITY = 12;
-    private static final int FRAMES = 4;
+    private static final int TICKS = 4;
     private static final int ISOMETRIC_TILE_WIDTH = 64;
     private static final int ISOMETRIC_TILE_HEIGHT = 32;
     private static final float BOX_HALF_SIZE = 20;
@@ -103,7 +103,7 @@ final class SelectionBoxTest {
         SelectionBox box = new SelectionBox(view, picker, selection, capture);
         int shift = KeyModifier.SHIFT.getMask();
 
-        skirmish.runFrames(FRAMES);
+        skirmish.runTicks(TICKS);
         camera.setScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT);
 
         Unit scout = view.findUnitAt((int) SCOUT_X, (int) SCOUT_Y);
@@ -179,7 +179,7 @@ final class SelectionBoxTest {
         PointerCapture capture = new PointerCapture();
         SelectionBox box = new SelectionBox(view, new WorldPicker(view, camera), selection, capture, NOTHING_LISTED);
 
-        skirmish.runFrames(FRAMES);
+        skirmish.runTicks(TICKS);
         camera.setScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT);
 
         click(box, capture, SCOUT_X, SCOUT_Y, 0);
@@ -200,7 +200,7 @@ final class SelectionBoxTest {
         PointerCapture capture = new PointerCapture();
         SelectionBox box = new SelectionBox(view, picker, selection, capture);
 
-        skirmish.runFrames(FRAMES);
+        skirmish.runTicks(TICKS);
         camera.setScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT);
 
         Unit scout = view.findUnitAt((int) SCOUT_X, (int) SCOUT_Y);

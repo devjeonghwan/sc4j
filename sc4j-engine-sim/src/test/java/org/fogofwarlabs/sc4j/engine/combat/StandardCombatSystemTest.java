@@ -274,8 +274,8 @@ final class StandardCombatSystemTest {
 
         game.getOrders().issue(attacker, this.attack, 0, 0, target, INSTRUCTION_LIMIT);
 
-        for (int frame = 0; frame < FRAME_LIMIT && game.getUnits().isAllocated(target.getIndex()); frame++) {
-            game.getFrameRunner().runFrame();
+        for (int tick = 0; tick < FRAME_LIMIT && game.getUnits().isAllocated(target.getIndex()); tick++) {
+            game.getTickRunner().runTick();
 
             int hitPoints = target.getHitPoints() + barrier.getPoints(target);
 
@@ -293,7 +293,7 @@ final class StandardCombatSystemTest {
         Assertions.assertTrue(attacker.getPositionX() > 10);
         Assertions.assertTrue(200 - attacker.getPositionX() <= RIFLE_RANGE);
 
-        game.getFrameRunner().runFrame();
+        game.getTickRunner().runTick();
 
         Assertions.assertSame(this.guard, attacker.getOrderType());
     }
@@ -339,8 +339,8 @@ final class StandardCombatSystemTest {
                 .useSystem(BARRIER, context -> new BarrierLayer(this.soldier))
                 .addHook(StandardCombatSystem.DAMAGE_SCALE, context -> this::halveExplosiveDamage)
                 .addHook(UnitLifecycle.UNIT_REMOVED, context -> (unit, death) -> this.removedUnits.add(unit))
-                .addFramePhase(StandardCombatSystemTest::updateOrders)
-                .addFramePhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
+                .addTickPhase(StandardCombatSystemTest::updateOrders)
+                .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
 
         StandardCombatSystem.addColumns(builder);
         builder.addColumn(EntityKind.UNIT, BARRIER_POINTS);

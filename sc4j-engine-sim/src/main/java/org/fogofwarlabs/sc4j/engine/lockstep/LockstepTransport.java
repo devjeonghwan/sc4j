@@ -8,7 +8,7 @@ import java.util.List;
 /**
  * Carries the turns of a lockstep session between its participants: the local participant sends one turn per turn step, and a receive takes
  * the next turn of every participant once all of them arrived (the all-turns barrier). The transport carries turn bytes unchanged; what a turn
- * holds is the session's format (the engine {@link CommandFrame}s, or a mod's own protocol).
+ * holds is the session's format (the engine {@link CommandTurn}s, or a mod's own protocol).
  * <p>
  * The local participant's own turns come back to it through the receive like every other participant's, so every machine executes the same
  * turns in the same order. A turn sent now is received after the turns already in transit ({@link #getTurnsInTransit()}): the number of turns

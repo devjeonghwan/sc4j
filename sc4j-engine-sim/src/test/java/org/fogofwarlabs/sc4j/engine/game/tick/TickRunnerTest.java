@@ -1,0 +1,176 @@
+package org.fogofwarlabs.sc4j.engine.game.tick;
+
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.engine.game.GameSetup;
+import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Tests the engine tick skeleton: command application point, tick number and game time, phase order and schedules, random range,
+ * sync hash point and failure.
+ */
+final class TickRunnerTest {
+    /**
+     * Records its name, the tick number, the game time and the random gate when it runs.
+     */
+    private static final class RecordingPhase implements TickPhase {
+        private final @NotNull String name;
+        private final @NotNull PhaseSchedule schedule;
+        private final @NotNull List<@NotNull String> log;
+
+        private RecordingPhase(@NotNull String name, @NotNull PhaseSchedule schedule, @NotNull List<@NotNull String> log) {
+            this.name     = name;
+            this.schedule = schedule;
+            this.log      = log;
+        }
+
+        @Override
+        public @NotNull PhaseSchedule getSchedule() {
+            return this.schedule;
+        }
+
+        @Override
+        public void run(@NotNull Game game) {
+            GameClock clock = game.getClock();
+
+            this.log.add(this.name + " " + clock.getTick() + "/" + clock.getGameTime() + (game.getRandom().isActive() ? " active" : " inactive"));
+        }
+    }
+
+    /**
+     * Holds two phases of one system.
+     */
+    private static final class TwoPhaseSystem implements GameSystem {
+        private final @NotNull List<@NotNull String> log;
+        private final @NotNull TickPhase first;
+        private final @NotNull TickPhase second;
+
+        private TwoPhaseSystem(@NotNull List<@NotNull String> log) {
+            this.log    = log;
+            this.first  = game -> this.log.add("first " + game.getClock().getGameTime());
+            this.second = game -> this.log.add("second " + game.getClock().getGameTime());
+        }
+
+        @Override
+        public void attach(@NotNull Game game) {
+        }
+    }
+
+    @Test
+    void system_phases_should_resolve_once_per_game_through_their_selectors() {
+        List<String> log = new ArrayList<>();
+        SystemKey<TwoPhaseSystem> key = SystemKey.of("twoPhases", TwoPhaseSystem.class);
+        GameDefinition definition = new GameDefinition.Builder().useSystem(key, context -> new TwoPhaseSystem(log))
+                                                                .addTickPhase(key, system -> system.second)
+                                                                .addTickPhase(key, system -> system.first)
+                                                                .build();
+        Game game = Game.create(definition, createSetup());
+
+        game.getTickRunner().runTick();
+
+        Assertions.assertEquals(List.of("second 1", "first 1"), log);
+        Assertions.assertSame(game.getModSystem(key).second, game.getTickRunner().getPhases().get(0));
+    }
+
+    @Test
+    void run_tick_should_apply_commands_then_advance_and_run_phases_in_order() {
+        List<String> log = new ArrayList<>();
+        Game game = createGame(log);
+
+        game.getTickRunner().setCommandSource(commandGame -> {
+            GameClock clock = commandGame.getClock();
+
+            log.add("commands " + clock.getTick() + "/" + clock.getGameTime());
+        });
+        game.getTickRunner().runTick();
+        game.getTickRunner().runTick();
+
+        Assertions.assertEquals(List.of("commands 0/0", "running 0/1 active", "paused 0/1 active", "setup 0/1 active", "every 0/1 active",
+                                        "commands 1/1", "running 1/2 active", "paused 1/2 active", "setup 1/2 active", "every 1/2 active"), log);
+        Assertions.assertEquals(2, game.getClock().getTick());
+        Assertions.assertEquals(2, game.getClock().getGameTime());
+        Assertions.assertFalse(game.getRandom().isActive());
+    }
+
+    @Test
+    void paused_and_setup_ticks_run_their_phases_without_advancing_the_game_time() {
+        List<String> log = new ArrayList<>();
+        Game game = createGame(log);
+
+        game.getTickRunner().runSetupTick();
+        game.getClock().setPaused(true);
+        game.getTickRunner().runTick();
+
+        Assertions.assertEquals(List.of("setup 0/0 active", "every 0/0 active", "paused 0/0 active", "every 0/0 active"), log);
+        Assertions.assertEquals(1, game.getClock().getTick(), "a paused tick counts, a setup tick does not");
+        Assertions.assertEquals(0, game.getClock().getGameTime());
+        Assertions.assertFalse(game.getRandom().isActive());
+    }
+
+    @Test
+    void sync_hash_point_should_report_the_hash_between_ticks_of_every_interval_tick() {
+        Game game = createGame(new ArrayList<>());
+        List<Integer> ticks = new ArrayList<>();
+        List<Long> hashes = new ArrayList<>();
+        List<Long> between = new ArrayList<>();
+
+        game.getTickRunner().setSyncHashListener((tick, hash) -> {
+            ticks.add(tick);
+            hashes.add(hash);
+        }, 2);
+
+        for (int tick = 0; tick < 4; tick++) {
+            between.add(game.computeStateHash());
+            game.getTickRunner().runTick();
+        }
+
+        game.getClock().setPaused(true);
+        between.add(game.computeStateHash());
+        game.getTickRunner().runTick();
+        game.getTickRunner().runTick();
+
+        Assertions.assertEquals(List.of(2, 4), ticks);
+        Assertions.assertEquals(List.of(between.get(2), between.get(4)), hashes);
+        Assertions.assertNotEquals(hashes.get(0), hashes.get(1));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> game.getTickRunner().setSyncHashListener(null, 0));
+    }
+
+    @Test
+    void failing_phase_should_fail_the_game() {
+        GameDefinition definition = new GameDefinition.Builder().addTickPhase(game -> {
+            throw Exceptions.newIllegalStateException("The phase fails.");
+        }).build();
+        Game game = Game.create(definition, createSetup());
+        TickRunner runner = game.getTickRunner();
+
+        Assertions.assertThrows(IllegalStateException.class, runner::runTick);
+        Assertions.assertTrue(runner.isFailed());
+        Assertions.assertFalse(game.getRandom().isActive());
+        Assertions.assertThrows(IllegalStateException.class, runner::runTick);
+        Assertions.assertThrows(IllegalStateException.class, runner::runSetupTick);
+    }
+
+    private static @NotNull Game createGame(@NotNull List<@NotNull String> log) {
+        GameDefinition definition = new GameDefinition.Builder()
+                .addTickPhase(new RecordingPhase("running", PhaseSchedule.RUNNING, log))
+                .addTickPhase(new RecordingPhase("paused", PhaseSchedule.RUNNING_AND_PAUSED, log))
+                .addTickPhase(new RecordingPhase("setup", PhaseSchedule.RUNNING_AND_SETUP, log))
+                .addTickPhase(new RecordingPhase("every", PhaseSchedule.EVERY_TICK, log))
+                .build();
+
+        return Game.create(definition, createSetup());
+    }
+
+    private static @NotNull GameSetup createSetup() {
+        return new GameSetup.Builder(new MapReference("empty", new byte[0])).build();
+    }
+}

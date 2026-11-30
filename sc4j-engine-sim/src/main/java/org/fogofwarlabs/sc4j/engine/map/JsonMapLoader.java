@@ -52,7 +52,7 @@ import java.util.Set;
  *     {@link UnitTrait} name in lower case with hyphens), {@code location} (a location name), {@code resourceKind}, {@code comparison}
  *     ({@code "at-least"}, the default, {@code "at-most"} or {@code "exactly"}), {@code amount}, {@code timer} and {@code text}.</li>
  * </ul>
- * Condition type names: {@code always}, {@code never}, {@code elapsed-frames}, {@code unit-count}, {@code opponents-defeated}, {@code timer},
+ * Condition type names: {@code always}, {@code never}, {@code elapsed-ticks}, {@code unit-count}, {@code opponents-defeated}, {@code timer},
  * {@code resource-amount}. Action type names: {@code victory}, {@code defeat}, {@code display-message}, {@code set-timer}, {@code wait},
  * {@code repeat-trigger}, {@code create-units}, {@code remove-units}, {@code give-units}. Positions are map pixels and must lie on the map.
  * <p>
@@ -85,7 +85,7 @@ public final class JsonMapLoader implements MapLoader {
     /**
      * The condition type names, at the index of their type id in {@link StandardTriggerConditionUtils}.
      */
-    private static final @NotNull List<@NotNull String> CONDITION_NAMES = List.of("always", "never", "elapsed-frames", "unit-count",
+    private static final @NotNull List<@NotNull String> CONDITION_NAMES = List.of("always", "never", "elapsed-ticks", "unit-count",
                                                                                   "opponents-defeated", "timer", "resource-amount");
     /**
      * The action type names, at the index of their type id in {@link StandardTriggerActionUtils}.

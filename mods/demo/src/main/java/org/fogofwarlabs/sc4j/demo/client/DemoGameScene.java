@@ -42,10 +42,10 @@ import java.util.List;
  * shown on the {@link DemoGameScreen} with the engine command card of the selection ({@link StandardCommandCardSource}: move, stop, attack
  * (attack-move on the ground or the minimap), patrol, hold position, gather, what the requirements let the selected worker build or building train,
  * rally for a producer, and cancel) with the queue panel, whose slots cancel on a press, and the demo's right press ({@link DemoSmartAction}). The
- * game runs at {@value #LOOP_MILLISECONDS} milliseconds per game loop times the game speed, a local game starting at the speed of the options
- * ({@link DemoOptions#getGameSpeed}); a network game runs a loop only once the other machine's turn for it arrived, and while it waits for an overdue
+ * game runs its ticks at the tick rate of its definition times the game speed, a local game starting at the speed of the options
+ * ({@link DemoOptions#getGameSpeed}); a network game runs a tick only once the other machine's turn for it arrived, and while it waits for an overdue
  * machine the screen's waiting dialog names the room's members ({@link WaitingDialog}). The person's notifications play and show after each game
- * loop through the session's effect journal ({@link DemoNotifications}). The replay is recorded through the engine replay format and stored in
+ * tick through the session's effect journal ({@link DemoNotifications}). The replay is recorded through the engine replay format and stored in
  * the replay folder of the mod storage when the game ends or is left, for a network game on every machine with the same contents; then the
  * outcome screen shows.
  * <p>
@@ -58,17 +58,13 @@ import java.util.List;
  */
 public final class DemoGameScene implements ClientScene {
     /**
-     * The client time of one game loop at speed 1, in milliseconds.
-     */
-    public static final int LOOP_MILLISECONDS = 42;
-    /**
-     * The game loops between two state hash checkpoints of the recorded replay.
+     * The ticks between two state hash checkpoints of the recorded replay.
      */
     public static final int CHECKPOINT_INTERVAL = 100;
     /**
-     * The most game loops one update runs; a client that falls further behind drops the rest.
+     * The most ticks one update runs; a client that falls further behind drops the rest.
      */
-    public static final int MAXIMUM_LOOPS_PER_UPDATE = 64;
+    public static final int MAXIMUM_TICKS_PER_UPDATE = 64;
     /**
      * The game speeds {@code /speed} takes.
      */
@@ -137,7 +133,7 @@ public final class DemoGameScene implements ClientScene {
     }
 
     /**
-     * Creates a {@link DemoGameScene} instance of a network game; the game's first loop runs when the scene opens. The scene closes the
+     * Creates a {@link DemoGameScene} instance of a network game; the game's first tick runs when the scene opens. The scene closes the
      * network game.
      *
      * @param demo    the demo's shared services
@@ -196,7 +192,7 @@ public final class DemoGameScene implements ClientScene {
     }
 
     /**
-     * @return the game speed: game loops per {@value #LOOP_MILLISECONDS} milliseconds
+     * @return the game speed: ticks per nominal tick duration of the game
      */
     public int getSpeed() {
         return this.speed;
@@ -271,9 +267,9 @@ public final class DemoGameScene implements ClientScene {
         this.recorder      = startedRecorder;
         this.screen        = startedScreen;
         this.notifications = person == null ? null : new DemoNotifications(this.demo, startedScreen, person, session.getView(),
-                                                                           session.getFrameEffects());
+                                                                           session.getTickEffects());
 
-        session.setFrameListener(this.notifications);
+        session.setTickListener(this.notifications);
 
         if (networkGame == null) {
             this.speed = this.demo.getOptions().getGameSpeed();
@@ -285,7 +281,7 @@ public final class DemoGameScene implements ClientScene {
     /**
      * Updates the scene at the supplied time.
      * <p>
-     * Runs the game loops the time since the last update allows at the game speed, at most {@value #MAXIMUM_LOOPS_PER_UPDATE} (a network game
+     * Runs the ticks the time since the last update allows at the game speed, at most {@value #MAXIMUM_TICKS_PER_UPDATE} (a network game
      * only those whose turns arrived), notifies the person, and stores the replay and shows the outcome once the game is decided.
      *
      * @param time the client time in milliseconds
@@ -313,23 +309,24 @@ public final class DemoGameScene implements ClientScene {
             this.pendingMilliseconds += elapsed * this.speed;
 
             GameSession playing = this.requireSession();
+            long tickMilliseconds = current.getDefinition().getTickRate().getMilliseconds();
 
-            for (int loop = 0; loop < MAXIMUM_LOOPS_PER_UPDATE && this.pendingMilliseconds >= LOOP_MILLISECONDS && !DemoGames.isOver(current); loop++) {
-                if (!this.runFrame(playing)) {
+            for (int tick = 0; tick < MAXIMUM_TICKS_PER_UPDATE && this.pendingMilliseconds >= tickMilliseconds && !DemoGames.isOver(current); tick++) {
+                if (!this.runTick(playing)) {
                     break;
                 }
 
-                this.pendingMilliseconds -= LOOP_MILLISECONDS;
+                this.pendingMilliseconds -= tickMilliseconds;
             }
 
-            this.pendingMilliseconds = Math.min(this.pendingMilliseconds, LOOP_MILLISECONDS);
+            this.pendingMilliseconds = Math.min(this.pendingMilliseconds, tickMilliseconds);
         }
 
         shown.update(elapsed);
 
         DemoNetworkGame networkGame = this.network;
 
-        // A frame-stamped game ends only once the loops that decided it are confirmed.
+        // A tick-stamped game ends only once the ticks that decided it are confirmed.
         if (DemoGames.isOver(current) && (networkGame == null || networkGame.update()) && DemoGames.isOver(current)) {
             Player person = this.requireSession().getLocalPlayer();
 
@@ -346,8 +343,8 @@ public final class DemoGameScene implements ClientScene {
     @Override
     public void draw(@NotNull Canvas surface) throws IOException {
         Game current = this.requireGame();
-        String status = GameTimeUtils.format(current.getClock().getFrame(), LOOP_MILLISECONDS) + (this.speed > 1 ? "  x" + this.speed : "") +
-                        (this.paused ? "  Paused" : "");
+        String time = GameTimeUtils.format(current.getClock().getGameTime(), current.getDefinition().getTickRate());
+        String status = time + (this.speed > 1 ? "  x" + this.speed : "") + (this.paused ? "  Paused" : "");
 
         this.requireScreen().draw(surface, status);
     }
@@ -423,10 +420,10 @@ public final class DemoGameScene implements ClientScene {
         }
     }
 
-    private boolean runFrame(@NotNull GameSession playing) {
+    private boolean runTick(@NotNull GameSession playing) {
         DemoNetworkGame networkGame = this.network;
 
-        return networkGame != null ? networkGame.runFrame() : playing.runFrame();
+        return networkGame != null ? networkGame.runTick() : playing.runTick();
     }
 
     private void registerCommands(@NotNull DemoGameScreen target) {
@@ -439,7 +436,7 @@ public final class DemoGameScene implements ClientScene {
         }
 
         target.getCommands().register(ConsoleCommand.of("/speed", "[1|2|4|8]", "show or set the game speed")
-                                                    .describe("Sets how many game loops run in the time of one at normal speed.")
+                                                    .describe("Sets how many ticks run in the time of one at normal speed.")
                                                     .whenEmpty("show the game speed", arguments -> "Speed x" + this.speed + ".")
                                                     .otherwise("<speed>", "set the game speed", this::answerSpeed)
                                                     .availability("in a local game.")
@@ -492,7 +489,7 @@ public final class DemoGameScene implements ClientScene {
 
         this.ended = true;
         this.demo.getClient().getScenes().replace(new OutcomeScene(this.demo, this.menu, outcome, faction, this.demo.describe(this.setup),
-                                                                   current.getClock().getFrame(), replay));
+                                                                   current.getClock().getGameTime(), replay));
     }
 
     /**

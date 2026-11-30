@@ -33,7 +33,7 @@ public interface MotionProfileProperties<T> {
 
     /**
      * @param object the moving object
-     * @return {@code true} if the turn rate of the object grows by one each frame it turns, {@code false} otherwise
+     * @return {@code true} if the turn rate of the object grows by one each tick it turns, {@code false} otherwise
      */
     boolean isAcceleratingTurn(@NotNull T object);
 }

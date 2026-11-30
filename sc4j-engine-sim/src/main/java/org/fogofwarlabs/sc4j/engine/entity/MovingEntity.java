@@ -189,7 +189,7 @@ public abstract class MovingEntity extends Entity {
     }
 
     /**
-     * @return the turn rate in direction steps per frame
+     * @return the turn rate in direction steps per tick
      */
     public int getTurnRate() {
         return this.turnRate;
@@ -285,14 +285,14 @@ public abstract class MovingEntity extends Entity {
     }
 
     /**
-     * @return the acceleration per frame, fixed-point with eight fraction bits
+     * @return the acceleration per tick, fixed-point with eight fraction bits
      */
     public int getAcceleration() {
         return this.acceleration;
     }
 
     /**
-     * Sets the acceleration per frame.
+     * Sets the acceleration per tick.
      *
      * @param acceleration the acceleration, fixed-point with eight fraction bits
      */

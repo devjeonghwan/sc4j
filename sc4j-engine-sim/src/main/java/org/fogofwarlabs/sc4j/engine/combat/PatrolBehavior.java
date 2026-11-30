@@ -92,7 +92,7 @@ public final class PatrolBehavior implements OrderBehavior<OrderContext, Unit> {
     }
 
     /**
-     * Runs the order of one unit for one frame.
+     * Runs the order of one unit for one tick.
      *
      * @param context the context of the dispatch
      * @param unit    the unit whose order runs

@@ -158,7 +158,7 @@ public final class TechTypeTable extends TypeTable {
 
     /**
      * @param type the tech type
-     * @return the research time in frames
+     * @return the research time in ticks
      */
     public int getResearchTime(@NotNull TechType type) {
         return this.researchTime[type.getIndex()];
@@ -166,14 +166,14 @@ public final class TechTypeTable extends TypeTable {
 
     /**
      * @param typeIndex the index of the tech type
-     * @return the research time in frames
+     * @return the research time in ticks
      */
     public int getResearchTime(int typeIndex) {
         return this.researchTime[typeIndex];
     }
 
     /**
-     * Sets the research time in frames.
+     * Sets the research time in ticks.
      *
      * @param type  the tech type
      * @param value the value
@@ -185,7 +185,7 @@ public final class TechTypeTable extends TypeTable {
     }
 
     /**
-     * Sets the research time in frames.
+     * Sets the research time in ticks.
      *
      * @param typeIndex the index of the tech type
      * @param value     the value

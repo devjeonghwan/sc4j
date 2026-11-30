@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
+import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
 import org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene;
 import org.fogofwarlabs.sc4j.engine.client.command.ConstructAction;
 import org.fogofwarlabs.sc4j.engine.client.dialog.ComboBox;
@@ -58,27 +59,27 @@ import java.util.stream.Stream;
  * cost back, and the one slot of a building under construction cancels the construction, at scale 1 and 2.
  */
 final class DemoClientTest {
-    private static final long UPDATE_MILLISECONDS = (long) DemoGameScene.LOOP_MILLISECONDS * DemoGameScene.MAXIMUM_LOOPS_PER_UPDATE;
-    private static final int LOOP_LIMIT = 60000;
-    private static final int TRAINING_LOOPS = 200;
+    private static final long UPDATE_MILLISECONDS = (long) DemoRules.TICK_MILLISECONDS * DemoGameScene.MAXIMUM_TICKS_PER_UPDATE;
+    private static final int TICK_LIMIT = 60000;
+    private static final int TRAINING_TICKS = 200;
     private static final int START_WORKERS = 4;
     private static final int CENTER_X = DemoClientScenario.WIDTH / 2;
     private static final int CENTER_Y = DemoClientScenario.HEIGHT / 2;
     private static final int SITE_STEP = 48;
     private static final int SITE_TRIES = 8;
     private static final int WAVE_SIZE = 3;
-    private static final long LATE_PERCENT = 92;
-    private static final long PERCENT = 100;
+    private static final int LATE_PERCENT = 92;
+    private static final int PERCENT = 100;
     /**
-     * The game time the replay viewer seeks to, and its game loop.
+     * The game time the replay viewer seeks to, and its tick.
      */
     private static final @NotNull String SEEK_TIME = "2:06";
-    private static final long SEEK_LOOP = 3000;
+    private static final int SEEK_TICK = 3000;
     /**
-     * The earlier game time the replay viewer seeks back to, and its game loop.
+     * The earlier game time the replay viewer seeks back to, and its tick.
      */
     private static final @NotNull String SEEK_BACK_TIME = "1:03";
-    private static final long SEEK_BACK_LOOP = 1500;
+    private static final int SEEK_BACK_TICK = 1500;
     private static final @NotNull String END_TIME = "99:00";
     private static final @NotNull String REPLAY_PLAYERS = "Dawnhold vs Cindermaw";
     private static final int PLAYERS_COLUMN = 1;
@@ -88,13 +89,13 @@ final class DemoClientTest {
     private static final int SECOND_FACTION = 1;
     private static final int QUEUE_GOLD = 1000;
     private static final int QUEUED_ENTRIES = 3;
-    private static final int QUEUE_PROGRESS_LOOPS = 20;
+    private static final int QUEUE_PROGRESS_TICKS = 20;
     private static final int TILLER_COST = 50;
     private static final @NotNull String LARDER = "larder";
     private static final @NotNull String GOLD_MINE = "gold-mine";
     private static final @NotNull String NO_GOLD_MESSAGE = "Not enough Gold.";
     private static final int LARDER_COST = 100;
-    private static final int GATHER_LOOPS = 6000;
+    private static final int GATHER_TICKS = 6000;
     private static final @NotNull String CANCEL_LABEL = "Cancel";
     private static final float HALF = 2;
     /**
@@ -278,7 +279,7 @@ final class DemoClientTest {
             engineScreen.getCamera().applyTo(viewport);
             scenario.click(PointerButton.LEFT, viewport.worldToScreenX(townHall.getX(), townHall.getY()) * scale,
                            viewport.worldToScreenY(townHall.getX(), townHall.getY()) * scale);
-            scenario.runUpdate(DemoGameScene.LOOP_MILLISECONDS);
+            scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
             scenario.runFrame();
 
             Assertions.assertEquals(1, engineScreen.getSelection().getSize(), "a press on the town hall at its logical place selects it");
@@ -332,13 +333,13 @@ final class DemoClientTest {
 
             game.getEconomy().setAmount(person, gold, QUEUE_GOLD);
             engineScreen.getSelection().select(townHall);
-            scenario.runUpdate(DemoGameScene.LOOP_MILLISECONDS);
+            scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
 
             for (int entry = 0; entry < QUEUED_ENTRIES; entry++) {
                 scenario.press(Key.T);
             }
 
-            scenario.runUpdate(DemoGameScene.LOOP_MILLISECONDS * QUEUE_PROGRESS_LOOPS);
+            scenario.runUpdate(DemoRules.TICK_MILLISECONDS * QUEUE_PROGRESS_TICKS);
             Assertions.assertEquals(QUEUED_ENTRIES, game.getProduction().getQueueLength(townHall));
             Assertions.assertEquals(QUEUE_GOLD - QUEUED_ENTRIES * TILLER_COST, game.getEconomy().getAmount(person, gold));
             Assertions.assertTrue(engineScreen.getCommandCard().getButtons().stream().anyMatch(button -> button.getLabel().equals(CANCEL_LABEL)),
@@ -351,7 +352,7 @@ final class DemoClientTest {
             scenario.getClient().handleInput(InputEvent.createPointerMoved(secondSlot[0] * scale, secondSlot[1] * scale));
             scenario.runFrame();
             scenario.click(PointerButton.LEFT, secondSlot[0] * scale, secondSlot[1] * scale);
-            scenario.runUpdate(DemoGameScene.LOOP_MILLISECONDS);
+            scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
 
             Assertions.assertEquals(QUEUED_ENTRIES - 1, game.getProduction().getQueueLength(townHall), "the pressed slot is cancelled");
             Assertions.assertEquals(QUEUE_GOLD - (QUEUED_ENTRIES - 1) * TILLER_COST, game.getEconomy().getAmount(person, gold),
@@ -361,7 +362,7 @@ final class DemoClientTest {
             Unit larder = placeLarder(game, tiller, view.getUnitView(townHall));
 
             engineScreen.getSelection().select(larder);
-            scenario.runUpdate(DemoGameScene.LOOP_MILLISECONDS * QUEUE_PROGRESS_LOOPS);
+            scenario.runUpdate(DemoRules.TICK_MILLISECONDS * QUEUE_PROGRESS_TICKS);
             scenario.runFrame();
             Assertions.assertEquals(List.of(CANCEL_LABEL), engineScreen.getCommandCard().getButtons().stream().map(CommandButton::getLabel).toList(),
                                     "a building under construction shows only the cancel button");
@@ -369,7 +370,7 @@ final class DemoClientTest {
             float[] constructionSlot = findSlot(panel, 0);
 
             scenario.click(PointerButton.LEFT, constructionSlot[0] * scale, constructionSlot[1] * scale);
-            scenario.runUpdate(DemoGameScene.LOOP_MILLISECONDS);
+            scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
 
             Assertions.assertTrue(findUnits(view, person, LARDER).isEmpty(), "the construction is cancelled");
             Assertions.assertEquals(QUEUE_GOLD - (QUEUED_ENTRIES - 1) * TILLER_COST, game.getEconomy().getAmount(person, gold),
@@ -422,7 +423,7 @@ final class DemoClientTest {
             float startX = engineScreen.getCamera().getX();
 
             scenario.getClient().handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.RIGHT, 0));
-            scenario.runUpdate(DemoGameScene.LOOP_MILLISECONDS);
+            scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
             Assertions.assertNotEquals(startX, engineScreen.getCamera().getX(), "a held arrow key scrolls the camera");
             scenario.press(Key.ENTER);
             Assertions.assertTrue(screen.getConsole().isOpen(), "Enter opens the console while the arrow key is held");
@@ -432,18 +433,18 @@ final class DemoClientTest {
             float scrolledX = engineScreen.getCamera().getX();
             float scrolledY = engineScreen.getCamera().getY();
 
-            scenario.runUpdate(DemoGameScene.LOOP_MILLISECONDS);
+            scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
             Assertions.assertEquals(scrolledX, engineScreen.getCamera().getX(), "the arrow key released in the console stops scrolling");
             Assertions.assertEquals(scrolledY, engineScreen.getCamera().getY());
             engineScreen.getCamera().applyTo(viewport);
             scenario.click(PointerButton.LEFT, viewport.worldToScreenX(townHallView.getX(), townHallView.getY()),
                            viewport.worldToScreenY(townHallView.getX(), townHallView.getY()));
             Assertions.assertEquals(1, engineScreen.getSelection().getSize(), "a press on the town hall selects it");
-            scenario.runUpdate(DemoGameScene.LOOP_MILLISECONDS);
+            scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
             Assertions.assertEquals("Tiller", engineScreen.getCommandCard().getButtons().getFirst().getLabel(), "the town hall trains tillers");
             scenario.press(Key.T);
 
-            for (int loop = 0; loop < TRAINING_LOOPS; loop += DemoGameScene.MAXIMUM_LOOPS_PER_UPDATE) {
+            for (int tick = 0; tick < TRAINING_TICKS; tick += DemoGameScene.MAXIMUM_TICKS_PER_UPDATE) {
                 scenario.runUpdate(UPDATE_MILLISECONDS);
             }
 
@@ -452,7 +453,7 @@ final class DemoClientTest {
             Assertions.assertEquals(START_WORKERS + 1, tillers.size(), "the trained tiller joins the start workers");
 
             engineScreen.getSelection().select(tillers.getFirst());
-            scenario.runUpdate(DemoGameScene.LOOP_MILLISECONDS);
+            scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
             scenario.press(Key.L);
             Assertions.assertNull(engineScreen.getTranslator().getPendingAction(), "the larder is refused without its gold");
             Assertions.assertTrue(screen.getConsole().getLines().contains(NO_GOLD_MESSAGE), "the refusal shows a message");
@@ -464,19 +465,19 @@ final class DemoClientTest {
 
             scenario.click(PointerButton.RIGHT, viewport.worldToScreenX(mine.getX(), mine.getY()), viewport.worldToScreenY(mine.getX(), mine.getY()));
 
-            for (int loop = 0; loop < GATHER_LOOPS && game.getEconomy().getAmount(person, gameScene.getDemo().getContent().getGold()) < LARDER_COST;
-                 loop += DemoGameScene.MAXIMUM_LOOPS_PER_UPDATE) {
+            for (int tick = 0; tick < GATHER_TICKS && game.getEconomy().getAmount(person, gameScene.getDemo().getContent().getGold()) < LARDER_COST;
+                 tick += DemoGameScene.MAXIMUM_TICKS_PER_UPDATE) {
                 scenario.runUpdate(UPDATE_MILLISECONDS);
             }
 
             engineScreen.getSelection().select(tillers.getFirst());
-            scenario.runUpdate(DemoGameScene.LOOP_MILLISECONDS);
+            scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
             scenario.press(Key.L);
             Assertions.assertInstanceOf(ConstructAction.class, engineScreen.getTranslator().getPendingAction(),
                                         "with the gathered gold the larder waits for its site");
 
             for (int attempt = 0; attempt < SITE_TRIES && engineScreen.getTranslator().getPendingAction() != null; attempt++) {
-                scenario.runUpdate(DemoGameScene.LOOP_MILLISECONDS);
+                scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
                 scenario.runFrame();
                 scenario.click(PointerButton.LEFT, CENTER_X + SITE_STEP * (attempt + FIRST_SITE_STEPS), CENTER_Y + SITE_STEP * (attempt % SITE_ROWS));
             }
@@ -488,7 +489,7 @@ final class DemoClientTest {
 
             boolean midGameSaved = false;
 
-            while (!DemoGames.isOver(game) && game.getClock().getFrame() < LOOP_LIMIT) {
+            while (!DemoGames.isOver(game) && game.getClock().getGameTime() < TICK_LIMIT) {
                 scenario.runUpdate(UPDATE_MILLISECONDS);
 
                 List<Unit> enemies = midGameSaved || scenario.getScene() != gameScene ? List.of() : findVisibleEnemyFighters(game, view, person);
@@ -517,7 +518,7 @@ final class DemoClientTest {
 
             scenario.getClient().getScenes().replace(new OutcomeScene(outcome.getDemo(), scenario.getMenu(), PlayerOutcome.VICTORY,
                                                                       view.getFaction(person), "Ashen Ford: Dawnhold against Cindermaw",
-                                                                      game.getClock().getFrame(), "game-1.sc4r"));
+                                                                      game.getClock().getGameTime(), "game-1.sc4r"));
             scenario.runFrame();
 
             scenario.press(Key.ENTER);
@@ -542,14 +543,14 @@ final class DemoClientTest {
             Assertions.assertNotNull(viewerScreen);
             viewerScreen.runCommand("/speed 16");
             viewerScreen.runCommand("/seek " + SEEK_TIME);
-            Assertions.assertEquals(SEEK_LOOP, viewer.getLoop());
+            Assertions.assertEquals(SEEK_TICK, viewer.getTick());
             viewerScreen.runCommand("/seek " + SEEK_BACK_TIME);
-            Assertions.assertEquals(SEEK_BACK_LOOP, viewer.getLoop(), "a seek back restores the snapshot before it and plays on");
+            Assertions.assertEquals(SEEK_BACK_TICK, viewer.getTick(), "a seek back restores the snapshot before it and plays on");
             viewerScreen.runCommand("/seek " + END_TIME);
-            Assertions.assertEquals(viewer.getLoopCount(), viewer.getLoop());
+            Assertions.assertEquals(viewer.getTickCount(), viewer.getTick());
 
-            String lateTime = GameTimeUtils.format(viewer.getLoopCount() * LATE_PERCENT / PERCENT, DemoGameScene.LOOP_MILLISECONDS);
-            String endTime = GameTimeUtils.format(viewer.getLoopCount(), DemoGameScene.LOOP_MILLISECONDS);
+            String lateTime = GameTimeUtils.format(viewer.getTickCount() * LATE_PERCENT / PERCENT, DemoRules.TICK_RATE);
+            String endTime = GameTimeUtils.format(viewer.getTickCount(), DemoRules.TICK_RATE);
 
             viewerScreen.runCommand("/seek " + lateTime);
             Assertions.assertTrue(viewerScreen.getConsole().getLines().contains("At " + lateTime + " of " + endTime + "."),
@@ -582,7 +583,7 @@ final class DemoClientTest {
             float barX = panel.getX() + panel.getWidth() / 2;
 
             for (float y = panel.getY(); y < panel.getY() + panel.getHeight(); y++) {
-                if (panel.findLoopAt(barX, y) >= 0) {
+                if (panel.findTickAt(barX, y) >= 0) {
                     barY = y;
 
                     break;
@@ -591,7 +592,7 @@ final class DemoClientTest {
 
             scenario.click(PointerButton.LEFT, barX, barY);
 
-            Assertions.assertEquals(viewer.getLoopCount() / 2.0, viewer.getLoop(), viewer.getLoopCount() / (double) PERCENT,
+            Assertions.assertEquals(viewer.getTickCount() / 2.0, viewer.getTick(), viewer.getTickCount() / (double) PERCENT,
                                     "a press on the middle of the bar seeks to the middle of the replay");
 
             scenario.runFrame();

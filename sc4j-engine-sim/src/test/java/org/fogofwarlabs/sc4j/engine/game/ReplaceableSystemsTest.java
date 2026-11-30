@@ -8,7 +8,7 @@ import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
-import org.fogofwarlabs.sc4j.engine.game.frame.FramePhase;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
@@ -32,7 +32,7 @@ import java.util.function.Consumer;
 
 /**
  * Tests an engine-only game without a mod whose engine systems are registered under their keys, one engine default
- * replaced by a test implementation, with hooks called in registration order inside running frame phases.
+ * replaced by a test implementation, with hooks called in registration order inside running tick phases.
  */
 final class ReplaceableSystemsTest {
     private static final int FRAME_COUNT = 400;
@@ -62,10 +62,10 @@ final class ReplaceableSystemsTest {
     }
 
     /**
-     * Moves the engine units one step per frame straight towards their destination in its own frame phase; calls the
+     * Moves the engine units one step per tick straight towards their destination in its own tick phase; calls the
      * step hooks for the step length and the arrival hooks when a unit arrives.
      */
-    private static final class GridMovementSystem implements MovementSystem, FramePhase, StateHashContributor {
+    private static final class GridMovementSystem implements MovementSystem, TickPhase, StateHashContributor {
         private static final int BASE_STEP = 1;
         private static final int DIRECTION_COUNT = 4;
 
@@ -267,9 +267,7 @@ final class ReplaceableSystemsTest {
      * Pays every player an income, buys a unit at a random place when a player can afford it and gives a unit that
      * arrived in an earlier movement phase a new random destination.
      */
-    private static final class WorldSystem implements GameSystem, FramePhase {
-        private static final int SPAWN_SOURCE = 1;
-        private static final int DESTINATION_SOURCE = 2;
+    private static final class WorldSystem implements GameSystem, TickPhase {
 
         private final int playerCount;
         private final @NotNull ResourceCost unitCost;
@@ -314,7 +312,7 @@ final class ReplaceableSystemsTest {
 
                     if (unit != null) {
                         unit.setOwner(player);
-                        unit.setPosition(generator.nextRange(SPAWN_SOURCE, 0, MAP_SIZE - 1), generator.nextRange(SPAWN_SOURCE, 0, MAP_SIZE - 1));
+                        unit.setPosition(generator.nextRange(0, MAP_SIZE - 1), generator.nextRange(0, MAP_SIZE - 1));
                         this.giveDestination(unit);
                     }
                 }
@@ -334,8 +332,8 @@ final class ReplaceableSystemsTest {
         private void giveDestination(@NotNull Unit unit) {
             DeterministicRandom generator = requireValue(this.random);
 
-            requireValue(this.movement).setDestination(unit, generator.nextRange(DESTINATION_SOURCE, 0, MAP_SIZE - 1),
-                                                       generator.nextRange(DESTINATION_SOURCE, 0, MAP_SIZE - 1));
+            requireValue(this.movement).setDestination(unit, generator.nextRange(0, MAP_SIZE - 1),
+                                                       generator.nextRange(0, MAP_SIZE - 1));
         }
     }
 
@@ -395,7 +393,7 @@ final class ReplaceableSystemsTest {
         Assertions.assertEquals(2, game.getHooks(ARRIVAL).size());
         Assertions.assertEquals(4, applySteps(game.getHooks(STEP)), "(1 + 1) * 2 in registration order");
 
-        runFrames(game, FRAME_COUNT);
+        runTicks(game, FRAME_COUNT);
 
         List<String> arrivals = log.subList(2, log.size());
 
@@ -412,12 +410,12 @@ final class ReplaceableSystemsTest {
 
     @Test
     void hooks_that_do_nothing_leave_the_state_hash_unchanged() {
-        long[] withoutHooks = runFrames(createGame(builder -> {
+        long[] withoutHooks = runTicks(createGame(builder -> {
         }), FRAME_COUNT);
-        long[] withIdleHooks = runFrames(createGame(builder -> builder.addHook(ARRIVAL, context -> unit -> {
+        long[] withIdleHooks = runTicks(createGame(builder -> builder.addHook(ARRIVAL, context -> unit -> {
                                                                       })
                                                                       .addHook(STEP, context -> (unit, step) -> step)), FRAME_COUNT);
-        long[] withLongerSteps = runFrames(createGame(builder -> builder.addHook(STEP, context -> (unit, step) -> step + 1)), FRAME_COUNT);
+        long[] withLongerSteps = runTicks(createGame(builder -> builder.addHook(STEP, context -> (unit, step) -> step + 1)), FRAME_COUNT);
 
         Assertions.assertArrayEquals(withoutHooks, withIdleHooks);
         Assertions.assertNotEquals(withoutHooks[FRAME_COUNT - 1], withLongerSteps[FRAME_COUNT - 1]);
@@ -441,8 +439,8 @@ final class ReplaceableSystemsTest {
                                                                      .useSystem(MovementSystem.KEY, context -> new GridMovementSystem())
                                                                      .useSystem(WORLD, context -> new WorldSystem(context.getSetup()))
                                                                      .useSystem(EconomySystem.KEY, context -> new LedgerEconomySystem())
-                                                                     .addFramePhase(WORLD)
-                                                                     .addFramePhase(MovementSystem.KEY, movement -> (GridMovementSystem) movement);
+                                                                     .addTickPhase(WORLD)
+                                                                     .addTickPhase(MovementSystem.KEY, movement -> (GridMovementSystem) movement);
 
         builder.getContent().getResourceKinds().register(GOLD);
         hooks.accept(builder);
@@ -456,13 +454,13 @@ final class ReplaceableSystemsTest {
         return Game.create(builder.build(), setup);
     }
 
-    private static long @NotNull [] runFrames(@NotNull Game game, int count) {
+    private static long @NotNull [] runTicks(@NotNull Game game, int count) {
         long[] hashes = new long[count];
 
-        game.getFrameRunner().setSyncHashListener((frame, hash) -> hashes[frame - 1] = hash, 1);
+        for (int index = 0; index < count; index++) {
+            game.getTickRunner().runTick();
 
-        for (int frame = 0; frame < count; frame++) {
-            game.getFrameRunner().runFrame();
+            hashes[index] = game.computeStateHash();
         }
 
         return hashes;

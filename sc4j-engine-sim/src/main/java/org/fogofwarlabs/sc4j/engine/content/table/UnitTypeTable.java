@@ -551,7 +551,7 @@ public final class UnitTypeTable extends TypeTable {
 
     /**
      * @param type the unit type
-     * @return the build time in frames
+     * @return the build time in ticks
      */
     public int getBuildTime(@NotNull UnitType type) {
         return this.buildTime[type.getIndex()];
@@ -559,14 +559,14 @@ public final class UnitTypeTable extends TypeTable {
 
     /**
      * @param typeIndex the index of the unit type
-     * @return the build time in frames
+     * @return the build time in ticks
      */
     public int getBuildTime(int typeIndex) {
         return this.buildTime[typeIndex];
     }
 
     /**
-     * Sets the build time in frames.
+     * Sets the build time in ticks.
      *
      * @param type  the unit type
      * @param value the value
@@ -578,7 +578,7 @@ public final class UnitTypeTable extends TypeTable {
     }
 
     /**
-     * Sets the build time in frames.
+     * Sets the build time in ticks.
      *
      * @param typeIndex the index of the unit type
      * @param value     the value

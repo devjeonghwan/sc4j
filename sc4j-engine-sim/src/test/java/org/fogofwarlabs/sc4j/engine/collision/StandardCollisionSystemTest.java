@@ -21,7 +21,7 @@ import java.util.List;
 
 /**
  * Tests the unit separation of the engine default collision system with the table bounds in an engine-only game: stacked idle units spread
- * until they overlap by at most the idle tolerance and then stand still in every frame, a moving unit pushes an idle unit out of its way and
+ * until they overlap by at most the idle tolerance and then stand still in every tick, a moving unit pushes an idle unit out of its way and
  * arrives, and a unit slides along a building that does not move.
  */
 final class StandardCollisionSystemTest {
@@ -30,7 +30,7 @@ final class StandardCollisionSystemTest {
     private static final int BUILDING_EXTENT = 16;
     private static final int SEARCH_DISTANCE = 64;
     private static final int FRAME_LIMIT = 300;
-    private static final int STILL_FRAMES = 20;
+    private static final int STILL_TICKS = 20;
     private static final int TOP_SPEED = 512;
     private static final int SPEED_FRACTION = 256;
     private static final int CROWD_SIZE = 5;
@@ -55,7 +55,7 @@ final class StandardCollisionSystemTest {
         Unit second = this.createUnit(game, this.soldier, 100, 100);
         Unit third = this.createUnit(game, this.soldier, 101, 100);
 
-        this.runFrames(game, FRAME_LIMIT);
+        this.runTicks(game, FRAME_LIMIT);
 
         Assertions.assertFalse(this.overlapsBeyondTolerance(first, second));
         Assertions.assertFalse(this.overlapsBeyondTolerance(first, third));
@@ -65,8 +65,8 @@ final class StandardCollisionSystemTest {
         int[] positions = {first.getPositionX(), first.getPositionY(), second.getPositionX(), second.getPositionY(), third.getPositionX(),
                            third.getPositionY()};
 
-        for (int frame = 0; frame < STILL_FRAMES; frame++) {
-            this.runFrames(game, 1);
+        for (int tick = 0; tick < STILL_TICKS; tick++) {
+            this.runTicks(game, 1);
 
             Assertions.assertArrayEquals(positions, new int[]{first.getPositionX(), first.getPositionY(), second.getPositionX(),
                                                               second.getPositionY(), third.getPositionX(), third.getPositionY()});
@@ -81,8 +81,8 @@ final class StandardCollisionSystemTest {
 
         game.getMovement().setDestination(mover, 160, 100);
 
-        for (int frame = 0; frame < FRAME_LIMIT && !game.getMovement().isAtDestination(mover); frame++) {
-            game.getFrameRunner().runFrame();
+        for (int tick = 0; tick < FRAME_LIMIT && !game.getMovement().isAtDestination(mover); tick++) {
+            game.getTickRunner().runTick();
         }
 
         Assertions.assertEquals(160, mover.getPositionX());
@@ -102,8 +102,8 @@ final class StandardCollisionSystemTest {
 
         game.getMovement().setDestination(mover, 160, 104);
 
-        for (int frame = 0; frame < FRAME_LIMIT && !game.getMovement().isAtDestination(mover); frame++) {
-            game.getFrameRunner().runFrame();
+        for (int tick = 0; tick < FRAME_LIMIT && !game.getMovement().isAtDestination(mover); tick++) {
+            game.getTickRunner().runTick();
 
             Assertions.assertFalse(this.overlapsDeeply(mover, building));
         }
@@ -138,20 +138,20 @@ final class StandardCollisionSystemTest {
         // The motion step moves whole pixels of a fixed point position, so a step may round up by one pixel.
         int bound = TOP_SPEED / SPEED_FRACTION + 1;
 
-        for (int frame = 0; frame < FRAME_LIMIT; frame++) {
+        for (int tick = 0; tick < FRAME_LIMIT; tick++) {
             for (int index = 0; index < units.size(); index++) {
                 previousX[index] = units.get(index).getPositionX();
                 previousY[index] = units.get(index).getPositionY();
             }
 
-            game.getFrameRunner().runFrame();
+            game.getTickRunner().runTick();
 
             for (int index = 0; index < units.size(); index++) {
                 int changeX = units.get(index).getPositionX() - previousX[index];
                 int changeY = units.get(index).getPositionY() - previousY[index];
 
                 Assertions.assertTrue(changeX * changeX + changeY * changeY <= bound * bound,
-                                      "unit " + index + " moved " + changeX + "," + changeY + " in frame " + frame);
+                                      "unit " + index + " moved " + changeX + "," + changeY + " in tick " + tick);
             }
         }
 
@@ -192,7 +192,7 @@ final class StandardCollisionSystemTest {
     }
 
     /**
-     * Checks whether two units overlap by more than the push distance of one frame on both axes.
+     * Checks whether two units overlap by more than the push distance of one tick on both axes.
      */
     private boolean overlapsDeeply(@NotNull Unit first, @NotNull Unit second) {
         int overlapX = Math.min(this.bounds.getRight(first), this.bounds.getRight(second)) -
@@ -203,9 +203,9 @@ final class StandardCollisionSystemTest {
         return overlapX > 2 * StandardCollisionSystem.DEFAULT_PUSH_DISTANCE && overlapY > 2 * StandardCollisionSystem.DEFAULT_PUSH_DISTANCE;
     }
 
-    private void runFrames(@NotNull Game game, int count) {
-        for (int frame = 0; frame < count; frame++) {
-            game.getFrameRunner().runFrame();
+    private void runTicks(@NotNull Game game, int count) {
+        for (int tick = 0; tick < count; tick++) {
+            game.getTickRunner().runTick();
         }
     }
 
@@ -240,8 +240,8 @@ final class StandardCollisionSystemTest {
                 .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(this.bounds, largestSize, largestSize))
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(this.bounds, SEARCH_DISTANCE))
-                .addFramePhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement)
-                .addFramePhase(CollisionSystem.KEY, collision -> (StandardCollisionSystem) collision);
+                .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement)
+                .addTickPhase(CollisionSystem.KEY, collision -> (StandardCollisionSystem) collision);
 
         builder.getContent().getMotionProfiles().register(this.walker, new MotionProfileDefinition.Builder().setTopSpeed(TOP_SPEED)
                                                                                                             .setAcceleration(64)

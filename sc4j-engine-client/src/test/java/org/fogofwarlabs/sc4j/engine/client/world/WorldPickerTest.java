@@ -20,14 +20,14 @@ final class WorldPickerTest {
     private static final int KEEP_Y = 208;
     private static final float GROUND_X = 700;
     private static final float GROUND_Y = 500;
-    private static final int FRAMES = 4;
+    private static final int TICKS = 4;
 
     @Test
     void pick_should_use_the_pick_order() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameView view = skirmish.getSession().getView();
 
-        skirmish.runFrames(FRAMES);
+        skirmish.runTicks(TICKS);
 
         Camera camera = new Camera(new SquareProjection(), view.getMapWidth(), view.getMapHeight());
         Unit keep = view.findUnitAt(KEEP_X, KEEP_Y);

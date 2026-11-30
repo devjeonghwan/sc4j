@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.skin.HudSkin;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.world.StatusBarUtils;
+import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -87,17 +88,17 @@ public final class ReplayPanel extends HudBlock {
      */
     public interface Playback {
         /**
-         * @return the game loop the playback reached
+         * @return the tick the playback reached
          */
-        long getLoop();
+        int getTick();
 
         /**
-         * @return the game loops of the replay
+         * @return the ticks of the replay
          */
-        long getLoopCount();
+        int getTickCount();
 
         /**
-         * @return how many game loops play in the time of one at normal speed
+         * @return how many ticks play in the time of one at normal speed
          */
         int getSpeed();
 
@@ -124,11 +125,11 @@ public final class ReplayPanel extends HudBlock {
         void decreaseSpeed();
 
         /**
-         * Seeks the playback to a game loop.
+         * Seeks the playback to a tick.
          *
-         * @param loop the game loop, within the replay
+         * @param tick the tick, within the replay
          */
-        void seek(long loop);
+        void seek(int tick);
 
         /**
          * @return the shown name of the player the viewer follows
@@ -144,7 +145,7 @@ public final class ReplayPanel extends HudBlock {
 
     private final @NotNull Playback playback;
     private final @NotNull Font font;
-    private final long loopMilliseconds;
+    private final @NotNull TickRate tickRate;
     private final @NotNull StringBuilder text;
 
     private float pointerX;
@@ -153,15 +154,15 @@ public final class ReplayPanel extends HudBlock {
     /**
      * Creates a {@link ReplayPanel} instance.
      *
-     * @param playback         the playback it shows and controls
-     * @param font             the font of its texts
-     * @param loopMilliseconds the client time of one game loop at normal speed in milliseconds, for the game time
+     * @param playback the playback it shows and controls
+     * @param font     the font of its texts
+     * @param tickRate the nominal duration of one tick of the replayed game, for the game time
      */
-    public ReplayPanel(@NotNull Playback playback, @NotNull Font font, long loopMilliseconds) {
-        this.playback         = playback;
-        this.font             = font;
-        this.loopMilliseconds = loopMilliseconds;
-        this.text             = new StringBuilder();
+    public ReplayPanel(@NotNull Playback playback, @NotNull Font font, @NotNull TickRate tickRate) {
+        this.playback = playback;
+        this.font     = font;
+        this.tickRate = tickRate;
+        this.text     = new StringBuilder();
 
         this.pointerX = -1;
         this.pointerY = -1;
@@ -195,13 +196,13 @@ public final class ReplayPanel extends HudBlock {
     }
 
     /**
-     * Finds the game loop under a logical position of the progress bar.
+     * Finds the tick under a logical position of the progress bar.
      *
      * @param x the logical column
      * @param y the logical row
-     * @return the game loop, or {@code -1} if the position is not on the bar
+     * @return the tick, or {@code -1} if the position is not on the bar
      */
-    public long findLoopAt(float x, float y) {
+    public int findTickAt(float x, float y) {
         float left = this.getX() + PADDING;
         float width = Math.max(this.getWidth() - 2 * PADDING, 1);
         float top = this.getBarTop();
@@ -210,7 +211,7 @@ public final class ReplayPanel extends HudBlock {
             return -1;
         }
 
-        return Math.clamp(Math.round((x - left) / width * this.playback.getLoopCount()), 0, this.playback.getLoopCount());
+        return Math.clamp(Math.round((x - left) / width * this.playback.getTickCount()), 0, this.playback.getTickCount());
     }
 
     /**
@@ -221,23 +222,23 @@ public final class ReplayPanel extends HudBlock {
     @Override
     public void draw(@NotNull Canvas canvas) {
         HudSkin skin = this.getSkin();
-        long loop = this.playback.getLoop();
-        long loopCount = this.playback.getLoopCount();
+        int tick = this.playback.getTick();
+        int tickCount = this.playback.getTickCount();
         float left = this.getX() + PADDING;
         float right = this.getX() + this.getWidth() - PADDING;
         float top = this.getY() + PADDING;
 
         canvas.setClip((int) this.getX(), (int) this.getY(), (int) Math.ceil(this.getWidth()), (int) Math.ceil(this.getHeight()));
         this.text.setLength(0);
-        this.text.append(GameTimeUtils.format(loop, this.loopMilliseconds)).append(TIME_SEPARATOR)
-                 .append(GameTimeUtils.format(loopCount, this.loopMilliseconds));
+        this.text.append(GameTimeUtils.format(tick, this.tickRate)).append(TIME_SEPARATOR)
+                 .append(GameTimeUtils.format(tickCount, this.tickRate));
         this.font.draw(canvas, this.text, left, top, TEXT_COLOR);
 
         this.text.setLength(0);
 
         if (this.playback.isPaused()) {
             this.text.append(PAUSED);
-        } else if (loop >= loopCount) {
+        } else if (tick >= tickCount) {
             this.text.append(END);
         } else {
             this.text.append(SPEED_PREFIX).append(this.playback.getSpeed());
@@ -245,7 +246,7 @@ public final class ReplayPanel extends HudBlock {
 
         this.font.draw(canvas, this.text, right - this.font.measure(this.text), top, STATUS_COLOR);
         StatusBarUtils.drawBar(canvas, left, this.getBarTop(), right - left, BAR_HEIGHT,
-                               (int) Math.min(loop, Integer.MAX_VALUE), (int) Math.min(Math.max(loopCount, 1), Integer.MAX_VALUE),
+                               tick, Math.max(tickCount, 1),
                                PROGRESS_COLOR, StatusBarUtils.EMPTY_COLOR);
 
         float buttonTop = this.getButtonTop();
@@ -293,10 +294,10 @@ public final class ReplayPanel extends HudBlock {
             return super.handleInput(event);
         }
 
-        long loop = this.findLoopAt(event.getX(), event.getY());
+        int tick = this.findTickAt(event.getX(), event.getY());
 
-        if (loop >= 0) {
-            this.playback.seek(loop);
+        if (tick >= 0) {
+            this.playback.seek(tick);
 
             return true;
         }

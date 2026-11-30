@@ -33,11 +33,11 @@ final class UnitSpriteTest {
     @Test
     void getters_should_return_the_grid_of_the_sheet_and_the_step() {
         UnitSprite defaults = new UnitSprite.Builder(createSheets(), ROWS).setColumns(UnitPose.IDLE, 0).build();
-        UnitSprite stepped = new UnitSprite.Builder(createSheets(), ROWS).setColumns(UnitPose.IDLE, 0).setStepFrames(STEP_FRAMES).build();
+        UnitSprite stepped = new UnitSprite.Builder(createSheets(), ROWS).setColumns(UnitPose.IDLE, 0).setStepTicks(STEP_FRAMES).build();
 
         Assertions.assertEquals(ROWS, defaults.getRowCount());
         Assertions.assertEquals(COLUMNS, defaults.getColumnCount());
-        Assertions.assertEquals(UnitSprite.DEFAULT_STEP_FRAMES, defaults.getStepFrames());
-        Assertions.assertEquals(STEP_FRAMES, stepped.getStepFrames());
+        Assertions.assertEquals(UnitSprite.DEFAULT_STEP_TICKS, defaults.getStepTicks());
+        Assertions.assertEquals(STEP_FRAMES, stepped.getStepTicks());
     }
 }

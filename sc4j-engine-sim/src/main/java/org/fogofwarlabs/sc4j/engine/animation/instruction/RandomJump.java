@@ -64,7 +64,7 @@ public final class RandomJump extends AnimationInstruction implements BranchInst
      */
     @Override
     public @NotNull AnimationStep execute(@NotNull AnimationContext context) {
-        if (context.getRandom().nextRange(context.getRandomSource(), 0, CHANCE_RANGE - 1) < this.chance) {
+        if (context.getRandom().nextRange(0, CHANCE_RANGE - 1) < this.chance) {
             context.jump(this.targetPosition);
         }
 

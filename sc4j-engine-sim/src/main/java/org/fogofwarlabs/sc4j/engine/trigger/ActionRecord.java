@@ -95,7 +95,7 @@ public final class ActionRecord {
         }
 
         /**
-         * Sets the amount: a number of units, frames or timer frames, as the type reads it.
+         * Sets the amount: a number of units, ticks or timer ticks, as the type reads it.
          *
          * @param amount the amount
          * @return this instance for chaining
@@ -196,7 +196,7 @@ public final class ActionRecord {
     }
 
     /**
-     * @return the amount: a number of units ({@link #ALL_UNITS} for every matching unit), frames or timer frames
+     * @return the amount: a number of units ({@link #ALL_UNITS} for every matching unit), ticks or timer ticks
      */
     public int getAmount() {
         return this.amount;

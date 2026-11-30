@@ -26,8 +26,8 @@ import java.util.function.Function;
 
 /**
  * Runs engine lockstep machines on the skirmish map: every machine has its own game and session over a transport, every participant plays the
- * scout's player, and the person at each machine orders the scout once at the machine's order frame. A machine may leave the session at a
- * frame; a machine the others dropped stops. The machines record the state hash after every frame and the departures their sessions report,
+ * scout's player, and the person at each machine orders the scout once at the machine's order tick. A machine may leave the session at a
+ * tick; a machine the others dropped stops. The machines record the state hash after every tick and the departures their sessions report,
  * and a machine's game may have a command recorder, for example a replay recorder.
  */
 public final class LockstepGameScenario {
@@ -36,9 +36,9 @@ public final class LockstepGameScenario {
      */
     public static final long SEED = 0x5C4A_2026_1106L;
     /**
-     * The game loops of one turn.
+     * The ticks of one turn.
      */
-    public static final int FRAMES_PER_TURN = 2;
+    public static final int TICKS_PER_TURN = 2;
     /**
      * The turns kept in transit.
      */
@@ -58,11 +58,11 @@ public final class LockstepGameScenario {
         private final @NotNull Game game;
         private final @NotNull List<@NotNull String> departures;
         private final @NotNull LockstepSession session;
-        private final int orderFrame;
+        private final int orderTick;
 
-        private final @NotNull List<@NotNull Long> frameHashes;
+        private final @NotNull List<@NotNull Long> tickHashes;
         private int executed;
-        private int leaveFrame;
+        private int leaveTick;
         private int leaveReason;
         private boolean left;
 
@@ -70,17 +70,17 @@ public final class LockstepGameScenario {
 
         private Machine(@NotNull Game game,
                         @NotNull Function<@NotNull PeerDepartureListener, @NotNull LockstepSession> sessionFactory,
-                        int orderFrame) {
+                        int orderTick) {
             List<String> reported = new ArrayList<>();
 
             this.game       = game;
             this.departures = reported;
-            this.session    = sessionFactory.apply((departure, frame) -> reported.add(frame + " " + departure));
-            this.orderFrame = orderFrame;
+            this.session    = sessionFactory.apply((departure, tick) -> reported.add(tick + " " + departure));
+            this.orderTick  = orderTick;
 
-            this.frameHashes = new ArrayList<>();
+            this.tickHashes  = new ArrayList<>();
             this.executed    = 0;
-            this.leaveFrame  = -1;
+            this.leaveTick   = -1;
             this.leaveReason = PeerDeparture.NO_REASON;
             this.left        = false;
 
@@ -105,7 +105,7 @@ public final class LockstepGameScenario {
             this.source = new ControllerCommandSource(List.of(counting));
 
             this.session.attach(this.game);
-            this.game.getFrameRunner().setCommandSource(this.source);
+            this.game.getTickRunner().setCommandSource(this.source);
         }
 
         /**
@@ -123,14 +123,14 @@ public final class LockstepGameScenario {
         }
 
         /**
-         * @return the state hash after every frame run so far
+         * @return the state hash after every tick run so far
          */
-        public @NotNull List<@NotNull Long> getFrameHashes() {
-            return this.frameHashes;
+        public @NotNull List<@NotNull Long> getTickHashes() {
+            return this.tickHashes;
         }
 
         /**
-         * @return the departures the session reported, each as the frame about to run (counted from {@code 1}) and the departure
+         * @return the departures the session reported, each as the tick about to run (counted from {@code 1}) and the departure
          */
         public @NotNull List<@NotNull String> getDepartures() {
             return this.departures;
@@ -157,7 +157,7 @@ public final class LockstepGameScenario {
         }
 
         /**
-         * Sets the recorder of the commands the machine's game runs, before its first frame.
+         * Sets the recorder of the commands the machine's game runs, before its first tick.
          *
          * @param recorder the recorder, or {@code null} to record nothing
          */
@@ -166,60 +166,60 @@ public final class LockstepGameScenario {
         }
 
         /**
-         * Makes the machine leave the session before a frame.
+         * Makes the machine leave the session before a tick.
          *
-         * @param frame  the frame it does not run any more
+         * @param tick   the tick it does not run any more
          * @param reason the departure reason
          */
-        public void setLeave(int frame, int reason) {
-            this.leaveFrame  = frame;
+        public void setLeave(int tick, int reason) {
+            this.leaveTick   = tick;
             this.leaveReason = reason;
         }
 
 
         /**
-         * Runs the next game loop if its turns arrived; the person orders the scout once at this machine's order frame.
+         * Runs the next tick if its turns arrived; the person orders the scout once at this machine's order tick.
          *
-         * @return {@code true} if the loop ran, {@code false} otherwise
+         * @return {@code true} if the tick ran, {@code false} otherwise
          */
         public boolean step() {
             if (this.left || this.isDropped()) {
                 return false;
             }
 
-            int frame = this.game.getClock().getFrame();
+            int tick = this.game.getClock().getGameTime();
 
-            if (frame == this.leaveFrame) {
+            if (tick == this.leaveTick) {
                 this.session.leave(this.leaveReason);
                 this.left = true;
 
                 return false;
             }
 
-            if (!this.session.prepareFrame(this.game)) {
+            if (!this.session.prepareTick(this.game)) {
                 return false;
             }
 
-            if (frame == this.orderFrame) {
+            if (tick == this.orderTick) {
                 LockstepGameScenario.this.submitScoutOrder(this.game, this.session.getOutgoingSink());
             }
 
-            this.game.getFrameRunner().runFrame();
-            this.frameHashes.add(this.game.computeStateHash());
+            this.game.getTickRunner().runTick();
+            this.tickHashes.add(this.game.computeStateHash());
 
             return true;
         }
 
         private boolean isFinished(int frameCount) {
-            return this.left || this.isDropped() || this.frameHashes.size() >= frameCount;
+            return this.left || this.isDropped() || this.tickHashes.size() >= frameCount;
         }
     }
 
     /**
-     * Runs machines until every one ran a number of frames, left or was dropped.
+     * Runs machines until every one ran a number of ticks, left or was dropped.
      *
      * @param machines   the machines, stepped in their order
-     * @param frameCount the frames every machine runs
+     * @param frameCount the ticks every machine runs
      * @param round      called after every round of steps, for example to advance a clock and poll the transports
      */
     public static void run(@NotNull List<@NotNull Machine> machines, int frameCount, @NotNull Runnable round) {
@@ -333,21 +333,21 @@ public final class LockstepGameScenario {
     /**
      * Creates a machine with a new game.
      *
-     * @param peer       the machine's participant
-     * @param transport  the machine's transport
-     * @param peerCount  the participants of the session, all playing the scout's player
-     * @param seed       the seed of the machine's game
-     * @param orderFrame the frame at which the person orders the scout
+     * @param peer      the machine's participant
+     * @param transport the machine's transport
+     * @param peerCount the participants of the session, all playing the scout's player
+     * @param seed      the seed of the machine's game
+     * @param orderTick the tick at which the person orders the scout
      * @return the created {@link Machine} instance
      * @throws IOException if the map cannot be read
      */
     public @NotNull Machine createMachine(@NotNull LockstepPeer peer, @NotNull LockstepTransport transport, int peerCount, long seed,
-                                          int orderFrame) throws IOException {
+                                          int orderTick) throws IOException {
         Game game = this.createGame(this.createSetup(seed));
         List<Player> peerPlayers = Collections.nCopies(peerCount, game.getPlayer(SCOUT_SLOT));
 
         return new Machine(game, listener -> new LockstepSession(transport, this.commands, peer, peerPlayers,
-                                                                 new TurnSchedule(FRAMES_PER_TURN, LATENCY_TURNS), null, listener), orderFrame);
+                                                                 new TurnSchedule(TICKS_PER_TURN, LATENCY_TURNS), null, listener), orderTick);
     }
 
     /**
@@ -355,13 +355,13 @@ public final class LockstepGameScenario {
      *
      * @param game           the machine's game
      * @param sessionFactory creates the machine's session with the listener of its departures
-     * @param orderFrame     the frame at which the person orders the scout
+     * @param orderTick      the tick at which the person orders the scout
      * @return the created {@link Machine} instance
      */
     public @NotNull Machine createMachine(@NotNull Game game,
                                           @NotNull Function<@NotNull PeerDepartureListener, @NotNull LockstepSession> sessionFactory,
-                                          int orderFrame) {
-        return new Machine(game, sessionFactory, orderFrame);
+                                          int orderTick) {
+        return new Machine(game, sessionFactory, orderTick);
     }
 
     /**

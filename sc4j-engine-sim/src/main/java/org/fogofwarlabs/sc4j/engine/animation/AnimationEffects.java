@@ -9,7 +9,7 @@ import org.jetbrains.annotations.NotNull;
  * Carries out what an animation asks of the rest of the game: sounds, overlays, weapon fire and movement steps. The game
  * creates one per game; it forwards each request to the system that owns the concern.
  * <p>
- * Determinism contract: the effects are called inside the simulation frame, in program order. Whatever they change and
+ * Determinism contract: the effects are called inside the simulation tick, in program order. Whatever they change and
  * whatever random values they draw is part of the simulation, so an implementation follows the contracts of the systems
  * it calls.
  */

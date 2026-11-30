@@ -45,14 +45,14 @@ final class StandardTriggerSystemTest {
         Unit soldier = this.createUnit(game, 1, this.soldier, 50, 50);
 
         this.createUnit(game, 0, this.tower, 10, 10);
-        this.runFrames(game, 3);
+        this.runTicks(game, 3);
 
         Assertions.assertEquals(PlayerOutcome.PLAYING, triggers.getOutcome(game.getPlayer(0)));
         Assertions.assertFalse(triggers.isGameOver());
         Assertions.assertEquals(4, triggers.getRunningTriggers().size());
 
         game.getCombat().dealDamage(soldier, Integer.MAX_VALUE, null, 0);
-        this.runFrames(game, 2);
+        this.runTicks(game, 2);
 
         Assertions.assertEquals(PlayerOutcome.DEFEAT, triggers.getOutcome(game.getPlayer(1)));
         Assertions.assertEquals(PlayerOutcome.VICTORY, triggers.getOutcome(game.getPlayer(0)));
@@ -68,7 +68,7 @@ final class StandardTriggerSystemTest {
 
         this.createUnit(game, 0, this.tower, 10, 10);
         this.createUnit(game, 1, this.soldier, 50, 50);
-        this.runFrames(game, 1);
+        this.runTicks(game, 1);
 
         Assertions.assertEquals(PlayerOutcome.DEFEAT, triggers.getOutcome(game.getPlayer(1)));
     }
@@ -77,7 +77,7 @@ final class StandardTriggerSystemTest {
     void timers_waits_and_messages_run_in_order() {
         TriggerDefinition timed = new TriggerDefinition.Builder()
                 .addPlayer(0)
-                .addCondition(new ConditionRecord.Builder(StandardTriggerConditionUtils.ELAPSED_FRAMES).setAmount(2).build())
+                .addCondition(new ConditionRecord.Builder(StandardTriggerConditionUtils.ELAPSED_TICKS).setAmount(2).build())
                 .addAction(new ActionRecord.Builder(StandardTriggerActionUtils.SET_TIMER).setTimer(1).setAmount(5).build())
                 .addAction(new ActionRecord.Builder(StandardTriggerActionUtils.DISPLAY_MESSAGE).setText("started").build())
                 .addAction(new ActionRecord.Builder(StandardTriggerActionUtils.WAIT).setAmount(3).build())
@@ -86,23 +86,23 @@ final class StandardTriggerSystemTest {
         TriggerDefinition onTimer = new TriggerDefinition.Builder()
                 .addPlayer(0)
                 .setRepeating(true)
-                .addCondition(new ConditionRecord.Builder(StandardTriggerConditionUtils.ELAPSED_FRAMES).setAmount(3).build())
+                .addCondition(new ConditionRecord.Builder(StandardTriggerConditionUtils.ELAPSED_TICKS).setAmount(3).build())
                 .addCondition(new ConditionRecord.Builder(StandardTriggerConditionUtils.TIMER).setTimer(1).setComparison(Comparison.EXACTLY).build())
                 .addAction(new ActionRecord.Builder(StandardTriggerActionUtils.DISPLAY_MESSAGE).setText("timer").build())
                 .build();
         Game game = this.createGame(List.of(timed, onTimer));
         StandardTriggerSystem triggers = (StandardTriggerSystem) game.getTriggers();
 
-        this.runFrames(game, 2);
+        this.runTicks(game, 2);
 
         Assertions.assertEquals(List.of("message 0 started"), this.events);
         Assertions.assertEquals(5, triggers.getTimer(1));
 
-        this.runFrames(game, 3);
+        this.runTicks(game, 3);
 
         Assertions.assertEquals(List.of("message 0 started", "message 0 waited"), this.events);
 
-        this.runFrames(game, 4);
+        this.runTicks(game, 4);
 
         Assertions.assertEquals(List.of("message 0 started", "message 0 waited", "message 0 timer", "message 0 timer", "message 0 timer"),
                                 this.events);
@@ -125,7 +125,7 @@ final class StandardTriggerSystemTest {
         Game game = this.createGame(List.of(once, repeated));
         StandardTriggerSystem triggers = (StandardTriggerSystem) game.getTriggers();
 
-        this.runFrames(game, 3);
+        this.runTicks(game, 3);
 
         Assertions.assertEquals(List.of("message 0 once", "message 1 again", "message 1 again", "message 1 again"), this.events);
         Assertions.assertTrue(triggers.getRunningTriggers().get(0).isDone());
@@ -162,7 +162,7 @@ final class StandardTriggerSystemTest {
         Player first = game.getPlayer(0);
         Player second = game.getPlayer(1);
 
-        this.runFrames(game, 1);
+        this.runTicks(game, 1);
 
         Assertions.assertEquals(0, game.getContent().getProgress().getUnitCount(first, this.soldier));
         Assertions.assertEquals(1, game.getContent().getProgress().getUnitCount(second, this.soldier));
@@ -189,14 +189,14 @@ final class StandardTriggerSystemTest {
                 .addAction(MOD_ACTION, (context, trigger, action) -> this.events.add("mod " + trigger.getPlayer().getIndex() + " " + action.getText()));
         Game game = this.createGame(triggers);
 
-        this.runFrames(game, 2);
+        this.runTicks(game, 2);
 
         Assertions.assertEquals(List.of("mod 0 held"), this.events);
     }
 
-    private void runFrames(@NotNull Game game, int count) {
-        for (int frame = 0; frame < count; frame++) {
-            game.getFrameRunner().runFrame();
+    private void runTicks(@NotNull Game game, int count) {
+        for (int tick = 0; tick < count; tick++) {
+            game.getTickRunner().runTick();
         }
     }
 
@@ -220,7 +220,7 @@ final class StandardTriggerSystemTest {
                 .useSystem(TriggerSystem.KEY, context -> triggers.build())
                 .addHook(StandardTriggerSystem.MESSAGE, context -> (player, text) -> this.events.add("message " + player.getIndex() + " " + text))
                 .addHook(StandardTriggerSystem.OUTCOME, context -> (player, outcome) -> this.events.add("outcome " + player.getIndex() + " " + outcome))
-                .addFramePhase(TriggerSystem.KEY);
+                .addTickPhase(TriggerSystem.KEY);
 
         StandardCombatSystem.addColumns(builder);
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);

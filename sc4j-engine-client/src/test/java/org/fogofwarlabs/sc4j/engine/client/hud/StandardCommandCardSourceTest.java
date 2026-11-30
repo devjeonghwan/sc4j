@@ -187,7 +187,7 @@ final class StandardCommandCardSourceTest {
         Assertions.assertSame(source.getCancelAction(), training.getLast().getAction());
 
         translator.run(source.getCancelAction(), false);
-        session.runFrame();
+        session.runTick();
 
         Assertions.assertEquals(1, production.getQueueLength(keep), "the last entry is cancelled");
 
@@ -202,7 +202,7 @@ final class StandardCommandCardSourceTest {
 
         selection.select(building);
         translator.run(source.getCancelAction(), false);
-        session.runFrame();
+        session.runTick();
 
         Assertions.assertFalse(game.getUnits().isAllocated(building.getIndex()), "the construction is cancelled");
     }
@@ -242,7 +242,7 @@ final class StandardCommandCardSourceTest {
 
         Assertions.assertTrue(rally.issue(translator, CommandTarget.at(RALLY_X, RALLY_Y), false));
 
-        session.runFrame();
+        session.runTick();
 
         Assertions.assertTrue(session.getView().getUnitView(keep).hasRallyPoint(), "the command sets the rally point");
         Assertions.assertEquals(RALLY_X, session.getView().getUnitView(keep).getRallyPointX());

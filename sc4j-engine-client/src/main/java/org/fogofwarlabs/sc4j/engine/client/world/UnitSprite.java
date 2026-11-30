@@ -15,7 +15,7 @@ import java.util.Map;
  * Chooses the frames of a unit type's picture in a sprite sheet laid out as a grid: one row per facing (row {@code 0} faces up on the
  * screen, the rows turn clockwise; a sheet of one row has no facings) and one column per frame of the unit's poses. For each {@link UnitPose}
  * the sprite names its frame columns; a pose without columns shows the idle columns. A moving, attacking or idle unit steps through its
- * columns every {@link #getStepFrames()} game loops; a building under construction shows the column of its construction progress.
+ * columns every {@link #getStepTicks()} ticks; a building under construction shows the column of its construction progress.
  * <p>
  * The pose comes from the unit's view: under construction while its progress is below complete and the sprite has construction columns,
  * else attacking, else moving, else idle. The facing row comes from the unit's heading turned to the screen through the projection
@@ -26,9 +26,9 @@ import java.util.Map;
  */
 public final class UnitSprite {
     /**
-     * The game loops each frame of a pose shows unless the sprite sets another step.
+     * The ticks each frame of a pose shows unless the sprite sets another step.
      */
-    public static final int DEFAULT_STEP_FRAMES = 4;
+    public static final int DEFAULT_STEP_TICKS = 4;
 
     private static final int HALF = 2;
 
@@ -40,10 +40,10 @@ public final class UnitSprite {
         private final int rows;
 
         private final @NotNull Map<@NotNull UnitPose, int @NotNull []> columns;
-        private int stepFrames;
+        private int stepTicks;
 
         /**
-         * Creates a {@link Builder} instance of a sheet without pose columns, stepping every {@value UnitSprite#DEFAULT_STEP_FRAMES} game loops.
+         * Creates a {@link Builder} instance of a sheet without pose columns, stepping every {@value UnitSprite#DEFAULT_STEP_TICKS} ticks.
          *
          * @param sheets the sprite sheet with its detail sheets
          * @param rows   the facing rows of the sheet's grid, {@code 1} for a sheet without facings
@@ -59,8 +59,8 @@ public final class UnitSprite {
             this.sheets = sheets;
             this.rows   = rows;
 
-            this.columns    = new EnumMap<>(UnitPose.class);
-            this.stepFrames = DEFAULT_STEP_FRAMES;
+            this.columns   = new EnumMap<>(UnitPose.class);
+            this.stepTicks = DEFAULT_STEP_TICKS;
         }
 
         /**
@@ -91,18 +91,18 @@ public final class UnitSprite {
         }
 
         /**
-         * Sets the game loops each frame of a moving, attacking or idle pose shows.
+         * Sets the ticks each frame of a moving, attacking or idle pose shows.
          *
-         * @param stepFrames the game loops per frame, at least {@code 1}
+         * @param stepTicks the ticks per frame, at least {@code 1}
          * @return this instance for chaining
-         * @throws IllegalArgumentException if the game loops are not positive
+         * @throws IllegalArgumentException if the ticks are not positive
          */
-        public @NotNull Builder setStepFrames(int stepFrames) {
-            if (stepFrames < 1) {
-                throw Exceptions.newIllegalArgumentException("Invalid game loops per frame: {0}", stepFrames);
+        public @NotNull Builder setStepTicks(int stepTicks) {
+            if (stepTicks < 1) {
+                throw Exceptions.newIllegalArgumentException("Invalid ticks per frame: {0}", stepTicks);
             }
 
-            this.stepFrames = stepFrames;
+            this.stepTicks = stepTicks;
 
             return this;
         }
@@ -118,7 +118,7 @@ public final class UnitSprite {
                 throw Exceptions.newIllegalStateException("A unit sprite needs the columns of its idle pose.");
             }
 
-            return new UnitSprite(this.sheets, this.rows, this.columns, this.stepFrames);
+            return new UnitSprite(this.sheets, this.rows, this.columns, this.stepTicks);
         }
     }
 
@@ -127,17 +127,17 @@ public final class UnitSprite {
     private final int columnCount;
 
     private final int @NotNull [] @Nullable [] columns;
-    private final int stepFrames;
+    private final int stepTicks;
 
-    private UnitSprite(@NotNull DetailSet<SpriteSheet> sheets, int rows, @NotNull Map<@NotNull UnitPose, int @NotNull []> columns, int stepFrames) {
+    private UnitSprite(@NotNull DetailSet<SpriteSheet> sheets, int rows, @NotNull Map<@NotNull UnitPose, int @NotNull []> columns, int stepTicks) {
         UnitPose[] poses = UnitPose.values();
 
         this.sheets      = sheets;
         this.rowCount    = rows;
         this.columnCount = sheets.getResource().getFrameCount() / rows;
 
-        this.columns    = new int[poses.length][];
-        this.stepFrames = stepFrames;
+        this.columns   = new int[poses.length][];
+        this.stepTicks = stepTicks;
 
         for (UnitPose pose : poses) {
             int[] poseColumns = columns.get(pose);
@@ -177,10 +177,10 @@ public final class UnitSprite {
     }
 
     /**
-     * @return the game loops each frame of a moving, attacking or idle pose shows
+     * @return the ticks each frame of a moving, attacking or idle pose shows
      */
-    public int getStepFrames() {
-        return this.stepFrames;
+    public int getStepTicks() {
+        return this.stepTicks;
     }
 
     /**
@@ -206,10 +206,10 @@ public final class UnitSprite {
      *
      * @param unit            the unit's view
      * @param screenDirection the unit's heading on the screen, in {@value WorldProjection#DIRECTION_COUNT} directions, {@code 0} up and clockwise
-     * @param frame           the game loop, the clock of the poses' steps
+     * @param gameTime        the game time in ticks, the clock of the poses' steps
      * @return the frame index in the sheet
      */
-    public int selectFrame(@NotNull UnitView unit, int screenDirection, int frame) {
+    public int selectFrame(@NotNull UnitView unit, int screenDirection, int gameTime) {
         UnitPose pose = this.findPose(unit);
         int[] poseColumns = this.columns[pose.ordinal()];
         int step;
@@ -217,7 +217,7 @@ public final class UnitSprite {
         if (pose == UnitPose.CONSTRUCTING) {
             step = Math.min(poseColumns.length - 1, (int) ((long) unit.getConstructionProgress() * poseColumns.length / UnitView.COMPLETE));
         } else {
-            step = Math.floorMod(frame / this.stepFrames, poseColumns.length);
+            step = Math.floorMod(gameTime / this.stepTicks, poseColumns.length);
         }
 
         int sector = WorldProjection.DIRECTION_COUNT / this.rowCount;

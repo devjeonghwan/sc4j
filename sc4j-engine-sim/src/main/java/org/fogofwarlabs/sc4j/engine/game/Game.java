@@ -11,8 +11,8 @@ import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.*;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.game.frame.FrameClock;
-import org.fogofwarlabs.sc4j.engine.game.frame.FrameRunner;
+import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemSet;
@@ -44,12 +44,12 @@ import java.util.List;
 
 /**
  * Holds one running game: the composition root of the simulation. It owns the parts and exposes them; the rules are in
- * the systems and frame phases the mod registered.
+ * the systems and tick phases the mod registered.
  * <p>
  * {@link #create} builds a game in this fixed order: the random generator from the setup seed, or the setup's existing
- * generator (then the setup's saved random state, if any), the frame clock, the content tables, one {@link Player} per
+ * generator (then the setup's saved random state, if any), the game clock, the content tables, one {@link Player} per
  * player slot of the content, the unit, sprite, image and projectile pools with their columns (empty for a kind the mod
- * pools itself), the systems in registration order, the hooks in registration order, the frame phases, the frame runner,
+ * pools itself), the systems in registration order, the hooks in registration order, the tick phases, the tick runner,
  * then the attach of every system in registration order, the attach of every hook that is a system in registration
  * order, and last the sealing of the stat modifiers.
  * <p>
@@ -57,12 +57,13 @@ import java.util.List;
  * others of the getters below) are resolved once, when the game is created, into fields of the game; a system keeps what it
  * needs from them in {@link GameSystem#attach}. A getter of a system the mod did not register fails.
  * <p>
- * {@link #computeStateHash()} mixes, in this order: the frame clock, the random generator, the content tables (nothing
- * for an empty content), the unit, sprite, image and projectile pools, then every system that is a
- * {@link StateHashContributor}, in registration order.
+ * {@link #computeStateHash()} mixes, in this order: the game clock, the random generator (its state, not its active flag), the content
+ * tables (nothing for an empty content), the unit, sprite, image and projectile pools, then every system that is a
+ * {@link StateHashContributor}, in registration order. Taken between ticks with the clock at tick {@code n}, it is the state hash of tick
+ * {@code n}, before the tick's commands: the one hash that network sessions, replay checkpoints and state snapshots use.
  * <p>
  * {@link #writeSnapshot} writes the state snapshot ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot}) in the same order: the
- * frame clock, the random generator's saved state, the content tables, the four pools, then every system that is a
+ * game clock, the random generator's saved state, the content tables, the four pools, then every system that is a
  * {@link SnapshotContributor}, in registration order. A system that contributes to the state hash but not to the snapshot makes the game
  * unable to write or read one.
  */
@@ -147,7 +148,7 @@ public final class Game implements SnapshotContributor {
     private final @NotNull EngineLimits limits;
 
     private final @NotNull DeterministicRandom random;
-    private final @NotNull FrameClock clock;
+    private final @NotNull GameClock clock;
     private final @NotNull GameContent content;
     private final @NotNull Player @NotNull [] players;
 
@@ -160,7 +161,7 @@ public final class Game implements SnapshotContributor {
     private final @NotNull StateHashContributor @NotNull [] systemContributors;
     private final @NotNull HookTable hooks;
     private final @NotNull UnitLifecycle unitLifecycle;
-    private final @NotNull FrameRunner frameRunner;
+    private final @NotNull TickRunner tickRunner;
 
     private final @Nullable MovementSystem movement;
     private final @Nullable PathfindingSystem pathfinding;
@@ -188,7 +189,7 @@ public final class Game implements SnapshotContributor {
         this.limits     = setupLimits != null ? setupLimits : definition.getLimits();
 
         this.random = setupRandom != null ? setupRandom : definition.getRandomFactory().create(setup.getSeed());
-        this.clock  = new FrameClock();
+        this.clock  = new GameClock();
 
         if (initialRandomState != null) {
             this.random.restoreState(initialRandomState);
@@ -214,7 +215,7 @@ public final class Game implements SnapshotContributor {
         this.systemContributors = collectContributors(this.systems);
         this.hooks              = definition.createHooks(setup, this.systems);
         this.unitLifecycle      = new UnitLifecycle(this.hooks);
-        this.frameRunner        = new FrameRunner(this, definition.createFramePhases(this.systems));
+        this.tickRunner         = new TickRunner(this, definition.createTickPhases(this.systems));
 
         this.movement        = this.systems.find(MovementSystem.KEY);
         this.pathfinding     = this.systems.find(PathfindingSystem.KEY);
@@ -296,9 +297,9 @@ public final class Game implements SnapshotContributor {
     }
 
     /**
-     * @return the frame clock: the frame counter and the paused flag
+     * @return the game clock: the tick number, the game time and the paused flag
      */
-    public @NotNull FrameClock getClock() {
+    public @NotNull GameClock getClock() {
         return this.clock;
     }
 
@@ -310,10 +311,10 @@ public final class Game implements SnapshotContributor {
     }
 
     /**
-     * @return the runner of the frames
+     * @return the runner of the ticks
      */
-    public @NotNull FrameRunner getFrameRunner() {
-        return this.frameRunner;
+    public @NotNull TickRunner getTickRunner() {
+        return this.tickRunner;
     }
 
     /**
@@ -474,7 +475,7 @@ public final class Game implements SnapshotContributor {
 
     /**
      * Returns the hooks of a point. A system calls this in {@link GameSystem#attach} and keeps the result; it is not meant
-     * for the frame.
+     * for the tick.
      *
      * @param <H>   the hook interface
      * @param point the hook point
@@ -486,7 +487,7 @@ public final class Game implements SnapshotContributor {
 
     /**
      * Returns a system the mod registered. A system calls this in {@link GameSystem#attach} and keeps the result; it is
-     * not meant for the frame.
+     * not meant for the tick.
      *
      * @param <S> the system type
      * @param key the key of the system

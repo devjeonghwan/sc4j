@@ -19,62 +19,62 @@ import java.util.List;
 /**
  * Tests the rollback session over the in-memory transport: machines that predict while the others run behind roll back and reach the same
  * confirmed state hashes and replay as a reference run that waits for every input, also with mixed modes and delays; a delay change never
- * stamps an input before one already sent and fills the loops it skips with empty inputs; an altered game is reported as a desync by every
- * participant; a participant that leaves is reported at the same loop by every other one; the effects of loops that run again are skipped as
+ * stamps an input before one already sent and fills the ticks it skips with empty inputs; an altered game is reported as a desync by every
+ * participant; a participant that leaves is reported at the same tick by every other one; the effects of ticks that run again are skipped as
  * duplicates or cancelled.
  */
 final class RollbackSessionTest {
     private static final int FRAME_COUNT = 600;
-    private static final int FIRST_ORDER_LOOP = 40;
-    private static final int SECOND_ORDER_LOOP = 300;
-    private static final int THIRD_ORDER_LOOP = 420;
-    private static final int ALTER_LOOP = 200;
-    private static final int LEAVE_LOOP = 350;
+    private static final int FIRST_ORDER_TICK = 40;
+    private static final int SECOND_ORDER_TICK = 300;
+    private static final int THIRD_ORDER_TICK = 420;
+    private static final int ALTER_TICK = 200;
+    private static final int LEAVE_TICK = 350;
     private static final int LEAVE_REASON = 7;
     private static final int SLOW_PERIOD = 3;
     private static final int ROLLBACK_DELAY = 1;
     private static final int DELAY = 3;
     private static final int SHORT_DELAY = 2;
     private static final int LONG_DELAY = 5;
-    private static final int LONG_DELAY_LOOP = 50;
-    private static final int SHORT_DELAY_LOOP = 100;
-    private static final int LAST_ORDER_LOOP = 110;
-    private static final int DELAY_CHANGE_FRAMES = 150;
-    private static final int EFFECTS_PER_LOOP = 2;
+    private static final int LONG_DELAY_TICK = 50;
+    private static final int SHORT_DELAY_TICK = 100;
+    private static final int LAST_ORDER_TICK = 110;
+    private static final int DELAY_CHANGE_TICKS = 150;
+    private static final int EFFECTS_PER_TICK = 2;
 
     /**
-     * Records the game loop of every command of the confirmed loops.
+     * Records the tick of every command of the confirmed ticks.
      */
-    private static final class LoopRecorder implements CommandRecorder {
-        private final @NotNull List<@NotNull Integer> commandLoops;
-        private int loopCount;
+    private static final class TickRecorder implements CommandRecorder {
+        private final @NotNull List<@NotNull Integer> commandTicks;
+        private int tickCount;
 
-        private LoopRecorder() {
-            this.commandLoops = new ArrayList<>();
-            this.loopCount    = 0;
+        private TickRecorder() {
+            this.commandTicks = new ArrayList<>();
+            this.tickCount    = 0;
         }
 
         @Override
-        public void startLoop(@NotNull Game game) {
-            this.loopCount++;
+        public void startTick(@NotNull Game game) {
+            this.tickCount++;
         }
 
         @Override
-        public void startConfirmedLoop(long stateHash) {
-            this.loopCount++;
+        public void startConfirmedTick(long stateHash) {
+            this.tickCount++;
         }
 
         @Override
         public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
-            this.commandLoops.add(this.loopCount - 1);
+            this.commandTicks.add(this.tickCount - 1);
         }
     }
 
     /**
-     * Submits two effects per loop: one whose kind is the game's state hash after the loop, which a loop that runs again with another input
+     * Submits two effects per tick: one whose kind is the game's state hash after the tick, which a tick that runs again with another input
      * changes, and one whose kind is the game's player count, which no input changes.
      */
-    private static final class StateEffects implements FrameListener {
+    private static final class StateEffects implements TickListener {
         private final @NotNull RollbackSession session;
 
         private StateEffects(@NotNull RollbackSession session) {
@@ -82,10 +82,10 @@ final class RollbackSessionTest {
         }
 
         @Override
-        public void onFrame(@NotNull Game game, int loop) {
-            this.session.getEffects().submit(loop, "state", game.computeStateHash(), () -> {
+        public void onTick(@NotNull Game game, int tick) {
+            this.session.getEffects().submit(tick, "state", game.computeStateHash(), () -> {
             });
-            this.session.getEffects().submit(loop, "players", game.getPlayerCount(), () -> {
+            this.session.getEffects().submit(tick, "players", game.getPlayerCount(), () -> {
             });
         }
     }
@@ -110,7 +110,7 @@ final class RollbackSessionTest {
         Assertions.assertEquals(reference, machines.get(0).getConfirmedHashes().subList(0, FRAME_COUNT));
         Assertions.assertEquals(reference, machines.get(1).getConfirmedHashes().subList(0, FRAME_COUNT));
         Assertions.assertTrue(machines.get(0).getSession().getRollbackCount() > 0);
-        Assertions.assertTrue(machines.get(0).getSession().getResimulatedFrames() > 0);
+        Assertions.assertTrue(machines.get(0).getSession().getResimulatedTicks() > 0);
         Assertions.assertTrue(machines.get(0).getSession().getTimeSyncHolds() > 0);
         Assertions.assertEquals(0, machines.get(0).getSession().getDesyncMonitor().getMismatchCount());
         Assertions.assertEquals(0, machines.get(1).getSession().getDesyncMonitor().getMismatchCount());
@@ -141,76 +141,76 @@ final class RollbackSessionTest {
     }
 
     @Test
-    void a_delay_change_never_stamps_before_a_sent_input_and_sends_the_skipped_loops_empty() throws IOException {
+    void a_delay_change_never_stamps_before_a_sent_input_and_sends_the_skipped_ticks_empty() throws IOException {
         LockstepPeer peer = new LockstepPeer(0);
         InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(List.of(peer));
-        DelayPolicy policy = (loop, costs, settings, current) -> {
-            int delay = loop < LONG_DELAY_LOOP ? SHORT_DELAY : loop < SHORT_DELAY_LOOP ? LONG_DELAY : ROLLBACK_DELAY;
+        DelayPolicy policy = (tick, costs, settings, current) -> {
+            int delay = tick < LONG_DELAY_TICK ? SHORT_DELAY : tick < SHORT_DELAY_TICK ? LONG_DELAY : ROLLBACK_DELAY;
 
             return new DelayChoice(delay, InputMode.DELAY);
         };
         RollbackGameScenario.Machine machine = this.scenario.createMachine(peer, network.getTransport(peer), 1, RollbackGameScenario.SETTINGS,
-                                                                           policy, LONG_DELAY_LOOP - 1, LONG_DELAY_LOOP, SHORT_DELAY_LOOP,
-                                                                           LAST_ORDER_LOOP);
-        LoopRecorder recorder = new LoopRecorder();
+                                                                           policy, LONG_DELAY_TICK - 1, LONG_DELAY_TICK, SHORT_DELAY_TICK,
+                                                                           LAST_ORDER_TICK);
+        TickRecorder recorder = new TickRecorder();
 
         machine.setRecorder(recorder);
-        RollbackGameScenario.run(List.of(machine), DELAY_CHANGE_FRAMES, (round, index) -> true, () -> {
+        RollbackGameScenario.run(List.of(machine), DELAY_CHANGE_TICKS, (round, index) -> true, () -> {
         });
 
-        // The order of loop 49 runs 2 later; at 50 the delay of 5 skips 52 to 54; at 100 the delay of 1 waits for the first unsent loop 105.
-        Assertions.assertEquals(List.of(LONG_DELAY_LOOP - 1 + SHORT_DELAY, LONG_DELAY_LOOP + LONG_DELAY, SHORT_DELAY_LOOP + LONG_DELAY,
-                                        LAST_ORDER_LOOP + ROLLBACK_DELAY), recorder.commandLoops);
-        Assertions.assertEquals(machine.getSession().getStampFrame() - 1 + ROLLBACK_DELAY + 1, network.getTransport(peer).getHeldTurns(peer));
+        // The order of tick 49 runs 2 later; at 50 the delay of 5 skips 52 to 54; at 100 the delay of 1 waits for the first unsent tick 105.
+        Assertions.assertEquals(List.of(LONG_DELAY_TICK - 1 + SHORT_DELAY, LONG_DELAY_TICK + LONG_DELAY, SHORT_DELAY_TICK + LONG_DELAY,
+                                        LAST_ORDER_TICK + ROLLBACK_DELAY), recorder.commandTicks);
+        Assertions.assertEquals(machine.getSession().getStampTick() - 1 + ROLLBACK_DELAY + 1, network.getTransport(peer).getHeldTurns(peer));
     }
 
     @Test
     void an_altered_game_is_reported_as_a_desync_by_every_participant() throws IOException {
         List<RollbackGameScenario.Machine> machines = this.createMachines(new int[]{DELAY, DELAY}, new InputMode[]{InputMode.DELAY, InputMode.DELAY});
 
-        machines.get(1).setAlteration(ALTER_LOOP);
+        machines.get(1).setAlteration(ALTER_TICK);
         RollbackGameScenario.run(machines, FRAME_COUNT, (round, machine) -> true, () -> {
         });
 
         Assertions.assertTrue(machines.get(0).getSession().getDesyncMonitor().getMismatchCount() > 0);
         Assertions.assertTrue(machines.get(1).getSession().getDesyncMonitor().getMismatchCount() > 0);
-        Assertions.assertEquals(machines.get(0).getConfirmedHashes().subList(0, ALTER_LOOP - 1),
-                                machines.get(1).getConfirmedHashes().subList(0, ALTER_LOOP - 1));
+        Assertions.assertEquals(machines.get(0).getConfirmedHashes().subList(0, ALTER_TICK - 1),
+                                machines.get(1).getConfirmedHashes().subList(0, ALTER_TICK - 1));
     }
 
     @Test
-    void a_participant_that_leaves_a_rollback_game_is_reported_at_the_same_loop_by_every_other_one() throws IOException {
+    void a_participant_that_leaves_a_rollback_game_is_reported_at_the_same_tick_by_every_other_one() throws IOException {
         List<RollbackGameScenario.Machine> machines = this.createMachines(new int[]{ROLLBACK_DELAY, DELAY, ROLLBACK_DELAY},
                                                                           new InputMode[]{InputMode.ROLLBACK, InputMode.ROLLBACK, InputMode.ROLLBACK});
 
-        machines.get(1).setLeave(LEAVE_LOOP, LEAVE_REASON);
+        machines.get(1).setLeave(LEAVE_TICK, LEAVE_REASON);
         RollbackGameScenario.run(machines, FRAME_COUNT, (round, machine) -> machine != 2 || round % SLOW_PERIOD == 0, () -> {
         });
 
-        // The leaver's last input is the one of the loop before the leave plus its delay; loops count from 1.
-        Assertions.assertEquals(List.of((LEAVE_LOOP + DELAY + 1) + " Peer 1 LEFT (" + LEAVE_REASON + ")"), machines.get(0).getDepartures());
+        // The leaver's last input is the one of the tick before the leave plus its delay; the departure takes effect at the tick after it.
+        Assertions.assertEquals(List.of((LEAVE_TICK + DELAY) + " Peer 1 LEFT (" + LEAVE_REASON + ")"), machines.get(0).getDepartures());
         Assertions.assertEquals(machines.get(0).getDepartures(), machines.get(2).getDepartures());
         Assertions.assertEquals(machines.get(0).getConfirmedHashes().subList(0, FRAME_COUNT), machines.get(2).getConfirmedHashes().subList(0, FRAME_COUNT));
         Assertions.assertEquals(0, machines.get(0).getSession().getDesyncMonitor().getMismatchCount());
     }
 
     @Test
-    void the_effects_of_loops_that_run_again_are_skipped_as_duplicates_or_cancelled() throws IOException {
+    void the_effects_of_ticks_that_run_again_are_skipped_as_duplicates_or_cancelled() throws IOException {
         List<RollbackGameScenario.Machine> machines = this.createMachines(new int[]{ROLLBACK_DELAY, ROLLBACK_DELAY},
                                                                           new InputMode[]{InputMode.ROLLBACK, InputMode.ROLLBACK});
         RollbackSession session = machines.get(0).getSession();
 
-        session.setFrameListener(new StateEffects(session));
+        session.setTickListener(new StateEffects(session));
         RollbackGameScenario.run(machines, FRAME_COUNT, (round, machine) -> machine == 0 || round % SLOW_PERIOD == 0, () -> {
         });
 
-        FrameEffects effects = session.getEffects();
+        TickEffects effects = session.getEffects();
 
         Assertions.assertTrue(session.getRollbackCount() > 0);
         Assertions.assertTrue(effects.getSkippedCount() > 0);
         Assertions.assertTrue(effects.getCancelledCount() > 0);
-        Assertions.assertEquals(effects.getPlayedCount() - effects.getCancelledCount(), EFFECTS_PER_LOOP * session.getFrame());
-        Assertions.assertTrue(effects.getPendingCount() <= EFFECTS_PER_LOOP * RollbackGameScenario.MAXIMUM_ROLLBACK_FRAMES);
+        Assertions.assertEquals(effects.getPlayedCount() - effects.getCancelledCount(), EFFECTS_PER_TICK * session.getTick());
+        Assertions.assertTrue(effects.getPendingCount() <= EFFECTS_PER_TICK * RollbackGameScenario.MAXIMUM_ROLLBACK_TICKS);
     }
 
     private @NotNull List<RollbackGameScenario.@NotNull Machine> createMachines(int @NotNull [] delays, @NotNull InputMode @NotNull [] modes) throws IOException {
@@ -221,7 +221,7 @@ final class RollbackSessionTest {
         }
 
         InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(peers);
-        int[] orderLoops = {FIRST_ORDER_LOOP, SECOND_ORDER_LOOP, THIRD_ORDER_LOOP};
+        int[] orderTicks = {FIRST_ORDER_TICK, SECOND_ORDER_TICK, THIRD_ORDER_TICK};
         List<RollbackGameScenario.Machine> machines = new ArrayList<>();
 
         for (int index = 0; index < peers.size(); index++) {
@@ -229,7 +229,7 @@ final class RollbackSessionTest {
 
             machines.add(this.scenario.createMachine(peer, network.getTransport(peer), peers.size(), RollbackGameScenario.SETTINGS,
                                                      RollbackGameScenario.createFixedPolicy(delays[index], modes[index]),
-                                                     orderLoops[index % orderLoops.length]));
+                                                     orderTicks[index % orderTicks.length]));
         }
 
         return machines;

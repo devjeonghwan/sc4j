@@ -8,7 +8,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Tests the simulation watchdog: a frame that runs past the stall time runs the stall listener once on the watchdog's thread, frames that end in
+ * Tests the simulation watchdog: a tick that runs past the stall time runs the stall listener once on the watchdog's thread, ticks that end in
  * time run nothing, and invalid times are refused.
  */
 final class SimulationWatchdogTest {
@@ -19,17 +19,17 @@ final class SimulationWatchdogTest {
      */
     private static final long LISTENER_TIMEOUT_SECONDS = 10;
     /**
-     * The time a stalled frame stays open after its report, several check periods.
+     * The time a stalled tick stays open after its report, several check periods.
      */
     private static final long AFTER_REPORT_MILLISECONDS = 200;
-    private static final long STALLED_FRAME = 42;
+    private static final long STALLED_TICK = 42;
     /**
-     * A stall time no test frame reaches.
+     * A stall time no test tick reaches.
      */
     private static final long LONG_STALL_MILLISECONDS = 10_000;
 
     @Test
-    void a_stalled_frame_runs_the_listener_once_on_the_watchdog_thread() throws InterruptedException {
+    void a_stalled_tick_runs_the_listener_once_on_the_watchdog_thread() throws InterruptedException {
         CountDownLatch reported = new CountDownLatch(1);
         AtomicInteger calls = new AtomicInteger();
         String[] threadName = new String[1];
@@ -40,27 +40,27 @@ final class SimulationWatchdogTest {
                 calls.incrementAndGet();
                 reported.countDown();
             });
-            watchdog.begin(STALLED_FRAME);
+            watchdog.begin(STALLED_TICK);
 
             Assertions.assertTrue(reported.await(LISTENER_TIMEOUT_SECONDS, TimeUnit.SECONDS));
 
             Thread.sleep(AFTER_REPORT_MILLISECONDS);
             watchdog.end();
 
-            Assertions.assertEquals(1, calls.get(), "one report per stalled frame");
+            Assertions.assertEquals(1, calls.get(), "one report per stalled tick");
             Assertions.assertNotEquals(Thread.currentThread().getName(), threadName[0]);
         }
     }
 
     @Test
-    void frames_that_end_in_time_run_nothing() throws InterruptedException {
+    void ticks_that_end_in_time_run_nothing() throws InterruptedException {
         AtomicInteger calls = new AtomicInteger();
 
         try (SimulationWatchdog watchdog = new SimulationWatchdog(LONG_STALL_MILLISECONDS, CHECK_MILLISECONDS)) {
             watchdog.setStallListener(calls::incrementAndGet);
 
-            for (int frame = 0; frame < STALLED_FRAME; frame++) {
-                watchdog.begin(frame);
+            for (int tick = 0; tick < STALLED_TICK; tick++) {
+                watchdog.begin(tick);
                 watchdog.end();
             }
 

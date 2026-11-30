@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.entity.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.entity.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.entity.pool.StandardSlotPolicy;
-import org.fogofwarlabs.sc4j.engine.game.frame.FramePhase;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.random.PcgRandom;
@@ -24,9 +24,9 @@ final class GameDefinitionTest {
     private static final int UNIT_LIMIT = 12;
 
     /**
-     * A system that is a frame phase and does nothing.
+     * A system that is a tick phase and does nothing.
      */
-    private static final class IdlePhaseSystem implements GameSystem, FramePhase {
+    private static final class IdlePhaseSystem implements GameSystem, TickPhase {
         @Override
         public void attach(@NotNull Game game) {
         }
@@ -47,7 +47,7 @@ final class GameDefinitionTest {
         Assertions.assertEquals(0, game.getUnits().getCapacity());
         Assertions.assertEquals(0, definition.getSystemCount());
         Assertions.assertEquals(0, definition.getHookCount());
-        Assertions.assertEquals(0, definition.getFramePhaseCount());
+        Assertions.assertEquals(0, definition.getTickPhaseCount());
     }
 
     @Test
@@ -63,7 +63,7 @@ final class GameDefinitionTest {
 
     @Test
     void build_should_reject_a_phase_of_an_unregistered_system_and_a_column_added_twice() {
-        GameDefinition.Builder builder = new GameDefinition.Builder().addFramePhase(IDLE);
+        GameDefinition.Builder builder = new GameDefinition.Builder().addTickPhase(IDLE);
 
         Assertions.assertThrows(IllegalStateException.class, builder::build);
 
@@ -81,9 +81,9 @@ final class GameDefinitionTest {
                                                                 .setSlotPolicy(EntityKind.SPRITE, StandardSlotPolicy.REUSE_OLDEST)
                                                                 .addColumn(EntityKind.UNIT, LEVEL)
                                                                 .useSystem(IDLE, context -> new IdlePhaseSystem())
-                                                                .addFramePhase(IDLE)
+                                                                .addTickPhase(IDLE)
                                                                 .build();
-        RandomState saved = new PcgRandom(77L, PcgRandom.DEFAULT_STREAM, PcgRandom.DEFAULT_SOURCE_COUNT).saveState();
+        RandomState saved = new PcgRandom(77L, PcgRandom.DEFAULT_STREAM).saveState();
         GameSetup setup = createSetup().setLimits(setupLimits)
                                        .setInitialRandomState(saved)
                                        .setOptions(new GameOptions.Builder().set(START_RESOURCES, 75).build())
@@ -100,7 +100,7 @@ final class GameDefinitionTest {
         Assertions.assertEquals(saved, game.getRandom().saveState());
         Assertions.assertEquals(75, game.getSetup().getOptions().get(START_RESOURCES));
         Assertions.assertEquals(50, GameOptions.DEFAULTS.get(START_RESOURCES));
-        Assertions.assertSame(game.getModSystem(IDLE), game.getFrameRunner().getPhases().get(0));
+        Assertions.assertSame(game.getModSystem(IDLE), game.getTickRunner().getPhases().get(0));
         Assertions.assertEquals(2, game.getPlayers().size());
     }
 
@@ -110,7 +110,7 @@ final class GameDefinitionTest {
         GameDefinition definition = new GameDefinition.Builder().setLimits(limits)
                                                                 .useModPool(EntityKind.UNIT)
                                                                 .build();
-        PcgRandom random = new PcgRandom(1L, PcgRandom.DEFAULT_STREAM, PcgRandom.DEFAULT_SOURCE_COUNT);
+        PcgRandom random = new PcgRandom(1L, PcgRandom.DEFAULT_STREAM);
         Game game = Game.create(definition, createSetup().setRandom(random).build());
 
         Assertions.assertTrue(definition.isModPool(EntityKind.UNIT));

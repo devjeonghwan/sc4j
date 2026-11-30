@@ -145,18 +145,18 @@ final class StandardProductionSystemTest {
         Assertions.assertEquals(20, game.getEconomy().getAmount(player, this.ore));
         Assertions.assertEquals(2, production.getQueueLength(producer));
 
-        this.runFrames(game, SOLDIER_TIME - 1);
+        this.runTicks(game, SOLDIER_TIME - 1);
 
         Assertions.assertEquals(1, production.getRemainingTime(producer));
         Assertions.assertEquals(0, game.getContent().getProgress().getUnitCount(player, this.soldier));
 
-        this.runFrames(game, 1);
+        this.runTicks(game, 1);
 
         Assertions.assertEquals(1, game.getContent().getProgress().getCompletedUnitCount(player, this.soldier));
         Assertions.assertEquals(1, production.getQueueLength(producer));
         Assertions.assertEquals(List.of("cleared 0", "moved 1 to 0"), this.slotEvents);
 
-        this.runFrames(game, SOLDIER_TIME);
+        this.runTicks(game, SOLDIER_TIME);
 
         Assertions.assertEquals(2, game.getContent().getProgress().getUnitCount(player, this.soldier));
         Assertions.assertEquals(2 * SOLDIER_SUPPLY, game.getEconomy().getSupplyUsed(player, this.humans));
@@ -179,7 +179,7 @@ final class StandardProductionSystemTest {
         game.getEconomy().setAmount(player, this.ore, 2 * SOLDIER_COST);
         game.getContent().getProgress().setUnitAvailable(player, this.knight, true);
         production.enqueueUnit(producer, this.soldier);
-        this.runFrames(game, 1);
+        this.runTicks(game, 1);
 
         Assertions.assertTrue(production.cancel(producer, 0, INSTRUCTION_LIMIT));
         Assertions.assertFalse(production.cancel(producer, 0, INSTRUCTION_LIMIT));
@@ -240,7 +240,7 @@ final class StandardProductionSystemTest {
         production.enqueueUnit(producer, this.soldier);
         production.enqueueUnit(producer, this.knight);
         production.enqueueUnit(producer, this.soldier);
-        this.runFrames(game, 1);
+        this.runTicks(game, 1);
 
         Assertions.assertTrue(production.isQueueStarted(producer));
         Assertions.assertEquals(SOLDIER_SUPPLY, game.getEconomy().getSupplyUsed(player, this.humans));
@@ -280,7 +280,7 @@ final class StandardProductionSystemTest {
         Assertions.assertTrue(production.cancel(producer, fitting - 1, INSTRUCTION_LIMIT));
         Assertions.assertEquals(HALL_SUPPLY - SOLDIER_SUPPLY, game.getEconomy().getSupplyUsed(player, this.humans));
 
-        this.runFrames(game, SOLDIER_TIME);
+        this.runTicks(game, SOLDIER_TIME);
 
         Assertions.assertEquals(1, game.getContent().getProgress().getUnitCount(player, this.soldier));
         Assertions.assertEquals(HALL_SUPPLY - SOLDIER_SUPPLY, game.getEconomy().getSupplyUsed(player, this.humans),
@@ -297,7 +297,7 @@ final class StandardProductionSystemTest {
         game.getEconomy().setAmount(player, this.ore, 2 * SOLDIER_COST);
         production.enqueueUnit(producer, this.soldier);
         production.enqueueUnit(producer, this.soldier);
-        this.runFrames(game, 1);
+        this.runTicks(game, 1);
 
         Assertions.assertEquals(SOLDIER_SUPPLY, game.getEconomy().getSupplyUsed(player, this.humans));
 
@@ -306,7 +306,7 @@ final class StandardProductionSystemTest {
         Assertions.assertEquals(0, game.getEconomy().getSupplyUsed(player, this.humans));
         Assertions.assertEquals(0, game.getEconomy().getAmount(player, this.ore), "the spent cost is lost");
 
-        this.runFrames(game, 2 * SOLDIER_TIME);
+        this.runTicks(game, 2 * SOLDIER_TIME);
 
         Assertions.assertEquals(0, game.getContent().getProgress().getUnitCount(player, this.soldier));
     }
@@ -326,7 +326,7 @@ final class StandardProductionSystemTest {
         Assertions.assertEquals(-1, production.enqueueUnit(producer, this.knight));
         Assertions.assertEquals(0, production.enqueueUnit(producer, this.soldier));
 
-        this.runFrames(game, 2 * SOLDIER_TIME);
+        this.runTicks(game, 2 * SOLDIER_TIME);
 
         Assertions.assertEquals(0, game.getContent().getProgress().getUnitCount(player, this.soldier));
         Assertions.assertEquals(0, production.getRemainingTime(producer));
@@ -338,7 +338,7 @@ final class StandardProductionSystemTest {
         Assertions.assertFalse(production.isWaitingForSupply(producer), "the supply is there");
         Assertions.assertEquals(1, production.enqueueUnit(producer, this.knight));
 
-        this.runFrames(game, 2 * SOLDIER_TIME);
+        this.runTicks(game, 2 * SOLDIER_TIME);
 
         Assertions.assertEquals(1, game.getContent().getProgress().getUnitCount(player, this.soldier));
         Assertions.assertEquals(1, game.getContent().getProgress().getUnitCount(player, this.knight));
@@ -360,19 +360,19 @@ final class StandardProductionSystemTest {
         Assertions.assertFalse(production.startUpgrade(producer, this.plating, INSTRUCTION_LIMIT));
         Assertions.assertTrue(production.isResearching(producer));
 
-        this.runFrames(game, TECH_TIME);
+        this.runTicks(game, TECH_TIME);
 
         Assertions.assertTrue(progress.isTechResearched(player, this.shieldWall));
         Assertions.assertFalse(production.startResearch(producer, this.shieldWall, INSTRUCTION_LIMIT));
         Assertions.assertTrue(production.startUpgrade(producer, this.plating, INSTRUCTION_LIMIT));
 
-        this.runFrames(game, UPGRADE_TIME);
+        this.runTicks(game, UPGRADE_TIME);
 
         Assertions.assertEquals(1, progress.getUpgradeLevel(player, this.plating));
         Assertions.assertTrue(production.startUpgrade(producer, this.plating, INSTRUCTION_LIMIT));
         Assertions.assertEquals(0, game.getEconomy().getAmount(player, this.ore));
 
-        this.runFrames(game, UPGRADE_TIME + UPGRADE_TIME);
+        this.runTicks(game, UPGRADE_TIME + UPGRADE_TIME);
 
         Assertions.assertEquals(2, progress.getUpgradeLevel(player, this.plating));
         Assertions.assertFalse(production.isResearching(producer));
@@ -395,13 +395,13 @@ final class StandardProductionSystemTest {
 
         game.getEconomy().setAmount(player, this.ore, SOLDIER_COST);
         production.enqueueUnit(producer, this.soldier);
-        this.runFrames(game, SOLDIER_TIME);
+        this.runTicks(game, SOLDIER_TIME);
 
         Unit trained = this.findUnit(game, this.soldier);
 
         Assertions.assertSame(this.move, trained.getOrderType());
 
-        this.runFrames(game, FRAME_LIMIT);
+        this.runTicks(game, FRAME_LIMIT);
 
         Assertions.assertSame(this.guard, trained.getOrderType());
         Assertions.assertEquals(220, trained.getPositionY());
@@ -421,7 +421,7 @@ final class StandardProductionSystemTest {
         production.setRallyPoint(producer, 100, 220);
         game.getEconomy().setAmount(player, this.ore, SOLDIER_COST);
         production.enqueueUnit(producer, this.soldier);
-        this.runFrames(game, SOLDIER_TIME);
+        this.runTicks(game, SOLDIER_TIME);
 
         Assertions.assertSame(this.move, this.findUnit(game, this.soldier).getOrderType());
         Assertions.assertEquals(List.of(PHASE_INSTRUCTION_LIMIT), this.moveStartLimits);
@@ -441,8 +441,8 @@ final class StandardProductionSystemTest {
         game.getEconomy().setAmount(player, this.ore, SOLDIER_COST);
         production.enqueueUnit(producer, this.soldier);
 
-        for (int frame = 0; frame < FRAME_LIMIT && game.getUnits().isAllocated(victim.getIndex()); frame++) {
-            game.getFrameRunner().runFrame();
+        for (int tick = 0; tick < FRAME_LIMIT && game.getUnits().isAllocated(victim.getIndex()); tick++) {
+            game.getTickRunner().runTick();
         }
 
         Unit trained = this.findUnit(game, this.soldier);
@@ -451,7 +451,7 @@ final class StandardProductionSystemTest {
         Assertions.assertEquals(0, game.getContent().getProgress().getUnitCount(enemy, this.peasant));
         Assertions.assertTrue(trained.getPositionX() > producer.getPositionX());
 
-        game.getFrameRunner().runFrame();
+        game.getTickRunner().runTick();
 
         Assertions.assertSame(this.guard, trained.getOrderType());
     }
@@ -482,9 +482,9 @@ final class StandardProductionSystemTest {
         return Assertions.fail("No unit of " + type);
     }
 
-    private void runFrames(@NotNull Game game, int count) {
-        for (int frame = 0; frame < count; frame++) {
-            game.getFrameRunner().runFrame();
+    private void runTicks(@NotNull Game game, int count) {
+        for (int tick = 0; tick < count; tick++) {
+            game.getTickRunner().runTick();
         }
     }
 
@@ -513,9 +513,9 @@ final class StandardProductionSystemTest {
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
                 .addHook(ProductionSystem.QUEUE_SLOT_CLEARED, context -> (producer, slot) -> this.slotEvents.add("cleared " + slot))
                 .addHook(ProductionSystem.QUEUE_SLOT_MOVED, context -> this::recordSlotMoved)
-                .addFramePhase(StandardProductionSystemTest::updateOrders)
-                .addFramePhase(ProductionSystem.KEY, production -> (StandardProductionSystem) production)
-                .addFramePhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
+                .addTickPhase(StandardProductionSystemTest::updateOrders)
+                .addTickPhase(ProductionSystem.KEY, production -> (StandardProductionSystem) production)
+                .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
 
         StandardCombatSystem.addColumns(builder);
         StandardProductionSystem.addColumns(builder, columnCapacity);

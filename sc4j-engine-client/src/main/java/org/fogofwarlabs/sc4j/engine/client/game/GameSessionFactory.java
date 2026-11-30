@@ -25,8 +25,8 @@ import java.util.List;
  * Creates the {@link GameSession}s of a client: a local game, a replay or a network game of a created engine {@link Game}. Each session gets
  * the view of its game from the factory's {@link GameViewFactory} (the engine default {@link StandardGameView}, or the mod's own view) and a
  * {@link ControllerCommandSource} over the session's controllers in the order this factory documents per kind, on which a replay recorder of
- * the game is set ({@link GameSession#getCommandSource()}). The factory's {@link CommandPoint} says who applies that source: the game's frame
- * runner, whose command source the factory sets, or the mod's own game loop. The mod creates the game and its controllers (computer players,
+ * the game is set ({@link GameSession#getCommandSource()}). The factory's {@link CommandPoint} says who applies that source: the game's tick
+ * runner, whose command source the factory sets, or the mod's own loop. The mod creates the game and its controllers (computer players,
  * replay readers, network turn readers); the factory only connects them to the client.
  */
 public final class GameSessionFactory {
@@ -47,7 +47,7 @@ public final class GameSessionFactory {
 
     /**
      * Creates a {@link GameSessionFactory} instance of the engine defaults: each session shows its game through a {@link StandardGameView},
-     * and the game's frame runner applies the session's commands ({@link CommandPoint#FRAME_RUNNER}).
+     * and the game's tick runner applies the session's commands ({@link CommandPoint#TICK_RUNNER}).
      *
      * @param terrain       the terrain of the games' map
      * @param bounds        the bounds of the games' units, the same the game's systems use
@@ -60,7 +60,7 @@ public final class GameSessionFactory {
                               int fractionBits,
                               @NotNull List<@NotNull ResourceKind> resourceKinds,
                               int @NotNull [] teamColors) {
-        this(createStandardViewFactory(terrain, bounds, fractionBits, resourceKinds, teamColors), CommandPoint.FRAME_RUNNER);
+        this(createStandardViewFactory(terrain, bounds, fractionBits, resourceKinds, teamColors), CommandPoint.TICK_RUNNER);
     }
 
     /**
@@ -83,7 +83,7 @@ public final class GameSessionFactory {
 
     /**
      * Creates a {@link GameSession} instance of a local game: the local player's commands go to a {@link LocalCommandQueue}, which hands
-     * them over first at each frame, then the other controllers in their order.
+     * them over first at each tick, then the other controllers in their order.
      *
      * @param game        the game
      * @param localPlayer the player of the person at this machine
@@ -131,10 +131,10 @@ public final class GameSessionFactory {
 
     /**
      * Creates a {@link GameSession} instance of a network game over an engine network session, the turn-based {@link LockstepSession} or the
-     * frame-stamped {@link RollbackSession}: the local player's commands go to the session's outgoing sink, every player's commands, the local
+     * tick-stamped {@link RollbackSession}: the local player's commands go to the session's outgoing sink, every player's commands, the local
      * player's included, come back through the session's controller, then the other controllers hand over theirs (for example the computer
-     * players every machine runs). The factory attaches the session to the game (its state hashes), and the game session runs a frame only once
-     * the network session lets it. A rollback session runs game loops again after a rollback, so its game takes no other controller.
+     * players every machine runs). The factory attaches the session to the game (its state hashes), and the game session runs a tick only once
+     * the network session lets it. A rollback session runs ticks again after a rollback, so its game takes no other controller.
      *
      * @param game        the game
      * @param localPlayer the player of the person at this machine, or {@code null} for an observer
@@ -163,7 +163,7 @@ public final class GameSessionFactory {
     /**
      * Creates a {@link GameSession} instance of a network game of a mod's own network protocol: the local player's commands go to the network
      * session's outgoing sink, and every player's commands, the local player's included, come back with the turns through the network
-     * controllers. The client runs a frame only once the protocol's turns arrived.
+     * controllers. The client runs a tick only once the protocol's turns arrived.
      *
      * @param game        the game
      * @param localPlayer the player of the person at this machine
@@ -186,8 +186,8 @@ public final class GameSessionFactory {
         GameView view = this.viewFactory.createView(game, localPlayer);
         ControllerCommandSource source = new ControllerCommandSource(controllers);
 
-        if (this.commandPoint == CommandPoint.FRAME_RUNNER) {
-            game.getFrameRunner().setCommandSource(source);
+        if (this.commandPoint == CommandPoint.TICK_RUNNER) {
+            game.getTickRunner().setCommandSource(source);
         }
 
         return new GameSession(kind, game, localPlayer, view, this.commandPoint, source, commandSink, networkSession);

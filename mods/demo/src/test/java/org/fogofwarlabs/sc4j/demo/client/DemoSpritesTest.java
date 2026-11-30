@@ -47,7 +47,7 @@ final class DemoSpritesTest {
     private static final int UP = 0;
     private static final double MINIMUM_STAGE_SHARE = 0.25;
     private static final double MAXIMUM_STAGE_SHARE = 0.42;
-    private static final int IMPACT_LOOPS = 30;
+    private static final int IMPACT_TICKS = 30;
 
     private static @NotNull GameView createView(@NotNull DemoGameScenario scenario, @NotNull Game game, @NotNull MapModel map) {
         return new StandardGameView(game, null, map.getTerrain(), game.getModSystem(TableUnitBounds.KEY), StandardCombatSystem.FRACTION_BITS,
@@ -76,7 +76,7 @@ final class DemoSpritesTest {
     }
 
     @Test
-    void construction_shows_foundation_frame_and_half_walls_over_the_thirds_of_the_build_then_the_done_building() throws IOException {
+    void construction_shows_foundation_tick_and_half_walls_over_the_thirds_of_the_build_then_the_done_building() throws IOException {
         try (DemoGameScenario scenario = new DemoGameScenario()) {
             GameSetup setup = scenario.createSetup(SEED);
             Game game = scenario.getGames().createGame(setup);
@@ -85,7 +85,7 @@ final class DemoSpritesTest {
             UnitView building = null;
 
             for (int frame = 0; frame < FRAME_LIMIT && building == null && !DemoGames.isOver(game); frame++) {
-                game.getFrameRunner().runFrame();
+                game.getTickRunner().runTick();
                 building = findNewConstruction(game, view);
             }
 
@@ -101,11 +101,11 @@ final class DemoSpritesTest {
             Assertions.assertNotNull(sprite);
 
             while (building.getConstructionProgress() < UnitView.COMPLETE && building.isPlaced() && building.getType() == type) {
-                columns.add(sprite.selectFrame(building, UP, view.getFrame()));
-                game.getFrameRunner().runFrame();
+                columns.add(sprite.selectFrame(building, UP, view.getGameTime()));
+                game.getTickRunner().runTick();
             }
 
-            Assertions.assertEquals(DONE_COLUMN, sprite.selectFrame(building, UP, view.getFrame()), "the done building");
+            Assertions.assertEquals(DONE_COLUMN, sprite.selectFrame(building, UP, view.getGameTime()), "the done building");
 
             for (int column = 0; column < STAGES; column++) {
                 int stage = column;
@@ -134,7 +134,7 @@ final class DemoSpritesTest {
             ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
             for (int frame = 0; frame < FRAME_LIMIT && view.getProjectiles().isEmpty() && !DemoGames.isOver(game); frame++) {
-                game.getFrameRunner().runFrame();
+                game.getTickRunner().runTick();
             }
 
             Assertions.assertFalse(view.getProjectiles().isEmpty(), "a ranged unit shoots");
@@ -154,8 +154,8 @@ final class DemoSpritesTest {
 
                 draw(canvas, viewport, world);
 
-                for (int loop = 0; loop < IMPACT_LOOPS && projectiles.getImpactCount() == 0; loop++) {
-                    game.getFrameRunner().runFrame();
+                for (int loop = 0; loop < IMPACT_TICKS && projectiles.getImpactCount() == 0; loop++) {
+                    game.getTickRunner().runTick();
                     draw(canvas, viewport, world);
                 }
 

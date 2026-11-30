@@ -17,15 +17,15 @@ import java.util.List;
 
 /**
  * Holds one participant's decoded turn of the engine {@link LockstepSession}: the sender's latest state hash, if it had one, and the commands
- * of the player it plays in the order it submitted them. {@link CommandFrameWriter} writes the turns; {@link #read} decodes them with the session's
+ * of the player it plays in the order it submitted them. {@link CommandTurnWriter} writes the turns; {@link #read} decodes them with the session's
  * {@link CommandRegistry}.
  * <p>
- * The turn bytes are little-endian: a flags byte ({@link #STATE_HASH_FLAG} when a state hash follows), then the hash's frame (four bytes) and
+ * The turn bytes are little-endian: a flags byte ({@link #STATE_HASH_FLAG} when a state hash follows), then the hash's tick (four bytes) and
  * the hash (eight bytes) if present, the number of commands (two bytes), and for each command its type id (two bytes), its payload length
  * (two bytes) and its payload as the type's codec writes it. A turn names no player: the commands are those of the player the sending peer
  * plays.
  */
-public final class CommandFrame {
+public final class CommandTurn {
     /**
      * The flag of a turn that carries its sender's state hash.
      */
@@ -47,7 +47,7 @@ public final class CommandFrame {
      */
     private static final int FLAGS_LENGTH = 1;
     /**
-     * The length of the state hash fields: the hash's frame and the hash.
+     * The length of the state hash fields: the hash's tick and the hash.
      */
     private static final int STATE_HASH_LENGTH = Integer.BYTES + STATE_HASH_BYTES;
     /**
@@ -84,7 +84,7 @@ public final class CommandFrame {
      * @return the decoded turn
      * @throws IOException if the bytes are not a turn of the engine format or the turn is invalid
      */
-    public static @NotNull CommandFrame read(@NotNull PeerTurn turn, @Nullable Player player,
+    public static @NotNull CommandTurn read(@NotNull PeerTurn turn, @Nullable Player player,
                                              @NotNull CommandRegistry<? extends CommandType<?>> commands) throws IOException {
         byte[] bytes = turn.getTurn();
         CommandInput input = new CommandInput(bytes);
@@ -96,7 +96,7 @@ public final class CommandFrame {
         }
 
         boolean hasStateHash = (flags & STATE_HASH_FLAG) != 0;
-        int hashFrame = hasStateHash ? input.readInt() : 0;
+        int hashTick = hasStateHash ? input.readInt() : 0;
         long stateHash = hasStateHash ? input.readUnsigned(STATE_HASH_BYTES) : 0L;
         int count = input.readUnsignedShort();
 
@@ -136,7 +136,7 @@ public final class CommandFrame {
             throw Exceptions.newIOException("The turn of {0} has {1} bytes after its commands.", turn.getPeer(), input.getRemaining());
         }
 
-        return new CommandFrame(turn.getPeer(), player, hasStateHash, hashFrame, stateHash, entries, bytes,
+        return new CommandTurn(turn.getPeer(), player, hasStateHash, hashTick, stateHash, entries, bytes,
                                 FLAGS_LENGTH + (hasStateHash ? STATE_HASH_LENGTH : 0));
     }
 
@@ -146,10 +146,10 @@ public final class CommandFrame {
      *
      * @param peer   the participant
      * @param player the player the participant plays, or {@code null} for an observer
-     * @return the created {@link CommandFrame} instance
+     * @return the created {@link CommandTurn} instance
      */
-    public static @NotNull CommandFrame createEmpty(@NotNull LockstepPeer peer, @Nullable Player player) {
-        return new CommandFrame(peer, player, false, 0, 0L, new ArrayList<>(), EMPTY_TURN, FLAGS_LENGTH);
+    public static @NotNull CommandTurn createEmpty(@NotNull LockstepPeer peer, @Nullable Player player) {
+        return new CommandTurn(peer, player, false, 0, 0L, new ArrayList<>(), EMPTY_TURN, FLAGS_LENGTH);
     }
 
     private static <C> @NotNull Entry<C> readEntry(@NotNull CommandType<C> type, @NotNull CommandInput payload) throws IOException {
@@ -160,18 +160,18 @@ public final class CommandFrame {
     private final @NotNull LockstepPeer peer;
     private final @Nullable Player player;
     private final boolean stateHashPresent;
-    private final int hashFrame;
+    private final int hashTick;
     private final long stateHash;
     private final @NotNull List<@NotNull Entry<?>> entries;
     private final byte @NotNull [] turn;
     private final int commandsOffset;
 
-    private CommandFrame(@NotNull LockstepPeer peer, @Nullable Player player, boolean stateHashPresent, int hashFrame, long stateHash,
+    private CommandTurn(@NotNull LockstepPeer peer, @Nullable Player player, boolean stateHashPresent, int hashTick, long stateHash,
                          @NotNull List<@NotNull Entry<?>> entries, byte @NotNull [] turn, int commandsOffset) {
         this.peer             = peer;
         this.player           = player;
         this.stateHashPresent = stateHashPresent;
-        this.hashFrame        = hashFrame;
+        this.hashTick         = hashTick;
         this.stateHash        = stateHash;
         this.entries          = Collections.unmodifiableList(entries);
         this.turn             = turn;
@@ -200,10 +200,10 @@ public final class CommandFrame {
     }
 
     /**
-     * @return the frame the carried state hash belongs to, {@code 0} without one
+     * @return the tick the carried state hash belongs to, {@code 0} without one
      */
-    public int getHashFrame() {
-        return this.hashFrame;
+    public int getHashTick() {
+        return this.hashTick;
     }
 
     /**
@@ -227,7 +227,7 @@ public final class CommandFrame {
      * @param other the other turn
      * @return {@code true} if both turns carry the same commands, {@code false} otherwise
      */
-    public boolean hasSameCommands(@NotNull CommandFrame other) {
+    public boolean hasSameCommands(@NotNull CommandTurn other) {
         return Arrays.equals(this.turn, this.commandsOffset, this.turn.length, other.turn, other.commandsOffset, other.turn.length);
     }
 
@@ -253,8 +253,8 @@ public final class CommandFrame {
      */
     @Override
     public @NotNull String toString() {
-        String hash = this.stateHashPresent ? this.hashFrame + ":" + Long.toHexString(this.stateHash) : "none";
+        String hash = this.stateHashPresent ? this.hashTick + ":" + Long.toHexString(this.stateHash) : "none";
 
-        return "CommandFrame[" + this.peer + ", hash " + hash + ", commands " + this.entries.size() + "]";
+        return "CommandTurn[" + this.peer + ", hash " + hash + ", commands " + this.entries.size() + "]";
     }
 }

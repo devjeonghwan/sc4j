@@ -10,7 +10,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Issues, queues and finishes the orders of units and dispatches the current order each frame. Commands, abilities, combat,
+ * Issues, queues and finishes the orders of units and dispatches the current order each tick. Commands, abilities, combat,
  * production and computer players issue and finish orders here; what an order does is the {@link OrderBehavior} the mod
  * registers per order type in the order system's {@link OrderRegistry}.
  * <p>
@@ -22,7 +22,7 @@ import org.jetbrains.annotations.Nullable;
  * An order behavior may run animation programs (for example to return a unit to its idle animation when its order changes); the
  * operations that can change the current order take the instruction limit of each such run.
  * <p>
- * Determinism contract: the unit phase calls {@link #update} once per unit and running frame, in pool order; issuing
+ * Determinism contract: the unit phase calls {@link #update} once per unit and running tick, in pool order; issuing
  * and queuing change only the named unit's queue, in call order, draw no random value and take queue nodes from the
  * implementation's pool without allocating.
  */
@@ -79,7 +79,7 @@ public interface OrderSystem extends GameSystem {
     void finishOrder(@NotNull Unit unit, int instructionLimit);
 
     /**
-     * Runs the current order of one unit for one frame.
+     * Runs the current order of one unit for one tick.
      *
      * @param unit             the unit
      * @param instructionLimit the instruction limit of each animation program run the order starts

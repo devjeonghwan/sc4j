@@ -8,7 +8,7 @@ package org.fogofwarlabs.sc4j.engine.path;
  * Regions and components are plain indices of the terrain structure, not content identities: {@code 0} up to {@link #getRegionCapacity()}.
  * Positions are map pixels; centers are fixed-point values with {@value #FIXED_POINT_SHIFT} fraction bits.
  * <p>
- * Determinism contract: a graph changes only between frames the mod's terrain phases run in; the queries change nothing and allocate nothing.
+ * Determinism contract: a graph changes only between ticks the mod's terrain phases run in; the queries change nothing and allocate nothing.
  */
 public interface RegionGraph {
     /**

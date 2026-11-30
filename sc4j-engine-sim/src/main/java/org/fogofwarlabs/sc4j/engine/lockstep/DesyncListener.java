@@ -11,9 +11,9 @@ public interface DesyncListener {
      * Called when a received turn does not match the local simulation.
      *
      * @param turn          the received turn
-     * @param frame         the frame about to run when the turn was checked
+     * @param tick          the tick about to run when the turn was checked, with the game in its state before it
      * @param failure       the description of the mismatch
      * @param mismatchCount the mismatches detected so far, this one included
      */
-    void onDesync(@NotNull PeerTurn turn, int frame, @NotNull String failure, int mismatchCount);
+    void onDesync(@NotNull PeerTurn turn, int tick, @NotNull String failure, int mismatchCount);
 }

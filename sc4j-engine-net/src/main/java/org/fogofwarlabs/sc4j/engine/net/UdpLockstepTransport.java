@@ -46,7 +46,7 @@ public final class UdpLockstepTransport extends DatagramLockstepTransport<InetSo
      * @param endpoint     the local datagram endpoint, which the caller closes after the session
      * @param clock        the clock of the resends and timeouts
      * @param timeouts     the timing
-     * @param delivery     how the local turns get through lost datagrams: {@link TurnDelivery#REDUNDANT} for frame-stamped inputs
+     * @param delivery     how the local turns get through lost datagrams: {@link TurnDelivery#REDUNDANT} for tick-stamped inputs
      * @param sessionId    the id of the session, the same on every machine (the lobby's), which tells its datagrams from others
      * @param participants every participant in execution order with its endpoint's address, the local one included; copied
      * @param localPeer    the local participant, one of the participants

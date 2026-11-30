@@ -61,7 +61,7 @@ import java.util.*;
  *     index (two bytes, {@link #OBSERVER_SLOT} for an observer), its faction, its ready flag (one byte) and its {@link LobbyMapState} code
  *     (one byte, {@link LobbyMapState#getCode()});</li>
  *     <li>slot request (5, joiner): the requested slot index (two bytes);</li>
- *     <li>start (6, host): the session id (four bytes), the frames per turn and the latency turns (two bytes each), the participant count (one
+ *     <li>start (6, host): the session id (four bytes), the ticks per turn and the latency turns (two bytes each), the participant count (one
  *     byte) and per participant its peer number (two bytes), its address length (one byte), address bytes and game port (two bytes), then
  *     the setup's length (four bytes) and the setup in the wire form of the {@link GameSetupCodec};</li>
  *     <li>room (7, host): the room's map;</li>
@@ -640,8 +640,8 @@ public final class NetworkLobby implements GameLobby, Closeable {
     }
 
     /**
-     * Starts the game: sends every member the session id, the turn timing, the rules of a frame-stamped game, the participants' game addresses
-     * and the setup. With rollback settings every machine plays the game in a frame-stamped
+     * Starts the game: sends every member the session id, the turn timing, the rules of a tick-stamped game, the participants' game addresses
+     * and the setup. With rollback settings every machine plays the game in a tick-stamped
      * {@link org.fogofwarlabs.sc4j.engine.rollback.RollbackSession} under these rules, which nobody changes during the game; without, in a
      * turn-based {@link LockstepSession}.
      * <p>
@@ -650,7 +650,7 @@ public final class NetworkLobby implements GameLobby, Closeable {
      *
      * @param setup    the game setup with its seed
      * @param schedule the turn timing
-     * @param rollback the rules of a frame-stamped game, or {@code null} for a turn-based game
+     * @param rollback the rules of a tick-stamped game, or {@code null} for a turn-based game
      * @return the started game at this machine
      * @throws IOException              if a joiner's connection fails
      * @throws IllegalStateException    if this machine joined the room, the game started, or a member is not ready or misses the map
@@ -711,14 +711,14 @@ public final class NetworkLobby implements GameLobby, Closeable {
         int sessionId = new SecureRandom().nextInt();
         byte[] message = this.createMessage(MessageType.START, output -> {
             output.writeInt(sessionId);
-            output.writeShort(schedule.getFramesPerTurn());
+            output.writeShort(schedule.getTicksPerTurn());
             output.writeShort(schedule.getLatencyTurns());
             output.writeBoolean(rollback != null);
 
             if (rollback != null) {
                 output.writeShort(rollback.getMaximumDelay());
                 output.writeBoolean(rollback.isRollbackAllowed());
-                output.writeShort(rollback.getMaximumRollbackFrames());
+                output.writeShort(rollback.getMaximumRollbackTicks());
                 output.writeShort(rollback.getHashInterval());
             }
             output.writeByte(this.members.size());
@@ -1377,7 +1377,7 @@ public final class NetworkLobby implements GameLobby, Closeable {
 
     private @NotNull NetworkGameStart readStart(@NotNull LobbyConnection connection, @NotNull DataInputStream input) throws IOException {
         int sessionId = input.readInt();
-        int framesPerTurn = input.readUnsignedShort();
+        int ticksPerTurn = input.readUnsignedShort();
         int latencyTurns = input.readUnsignedShort();
         RollbackSettings rollback = input.readBoolean() ? this.readRollbackSettings(input) : null;
         int count = input.readUnsignedByte();
@@ -1432,25 +1432,25 @@ public final class NetworkLobby implements GameLobby, Closeable {
         }
 
         try {
-            return new NetworkGameStart(sessionId, new TurnSchedule(framesPerTurn, latencyTurns), rollback, setup, started, addresses, linkPeers,
+            return new NetworkGameStart(sessionId, new TurnSchedule(ticksPerTurn, latencyTurns), rollback, setup, started, addresses, linkPeers,
                                         local);
         } catch (IllegalArgumentException exception) {
-            throw Exceptions.newIOException(exception, "Invalid turn timing of the start: {0} frames per turn, {1} turns in transit",
-                                            framesPerTurn, latencyTurns);
+            throw Exceptions.newIOException(exception, "Invalid turn timing of the start: {0} ticks per turn, {1} turns in transit",
+                                            ticksPerTurn, latencyTurns);
         }
     }
 
     private @NotNull RollbackSettings readRollbackSettings(@NotNull DataInputStream input) throws IOException {
         int maximumDelay = input.readUnsignedShort();
         boolean rollbackAllowed = input.readBoolean();
-        int maximumRollbackFrames = input.readUnsignedShort();
+        int maximumRollbackTicks = input.readUnsignedShort();
         int hashInterval = input.readUnsignedShort();
 
         try {
-            return new RollbackSettings(maximumDelay, rollbackAllowed, maximumRollbackFrames, hashInterval);
+            return new RollbackSettings(maximumDelay, rollbackAllowed, maximumRollbackTicks, hashInterval);
         } catch (IllegalArgumentException exception) {
-            throw Exceptions.newIOException(exception, "Invalid rollback settings of the start: delay up to {0}, {1} frames ahead, a hash every {2} frames",
-                                            maximumDelay, maximumRollbackFrames, hashInterval);
+            throw Exceptions.newIOException(exception, "Invalid rollback settings of the start: delay up to {0}, {1} ticks ahead, a hash every {2} ticks",
+                                            maximumDelay, maximumRollbackTicks, hashInterval);
         }
     }
 

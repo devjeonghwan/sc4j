@@ -61,29 +61,29 @@ final class StandardProjectileSystemTest {
         int fullHitPoints = target.getHitPoints();
 
         game.getOrders().issue(attacker, this.attack, 0, 0, target, INSTRUCTION_LIMIT);
-        game.getFrameRunner().runFrame();
+        game.getTickRunner().runTick();
 
         Assertions.assertEquals(1, projectiles.getActiveCount());
         Assertions.assertEquals(fullHitPoints, target.getHitPoints());
 
         Projectile projectile = this.findProjectile(game);
-        int frames = 1;
+        int ticks = 1;
 
-        while (projectiles.getActiveCount() != 0 && frames < FRAME_LIMIT) {
+        while (projectiles.getActiveCount() != 0 && ticks < FRAME_LIMIT) {
             int previousX = projectile.getPositionX();
 
-            game.getFrameRunner().runFrame();
-            frames++;
+            game.getTickRunner().runTick();
+            ticks++;
 
             Assertions.assertTrue(projectiles.getActiveCount() == 0 || projectile.getPositionX() > previousX);
         }
 
-        Assertions.assertTrue(frames > 2);
+        Assertions.assertTrue(ticks > 2);
         Assertions.assertEquals(target.getPositionX(), projectile.getPositionX());
         Assertions.assertEquals(fullHitPoints - ARROW_DAMAGE * POINT, target.getHitPoints());
 
-        for (int frame = 0; frame < FRAME_LIMIT && game.getUnits().isAllocated(target.getIndex()); frame++) {
-            game.getFrameRunner().runFrame();
+        for (int tick = 0; tick < FRAME_LIMIT && game.getUnits().isAllocated(target.getIndex()); tick++) {
+            game.getTickRunner().runTick();
         }
 
         Assertions.assertFalse(game.getUnits().isAllocated(target.getIndex()));
@@ -102,8 +102,8 @@ final class StandardProjectileSystemTest {
 
         Unit bystander = this.createUnit(game, 1, 300, 40);
 
-        for (int frame = 0; frame < FRAME_LIMIT && projectiles.getActiveCount() != 0; frame++) {
-            game.getFrameRunner().runFrame();
+        for (int tick = 0; tick < FRAME_LIMIT && projectiles.getActiveCount() != 0; tick++) {
+            game.getTickRunner().runTick();
         }
 
         Assertions.assertEquals(0, projectiles.getActiveCount());
@@ -121,10 +121,10 @@ final class StandardProjectileSystemTest {
 
         Assertions.assertTrue(projectiles.launch(this.bow, attacker, target, INSTRUCTION_LIMIT));
 
-        for (int frame = 0; frame < flightTime; frame++) {
+        for (int tick = 0; tick < flightTime; tick++) {
             Assertions.assertEquals(1, projectiles.getActiveCount());
 
-            game.getFrameRunner().runFrame();
+            game.getTickRunner().runTick();
         }
 
         Assertions.assertEquals(0, projectiles.getActiveCount());
@@ -164,9 +164,9 @@ final class StandardProjectileSystemTest {
                 .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
                 .useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(maximumFlightTime, SkirmishScenario.MOTION_MODEL))
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
-                .addFramePhase(StandardProjectileSystemTest::updateOrders)
-                .addFramePhase(ProjectileSystem.KEY, projectiles -> (StandardProjectileSystem) projectiles)
-                .addFramePhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
+                .addTickPhase(StandardProjectileSystemTest::updateOrders)
+                .addTickPhase(ProjectileSystem.KEY, projectiles -> (StandardProjectileSystem) projectiles)
+                .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
 
         StandardCombatSystem.addColumns(builder);
         builder.getContent().getOrderTypes().register(this.attack, new OrderDefinition.Builder().build());

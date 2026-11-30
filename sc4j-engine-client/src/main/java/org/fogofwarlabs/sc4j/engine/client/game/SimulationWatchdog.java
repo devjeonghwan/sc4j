@@ -6,16 +6,16 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Watches the simulation frames of a client for a frame that does not return: when one frame has run longer than the stall time, a daemon thread
+ * Watches the simulation ticks of a client for a tick that does not return: when one tick has run longer than the stall time, a daemon thread
  * logs the simulation thread's stack once at {@code WARN} as {@code SIM STALL} and then runs the stall listener ({@link #setStallListener}) on its
  * own thread, for example to save the running game's replay ({@link ReplayAutosave#saveStalled}) before the user closes the window.
  * <p>
- * The simulation thread marks each frame with {@link #begin} and {@link #end}; the watchdog reads only these marks and never touches the game.
- * Its thread starts with the first frame and ends with {@link #close}.
+ * The simulation thread marks each tick with {@link #begin} and {@link #end}; the watchdog reads only these marks and never touches the game.
+ * Its thread starts with the first tick and ends with {@link #close}.
  */
 public final class SimulationWatchdog implements AutoCloseable {
     /**
-     * The time a frame may run before it counts as stalled.
+     * The time a tick may run before it counts as stalled.
      */
     public static final long DEFAULT_STALL_MILLISECONDS = 5_000;
     /**
@@ -31,17 +31,17 @@ public final class SimulationWatchdog implements AutoCloseable {
      * Logs the stack of a stalled simulation thread.
      *
      * @param thread       the simulation thread
-     * @param currentFrame the stalled frame
-     * @param milliseconds how long the frame has run
+     * @param currentTick  the stalled tick
+     * @param milliseconds how long the tick has run
      */
-    private static void report(@NotNull Thread thread, long currentFrame, long milliseconds) {
+    private static void report(@NotNull Thread thread, long currentTick, long milliseconds) {
         StringBuilder stack = new StringBuilder();
 
         for (StackTraceElement element : thread.getStackTrace()) {
             stack.append(System.lineSeparator()).append("    at ").append(element);
         }
 
-        LOGGER.warning("SIM STALL: frame {0} has run {1} ms on thread {2}{3}", currentFrame, milliseconds, thread.getName(), stack);
+        LOGGER.warning("SIM STALL: tick {0} has run {1} ms on thread {2}{3}", currentTick, milliseconds, thread.getName(), stack);
     }
 
 
@@ -50,15 +50,15 @@ public final class SimulationWatchdog implements AutoCloseable {
 
     private volatile @Nullable Thread simulationThread;
     /**
-     * The start of the running frame, {@code 0} between frames.
+     * The start of the running tick, {@code 0} between ticks.
      */
-    private volatile long frameStartNanoseconds;
-    private volatile long frame;
+    private volatile long tickStartNanoseconds;
+    private volatile long tick;
     private volatile @Nullable Runnable stallListener;
 
-    private long reportedFrameStartNanoseconds;
+    private long reportedTickStartNanoseconds;
     /**
-     * Whether the watchdog thread was started (or the watchdog closed before the first frame); read on every frame.
+     * Whether the watchdog thread was started (or the watchdog closed before the first tick); read on every tick.
      */
     private volatile boolean started;
     private @Nullable Thread watchdog;
@@ -73,7 +73,7 @@ public final class SimulationWatchdog implements AutoCloseable {
     /**
      * Creates a {@link SimulationWatchdog} instance.
      *
-     * @param stallMilliseconds the time a frame may run before it counts as stalled
+     * @param stallMilliseconds the time a tick may run before it counts as stalled
      * @param checkMilliseconds the period of the watchdog's check
      * @throws IllegalArgumentException if a time is not positive
      */
@@ -85,18 +85,18 @@ public final class SimulationWatchdog implements AutoCloseable {
         this.stallNanoseconds  = stallMilliseconds * NANOSECONDS_PER_MILLISECOND;
         this.checkMilliseconds = checkMilliseconds;
 
-        this.simulationThread      = null;
-        this.frameStartNanoseconds = 0;
-        this.frame                 = 0;
-        this.stallListener         = null;
+        this.simulationThread     = null;
+        this.tickStartNanoseconds = 0;
+        this.tick                 = 0;
+        this.stallListener        = null;
 
-        this.reportedFrameStartNanoseconds = 0;
-        this.started                       = false;
-        this.watchdog                      = null;
+        this.reportedTickStartNanoseconds = 0;
+        this.started                      = false;
+        this.watchdog                     = null;
     }
 
     /**
-     * Sets what runs once per stalled frame after its report, on the watchdog thread.
+     * Sets what runs once per stalled tick after its report, on the watchdog thread.
      *
      * @param listener the listener, or {@code null} for none
      */
@@ -105,28 +105,28 @@ public final class SimulationWatchdog implements AutoCloseable {
     }
 
     /**
-     * Marks the start of a simulation frame on the calling thread, starting the watchdog thread on first use.
+     * Marks the start of a simulation tick on the calling thread, starting the watchdog thread on first use.
      *
-     * @param currentFrame the frame about to run
+     * @param currentTick the tick about to run
      */
-    public void begin(long currentFrame) {
+    public void begin(long currentTick) {
         if (!this.started) {
             this.start();
         }
 
         this.simulationThread = Thread.currentThread();
-        this.frame            = currentFrame;
+        this.tick             = currentTick;
 
         long now = System.nanoTime();
 
-        this.frameStartNanoseconds = now == 0 ? 1 : now;
+        this.tickStartNanoseconds = now == 0 ? 1 : now;
     }
 
     /**
-     * Marks the end of the running simulation frame.
+     * Marks the end of the running simulation tick.
      */
     public void end() {
-        this.frameStartNanoseconds = 0;
+        this.tickStartNanoseconds = 0;
     }
 
     private synchronized void start() {
@@ -152,18 +152,18 @@ public final class SimulationWatchdog implements AutoCloseable {
                 return;
             }
 
-            long observedFrameStartNanoseconds = this.frameStartNanoseconds;
+            long observedTickStartNanoseconds = this.tickStartNanoseconds;
             Thread thread = this.simulationThread;
 
-            if (observedFrameStartNanoseconds == 0 || thread == null ||
-                observedFrameStartNanoseconds == this.reportedFrameStartNanoseconds ||
-                System.nanoTime() - observedFrameStartNanoseconds < this.stallNanoseconds) {
+            if (observedTickStartNanoseconds == 0 || thread == null ||
+                observedTickStartNanoseconds == this.reportedTickStartNanoseconds ||
+                System.nanoTime() - observedTickStartNanoseconds < this.stallNanoseconds) {
                 continue;
             }
 
-            this.reportedFrameStartNanoseconds = observedFrameStartNanoseconds;
+            this.reportedTickStartNanoseconds = observedTickStartNanoseconds;
 
-            report(thread, this.frame, (System.nanoTime() - observedFrameStartNanoseconds) / NANOSECONDS_PER_MILLISECOND);
+            report(thread, this.tick, (System.nanoTime() - observedTickStartNanoseconds) / NANOSECONDS_PER_MILLISECOND);
 
             Runnable listener = this.stallListener;
 
@@ -178,7 +178,7 @@ public final class SimulationWatchdog implements AutoCloseable {
     }
 
     /**
-     * Stops the watchdog thread; later frames are no longer watched.
+     * Stops the watchdog thread; later ticks are no longer watched.
      */
     @Override
     public synchronized void close() {

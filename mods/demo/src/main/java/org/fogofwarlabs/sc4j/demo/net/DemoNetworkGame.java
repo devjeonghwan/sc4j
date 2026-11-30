@@ -28,9 +28,9 @@ import java.util.concurrent.locks.LockSupport;
 /**
  * Runs one machine's part of a demo network game as its room started it: the game of the start's setup, the engine's lockstep transport on
  * the room's network (the machine's game endpoint on this computer, the overlay over Beacon.Link), the engine network session the start
- * names (the turn-based lockstep session, or the frame-stamped rollback session at the demo's game loop time) and the network game session of
- * the engine's {@link org.fogofwarlabs.sc4j.engine.client.game.GameSessionFactory}, with a replay recorder of the confirmed game loops. Every
- * machine records the same commands at the same game loops, so the replays of one game are equal on every machine.
+ * names (the turn-based lockstep session, or the tick-stamped rollback session at the demo's tick time) and the network game session of
+ * the engine's {@link org.fogofwarlabs.sc4j.engine.client.game.GameSessionFactory}, with a replay recorder of the confirmed ticks. Every
+ * machine records the same commands at the same ticks, so the replays of one game are equal on every machine.
  * <p>
  * The computer players of the setup run on every machine (the engine computer player system); the person at this machine plays the slot of
  * its member and submits to the session's command sink.
@@ -69,7 +69,7 @@ public final class DemoNetworkGame implements Closeable {
     private boolean left;
 
     /**
-     * Creates a {@link DemoNetworkGame} instance before the game's first loop. The game keeps the room's connections open while it runs, so
+     * Creates a {@link DemoNetworkGame} instance before the game's first tick. The game keeps the room's connections open while it runs, so
      * that the start reaches every member, and closes the room with itself.
      *
      * @param start              the started game of the room
@@ -80,7 +80,7 @@ public final class DemoNetworkGame implements Closeable {
      * @param maps               the demo maps
      * @param games              the demo's games
      * @param format             the replay format of the recording
-     * @param checkpointInterval the game loops between two state hash checkpoints of the recording
+     * @param checkpointInterval the ticks between two state hash checkpoints of the recording
      * @throws IllegalArgumentException if the demo has no map of the start's setup
      */
     public DemoNetworkGame(@NotNull NetworkGameStart start, @NotNull DemoLobby room, @NotNull NetworkClock clock,
@@ -115,10 +115,6 @@ public final class DemoNetworkGame implements Closeable {
         this.left = false;
 
         this.session.setRecorder(this.recorder);
-
-        if (this.network instanceof RollbackSession rollback) {
-            rollback.getCosts().setFrameMillis(DemoGameScene.LOOP_MILLISECONDS);
-        }
     }
 
     /**
@@ -172,12 +168,12 @@ public final class DemoNetworkGame implements Closeable {
 
 
     /**
-     * Runs the game's next loop once the other machines' turns for it arrived: first receives the network's datagrams and answers the
+     * Runs the game's next tick once the other machines' turns for it arrived: first receives the network's datagrams and answers the
      * transport's waiting ones.
      *
-     * @return {@code true} if the loop ran, {@code false} while a turn is missing or after this machine left
+     * @return {@code true} if the tick ran, {@code false} while a turn is missing or after this machine left
      */
-    public boolean runFrame() {
+    public boolean runTick() {
         if (this.left) {
             return false;
         }
@@ -185,14 +181,14 @@ public final class DemoNetworkGame implements Closeable {
         this.room.pollNetwork();
         this.transport.poll();
 
-        return this.session.runFrame();
+        return this.session.runTick();
     }
 
     /**
-     * Brings a frame-stamped game up to date without running a new game loop ({@link RollbackSession#update}): first receives the network's
+     * Brings a tick-stamped game up to date without running a new tick ({@link RollbackSession#update}): first receives the network's
      * datagrams. A turn-based game only receives.
      *
-     * @return {@code true} if every game loop that ran is confirmed, {@code false} otherwise
+     * @return {@code true} if every tick that ran is confirmed, {@code false} otherwise
      */
     public boolean update() {
         if (this.left) {
@@ -203,7 +199,7 @@ public final class DemoNetworkGame implements Closeable {
         this.transport.poll();
 
         if (this.network instanceof RollbackSession rollback) {
-            return rollback.update(this.game) && rollback.getConfirmedFrame() >= rollback.getFrame();
+            return rollback.update(this.game) && rollback.getConfirmedTick() >= rollback.getTick();
         }
 
         return true;
@@ -221,7 +217,7 @@ public final class DemoNetworkGame implements Closeable {
     }
 
     /**
-     * Answers the other machines between loops, for example after leaving.
+     * Answers the other machines between ticks, for example after leaving.
      */
     public void poll() {
         this.room.pollNetwork();

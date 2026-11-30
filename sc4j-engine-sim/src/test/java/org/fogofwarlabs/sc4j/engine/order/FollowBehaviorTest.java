@@ -56,8 +56,8 @@ final class FollowBehaviorTest {
 
         game.getOrders().issue(follower, this.follow, 0, 0, target, INSTRUCTION_LIMIT);
 
-        for (int frame = 0; frame < FRAME_LIMIT; frame++) {
-            game.getFrameRunner().runFrame();
+        for (int tick = 0; tick < FRAME_LIMIT; tick++) {
+            game.getTickRunner().runTick();
         }
 
         Assertions.assertSame(this.follow, follower.getOrderType());
@@ -73,7 +73,7 @@ final class FollowBehaviorTest {
         Unit follower = this.createUnit(game, this.soldier, 20, 40);
 
         game.getOrders().issue(follower, this.follow, 0, 0, target, INSTRUCTION_LIMIT);
-        game.getFrameRunner().runFrame();
+        game.getTickRunner().runTick();
 
         Assertions.assertSame(this.enter, follower.getOrderType());
         Assertions.assertSame(target, follower.getOrderTargetUnit());
@@ -86,7 +86,7 @@ final class FollowBehaviorTest {
         Unit follower = this.createUnit(game, this.soldier, 20, 40);
 
         game.getOrders().issue(follower, this.follow, 0, 0, null, INSTRUCTION_LIMIT);
-        game.getFrameRunner().runFrame();
+        game.getTickRunner().runTick();
 
         Assertions.assertSame(this.guard, follower.getOrderType());
     }
@@ -118,8 +118,8 @@ final class FollowBehaviorTest {
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
                 .addHook(OrderSystem.FOLLOW_TARGET, context -> this::enterTransport)
-                .addFramePhase(FollowBehaviorTest::updateOrders)
-                .addFramePhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
+                .addTickPhase(FollowBehaviorTest::updateOrders)
+                .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
 
         builder.getContent().getOrderTypes().register(this.follow, new OrderDefinition.Builder().build());
         builder.getContent().getOrderTypes().register(this.guard, new OrderDefinition.Builder().build());

@@ -12,8 +12,8 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * Positions are pixels.
  * <p>
- * Determinism contract: sight is updated at the points of the frame the mod's phases call {@link #updateSight} (for
- * example after a unit moved, or every n-th frame for the whole map); the queries read the state of the last update,
+ * Determinism contract: sight is updated at the points of the tick the mod's phases call {@link #updateSight} (for
+ * example after a unit moved, or every n-th tick for the whole map); the queries read the state of the last update,
  * change nothing, draw no random value and allocate nothing. Players are visited in ascending slot order.
  */
 public interface VisibilitySystem extends GameSystem {

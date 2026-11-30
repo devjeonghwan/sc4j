@@ -18,15 +18,15 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Tests frame-stamped games over the datagram transport with redundant delivery on an in-memory network with injected latency, jitter and
+ * Tests tick-stamped games over the datagram transport with redundant delivery on an in-memory network with injected latency, jitter and
  * loss: two, four and ten machines in delay mode, rollback mode and mixed modes and delays confirm the state hashes and record the replay of a
- * reference run without latency that waits for every input; a machine that leaves a rollback game is reported at the same loop by every other
- * one; a machine that falls silent is dropped by every other one at the same loop, and the others play on alike.
+ * reference run without latency that waits for every input; a machine that leaves a rollback game is reported at the same tick by every other
+ * one; a machine that falls silent is dropped by every other one at the same tick, and the others play on alike.
  */
 final class RollbackGameTest {
     private static final int SESSION_ID = 0x2026_1201;
     private static final int FRAME_COUNT = 400;
-    private static final int @NotNull [] ORDER_LOOPS = {40, 150, 260, 90, 200, 310, 60, 170, 280, 120};
+    private static final int @NotNull [] ORDER_TICKS = {40, 150, 260, 90, 200, 310, 60, 170, 280, 120};
     private static final long ROUND_MILLIS = 10L;
     private static final long LATENCY_MILLIS = 30L;
     private static final long JITTER_MILLIS = 25L;
@@ -41,9 +41,9 @@ final class RollbackGameTest {
     private static final int MANY_PEERS = 10;
     private static final int THREE_PEERS = 3;
     private static final int FOUR_PEERS = 4;
-    private static final int LEAVE_LOOP = 220;
+    private static final int LEAVE_TICK = 220;
     private static final int LEAVE_REASON = 7;
-    private static final int SILENT_LOOP = 180;
+    private static final int SILENT_TICK = 180;
 
     private final @NotNull RollbackGameScenario scenario;
     private final @NotNull ManualNetworkClock clock;
@@ -107,28 +107,28 @@ final class RollbackGameTest {
     }
 
     @Test
-    void a_machine_that_leaves_a_rollback_game_is_reported_at_the_same_loop_by_every_other_one() throws IOException {
+    void a_machine_that_leaves_a_rollback_game_is_reported_at_the_same_tick_by_every_other_one() throws IOException {
         List<UdpLockstepTransport> transports = this.createTransports(THREE_PEERS);
         List<RollbackGameScenario.Machine> machines = this.createMachines(transports, new int[]{ROLLBACK_DELAY, DELAY, ROLLBACK_DELAY},
                                                                           new InputMode[]{InputMode.ROLLBACK, InputMode.ROLLBACK, InputMode.ROLLBACK});
 
-        machines.get(1).setLeave(LEAVE_LOOP, LEAVE_REASON);
+        machines.get(1).setLeave(LEAVE_TICK, LEAVE_REASON);
         this.run(machines, transports);
 
-        // The leaver's last input is the one of the loop before the leave plus its delay; loops count from 1.
-        Assertions.assertEquals(List.of((LEAVE_LOOP + DELAY + 1) + " Peer 1 LEFT (" + LEAVE_REASON + ")"), machines.get(0).getDepartures());
+        // The leaver's last input is the one of the tick before the leave plus its delay; the departure takes effect at the tick after it.
+        Assertions.assertEquals(List.of((LEAVE_TICK + DELAY) + " Peer 1 LEFT (" + LEAVE_REASON + ")"), machines.get(0).getDepartures());
         Assertions.assertEquals(machines.get(0).getDepartures(), machines.get(2).getDepartures());
         Assertions.assertEquals(machines.get(0).getConfirmedHashes().subList(0, FRAME_COUNT), machines.get(2).getConfirmedHashes().subList(0, FRAME_COUNT));
         Assertions.assertEquals(0, machines.get(0).getSession().getDesyncMonitor().getMismatchCount());
     }
 
     @Test
-    void a_silent_machine_is_dropped_at_the_same_loop_by_every_other_one_which_play_on_alike() throws IOException {
+    void a_silent_machine_is_dropped_at_the_same_tick_by_every_other_one_which_play_on_alike() throws IOException {
         List<UdpLockstepTransport> transports = this.createTransports(THREE_PEERS);
         List<RollbackGameScenario.Machine> machines = this.createMachines(transports, new int[]{ROLLBACK_DELAY, SHORT_DELAY, ROLLBACK_DELAY},
                                                                           new InputMode[]{InputMode.ROLLBACK, InputMode.DELAY, InputMode.ROLLBACK});
 
-        machines.get(1).setSilence(SILENT_LOOP);
+        machines.get(1).setSilence(SILENT_TICK);
         this.run(machines, transports);
 
         List<String> departures = machines.get(0).getDepartures();
@@ -162,7 +162,7 @@ final class RollbackGameTest {
             LockstepPeer peer = network.getPeers().get(index);
 
             reference.add(this.scenario.createMachine(peer, network.getTransport(peer), delays.length, RollbackGameScenario.SETTINGS,
-                                                      RollbackGameScenario.createFixedPolicy(delays[index], InputMode.DELAY), ORDER_LOOPS[index]));
+                                                      RollbackGameScenario.createFixedPolicy(delays[index], InputMode.DELAY), ORDER_TICKS[index]));
         }
 
         ReplayRecorder referenceRecorder = this.scenario.record(reference.getFirst(), FRAME_COUNT);
@@ -240,7 +240,7 @@ final class RollbackGameTest {
             UdpLockstepTransport transport = transports.get(index);
 
             machines.add(this.scenario.createMachine(transport.getLocalPeer(), transport, transports.size(), RollbackGameScenario.SETTINGS,
-                                                     RollbackGameScenario.createFixedPolicy(delays[index], modes[index]), ORDER_LOOPS[index]));
+                                                     RollbackGameScenario.createFixedPolicy(delays[index], modes[index]), ORDER_TICKS[index]));
         }
 
         return machines;

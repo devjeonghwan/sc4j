@@ -43,8 +43,8 @@ import java.util.concurrent.locks.LockSupport;
  *     <li>with {@value #HOST_ARGUMENT} or the runtime's {@code --join}, it plays a network game of two machines on the loopback address: the
  *     host opens a room on any free port and writes its lobby port to the given file, the joiner joins the room at the address
  *     {@code --join} names; each machine's slot is a computer player every machine runs, and the person at each machine sends its first worker
- *     to scout the other start location at game loop {@value #NETWORK_ORDER_LOOP}, a command that travels with the turns and runs on both
- *     machines at the same game loop. Each machine writes the replay to
+ *     to scout the other start location at tick {@value #NETWORK_ORDER_TICK}, a command that travels with the turns and runs on both
+ *     machines at the same tick. Each machine writes the replay to
  *     {@value #NETWORK_REPLAY_PATH};</li>
  *     <li>with {@value #BEACON_LINK_HOST_ARGUMENT} or {@value #BEACON_LINK_JOIN_ARGUMENT}, it plays the same network game over Beacon.Link:
  *     both machines open a Beacon.Link session with the nodes of the runtime's command line ({@code --seed host:port}; a node on the loopback
@@ -54,11 +54,11 @@ import java.util.concurrent.locks.LockSupport;
  *     of the recording.</li>
  * </ul>
  * The demo's own arguments (after {@code --}): {@code --map <name>} (default {@value DemoMaps#ASHEN_FORD}), {@code --seed <number>},
- * {@value #HOST_ARGUMENT} {@code <file>}, {@code --frame-hashes <file>}, which writes the state hash after every game loop as one
- * hexadecimal number per line, so that two runs can be compared, and {@value #OUTCOME_ARGUMENT} {@code <file>}, which writes the game loops
- * and every player's outcome. For trying the frame-stamped session: {@value #ROLLBACK_ARGUMENT} makes a host start a frame-stamped game that
- * allows rollback ({@link RollbackSettings#DEFAULTS}), which every machine plays for {@value #ROLLBACK_LOOP_COUNT} game loops (the per-loop
- * hashes are those of the confirmed loops), and {@value #JITTER_ARGUMENT} {@code <milliseconds>} adds that much jitter, half of it as
+ * {@value #HOST_ARGUMENT} {@code <file>}, {@code --tick-hashes <file>}, which writes the state hash after every tick as one
+ * hexadecimal number per line, so that two runs can be compared, and {@value #OUTCOME_ARGUMENT} {@code <file>}, which writes the ticks
+ * and every player's outcome. For trying the tick-stamped session: {@value #ROLLBACK_ARGUMENT} makes a host start a tick-stamped game that
+ * allows rollback ({@link RollbackSettings#DEFAULTS}), which every machine plays for {@value #ROLLBACK_TICK_COUNT} ticks (the per-tick
+ * hashes are those of the confirmed ticks), and {@value #JITTER_ARGUMENT} {@code <milliseconds>} adds that much jitter, half of it as
  * latency, and {@value #JITTER_LOSS_PERCENT}% loss to the game link of a network game on the loopback address.
  */
 public final class DemoHeadlessRunner implements HeadlessRunner {
@@ -79,9 +79,9 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
      */
     public static final @NotNull String SEED_ARGUMENT = "--seed";
     /**
-     * The argument that names the file of the per-loop state hashes.
+     * The argument that names the file of the per-tick state hashes.
      */
-    public static final @NotNull String FRAME_HASHES_ARGUMENT = "--frame-hashes";
+    public static final @NotNull String TICK_HASHES_ARGUMENT = "--tick-hashes";
     /**
      * The argument that names the file of the game's outcome.
      */
@@ -99,7 +99,7 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
      */
     public static final @NotNull String BEACON_LINK_JOIN_ARGUMENT = "--beaconlink-join";
     /**
-     * The argument that makes a host start a frame-stamped game that allows rollback.
+     * The argument that makes a host start a tick-stamped game that allows rollback.
      */
     public static final @NotNull String ROLLBACK_ARGUMENT = "--rollback";
     /**
@@ -111,25 +111,25 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
      */
     public static final int JITTER_LOSS_PERCENT = 5;
     /**
-     * The game loops every machine of a frame-stamped network game plays.
+     * The ticks every machine of a tick-stamped network game plays.
      */
-    public static final int ROLLBACK_LOOP_COUNT = 2000;
+    public static final int ROLLBACK_TICK_COUNT = 2000;
     /**
      * The seed of a game without {@value #SEED_ARGUMENT}.
      */
     public static final long DEFAULT_SEED = 1L;
     /**
-     * The game loops after which a game without outcome ends.
+     * The ticks after which a game without outcome ends.
      */
-    public static final int LOOP_LIMIT = 100000;
+    public static final int TICK_LIMIT = 100000;
     /**
-     * The game loops between two state hash checkpoints of a recorded replay.
+     * The ticks between two state hash checkpoints of a recorded replay.
      */
     public static final int CHECKPOINT_INTERVAL = 100;
     /**
-     * The game loop at which the person at each machine of a network game sends a worker to scout.
+     * The tick at which the person at each machine of a network game sends a worker to scout.
      */
-    public static final int NETWORK_ORDER_LOOP = 240;
+    public static final int NETWORK_ORDER_TICK = 240;
     /**
      * The time a network game waits for its room, its turns or its departure before it fails.
      */
@@ -170,10 +170,10 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
         return millis;
     }
 
-    private static void writeFrameHashes(@NotNull Path file, @NotNull List<@NotNull Long> frameHashes) throws IOException {
+    private static void writeTickHashes(@NotNull Path file, @NotNull List<@NotNull Long> tickHashes) throws IOException {
         StringBuilder text = new StringBuilder();
 
-        for (long hash : frameHashes) {
+        for (long hash : tickHashes) {
             text.append(Long.toHexString(hash)).append('\n');
         }
 
@@ -239,31 +239,31 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
 
         String mapName = this.findArgument(MAP_ARGUMENT);
         String seedText = this.findArgument(SEED_ARGUMENT);
-        String hashesFile = this.findArgument(FRAME_HASHES_ARGUMENT);
+        String hashesFile = this.findArgument(TICK_HASHES_ARGUMENT);
         String outcomeFile = this.findArgument(OUTCOME_ARGUMENT);
         String hostFile = this.findArgument(HOST_ARGUMENT);
         boolean linkHost = this.arguments.contains(BEACON_LINK_HOST_ARGUMENT);
         boolean linkJoin = this.arguments.contains(BEACON_LINK_JOIN_ARGUMENT);
-        List<Long> frameHashes = new ArrayList<>();
+        List<Long> tickHashes = new ArrayList<>();
         Game game;
 
         try {
             if (replay != null) {
-                game = this.playReplay(games, format, replay, frameHashes);
+                game = this.playReplay(games, format, replay, tickHashes);
             } else if (linkHost || linkJoin) {
-                game = this.playLinkGame(games, format, launch, this.requireMap(mapName), parseSeed(seedText), linkHost, frameHashes);
+                game = this.playLinkGame(games, format, launch, this.requireMap(mapName), parseSeed(seedText), linkHost, tickHashes);
             } else if (hostFile != null || launch.getJoin() != null) {
-                game = this.playNetworkGame(games, format, launch, this.requireMap(mapName), parseSeed(seedText), hostFile, frameHashes);
+                game = this.playNetworkGame(games, format, launch, this.requireMap(mapName), parseSeed(seedText), hostFile, tickHashes);
             } else {
-                game = this.playComputerGame(games, format, this.requireMap(mapName), parseSeed(seedText), frameHashes);
+                game = this.playComputerGame(games, format, this.requireMap(mapName), parseSeed(seedText), tickHashes);
             }
 
             if (hashesFile != null) {
-                writeFrameHashes(Path.of(hashesFile), frameHashes);
+                writeTickHashes(Path.of(hashesFile), tickHashes);
             }
 
             if (outcomeFile != null) {
-                Files.writeString(Path.of(outcomeFile), "loops " + game.getClock().getFrame() + '\n' + describeOutcome(game).trim() + '\n',
+                Files.writeString(Path.of(outcomeFile), "ticks " + game.getClock().getTick() + '\n' + describeOutcome(game).trim() + '\n',
                                   StandardCharsets.UTF_8);
             }
         } catch (IOException exception) {
@@ -282,18 +282,18 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
     }
 
     private @NotNull Game playComputerGame(@NotNull DemoGames games, @NotNull EngineReplayFormat format, @NotNull MapReference map, long seed,
-                                           @NotNull List<@NotNull Long> frameHashes) throws IOException {
+                                           @NotNull List<@NotNull Long> tickHashes) throws IOException {
         GameSetup setup = games.createComputerSetup(map, seed);
         Game game = games.createGame(setup);
         ReplayRecorder recorder = format.createRecorder(setup, CHECKPOINT_INTERVAL);
         ControllerCommandSource source = new ControllerCommandSource(List.of());
 
         source.setRecorder(recorder);
-        game.getFrameRunner().setCommandSource(source);
+        game.getTickRunner().setCommandSource(source);
 
-        while (!DemoGames.isOver(game) && game.getClock().getFrame() < LOOP_LIMIT) {
-            game.getFrameRunner().runFrame();
-            frameHashes.add(game.computeStateHash());
+        while (!DemoGames.isOver(game) && game.getClock().getTick() < TICK_LIMIT) {
+            game.getTickRunner().runTick();
+            tickHashes.add(game.computeStateHash());
         }
 
         this.writeReplay(REPLAY_PATH, format.write(recorder.createReplay()));
@@ -308,7 +308,7 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
      */
     private @NotNull Game playNetworkGame(@NotNull DemoGames games, @NotNull EngineReplayFormat format, @NotNull ModLaunch launch,
                                           @NotNull MapReference map, long seed, @Nullable String hostFile,
-                                          @NotNull List<@NotNull Long> frameHashes) throws ModException, IOException {
+                                          @NotNull List<@NotNull Long> tickHashes) throws ModException, IOException {
         String jitterText = this.findArgument(JITTER_ARGUMENT);
         DemoNetworkSettings settings = DemoNetworkSettings.ANY_PORTS;
         GameSetupCodec codec = this.content.createSetupCodec();
@@ -350,7 +350,7 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
             throw exception;
         }
 
-        return this.playStartedGame(games, format, map, lobby, start, settings, frameHashes);
+        return this.playStartedGame(games, format, map, lobby, start, settings, tickHashes);
     }
 
     /**
@@ -360,7 +360,7 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
      */
     private @NotNull Game playLinkGame(@NotNull DemoGames games, @NotNull EngineReplayFormat format, @NotNull ModLaunch launch,
                                        @NotNull MapReference map, long seed, boolean host,
-                                       @NotNull List<@NotNull Long> frameHashes) throws ModException, IOException {
+                                       @NotNull List<@NotNull Long> tickHashes) throws ModException, IOException {
         BeaconLink beaconLink = launch.getBeaconLink();
         DemoNetworkSettings settings = DemoNetworkSettings.ANY_PORTS;
         GameSetupCodec codec = this.content.createSetupCodec();
@@ -401,7 +401,7 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
             throw exception;
         }
 
-        return this.playStartedGame(games, format, map, lobby, start, settings, frameHashes);
+        return this.playStartedGame(games, format, map, lobby, start, settings, tickHashes);
     }
 
     private void waitForRegistration(@NotNull BeaconLinkSession session, long deadline) throws ModException, IOException {
@@ -448,10 +448,10 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
 
     private @NotNull Game playStartedGame(@NotNull DemoGames games, @NotNull EngineReplayFormat format, @NotNull MapReference map,
                                           @NotNull DemoLobby lobby, @NotNull NetworkGameStart start, @NotNull DemoNetworkSettings settings,
-                                          @NotNull List<@NotNull Long> frameHashes) throws ModException, IOException {
+                                          @NotNull List<@NotNull Long> tickHashes) throws ModException, IOException {
         try (DemoNetworkGame network = new DemoNetworkGame(start, lobby, NetworkClock.SYSTEM, settings, this.content, this.maps, games, format,
                                                            CHECKPOINT_INTERVAL)) {
-            this.playNetworkLoops(network, games, frameHashes);
+            this.playNetworkTicks(network, games, tickHashes);
             network.finishDeparture();
             this.writeReplay(NETWORK_REPLAY_PATH, format.write(network.getRecorder().createReplay()));
             this.logOutcome(network.getGame(), "network game on " + map.getName() + " with seed " + start.getSetup().getSeed());
@@ -498,9 +498,9 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
         }
     }
 
-    private void playNetworkLoops(@NotNull DemoNetworkGame network, @NotNull DemoGames games, @NotNull List<@NotNull Long> frameHashes) throws ModException {
+    private void playNetworkTicks(@NotNull DemoNetworkGame network, @NotNull DemoGames games, @NotNull List<@NotNull Long> tickHashes) throws ModException {
         if (network.getNetworkSession() instanceof RollbackSession rollback) {
-            this.playRollbackLoops(network, rollback, games, frameHashes);
+            this.playRollbackTicks(network, rollback, games, tickHashes);
 
             return;
         }
@@ -509,17 +509,17 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
         long waitStart = System.nanoTime();
         boolean ordered = false;
 
-        while (!network.isOver() && game.getClock().getFrame() < LOOP_LIMIT) {
-            if (!ordered && game.getClock().getFrame() == NETWORK_ORDER_LOOP) {
+        while (!network.isOver() && game.getClock().getTick() < TICK_LIMIT) {
+            if (!ordered && game.getClock().getTick() == NETWORK_ORDER_TICK) {
                 this.sendScout(network, games);
                 ordered = true;
             }
 
-            if (network.runFrame()) {
-                frameHashes.add(game.computeStateHash());
+            if (network.runTick()) {
+                tickHashes.add(game.computeStateHash());
                 waitStart = System.nanoTime();
             } else if (System.nanoTime() - waitStart > TimeUnit.MILLISECONDS.toNanos(NETWORK_TIMEOUT_MILLIS)) {
-                throw ModException.create("The network game waited too long for a turn at game loop {0}.", game.getClock().getFrame());
+                throw ModException.create("The network game waited too long for a turn at tick {0}.", game.getClock().getTick());
             } else {
                 waitBriefly();
             }
@@ -527,50 +527,50 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
     }
 
     /**
-     * Plays {@value #ROLLBACK_LOOP_COUNT} game loops of a frame-stamped network game and waits until all of them are confirmed: the hashes are
-     * those after each loop's latest run, which is its confirmed run once every loop is confirmed. The person's order goes out with the input of
-     * the first loop stamped at or after {@value #NETWORK_ORDER_LOOP}.
+     * Plays {@value #ROLLBACK_TICK_COUNT} ticks of a tick-stamped network game and waits until all of them are confirmed: the hashes are
+     * those after each tick's latest run, which is its confirmed run once every tick is confirmed. The person's order goes out with the input of
+     * the first tick stamped at or after {@value #NETWORK_ORDER_TICK}.
      */
-    private void playRollbackLoops(@NotNull DemoNetworkGame network, @NotNull RollbackSession rollback, @NotNull DemoGames games,
-                                   @NotNull List<@NotNull Long> frameHashes) throws ModException {
+    private void playRollbackTicks(@NotNull DemoNetworkGame network, @NotNull RollbackSession rollback, @NotNull DemoGames games,
+                                   @NotNull List<@NotNull Long> tickHashes) throws ModException {
         long waitStart = System.nanoTime();
         boolean ordered = false;
 
-        network.getSession().setFrameListener((game, loop) -> {
+        network.getSession().setTickListener((game, tick) -> {
             long hash = game.computeStateHash();
 
-            if (loop < frameHashes.size()) {
-                frameHashes.set(loop, hash);
+            if (tick < tickHashes.size()) {
+                tickHashes.set(tick, hash);
             } else {
-                frameHashes.add(hash);
+                tickHashes.add(hash);
             }
         });
 
-        while (rollback.getFrame() < ROLLBACK_LOOP_COUNT) {
-            if (!ordered && rollback.getStampFrame() >= NETWORK_ORDER_LOOP) {
+        while (rollback.getTick() < ROLLBACK_TICK_COUNT) {
+            if (!ordered && rollback.getStampTick() >= NETWORK_ORDER_TICK) {
                 this.sendScout(network, games);
                 ordered = true;
             }
 
-            if (network.runFrame()) {
+            if (network.runTick()) {
                 waitStart = System.nanoTime();
             } else {
-                waitStart = this.waitForNetwork(waitStart, rollback.getFrame());
+                waitStart = this.waitForNetwork(waitStart, rollback.getTick());
             }
         }
 
         while (!network.update()) {
-            waitStart = this.waitForNetwork(waitStart, rollback.getFrame());
+            waitStart = this.waitForNetwork(waitStart, rollback.getTick());
         }
 
-        this.logger.info("DEMO: frame-stamped game: {0} rollbacks, {1} loops run again, {2} mispredictions, {3} held loops, last choice {4}.",
-                         rollback.getRollbackCount(), rollback.getResimulatedFrames(), rollback.getMispredictionCount(), rollback.getTimeSyncHolds(),
+        this.logger.info("DEMO: tick-stamped game: {0} rollbacks, {1} ticks run again, {2} mispredictions, {3} held ticks, last choice {4}.",
+                         rollback.getRollbackCount(), rollback.getResimulatedTicks(), rollback.getMispredictionCount(), rollback.getTimeSyncHolds(),
                          rollback.getChoice());
     }
 
-    private long waitForNetwork(long waitStart, int loop) throws ModException {
+    private long waitForNetwork(long waitStart, int tick) throws ModException {
         if (System.nanoTime() - waitStart > TimeUnit.MILLISECONDS.toNanos(NETWORK_TIMEOUT_MILLIS)) {
-            throw ModException.create("The network game waited too long for an input at game loop {0}.", loop);
+            throw ModException.create("The network game waited too long for an input at tick {0}.", tick);
         }
 
         waitBriefly();
@@ -592,7 +592,7 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
     }
 
     private @NotNull Game playReplay(@NotNull DemoGames games, @NotNull EngineReplayFormat format, @NotNull Path file,
-                                     @NotNull List<@NotNull Long> frameHashes) throws ModException, IOException {
+                                     @NotNull List<@NotNull Long> tickHashes) throws ModException, IOException {
         EngineReplay replay = format.read(Files.readAllBytes(file));
         Game game;
 
@@ -604,11 +604,11 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
 
         ReplayController controller = replay.createController(null);
 
-        game.getFrameRunner().setCommandSource(new ControllerCommandSource(List.of(controller)));
+        game.getTickRunner().setCommandSource(new ControllerCommandSource(List.of(controller)));
 
         while (!controller.isFinished()) {
-            game.getFrameRunner().runFrame();
-            frameHashes.add(game.computeStateHash());
+            game.getTickRunner().runTick();
+            tickHashes.add(game.computeStateHash());
         }
 
         if (controller.getMismatchCount() > 0) {
@@ -629,7 +629,7 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
     }
 
     private void logOutcome(@NotNull Game game, @NotNull String description) {
-        this.logger.info("DEMO: {0} ended after {1} game loops:{2}", description, game.getClock().getFrame(), describeOutcome(game));
+        this.logger.info("DEMO: {0} ended after {1} ticks:{2}", description, game.getClock().getTick(), describeOutcome(game));
     }
 
     private @Nullable String findArgument(@NotNull String name) throws ModException {

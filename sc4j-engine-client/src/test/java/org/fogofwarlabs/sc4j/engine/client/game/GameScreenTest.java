@@ -71,7 +71,7 @@ final class GameScreenTest {
     private static final int LINE_HEIGHT = 6;
     private static final char FIRST_GLYPH = '!';
     private static final char LAST_GLYPH = '~';
-    private static final int FRAMES = 8;
+    private static final int TICKS = 8;
     private static final int COMMAND_ID = 0;
     private static final int SCOUT_X = 400;
     private static final int SCOUT_Y = 144;
@@ -265,7 +265,7 @@ final class GameScreenTest {
 
         Assertions.assertNotNull(queue);
 
-        skirmish.runFrames(FRAMES);
+        skirmish.runTicks(TICKS);
 
         Unit scout = view.findUnitAt(SCOUT_X, SCOUT_Y);
 
@@ -342,7 +342,7 @@ final class GameScreenTest {
             }
         });
 
-        session.runFrame();
+        session.runTick();
 
         Assertions.assertEquals(0, queue.getQueuedCount());
         Assertions.assertSame(skirmish.getScenario().getMove(), scoutView.getOrderType());
@@ -353,7 +353,7 @@ final class GameScreenTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         ImageCanvas canvas = new ImageCanvas(WIDTH * DISPLAY_SCALE, HEIGHT * DISPLAY_SCALE);
 
-        skirmish.runFrames(FRAMES);
+        skirmish.runTicks(TICKS);
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(skirmish.getSession(), canvas, new PointerCapture(), font,
@@ -453,7 +453,7 @@ final class GameScreenTest {
 
         Assertions.assertNotNull(keep);
 
-        skirmish.runFrames(FRAMES);
+        skirmish.runTicks(TICKS);
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(session, canvas, new PointerCapture(), font,
@@ -548,7 +548,7 @@ final class GameScreenTest {
 
         game.getEconomy().setAmount(player, skirmish.getScenario().getGold(), GOLD);
         // A frame lets the player see the new units.
-        session.runFrame();
+        session.runTick();
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(session, canvas, new PointerCapture(), font,
@@ -633,7 +633,7 @@ final class GameScreenTest {
         GameSession session = skirmish.getSession();
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
-        skirmish.runFrames(FRAMES);
+        skirmish.runTicks(TICKS);
 
         Unit scout = session.getView().findUnitAt(SCOUT_X, SCOUT_Y);
 

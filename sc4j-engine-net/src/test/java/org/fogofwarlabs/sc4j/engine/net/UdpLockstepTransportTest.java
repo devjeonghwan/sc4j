@@ -15,10 +15,10 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Tests the UDP lockstep transport on 127.0.0.1: engine peers playing the skirmish game over it reach the same state hash every frame as over
+ * Tests the UDP lockstep transport on 127.0.0.1: engine peers playing the skirmish game over it reach the same state hash every tick as over
  * the in-memory network, also through a link that loses, duplicates and reorders datagrams; a peer that leaves is reported at the same game
- * loop by every other participant and reports its leave as its local departure; a silent peer is overdue, then dropped by every other
- * participant at the same game loop; a peer dropped by one participant is dropped by all, learns it (its local departure), and its turns that
+ * tick by every other participant and reports its leave as its local departure; a silent peer is overdue, then dropped by every other
+ * participant at the same tick; a peer dropped by one participant is dropped by all, learns it (its local departure), and its turns that
  * one participant missed are relayed; a second drop during the agreement of a
  * first one leaves the remaining participants with the same turns and departures; a peer whose departure notice reaches only one participant
  * is reported as left by every participant; a drop whose missing turns only a participant that left held is lowered, so the session plays
@@ -30,14 +30,14 @@ import java.util.List;
 final class UdpLockstepTransportTest {
     private static final int SESSION_ID = 0x2026_1106;
     private static final int FRAME_COUNT = 1500;
-    private static final int PATROL_FRAME = 40;
-    private static final int MOVE_FRAME = 600;
-    private static final int THIRD_ORDER_FRAME = 900;
-    private static final int LEAVE_FRAME = 700;
+    private static final int PATROL_TICK = 40;
+    private static final int MOVE_TICK = 600;
+    private static final int THIRD_ORDER_TICK = 900;
+    private static final int LEAVE_TICK = 700;
     private static final int LEAVE_REASON = 7;
-    // The departure comes with the leaver's last turns in transit; frames count from 1.
-    private static final int DEPARTURE_FRAME = LEAVE_FRAME + LockstepGameScenario.LATENCY_TURNS * LockstepGameScenario.FRAMES_PER_TURN + 1;
-    private static final int STOP_FRAME = 500;
+    // The departure comes with the leaver's last turns in transit, at the turn step that runs after them.
+    private static final int DEPARTURE_TICK = LEAVE_TICK + LockstepGameScenario.LATENCY_TURNS * LockstepGameScenario.TICKS_PER_TURN;
+    private static final int STOP_TICK = 500;
     private static final long OVERDUE_MILLIS = 200L;
     private static final long DROP_MILLIS = 1000L;
     private static final long ROUND_MILLIS = 5L;
@@ -93,17 +93,17 @@ final class UdpLockstepTransportTest {
     }
 
     @Test
-    void two_peers_over_udp_reach_the_same_state_hash_every_frame_as_over_the_in_memory_network() throws IOException {
+    void two_peers_over_udp_reach_the_same_state_hash_every_tick_as_over_the_in_memory_network() throws IOException {
         List<UdpLockstepTransport> transports = this.createTransports(2, false);
         List<LockstepGameScenario.Machine> machines = List.of(
-                this.scenario.createMachine(transports.get(0).getLocalPeer(), transports.get(0), 2, LockstepGameScenario.SEED, PATROL_FRAME),
-                this.scenario.createMachine(transports.get(1).getLocalPeer(), transports.get(1), 2, LockstepGameScenario.SEED, MOVE_FRAME)
+                this.scenario.createMachine(transports.get(0).getLocalPeer(), transports.get(0), 2, LockstepGameScenario.SEED, PATROL_TICK),
+                this.scenario.createMachine(transports.get(1).getLocalPeer(), transports.get(1), 2, LockstepGameScenario.SEED, MOVE_TICK)
         );
 
         this.run(machines, transports);
 
-        Assertions.assertEquals(this.runInMemory(2, -1), machines.get(0).getFrameHashes());
-        Assertions.assertEquals(machines.get(0).getFrameHashes(), machines.get(1).getFrameHashes());
+        Assertions.assertEquals(this.runInMemory(2, -1), machines.get(0).getTickHashes());
+        Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(1).getTickHashes());
         Assertions.assertEquals(2, machines.get(1).getExecuted());
         Assertions.assertEquals(0, machines.get(1).getSession().getDesyncMonitor().getMismatchCount());
     }
@@ -112,33 +112,33 @@ final class UdpLockstepTransportTest {
     void a_lossy_link_that_drops_duplicates_and_reorders_datagrams_still_converges() throws IOException {
         List<UdpLockstepTransport> transports = this.createTransports(2, true);
         List<LockstepGameScenario.Machine> machines = List.of(
-                this.scenario.createMachine(transports.get(0).getLocalPeer(), transports.get(0), 2, LockstepGameScenario.SEED, PATROL_FRAME),
-                this.scenario.createMachine(transports.get(1).getLocalPeer(), transports.get(1), 2, LockstepGameScenario.SEED, MOVE_FRAME)
+                this.scenario.createMachine(transports.get(0).getLocalPeer(), transports.get(0), 2, LockstepGameScenario.SEED, PATROL_TICK),
+                this.scenario.createMachine(transports.get(1).getLocalPeer(), transports.get(1), 2, LockstepGameScenario.SEED, MOVE_TICK)
         );
 
         this.run(machines, transports);
 
         Assertions.assertTrue(((LossyDatagramEndpoint) this.endpoints.get(0)).getLostCount() > 0);
-        Assertions.assertEquals(this.runInMemory(2, -1), machines.get(0).getFrameHashes());
-        Assertions.assertEquals(machines.get(0).getFrameHashes(), machines.get(1).getFrameHashes());
+        Assertions.assertEquals(this.runInMemory(2, -1), machines.get(0).getTickHashes());
+        Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(1).getTickHashes());
         Assertions.assertEquals(0, machines.get(0).getSession().getDesyncMonitor().getMismatchCount());
     }
 
     @Test
-    void a_peer_that_leaves_is_reported_at_the_same_game_loop_by_every_other_participant() throws IOException {
+    void a_peer_that_leaves_is_reported_at_the_same_game_tick_by_every_other_participant() throws IOException {
         List<UdpLockstepTransport> transports = this.createTransports(3, true);
         List<LockstepGameScenario.Machine> machines = List.of(
-                this.scenario.createMachine(transports.get(0).getLocalPeer(), transports.get(0), 3, LockstepGameScenario.SEED, PATROL_FRAME),
-                this.scenario.createMachine(transports.get(1).getLocalPeer(), transports.get(1), 3, LockstepGameScenario.SEED, MOVE_FRAME),
-                this.scenario.createMachine(transports.get(2).getLocalPeer(), transports.get(2), 3, LockstepGameScenario.SEED, THIRD_ORDER_FRAME)
+                this.scenario.createMachine(transports.get(0).getLocalPeer(), transports.get(0), 3, LockstepGameScenario.SEED, PATROL_TICK),
+                this.scenario.createMachine(transports.get(1).getLocalPeer(), transports.get(1), 3, LockstepGameScenario.SEED, MOVE_TICK),
+                this.scenario.createMachine(transports.get(2).getLocalPeer(), transports.get(2), 3, LockstepGameScenario.SEED, THIRD_ORDER_TICK)
         );
 
-        machines.get(1).setLeave(LEAVE_FRAME, LEAVE_REASON);
+        machines.get(1).setLeave(LEAVE_TICK, LEAVE_REASON);
         this.run(machines, transports);
 
-        Assertions.assertEquals(this.runInMemory(3, LEAVE_FRAME), machines.get(0).getFrameHashes());
-        Assertions.assertEquals(machines.get(0).getFrameHashes(), machines.get(2).getFrameHashes());
-        Assertions.assertEquals(List.of(DEPARTURE_FRAME + " Peer 1 LEFT (" + LEAVE_REASON + ")"), machines.get(0).getDepartures());
+        Assertions.assertEquals(this.runInMemory(3, LEAVE_TICK), machines.get(0).getTickHashes());
+        Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(2).getTickHashes());
+        Assertions.assertEquals(List.of(DEPARTURE_TICK + " Peer 1 LEFT (" + LEAVE_REASON + ")"), machines.get(0).getDepartures());
         Assertions.assertEquals(machines.get(0).getDepartures(), machines.get(2).getDepartures());
         Assertions.assertTrue(transports.get(1).isDepartureComplete());
         assertLocalDeparture(transports.get(1), DepartureKind.LEFT, LEAVE_REASON);
@@ -146,13 +146,13 @@ final class UdpLockstepTransportTest {
     }
 
     @Test
-    void a_silent_peer_is_overdue_then_dropped_by_every_other_participant_at_the_same_game_loop() throws IOException {
+    void a_silent_peer_is_overdue_then_dropped_by_every_other_participant_at_the_same_game_tick() throws IOException {
         List<UdpLockstepTransport> transports = this.createTransports(3, false);
         List<LockstepGameScenario.Machine> machines = this.createMachines(transports);
         LockstepPeer silent = transports.get(2).getLocalPeer();
         long[] countdowns = {-1L, -1L};
 
-        LockstepGameScenario.run(machines, STOP_FRAME, () -> this.advance(transports));
+        LockstepGameScenario.run(machines, STOP_TICK, () -> this.advance(transports));
 
         // The third machine falls silent: it no longer runs, sends or answers.
         LockstepGameScenario.run(machines.subList(0, 2), FRAME_COUNT, () -> {
@@ -167,8 +167,8 @@ final class UdpLockstepTransportTest {
         });
 
         Assertions.assertTrue(countdowns[0] > countdowns[1] && countdowns[1] >= 0L, "The countdown did not run down.");
-        Assertions.assertEquals(FRAME_COUNT, machines.get(1).getFrameHashes().size());
-        Assertions.assertEquals(machines.get(0).getFrameHashes(), machines.get(1).getFrameHashes());
+        Assertions.assertEquals(FRAME_COUNT, machines.get(1).getTickHashes().size());
+        Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(1).getTickHashes());
         Assertions.assertEquals(1, machines.get(0).getDepartures().size());
         Assertions.assertTrue(machines.get(0).getDepartures().getFirst().endsWith(" Peer 2 DROPPED (0)"));
         Assertions.assertEquals(machines.get(0).getDepartures(), machines.get(1).getDepartures());
@@ -182,7 +182,7 @@ final class UdpLockstepTransportTest {
         List<LockstepGameScenario.Machine> machines = this.createMachines(transports);
         LockstepPeer cutOff = transports.get(2).getLocalPeer();
 
-        LockstepGameScenario.run(machines, STOP_FRAME, () -> this.advance(transports));
+        LockstepGameScenario.run(machines, STOP_TICK, () -> this.advance(transports));
 
         // The third machine's datagrams no longer reach the second one; a person at the second one drops it once it is overdue.
         ((LossyDatagramEndpoint) this.endpoints.get(2)).setBlocked(this.endpoints.get(1).getLocalAddress(), true);
@@ -201,8 +201,8 @@ final class UdpLockstepTransportTest {
         assertLocalDeparture(transports.get(2), DepartureKind.DROPPED, PeerDeparture.NO_REASON);
         Assertions.assertNull(transports.get(1).getLocalDeparture(), "a remaining peer takes part");
         Assertions.assertTrue(machines.get(2).getDepartures().getFirst().endsWith(" Peer 2 DROPPED (0)"));
-        Assertions.assertEquals(FRAME_COUNT, machines.get(1).getFrameHashes().size());
-        Assertions.assertEquals(machines.get(0).getFrameHashes(), machines.get(1).getFrameHashes());
+        Assertions.assertEquals(FRAME_COUNT, machines.get(1).getTickHashes().size());
+        Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(1).getTickHashes());
         Assertions.assertEquals(1, machines.get(1).getDepartures().size());
         Assertions.assertTrue(machines.get(1).getDepartures().getFirst().endsWith(" Peer 2 DROPPED (0)"));
         Assertions.assertEquals(machines.get(0).getDepartures(), machines.get(1).getDepartures());
@@ -426,20 +426,20 @@ final class UdpLockstepTransportTest {
     }
 
     private @NotNull List<LockstepGameScenario.@NotNull Machine> createMachines(@NotNull List<@NotNull UdpLockstepTransport> transports) throws IOException {
-        int[] orderFrames = {PATROL_FRAME, MOVE_FRAME, THIRD_ORDER_FRAME};
+        int[] orderTicks = {PATROL_TICK, MOVE_TICK, THIRD_ORDER_TICK};
         List<LockstepGameScenario.Machine> machines = new ArrayList<>();
 
         for (int index = 0; index < transports.size(); index++) {
             UdpLockstepTransport transport = transports.get(index);
 
             machines.add(this.scenario.createMachine(transport.getLocalPeer(), transport, transports.size(), LockstepGameScenario.SEED,
-                                                     orderFrames[index]));
+                                                     orderTicks[index]));
         }
 
         return machines;
     }
 
-    private @NotNull List<@NotNull Long> runInMemory(int peerCount, int leaveFrame) throws IOException {
+    private @NotNull List<@NotNull Long> runInMemory(int peerCount, int leaveTick) throws IOException {
         List<LockstepPeer> peers = new ArrayList<>();
 
         for (int number = 0; number < peerCount; number++) {
@@ -447,22 +447,22 @@ final class UdpLockstepTransportTest {
         }
 
         InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(peers);
-        int[] orderFrames = {PATROL_FRAME, MOVE_FRAME, THIRD_ORDER_FRAME};
+        int[] orderTicks = {PATROL_TICK, MOVE_TICK, THIRD_ORDER_TICK};
         List<LockstepGameScenario.Machine> machines = new ArrayList<>();
 
         for (LockstepPeer peer : peers) {
             machines.add(this.scenario.createMachine(peer, network.getTransport(peer), peerCount, LockstepGameScenario.SEED,
-                                                     orderFrames[peer.getNumber()]));
+                                                     orderTicks[peer.getNumber()]));
         }
 
-        if (leaveFrame >= 0) {
-            machines.get(1).setLeave(leaveFrame, LEAVE_REASON);
+        if (leaveTick >= 0) {
+            machines.get(1).setLeave(leaveTick, LEAVE_REASON);
         }
 
         LockstepGameScenario.run(machines, FRAME_COUNT, () -> {
         });
 
-        return machines.getFirst().getFrameHashes();
+        return machines.getFirst().getTickHashes();
     }
 
     private @NotNull List<@NotNull UdpLockstepTransport> createTransports(int peerCount, boolean lossy) throws IOException {

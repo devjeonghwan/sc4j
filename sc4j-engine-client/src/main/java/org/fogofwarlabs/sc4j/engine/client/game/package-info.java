@@ -4,8 +4,8 @@
  * {@link org.fogofwarlabs.sc4j.engine.client.game.LocalCommandQueue} or the mod's own sink), each with the view of its
  * {@link org.fogofwarlabs.sc4j.engine.client.game.GameViewFactory} and one command source applied at its
  * {@link org.fogofwarlabs.sc4j.engine.client.game.CommandPoint}, and the {@link org.fogofwarlabs.sc4j.engine.client.game.GameScreen} shows a
- * session with the engine world view and HUD. The {@link org.fogofwarlabs.sc4j.engine.client.game.SimulationWatchdog} reports a simulation frame
+ * session with the engine world view and HUD. The {@link org.fogofwarlabs.sc4j.engine.client.game.SimulationWatchdog} reports a simulation tick
  * that does not return, and the {@link org.fogofwarlabs.sc4j.engine.client.game.ReplayAutosave} writes a live game's replay at its end or while
- * a frame stalls.
+ * a tick stalls.
  */
 package org.fogofwarlabs.sc4j.engine.client.game;

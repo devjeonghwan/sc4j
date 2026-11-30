@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.testmod;
 
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.frame.FramePhase;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.mod.Mod;
@@ -10,18 +10,18 @@ import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * A test mod whose simulation lists a frame phase of a system it never registers, so its game definition is invalid.
+ * A test mod whose simulation lists a tick phase of a system it never registers, so its game definition is invalid.
  */
 public final class InvalidSimulationMod implements Mod {
     /**
-     * The key of the system the mod lists as a frame phase without registering it.
+     * The key of the system the mod lists as a tick phase without registering it.
      */
     public static final @NotNull SystemKey<IdleSystem> IDLE = SystemKey.of("idle", IdleSystem.class);
 
     /**
-     * A system that is a frame phase and does nothing.
+     * A system that is a tick phase and does nothing.
      */
-    public static final class IdleSystem implements GameSystem, FramePhase {
+    public static final class IdleSystem implements GameSystem, TickPhase {
         /**
          * Creates an {@link IdleSystem} instance.
          */
@@ -40,7 +40,7 @@ public final class InvalidSimulationMod implements Mod {
         }
 
         /**
-         * Runs this phase of the current frame.
+         * Runs this phase of the current tick.
          *
          * @param game the game
          */
@@ -74,7 +74,7 @@ public final class InvalidSimulationMod implements Mod {
      */
     @Override
     public void register(@NotNull ModRegistration registration) {
-        registration.getSimulation().addFramePhase(IDLE);
+        registration.getSimulation().addTickPhase(IDLE);
     }
 
     /**

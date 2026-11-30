@@ -14,8 +14,8 @@ import java.io.IOException;
  * A command type is immutable; one instance serves every command of its kind. A mod registers its types in a
  * {@link CommandRegistry} by id.
  * <p>
- * Determinism contract: {@link #execute} runs at the command point of a frame ({@link
- * org.fogofwarlabs.sc4j.engine.game.frame.CommandSource}), in the recorded order of the commands, and changes the game
+ * Determinism contract: {@link #execute} runs at the command point of a tick ({@link
+ * org.fogofwarlabs.sc4j.engine.game.tick.CommandSource}), in the recorded order of the commands, and changes the game
  * only through its systems, its units and the random generator; what it does depends only on the game, the issuing
  * player and the command.
  *

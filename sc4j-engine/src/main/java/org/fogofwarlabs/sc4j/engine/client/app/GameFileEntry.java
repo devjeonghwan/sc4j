@@ -17,7 +17,7 @@ public final class GameFileEntry {
     private final @NotNull Instant modifiedTime;
 
     private final @NotNull String mapName;
-    private final long frameCount;
+    private final int tickCount;
     private final int playerCount;
     private final @NotNull List<@NotNull PlayerSlot> players;
 
@@ -28,18 +28,18 @@ public final class GameFileEntry {
      * @param formatName   the name of the format that reads it
      * @param modifiedTime the time the file was last written
      * @param mapName      the name of the game's map
-     * @param frameCount   the game loops of a replay, or the game loop a saved game was saved at
+     * @param tickCount    the ticks of a replay, or the tick a saved game was saved at
      * @param playerCount  the players of the game
      * @param players      the slots of the players who played, copied; empty when the format reads only their number
      */
     public GameFileEntry(@NotNull Path path, @NotNull String formatName, @NotNull Instant modifiedTime,
-                         @NotNull String mapName, long frameCount, int playerCount, @NotNull List<@NotNull PlayerSlot> players) {
+                         @NotNull String mapName, int tickCount, int playerCount, @NotNull List<@NotNull PlayerSlot> players) {
         this.path         = path;
         this.formatName   = formatName;
         this.modifiedTime = modifiedTime;
 
         this.mapName     = mapName;
-        this.frameCount  = frameCount;
+        this.tickCount   = tickCount;
         this.playerCount = playerCount;
         this.players     = List.copyOf(players);
     }
@@ -73,10 +73,10 @@ public final class GameFileEntry {
     }
 
     /**
-     * @return the game loops of a replay, or the game loop a saved game was saved at
+     * @return the ticks of a replay, or the tick a saved game was saved at
      */
-    public long getFrameCount() {
-        return this.frameCount;
+    public int getTickCount() {
+        return this.tickCount;
     }
 
     /**

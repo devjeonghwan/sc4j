@@ -13,7 +13,7 @@ import java.io.IOException;
  * minus one. The dispatcher of the stream finds the type of an id here, reads the command and executes it
  * ({@link #readAndExecute}); an id without a type is not a command of the stream.
  * <p>
- * The mod fills a registry before the first frame and then {@link #freeze freezes} it. A lookup is an array read and
+ * The mod fills a registry before the first tick and then {@link #freeze freezes} it. A lookup is an array read and
  * allocates nothing.
  *
  * @param <T> the command type class of the stream

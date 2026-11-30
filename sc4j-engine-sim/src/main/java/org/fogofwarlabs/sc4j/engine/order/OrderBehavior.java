@@ -8,7 +8,7 @@ import org.jetbrains.annotations.NotNull;
  * unit. A mod registers one behavior per order type in an {@link OrderRegistry}; one instance may serve several order
  * types that share their behavior.
  * <p>
- * A behavior is stateless: everything that changes lives in the unit, the game and its systems. It runs inside the frame,
+ * A behavior is stateless: everything that changes lives in the unit, the game and its systems. It runs inside the tick,
  * so it allocates nothing per call. The context and unit types are the ones of the order system that runs the behavior; a
  * mod whose units extend the engine {@link Unit} names its own unit type here and receives it without a cast.
  * <p>
@@ -32,7 +32,7 @@ public interface OrderBehavior<C extends OrderContext, U extends Unit> {
     }
 
     /**
-     * Runs the order of one unit for one frame.
+     * Runs the order of one unit for one tick.
      *
      * @param context the context of the dispatch
      * @param unit    the unit whose order runs

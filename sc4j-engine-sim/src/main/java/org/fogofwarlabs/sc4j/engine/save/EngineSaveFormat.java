@@ -24,7 +24,7 @@ import java.io.IOException;
  * <p>
  * File layout ({@link DataOutputStream}, big-endian), inside the frame of the engine file formats ({@link IdentityFileFrame}): the magic
  * {@code SC4S} (four bytes), the format version (two bytes), the mod identity ({@link ModIdentity#write}), the setup
- * ({@link GameSetupCodec#write}), the state snapshot ({@link StateSnapshot#write}: frame, state hash, values length, values); the last four
+ * ({@link GameSetupCodec#write}), the state snapshot ({@link StateSnapshot#write}: tick, state hash, values length, values); the last four
  * bytes are the CRC-32 of everything before them.
  */
 public final class EngineSaveFormat implements SaveFormat {
@@ -97,7 +97,7 @@ public final class EngineSaveFormat implements SaveFormat {
 
 
     /**
-     * Saves a game between two frames: the running mod's identity, the game's setup and its state snapshot.
+     * Saves a game between two ticks: the running mod's identity, the game's setup and its state snapshot.
      *
      * @param game the game
      * @return the created {@link EngineSave} instance
@@ -158,7 +158,7 @@ public final class EngineSaveFormat implements SaveFormat {
     }
 
     /**
-     * Reads what a load list shows of a saved game: its map, the frame it was saved at and its players. The summary of a saved game of another
+     * Reads what a load list shows of a saved game: its map, the tick it was saved at and its players. The summary of a saved game of another
      * mod identity is refused like the saved game.
      *
      * @param contents the file contents
@@ -173,7 +173,7 @@ public final class EngineSaveFormat implements SaveFormat {
         try {
             GameSetup setup = this.setupCodec.read(input);
 
-            return new SaveSummary(setup.getMap().getName(), Integer.toUnsignedLong(input.readInt()), setup.getPlayers().size());
+            return new SaveSummary(setup.getMap().getName(), input.readInt(), setup.getPlayers().size());
         } catch (EOFException exception) {
             throw Exceptions.newIOException(exception, "The engine saved game ends inside its header.");
         }

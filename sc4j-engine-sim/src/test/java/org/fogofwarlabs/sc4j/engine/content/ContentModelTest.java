@@ -28,8 +28,8 @@ import org.junit.jupiter.api.Test;
  */
 final class ContentModelTest {
     private static final int FRAME_COUNT = 120;
-    private static final int RESEARCH_FRAME = 40;
-    private static final int TRIGGER_FRAME = 80;
+    private static final int RESEARCH_TICK = 40;
+    private static final int TRIGGER_TICK = 80;
     private static final int PLAYER_COUNT = 4;
     private static final int HUMAN = 0;
     private static final int ORC = 1;
@@ -93,7 +93,7 @@ final class ContentModelTest {
         Assertions.assertSame(this.barracks,
                               Assertions.assertInstanceOf(MissingUnitResult.class, this.checkFootman(game, requirements)).getUnitType());
 
-        this.runFrames(game, FRAME_COUNT);
+        this.runTicks(game, FRAME_COUNT);
 
         int footmanIndex = this.footman.getIndex();
         int footmanArmor = units.getArmor(footmanIndex);
@@ -112,9 +112,9 @@ final class ContentModelTest {
         Game second = this.createGame(FOOTMAN_SIGHT_RANGE);
         Game other = this.createGame(FOOTMAN_SIGHT_RANGE + 1);
 
-        this.runFrames(first, FRAME_COUNT);
-        this.runFrames(second, FRAME_COUNT);
-        this.runFrames(other, FRAME_COUNT);
+        this.runTicks(first, FRAME_COUNT);
+        this.runTicks(second, FRAME_COUNT);
+        this.runTicks(other, FRAME_COUNT);
 
         Assertions.assertEquals(first.computeStateHash(), second.computeStateHash());
 
@@ -171,15 +171,15 @@ final class ContentModelTest {
                 .build();
 
         builder.useSystem(RequirementSystem.KEY, context -> new DeclarativeRequirementSystem(requirements));
-        builder.addFramePhase(game -> {
-            int frame = game.getClock().getFrame();
+        builder.addTickPhase(game -> {
+            int tick = game.getClock().getGameTime();
 
-            if (frame == RESEARCH_FRAME) {
+            if (tick == RESEARCH_TICK) {
                 game.getContent().getProgress().setUpgradeLevel(game.getPlayer(HUMAN), this.shields, 1);
                 game.getContent().getProgress().setCompletedUnitCount(game.getPlayer(HUMAN), this.barracks, 1);
             }
 
-            if (frame == TRIGGER_FRAME) {
+            if (tick == TRIGGER_TICK) {
                 game.getContent().getUnitTypes().setHitPoints(this.footman.getIndex(), TRIGGER_FOOTMAN_HIT_POINTS);
             }
         });
@@ -190,7 +190,7 @@ final class ContentModelTest {
                 .build();
         Game game = Game.create(builder.build(), setup);
 
-        // Map settings write the tables before the first frame.
+        // Map settings write the tables before the first tick.
         game.getContent().getUnitTypes().setHitPoints(this.footman, MAP_FOOTMAN_HIT_POINTS);
         game.getContent().getUnitTypes().setCost(this.footman, this.gold, MAP_FOOTMAN_GOLD);
 
@@ -201,9 +201,9 @@ final class ContentModelTest {
         return new UnitDefinition.Builder().setFaction(faction).setHitPoints(hitPoints);
     }
 
-    private void runFrames(@NotNull Game game, int count) {
-        for (int frame = 0; frame < count; frame++) {
-            game.getFrameRunner().runFrame();
+    private void runTicks(@NotNull Game game, int count) {
+        for (int tick = 0; tick < count; tick++) {
+            game.getTickRunner().runTick();
         }
     }
 }

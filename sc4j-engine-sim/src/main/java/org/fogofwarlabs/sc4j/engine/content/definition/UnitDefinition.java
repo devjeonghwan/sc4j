@@ -191,7 +191,7 @@ public final class UnitDefinition {
         }
 
         /**
-         * Sets the build time in frames.
+         * Sets the build time in ticks.
          *
          * @param buildTime the value
          * @return this instance for chaining
@@ -479,7 +479,7 @@ public final class UnitDefinition {
     }
 
     /**
-     * @return the build time in frames
+     * @return the build time in ticks
      */
     public int getBuildTime() {
         return this.buildTime;

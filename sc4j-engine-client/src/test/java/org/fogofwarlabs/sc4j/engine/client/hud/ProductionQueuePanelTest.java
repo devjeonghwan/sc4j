@@ -216,7 +216,7 @@ final class ProductionQueuePanelTest {
 
             Assertions.assertEquals(1, queue.getQueuedCount(), "the press on the second slot submits its cancel");
 
-            session.runFrame();
+            session.runTick();
 
             Assertions.assertEquals(2, production.getQueueLength(keep));
             Assertions.assertEquals(GOLD - 2 * KEEPER_COST, game.getEconomy().getAmount(player, content.getGold()), "the full cost comes back");
@@ -314,21 +314,21 @@ final class ProductionQueuePanelTest {
             screen.setListener(listener);
             screen.getSelection().select(keep);
             production.enqueueUnit(keep, content.getKeeper());
-            session.runFrame();
+            session.runTick();
             screen.update(0);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertTrue(session.getView().getUnitView(keep).isWaitingForSupply());
             Assertions.assertEquals(List.of(SUPPLY_MESSAGE), listener.messages, "the wait is told");
 
-            session.runFrame();
+            session.runTick();
             screen.update(0);
 
             Assertions.assertEquals(List.of(SUPPLY_MESSAGE), listener.messages, "the same wait is told once");
 
             game.getEconomy().setAmount(player, content.getGold(), GOLD);
             Assertions.assertNotNull(production.createUnit(player, content.getKeep(), KEEP_X, KEEP_Y, 0));
-            session.runFrame();
+            session.runTick();
             screen.update(0);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 

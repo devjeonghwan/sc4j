@@ -8,7 +8,7 @@ import org.jetbrains.annotations.NotNull;
  * for its image pool; a mod that pools its own images (subclasses of {@link Image}) implements it for them, and its own
  * instructions reach the rest of its image state through it.
  * <p>
- * Determinism contract: the target is called inside the simulation frame, changes only the given image and draws no
+ * Determinism contract: the target is called inside the simulation tick, changes only the given image and draws no
  * random value.
  */
 @FunctionalInterface

@@ -78,8 +78,8 @@ final class StandardHarvestSystemTest {
 
         int carriedMaximum = 0;
 
-        for (int frame = 0; frame < FRAME_LIMIT && worker.getOrderType() != this.idle; frame++) {
-            game.getFrameRunner().runFrame();
+        for (int tick = 0; tick < FRAME_LIMIT && worker.getOrderType() != this.idle; tick++) {
+            game.getTickRunner().runTick();
 
             carriedMaximum = Math.max(carriedMaximum, harvest.getCarriedAmount(worker));
         }
@@ -111,8 +111,8 @@ final class StandardHarvestSystemTest {
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(this.bounds, GATHER_AMOUNT, GATHER_TIME, REACH))
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
-                .addFramePhase(StandardHarvestSystemTest::updateOrders)
-                .addFramePhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
+                .addTickPhase(StandardHarvestSystemTest::updateOrders)
+                .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
 
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
         StandardHarvestSystem.addColumns(builder);

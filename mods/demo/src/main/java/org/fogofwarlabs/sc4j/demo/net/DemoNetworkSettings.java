@@ -17,7 +17,7 @@ import java.util.List;
  * Holds where the demo's network games run: every socket on the loopback address {@value #LOOPBACK} (the demo plays network games on one
  * machine only, so nothing reaches the real network and no firewall asks), the TCP port of a hosted room's lobby and the UDP port of its room
  * discovery, and the turn timing of the games: a host chooses the turn rate of its room from {@link #TURN_RATES}, by default
- * {@value #DEFAULT_TURN_RATE} turns per second, and a turn spans the game loops of one second at speed 1 ({@value #LOOPS_PER_SECOND}) shared
+ * {@value #DEFAULT_TURN_RATE} turns per second, and a turn spans the ticks of one second at speed 1 ({@value #TICKS_PER_SECOND}) shared
  * by the turns of a second. A game endpoint takes any free port; the lobby tells the others which. For trying a game under bad network
  * conditions, the settings may add latency, jitter and loss to the game endpoint's link ({@link #withLink}).
  */
@@ -27,11 +27,11 @@ public final class DemoNetworkSettings {
      */
     public static final @NotNull String LOOPBACK = "127.0.0.1";
     /**
-     * The game loops of one second at speed 1, as the turn rates count them.
+     * The ticks of one second at speed 1, as the turn rates count them.
      */
-    public static final int LOOPS_PER_SECOND = 24;
+    public static final int TICKS_PER_SECOND = 24;
     /**
-     * The turn rates a host chooses from, in turns per second; each divides {@value #LOOPS_PER_SECOND}.
+     * The turn rates a host chooses from, in turns per second; each divides {@value #TICKS_PER_SECOND}.
      */
     public static final @NotNull List<@NotNull Integer> TURN_RATES = List.of(8, 12, 24);
     /**
@@ -61,7 +61,7 @@ public final class DemoNetworkSettings {
     public static final @NotNull DemoNetworkSettings ANY_PORTS = new DemoNetworkSettings(ANY_PORT, ANY_PORT);
 
     /**
-     * Creates the turn timing of a turn rate: the game loops of a turn and the latency in turns.
+     * Creates the turn timing of a turn rate: the ticks of a turn and the latency in turns.
      *
      * @param turnsPerSecond the turn rate, one of {@link #TURN_RATES}
      * @return the created {@link TurnSchedule} instance
@@ -72,7 +72,7 @@ public final class DemoNetworkSettings {
             throw Exceptions.newIllegalArgumentException("Invalid turn rate {0}; the rates are {1}.", turnsPerSecond, TURN_RATES);
         }
 
-        return new TurnSchedule(LOOPS_PER_SECOND / turnsPerSecond, LATENCY_TURNS);
+        return new TurnSchedule(TICKS_PER_SECOND / turnsPerSecond, LATENCY_TURNS);
     }
 
 

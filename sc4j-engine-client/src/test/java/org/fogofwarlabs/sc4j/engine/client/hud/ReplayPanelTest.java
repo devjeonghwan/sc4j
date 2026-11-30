@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -27,9 +28,9 @@ final class ReplayPanelTest {
     private static final float PANEL_TOP = 10;
     private static final float PANEL_WIDTH = 300;
     private static final float PANEL_HEIGHT = 90;
-    private static final long LOOP_MILLISECONDS = 42;
-    private static final long LOOP_COUNT = 5667;
-    private static final long LOOP = 1500;
+    private static final @NotNull TickRate TICK_RATE = TickRate.ofMilliseconds(50);
+    private static final int TICK_COUNT = 5667;
+    private static final int TICK = 1500;
     /**
      * The padding of the panel around its line, bar and buttons.
      */
@@ -78,25 +79,25 @@ final class ReplayPanelTest {
      */
     private static final class RecordingPlayback implements ReplayPanel.Playback {
         private final @NotNull List<@NotNull String> calls;
-        private long loop;
+        private int tick;
         private int speed;
         private boolean paused;
 
         private RecordingPlayback() {
             this.calls  = new ArrayList<>();
-            this.loop   = LOOP;
+            this.tick   = TICK;
             this.speed  = 1;
             this.paused = false;
         }
 
         @Override
-        public long getLoop() {
-            return this.loop;
+        public int getTick() {
+            return this.tick;
         }
 
         @Override
-        public long getLoopCount() {
-            return LOOP_COUNT;
+        public int getTickCount() {
+            return TICK_COUNT;
         }
 
         @Override
@@ -127,8 +128,8 @@ final class ReplayPanelTest {
         }
 
         @Override
-        public void seek(long loop) {
-            this.loop = loop;
+        public void seek(int tick) {
+            this.tick = tick;
             this.calls.add("seek");
         }
 
@@ -163,7 +164,7 @@ final class ReplayPanelTest {
     void replay_panel_shows_the_game_time_and_seeks_pauses_changes_speed_and_follows_the_next_player() {
         RecordingFont font = new RecordingFont();
         RecordingPlayback playback = new RecordingPlayback();
-        ReplayPanel panel = new ReplayPanel(playback, font, LOOP_MILLISECONDS);
+        ReplayPanel panel = new ReplayPanel(playback, font, TICK_RATE);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
         panel.setBounds(PANEL_LEFT, PANEL_TOP, PANEL_WIDTH, PANEL_HEIGHT);
@@ -171,16 +172,16 @@ final class ReplayPanelTest {
         panel.draw(canvas);
         canvas.end();
 
-        Assertions.assertEquals(List.of("1:03 / 3:58", "x1", ReplayPanel.PAUSE_LABEL, ReplayPanel.SLOWER_LABEL, ReplayPanel.FASTER_LABEL, "Dawnhold"),
+        Assertions.assertEquals(List.of("1:15 / 4:43", "x1", ReplayPanel.PAUSE_LABEL, ReplayPanel.SLOWER_LABEL, ReplayPanel.FASTER_LABEL, "Dawnhold"),
                                 font.lines);
 
-        long middle = panel.findLoopAt(PANEL_LEFT + PANEL_WIDTH / HALF_DIVISOR, PANEL_TOP + PADDING + LINE_HEIGHT + PADDING);
+        long middle = panel.findTickAt(PANEL_LEFT + PANEL_WIDTH / HALF_DIVISOR, PANEL_TOP + PADDING + LINE_HEIGHT + PADDING);
 
-        Assertions.assertEquals(LOOP_COUNT / HALF_DIVISOR, middle, 1, "the middle of the bar is the middle of the replay");
+        Assertions.assertEquals(TICK_COUNT / HALF_DIVISOR, middle, 1, "the middle of the bar is the middle of the replay");
 
         press(panel, PANEL_LEFT + PANEL_WIDTH / HALF_DIVISOR, PANEL_TOP + PADDING + LINE_HEIGHT + PADDING);
 
-        Assertions.assertEquals(middle, playback.getLoop());
+        Assertions.assertEquals(middle, playback.getTick());
 
         for (int button = 0; button < ReplayPanel.BUTTON_COUNT; button++) {
             float[] center = findButtonCenter(panel, button);

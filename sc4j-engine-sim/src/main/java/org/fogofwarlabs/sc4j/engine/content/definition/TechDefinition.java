@@ -56,7 +56,7 @@ public final class TechDefinition {
         }
 
         /**
-         * Sets the research time in frames.
+         * Sets the research time in ticks.
          *
          * @param researchTime the value
          * @return this instance for chaining
@@ -117,7 +117,7 @@ public final class TechDefinition {
     }
 
     /**
-     * @return the research time in frames
+     * @return the research time in ticks
      */
     public int getResearchTime() {
         return this.researchTime;

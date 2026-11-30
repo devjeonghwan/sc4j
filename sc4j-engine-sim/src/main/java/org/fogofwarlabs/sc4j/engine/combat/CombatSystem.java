@@ -14,7 +14,7 @@ import org.jetbrains.annotations.Nullable;
  * attack is an order of the unit, not an operation of this system.
  * <p>
  * Determinism contract: the checks read the game state only, draw no random value and allocate nothing.
- * {@link #pursueTarget} and {@link #dealDamage} run at the point of the frame their caller runs, draw random values only
+ * {@link #pursueTarget} and {@link #dealDamage} run at the point of the tick their caller runs, draw random values only
  * from the game generator with the sources the implementation documents (animation programs they start included,
  * bounded by the instruction limit) and visit affected units in spatial index order.
  */

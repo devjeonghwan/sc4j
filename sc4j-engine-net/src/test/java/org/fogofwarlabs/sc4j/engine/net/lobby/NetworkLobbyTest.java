@@ -33,7 +33,7 @@ import java.util.stream.Stream;
 
 /**
  * Tests the engine network lobby on 127.0.0.1: a host and a joiner start a game whose setup and seed reach the joiner, and their sessions
- * over UDP reach the same state hash every frame as the in-memory reference; a joiner without the room's map receives it, chooses its faction,
+ * over UDP reach the same state hash every tick as the in-memory reference; a joiner without the room's map receives it, chooses its faction,
  * and the host starts only once every member is ready with a setup of the room's map and the members' factions, and a new map clears the ready
  * flags; a joiner with another mod identity is refused with the first differing part; a full room refuses a joiner and a leaving joiner frees
  * its place; a joiner whose connection is refused closes its lobby.
@@ -43,7 +43,7 @@ final class NetworkLobbyTest {
     private static final int DIGEST_LENGTH = 32;
     private static final int SCOUT_SLOT = 3;
     private static final int FRAME_COUNT = 600;
-    private static final int PATROL_FRAME = 40;
+    private static final int PATROL_TICK = 40;
     private static final int NO_ORDER = -1;
     private static final long ROUND_MILLIS = 5L;
     private static final long WAIT_SECONDS = 10L;
@@ -154,7 +154,7 @@ final class NetworkLobbyTest {
     }
 
     @Test
-    void a_started_game_reaches_the_joiner_and_runs_the_same_state_hash_every_frame_as_in_memory() throws IOException, ManifestException {
+    void a_started_game_reaches_the_joiner_and_runs_the_same_state_hash_every_tick_as_in_memory() throws IOException, ManifestException {
         ModIdentity identity = createIdentity("1.0.0", 1);
         DatagramEndpoint hostGame = this.open();
         DatagramEndpoint joinerGame = this.open();
@@ -177,7 +177,7 @@ final class NetworkLobbyTest {
         host.setReady(true);
         this.pollUntil(host::isReadyToStart, host, joiner);
 
-        NetworkGameStart hostStart = host.start(setup, new TurnSchedule(LockstepGameScenario.FRAMES_PER_TURN, LockstepGameScenario.LATENCY_TURNS));
+        NetworkGameStart hostStart = host.start(setup, new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS));
 
         this.pollUntil(() -> joiner.getLobbyState() == LobbyState.STARTED, host, joiner);
 
@@ -193,7 +193,7 @@ final class NetworkLobbyTest {
         ManualNetworkClock clock = new ManualNetworkClock();
         UdpLockstepTransport hostTransport = hostStart.createTransport(hostGame, clock, TIMEOUTS);
         UdpLockstepTransport joinerTransport = joinerStart.createTransport(joinerGame, clock, TIMEOUTS);
-        List<LockstepGameScenario.Machine> machines = List.of(this.createMachine(hostStart, hostTransport, PATROL_FRAME),
+        List<LockstepGameScenario.Machine> machines = List.of(this.createMachine(hostStart, hostTransport, PATROL_TICK),
                                                               this.createMachine(joinerStart, joinerTransport, NO_ORDER));
 
         LockstepGameScenario.run(machines, FRAME_COUNT, () -> {
@@ -202,8 +202,8 @@ final class NetworkLobbyTest {
             joinerTransport.poll();
         });
 
-        Assertions.assertEquals(this.runInMemory(), machines.get(0).getFrameHashes());
-        Assertions.assertEquals(machines.get(0).getFrameHashes(), machines.get(1).getFrameHashes());
+        Assertions.assertEquals(this.runInMemory(), machines.get(0).getTickHashes());
+        Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(1).getTickHashes());
         Assertions.assertEquals(1, machines.get(1).getExecuted());
     }
 
@@ -373,11 +373,11 @@ final class NetworkLobbyTest {
         Assertions.assertFalse(joiner.getRefusalText().isEmpty());
     }
 
-    private @NotNull LockstepGameScenario.Machine createMachine(@NotNull NetworkGameStart start, @NotNull UdpLockstepTransport transport, int orderFrame) throws IOException {
+    private @NotNull LockstepGameScenario.Machine createMachine(@NotNull NetworkGameStart start, @NotNull UdpLockstepTransport transport, int orderTick) throws IOException {
         Game game = this.scenario.createGame(start.getSetup());
 
         return this.scenario.createMachine(game, listener -> start.createSession(game, transport, this.scenario.getCommands(), null, listener),
-                                           orderFrame);
+                                           orderTick);
     }
 
     private @NotNull List<@NotNull Long> runInMemory() throws IOException {
@@ -385,14 +385,14 @@ final class NetworkLobbyTest {
         LockstepPeer second = new LockstepPeer(1);
         InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(List.of(first, second));
         List<LockstepGameScenario.Machine> machines = List.of(
-                this.scenario.createMachine(first, network.getTransport(first), 2, LockstepGameScenario.SEED, PATROL_FRAME),
+                this.scenario.createMachine(first, network.getTransport(first), 2, LockstepGameScenario.SEED, PATROL_TICK),
                 this.scenario.createMachine(second, network.getTransport(second), 2, LockstepGameScenario.SEED, NO_ORDER)
         );
 
         LockstepGameScenario.run(machines, FRAME_COUNT, () -> {
         });
 
-        return machines.getFirst().getFrameHashes();
+        return machines.getFirst().getTickHashes();
     }
 
     private @NotNull GameSetup createDuelSetup(@NotNull MapReference map) {
@@ -412,7 +412,7 @@ final class NetworkLobbyTest {
     }
 
     private @NotNull TurnSchedule createSchedule() {
-        return new TurnSchedule(LockstepGameScenario.FRAMES_PER_TURN, LockstepGameScenario.LATENCY_TURNS);
+        return new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS);
     }
 
     private @Nullable LobbyMapState findMapState(@NotNull NetworkLobby lobby, int peerNumber) {

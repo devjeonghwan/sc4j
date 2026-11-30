@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.client.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind;
 import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
 import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
@@ -140,46 +141,46 @@ public final class GameFileListScene implements ClientScene, DialogListener {
     /**
      * Creates a {@link GameFileListScene} instance of the replays in a folder of the mod storage, read through the launch's replay formats.
      *
-     * @param title            the title
-     * @param theme            the look of the controls
-     * @param folder           the folder relative to the mod storage
-     * @param loopMilliseconds the client time of one game loop at normal speed in milliseconds, for the game time
-     * @param listener         the receiver of the choice
+     * @param title    the title
+     * @param theme    the look of the controls
+     * @param folder   the folder relative to the mod storage
+     * @param tickRate the nominal duration of one tick of the mod's games, for the game time
+     * @param listener the receiver of the choice
      * @return the created {@link GameFileListScene} instance
      */
     public static @NotNull GameFileListScene createReplayList(@NotNull String title, @NotNull DialogTheme theme, @NotNull String folder,
-                                                              long loopMilliseconds, @NotNull Listener listener) {
+                                                              @NotNull TickRate tickRate, @NotNull Listener listener) {
         return new GameFileListScene(title, theme,
                                      client -> GameFileListUtils.listReplays(client.getStorage().resolve(folder), client.getLaunch().getReplayFormats()),
-                                     loopMilliseconds, listener);
+                                     tickRate, listener);
     }
 
     /**
      * Creates a {@link GameFileListScene} instance of the saved games in a folder of the mod storage, read through the launch's save formats.
      *
-     * @param title            the title
-     * @param theme            the look of the controls
-     * @param folder           the folder relative to the mod storage
-     * @param loopMilliseconds the client time of one game loop at normal speed in milliseconds, for the game time
-     * @param listener         the receiver of the choice
+     * @param title    the title
+     * @param theme    the look of the controls
+     * @param folder   the folder relative to the mod storage
+     * @param tickRate the nominal duration of one tick of the mod's games, for the game time
+     * @param listener the receiver of the choice
      * @return the created {@link GameFileListScene} instance
      */
     public static @NotNull GameFileListScene createSaveList(@NotNull String title, @NotNull DialogTheme theme, @NotNull String folder,
-                                                            long loopMilliseconds, @NotNull Listener listener) {
+                                                            @NotNull TickRate tickRate, @NotNull Listener listener) {
         return new GameFileListScene(title, theme,
                                      client -> GameFileListUtils.listSaves(client.getStorage().resolve(folder), client.getLaunch().getSaveFormats()),
-                                     loopMilliseconds, listener);
+                                     tickRate, listener);
     }
 
     /**
      * Describes an entry as the cells of its table row: the map, the players, the game time, the date and the file name.
      *
-     * @param entry            the entry
-     * @param loopMilliseconds the client time of one game loop at normal speed in milliseconds
-     * @param playerNames      the shown name of each playing slot
+     * @param entry       the entry
+     * @param tickRate    the nominal duration of one tick of the mod's games
+     * @param playerNames the shown name of each playing slot
      * @return the cells in column order
      */
-    public static @NotNull List<@NotNull String> describe(@NotNull GameFileEntry entry, long loopMilliseconds,
+    public static @NotNull List<@NotNull String> describe(@NotNull GameFileEntry entry, @NotNull TickRate tickRate,
                                                           @NotNull Function<@NotNull PlayerSlot, @NotNull String> playerNames) {
         List<PlayerSlot> players = entry.getPlayers();
         String shownPlayers;
@@ -196,7 +197,7 @@ public final class GameFileListScene implements ClientScene, DialogListener {
             shownPlayers = String.join(names.size() == TWO_PLAYERS ? TWO_PLAYERS_SEPARATOR : PLAYERS_SEPARATOR, names);
         }
 
-        return List.of(entry.getMapName(), shownPlayers, GameTimeUtils.format(entry.getFrameCount(), loopMilliseconds),
+        return List.of(entry.getMapName(), shownPlayers, GameTimeUtils.format(entry.getTickCount(), tickRate),
                        DATE_FORMAT.format(entry.getModifiedTime().atZone(ZoneId.systemDefault())), entry.getPath().getFileName().toString());
     }
 
@@ -230,7 +231,7 @@ public final class GameFileListScene implements ClientScene, DialogListener {
 
     private final @NotNull DialogTheme theme;
     private final @NotNull Source source;
-    private final long loopMilliseconds;
+    private final @NotNull TickRate tickRate;
     private final @NotNull Listener listener;
 
     private final @NotNull Dialog dialog;
@@ -242,13 +243,13 @@ public final class GameFileListScene implements ClientScene, DialogListener {
     /**
      * Creates a {@link GameFileListScene} instance; it lists nothing until it opens.
      *
-     * @param title            the title
-     * @param theme            the look of the controls
-     * @param source           lists the entries when the scene opens
-     * @param loopMilliseconds the client time of one game loop at normal speed in milliseconds, for the game time
-     * @param listener         the receiver of the choice
+     * @param title    the title
+     * @param theme    the look of the controls
+     * @param source   lists the entries when the scene opens
+     * @param tickRate the nominal duration of one tick of the mod's games, for the game time
+     * @param listener the receiver of the choice
      */
-    public GameFileListScene(@NotNull String title, @NotNull DialogTheme theme, @NotNull Source source, long loopMilliseconds,
+    public GameFileListScene(@NotNull String title, @NotNull DialogTheme theme, @NotNull Source source, @NotNull TickRate tickRate,
                              @NotNull Listener listener) {
         Dialog created = new Dialog(createDefinition(title), new DefaultControlFactory(theme.getFont().getLineHeight()), this, false);
         Control list = created.findControl(LIST_ID);
@@ -257,10 +258,10 @@ public final class GameFileListScene implements ClientScene, DialogListener {
             throw Exceptions.newIllegalStateException("The list dialog has no control {0}.", LIST_ID);
         }
 
-        this.theme            = theme;
-        this.source           = source;
-        this.loopMilliseconds = loopMilliseconds;
-        this.listener         = listener;
+        this.theme    = theme;
+        this.source   = source;
+        this.tickRate = tickRate;
+        this.listener = listener;
 
         this.dialog      = created;
         this.table       = created.replaceControl(list, new TableBox(list.getDefinition(), theme.getFont().getLineHeight(),
@@ -341,7 +342,7 @@ public final class GameFileListScene implements ClientScene, DialogListener {
         this.entries.addAll(this.source.list(context));
 
         for (GameFileEntry entry : this.entries) {
-            rows.add(new TableRow(describe(entry, this.loopMilliseconds, this.playerNames), TEXT_COLOR, null));
+            rows.add(new TableRow(describe(entry, this.tickRate, this.playerNames), TEXT_COLOR, null));
         }
 
         this.table.setRows(rows);

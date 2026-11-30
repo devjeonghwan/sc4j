@@ -76,16 +76,16 @@ final class OrderBehaviorTest {
         Unit unit = this.createUnit(game, 20, 20);
 
         game.getOrders().issue(unit, this.move, 300, 20, null, 0);
-        this.runFrames(game, 20);
+        this.runTicks(game, 20);
 
         Assertions.assertTrue(unit.getCurrentSpeed() > 0);
 
         game.getOrders().issue(unit, this.stop, 0, 0, null, 0);
-        game.getFrameRunner().runFrame();
+        game.getTickRunner().runTick();
 
         int stoppedX = unit.getPositionX();
 
-        this.runFrames(game, 20);
+        this.runTicks(game, 20);
 
         Assertions.assertSame(this.idle, unit.getOrderType());
         Assertions.assertEquals(stoppedX, unit.getPositionX());
@@ -93,14 +93,14 @@ final class OrderBehaviorTest {
     }
 
     private void runUntilIdle(@NotNull Game game, @NotNull Unit unit) {
-        for (int frame = 0; frame < FRAME_LIMIT && unit.getOrderType() != this.idle; frame++) {
-            game.getFrameRunner().runFrame();
+        for (int tick = 0; tick < FRAME_LIMIT && unit.getOrderType() != this.idle; tick++) {
+            game.getTickRunner().runTick();
         }
     }
 
-    private void runFrames(@NotNull Game game, int count) {
-        for (int frame = 0; frame < count; frame++) {
-            game.getFrameRunner().runFrame();
+    private void runTicks(@NotNull Game game, int count) {
+        for (int tick = 0; tick < count; tick++) {
+            game.getTickRunner().runTick();
         }
     }
 
@@ -118,8 +118,8 @@ final class OrderBehaviorTest {
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
-                .addFramePhase(OrderBehaviorTest::updateOrders)
-                .addFramePhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
+                .addTickPhase(OrderBehaviorTest::updateOrders)
+                .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
 
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
         builder.getContent().getOrderTypes().register(this.idle, new OrderDefinition.Builder().build());

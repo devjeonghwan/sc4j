@@ -43,7 +43,7 @@ public final class Stat extends ContentType {
      */
     public static final @NotNull Stat WEAPON_DAMAGE = new Stat("weapon damage");
     /**
-     * The frames between two attacks with a weapon type.
+     * The ticks between two attacks with a weapon type.
      */
     public static final @NotNull Stat WEAPON_COOLDOWN = new Stat("weapon cooldown");
     /**

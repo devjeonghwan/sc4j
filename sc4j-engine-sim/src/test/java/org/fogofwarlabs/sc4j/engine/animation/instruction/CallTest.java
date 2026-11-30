@@ -20,7 +20,6 @@ final class CallTest {
     private static final int OBJECT = 1;
     private static final int STATE_LENGTH = 2;
     private static final int CALL_STACK_CAPACITY = 1;
-    private static final int RANDOM_SOURCE = 0;
     private static final long SEED = 42L;
     private static final int INSTRUCTION_LIMIT = 100;
     private static final int SKIPPED_FRAME = 9;
@@ -58,10 +57,10 @@ final class CallTest {
         AnimationProgram program = new AnimationProgram(0, "native", instructions, List.of(new AnimationLabel("main", 0)),
                                                         new int[]{2, 6, 6, 4, 5, 6, 7, 8});
         AnimationSet set = new AnimationSet.Builder(0, "test").setAnimation(MAIN, program, 0).build();
-        PcgRandom random = new PcgRandom(SEED, PcgRandom.DEFAULT_STREAM, PcgRandom.DEFAULT_SOURCE_COUNT);
+        PcgRandom random = new PcgRandom(SEED, PcgRandom.DEFAULT_STREAM);
         AnimationRunner runner = new AnimationRunner(new AnimationState(STATE_LENGTH, CALL_STACK_CAPACITY),
                                                      (image, frame) -> frames[image.getIndex()] = frame, new NoEffects(),
-                                                     random, RANDOM_SOURCE, INSTRUCTION_LIMIT);
+                                                     random, INSTRUCTION_LIMIT);
 
         Assertions.assertTrue(runner.start(OBJECT_IMAGE, set, MAIN));
 

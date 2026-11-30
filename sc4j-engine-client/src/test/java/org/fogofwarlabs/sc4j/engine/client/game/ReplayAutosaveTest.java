@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the replay autosave: one automatic file per game at its end, the same file from a stalled frame before the end only, no file for a game
+ * Tests the replay autosave: one automatic file per game at its end, the same file from a stalled tick before the end only, no file for a game
  * that writes none, and copies under a chosen name.
  */
 final class ReplayAutosaveTest {

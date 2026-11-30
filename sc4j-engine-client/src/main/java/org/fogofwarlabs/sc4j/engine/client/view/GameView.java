@@ -12,7 +12,7 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * Shows the client what it may see of a running game: the frame, the players, the map, the units and what a player sees of them, and the
+ * Shows the client what it may see of a running game: the game time, the players, the map, the units and what a player sees of them, and the
  * players' resources. The view is read only; the client changes the game only through commands
  * ({@link org.fogofwarlabs.sc4j.engine.command.CommandSink}).
  * <p>
@@ -21,9 +21,9 @@ import java.util.List;
  */
 public interface GameView {
     /**
-     * @return the number of frames that advanced the game
+     * @return the game time: the number of ticks that advanced the game
      */
-    int getFrame();
+    int getGameTime();
 
     /**
      * @return the players of the game in slot order

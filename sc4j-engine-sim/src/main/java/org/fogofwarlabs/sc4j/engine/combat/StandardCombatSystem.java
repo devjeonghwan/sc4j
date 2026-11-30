@@ -25,7 +25,7 @@ import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
-import org.fogofwarlabs.sc4j.engine.game.frame.FrameClock;
+import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
@@ -61,7 +61,7 @@ import java.util.List;
  * kind ({@link WeaponTarget#AIR} or {@link WeaponTarget#GROUND}). The range is the Euclidean distance between the collision bounds of the two unit
  * types around the unit positions ({@code 0} when they touch; a unit without type is its position), from the weapon's minimum range up to its maximum
  * range after the {@link Stat#WEAPON_RANGE} modifiers. A weapon fires when its unit column says it is ready; it is ready again after its cooldown
- * after the {@link Stat#WEAPON_COOLDOWN} modifiers, at least one frame. A unit acquires the nearest unit it can attack within its target acquisition
+ * after the {@link Stat#WEAPON_COOLDOWN} modifiers, at least one tick. A unit acquires the nearest unit it can attack within its target acquisition
  * range after the {@link Stat#TARGET_ACQUISITION_RANGE} modifiers ({@link #findTarget}).
  * <p>
  * A weapon hit ({@link #dealWeaponDamage}): the damage is the weapon damage after the {@link Stat#WEAPON_DAMAGE} modifiers times the damage factor.
@@ -101,14 +101,14 @@ public final class StandardCombatSystem implements CombatSystem {
      */
     public static final @NotNull HookPoint<MissHook> MISS = HookPoint.of("combat.miss", MissHook.class, HookComposition.FIRST_ANSWER);
     /**
-     * The unit column holding the frame from which the ground weapon of a unit is ready, {@code 0} when it is.
+     * The unit column holding the tick from which the ground weapon of a unit is ready, {@code 0} when it is.
      */
-    public static final @NotNull ColumnKey<IntColumn> GROUND_WEAPON_READY_FRAME = ColumnKey.ofInt("combat.ground-weapon-ready-frame", 0,
+    public static final @NotNull ColumnKey<IntColumn> GROUND_WEAPON_READY_TICK = ColumnKey.ofInt("combat.ground-weapon-ready-tick", 0,
                                                                                                   ColumnReset.ON_ALLOCATE);
     /**
-     * The unit column holding the frame from which the air weapon of a unit is ready, {@code 0} when it is.
+     * The unit column holding the tick from which the air weapon of a unit is ready, {@code 0} when it is.
      */
-    public static final @NotNull ColumnKey<IntColumn> AIR_WEAPON_READY_FRAME = ColumnKey.ofInt("combat.air-weapon-ready-frame", 0,
+    public static final @NotNull ColumnKey<IntColumn> AIR_WEAPON_READY_TICK = ColumnKey.ofInt("combat.air-weapon-ready-tick", 0,
                                                                                                ColumnReset.ON_ALLOCATE);
     /**
      * The unit column holding the number of units a unit killed, {@code 0} for a new unit.
@@ -120,7 +120,7 @@ public final class StandardCombatSystem implements CombatSystem {
      */
     private static final int NO_TEAM = -1;
     /**
-     * The smallest number of frames between two shots of a weapon.
+     * The smallest number of ticks between two shots of a weapon.
      */
     private static final int MINIMUM_COOLDOWN = 1;
     /**
@@ -219,8 +219,8 @@ public final class StandardCombatSystem implements CombatSystem {
      * @throws IllegalStateException    if the builder is closed
      */
     public static void addColumns(@NotNull GameDefinition.Builder builder) {
-        builder.addColumn(EntityKind.UNIT, GROUND_WEAPON_READY_FRAME);
-        builder.addColumn(EntityKind.UNIT, AIR_WEAPON_READY_FRAME);
+        builder.addColumn(EntityKind.UNIT, GROUND_WEAPON_READY_TICK);
+        builder.addColumn(EntityKind.UNIT, AIR_WEAPON_READY_TICK);
         builder.addColumn(EntityKind.UNIT, KILL_COUNT);
     }
 
@@ -242,8 +242,8 @@ public final class StandardCombatSystem implements CombatSystem {
     private @Nullable Game game;
     private @Nullable GameContent content;
     private @Nullable EntityPool<Unit> units;
-    private @Nullable IntColumn groundReadyFrames;
-    private @Nullable IntColumn airReadyFrames;
+    private @Nullable IntColumn groundReadyTicks;
+    private @Nullable IntColumn airReadyTicks;
     private @Nullable IntColumn killCounts;
     private @Nullable HookList<DamageScaleHook> damageScaleHooks;
     private @Nullable HookList<MissHook> missHooks;
@@ -269,18 +269,18 @@ public final class StandardCombatSystem implements CombatSystem {
         this.splashTargets       = builder.splashTargets;
         this.minimumDamage       = builder.minimumDamage;
 
-        this.game              = null;
-        this.content           = null;
-        this.units             = null;
-        this.groundReadyFrames = null;
-        this.airReadyFrames    = null;
-        this.killCounts        = null;
-        this.damageScaleHooks  = null;
-        this.missHooks         = null;
-        this.visibility        = null;
-        this.splashUnits       = new UnitList(1);
-        this.teams             = new int[0];
-        this.hit               = new DamageHit();
+        this.game             = null;
+        this.content          = null;
+        this.units            = null;
+        this.groundReadyTicks = null;
+        this.airReadyTicks    = null;
+        this.killCounts       = null;
+        this.damageScaleHooks = null;
+        this.missHooks        = null;
+        this.visibility       = null;
+        this.splashUnits      = new UnitList(1);
+        this.teams            = new int[0];
+        this.hit              = new DamageHit();
 
         this.targetFilter  = this::isTargetCandidate;
         this.searchingUnit = null;
@@ -297,17 +297,17 @@ public final class StandardCombatSystem implements CombatSystem {
      */
     @Override
     public void attach(@NotNull Game game) {
-        this.game              = game;
-        this.content           = game.getContent();
-        this.units             = game.getUnits();
-        this.groundReadyFrames = game.getUnits().getColumn(GROUND_WEAPON_READY_FRAME);
-        this.airReadyFrames    = game.getUnits().getColumn(AIR_WEAPON_READY_FRAME);
-        this.killCounts        = game.getUnits().getColumn(KILL_COUNT);
-        this.damageScaleHooks  = game.getHooks(DAMAGE_SCALE);
-        this.missHooks         = game.getHooks(MISS);
-        this.visibility        = game.hasSystem(VisibilitySystem.KEY) ? game.getVisibility() : null;
-        this.splashUnits       = new UnitList(game.getUnits().getCapacity());
-        this.teams             = new int[game.getPlayerCount()];
+        this.game             = game;
+        this.content          = game.getContent();
+        this.units            = game.getUnits();
+        this.groundReadyTicks = game.getUnits().getColumn(GROUND_WEAPON_READY_TICK);
+        this.airReadyTicks    = game.getUnits().getColumn(AIR_WEAPON_READY_TICK);
+        this.killCounts       = game.getUnits().getColumn(KILL_COUNT);
+        this.damageScaleHooks = game.getHooks(DAMAGE_SCALE);
+        this.missHooks        = game.getHooks(MISS);
+        this.visibility       = game.hasSystem(VisibilitySystem.KEY) ? game.getVisibility() : null;
+        this.splashUnits      = new UnitList(game.getUnits().getCapacity());
+        this.teams            = new int[game.getPlayerCount()];
 
         Arrays.fill(this.teams, NO_TEAM);
 
@@ -603,17 +603,17 @@ public final class StandardCombatSystem implements CombatSystem {
     }
 
     /**
-     * Returns how many frames a weapon of a unit still needs before it is ready.
+     * Returns how many ticks a weapon of a unit still needs before it is ready.
      *
      * @param unit the unit
      * @param slot the weapon slot
-     * @return the remaining frames, {@code 0} if the weapon is ready
+     * @return the remaining ticks, {@code 0} if the weapon is ready
      * @throws IllegalStateException if the system is not attached
      */
     public int getRemainingCooldown(@NotNull Unit unit, @NotNull WeaponSlot slot) {
-        int readyFrame = this.getReadyFrames(slot).get(unit.getIndex());
+        int readyTick = this.getReadyTicks(slot).get(unit.getIndex());
 
-        return Math.max(0, readyFrame - requireAttached(this.game).getClock().getFrame());
+        return Math.max(0, readyTick - requireAttached(this.game).getClock().getGameTime());
     }
 
     /**
@@ -657,7 +657,7 @@ public final class StandardCombatSystem implements CombatSystem {
 
         GameContent attachedContent = requireAttached(this.content);
         Game attachedGame = requireAttached(this.game);
-        FrameClock clock = attachedGame.getClock();
+        GameClock clock = attachedGame.getClock();
         Player owner = unit.getOwner();
         int cooldown = attachedContent.getWeaponTypes().getCooldown(weapon);
 
@@ -665,7 +665,7 @@ public final class StandardCombatSystem implements CombatSystem {
             cooldown = attachedContent.applyModifiers(Stat.WEAPON_COOLDOWN, owner, unit.getType(), weapon, cooldown);
         }
 
-        this.getReadyFrames(slot).set(unit.getIndex(), clock.getFrame() + Math.max(MINIMUM_COOLDOWN, cooldown));
+        this.getReadyTicks(slot).set(unit.getIndex(), clock.getGameTime() + Math.max(MINIMUM_COOLDOWN, cooldown));
 
         ProjectileSystem projectiles = attachedGame.findModSystem(ProjectileSystem.KEY);
 
@@ -887,7 +887,7 @@ public final class StandardCombatSystem implements CombatSystem {
         return owner != null && owner.getIndex() < this.teams.length ? this.teams[owner.getIndex()] : NO_TEAM;
     }
 
-    private @NotNull IntColumn getReadyFrames(@NotNull WeaponSlot slot) {
-        return requireAttached(slot == WeaponSlot.GROUND ? this.groundReadyFrames : this.airReadyFrames);
+    private @NotNull IntColumn getReadyTicks(@NotNull WeaponSlot slot) {
+        return requireAttached(slot == WeaponSlot.GROUND ? this.groundReadyTicks : this.airReadyTicks);
     }
 }

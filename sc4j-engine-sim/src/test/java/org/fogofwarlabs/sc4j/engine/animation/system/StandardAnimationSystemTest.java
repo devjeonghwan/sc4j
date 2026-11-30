@@ -10,6 +10,8 @@ import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
 import org.fogofwarlabs.sc4j.engine.entity.Image;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.pack.StandardPack;
+import org.fogofwarlabs.sc4j.engine.random.PcgRandom;
+import org.fogofwarlabs.sc4j.engine.random.RandomState;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
@@ -39,7 +41,6 @@ final class StandardAnimationSystemTest {
     private static final int FRAME_COUNT = 40;
     private static final int SNAPSHOT_FRAME = 14;
     private static final int IMAGE_LIMIT = 4;
-    private static final int ANIMATION_SOURCE = 9;
     private static final int CALL_STACK_CAPACITY = 1;
     private static final int FRAME_SIZE = 2;
     private static final int FRAME_COLUMNS = 4;
@@ -83,28 +84,28 @@ final class StandardAnimationSystemTest {
 
         @Override
         public void playSound(@NotNull Image image, @NotNull SoundType sound) {
-            this.calls.add(this.getFrame() + ": sound " + image.getIndex() + " " + sound.getDebugName());
+            this.calls.add(this.getGameTime() + ": sound " + image.getIndex() + " " + sound.getDebugName());
         }
 
         @Override
         public void spawnOverlay(@NotNull Image image, @NotNull ImageType imageType, int offsetX, int offsetY) {
-            this.calls.add(this.getFrame() + ": overlay " + image.getIndex() + " " + imageType.getDebugName());
+            this.calls.add(this.getGameTime() + ": overlay " + image.getIndex() + " " + imageType.getDebugName());
         }
 
         @Override
         public void fireWeapon(@NotNull Image image, int weaponSlot, int instructionLimit) {
-            this.calls.add(this.getFrame() + ": weapon " + image.getIndex() + " " + weaponSlot);
+            this.calls.add(this.getGameTime() + ": weapon " + image.getIndex() + " " + weaponSlot);
         }
 
         @Override
         public void move(@NotNull Image image, int distance) {
-            this.calls.add(this.getFrame() + ": move " + image.getIndex() + " " + distance);
+            this.calls.add(this.getGameTime() + ": move " + image.getIndex() + " " + distance);
         }
 
-        private long getFrame() {
+        private long getGameTime() {
             Game running = this.game;
 
-            return running != null ? running.getClock().getFrame() : -1L;
+            return running != null ? running.getClock().getGameTime() : -1L;
         }
     }
 
@@ -115,14 +116,15 @@ final class StandardAnimationSystemTest {
         private final int @NotNull [] frames;
         private final int @NotNull [] positions;
         private final long @NotNull [] hashes;
-        private final int draws;
+        private final @NotNull RandomState random;
         private final @NotNull List<@NotNull String> effects;
 
-        private Run(int @NotNull [] frames, int @NotNull [] positions, long @NotNull [] hashes, int draws, @NotNull List<@NotNull String> effects) {
+        private Run(int @NotNull [] frames, int @NotNull [] positions, long @NotNull [] hashes, @NotNull RandomState random,
+                    @NotNull List<@NotNull String> effects) {
             this.frames    = frames;
             this.positions = positions;
             this.hashes    = hashes;
-            this.draws     = draws;
+            this.random    = random;
             this.effects   = effects;
         }
     }
@@ -141,7 +143,7 @@ final class StandardAnimationSystemTest {
             Assertions.assertEquals(OPAQUE | LAST_FRAME << RED_SHIFT, sheet.getColor().getValue(sheet.getFrame(LAST_FRAME).getPixelOffset()));
             Assertions.assertArrayEquals(EXPECTED_FRAMES, first.frames, () -> "frames " + Arrays.toString(first.frames));
             Assertions.assertArrayEquals(EXPECTED_POSITIONS, first.positions, () -> "positions " + Arrays.toString(first.positions));
-            Assertions.assertEquals(EXPECTED_DRAWS, first.draws);
+            Assertions.assertEquals(drawRandom(EXPECTED_DRAWS), first.random);
             Assertions.assertEquals(EXPECTED_EFFECTS, first.effects, () -> "effects " + first.effects);
             Assertions.assertArrayEquals(first.hashes, second.hashes);
             Assertions.assertArrayEquals(first.frames, second.frames);
@@ -159,21 +161,21 @@ final class StandardAnimationSystemTest {
             long[] restoredHashes = new long[FRAME_COUNT - SNAPSHOT_FRAME];
 
             for (int frame = 0; frame < SNAPSHOT_FRAME; frame++) {
-                captured.getFrameRunner().runFrame();
+                captured.getTickRunner().runTick();
             }
 
             StateSnapshot snapshot = StateSnapshot.capture(captured);
             Game restored = createGame(library, new RecordingEffects());
 
             for (int frame = 0; frame < expected.length; frame++) {
-                captured.getFrameRunner().runFrame();
+                captured.getTickRunner().runTick();
                 expected[frame] = captured.computeStateHash();
             }
 
             snapshot.restore(restored);
 
             for (int frame = 0; frame < restoredHashes.length; frame++) {
-                restored.getFrameRunner().runFrame();
+                restored.getTickRunner().runTick();
                 restoredHashes[frame] = restored.computeStateHash();
             }
 
@@ -193,14 +195,29 @@ final class StandardAnimationSystemTest {
         long[] hashes = new long[FRAME_COUNT];
 
         for (int frame = 0; frame < FRAME_COUNT; frame++) {
-            game.getFrameRunner().runFrame();
+            game.getTickRunner().runTick();
 
             frames[frame]    = image.getFrameIndex();
             positions[frame] = animations.getState().getPosition(image.getIndex());
             hashes[frame]    = game.computeStateHash();
         }
 
-        return new Run(frames, positions, hashes, game.getRandom().getCallCount(ANIMATION_SOURCE), List.copyOf(effects.calls));
+        return new Run(frames, positions, hashes, game.getRandom().saveState(), List.copyOf(effects.calls));
+    }
+
+    /**
+     * Returns the state of the engine default generator of the runs' seed after a number of draws.
+     */
+    private static @NotNull RandomState drawRandom(int draws) {
+        PcgRandom random = new PcgRandom(SEED, PcgRandom.DEFAULT_STREAM);
+
+        random.setActive(true);
+
+        for (int draw = 0; draw < draws; draw++) {
+            random.next();
+        }
+
+        return random.saveState();
     }
 
     /**
@@ -210,9 +227,8 @@ final class StandardAnimationSystemTest {
         ImageType soldierType = new ImageType("soldier");
         GameDefinition.Builder builder = new GameDefinition.Builder().setLimits(new EngineLimits.Builder().setImages(IMAGE_LIMIT).build())
                                                                      .useSystem(AnimationSystem.KEY,
-                                                                                setup -> new StandardAnimationSystem(library, effects, ANIMATION_SOURCE,
-                                                                                                                     CALL_STACK_CAPACITY))
-                                                                     .addFramePhase(AnimationSystem.KEY);
+                                                                                setup -> new StandardAnimationSystem(library, effects, CALL_STACK_CAPACITY))
+                                                                     .addTickPhase(AnimationSystem.KEY);
 
         builder.getContent().getImageTypes().register(soldierType, new ImageDefinition.Builder().build());
 

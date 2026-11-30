@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayFormat;
 import org.fogofwarlabs.sc4j.engine.replay.ReplaySummary;
@@ -41,9 +42,13 @@ final class GameFileListSceneTest {
     private static final @NotNull String FOLDER = "replays";
     private static final @NotNull String MAGIC = "TESTREP ";
     /**
-     * The client time of one game loop of the test replays: one second, so that a file of 14 bytes runs {@code 0:14}.
+     * The client time of one tick of the test replays: one second, so that a file of 14 bytes runs {@code 0:14}.
      */
-    private static final long LOOP_MILLISECONDS = 1000;
+    private static final @NotNull TickRate TICK_RATE = TickRate.ofMilliseconds(1000);
+    /**
+     * The tick rate of the described entry.
+     */
+    private static final @NotNull TickRate DESCRIBED_TICK_RATE = TickRate.ofMilliseconds(50);
     private static final long OLDER_TIME = 1_700_000_000_000L;
     private static final long NEWER_TIME = 1_700_000_600_000L;
     private static final @NotNull DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT);
@@ -127,7 +132,7 @@ final class GameFileListSceneTest {
         try (BitmapFont font = ClientLaunchScenario.createFont(canvas);
              SceneClient client = ClientLaunchScenario.createClient(ClientLaunchScenario.createLaunch(List.of(new TestReplayFormat())),
                                                                     ClientLaunchScenario.createStorage(storage), canvas)) {
-            GameFileListScene scene = GameFileListScene.createReplayList("Replays", DialogTheme.createDefault(font), FOLDER, LOOP_MILLISECONDS,
+            GameFileListScene scene = GameFileListScene.createReplayList("Replays", DialogTheme.createDefault(font), FOLDER, TICK_RATE,
                                                                          listener);
 
             client.start(started -> scene);
@@ -158,7 +163,7 @@ final class GameFileListSceneTest {
                                                 List.of(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null),
                                                         new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null)));
 
-        Assertions.assertEquals(List.of("Ford", "First vs Second", "3:58", formatDate(OLDER_TIME), "game-7.sc4r"),
-                                GameFileListScene.describe(entry, 42, slot -> slot.getSlotIndex() == 0 ? "First" : "Second"));
+        Assertions.assertEquals(List.of("Ford", "First vs Second", "4:43", formatDate(OLDER_TIME), "game-7.sc4r"),
+                                GameFileListScene.describe(entry, DESCRIBED_TICK_RATE, slot -> slot.getSlotIndex() == 0 ? "First" : "Second"));
     }
 }

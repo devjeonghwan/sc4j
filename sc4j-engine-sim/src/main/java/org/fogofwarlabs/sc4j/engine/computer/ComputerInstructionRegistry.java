@@ -9,7 +9,7 @@ import org.jetbrains.annotations.Nullable;
  * count minus one. The opcode is the key the scripts of the format store, as the command id is the key of a command stream, so the registry
  * is indexed by it; an interpreter finds the instruction of the opcode it reads here.
  * <p>
- * The mod fills a registry before the first frame and then {@link #freeze freezes} it; registering again before the freeze replaces the
+ * The mod fills a registry before the first tick and then {@link #freeze freezes} it; registering again before the freeze replaces the
  * instruction of the opcode. What an opcode without an instruction means is the interpreter's rule (for example: the script fails). A lookup
  * is an array read and allocates nothing.
  *

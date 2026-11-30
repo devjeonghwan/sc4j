@@ -22,16 +22,16 @@ import java.io.IOException;
 
 /**
  * Runs the animation programs of the engine image pool. It is the engine default {@link AnimationSystem} and its own
- * frame phase: a mod registers it under {@link AnimationSystem#KEY} and adds the phase where the animations run in its
- * frame.
+ * tick phase: a mod registers it under {@link AnimationSystem#KEY} and adds the phase where the animations run in its
+ * tick.
  * {@snippet :
- * builder.useSystem(AnimationSystem.KEY, context -> new StandardAnimationSystem(library, effects, ANIMATION_SOURCE, 1));
- * builder.addFramePhase(AnimationSystem.KEY);
+ * builder.useSystem(AnimationSystem.KEY, context -> new StandardAnimationSystem(library, effects, 1));
+ * builder.addTickPhase(AnimationSystem.KEY);
  *}
  * <p>
  * A shown frame sets {@link Image#setFrameIndex}. The state holds one entry per image index ({@code 0} unused) and is
  * created when the system is attached. A system that allocates an image starts its animation ({@link #play}) or stops it
- * ({@link #stop}) before the image's first frame, because a reused slot keeps the running animation of its previous
+ * ({@link #stop}) before the image's first tick, because a reused slot keeps the running animation of its previous
  * use.
  * <p>
  * Determinism contract: the phase updates the used image slots in pool order, taking the next slot before each update,
@@ -56,7 +56,6 @@ public final class StandardAnimationSystem implements AnimationSystem, StateHash
 
     private final @NotNull AnimationLibrary library;
     private final @NotNull AnimationEffects effects;
-    private final int randomSource;
     private final int callStackCapacity;
 
     private @Nullable EntityPool<@NotNull Image> images;
@@ -67,18 +66,16 @@ public final class StandardAnimationSystem implements AnimationSystem, StateHash
      *
      * @param library           the animation library, shared by the games
      * @param effects           the effects of this game
-     * @param randomSource      the call source of every animation draw
      * @param callStackCapacity the number of return positions each call stack holds, at least {@code 0}
      * @throws IllegalArgumentException if the call stack capacity is negative
      */
-    public StandardAnimationSystem(@NotNull AnimationLibrary library, @NotNull AnimationEffects effects, int randomSource, int callStackCapacity) {
+    public StandardAnimationSystem(@NotNull AnimationLibrary library, @NotNull AnimationEffects effects, int callStackCapacity) {
         if (callStackCapacity < 0) {
             throw Exceptions.newIllegalArgumentException("The call stack capacity must not be negative: {0}", callStackCapacity);
         }
 
         this.library           = library;
         this.effects           = effects;
-        this.randomSource      = randomSource;
         this.callStackCapacity = callStackCapacity;
 
         this.images = null;
@@ -91,7 +88,6 @@ public final class StandardAnimationSystem implements AnimationSystem, StateHash
      * Creates the animation state for the image pool and the runner with the game generator.
      *
      * @param game the game
-     * @throws IllegalArgumentException if the random source is out of the generator's range
      */
     @Override
     public void attach(@NotNull Game game) {
@@ -99,8 +95,7 @@ public final class StandardAnimationSystem implements AnimationSystem, StateHash
         AnimationState state = new AnimationState(pool.getCapacity() + 1, this.callStackCapacity);
 
         this.images = pool;
-        this.runner = new AnimationRunner(state, new ImageTarget(), this.effects,
-                                          game.getRandom(), this.randomSource, AnimationRunner.DEFAULT_INSTRUCTION_LIMIT);
+        this.runner = new AnimationRunner(state, new ImageTarget(), this.effects, game.getRandom(), AnimationRunner.DEFAULT_INSTRUCTION_LIMIT);
     }
 
     /**
@@ -165,7 +160,7 @@ public final class StandardAnimationSystem implements AnimationSystem, StateHash
     }
 
     /**
-     * Updates the animation of one image outside the frame phase, for example right after it is started.
+     * Updates the animation of one image outside the tick phase, for example right after it is started.
      *
      * @param image the image
      * @throws IllegalStateException if the system is not attached, the update reaches the instruction limit or the end of the program, or an instruction fails
@@ -176,7 +171,7 @@ public final class StandardAnimationSystem implements AnimationSystem, StateHash
     }
 
     /**
-     * Runs this phase of the current frame.
+     * Runs this phase of the current tick.
      * <p>
      * Updates every used image slot in pool order.
      *

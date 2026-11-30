@@ -5,30 +5,30 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Receives a copy of every command a game's command source applies, at the command point of each game loop: a tee at the command source, for
- * example a replay recorder. The source calls {@link #startLoop} at the command point of every game loop, before the loop's first command,
- * then {@link #submit} for each command of the loop before it executes, in execution order. A rollback session records a game loop once its
- * inputs are confirmed, which may be after the game ran past it: it calls {@link #startConfirmedLoop} with the loop's state hash instead.
+ * Receives a copy of every command a game's command source applies, at the command point of each tick: a tee at the command source, for
+ * example a replay recorder. The source calls {@link #startTick} at the command point of every tick, before the tick's first command,
+ * then {@link #submit} for each command of the tick before it executes, in execution order. A rollback session records a tick once its
+ * inputs are confirmed, which may be after the game ran past it: it calls {@link #startConfirmedTick} with the tick's state hash instead.
  * <p>
  * Determinism contract: a recorder only reads; it changes neither the game nor the commands, so a game runs the same with or without it.
  */
 public interface CommandRecorder extends CommandSink {
     /**
-     * Called at the command point of a game loop, before the loop's commands.
+     * Called at the command point of a tick, before the tick's commands.
      *
-     * @param game the game, in its state after the previous loop
+     * @param game the game, in its state after the previous tick
      */
-    void startLoop(@NotNull Game game);
+    void startTick(@NotNull Game game);
 
     /**
-     * Called in place of {@link #startLoop} for a game loop that the caller confirmed after the game ran past it (a rollback session): the
-     * state hash of the game before the loop's commands is given instead of the game in that state.
+     * Called in place of {@link #startTick} for a tick that the caller confirmed after the game ran past it (a rollback session): the
+     * state hash of the game before the tick's commands is given instead of the game in that state.
      *
-     * @param stateHash the state hash of the game in its state after the previous loop
-     * @throws UnsupportedOperationException if the recorder records only loops at the moment they run
+     * @param stateHash the state hash of the game in its state after the previous tick
+     * @throws UnsupportedOperationException if the recorder records only ticks at the moment they run
      * @implSpec Throws {@link UnsupportedOperationException}.
      */
-    default void startConfirmedLoop(long stateHash) {
-        throw Exceptions.newUnsupportedOperationException("{0} records only loops at the moment they run.", this.getClass().getName());
+    default void startConfirmedTick(long stateHash) {
+        throw Exceptions.newUnsupportedOperationException("{0} records only ticks at the moment they run.", this.getClass().getName());
     }
 }

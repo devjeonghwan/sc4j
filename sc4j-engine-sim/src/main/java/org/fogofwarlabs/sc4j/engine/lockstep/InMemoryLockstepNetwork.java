@@ -9,9 +9,9 @@ import java.util.List;
 
 /**
  * Connects the participants of a lockstep session inside one process: the engine's in-memory {@link LockstepTransport} and
- * {@link FrameInputTransport}, for tests, local multi-machine simulations and a single-machine session (one participant, its turns come back
+ * {@link TickInputTransport}, for tests, local multi-machine simulations and a single-machine session (one participant, its turns come back
  * to it). A sent turn is queued for every participant at once; a receive takes the next turn of every participant once each has one, in the
- * participants' list order. A participant's reported game loop is the loop it set last, at once, and the round trip time is {@code 0}.
+ * participants' list order. A participant's reported tick is the tick it set last, at once, and the round trip time is {@code 0}.
  * <p>
  * A participant that left ({@link LockstepTransport#leave}) is no longer waited for once its queued turns were received, and each other
  * participant's transport reports its departure ({@link LockstepTransport#takeDepartures()}) at that receive; its own transport accepts no
@@ -21,7 +21,7 @@ public final class InMemoryLockstepNetwork {
     /**
      * The transport of one participant.
      */
-    private final class Transport implements FrameInputTransport {
+    private final class Transport implements TickInputTransport {
         private final int index;
         private final @NotNull List<@NotNull List<byte @NotNull []>> inbox;
         private final int @NotNull [] taken;
@@ -30,7 +30,7 @@ public final class InMemoryLockstepNetwork {
 
         private int sent;
         private int received;
-        private int localFrame;
+        private int localTick;
         private boolean left;
         private int leaveReason;
 
@@ -48,7 +48,7 @@ public final class InMemoryLockstepNetwork {
 
             this.sent        = 0;
             this.received    = 0;
-            this.localFrame  = 0;
+            this.localTick   = 0;
             this.left        = false;
             this.leaveReason = PeerDeparture.NO_REASON;
         }
@@ -144,51 +144,51 @@ public final class InMemoryLockstepNetwork {
          * Returns a held input of a participant without taking it.
          *
          * @param peer the participant
-         * @param loop the game loop of the input
+         * @param tick the tick of the input
          * @return the input bytes, without copying, or {@code null} if the transport does not hold it
          * @throws IllegalArgumentException if the peer does not take part
          */
         @Override
-        public byte @Nullable [] peekTurn(@NotNull LockstepPeer peer, int loop) {
+        public byte @Nullable [] peekTurn(@NotNull LockstepPeer peer, int tick) {
             int sender = InMemoryLockstepNetwork.this.requireIndex(peer);
             List<byte[]> queued = this.inbox.get(sender);
-            int position = loop - this.taken[sender];
+            int position = tick - this.taken[sender];
 
             return position >= 0 && position < queued.size() ? queued.get(position) : null;
         }
 
         /**
-         * Sets the local game loop, which the other participants see at once.
+         * Sets the local tick, which the other participants see at once.
          *
-         * @param frame the next game loop the local participant runs
+         * @param tick the next tick the local participant runs
          */
         @Override
-        public void setLocalFrame(int frame) {
-            this.localFrame = frame;
+        public void setLocalTick(int tick) {
+            this.localTick = tick;
         }
 
         /**
-         * Returns the game loop a participant set last.
+         * Returns the tick a participant set last.
          *
          * @param peer the participant
-         * @return the participant's latest game loop
+         * @return the participant's latest tick
          * @throws IllegalArgumentException if the peer does not take part
          */
         @Override
-        public int getRemoteFrame(@NotNull LockstepPeer peer) {
-            return InMemoryLockstepNetwork.this.transports.get(InMemoryLockstepNetwork.this.requireIndex(peer)).localFrame;
+        public int getRemoteTick(@NotNull LockstepPeer peer) {
+            return InMemoryLockstepNetwork.this.transports.get(InMemoryLockstepNetwork.this.requireIndex(peer)).localTick;
         }
 
         /**
-         * Returns how many game loops a participant runs ahead of the local participant.
+         * Returns how many ticks a participant runs ahead of the local participant.
          *
          * @param peer the participant
-         * @return the participant's game loop less the local one, negative if it runs behind
+         * @return the participant's tick less the local one, negative if it runs behind
          * @throws IllegalArgumentException if the peer does not take part
          */
         @Override
         public int getRemoteAdvantage(@NotNull LockstepPeer peer) {
-            return this.getRemoteFrame(peer) - this.localFrame;
+            return this.getRemoteTick(peer) - this.localTick;
         }
 
         /**
@@ -281,7 +281,7 @@ public final class InMemoryLockstepNetwork {
      * @return the participant's transport
      * @throws IllegalArgumentException if the peer does not take part
      */
-    public @NotNull FrameInputTransport getTransport(@NotNull LockstepPeer peer) {
+    public @NotNull TickInputTransport getTransport(@NotNull LockstepPeer peer) {
         return this.transports.get(this.requireIndex(peer));
     }
 

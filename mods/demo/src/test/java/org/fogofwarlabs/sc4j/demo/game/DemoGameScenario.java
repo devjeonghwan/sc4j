@@ -43,9 +43,9 @@ import java.util.TreeSet;
  */
 public final class DemoGameScenario implements Closeable {
     /**
-     * The game loops after which a game counts as undecided.
+     * The ticks after which a game counts as undecided.
      */
-    public static final int LOOP_LIMIT = 60000;
+    public static final int TICK_LIMIT = 60000;
 
     private static final @NotNull String MANIFEST = "/sc4j-mod.json";
     private static final int DIGEST_LENGTH = 32;
@@ -53,8 +53,8 @@ public final class DemoGameScenario implements Closeable {
     private static final @NotNull String DAWNHOLD_WORKER = "tiller";
 
     /**
-     * Trains workers at the town hall of the first player and cancels entries as a person would: at the train loop it submits one training
-     * command more than the queue holds (the last one meets a full queue if the gold suffices); at the first loop from the cancel loop on at which
+     * Trains workers at the town hall of the first player and cancels entries as a person would: at the train tick it submits one training
+     * command more than the queue holds (the last one meets a full queue if the gold suffices); at the first tick from the cancel tick on at which
      * the queue holds entries, its own or the computer player's, it cancels the last entry and then the first one. It counts the cancels it
      * submits.
      */
@@ -62,8 +62,8 @@ public final class DemoGameScenario implements Closeable {
         private final @NotNull DemoOrders orders;
         private final @NotNull UnitType townHall;
         private final @NotNull UnitType worker;
-        private final int trainLoop;
-        private final int cancelLoop;
+        private final int trainTick;
+        private final int cancelTick;
 
         private int cancelCount;
 
@@ -71,15 +71,15 @@ public final class DemoGameScenario implements Closeable {
          * Creates a {@link QueueCommands} instance for the first player, a Dawnhold player.
          *
          * @param content    the demo's content
-         * @param trainLoop  the game loop of the training commands
-         * @param cancelLoop the first game loop of the cancel commands
+         * @param trainTick  the tick of the training commands
+         * @param cancelTick the first tick of the cancel commands
          */
-        public QueueCommands(@NotNull DemoContent content, int trainLoop, int cancelLoop) {
+        public QueueCommands(@NotNull DemoContent content, int trainTick, int cancelTick) {
             this.orders     = content.getOrders();
             this.townHall   = content.requireUnitType(DAWNHOLD_TOWN_HALL);
             this.worker     = content.requireUnitType(DAWNHOLD_WORKER);
-            this.trainLoop  = trainLoop;
-            this.cancelLoop = cancelLoop;
+            this.trainTick  = trainTick;
+            this.cancelTick = cancelTick;
 
             this.cancelCount = 0;
         }
@@ -100,7 +100,7 @@ public final class DemoGameScenario implements Closeable {
         }
 
         /**
-         * Hands over the commands due at the frame about to run, in their order.
+         * Hands over the commands due at the tick about to run, in their order.
          *
          * @param game the game
          * @param sink the sink of the commands
@@ -109,13 +109,13 @@ public final class DemoGameScenario implements Closeable {
         public void collectCommands(@NotNull Game game, @NotNull CommandSink sink) {
             Player player = game.getPlayer(DemoGames.FIRST_SLOT);
             Unit hall = findUnit(game, player, this.townHall.getDebugName());
-            int loop = game.getClock().getFrame();
+            int tick = game.getClock().getGameTime();
 
             if (hall == null) {
                 return;
             }
 
-            if (loop == this.trainLoop) {
+            if (tick == this.trainTick) {
                 for (int entry = 0; entry <= DemoRules.QUEUE_CAPACITY; entry++) {
                     sink.submit(player, this.orders.getTrainCommand(), this.orders.getTrainCommand().create(game, hall, this.worker));
                 }
@@ -124,7 +124,7 @@ public final class DemoGameScenario implements Closeable {
             ProductionSystem production = game.getProduction();
             int length = production.getQueueLength(hall);
 
-            if (loop < this.cancelLoop || length == 0 || this.cancelCount > 0) {
+            if (tick < this.cancelTick || length == 0 || this.cancelCount > 0) {
                 return;
             }
 
@@ -142,30 +142,30 @@ public final class DemoGameScenario implements Closeable {
      * Holds what a played game ended with.
      */
     public static final class Outcome {
-        private final int loops;
-        private final @NotNull List<@NotNull Long> frameHashes;
+        private final int ticks;
+        private final @NotNull List<@NotNull Long> tickHashes;
         private final @NotNull String outcomes;
         private final @NotNull Set<@NotNull String> builtTypes;
 
-        private Outcome(int loops, @NotNull List<@NotNull Long> frameHashes, @NotNull String outcomes, @NotNull Set<@NotNull String> builtTypes) {
-            this.loops       = loops;
-            this.frameHashes = List.copyOf(frameHashes);
-            this.outcomes    = outcomes;
-            this.builtTypes  = Set.copyOf(builtTypes);
+        private Outcome(int ticks, @NotNull List<@NotNull Long> tickHashes, @NotNull String outcomes, @NotNull Set<@NotNull String> builtTypes) {
+            this.ticks      = ticks;
+            this.tickHashes = List.copyOf(tickHashes);
+            this.outcomes   = outcomes;
+            this.builtTypes = Set.copyOf(builtTypes);
         }
 
         /**
-         * @return the game loops the game ran
+         * @return the ticks the game ran
          */
-        public int getLoops() {
-            return this.loops;
+        public int getTicks() {
+            return this.ticks;
         }
 
         /**
-         * @return the state hash after every game loop
+         * @return the state hash after every tick
          */
-        public @NotNull List<@NotNull Long> getFrameHashes() {
-            return this.frameHashes;
+        public @NotNull List<@NotNull Long> getTickHashes() {
+            return this.tickHashes;
         }
 
         /**
@@ -294,7 +294,7 @@ public final class DemoGameScenario implements Closeable {
     }
 
     /**
-     * Plays a game of a setup until it is decided or reaches the {@link #LOOP_LIMIT}.
+     * Plays a game of a setup until it is decided or reaches the {@link #TICK_LIMIT}.
      *
      * @param setup       the setup
      * @param controllers the controllers of the game's command source, beside the computer players
@@ -306,25 +306,25 @@ public final class DemoGameScenario implements Closeable {
         ControllerCommandSource source = new ControllerCommandSource(controllers);
         Set<String> startTypes = new TreeSet<>();
         Set<String> seenTypes = new TreeSet<>();
-        List<Long> frameHashes = new ArrayList<>();
+        List<Long> tickHashes = new ArrayList<>();
 
         collectTypes(game, startTypes);
         source.setRecorder(recorder);
-        game.getFrameRunner().setCommandSource(source);
+        game.getTickRunner().setCommandSource(source);
 
-        while (!DemoGames.isOver(game) && game.getClock().getFrame() < LOOP_LIMIT) {
-            game.getFrameRunner().runFrame();
-            frameHashes.add(game.computeStateHash());
+        while (!DemoGames.isOver(game) && game.getClock().getGameTime() < TICK_LIMIT) {
+            game.getTickRunner().runTick();
+            tickHashes.add(game.computeStateHash());
             collectTypes(game, seenTypes);
         }
 
         seenTypes.removeAll(startTypes);
 
-        return new Outcome(game.getClock().getFrame(), frameHashes, this.describeOutcomes(game), seenTypes);
+        return new Outcome(game.getClock().getGameTime(), tickHashes, this.describeOutcomes(game), seenTypes);
     }
 
     /**
-     * Plays a replay back in a game of its setup until the replay's last game loop.
+     * Plays a replay back in a game of its setup until the replay's last tick.
      *
      * @param setup      the setup of the replay
      * @param controller the replay controller
@@ -332,16 +332,16 @@ public final class DemoGameScenario implements Closeable {
      */
     public @NotNull Outcome playBack(@NotNull GameSetup setup, @NotNull ReplayController controller) {
         Game game = this.games.createGame(setup);
-        List<Long> frameHashes = new ArrayList<>();
+        List<Long> tickHashes = new ArrayList<>();
 
-        game.getFrameRunner().setCommandSource(new ControllerCommandSource(List.of(controller)));
+        game.getTickRunner().setCommandSource(new ControllerCommandSource(List.of(controller)));
 
         while (!controller.isFinished()) {
-            game.getFrameRunner().runFrame();
-            frameHashes.add(game.computeStateHash());
+            game.getTickRunner().runTick();
+            tickHashes.add(game.computeStateHash());
         }
 
-        return new Outcome(game.getClock().getFrame(), frameHashes, this.describeOutcomes(game), Set.of());
+        return new Outcome(game.getClock().getGameTime(), tickHashes, this.describeOutcomes(game), Set.of());
     }
 
     private @NotNull String describeOutcomes(@NotNull Game game) {

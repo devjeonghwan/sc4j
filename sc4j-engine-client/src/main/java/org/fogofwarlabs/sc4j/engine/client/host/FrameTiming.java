@@ -33,7 +33,7 @@ import java.util.List;
  * not held back until the next frame's first flush.
  * <p>
  * The opened timing is the active one of the process until it closes: sound output and the simulation add to its current frame through
- * {@link #addSound(long)} and {@link #addSimulationStep()}.
+ * {@link #addSound(long)} and {@link #addSimulationTick()}.
  */
 public final class FrameTiming implements AutoCloseable {
     /**
@@ -121,13 +121,13 @@ public final class FrameTiming implements AutoCloseable {
     }
 
     /**
-     * Counts one completed simulation step in the current frame.
+     * Counts one completed simulation tick in the current frame.
      */
-    public static void addSimulationStep() {
+    public static void addSimulationTick() {
         FrameTiming timing = active;
 
         if (timing != null) {
-            timing.simulationSteps++;
+            timing.simulationTicks++;
         }
     }
 
@@ -150,7 +150,7 @@ public final class FrameTiming implements AutoCloseable {
     private long frameStartNanoseconds;
     private long lastMarkNanoseconds;
     private long soundNanoseconds;
-    private int simulationSteps;
+    private int simulationTicks;
     private long renderedFrames;
     private int spikes;
 
@@ -184,13 +184,13 @@ public final class FrameTiming implements AutoCloseable {
 
         // A header that cannot be written closes the file again.
         try {
-            this.writer.write("renderedFrame,gameFrame,totalMicroseconds");
+            this.writer.write("renderedFrame,gameTick,totalMicroseconds");
 
             for (String name : names) {
                 this.writer.write("," + name);
             }
 
-            this.writer.write(",simulationSteps,soundMicroseconds,garbageCollectionMilliseconds,gpuTotalMicroseconds");
+            this.writer.write(",simulationTicks,soundMicroseconds,garbageCollectionMilliseconds,gpuTotalMicroseconds");
 
             for (String name : names) {
                 this.writer.write(",gpu_" + name);
@@ -210,7 +210,7 @@ public final class FrameTiming implements AutoCloseable {
         this.frameStartNanoseconds         = 0;
         this.lastMarkNanoseconds           = 0;
         this.soundNanoseconds              = 0;
-        this.simulationSteps               = 0;
+        this.simulationTicks               = 0;
         this.renderedFrames                = 0;
         this.spikes                        = 0;
 
@@ -230,7 +230,7 @@ public final class FrameTiming implements AutoCloseable {
 
         Arrays.fill(this.phaseNanoseconds, 0);
         this.soundNanoseconds = 0;
-        this.simulationSteps  = 0;
+        this.simulationTicks  = 0;
 
         this.beginGpuFrame();
     }
@@ -306,9 +306,9 @@ public final class FrameTiming implements AutoCloseable {
     /**
      * Writes the frame timing row and records summary samples and slow-phase diagnostics.
      *
-     * @param gameFrame the game frame counter
+     * @param gameTick the game's tick
      */
-    public void endFrame(long gameFrame) {
+    public void endFrame(int gameTick) {
         long total = System.nanoTime() - this.frameStartNanoseconds;
         long collection = this.readCollectionMilliseconds();
         long collectionDelta = collection - this.garbageCollectionMilliseconds;
@@ -317,13 +317,13 @@ public final class FrameTiming implements AutoCloseable {
 
         StringBuilder line = new StringBuilder();
 
-        line.append(this.renderedFrames++).append(',').append(gameFrame).append(',').append(total / NANOSECONDS_PER_MICROSECOND);
+        line.append(this.renderedFrames++).append(',').append(gameTick).append(',').append(total / NANOSECONDS_PER_MICROSECOND);
 
         for (long value : this.phaseNanoseconds) {
             line.append(',').append(value / NANOSECONDS_PER_MICROSECOND);
         }
 
-        line.append(',').append(this.simulationSteps).append(',')
+        line.append(',').append(this.simulationTicks).append(',')
             .append(this.soundNanoseconds / NANOSECONDS_PER_MICROSECOND).append(',').append(collectionDelta);
         line.append(',').append(this.gpuTotalNanoseconds < 0 ? -1 : this.gpuTotalNanoseconds / NANOSECONDS_PER_MICROSECOND);
 
@@ -342,7 +342,7 @@ public final class FrameTiming implements AutoCloseable {
         }
 
         if (total >= SPIKE_NANOSECONDS && this.spikes++ < SPIKE_LIMIT) {
-            StringBuilder spike = new StringBuilder("FRAME SPIKE " + total / NANOSECONDS_PER_MILLISECOND + " ms at game frame " + gameFrame + ":");
+            StringBuilder spike = new StringBuilder("FRAME SPIKE " + total / NANOSECONDS_PER_MILLISECOND + " ms at tick " + gameTick + ":");
 
             for (int phase = 0; phase < this.names.length; phase++) {
                 if (this.phaseNanoseconds[phase] >= SPIKE_PHASE_NANOSECONDS) {

@@ -113,7 +113,7 @@ public final class WeaponDefinition {
         }
 
         /**
-         * Sets the frames between two attacks.
+         * Sets the ticks between two attacks.
          *
          * @param cooldown the value
          * @return this instance for chaining
@@ -300,7 +300,7 @@ public final class WeaponDefinition {
     }
 
     /**
-     * @return the frames between two attacks
+     * @return the ticks between two attacks
      */
     public int getCooldown() {
         return this.cooldown;

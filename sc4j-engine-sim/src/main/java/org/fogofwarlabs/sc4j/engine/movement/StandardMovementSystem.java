@@ -12,7 +12,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.frame.FramePhase;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
@@ -30,13 +30,13 @@ import java.io.IOException;
 
 /**
  * Moves the units of the game's unit pool by a motion model ({@link MotionModel}) the mod declares: the engine default {@link MovementSystem}. A
- * mod registers it under {@link MovementSystem#KEY} and lists it as a frame phase; it reads the motion profile values from the game's motion
+ * mod registers it under {@link MovementSystem#KEY} and lists it as a tick phase; it reads the motion profile values from the game's motion
  * profile table ({@link TableMotionProfileProperties}).
  * {@snippet :
  * MotionModel motionModel = new MotionModel.Builder(64).build();
  *
  * builder.useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(motionModel))
- *        .addFramePhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
+ *        .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
  *}
  * <p>
  * Without a path finding system a unit moves straight to its destination: the waypoint and the direction target are the destination. With a
@@ -46,17 +46,17 @@ import java.io.IOException;
  * destination without braking ({@link MovementFlags#MOVING}) and brakes for its destination. A ground unit whose destination cannot be reached
  * stops where it is ({@link #stop}). Flying units move straight.
  * <p>
- * The motion step of a frame follows a followed unit's position, follows the path, resynchronizes the exact position of a unit that was put
+ * The motion step of a tick follows a followed unit's position, follows the path, resynchronizes the exact position of a unit that was put
  * elsewhere since its last step, calculates the prospective step and commits it: the target heading becomes the movement direction, the movement
  * flags and the position those of the step, the speed it accelerates from its current speed; then the unit turns, and a moved unit is relocated
  * in the game's spatial index, if it has one (moving units must be indexed there). A unit stops at its destination by the motion model's rules.
  * <p>
- * Determinism contract: the motion step runs once per running frame for every unit of the pool in slot order, draws no random value and
+ * Determinism contract: the motion step runs once per running tick for every unit of the pool in slot order, draws no random value and
  * allocates nothing; the path updates run in that order too. The operations change only the given unit and its path, run the
  * {@link MovementSystem#TRANSPORT_PICKUP} hooks in registration order until one answers, and allocate nothing. The followed units are mixed into
  * the state hash in slot order; the motion fields are part of the unit hash and the paths part of the path finding system's hash.
  */
-public final class StandardMovementSystem implements MovementSystem, FramePhase, StateHashContributor, SnapshotContributor {
+public final class StandardMovementSystem implements MovementSystem, TickPhase, StateHashContributor, SnapshotContributor {
     /**
      * The distance in pixels of the direction target {@link #turnTo} sets ahead of a unit.
      */
@@ -272,7 +272,7 @@ public final class StandardMovementSystem implements MovementSystem, FramePhase,
     }
 
     /**
-     * Runs this phase of the current frame.
+     * Runs this phase of the current tick.
      * <p>
      * Runs the motion step of every unit of the pool in slot order.
      *

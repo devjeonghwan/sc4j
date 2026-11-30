@@ -18,12 +18,12 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Tests the engine replay format: a recorded skirmish game survives it with its identity, setup, loop count, commands and checkpoints, its
+ * Tests the engine replay format: a recorded skirmish game survives it with its identity, setup, tick count, commands and checkpoints, its
  * summary names its map, length and players, a replay of another mod identity is refused with the differing part as its reason, and a
  * truncated, damaged, foreign or newer file is refused with an error that says so.
  */
 final class EngineReplayFormatTest {
-    private static final int LOOP_COUNT = 700;
+    private static final int TICK_COUNT = 700;
     private static final int TRUNCATED_BYTES = 9;
     private static final int FORMAT_VERSION_OFFSET = 5;
 
@@ -37,7 +37,7 @@ final class EngineReplayFormatTest {
 
     @Test
     void read_should_return_the_replay_that_write_wrote() throws IOException {
-        EngineReplay recorded = this.scenario.record(this.format, LOOP_COUNT, new ArrayList<>());
+        EngineReplay recorded = this.scenario.record(this.format, TICK_COUNT, new ArrayList<>());
         byte[] contents = this.format.write(recorded);
         EngineReplay read = this.format.read(contents);
         GameSetup setup = read.getSetup();
@@ -47,15 +47,15 @@ final class EngineReplayFormatTest {
         Assertions.assertEquals(ReplayGameScenario.SEED, setup.getSeed());
         Assertions.assertEquals(recorded.getSetup().getMap().getName(), setup.getMap().getName());
         Assertions.assertArrayEquals(recorded.getSetup().getMap().getDigest(), setup.getMap().getDigest());
-        Assertions.assertEquals(LOOP_COUNT, read.getLoopCount());
-        Assertions.assertEquals(ReplayGameScenario.ORDER_LOOPS.length, read.getCommandCount());
-        Assertions.assertEquals((LOOP_COUNT - 1) / ReplayGameScenario.CHECKPOINT_INTERVAL, read.getCheckpointCount());
+        Assertions.assertEquals(TICK_COUNT, read.getTickCount());
+        Assertions.assertEquals(ReplayGameScenario.ORDER_TICKS.length, read.getCommandCount());
+        Assertions.assertEquals((TICK_COUNT - 1) / ReplayGameScenario.CHECKPOINT_INTERVAL, read.getCheckpointCount());
         Assertions.assertArrayEquals(contents, this.format.write(read));
     }
 
     @Test
     void read_summary_should_return_the_map_length_and_the_playing_slots_of_the_replay() throws IOException {
-        EngineReplay recorded = this.scenario.record(this.format, LOOP_COUNT, new ArrayList<>());
+        EngineReplay recorded = this.scenario.record(this.format, TICK_COUNT, new ArrayList<>());
         byte[] contents = this.format.write(recorded);
         ReplaySummary summary = this.format.readSummary(contents);
         List<PlayerSlot> playing = recorded.getSetup().getPlayers().stream()
@@ -67,7 +67,7 @@ final class EngineReplayFormatTest {
         Assertions.assertFalse(this.format.isReplay("not a replay at all".getBytes(StandardCharsets.US_ASCII)));
         Assertions.assertEquals(EngineReplayFormat.FILE_EXTENSION, this.format.getFileExtension());
         Assertions.assertEquals(recorded.getSetup().getMap().getName(), summary.getMapName());
-        Assertions.assertEquals(LOOP_COUNT, summary.getFrameCount());
+        Assertions.assertEquals(TICK_COUNT, summary.getTickCount());
         Assertions.assertEquals(playing, summary.getPlayers(), "the neutral slot is no player of the list");
         Assertions.assertEquals(playing.size(), summary.getPlayerCount());
     }
@@ -89,7 +89,7 @@ final class EngineReplayFormatTest {
 
     @Test
     void read_should_refuse_a_truncated_damaged_foreign_or_newer_file_with_a_clear_error() {
-        byte[] contents = this.format.write(this.scenario.record(this.format, LOOP_COUNT, new ArrayList<>()));
+        byte[] contents = this.format.write(this.scenario.record(this.format, TICK_COUNT, new ArrayList<>()));
         byte[] damaged = contents.clone();
         byte[] newer = contents.clone();
 

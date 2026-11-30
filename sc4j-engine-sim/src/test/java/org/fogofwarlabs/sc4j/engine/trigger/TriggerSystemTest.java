@@ -12,13 +12,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests an engine-only trigger system without a mod: its frame phase also runs in paused frames, the players' triggers run in the system's
+ * Tests an engine-only trigger system without a mod: its tick phase also runs in paused ticks, the players' triggers run in the system's
  * order, conditions are tested in list order up to the first that fails, and an action that does not finish holds its trigger until a later
  * run resumes it.
  */
 final class TriggerSystemTest {
     private static final int CONDITION_ALWAYS = 0;
-    private static final int CONDITION_FRAME_AT_LEAST = 1;
+    private static final int CONDITION_TICK_AT_LEAST = 1;
     private static final int CONDITION_NEVER = 2;
     private static final int CONDITION_COUNT = 3;
 
@@ -111,10 +111,10 @@ final class TriggerSystemTest {
             this.actions    = new TriggerRegistry<>(ACTION_COUNT);
 
             this.conditions.register(CONDITION_ALWAYS, (context, condition) -> true);
-            this.conditions.register(CONDITION_FRAME_AT_LEAST, (context, condition) -> {
-                context.log.add("frame test " + condition.amount);
+            this.conditions.register(CONDITION_TICK_AT_LEAST, (context, condition) -> {
+                context.log.add("tick test " + condition.amount);
 
-                return context.getGame().getClock().getFrame() >= condition.amount;
+                return context.getGame().getClock().getGameTime() >= condition.amount;
             });
             this.conditions.register(CONDITION_NEVER, (context, condition) -> {
                 context.log.add("never");
@@ -126,8 +126,8 @@ final class TriggerSystemTest {
             this.actions.register(ACTION_LOG, (context, trigger, action) -> {
                 Player player = context.getCurrentPlayer();
 
-                context.log.add("player " + (player != null ? player.getIndex() : -1) + " action " + action.amount + " frame " +
-                                context.getGame().getClock().getFrame());
+                context.log.add("player " + (player != null ? player.getIndex() : -1) + " action " + action.amount + " tick " +
+                                context.getGame().getClock().getGameTime());
 
                 return true;
             });
@@ -203,7 +203,7 @@ final class TriggerSystemTest {
     }
 
     @Test
-    void trigger_system_runs_in_paused_frames_and_resumes_a_waiting_action() {
+    void trigger_system_runs_in_paused_ticks_and_resumes_a_waiting_action() {
         List<String> log = new ArrayList<>();
         Script script = new Script(1, new Operands[]{new Operands(CONDITION_ALWAYS, 0)},
                                    new Operands[]{new Operands(ACTION_LOG, 1), new Operands(ACTION_WAIT, 2), new Operands(ACTION_UNPAUSE, 0),
@@ -212,30 +212,30 @@ final class TriggerSystemTest {
 
         game.getClock().setPaused(true);
 
-        for (int frame = 0; frame < 4; frame++) {
-            game.getFrameRunner().runFrame();
+        for (int tick = 0; tick < 4; tick++) {
+            game.getTickRunner().runTick();
         }
 
-        Assertions.assertEquals(List.of("player 1 action 1 frame 0", "player 1 action 2 frame 0"), log);
+        Assertions.assertEquals(List.of("player 1 action 1 tick 0", "player 1 action 2 tick 0"), log);
         Assertions.assertFalse(game.getClock().isPaused());
-        Assertions.assertEquals(1, game.getClock().getFrame());
+        Assertions.assertEquals(1, game.getClock().getGameTime());
     }
 
     @Test
     void trigger_system_tests_conditions_in_list_order_up_to_the_first_that_fails() {
         List<String> log = new ArrayList<>();
-        Script blocked = new Script(0, new Operands[]{new Operands(CONDITION_NEVER, 0), new Operands(CONDITION_FRAME_AT_LEAST, 0)},
+        Script blocked = new Script(0, new Operands[]{new Operands(CONDITION_NEVER, 0), new Operands(CONDITION_TICK_AT_LEAST, 0)},
                                     new Operands[]{new Operands(ACTION_LOG, 9)});
-        Script later = new Script(0, new Operands[]{new Operands(CONDITION_FRAME_AT_LEAST, 2)}, new Operands[]{new Operands(ACTION_LOG, 3)});
+        Script later = new Script(0, new Operands[]{new Operands(CONDITION_TICK_AT_LEAST, 2)}, new Operands[]{new Operands(ACTION_LOG, 3)});
         Script second = new Script(1, new Operands[]{new Operands(CONDITION_ALWAYS, 0)}, new Operands[]{new Operands(ACTION_LOG, 4)});
         Game game = createGame(log, List.of(second, blocked, later));
 
-        for (int frame = 0; frame < 2; frame++) {
-            game.getFrameRunner().runFrame();
+        for (int tick = 0; tick < 2; tick++) {
+            game.getTickRunner().runTick();
         }
 
-        Assertions.assertEquals(List.of("never", "frame test 2", "player 1 action 4 frame 1",
-                                        "never", "frame test 2", "player 0 action 3 frame 2"), log);
+        Assertions.assertEquals(List.of("never", "tick test 2", "player 1 action 4 tick 1",
+                                        "never", "tick test 2", "player 0 action 3 tick 2"), log);
         Assertions.assertSame(game.getModSystem(TriggerSystem.KEY), game.getTriggers());
     }
 
@@ -248,9 +248,9 @@ final class TriggerSystemTest {
                                           new Operands[]{new Operands(ACTION_COUNT, 0), new Operands(ACTION_LOG, 6)});
         Game game = createGame(log, List.of(unknownCondition, unknownAction));
 
-        game.getFrameRunner().runFrame();
+        game.getTickRunner().runTick();
 
-        Assertions.assertEquals(List.of("player 0 action 6 frame 1"), log);
+        Assertions.assertEquals(List.of("player 0 action 6 tick 1"), log);
     }
 
     @Test
@@ -263,7 +263,7 @@ final class TriggerSystemTest {
 
     private static @NotNull Game createGame(@NotNull List<@NotNull String> log, @NotNull List<@NotNull Script> scripts) {
         GameDefinition definition = new GameDefinition.Builder().useSystem(TriggerSystem.KEY, context -> new ScriptSystem(log, scripts))
-                                                                .addFramePhase(TriggerSystem.KEY)
+                                                                .addTickPhase(TriggerSystem.KEY)
                                                                 .build();
 
         return Game.create(definition, createSetup());

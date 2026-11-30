@@ -68,11 +68,11 @@ final class MotionModelTest {
         MotionModel model = new MotionModel.Builder(DIRECTION_COUNT).build();
         Projectile object = createObject(0);
 
-        int frames = moveTo(model, object, TRAVEL);
+        int ticks = moveTo(model, object, TRAVEL);
 
         Assertions.assertEquals(TRAVEL, object.getPositionX());
         Assertions.assertEquals(0, object.getCurrentSpeed());
-        Assertions.assertTrue(frames < FRAME_LIMIT);
+        Assertions.assertTrue(ticks < FRAME_LIMIT);
     }
 
     @Test
@@ -128,11 +128,11 @@ final class MotionModelTest {
     }
 
     /**
-     * Moves an object to a point on its row until it stands there at rest, and returns the number of frames it took.
+     * Moves an object to a point on its row until it stands there at rest, and returns the number of ticks it took.
      */
     private static int moveTo(@NotNull MotionModel model, @NotNull Projectile object, int x) {
         StandardMotionStep step = new StandardMotionStep();
-        int frame = 0;
+        int tick = 0;
 
         object.setMovementDestinationX(x);
         object.setMovementDestinationY(0);
@@ -142,13 +142,13 @@ final class MotionModelTest {
         object.setDirectionTargetY(0);
         object.setMovementFlags(MovementFlags.ORDERED);
 
-        while (frame < FRAME_LIMIT && !(model.isAtMovementDestination(object) && object.getCurrentSpeed() == 0)) {
+        while (tick < FRAME_LIMIT && !(model.isAtMovementDestination(object) && object.getCurrentSpeed() == 0)) {
             model.update(step, object, PROPERTIES);
             step.commit(object);
             model.updateFacing(object, PROPERTIES);
-            frame++;
+            tick++;
         }
 
-        return frame;
+        return tick;
     }
 }

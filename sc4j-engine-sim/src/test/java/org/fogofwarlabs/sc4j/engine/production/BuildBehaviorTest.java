@@ -115,8 +115,8 @@ final class BuildBehaviorTest {
 
         Unit building = null;
 
-        for (int frame = 0; frame < FRAME_LIMIT && building == null; frame++) {
-            game.getFrameRunner().runFrame();
+        for (int tick = 0; tick < FRAME_LIMIT && building == null; tick++) {
+            game.getTickRunner().runTick();
 
             building = production.getConstructedBuilding(worker);
         }
@@ -133,7 +133,7 @@ final class BuildBehaviorTest {
 
         int hitPoints = building.getHitPoints();
 
-        this.runFrames(game, FARM_TIME);
+        this.runTicks(game, FARM_TIME);
 
         Assertions.assertFalse(production.isUnderConstruction(building));
         Assertions.assertTrue(building.getHitPoints() > hitPoints);
@@ -187,9 +187,9 @@ final class BuildBehaviorTest {
         Assertions.assertEquals(0, game.getEconomy().getSupplyProvided(second, this.humans));
     }
 
-    private void runFrames(@NotNull Game game, int count) {
-        for (int frame = 0; frame < count; frame++) {
-            game.getFrameRunner().runFrame();
+    private void runTicks(@NotNull Game game, int count) {
+        for (int tick = 0; tick < count; tick++) {
+            game.getTickRunner().runTick();
         }
     }
 
@@ -215,9 +215,9 @@ final class BuildBehaviorTest {
                         .setConstructionStartPercent(START_PERCENT)
                         .build())
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
-                .addFramePhase(OrderSystem.KEY, orders -> (StandardOrderSystem) orders)
-                .addFramePhase(ProductionSystem.KEY, production -> (StandardProductionSystem) production)
-                .addFramePhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
+                .addTickPhase(OrderSystem.KEY, orders -> (StandardOrderSystem) orders)
+                .addTickPhase(ProductionSystem.KEY, production -> (StandardProductionSystem) production)
+                .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
 
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
         builder.getContent().getResourceKinds().register(this.gold);

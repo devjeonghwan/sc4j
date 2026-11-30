@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
+import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
 import org.fogofwarlabs.sc4j.engine.client.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.client.app.GameFileEntry;
 import org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene;
@@ -170,7 +171,7 @@ public final class MainMenuScene extends DemoMenuScene implements GameFileListSc
             case START_ID -> demo.getClient().getScenes().replace(new GameSetupScene(demo, this));
             case REPLAYS_ID -> {
                 GameFileListScene replays = GameFileListScene.createReplayList("Replays", demo.getTheme(), DemoClient.REPLAY_FOLDER,
-                                                                               DemoGameScene.LOOP_MILLISECONDS, this);
+                                                                               DemoRules.TICK_RATE, this);
 
                 replays.setBackdrop(surface -> demo.getSkin().drawScreen(surface, DemoSkin.MENU_BACKGROUND));
                 replays.setPlayerNames(DemoClient::getSlotName);

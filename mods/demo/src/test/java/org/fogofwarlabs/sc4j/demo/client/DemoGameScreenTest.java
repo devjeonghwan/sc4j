@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
+import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal;
 import org.fogofwarlabs.sc4j.engine.client.command.ConstructAction;
 import org.fogofwarlabs.sc4j.engine.client.command.RallyAction;
@@ -53,10 +54,10 @@ import java.util.List;
  * minimap shows the diamond at the map's aspect in a well wider than high.
  */
 final class DemoGameScreenTest {
-    private static final long UPDATE_MILLISECONDS = (long) DemoGameScene.LOOP_MILLISECONDS * DemoGameScene.MAXIMUM_LOOPS_PER_UPDATE;
+    private static final long UPDATE_MILLISECONDS = (long) DemoRules.TICK_MILLISECONDS * DemoGameScene.MAXIMUM_TICKS_PER_UPDATE;
     private static final int GOLD = 1000;
     private static final int QUEUED_ENTRIES = 3;
-    private static final int QUEUE_PROGRESS_LOOPS = 20;
+    private static final int QUEUE_PROGRESS_TICKS = 20;
     /**
      * The smallest side of a queue slot in logical units, at which its unit icon still reads; the lowest console (at the engine minimum
      * height) leaves the five slots this much.
@@ -285,7 +286,7 @@ final class DemoGameScreenTest {
                 scenario.press(train);
             }
 
-            scenario.runUpdate((long) DemoGameScene.LOOP_MILLISECONDS * QUEUE_PROGRESS_LOOPS);
+            scenario.runUpdate((long) DemoRules.TICK_MILLISECONDS * QUEUE_PROGRESS_TICKS);
             scenario.runFrame();
 
             float logicalWidth = width / scale;
@@ -347,7 +348,7 @@ final class DemoGameScreenTest {
                 scenario.press(train);
             }
 
-            scenario.runUpdate((long) DemoGameScene.LOOP_MILLISECONDS * QUEUE_PROGRESS_LOOPS);
+            scenario.runUpdate((long) DemoRules.TICK_MILLISECONDS * QUEUE_PROGRESS_TICKS);
             scenario.runFrame();
 
             int logicalHeight = scenario.getClient().getHeight();
@@ -610,7 +611,7 @@ final class DemoGameScreenTest {
             float[] rally = toFramePixels(engineScreen, hallView.getX() + SITE_DISTANCE, hallView.getY() - SITE_DISTANCE, scale);
 
             scenario.click(PointerButton.RIGHT, rally[0], rally[1]);
-            scenario.runUpdate(DemoGameScene.LOOP_MILLISECONDS);
+            scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
             scenario.runFrame();
 
             Assertions.assertTrue(hallView.hasRallyPoint(), "a right press sets the town hall's rally point");
@@ -718,7 +719,7 @@ final class DemoGameScreenTest {
             Assertions.assertFalse(screen.getScreen().getMinimap().getPings().isAnyActive(), "no ping before the damage");
 
             worker.setHitPoints(worker.getHitPoints() / 2);
-            scenario.runUpdate(DemoGameScene.LOOP_MILLISECONDS);
+            scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
 
             Assertions.assertTrue(screen.getScreen().getMinimap().getPings().isAnyActive(), "the damage pings the minimap");
         }

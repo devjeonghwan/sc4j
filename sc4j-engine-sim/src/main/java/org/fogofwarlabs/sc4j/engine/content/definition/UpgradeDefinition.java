@@ -72,7 +72,7 @@ public final class UpgradeDefinition {
         }
 
         /**
-         * Sets the research time of the first level in frames.
+         * Sets the research time of the first level in ticks.
          *
          * @param baseTime the value
          * @return this instance for chaining
@@ -84,7 +84,7 @@ public final class UpgradeDefinition {
         }
 
         /**
-         * Sets the research time added per further level in frames.
+         * Sets the research time added per further level in ticks.
          *
          * @param timeFactor the value
          * @return this instance for chaining
@@ -156,14 +156,14 @@ public final class UpgradeDefinition {
     }
 
     /**
-     * @return the research time of the first level in frames
+     * @return the research time of the first level in ticks
      */
     public int getBaseTime() {
         return this.baseTime;
     }
 
     /**
-     * @return the research time added per further level in frames
+     * @return the research time added per further level in ticks
      */
     public int getTimeFactor() {
         return this.timeFactor;

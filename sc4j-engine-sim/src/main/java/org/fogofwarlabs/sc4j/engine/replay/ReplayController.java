@@ -8,7 +8,7 @@ import org.fogofwarlabs.sc4j.engine.controller.ControllerSource;
 import org.fogofwarlabs.sc4j.engine.controller.PlayerController;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.rollback.LoopCommands;
+import org.fogofwarlabs.sc4j.engine.rollback.TickCommands;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -17,21 +17,21 @@ import java.util.List;
 
 /**
  * Plays an {@link EngineReplay} back: the {@link ControllerSource#REPLAY} controller of a replay session (the client's
- * {@code GameSessionFactory#createReplay}) of a game created from the replay's setup. Each game loop it hands over the recorded commands of
- * that loop, every player's, in their recorded order, and compares the game's state hash with the loop's checkpoint, if the recording took
- * one; a mismatch is counted and reported to its {@link CheckpointMismatchListener}. After the last recorded loop it hands over nothing.
+ * {@code GameSessionFactory#createReplay}) of a game created from the replay's setup. Each tick it hands over the recorded commands of
+ * that tick, every player's, in their recorded order, and compares the game's state hash with the tick's checkpoint, if the recording took
+ * one; a mismatch is counted and reported to its {@link CheckpointMismatchListener}. After the last recorded tick it hands over nothing.
  * <p>
  * The controller is the first controller of its session, so the checkpoints are compared where the recorder took them, at the command point
- * before any command of the loop. One controller plays one game; {@link EngineReplay#createController} creates one per playback, from
- * the first game loop or, for a seek, from the loop of a restored state snapshot.
+ * before any command of the tick. One controller plays one game; {@link EngineReplay#createController} creates one per playback, from
+ * the first tick or, for a seek, from the tick of a restored state snapshot.
  * <p>
- * As {@link LoopCommands} the controller hands over the commands of any game loop of the replay, for a replay seek through a
- * {@link org.fogofwarlabs.sc4j.engine.rollback.RollbackTimeline}: it runs every loop the first time with the timeline and the loops it runs
- * again after a rewind. A checkpoint is compared once, at the first run of its loop.
+ * As {@link TickCommands} the controller hands over the commands of any tick of the replay, for a replay seek through a
+ * {@link org.fogofwarlabs.sc4j.engine.rollback.RollbackTimeline}: it runs every tick the first time with the timeline and the ticks it runs
+ * again after a rewind. A checkpoint is compared once, at the first run of its tick.
  * <p>
- * Determinism contract: what the controller hands over at a game loop depends only on the replay.
+ * Determinism contract: what the controller hands over at a tick depends only on the replay.
  */
-public final class ReplayController implements PlayerController, LoopCommands {
+public final class ReplayController implements PlayerController, TickCommands {
     private static <C> void submit(@NotNull CommandType<C> type, @NotNull CommandInput input, @NotNull Player player,
                                    @NotNull CommandSink sink) throws IOException {
         sink.submit(player, type, type.read(input));
@@ -40,38 +40,38 @@ public final class ReplayController implements PlayerController, LoopCommands {
 
     private final @NotNull List<@NotNull RecordedCommand> commands;
     private final @NotNull List<@NotNull StateCheckpoint> checkpoints;
-    private final long loopCount;
+    private final int tickCount;
     private final @Nullable CheckpointMismatchListener listener;
 
     private final @NotNull CommandInput input;
-    private long loop;
-    private long comparedLoops;
+    private int tick;
+    private int comparedTicks;
     private int nextCommand;
     private int nextCheckpoint;
     private int mismatchCount;
 
     /**
-     * Creates a {@link ReplayController} instance at a game loop of the replay: the first command and checkpoint it hands over or compares are
-     * the first ones of that loop or later.
+     * Creates a {@link ReplayController} instance at a tick of the replay: the first command and checkpoint it hands over or compares are
+     * the first ones of that tick or later.
      *
      * @param replay    the replay
      * @param listener  the receiver of the checkpoint mismatches, or {@code null} to only count them
-     * @param startLoop the game loop to start at, {@code 0} up to the replay's loop count
+     * @param startTick the tick to start at, {@code 0} up to the replay's tick count
      */
-    ReplayController(@NotNull EngineReplay replay, @Nullable CheckpointMismatchListener listener, long startLoop) {
+    ReplayController(@NotNull EngineReplay replay, @Nullable CheckpointMismatchListener listener, int startTick) {
         this.commands    = replay.getCommands();
         this.checkpoints = replay.getCheckpoints();
-        this.loopCount   = replay.getLoopCount();
+        this.tickCount   = replay.getTickCount();
         this.listener    = listener;
 
         this.input          = new CommandInput();
-        this.loop           = 0L;
-        this.comparedLoops  = startLoop;
+        this.tick           = 0;
+        this.comparedTicks  = startTick;
         this.nextCommand    = 0;
         this.nextCheckpoint = 0;
         this.mismatchCount  = 0;
 
-        this.moveTo(startLoop);
+        this.moveTo(startTick);
     }
 
     /**
@@ -83,17 +83,17 @@ public final class ReplayController implements PlayerController, LoopCommands {
     }
 
     /**
-     * @return the game loops played back so far, the start loop of a seek included
+     * @return the ticks played back so far, the start tick of a seek included
      */
-    public long getLoop() {
-        return this.loop;
+    public int getTick() {
+        return this.tick;
     }
 
     /**
-     * @return {@code true} if every recorded game loop was played back, {@code false} otherwise
+     * @return {@code true} if every recorded tick was played back, {@code false} otherwise
      */
     public boolean isFinished() {
-        return this.loop >= this.loopCount;
+        return this.tick >= this.tickCount;
     }
 
     /**
@@ -105,7 +105,7 @@ public final class ReplayController implements PlayerController, LoopCommands {
 
 
     /**
-     * Hands over the commands due at the frame about to run, in their order: the recorded commands of the current game loop, after the loop's
+     * Hands over the commands due at the tick about to run, in their order: the recorded commands of the current tick, after the tick's
      * checkpoint, if any, was compared with the game's state hash.
      *
      * @param game the game
@@ -114,39 +114,39 @@ public final class ReplayController implements PlayerController, LoopCommands {
      */
     @Override
     public void collectCommands(@NotNull Game game, @NotNull CommandSink sink) {
-        this.collectLoop(game, this.loop, sink);
+        this.collectTick(game, this.tick, sink);
     }
 
     /**
-     * Hands over the commands of a game loop of the replay at its command point, in their recorded order, after the loop's checkpoint, if any,
-     * was compared with the game's state hash at the first run of the loop. The playback continues at the next loop.
+     * Hands over the commands of a tick of the replay at its command point, in their recorded order, after the tick's checkpoint, if any,
+     * was compared with the game's state hash at the first run of the tick. The playback continues at the next tick.
      *
-     * @param game the game in its state before the loop's commands
-     * @param loop the game loop, {@code 0} or later; a loop after the replay's last one has no command
+     * @param game the game in its state before the tick's commands
+     * @param tick the tick, {@code 0} or later; a tick after the replay's last one has no command
      * @param sink the sink of the commands
      * @throws IndexOutOfBoundsException if a recorded player is not a player of the game
      */
     @Override
-    public void submitCommands(@NotNull Game game, int loop, @NotNull CommandSink sink) {
-        this.collectLoop(game, loop, sink);
+    public void submitCommands(@NotNull Game game, int tick, @NotNull CommandSink sink) {
+        this.collectTick(game, tick, sink);
     }
 
-    private void collectLoop(@NotNull Game game, long loop, @NotNull CommandSink sink) {
-        if (loop != this.loop) {
-            this.moveTo(loop);
+    private void collectTick(@NotNull Game game, int tick, @NotNull CommandSink sink) {
+        if (tick != this.tick) {
+            this.moveTo(tick);
         }
 
-        while (this.nextCheckpoint < this.checkpoints.size() && this.checkpoints.get(this.nextCheckpoint).getLoop() == loop) {
+        while (this.nextCheckpoint < this.checkpoints.size() && this.checkpoints.get(this.nextCheckpoint).getTick() == tick) {
             StateCheckpoint checkpoint = this.checkpoints.get(this.nextCheckpoint++);
 
-            if (loop >= this.comparedLoops) {
+            if (tick >= this.comparedTicks) {
                 this.checkCheckpoint(game, checkpoint);
             }
         }
 
-        this.comparedLoops = Math.max(this.comparedLoops, loop + 1);
+        this.comparedTicks = Math.max(this.comparedTicks, tick + 1);
 
-        while (this.nextCommand < this.commands.size() && this.commands.get(this.nextCommand).getLoop() == loop) {
+        while (this.nextCommand < this.commands.size() && this.commands.get(this.nextCommand).getTick() == tick) {
             RecordedCommand command = this.commands.get(this.nextCommand++);
             byte[] payload = command.getPayload();
 
@@ -158,27 +158,27 @@ public final class ReplayController implements PlayerController, LoopCommands {
             }
         }
 
-        this.loop = loop + 1;
+        this.tick = tick + 1;
     }
 
     /**
-     * Moves the playback to a game loop: the next command and checkpoint are the first ones of that loop or later.
+     * Moves the playback to a tick: the next command and checkpoint are the first ones of that tick or later.
      */
-    private void moveTo(long loop) {
-        if (loop < this.loop) {
+    private void moveTo(int tick) {
+        if (tick < this.tick) {
             this.nextCommand    = 0;
             this.nextCheckpoint = 0;
         }
 
-        while (this.nextCommand < this.commands.size() && this.commands.get(this.nextCommand).getLoop() < loop) {
+        while (this.nextCommand < this.commands.size() && this.commands.get(this.nextCommand).getTick() < tick) {
             this.nextCommand++;
         }
 
-        while (this.nextCheckpoint < this.checkpoints.size() && this.checkpoints.get(this.nextCheckpoint).getLoop() < loop) {
+        while (this.nextCheckpoint < this.checkpoints.size() && this.checkpoints.get(this.nextCheckpoint).getTick() < tick) {
             this.nextCheckpoint++;
         }
 
-        this.loop = loop;
+        this.tick = tick;
     }
 
     private void checkCheckpoint(@NotNull Game game, @NotNull StateCheckpoint checkpoint) {
@@ -193,7 +193,7 @@ public final class ReplayController implements PlayerController, LoopCommands {
         CheckpointMismatchListener mismatchListener = this.listener;
 
         if (mismatchListener != null) {
-            mismatchListener.onCheckpointMismatch(checkpoint.getLoop(), checkpoint.getStateHash(), localHash, this.mismatchCount);
+            mismatchListener.onCheckpointMismatch(checkpoint.getTick(), checkpoint.getStateHash(), localHash, this.mismatchCount);
         }
     }
 }

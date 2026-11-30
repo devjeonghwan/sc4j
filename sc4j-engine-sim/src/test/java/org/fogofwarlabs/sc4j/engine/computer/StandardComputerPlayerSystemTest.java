@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the engine default computer player system without a mod: one controller per computer slot, run in slot order in its frame phase,
+ * Tests the engine default computer player system without a mod: one controller per computer slot, run in slot order in its tick phase,
  * each running a small script through an instruction registry, and no commands from computer players.
  */
 final class StandardComputerPlayerSystemTest {
@@ -121,12 +121,12 @@ final class StandardComputerPlayerSystemTest {
         Game game = createGame(log, createSetup());
         ComputerPlayerSystem system = game.getComputerPlayers();
 
-        for (int frame = 0; frame < 3; frame++) {
-            game.getFrameRunner().runFrame();
+        for (int tick = 0; tick < 3; tick++) {
+            game.getTickRunner().runTick();
         }
 
-        Assertions.assertEquals(List.of("player 1 says 10 at frame 1", "player 3 says 30 at frame 1",
-                                        "player 1 says 11 at frame 3", "player 3 says 31 at frame 3"), log);
+        Assertions.assertEquals(List.of("player 1 says 10 at tick 1", "player 3 says 30 at tick 1",
+                                        "player 1 says 11 at tick 3", "player 3 says 31 at tick 3"), log);
         Assertions.assertSame(game.getModSystem(ComputerPlayerSystem.KEY), system);
         Assertions.assertNull(system.getController(game.getPlayer(0)));
         Assertions.assertNull(system.getController(game.getPlayer(2)));
@@ -163,8 +163,8 @@ final class StandardComputerPlayerSystemTest {
         ComputerInstructionRegistry<ComputerInstruction<ScriptContext>> instructions = new ComputerInstructionRegistry<>(OPCODE_COUNT);
 
         instructions.register(OPCODE_LOG, context -> {
-            context.log.add("player " + context.getPlayer().getIndex() + " says " + context.readOperand() + " at frame " +
-                            context.getGame().getClock().getFrame());
+            context.log.add("player " + context.getPlayer().getIndex() + " says " + context.readOperand() + " at tick " +
+                            context.getGame().getClock().getGameTime());
 
             return true;
         });
@@ -187,7 +187,7 @@ final class StandardComputerPlayerSystemTest {
 
                     return new ScriptController(instructions, new ScriptContext(game, player, log, program));
                 }))
-                .addFramePhase(ComputerPlayerSystem.KEY)
+                .addTickPhase(ComputerPlayerSystem.KEY)
                 .build();
 
         return Game.create(definition, setup);

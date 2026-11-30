@@ -161,7 +161,7 @@ public final class DemoClient implements AutoCloseable {
     }
 
     /**
-     * Creates the factory of a game's sessions: the engine default view with the demo's team colours, and the game's frame runner applying
+     * Creates the factory of a game's sessions: the engine default view with the demo's team colours, and the game's tick runner applying
      * the commands. The client's games and replays and the headless runner's network games use it.
      *
      * @param content the demo content

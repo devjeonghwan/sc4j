@@ -8,12 +8,12 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Compares the state hash a received turn of the engine format ({@link CommandFrame}) carries with the local state hash of its frame: the
- * {@link SyncCheck} of the engine sessions. The check keeps the latest local state hashes by frame ({@link #record}) for the turns that come
- * back with older hashes; a turn whose frame is no longer or not yet kept is a mismatch.
+ * Compares the state hash a received turn of the engine format ({@link CommandTurn}) carries with the local state hash of its tick: the
+ * {@link SyncCheck} of the engine sessions. The check keeps the latest local state hashes by tick ({@link #record}) for the turns that come
+ * back with older hashes; a turn whose tick is no longer or not yet kept is a mismatch.
  */
 public final class StateHashCheck implements SyncCheck {
-    private final int @NotNull [] frames;
+    private final int @NotNull [] ticks;
     private final long @NotNull [] hashes;
     private final @NotNull CommandInput input;
 
@@ -31,7 +31,7 @@ public final class StateHashCheck implements SyncCheck {
             throw Exceptions.newIllegalArgumentException("Invalid state hash history capacity: {0}", capacity);
         }
 
-        this.frames = new int[capacity];
+        this.ticks  = new int[capacity];
         this.hashes = new long[capacity];
         this.input  = new CommandInput();
 
@@ -40,17 +40,17 @@ public final class StateHashCheck implements SyncCheck {
     }
 
     /**
-     * Records the local state hash of a frame; the oldest kept hash makes room once the check holds its capacity.
+     * Records the local state hash of a tick; the oldest kept hash makes room once the check holds its capacity.
      *
-     * @param frame the frame the hash belongs to
-     * @param hash  the local state hash after the frame
+     * @param tick the tick the hash belongs to
+     * @param hash the local state hash after the tick
      */
-    public void record(int frame, long hash) {
-        this.frames[this.next] = frame;
+    public void record(int tick, long hash) {
+        this.ticks[this.next] = tick;
         this.hashes[this.next] = hash;
 
-        this.next  = (this.next + 1) % this.frames.length;
-        this.count = Math.min(this.count + 1, this.frames.length);
+        this.next  = (this.next + 1) % this.ticks.length;
+        this.count = Math.min(this.count + 1, this.ticks.length);
     }
 
     /**
@@ -63,36 +63,36 @@ public final class StateHashCheck implements SyncCheck {
     public @Nullable String check(@NotNull PeerTurn turn) {
         byte[] bytes = turn.getTurn();
         CommandInput header = this.input.reset(bytes, 0, bytes.length);
-        int frame;
+        int tick;
         long hash;
 
         try {
-            if ((header.readUnsignedByte() & CommandFrame.STATE_HASH_FLAG) == 0) {
+            if ((header.readUnsignedByte() & CommandTurn.STATE_HASH_FLAG) == 0) {
                 return null;
             }
 
-            frame = header.readInt();
-            hash  = header.readUnsigned(CommandFrame.STATE_HASH_BYTES);
+            tick = header.readInt();
+            hash = header.readUnsigned(CommandTurn.STATE_HASH_BYTES);
         } catch (IOException exception) {
             return "the turn of " + turn.getPeer() + " ends in its state hash";
         }
 
-        int index = this.find(frame);
+        int index = this.find(tick);
 
         if (index < 0) {
-            return "frame " + frame + ": " + turn.getPeer() + " sent " + Long.toHexString(hash) + ", no local state hash";
+            return "tick " + tick + ": " + turn.getPeer() + " sent " + Long.toHexString(hash) + ", no local state hash";
         }
 
         if (this.hashes[index] != hash) {
-            return "frame " + frame + ": " + turn.getPeer() + " sent " + Long.toHexString(hash) + ", local " + Long.toHexString(this.hashes[index]);
+            return "tick " + tick + ": " + turn.getPeer() + " sent " + Long.toHexString(hash) + ", local " + Long.toHexString(this.hashes[index]);
         }
 
         return null;
     }
 
-    private int find(int frame) {
+    private int find(int tick) {
         for (int index = 0; index < this.count; index++) {
-            if (this.frames[index] == frame) {
+            if (this.ticks[index] == tick) {
                 return index;
             }
         }

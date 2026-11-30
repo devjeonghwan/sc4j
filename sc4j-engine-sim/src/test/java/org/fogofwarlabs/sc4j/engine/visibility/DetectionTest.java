@@ -44,14 +44,14 @@ final class DetectionTest {
         Assertions.assertTrue(visibility.isDetected(game.getPlayer(1), hidden));
         Assertions.assertTrue(visibility.isDetected(game.getPlayer(2), hidden));
 
-        game.getFrameRunner().runFrame();
+        game.getTickRunner().runTick();
 
         Assertions.assertTrue(visibility.isDetected(game.getPlayer(0), hidden));
         Assertions.assertTrue(visibility.isDetected(game.getPlayer(3), hidden));
         Assertions.assertFalse(visibility.isDetected(game.getPlayer(4), hidden));
 
         hidden.setPosition(40 + SIGHT_RANGE * TILE_SIZE + 10, 40);
-        game.getFrameRunner().runFrame();
+        game.getTickRunner().runTick();
 
         Assertions.assertFalse(visibility.isDetected(game.getPlayer(0), hidden));
     }
@@ -61,7 +61,7 @@ final class DetectionTest {
                 .setLimits(new EngineLimits.Builder().setUnits(4).build())
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem(8, 8, TILE_SIZE, 4))
-                .addFramePhase(VisibilitySystem.KEY, visibility -> (StandardVisibilitySystem) visibility);
+                .addTickPhase(VisibilitySystem.KEY, visibility -> (StandardVisibilitySystem) visibility);
 
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
         builder.getContent().getUnitTypes().register(this.watchtower, new UnitDefinition.Builder().setHitPoints(100)

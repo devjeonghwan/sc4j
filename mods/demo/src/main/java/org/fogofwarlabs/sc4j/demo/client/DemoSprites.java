@@ -47,7 +47,7 @@ public final class DemoSprites {
     private static final int DONE_COLUMN = 3;
     private static final int WALK_STEP_FRAMES = 4;
     private static final int FLIGHT_STEP_FRAMES = 3;
-    private static final int IMPACT_STEP_FRAMES = 3;
+    private static final int IMPACT_STEP_TICKS = 3;
 
     /**
      * The projectiles of the demo art: the motion profile's id (its sheet), its facing rows and the sheet of its impact.
@@ -104,7 +104,7 @@ public final class DemoSprites {
                         .setColumns(UnitPose.IDLE, IDLE_COLUMN)
                         .setColumns(UnitPose.MOVING, FIRST_WALK_COLUMN, IDLE_COLUMN, SECOND_WALK_COLUMN, IDLE_COLUMN)
                         .setColumns(UnitPose.ATTACKING, WIND_UP_COLUMN, STRIKE_COLUMN, STRIKE_COLUMN)
-                        .setStepFrames(WALK_STEP_FRAMES)
+                        .setStepTicks(WALK_STEP_FRAMES)
                         .build());
             }
         }
@@ -117,7 +117,7 @@ public final class DemoSprites {
                     DetailSet<SpriteSheet> flight = DetailUtils.loadSpriteSheets(content.getPack(), ResourceKey.of(art.id));
                     DetailSet<SpriteSheet> impact = DetailUtils.loadSpriteSheets(content.getPack(), ResourceKey.of(art.impactId));
 
-                    projectiles.put(type, new ProjectileSprite(flight, art.rows, FLIGHT_STEP_FRAMES, impact, IMPACT_STEP_FRAMES));
+                    projectiles.put(type, new ProjectileSprite(flight, art.rows, FLIGHT_STEP_FRAMES, impact, IMPACT_STEP_TICKS));
                 }
             }
         }

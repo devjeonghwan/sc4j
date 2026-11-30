@@ -13,7 +13,6 @@ import org.fogofwarlabs.sc4j.engine.game.frame.SyncHashListener;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -37,19 +36,20 @@ import java.util.List;
  * <p>
  * A loop is confirmed once the input of every participant arrived (the transport's receive). In {@link InputMode#DELAY} the session runs only
  * confirmed loops and waits otherwise, as classic lockstep, with the transport's waiting state. In {@link InputMode#ROLLBACK} it runs up to
- * {@link RollbackSettings#getMaximumRollbackFrames()} loops past its confirmed ones: it captures a snapshot before each such loop (a ring of
- * reused {@link StateSnapshotBuffer}s) and predicts the missing remote inputs ({@link InputPrediction}); an input that arrives and differs
- * from its prediction restores the snapshot of its loop and runs the loops up to the present again, at most
- * {@link #getResimulationBudget()} loops per call. Beyond the depth it waits like delay mode.
+ * {@link RollbackSettings#getMaximumRollbackFrames()} loops past its confirmed ones and predicts the missing remote inputs
+ * ({@link InputPrediction}). The session runs its game through a {@link RollbackTimeline}, which captures a snapshot before each loop that is
+ * not confirmed yet; an input that arrives and differs from its prediction replaces the loop's inputs in the timeline, which restores the
+ * snapshot of the loop and runs the loops up to the present again, at most {@link #getResimulationBudget()} loops per call. Beyond the depth
+ * the session waits like delay mode.
  * <p>
  * Only confirmed loops count: the state hashes of the desync check (every {@link RollbackSettings#getHashInterval()} loops, carried by the
  * outgoing inputs and compared with every participant's), the replay recording ({@link #setRecorder}) and the confirmed hash listener
- * ({@link #setConfirmedHashListener}). The effects of loops that may run again go through the session's {@link FrameEffects} journal, which
+ * ({@link #setConfirmedHashListener}). The effects of loops that may run again go through the timeline's {@link FrameEffects} journal, which
  * its {@link FrameListener} feeds.
  * <p>
  * A machine that runs ahead of the others holds a game loop now and then (frame advantage balancing, {@link #getFrameAdvantage()}), so the
- * others' inputs do not arrive late all the time. The session measures the round trip times, its snapshot and simulation costs
- * ({@link #getCosts()}) for its policy, and logs its rollbacks, mispredictions and choices at debug level.
+ * others' inputs do not arrive late all the time. The session measures the round trip times, the timeline its snapshot and simulation costs
+ * ({@link #getCosts()}) for the session's policy; the session logs its mispredictions and choices at debug level, the timeline its rollbacks.
  * <p>
  * The departures of the transport are reported to the {@link PeerDepartureListener} at the loop they take effect, with the game in its state
  * before that loop: a departure of a loop that already ran rolls the game back to it.
@@ -58,10 +58,6 @@ import java.util.List;
  * game state must be complete in the game's snapshot, and a frame listener only reads.
  */
 public final class RollbackSession implements NetworkSession {
-    /**
-     * The value of a game loop that names none.
-     */
-    private static final int NO_LOOP = Integer.MAX_VALUE;
     /**
      * The input delay of delay mode before the policy chose one.
      */
@@ -86,32 +82,64 @@ public final class RollbackSession implements NetworkSession {
     private static final @NotNull Logger LOGGER = Logger.of(RollbackSession.class);
 
     /**
-     * Holds the inputs of one game loop as the session runs them, with the state hash before the loop.
+     * Holds the inputs of one game loop as the session runs them, with the state hash before the loop: the loop's commands in the session's
+     * timeline.
      */
-    private static final class LoopInputs {
+    private final class LoopInputs implements LoopCommands {
         private final @Nullable CommandFrame @NotNull [] inputs;
         private final boolean @NotNull [] predicted;
 
         private int loop;
         private long stateHash;
         private boolean hashed;
+        private boolean speculative;
+        private boolean live;
 
         private LoopInputs(int peerCount) {
             this.inputs    = new CommandFrame[peerCount];
             this.predicted = new boolean[peerCount];
 
-            this.loop      = -1;
-            this.stateHash = 0L;
-            this.hashed    = false;
+            this.loop        = -1;
+            this.stateHash   = 0L;
+            this.hashed      = false;
+            this.speculative = false;
+            this.live        = false;
+        }
+
+        /**
+         * Called before every run of the loop, before the timeline captures the loop's snapshot: completes the inputs with the local input and
+         * the predicted remote ones, reports the departures of the loop and finalizes the confirmed loops before it.
+         *
+         * @param game the game in its state before the loop
+         * @param loop the game loop
+         */
+        @Override
+        public void prepareRun(@NotNull Game game, int loop) {
+            RollbackSession.this.prepareInputs(this, game);
+        }
+
+        /**
+         * Hands over the commands of the loop at its command point, in their order: every participant's input in execution order, confirmed or
+         * predicted. A loop that is confirmed as it runs is recorded at once.
+         *
+         * @param game the game in its state before the loop's commands
+         * @param loop the game loop
+         * @param sink the sink of the commands
+         */
+        @Override
+        public void submitCommands(@NotNull Game game, int loop, @NotNull CommandSink sink) {
+            RollbackSession.this.submitInputs(this, game, sink);
         }
 
         private void reset(int loop) {
             Arrays.fill(this.inputs, null);
             Arrays.fill(this.predicted, false);
 
-            this.loop      = loop;
-            this.stateHash = 0L;
-            this.hashed    = false;
+            this.loop        = loop;
+            this.stateHash   = 0L;
+            this.hashed      = false;
+            this.speculative = false;
+            this.live        = false;
         }
     }
 
@@ -141,57 +169,6 @@ public final class RollbackSession implements NetworkSession {
         }
     }
 
-    /**
-     * Hands over the inputs of the running game loop.
-     */
-    private final class InputController implements PlayerController {
-        /**
-         * @return where the commands of this controller come from: {@link ControllerSource#NETWORK}, the inputs of the session
-         */
-        @Override
-        public @NotNull ControllerSource getSource() {
-            return ControllerSource.NETWORK;
-        }
-
-        /**
-         * Hands over the commands due at the frame about to run, in their order: every participant's input of the running loop in execution
-         * order, confirmed or predicted. A loop that is confirmed as it runs is recorded at once.
-         *
-         * @param game the game
-         * @param sink the sink of the commands
-         * @throws IllegalStateException if the game runs a loop outside the session ({@link RollbackSession#runFrame})
-         */
-        @Override
-        public void collectCommands(@NotNull Game game, @NotNull CommandSink sink) {
-            RollbackSession session = RollbackSession.this;
-            LoopInputs running = session.running;
-            CommandRecorder recorder = session.liveRecorder;
-
-            if (running == null) {
-                throw Exceptions.newIllegalStateException("The game runs a loop outside its rollback session.");
-            }
-
-            CommandSink target = sink;
-
-            if (recorder != null) {
-                recorder.startLoop(game);
-                target = new CommandSink() {
-                    @Override
-                    public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
-                        recorder.submit(player, type, command);
-                        sink.submit(player, type, command);
-                    }
-                };
-            }
-
-            for (CommandFrame input : running.inputs) {
-                if (input != null) {
-                    input.submitTo(target);
-                }
-            }
-        }
-    }
-
     private final @NotNull FrameInputTransport transport;
     private final @NotNull CommandRegistry<? extends CommandType<?>> commands;
     private final @NotNull LockstepPeer localPeer;
@@ -209,13 +186,9 @@ public final class RollbackSession implements NetworkSession {
     private final @Nullable CommandFrame @NotNull [] latestInputs;
     private final int @NotNull [] latestLoops;
     private final @NotNull LoopInputs @NotNull [] slots;
-    private final @NotNull StateSnapshotBuffer @NotNull [] snapshots;
-    private final int @NotNull [] snapshotLoops;
+    private final @NotNull RollbackTimeline timeline;
     private final @NotNull StateHashCheck stateHashCheck;
     private final @NotNull DesyncMonitor desyncMonitor;
-    private final @NotNull InputController controller;
-    private final @NotNull FrameEffects effects;
-    private final @NotNull RollbackCosts costs;
     private final @NotNull List<@NotNull PeerDeparture> departures;
     private final @NotNull List<@NotNull DepartureNotice> notices;
     private final @NotNull List<@NotNull PendingHash> pendingHashes;
@@ -226,24 +199,16 @@ public final class RollbackSession implements NetworkSession {
     private @Nullable Game game;
     private @Nullable CommandRecorder recorder;
     private @Nullable SyncHashListener confirmedHashListener;
-    private @Nullable FrameListener frameListener;
     private @NotNull DelayChoice choice;
     private int resimulationBudget;
-    private int step;
-    private int frontier;
     private int confirmed;
     private int finalized;
     private int sentInputs;
     private int stampedLoop;
-    private int firstWrongLoop;
     private int latestHashFrame;
     private int frameAdvantage;
     private int lastHeldLoop;
-    private @Nullable LoopInputs running;
-    private @Nullable CommandRecorder liveRecorder;
     private boolean left;
-    private int rollbackCount;
-    private int resimulatedFrames;
     private int mispredictionCount;
     private int timeSyncHolds;
 
@@ -295,13 +260,9 @@ public final class RollbackSession implements NetworkSession {
         this.latestInputs      = new CommandFrame[peerCount];
         this.latestLoops       = new int[peerCount];
         this.slots             = new LoopInputs[depth + SLOT_MARGIN];
-        this.snapshots         = new StateSnapshotBuffer[depth + 1];
-        this.snapshotLoops     = new int[depth + 1];
+        this.timeline          = new RollbackTimeline(ControllerSource.NETWORK);
         this.stateHashCheck    = new StateHashCheck((settings.getMaximumDelay() + depth) / settings.getHashInterval() + HASH_HISTORY_MARGIN);
         this.desyncMonitor     = new DesyncMonitor(this.stateHashCheck, desyncListener);
-        this.controller        = new InputController();
-        this.effects           = new FrameEffects();
-        this.costs             = new RollbackCosts();
         this.departures        = new ArrayList<>();
         this.notices           = new ArrayList<>();
         this.pendingHashes     = new ArrayList<>();
@@ -317,35 +278,22 @@ public final class RollbackSession implements NetworkSession {
             this.slots[index] = new LoopInputs(peerCount);
         }
 
-        for (int index = 0; index < this.snapshots.length; index++) {
-            this.snapshots[index] = new StateSnapshotBuffer();
-        }
-
         Arrays.fill(this.latestLoops, -1);
-        Arrays.fill(this.snapshotLoops, -1);
 
         this.game                  = null;
         this.recorder              = null;
         this.confirmedHashListener = null;
-        this.frameListener         = null;
         this.choice                = settings.isRollbackAllowed() ? new DelayChoice(initialRollbackDelay, InputMode.ROLLBACK)
                                                                   : new DelayChoice(initialDelay, InputMode.DELAY);
         this.resimulationBudget    = depth;
-        this.step                  = 0;
-        this.frontier              = 0;
         this.confirmed             = 0;
         this.finalized             = 0;
         this.sentInputs            = 0;
         this.stampedLoop           = -1;
-        this.firstWrongLoop        = NO_LOOP;
         this.latestHashFrame       = 0;
         this.frameAdvantage        = 0;
         this.lastHeldLoop          = -TIME_SYNC_SPACING;
-        this.running               = null;
-        this.liveRecorder          = null;
         this.left                  = false;
-        this.rollbackCount         = 0;
-        this.resimulatedFrames     = 0;
         this.mispredictionCount    = 0;
         this.timeSyncHolds         = 0;
     }
@@ -389,7 +337,7 @@ public final class RollbackSession implements NetworkSession {
      */
     @Override
     public @NotNull PlayerController getController() {
-        return this.controller;
+        return this.timeline.getController();
     }
 
     /**
@@ -420,14 +368,14 @@ public final class RollbackSession implements NetworkSession {
      * @return the journal of the effects of the game loops that may run again
      */
     public @NotNull FrameEffects getEffects() {
-        return this.effects;
+        return this.timeline.getEffects();
     }
 
     /**
-     * @return what the session measured, which its policy reads; the client sets the game loop time there
+     * @return what the session and its timeline measured, which its policy reads; the client sets the game loop time there
      */
     public @NotNull RollbackCosts getCosts() {
-        return this.costs;
+        return this.timeline.getCosts();
     }
 
     /**
@@ -485,14 +433,14 @@ public final class RollbackSession implements NetworkSession {
      * @param listener the listener, or {@code null} for none
      */
     public void setFrameListener(@Nullable FrameListener listener) {
-        this.frameListener = listener;
+        this.timeline.setFrameListener(listener);
     }
 
     /**
      * @return the game loops that ran in the current timeline: the loop {@link #runFrame} runs next
      */
     public int getFrame() {
-        return this.step;
+        return this.timeline.getFrame();
     }
 
     /**
@@ -514,14 +462,14 @@ public final class RollbackSession implements NetworkSession {
      * @return the rollbacks so far
      */
     public int getRollbackCount() {
-        return this.rollbackCount;
+        return this.timeline.getRollbackCount();
     }
 
     /**
      * @return the game loops run again after rollbacks so far
      */
     public int getResimulatedFrames() {
-        return this.resimulatedFrames;
+        return this.timeline.getResimulatedFrames();
     }
 
     /**
@@ -589,13 +537,15 @@ public final class RollbackSession implements NetworkSession {
         this.stampLocalInput();
         this.receiveConfirmedInputs();
 
-        if (this.firstWrongLoop < this.step || this.transport.getLocalDeparture() != null) {
+        if (this.timeline.isDirty() || this.transport.getLocalDeparture() != null) {
             return false;
         }
 
-        if (this.confirmed > this.step ||
-            this.choice.getMode() == InputMode.ROLLBACK && this.frontier - this.confirmed < this.settings.getMaximumRollbackFrames()) {
-            this.runLoop(game);
+        int loop = this.timeline.getFrame();
+
+        if (this.confirmed > loop ||
+            this.choice.getMode() == InputMode.ROLLBACK && this.timeline.getPresentFrame() - this.confirmed < this.settings.getMaximumRollbackFrames()) {
+            this.timeline.advance(game, this.requireSlot(loop));
 
             return true;
         }
@@ -623,19 +573,15 @@ public final class RollbackSession implements NetworkSession {
             return false;
         }
 
-        this.transport.setLocalFrame(this.frontier);
+        this.transport.setLocalFrame(this.timeline.getPresentFrame());
         this.receiveConfirmedInputs();
         this.correctPredictions();
 
-        if (this.firstWrongLoop < this.step) {
-            this.rollBack(game);
-        }
-
-        if (!this.resimulate(game)) {
+        if (!this.timeline.resimulate(game, this.resimulationBudget)) {
             return false;
         }
 
-        this.finalizeLoops(this.step);
+        this.finalizeLoops(this.timeline.getFrame());
         this.updateRoundTrip();
 
         return true;
@@ -663,11 +609,11 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * Takes every loop the transport confirmed up to the loop about to run: replaces the inputs the session ran with the confirmed ones and
-     * marks a loop that ran with another input as the first wrong loop.
+     * Takes every loop the transport confirmed up to the loop about to run: replaces the inputs the session ran with the confirmed ones, marks a
+     * loop that ran with another input as wrong in the timeline and confirms the loop there.
      */
     private void receiveConfirmedInputs() {
-        while (this.confirmed <= this.step) {
+        while (this.confirmed <= this.timeline.getFrame()) {
             List<PeerTurn> turns = this.transport.receiveTurns();
 
             this.takeDepartures();
@@ -678,7 +624,7 @@ public final class RollbackSession implements NetworkSession {
 
             int loop = this.confirmed;
             LoopInputs slot = this.requireSlot(loop);
-            boolean ran = loop < this.step;
+            boolean ran = loop < this.timeline.getFrame();
             int turnIndex = 0;
 
             for (int index = 0; index < this.peers.size(); index++) {
@@ -696,15 +642,16 @@ public final class RollbackSession implements NetworkSession {
 
                 CommandFrame used = slot.inputs[index];
 
-                if (ran && (used == null || !actual.hasSameCommands(used))) {
-                    this.markWrong(loop, peer);
-                }
-
                 slot.inputs[index]    = actual;
                 slot.predicted[index] = false;
+
+                if (ran && (used == null || !actual.hasSameCommands(used))) {
+                    this.markWrong(slot, peer);
+                }
             }
 
             this.confirmed++;
+            this.timeline.confirm(this.confirmed);
         }
     }
 
@@ -720,7 +667,7 @@ public final class RollbackSession implements NetworkSession {
                 continue;
             }
 
-            int end = Math.min(this.transport.getHeldTurns(peer), this.frontier);
+            int end = Math.min(this.transport.getHeldTurns(peer), this.timeline.getPresentFrame());
             int loop = Math.max(this.checkedInputs[index], this.confirmed);
 
             for (; loop < end; loop++) {
@@ -739,87 +686,33 @@ public final class RollbackSession implements NetworkSession {
                 CommandFrame actual = this.decode(new PeerTurn(peer, bytes), index, loop);
                 CommandFrame used = slot.inputs[index];
 
-                if (loop < this.step && (used == null || !actual.hasSameCommands(used))) {
-                    this.markWrong(loop, peer);
-                }
-
                 slot.inputs[index]    = actual;
                 slot.predicted[index] = false;
+
+                if (loop < this.timeline.getFrame() && (used == null || !actual.hasSameCommands(used))) {
+                    this.markWrong(slot, peer);
+                }
             }
 
             this.checkedInputs[index] = Math.max(this.checkedInputs[index], loop);
         }
     }
 
-    private void markWrong(int loop, @NotNull LockstepPeer peer) {
+    /**
+     * Counts a misprediction and marks the loop of an input slot as dirty in the timeline, which runs it again.
+     */
+    private void markWrong(@NotNull LoopInputs slot, @NotNull LockstepPeer peer) {
         this.mispredictionCount++;
-        this.firstWrongLoop = Math.min(this.firstWrongLoop, loop);
-        LOGGER.debug("ROLLBACK: the input of {0} for loop {1} differs from its prediction.", peer, loop);
+        this.timeline.setCommands(slot.loop, slot);
+        LOGGER.debug("ROLLBACK: the input of {0} for loop {1} differs from its prediction.", peer, slot.loop);
     }
 
     /**
-     * Restores the snapshot of the first wrong loop; the loops from there up to the present run again.
+     * Prepares a run of the loop of an input slot, before the timeline captures its snapshot: predicts its missing inputs, reports its
+     * departures, finalizes the confirmed loops before it and, for a loop that runs confirmed, takes its state hash and its hash point.
      */
-    private void rollBack(@NotNull Game game) {
-        int loop = this.firstWrongLoop;
-        int ringIndex = loop % this.snapshots.length;
-
-        if (this.snapshotLoops[ringIndex] != loop) {
-            throw Exceptions.newIllegalStateException("The rollback session holds no snapshot of loop {0}.", loop);
-        }
-
-        long start = System.nanoTime();
-
-        try {
-            this.snapshots[ringIndex].restore(game);
-        } catch (IOException exception) {
-            throw Exceptions.newUncheckedIOException(exception);
-        }
-
-        this.costs.addRestore(System.nanoTime() - start);
-        this.rollbackCount++;
-        LOGGER.debug("ROLLBACK: back to loop {0}, {1} loops run again.", loop, this.frontier - loop);
-
-        this.step           = loop;
-        this.firstWrongLoop = NO_LOOP;
-
-        this.effects.rollback(loop);
-
-        FrameListener listener = this.frameListener;
-
-        if (listener != null) {
-            listener.onRestore(game, loop);
-        }
-    }
-
-    /**
-     * Runs the loops up to the present again, at most the re-simulation budget.
-     *
-     * @return {@code true} if the game reached the present, {@code false} if the re-simulation continues at the next call
-     */
-    private boolean resimulate(@NotNull Game game) {
-        int budget = this.resimulationBudget;
-
-        while (this.step < this.frontier) {
-            if (budget == 0) {
-                return false;
-            }
-
-            this.runLoop(game);
-            this.resimulatedFrames++;
-            budget--;
-        }
-
-        return true;
-    }
-
-    /**
-     * Runs the loop {@link #step}: predicts its missing inputs, captures its snapshot if it is not confirmed yet, records it at once if it is,
-     * and runs the game's frame.
-     */
-    private void runLoop(@NotNull Game game) {
-        int loop = this.step;
-        LoopInputs slot = this.requireSlot(loop);
+    private void prepareInputs(@NotNull LoopInputs slot, @NotNull Game game) {
+        int loop = slot.loop;
 
         for (int index = 0; index < this.peers.size(); index++) {
             if (slot.inputs[index] != null && !slot.predicted[index]) {
@@ -847,66 +740,58 @@ public final class RollbackSession implements NetworkSession {
         this.notifyDepartures(game, loop);
         this.finalizeLoops(loop);
 
-        boolean speculative = loop >= this.confirmed;
-        boolean live = !speculative && loop == this.finalized;
-        // The snapshot and the state hash are those of the loop's command point, where the random range is active.
-        DeterministicRandom random = game.getRandom();
-        boolean active = random.setActive(true);
+        slot.speculative = loop >= this.confirmed;
+        slot.live        = !slot.speculative && loop == this.finalized;
+        slot.hashed      = false;
 
-        try {
-            if (speculative) {
-                int ringIndex = loop % this.snapshots.length;
-                StateSnapshotBuffer snapshot = this.snapshots[ringIndex];
-                long captureStart = System.nanoTime();
+        if (!slot.speculative && loop % this.settings.getHashInterval() == 0) {
+            // The state hash is the one of the loop's command point, where the random range is active.
+            DeterministicRandom random = game.getRandom();
+            boolean active = random.setActive(true);
 
-                snapshot.capture(game);
-                this.costs.addCapture(System.nanoTime() - captureStart);
-                this.snapshotLoops[ringIndex] = loop;
-
-                slot.stateHash = snapshot.getStateHash();
-                slot.hashed    = true;
-            } else if (loop % this.settings.getHashInterval() == 0) {
+            try {
                 slot.stateHash = game.computeStateHash();
-                slot.hashed    = true;
-            } else {
-                slot.hashed = false;
+            } finally {
+                random.setActive(active);
             }
-        } finally {
-            random.setActive(active);
+
+            slot.hashed = true;
         }
 
-        if (live) {
+        if (slot.live) {
             this.recordHashPoint(slot);
-        }
-
-        long start = System.nanoTime();
-
-        this.running      = slot;
-        this.liveRecorder = live ? this.recorder : null;
-
-        try {
-            game.getFrameRunner().runFrame();
-        } finally {
-            this.running      = null;
-            this.liveRecorder = null;
-        }
-
-        this.costs.addSimulation(System.nanoTime() - start);
-
-        this.step++;
-        this.frontier = Math.max(this.frontier, this.step);
-
-        FrameListener listener = this.frameListener;
-
-        if (listener != null) {
-            listener.onFrame(game, loop);
-        }
-
-        this.effects.endFrame(loop);
-
-        if (live) {
             this.finalized = loop + 1;
-            this.effects.confirm(this.finalized);
+        }
+    }
+
+    /**
+     * Hands over the inputs of the loop of an input slot at its command point: takes the state hash of a loop that runs before it is confirmed
+     * (the one of its snapshot), and records a loop that runs confirmed at once.
+     */
+    private void submitInputs(@NotNull LoopInputs slot, @NotNull Game game, @NotNull CommandSink sink) {
+        if (slot.speculative) {
+            slot.stateHash = this.timeline.hasSnapshot(slot.loop) ? this.timeline.getSnapshotHash(slot.loop) : game.computeStateHash();
+            slot.hashed    = true;
+        }
+
+        CommandRecorder target = slot.live ? this.recorder : null;
+        CommandSink destination = sink;
+
+        if (target != null) {
+            target.startLoop(game);
+            destination = new CommandSink() {
+                @Override
+                public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
+                    target.submit(player, type, command);
+                    sink.submit(player, type, command);
+                }
+            };
+        }
+
+        for (CommandFrame input : slot.inputs) {
+            if (input != null) {
+                input.submitTo(destination);
+            }
         }
     }
 
@@ -915,10 +800,6 @@ public final class RollbackSession implements NetworkSession {
      */
     private void finalizeLoops(int limit) {
         int end = Math.min(this.confirmed, limit);
-
-        if (this.finalized >= end) {
-            return;
-        }
 
         while (this.finalized < end) {
             LoopInputs slot = this.requireSlot(this.finalized);
@@ -942,8 +823,6 @@ public final class RollbackSession implements NetworkSession {
 
             this.finalized++;
         }
-
-        this.effects.confirm(this.finalized);
     }
 
     /**
@@ -996,7 +875,8 @@ public final class RollbackSession implements NetworkSession {
 
     /**
      * Takes the transport's departures: a departure takes effect at the loop being confirmed, and the listener hears it with the game in its
-     * state before that loop; the local participant's own departure is heard at once.
+     * state before that loop; the local participant's own departure is heard at once. A departure of a loop that ran makes the loop dirty in
+     * the timeline, which rolls the game back to it.
      */
     private void takeDepartures() {
         for (PeerDeparture departure : this.transport.takeDepartures()) {
@@ -1023,8 +903,8 @@ public final class RollbackSession implements NetworkSession {
 
             this.notices.add(new DepartureNotice(departure, loop));
 
-            if (loop < this.step) {
-                this.firstWrongLoop = Math.min(this.firstWrongLoop, loop);
+            if (loop < this.timeline.getFrame()) {
+                this.timeline.setCommands(loop, this.requireSlot(loop));
             }
         }
     }
@@ -1047,13 +927,15 @@ public final class RollbackSession implements NetworkSession {
      * delay skips get empty inputs.
      */
     private void stampLocalInput() {
-        if (this.stampedLoop >= this.step) {
+        int loop = this.timeline.getFrame();
+
+        if (this.stampedLoop >= loop) {
             return;
         }
 
-        this.stampedLoop = this.step;
+        this.stampedLoop = loop;
 
-        DelayChoice chosen = this.policy.choose(this.step, this.costs, this.settings, this.choice);
+        DelayChoice chosen = this.policy.choose(loop, this.timeline.getCosts(), this.settings, this.choice);
         int delay = Math.min(chosen.getDelay(), this.settings.getMaximumDelay());
         InputMode mode = this.settings.isRollbackAllowed() ? chosen.getMode() : InputMode.DELAY;
 
@@ -1061,10 +943,10 @@ public final class RollbackSession implements NetworkSession {
             DelayChoice previous = this.choice;
 
             this.choice = new DelayChoice(delay, mode);
-            LOGGER.debug("ROLLBACK: {0} chose {1} from loop {2} on (was {3}).", this.localPeer, this.choice, this.step, previous);
+            LOGGER.debug("ROLLBACK: {0} chose {1} from loop {2} on (was {3}).", this.localPeer, this.choice, loop, previous);
         }
 
-        int target = this.step + delay;
+        int target = loop + delay;
 
         if (target < this.sentInputs) {
             return;
@@ -1084,6 +966,7 @@ public final class RollbackSession implements NetworkSession {
      * threshold, at most every {@value #TIME_SYNC_SPACING} loops.
      */
     private boolean isHeldByTimeSync() {
+        int present = this.timeline.getPresentFrame();
         int advantage = Integer.MIN_VALUE;
 
         for (int index = 0; index < this.peers.size(); index++) {
@@ -1094,16 +977,16 @@ public final class RollbackSession implements NetworkSession {
                 continue;
             }
 
-            advantage = Math.max(advantage, (this.frontier - remoteFrame - this.transport.getRemoteAdvantage(peer)) / 2);
+            advantage = Math.max(advantage, (present - remoteFrame - this.transport.getRemoteAdvantage(peer)) / 2);
         }
 
         this.frameAdvantage = advantage == Integer.MIN_VALUE ? 0 : advantage;
 
-        if (this.frameAdvantage < TIME_SYNC_THRESHOLD || this.frontier - this.lastHeldLoop < TIME_SYNC_SPACING) {
+        if (this.frameAdvantage < TIME_SYNC_THRESHOLD || present - this.lastHeldLoop < TIME_SYNC_SPACING) {
             return false;
         }
 
-        this.lastHeldLoop = this.frontier;
+        this.lastHeldLoop = present;
         this.timeSyncHolds++;
 
         return true;
@@ -1118,7 +1001,7 @@ public final class RollbackSession implements NetworkSession {
             }
         }
 
-        this.costs.setRoundTripMillis(worst);
+        this.timeline.getCosts().setRoundTripMillis(worst);
     }
 
     private @NotNull CommandFrame decode(@NotNull PeerTurn turn, int index, int loop) {
@@ -1148,7 +1031,7 @@ public final class RollbackSession implements NetworkSession {
             return slot;
         }
 
-        if (loop != this.step || slot.loop >= this.finalized) {
+        if (loop != this.timeline.getFrame() || slot.loop >= this.finalized) {
             throw Exceptions.newIllegalStateException("The rollback session holds no inputs of loop {0}.", loop);
         }
 

@@ -3085,12 +3085,13 @@ public final class org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat implem
   public static final java.lang.String NAME = "SC4J engine replay";
 }
 
-public final class org.fogofwarlabs.sc4j.engine.replay.ReplayController implements org.fogofwarlabs.sc4j.engine.controller.PlayerController {
+public final class org.fogofwarlabs.sc4j.engine.replay.ReplayController implements org.fogofwarlabs.sc4j.engine.controller.PlayerController,org.fogofwarlabs.sc4j.engine.rollback.LoopCommands {
   public boolean isFinished();
   public int getMismatchCount();
   public long getLoop();
   public org.fogofwarlabs.sc4j.engine.controller.ControllerSource getSource();
   public void collectCommands(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.command.CommandSink);
+  public void submitCommands(org.fogofwarlabs.sc4j.engine.game.Game, int, org.fogofwarlabs.sc4j.engine.command.CommandSink);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.replay.ReplayFormat {
@@ -3274,6 +3275,11 @@ public interface org.fogofwarlabs.sc4j.engine.rollback.InputPrediction {
   public static final org.fogofwarlabs.sc4j.engine.rollback.InputPrediction NO_COMMANDS;
 }
 
+public interface org.fogofwarlabs.sc4j.engine.rollback.LoopCommands {
+  public abstract void submitCommands(org.fogofwarlabs.sc4j.engine.game.Game, int, org.fogofwarlabs.sc4j.engine.command.CommandSink);
+  public default void prepareRun(org.fogofwarlabs.sc4j.engine.game.Game, int);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.rollback.RollbackCosts {
   public long getCaptureNanos();
   public long getFrameMillis();
@@ -3333,6 +3339,32 @@ public final class org.fogofwarlabs.sc4j.engine.rollback.RollbackSettings {
   public static final int DEFAULT_MAXIMUM_ROLLBACK_FRAMES = 8;
   public static final int MAXIMUM_VALUE = 65535;
   public static final org.fogofwarlabs.sc4j.engine.rollback.RollbackSettings DEFAULTS;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.rollback.RollbackTimeline {
+  public boolean hasSnapshot(int);
+  public boolean isDirty();
+  public boolean resimulate(org.fogofwarlabs.sc4j.engine.game.Game, int);
+  public int getConfirmedFrame();
+  public int getFrame();
+  public int getOldestFrame();
+  public int getPresentFrame();
+  public int getResimulatedFrames();
+  public int getRollbackCount();
+  public int getSnapshotCount();
+  public int getSnapshotInterval();
+  public long getSnapshotHash(int);
+  public org.fogofwarlabs.sc4j.engine.controller.PlayerController getController();
+  public org.fogofwarlabs.sc4j.engine.rollback.FrameEffects getEffects();
+  public org.fogofwarlabs.sc4j.engine.rollback.RollbackCosts getCosts();
+  public org.fogofwarlabs.sc4j.engine.rollback.RollbackTimeline(org.fogofwarlabs.sc4j.engine.controller.ControllerSource);
+  public org.fogofwarlabs.sc4j.engine.rollback.RollbackTimeline(org.fogofwarlabs.sc4j.engine.controller.ControllerSource, int);
+  public static final int DEFAULT_SNAPSHOT_INTERVAL = 1;
+  public void advance(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.rollback.LoopCommands);
+  public void confirm(int);
+  public void rewind(org.fogofwarlabs.sc4j.engine.game.Game, int);
+  public void setCommands(int, org.fogofwarlabs.sc4j.engine.rollback.LoopCommands);
+  public void setFrameListener(org.fogofwarlabs.sc4j.engine.rollback.FrameListener);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.save.EngineSave {

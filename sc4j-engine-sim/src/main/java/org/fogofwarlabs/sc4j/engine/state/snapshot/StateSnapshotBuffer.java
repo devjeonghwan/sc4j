@@ -9,7 +9,7 @@ import java.util.Arrays;
 
 /**
  * Holds the state of one game between two frames like a {@link StateSnapshot}, in an array that every capture reuses: a capture overwrites the
- * previous one and grows the array only when the state needs more room. A rollback session keeps a ring of buffers and captures one per game loop
+ * previous one and grows the array only when the state needs more room. A rollback timeline keeps a ring of buffers and captures one per game loop
  * without allocating a new array each time.
  * <p>
  * A buffer is mutable and not thread-safe; {@link #toSnapshot()} copies its capture into an immutable {@link StateSnapshot}.

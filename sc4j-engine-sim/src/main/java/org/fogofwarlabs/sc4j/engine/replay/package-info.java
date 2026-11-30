@@ -5,8 +5,9 @@
  * checkpoints; the recorder at the game's command source ({@link org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder}), the
  * {@link org.fogofwarlabs.sc4j.engine.controller.ControllerSource#REPLAY} controller that plays a replay back
  * ({@link org.fogofwarlabs.sc4j.engine.replay.ReplayController}) and the refusal of a replay of another mod identity
- * ({@link org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentityException}); a replay seek restores a state snapshot
- * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot}) and plays on from its loop
+ * ({@link org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentityException}). A replay seek runs the controller through a
+ * {@link org.fogofwarlabs.sc4j.engine.rollback.RollbackTimeline}, which restores the nearest earlier snapshot and plays on from its loop, or
+ * restores a {@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot} into a game that plays on with a controller from that loop
  * ({@link org.fogofwarlabs.sc4j.engine.replay.EngineReplay#createController(CheckpointMismatchListener, long)}).
  */
 package org.fogofwarlabs.sc4j.engine.replay;

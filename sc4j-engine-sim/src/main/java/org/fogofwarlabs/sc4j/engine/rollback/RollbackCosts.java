@@ -4,11 +4,11 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.lockstep.FrameInputTransport;
 
 /**
- * Holds what a rollback session measured during its game, for its {@link DelayPolicy}: the time of a game loop at the client's game speed,
- * the worst round trip time to the other participants, and the running averages of a snapshot capture, a snapshot restore and the
- * simulation of one game loop on this machine. A value not measured yet is {@link #UNKNOWN}.
+ * Holds what a rollback session and its {@link RollbackTimeline} measured during the game, for the session's {@link DelayPolicy}: the time of
+ * a game loop at the client's game speed, the worst round trip time to the other participants, and the running averages of a snapshot
+ * capture, a snapshot restore and the simulation of one game loop on this machine. A value not measured yet is {@link #UNKNOWN}.
  * <p>
- * The session updates the costs on its thread; the averages weigh each new measurement by {@code 1/}{@value #AVERAGE_WEIGHT}.
+ * The session and the timeline update the costs on the game's thread; the averages weigh each new measurement by {@code 1/}{@value #AVERAGE_WEIGHT}.
  */
 public final class RollbackCosts {
     /**

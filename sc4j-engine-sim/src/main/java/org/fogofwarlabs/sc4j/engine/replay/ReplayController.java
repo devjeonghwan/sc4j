@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.controller.ControllerSource;
 import org.fogofwarlabs.sc4j.engine.controller.PlayerController;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.rollback.LoopCommands;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -24,9 +25,13 @@ import java.util.List;
  * before any command of the loop. One controller plays one game; {@link EngineReplay#createController} creates one per playback, from
  * the first game loop or, for a seek, from the loop of a restored state snapshot.
  * <p>
+ * As {@link LoopCommands} the controller hands over the commands of any game loop of the replay, for a replay seek through a
+ * {@link org.fogofwarlabs.sc4j.engine.rollback.RollbackTimeline}: it runs every loop the first time with the timeline and the loops it runs
+ * again after a rewind. A checkpoint is compared once, at the first run of its loop.
+ * <p>
  * Determinism contract: what the controller hands over at a game loop depends only on the replay.
  */
-public final class ReplayController implements PlayerController {
+public final class ReplayController implements PlayerController, LoopCommands {
     private static <C> void submit(@NotNull CommandType<C> type, @NotNull CommandInput input, @NotNull Player player,
                                    @NotNull CommandSink sink) throws IOException {
         sink.submit(player, type, type.read(input));
@@ -40,6 +45,7 @@ public final class ReplayController implements PlayerController {
 
     private final @NotNull CommandInput input;
     private long loop;
+    private long comparedLoops;
     private int nextCommand;
     private int nextCheckpoint;
     private int mismatchCount;
@@ -59,18 +65,13 @@ public final class ReplayController implements PlayerController {
         this.listener    = listener;
 
         this.input          = new CommandInput();
-        this.loop           = startLoop;
+        this.loop           = 0L;
+        this.comparedLoops  = startLoop;
         this.nextCommand    = 0;
         this.nextCheckpoint = 0;
         this.mismatchCount  = 0;
 
-        while (this.nextCommand < this.commands.size() && this.commands.get(this.nextCommand).getLoop() < startLoop) {
-            this.nextCommand++;
-        }
-
-        while (this.nextCheckpoint < this.checkpoints.size() && this.checkpoints.get(this.nextCheckpoint).getLoop() < startLoop) {
-            this.nextCheckpoint++;
-        }
+        this.moveTo(startLoop);
     }
 
     /**
@@ -113,11 +114,37 @@ public final class ReplayController implements PlayerController {
      */
     @Override
     public void collectCommands(@NotNull Game game, @NotNull CommandSink sink) {
-        long loop = this.loop;
+        this.collectLoop(game, this.loop, sink);
+    }
+
+    /**
+     * Hands over the commands of a game loop of the replay at its command point, in their recorded order, after the loop's checkpoint, if any,
+     * was compared with the game's state hash at the first run of the loop. The playback continues at the next loop.
+     *
+     * @param game the game in its state before the loop's commands
+     * @param loop the game loop, {@code 0} or later; a loop after the replay's last one has no command
+     * @param sink the sink of the commands
+     * @throws IndexOutOfBoundsException if a recorded player is not a player of the game
+     */
+    @Override
+    public void submitCommands(@NotNull Game game, int loop, @NotNull CommandSink sink) {
+        this.collectLoop(game, loop, sink);
+    }
+
+    private void collectLoop(@NotNull Game game, long loop, @NotNull CommandSink sink) {
+        if (loop != this.loop) {
+            this.moveTo(loop);
+        }
 
         while (this.nextCheckpoint < this.checkpoints.size() && this.checkpoints.get(this.nextCheckpoint).getLoop() == loop) {
-            this.checkCheckpoint(game, this.checkpoints.get(this.nextCheckpoint++));
+            StateCheckpoint checkpoint = this.checkpoints.get(this.nextCheckpoint++);
+
+            if (loop >= this.comparedLoops) {
+                this.checkCheckpoint(game, checkpoint);
+            }
         }
+
+        this.comparedLoops = Math.max(this.comparedLoops, loop + 1);
 
         while (this.nextCommand < this.commands.size() && this.commands.get(this.nextCommand).getLoop() == loop) {
             RecordedCommand command = this.commands.get(this.nextCommand++);
@@ -132,6 +159,26 @@ public final class ReplayController implements PlayerController {
         }
 
         this.loop = loop + 1;
+    }
+
+    /**
+     * Moves the playback to a game loop: the next command and checkpoint are the first ones of that loop or later.
+     */
+    private void moveTo(long loop) {
+        if (loop < this.loop) {
+            this.nextCommand    = 0;
+            this.nextCheckpoint = 0;
+        }
+
+        while (this.nextCommand < this.commands.size() && this.commands.get(this.nextCommand).getLoop() < loop) {
+            this.nextCommand++;
+        }
+
+        while (this.nextCheckpoint < this.checkpoints.size() && this.checkpoints.get(this.nextCheckpoint).getLoop() < loop) {
+            this.nextCheckpoint++;
+        }
+
+        this.loop = loop;
     }
 
     private void checkCheckpoint(@NotNull Game game, @NotNull StateCheckpoint checkpoint) {

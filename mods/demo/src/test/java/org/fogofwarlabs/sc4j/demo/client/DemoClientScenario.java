@@ -29,6 +29,7 @@ import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModLaunch;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink;
+import org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
@@ -181,7 +182,7 @@ public final class DemoClientScenario implements Closeable {
 
             ClientSetup setup = ClientSetup.of(account, List.of(ConfiguredNode.parse(node, null)), folder.resolve(PeerStore.FILE_NAME));
 
-            link = new ClientBeaconLink(setup, identity, ClientConfiguration.createDefault(),
+            link = new ClientBeaconLink(setup, ParticipantIdentity.of(identity), ClientConfiguration.createDefault(),
                                         new InetSocketAddress(DemoNetworkSettings.LOOPBACK, DemoNetworkSettings.ANY_PORT), ProtocolClock.SYSTEM);
         }
 

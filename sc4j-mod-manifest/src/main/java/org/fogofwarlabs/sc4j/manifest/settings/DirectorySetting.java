@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.manifest.settings;
 
+import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationResult;

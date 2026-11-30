@@ -35,8 +35,9 @@ SC4J(Simulation Core for Java)는 실시간 전략 게임 엔진입니다. 게�
 | 경로 | 내용 |
 |---|---|
 | `sc4j-base` | 예외, 로깅, 바이너리, 파일, JSON, 텍스트 도우미 |
-| `sc4j-mod-manifest` | 모드 매니페스트 `sc4j-mod.json`, 설정, 버전, 설치 폴더 구조 |
-| `sc4j-engine-core` | 고정소수점 연산, 맵 격자, 지형, 플레이어, 상태 해시, 콘텐츠 타입, 모드 정체성 |
+| `sc4j-install` | 설치 폴더 구조, 주인별 파일(모드, 런처, Beacon.Link, 번역), 설치 기록 |
+| `sc4j-mod-manifest` | 모드 매니페스트 `sc4j-mod.json`, 설정, 버전 |
+| `sc4j-engine-core` | 고정소수점 연산, 맵 격자, 지형, 플레이어, 상태 해시, 콘텐츠 타입, 세션 정체성 |
 | `sc4j-engine-sim` | 게임, 유닛, 기본 시스템, 명령, 커맨드, 데이터 팩, 맵, 리플레이, 저장 |
 | `sc4j-engine-net` | 데이터그램 링크, 락스텝 전송, LAN 탐색, 네트워크 로비, Beacon.Link와 커뮤니티 인터페이스, 채널 채팅 |
 | `sc4j-engine-client` | 호스트, 씬, 입력, 렌더러, 투영, HUD, 콘솔, 오디오, 동영상 |

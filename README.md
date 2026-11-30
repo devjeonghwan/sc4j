@@ -35,8 +35,9 @@ This repository holds the engine, the runtime, the launcher, Beacon.Link and the
 | Path | Contents |
 |---|---|
 | `sc4j-base` | exceptions, logging, binary, file, JSON and text helpers |
-| `sc4j-mod-manifest` | mod manifest `sc4j-mod.json`, settings, versions, install layout |
-| `sc4j-engine-core` | fixed-point math, map grid, terrain, players, state hash, content types, mod identity |
+| `sc4j-install` | install layout, files of each owner (mod, launcher, Beacon.Link, translation), installation records |
+| `sc4j-mod-manifest` | mod manifest `sc4j-mod.json`, settings, versions |
+| `sc4j-engine-core` | fixed-point math, map grid, terrain, players, state hash, content types, session identity |
 | `sc4j-engine-sim` | game, units, default systems, orders, commands, data pack, maps, replays, saves |
 | `sc4j-engine-net` | datagram links, lockstep transport, LAN discovery, network lobby, Beacon.Link and community interfaces, channel chat |
 | `sc4j-engine-client` | host, scenes, input, renderer, projections, HUD, console, audio, video |

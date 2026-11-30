@@ -6,7 +6,7 @@ import org.fogofwarlabs.sc4j.catalog.github.ReleaseException;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseProblem;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository;
 import org.fogofwarlabs.sc4j.catalog.test.ReleaseServerScenario;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;

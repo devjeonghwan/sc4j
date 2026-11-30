@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.translate.service;
 
 import com.sun.net.httpserver.HttpServer;
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;
+import org.fogofwarlabs.sc4j.install.TranslationFiles;
 import org.fogofwarlabs.sc4j.translate.service.model.PresetFile;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
@@ -217,6 +218,6 @@ final class PresetInstallationTest {
     private @NotNull PresetInstallation createInstallation(@NotNull List<@NotNull PresetFile> files) {
         FakeTranslationPreset preset = new FakeTranslationPreset(files, LARGE_INPUT_LIMIT);
 
-        return new PresetInstallation(preset, TranslationStorage.of(this.folder).getPresetFolder(preset));
+        return new PresetInstallation(preset, TranslationFiles.of(this.folder).getPresetDirectory(preset.getId()));
     }
 }

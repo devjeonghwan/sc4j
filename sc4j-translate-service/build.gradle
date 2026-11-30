@@ -10,6 +10,8 @@ plugins {
 // cache, and the adapters that carry requests over the launcher link. It knows no engine and no game.
 dependencies {
     api project(':sc4j-translate')
+    // The translation files of an install (presets and cache).
+    api project(':sc4j-install')
     // The launcher's translation service and the runtime's translator that sends to it.
     api project(':sc4j-launcher-link')
 

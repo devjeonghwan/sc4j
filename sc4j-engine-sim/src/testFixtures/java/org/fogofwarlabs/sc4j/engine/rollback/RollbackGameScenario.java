@@ -4,16 +4,15 @@ import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.lockstep.TickInputTransport;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
-import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -55,6 +54,8 @@ public final class RollbackGameScenario {
      */
     public static final int CHECKPOINT_INTERVAL = 50;
 
+    private static final @NotNull String REPLAY_ENGINE_VERSION = "0.1";
+    private static final int REPLAY_DIGEST_LENGTH = 32;
     private static final @NotNull String REPLAY_MOD_ID = "rollback-scenario";
     private static final @NotNull String REPLAY_MOD_VERSION = "1.0.0";
     private static final int ROUND_LIMIT_PER_FRAME = 400;
@@ -322,7 +323,8 @@ public final class RollbackGameScenario {
      */
     public RollbackGameScenario() {
         this.lockstep     = new LockstepGameScenario();
-        this.replayFormat = new EngineReplayFormat(ModIdentity.createWithoutJar(EngineVersion.CURRENT, REPLAY_MOD_ID, SemanticVersion.parse(REPLAY_MOD_VERSION)),
+        this.replayFormat = new EngineReplayFormat(SessionIdentity.of(REPLAY_ENGINE_VERSION, REPLAY_MOD_ID, SemanticVersion.parse(REPLAY_MOD_VERSION), new byte[REPLAY_DIGEST_LENGTH],
+                                                                      new byte[REPLAY_DIGEST_LENGTH]),
                                                    this.lockstep.getCommands(),
                                                    new GameSetupCodec(List.of(this.lockstep.getScenario().getWardens(),
                                                                               this.lockstep.getScenario().getRaiders()), List.of()));

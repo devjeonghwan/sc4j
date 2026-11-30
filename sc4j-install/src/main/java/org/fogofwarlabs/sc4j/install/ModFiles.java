@@ -1,0 +1,165 @@
+package org.fogofwarlabs.sc4j.install;
+
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.jetbrains.annotations.NotNull;
+
+import java.nio.file.Path;
+
+/**
+ * Resolves the files of one mod in an install ({@link InstallLayout#getModFiles}). Every mod has its own files, so mods never share them:
+ * {@snippet lang = "text":
+ * <userdata>/settings/<modId>.json             the pre-run settings the launcher asks for
+ * <userdata>/logs/<modId>/                     the runtime logs of the mod's runs
+ * <userdata>/mods/<modId>/                     the mod's storage
+ * <userdata>/mods/<modId>/sc4j-settings.json   the in-game options
+ * <userdata>/mods/<modId>/maps/                the maps, with the received ones in maps/downloads
+ * <userdata>/mods/<modId>/replays/             the replays
+ * <userdata>/mods/<modId>/saves/               the saved games
+ * <userdata>/mods/<modId>/cache/               what the mod can build again
+ *}
+ */
+public final class ModFiles {
+    /**
+     * The in-game options file in the mod's storage folder.
+     */
+    public static final @NotNull String OPTIONS_FILE = "sc4j-settings.json";
+    /**
+     * The map folder in the mod's storage folder.
+     */
+    public static final @NotNull String MAPS_FOLDER = "maps";
+    /**
+     * The replay folder in the mod's storage folder.
+     */
+    public static final @NotNull String REPLAYS_FOLDER = "replays";
+    /**
+     * The saved game folder in the mod's storage folder.
+     */
+    public static final @NotNull String SAVES_FOLDER = "saves";
+    /**
+     * The cache folder in the mod's storage folder.
+     */
+    public static final @NotNull String CACHE_FOLDER = "cache";
+
+    private static final @NotNull String SETTINGS_FOLDER = "settings";
+    private static final @NotNull String SETTINGS_EXTENSION = ".json";
+    private static final @NotNull String LOG_FOLDER = "logs";
+    private static final @NotNull String STORAGE_FOLDER = "mods";
+
+    private final @NotNull String modId;
+    private final @NotNull Path settingsFile;
+    private final @NotNull Path logDirectory;
+    private final @NotNull Path storageDirectory;
+
+    /**
+     * Creates a {@link ModFiles} instance.
+     *
+     * @param userData the absolute, normalized user data folder of the install
+     * @param modId    the mod id
+     * @throws IllegalArgumentException if the mod id is not one folder name
+     */
+    ModFiles(@NotNull Path userData, @NotNull String modId) {
+        Path storage = userData.resolve(STORAGE_FOLDER);
+        Path modStorage = FolderPathUtils.resolve(storage, modId);
+
+        if (!storage.equals(modStorage.getParent())) {
+            throw Exceptions.newIllegalArgumentException("A mod id is one folder name: {0}", modId);
+        }
+
+        this.modId            = modId;
+        this.settingsFile     = userData.resolve(SETTINGS_FOLDER).resolve(modId + SETTINGS_EXTENSION);
+        this.logDirectory     = userData.resolve(LOG_FOLDER).resolve(modId);
+        this.storageDirectory = modStorage;
+    }
+
+    /**
+     * @return the mod id
+     */
+    public @NotNull String getModId() {
+        return this.modId;
+    }
+
+    /**
+     * @return {@code <userdata>/settings/<modId>.json}, the values of the pre-run settings of the mod
+     */
+    public @NotNull Path getSettingsFile() {
+        return this.settingsFile;
+    }
+
+    /**
+     * @return {@code <userdata>/logs/<modId>}, the log folder of the mod's runs
+     */
+    public @NotNull Path getLogDirectory() {
+        return this.logDirectory;
+    }
+
+    /**
+     * @return {@code <userdata>/mods/<modId>}, the storage folder of the mod
+     */
+    public @NotNull Path getStorageDirectory() {
+        return this.storageDirectory;
+    }
+
+    /**
+     * @return {@code <storage>/sc4j-settings.json}, the in-game options of the mod
+     */
+    public @NotNull Path getOptionsFile() {
+        return this.storageDirectory.resolve(OPTIONS_FILE);
+    }
+
+    /**
+     * @return {@code <storage>/maps}, the map folder of the mod
+     */
+    public @NotNull Path getMapsDirectory() {
+        return this.storageDirectory.resolve(MAPS_FOLDER);
+    }
+
+    /**
+     * @return {@code <storage>/replays}, the replay folder of the mod
+     */
+    public @NotNull Path getReplaysDirectory() {
+        return this.storageDirectory.resolve(REPLAYS_FOLDER);
+    }
+
+    /**
+     * @return {@code <storage>/saves}, the saved game folder of the mod
+     */
+    public @NotNull Path getSavesDirectory() {
+        return this.storageDirectory.resolve(SAVES_FOLDER);
+    }
+
+    /**
+     * @return {@code <storage>/cache}, the folder of what the mod can build again
+     */
+    public @NotNull Path getCacheDirectory() {
+        return this.storageDirectory.resolve(CACHE_FOLDER);
+    }
+
+
+    /**
+     * Resolves a path inside the storage folder.
+     *
+     * @param relativePath the relative path with {@code /} separators, such as {@code replays/last-game.sc4r}
+     * @return the absolute, normalized path inside the storage folder
+     * @throws IllegalArgumentException if the path is absolute, invalid or leaves the storage folder
+     */
+    public @NotNull Path resolve(@NotNull String relativePath) {
+        return FolderPathUtils.resolve(this.storageDirectory, relativePath);
+    }
+
+    /**
+     * Resolves a folder of the storage that the mod's manifest declares.
+     *
+     * @param folderPath the folder's path, an entry of the manifest's {@code folders}
+     * @return the absolute, normalized folder inside the storage folder
+     * @throws IllegalArgumentException if the path does not name a folder inside the storage folder
+     */
+    public @NotNull Path resolveFolder(@NotNull String folderPath) {
+        Path resolved = this.resolve(folderPath);
+
+        if (resolved.equals(this.storageDirectory)) {
+            throw Exceptions.newIllegalArgumentException("A folder of {0} must lie inside its storage folder: {1}", this.modId, folderPath);
+        }
+
+        return resolved;
+    }
+}

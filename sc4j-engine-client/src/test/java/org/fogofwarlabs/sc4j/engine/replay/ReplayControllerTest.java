@@ -8,7 +8,6 @@ import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
-import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -36,7 +35,7 @@ final class ReplayControllerTest {
     private final @NotNull ReplayGameScenario scenario;
     private final @NotNull EngineReplayFormat format;
 
-    ReplayControllerTest() throws IOException, ManifestException {
+    ReplayControllerTest() throws IOException {
         this.scenario = new ReplayGameScenario();
         this.format   = this.scenario.createFormat(ReplayGameScenario.createIdentity("1.0.0", 1));
     }
@@ -100,7 +99,7 @@ final class ReplayControllerTest {
     }
 
     @Test
-    void replay_of_a_lockstep_game_reaches_every_peer_state_hash_every_tick() throws IOException, ManifestException {
+    void replay_of_a_lockstep_game_reaches_every_peer_state_hash_every_tick() throws IOException {
         LockstepGameScenario lockstep = new LockstepGameScenario();
         LockstepPeer first = new LockstepPeer(0);
         LockstepPeer second = new LockstepPeer(1);

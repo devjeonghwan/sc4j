@@ -116,7 +116,6 @@ public interface org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink {
   public abstract org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLinkSession open() throws java.io.IOException;
   public abstract org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkAccount getAccount();
   public static final java.lang.String GUEST_NAME = "Guest";
-  public static final java.lang.String LAUNCHER_MOD_ID = "sc4j-launcher";
 }
 
 public interface org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLinkSession extends java.io.Closeable {
@@ -351,6 +350,19 @@ public interface org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantChannel 
   public static final long UNKNOWN_DELAY = -1l;
 }
 
+public final class org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantIdentity {
+  public boolean isLauncher();
+  public java.lang.String describe();
+  public java.lang.String getId();
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.base.version.SemanticVersion getVersion();
+  public org.fogofwarlabs.sc4j.engine.identity.SessionIdentity getSession();
+  public static boolean isLauncherId(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantIdentity of(org.fogofwarlabs.sc4j.engine.identity.SessionIdentity);
+  public static org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantIdentity ofLauncher(org.fogofwarlabs.sc4j.base.version.SemanticVersion);
+  public void write(java.io.DataOutput) throws java.io.IOException;
+}
+
 public interface org.fogofwarlabs.sc4j.engine.net.beaconlink.RoomSearch {
   public abstract boolean isComplete();
   public abstract java.util.List<org.fogofwarlabs.sc4j.engine.net.beaconlink.FoundRoom> getOtherRooms();
@@ -442,6 +454,7 @@ public interface org.fogofwarlabs.sc4j.engine.net.beaconlink.community.Community
 
 public final class org.fogofwarlabs.sc4j.engine.net.beaconlink.community.PlayerPresence {
   public boolean canPlayTogether();
+  public boolean isInLauncher();
   public int getDeviceCount();
   public java.lang.String getAwayText();
   public java.lang.String getChannel();
@@ -659,8 +672,8 @@ public final class org.fogofwarlabs.sc4j.engine.net.discovery.DiscoveredRoom {
   public java.lang.String toString();
   public java.net.InetSocketAddress getLobbyAddress();
   public long getSeenTime();
-  public org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentityMismatch getMismatch();
-  public org.fogofwarlabs.sc4j.engine.net.discovery.DiscoveredRoom(org.fogofwarlabs.sc4j.engine.net.discovery.LanRoom, java.net.InetSocketAddress, org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentityMismatch, long);
+  public org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch getMismatch();
+  public org.fogofwarlabs.sc4j.engine.net.discovery.DiscoveredRoom(org.fogofwarlabs.sc4j.engine.net.discovery.LanRoom, java.net.InetSocketAddress, org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch, long);
   public org.fogofwarlabs.sc4j.engine.net.discovery.LanRoom getRoom();
 }
 
@@ -672,15 +685,15 @@ public final class org.fogofwarlabs.sc4j.engine.net.discovery.LanRoom {
   public java.lang.String getHostName();
   public java.lang.String getName();
   public java.lang.String toString();
-  public org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity getIdentity();
-  public org.fogofwarlabs.sc4j.engine.net.discovery.LanRoom(java.lang.String, java.lang.String, int, int, int, boolean, org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity);
+  public org.fogofwarlabs.sc4j.engine.identity.SessionIdentity getIdentity();
+  public org.fogofwarlabs.sc4j.engine.net.discovery.LanRoom(java.lang.String, java.lang.String, int, int, int, boolean, org.fogofwarlabs.sc4j.engine.identity.SessionIdentity);
   public static final int MAXIMUM_MEMBERS = 255;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.net.discovery.LanRoomDiscovery {
   public java.util.List<org.fogofwarlabs.sc4j.engine.net.discovery.DiscoveredRoom> getRooms();
   public org.fogofwarlabs.sc4j.engine.net.discovery.LanRoom getRoom();
-  public org.fogofwarlabs.sc4j.engine.net.discovery.LanRoomDiscovery(org.fogofwarlabs.sc4j.engine.net.DatagramEndpoint, org.fogofwarlabs.sc4j.engine.net.NetworkClock, org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity);
+  public org.fogofwarlabs.sc4j.engine.net.discovery.LanRoomDiscovery(org.fogofwarlabs.sc4j.engine.net.DatagramEndpoint, org.fogofwarlabs.sc4j.engine.net.NetworkClock, org.fogofwarlabs.sc4j.engine.identity.SessionIdentity);
   public static final int DEFAULT_PORT = 6120;
   public static final int MAGIC = 21316;
   public static final int PROTOCOL_VERSION = 1;
@@ -718,7 +731,7 @@ public final class org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal extends ja
   public static final org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal ROOM_FULL;
   public static final org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal WRONG_PASSWORD;
   public static org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal find(int);
-  public static org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal of(org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentityMismatch);
+  public static org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal of(org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch);
   public static org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal valueOf(java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal[] values();
 }
@@ -774,7 +787,6 @@ public final class org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders {
   public java.util.List<java.nio.file.Path> getReadFolders();
   public org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders(java.util.List<java.nio.file.Path>, java.nio.file.Path);
   public static final java.lang.String DOWNLOAD_FOLDER = "downloads";
-  public static final java.lang.String STORAGE_FOLDER = "maps";
   public static org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders of(java.util.List<java.nio.file.Path>, java.lang.String);
 }
 
@@ -814,10 +826,10 @@ public final class org.fogofwarlabs.sc4j.engine.net.lobby.NetworkLobby implement
   public static final int MAXIMUM_MAP_LENGTH = 4194304;
   public static final int OBSERVER_SLOT = -1;
   public static final int PROTOCOL_VERSION = 1;
-  public static org.fogofwarlabs.sc4j.engine.net.lobby.NetworkLobby host(java.net.InetSocketAddress, java.net.InetSocketAddress, java.lang.String, org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity, org.fogofwarlabs.sc4j.engine.game.GameSetupCodec, org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps, org.fogofwarlabs.sc4j.engine.game.MapReference, int[], int) throws java.io.IOException;
-  public static org.fogofwarlabs.sc4j.engine.net.lobby.NetworkLobby host(org.fogofwarlabs.sc4j.engine.net.beaconlink.HostedRoom, org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkOverlay, org.fogofwarlabs.sc4j.engine.net.NetworkClock, java.lang.String, org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity, org.fogofwarlabs.sc4j.engine.game.GameSetupCodec, org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps, org.fogofwarlabs.sc4j.engine.game.MapReference, int[], int);
-  public static org.fogofwarlabs.sc4j.engine.net.lobby.NetworkLobby join(java.net.InetSocketAddress, int, java.lang.String, org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity, org.fogofwarlabs.sc4j.engine.game.GameSetupCodec, org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps) throws java.io.IOException;
-  public static org.fogofwarlabs.sc4j.engine.net.lobby.NetworkLobby join(org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantChannel, org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkOverlay, org.fogofwarlabs.sc4j.engine.net.NetworkClock, java.lang.String, org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity, org.fogofwarlabs.sc4j.engine.game.GameSetupCodec, org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps);
+  public static org.fogofwarlabs.sc4j.engine.net.lobby.NetworkLobby host(java.net.InetSocketAddress, java.net.InetSocketAddress, java.lang.String, org.fogofwarlabs.sc4j.engine.identity.SessionIdentity, org.fogofwarlabs.sc4j.engine.game.GameSetupCodec, org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps, org.fogofwarlabs.sc4j.engine.game.MapReference, int[], int) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.engine.net.lobby.NetworkLobby host(org.fogofwarlabs.sc4j.engine.net.beaconlink.HostedRoom, org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkOverlay, org.fogofwarlabs.sc4j.engine.net.NetworkClock, java.lang.String, org.fogofwarlabs.sc4j.engine.identity.SessionIdentity, org.fogofwarlabs.sc4j.engine.game.GameSetupCodec, org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps, org.fogofwarlabs.sc4j.engine.game.MapReference, int[], int);
+  public static org.fogofwarlabs.sc4j.engine.net.lobby.NetworkLobby join(java.net.InetSocketAddress, int, java.lang.String, org.fogofwarlabs.sc4j.engine.identity.SessionIdentity, org.fogofwarlabs.sc4j.engine.game.GameSetupCodec, org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.engine.net.lobby.NetworkLobby join(org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantChannel, org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkOverlay, org.fogofwarlabs.sc4j.engine.net.NetworkClock, java.lang.String, org.fogofwarlabs.sc4j.engine.identity.SessionIdentity, org.fogofwarlabs.sc4j.engine.game.GameSetupCodec, org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps);
   public void close();
   public void poll() throws java.io.IOException;
   public void requestSlot(int) throws java.io.IOException;

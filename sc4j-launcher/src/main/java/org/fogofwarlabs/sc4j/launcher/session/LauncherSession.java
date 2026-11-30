@@ -10,17 +10,15 @@ import org.fogofwarlabs.sc4j.beaconlink.client.firewall.FirewallState;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountLock;
 import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.KnownNodes;
-import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.PeerStore;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.*;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChannelChat;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChatEntry;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChatEntryKind;
+import org.fogofwarlabs.sc4j.install.BeaconLinkFiles;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.launch.RuntimeCommandLine;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
-import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -34,7 +32,7 @@ import java.util.function.Consumer;
 
 /**
  * Runs the Beacon.Link session of the logged-in account in the launcher: one connection of the account, beside the account's games and
- * other devices, that shows the account "in the launcher" (presence mod id {@value BeaconLink#LAUNCHER_MOD_ID}) to its friends.
+ * other devices, that shows the account "in the launcher" ({@link ParticipantIdentity#ofLauncher}) to its friends.
  * <p>
  * Its chat is the engine's channel chat ({@link ChannelChat}), which runs from {@link #openChat} on: it joins the shared channel
  * {@value ChannelChat#SHARED_CHANNEL} once the session is connected, keeps up to {@value CommunitySession#MAXIMUM_CHANNELS} channels and lists
@@ -153,16 +151,17 @@ public final class LauncherSession implements LauncherSessionView {
      */
     public static @NotNull LauncherSession open(@NotNull InstallLayout install, @NotNull Account account, @NotNull String launcherVersion,
                                                 @NotNull Executor publisher) {
+        BeaconLinkFiles beaconLinkFiles = install.getBeaconLinkFiles();
         List<ConfiguredNode> seeds;
 
         try {
-            seeds = KnownNodes.readSeeds(install.getNodesFile(), install.getSeedsFile());
+            seeds = KnownNodes.readSeeds(beaconLinkFiles.getNodesFile(), beaconLinkFiles.getSeedsFile());
         } catch (IOException exception) {
             LOGGER.warning("BEACON.LINK: the launcher session of {0} starts without seeds: {1}", account.getTaggedName(), exception.getMessage());
             seeds = List.of();
         }
 
-        ClientSetup setup = ClientSetup.of(account, seeds, install.getBeaconLinkDirectory().resolve(PeerStore.FILE_NAME));
+        ClientSetup setup = ClientSetup.of(account, seeds, beaconLinkFiles.getPeersFile());
 
         RuntimeFirewall firewall = RuntimeFirewall.create(RuntimeCommandLine.getJavaProgram(RuntimeCommandLine.getLauncherJavaHome(),
                                                                                             RuntimeCommandLine.isWindows()));
@@ -191,13 +190,13 @@ public final class LauncherSession implements LauncherSessionView {
     }
 
     /**
-     * Creates the mod identity the launcher's sessions show: the launcher's mod id {@value BeaconLink#LAUNCHER_MOD_ID} on the current
-     * engine, with the launcher's version, or {@code 0.0.0-development} for a development build without one.
+     * Creates the participant identity the launcher's sessions show ({@link ParticipantIdentity#ofLauncher}), with the launcher's version, or
+     * {@code 0.0.0-development} for a development build without one.
      *
      * @param launcherVersion the launcher's version
-     * @return the created {@link ModIdentity} instance
+     * @return the created {@link ParticipantIdentity} instance
      */
-    public static @NotNull ModIdentity createIdentity(@NotNull String launcherVersion) {
+    public static @NotNull ParticipantIdentity createIdentity(@NotNull String launcherVersion) {
         SemanticVersion version;
 
         try {
@@ -206,7 +205,7 @@ public final class LauncherSession implements LauncherSessionView {
             version = DEVELOPMENT_VERSION;
         }
 
-        return ModIdentity.createWithoutJar(EngineVersion.CURRENT, BeaconLink.LAUNCHER_MOD_ID, version);
+        return ParticipantIdentity.ofLauncher(version);
     }
 
     private static @NotNull SessionFailure toSessionFailure(@NotNull LinkFailure failure) {
@@ -231,7 +230,7 @@ public final class LauncherSession implements LauncherSessionView {
 
     private static @NotNull FriendState toFriendState(@NotNull PlayerPresence presence) {
         return switch (presence.getStatus()) {
-            case AVAILABLE -> BeaconLink.LAUNCHER_MOD_ID.equals(presence.getModId()) ? FriendState.IN_LAUNCHER : FriendState.ONLINE;
+            case AVAILABLE -> presence.isInLauncher() ? FriendState.IN_LAUNCHER : FriendState.ONLINE;
             case AWAY -> FriendState.AWAY;
             case IN_ROOM -> FriendState.IN_ROOM;
             case IN_GAME -> FriendState.IN_GAME;
@@ -905,7 +904,7 @@ public final class LauncherSession implements LauncherSessionView {
      */
     private @NotNull FriendView createPlayerView(@NotNull CommunitySession openedCommunity, @NotNull PlayerPresence presence) {
         FriendCode code = FriendCode.of(presence.getPlayer().getKey());
-        String modId = BeaconLink.LAUNCHER_MOD_ID.equals(presence.getModId()) ? null : presence.getModId();
+        String modId = presence.isInLauncher() ? null : presence.getModId();
 
         this.names.put(code, presence.getTaggedName());
 

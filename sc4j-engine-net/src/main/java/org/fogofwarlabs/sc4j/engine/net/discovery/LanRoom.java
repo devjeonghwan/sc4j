@@ -1,12 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.net.discovery;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Describes a hosted game room as the LAN room discovery announces it: its name, the host's name, the port of its network lobby, how many
- * members it has and can take, whether it still takes joiners, and the mod identity it runs (with the engine version).
+ * members it has and can take, whether it still takes joiners, and the session identity it runs (with the engine version).
  */
 public final class LanRoom {
     /**
@@ -21,7 +21,7 @@ public final class LanRoom {
     private final int memberCount;
     private final int capacity;
     private final boolean open;
-    private final @NotNull ModIdentity identity;
+    private final @NotNull SessionIdentity identity;
 
     /**
      * Creates a {@link LanRoom} instance.
@@ -32,11 +32,11 @@ public final class LanRoom {
      * @param memberCount the members in the room, the host included
      * @param capacity    the members the room takes at most
      * @param open        {@code true} if the room takes joiners, {@code false} once its game started
-     * @param identity    the mod identity the room runs
+     * @param identity    the session identity the room runs
      * @throws IllegalArgumentException if the port is not a port number or the counts are negative, above {@link #MAXIMUM_MEMBERS} or more members than the capacity
      */
     public LanRoom(@NotNull String name, @NotNull String hostName, int lobbyPort, int memberCount, int capacity, boolean open,
-                   @NotNull ModIdentity identity) {
+                   @NotNull SessionIdentity identity) {
         if (lobbyPort < 1 || lobbyPort > MAXIMUM_PORT || memberCount < 0 || capacity > MAXIMUM_MEMBERS || memberCount > capacity) {
             throw Exceptions.newIllegalArgumentException("Invalid LAN room {0}: port {1}, {2} of {3} members",
                                                          name, lobbyPort, memberCount, capacity);
@@ -94,9 +94,9 @@ public final class LanRoom {
     }
 
     /**
-     * @return the mod identity the room runs
+     * @return the session identity the room runs
      */
-    public @NotNull ModIdentity getIdentity() {
+    public @NotNull SessionIdentity getIdentity() {
         return this.identity;
     }
 

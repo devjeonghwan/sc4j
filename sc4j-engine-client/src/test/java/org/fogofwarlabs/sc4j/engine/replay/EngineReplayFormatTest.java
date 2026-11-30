@@ -3,10 +3,9 @@ package org.fogofwarlabs.sc4j.engine.replay;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentityException;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentityMismatch;
-import org.fogofwarlabs.sc4j.manifest.ManifestException;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentityException;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -30,7 +29,7 @@ final class EngineReplayFormatTest {
     private final @NotNull ReplayGameScenario scenario;
     private final @NotNull EngineReplayFormat format;
 
-    EngineReplayFormatTest() throws IOException, ManifestException {
+    EngineReplayFormatTest() throws IOException {
         this.scenario = new ReplayGameScenario();
         this.format   = this.scenario.createFormat(ReplayGameScenario.createIdentity("1.0.0", 1));
     }
@@ -73,18 +72,18 @@ final class EngineReplayFormatTest {
     }
 
     @Test
-    void read_should_refuse_a_replay_of_another_mod_identity_with_the_differing_part() throws ManifestException {
+    void read_should_refuse_a_replay_of_another_mod_identity_with_the_differing_part() {
         byte[] contents = this.format.write(this.scenario.record(this.format, 1, new ArrayList<>()));
-        ModIdentity newer = ReplayGameScenario.createIdentity("1.0.1", 1);
-        ModIdentity changed = ReplayGameScenario.createIdentity("1.0.0", 2);
+        SessionIdentity newer = ReplayGameScenario.createIdentity("1.0.1", 1);
+        SessionIdentity changed = ReplayGameScenario.createIdentity("1.0.0", 2);
 
-        ModIdentityException version = Assertions.assertThrows(ModIdentityException.class, () -> this.scenario.createFormat(newer).read(contents));
-        ModIdentityException content = Assertions.assertThrows(ModIdentityException.class, () -> this.scenario.createFormat(changed).read(contents));
+        SessionIdentityException version = Assertions.assertThrows(SessionIdentityException.class, () -> this.scenario.createFormat(newer).read(contents));
+        SessionIdentityException content = Assertions.assertThrows(SessionIdentityException.class, () -> this.scenario.createFormat(changed).read(contents));
 
-        Assertions.assertEquals(ModIdentityMismatch.MOD_VERSION, version.getMismatch());
+        Assertions.assertEquals(SessionIdentityMismatch.MOD_VERSION, version.getMismatch());
         Assertions.assertEquals(this.format.getIdentity(), version.getRecordedIdentity());
         Assertions.assertTrue(version.getMessage().endsWith("in its mod version."), version.getMessage());
-        Assertions.assertEquals(ModIdentityMismatch.MOD_CONTENT, content.getMismatch());
+        Assertions.assertEquals(SessionIdentityMismatch.MOD_CONTENT, content.getMismatch());
     }
 
     @Test
@@ -106,7 +105,7 @@ final class EngineReplayFormatTest {
     private void assertRefused(byte @NotNull [] contents, @NotNull String message) {
         IOException exception = Assertions.assertThrows(IOException.class, () -> this.format.read(contents));
 
-        Assertions.assertFalse(exception instanceof ModIdentityException, exception.getMessage());
+        Assertions.assertFalse(exception instanceof SessionIdentityException, exception.getMessage());
         Assertions.assertTrue(exception.getMessage().startsWith(message), exception.getMessage());
     }
 }

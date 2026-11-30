@@ -5,13 +5,13 @@ import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseClient;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseException;
 import org.fogofwarlabs.sc4j.catalog.mods.ModRelease;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModCatalog;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModStatus;
 import org.fogofwarlabs.sc4j.launcher.update.PackageSwap;
 import org.fogofwarlabs.sc4j.launcher.update.UpdateFolder;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -38,7 +38,6 @@ import java.util.function.DoubleConsumer;
  * removing a mod removes its record.
  */
 public final class ModInstaller {
-    private static final @NotNull String SOURCES_FILE = "mod-sources.json";
     private static final @NotNull String JAR_EXTENSION = ".jar";
     private static final long MAXIMUM_JAR_SIZE = 1024L * 1024 * 1024;
 
@@ -56,7 +55,7 @@ public final class ModInstaller {
     public ModInstaller(@NotNull InstallLayout install, @NotNull ReleaseClient client) {
         this.install           = install;
         this.client            = client;
-        this.sourcesFile       = new ModSourcesFile(install.getUserDataDirectory().resolve(SOURCES_FILE));
+        this.sourcesFile       = new ModSourcesFile(install.getLauncherFiles().getModSourcesFile());
         this.downloadDirectory = UpdateFolder.of(install).getModsDirectory();
     }
 

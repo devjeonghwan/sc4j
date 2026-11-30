@@ -6,9 +6,9 @@ import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
-import org.fogofwarlabs.sc4j.engine.mod.identity.IdentityFileFrame;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentityException;
+import org.fogofwarlabs.sc4j.engine.identity.IdentityFileFrame;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentityException;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.DataInputStream;
@@ -23,10 +23,10 @@ import java.util.List;
  * the game setup ({@link GameSetupCodec}), the commands with their tick, player and payload (each command type's codec), and the state
  * hash checkpoints. A mod creates one format with its identity, its command types and its setup codec; {@link #createRecorder} records a
  * game, {@link #write} writes the replay, {@link #read} reads it back and refuses a replay of another identity
- * ({@link ModIdentityException}) or a damaged one; {@link EngineReplay#createController} plays it back.
+ * ({@link SessionIdentityException}) or a damaged one; {@link EngineReplay#createController} plays it back.
  * <p>
  * File layout ({@link DataOutputStream}, big-endian), inside the frame of the engine file formats ({@link IdentityFileFrame}): the magic
- * {@code SC4R} (four bytes), the format version (two bytes), the mod identity ({@link ModIdentity#write}), the setup
+ * {@code SC4R} (four bytes), the format version (two bytes), the session identity ({@link SessionIdentity#write}), the setup
  * ({@link GameSetupCodec#write}), the tick count (four bytes), then the records in tick order, each a kind byte and the ticks since
  * the previous record (four bytes; the first counts from tick {@code 0}): a command ({@value #COMMAND_RECORD}) adds the
  * player's slot index (one byte), the command id (two bytes), the payload length (two bytes) and the payload; a checkpoint
@@ -103,7 +103,7 @@ public final class EngineReplayFormat implements ReplayFormat {
     }
 
 
-    private final @NotNull ModIdentity identity;
+    private final @NotNull SessionIdentity identity;
     private final @NotNull CommandRegistry<? extends CommandType<?>> commands;
     private final @NotNull GameSetupCodec setupCodec;
 
@@ -114,7 +114,7 @@ public final class EngineReplayFormat implements ReplayFormat {
      * @param commands   the command types of the mod's games by id, which decode the recorded commands
      * @param setupCodec the codec of the mod's game setups
      */
-    public EngineReplayFormat(@NotNull ModIdentity identity, @NotNull CommandRegistry<? extends CommandType<?>> commands,
+    public EngineReplayFormat(@NotNull SessionIdentity identity, @NotNull CommandRegistry<? extends CommandType<?>> commands,
                               @NotNull GameSetupCodec setupCodec) {
         this.identity   = identity;
         this.commands   = commands;
@@ -124,7 +124,7 @@ public final class EngineReplayFormat implements ReplayFormat {
     /**
      * @return the identity of the running mod, which the recorders record and the reader requires
      */
-    public @NotNull ModIdentity getIdentity() {
+    public @NotNull SessionIdentity getIdentity() {
         return this.identity;
     }
 
@@ -184,7 +184,7 @@ public final class EngineReplayFormat implements ReplayFormat {
      *
      * @param contents the file contents
      * @return the created {@link EngineReplay} instance
-     * @throws ModIdentityException if the replay was recorded by another mod identity
+     * @throws SessionIdentityException if the replay was recorded by another session identity
      * @throws IOException          if the contents are no engine replay, have another format version, are truncated or damaged, or name an unknown command
      */
     public @NotNull EngineReplay read(byte @NotNull [] contents) throws IOException {
@@ -210,11 +210,11 @@ public final class EngineReplayFormat implements ReplayFormat {
 
     /**
      * Reads what a replay list shows of a replay: its map, its length and the slots of the players who played (not the neutral slot). The
-     * summary of a replay of another mod identity is refused like the replay.
+     * summary of a replay of another session identity is refused like the replay.
      *
      * @param contents the file contents
      * @return the created {@link ReplaySummary} instance, whose tick count is the replay's tick count
-     * @throws ModIdentityException if the replay was recorded by another mod identity
+     * @throws SessionIdentityException if the replay was recorded by another session identity
      * @throws IOException          if the contents are no engine replay, have another format version, or are truncated or damaged
      */
     @Override

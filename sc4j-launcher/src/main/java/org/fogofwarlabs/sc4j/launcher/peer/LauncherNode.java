@@ -10,7 +10,6 @@ import org.fogofwarlabs.sc4j.beaconlink.peer.MeshPeer;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.KnownNodes;
 import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.PeerBootstrap;
-import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.PeerStore;
 import org.fogofwarlabs.sc4j.beaconlink.peer.configuration.PeerConfiguration;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.ProtocolClock;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
@@ -18,7 +17,8 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKey;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyFileUtils;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.NodeEndpoint;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.BeaconLinkFiles;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -31,16 +31,15 @@ import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.channels.OverlappingFileLockException;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.security.SecureRandom;
 import java.util.List;
 
 /**
- * Hosts the Beacon.Link node of a computer in its launcher: a {@link MeshPeer} with the install's peer key ({@value #KEY_FILE_NAME}) on a
+ * Hosts the Beacon.Link node of a computer in its launcher: a {@link MeshPeer} with the install's peer key ({@link BeaconLinkFiles#getPeerKeyFile()}) on a
  * socket of its own, run by a daemon thread while the launcher is open, logged in or not and while games run.
  * <p>
- * One launcher of an install runs the node: starting takes the lock file {@value #LOCK_FILE_NAME} of the install's Beacon.Link folder, and
+ * One launcher of an install runs the node: starting takes the lock file of the install's Beacon.Link folder ({@link BeaconLinkFiles#getNodeLockFile()}), and
  * a further launcher of the install, which finds it locked, runs no node ({@link LauncherNodeRunner} tries again later). So the node keeps
  * one key and one port, and other players' peers files keep a valid entry for it.
  * <p>
@@ -56,15 +55,6 @@ import java.util.List;
  * poll.
  */
 public final class LauncherNode implements Closeable {
-    /**
-     * The name of the node's peer key file in the install's Beacon.Link folder, created at the first start.
-     */
-    public static final @NotNull String KEY_FILE_NAME = "peer.key";
-    /**
-     * The name of the file in the install's Beacon.Link folder that the launcher running the node holds locked.
-     */
-    public static final @NotNull String LOCK_FILE_NAME = "node.lock";
-
     private static final @NotNull Logger LOGGER = Logger.of(LauncherNode.class);
     private static final @NotNull InetAddress EVERY_IPV4_INTERFACE = InetAddress.ofLiteral("0.0.0.0");
     private static final int ANY_PORT = 0;
@@ -99,11 +89,11 @@ public final class LauncherNode implements Closeable {
     public static @Nullable LauncherNode start(@NotNull InstallLayout install, @NotNull NodeSettings settings, @NotNull InetAddress host,
                                                @NotNull PeerConfiguration.Builder configuration, @NotNull ProtocolClock clock,
                                                @Nullable PortMappingConfiguration portMapping) throws IOException {
-        Path directory = install.getBeaconLinkDirectory();
+        BeaconLinkFiles files = install.getBeaconLinkFiles();
 
-        Files.createDirectories(directory);
+        Files.createDirectories(files.getDirectory());
 
-        FileChannel lockChannel = FileChannel.open(directory.resolve(LOCK_FILE_NAME), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+        FileChannel lockChannel = FileChannel.open(files.getNodeLockFile(), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
         FileLock lock;
 
         try {
@@ -133,9 +123,9 @@ public final class LauncherNode implements Closeable {
         PeerSocket socket;
 
         try {
-            IdentityKeyPair keyPair = IdentityKeyFileUtils.readOrCreate(directory.resolve(KEY_FILE_NAME), random);
+            IdentityKeyPair keyPair = IdentityKeyFileUtils.readOrCreate(files.getPeerKeyFile(), random);
 
-            knownNodes = KnownNodes.open(readSeeds(install), directory.resolve(PeerStore.FILE_NAME));
+            knownNodes = KnownNodes.open(readSeeds(files), files.getPeersFile());
             socket     = openSocket(settings, host, peerConfiguration, keyPair, clock, random);
         } catch (IOException | RuntimeException exception) {
             IgnoreException.execute(
@@ -187,9 +177,9 @@ public final class LauncherNode implements Closeable {
         return PeerSocket.open(configuration, keyPair, new InetSocketAddress(host, ANY_PORT), clock, random);
     }
 
-    private static @NotNull List<@NotNull ConfiguredNode> readSeeds(@NotNull InstallLayout install) {
+    private static @NotNull List<@NotNull ConfiguredNode> readSeeds(@NotNull BeaconLinkFiles files) {
         try {
-            return KnownNodes.readSeeds(install.getNodesFile(), install.getSeedsFile());
+            return KnownNodes.readSeeds(files.getNodesFile(), files.getSeedsFile());
         } catch (IOException exception) {
             LOGGER.warning("BEACON.LINK: the launcher node joins without seeds: {0}", exception.getMessage());
 

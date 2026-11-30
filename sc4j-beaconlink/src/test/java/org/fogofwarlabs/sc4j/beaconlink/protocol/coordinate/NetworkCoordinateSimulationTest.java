@@ -7,7 +7,6 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.test.ManualProtocolClock;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
 import org.fogofwarlabs.sc4j.beaconlink.test.simulation.*;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -73,7 +72,7 @@ final class NetworkCoordinateSimulationTest {
         PeerConfiguration peerConfiguration = new PeerConfiguration.Builder().setProofDifficulty(PROOF_DIFFICULTY)
                                                                              .setPlayerStampDifficulty(STAMP_DIFFICULTY).build();
         ClientConfiguration clientConfiguration = new ClientConfiguration.Builder().setStampDifficulty(STAMP_DIFFICULTY).build();
-        ModIdentity identity = ClientScenario.createIdentity("1.0.0");
+        ParticipantIdentity identity = ClientScenario.createParticipant("1.0.0");
         List<SimulatedPeer> peers = new ArrayList<>();
         List<InetSocketAddress> seeds = new ArrayList<>();
         List<InetSocketAddress> publicPeers = new ArrayList<>();

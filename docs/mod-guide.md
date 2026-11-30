@@ -10,7 +10,7 @@ A mod is **one jar** with the manifest `sc4j-mod.json` at its root (id, name, ve
 
 - One mod runs per runtime session, in its own class loader.
 - The **mod id** names the mod's settings file `userdata/settings/<id>.json`, storage folder `userdata/mods/<id>/` (`ModStorage`: replays, saves, maps, options) and log folder `userdata/logs/<id>/`.
-- The **mod identity** (`ModIdentity`) is the engine API version, the mod id and version, the digest of the jar's content and the digest of the identity data the mod adds. Machines play together, and replays play back, only with equal identities.
+- The **mod identity** (`ModIdentity`, the engine's `SessionIdentity` of a mod run) is the engine API version, the mod id and version, the digest of the jar's content and the digest of the identity data the mod adds. Machines play together, and replays play back, only with equal identities.
 - The runtime creates the entry class (public no-argument constructor), calls `Mod.initialize(ModContext)`, `Mod.register(ModRegistration)`, runs what was registered, and calls `Mod.close()`.
 
 You need JDK 25 and this repository (its Gradle wrapper and development install).
@@ -436,7 +436,7 @@ Demo: `DemoLobby`, [`BeaconLinkScene`](../mods/demo/src/main/java/org/fogofwarla
 
 Details: [engine API policy](api-policy.md).
 
-- The API is the public and protected classes and members of `sc4j-base`, `sc4j-mod-manifest`, `sc4j-engine-core`, `-sim`, `-net`, `-client`, `sc4j-engine`, `sc4j-catalog` and `sc4j-translate`, listed in `api/*.api`. The Javadoc of each class is its contract.
+- The API is the public and protected classes and members of `sc4j-base`, `sc4j-install`, `sc4j-mod-manifest`, `sc4j-engine-core`, `-sim`, `-net`, `-client`, `sc4j-engine`, `sc4j-catalog` and `sc4j-translate`, listed in `api/*.api`. The Javadoc of each class is its contract.
 - Internal, not API (`@ApiStatus.Internal`): `engine.mod.loading`, `engine.client.render.gl`, `engine.client.audio.openal`, `GlfwClientHost`, `GlfwHostWindow`, `GlfwInput`, `GlfwKeyCodes`, `GlfwCursorSurface`, `WindowsTextInputMethod`, `WindowsSystemPointerSpeed`, `WindowsHostTickClock`. Use `engine.client.render` (`GraphicsDevice.getCurrent()`), `engine.client.audio` (`AudioDevice.openDefault()`) and the `engine.client.host` interfaces (`ClientHost.initialize()`; `HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `createCursorSurface`, focus, clipboard, dropped files, gamma ramp, `getTextInputMethod`; `SystemPointerSpeed`, `HostTickClock`).
 - The SC4J version is a semantic version; its `MAJOR.MINOR` is the engine API version (`EngineVersion.CURRENT`), which the mod plugin writes into the manifest's `engine` field. A major may break mods, a minor only adds; at 0.x anything may change, visible as `.api` diffs.
 - Changed simulation results raise at least the minor version; replays and saves do not cross engine versions.
@@ -449,7 +449,7 @@ Details: [engine API policy](api-policy.md).
 ## 18. Testing your mod
 
 - Outside this repository: build the jar, install it into a scratch install, run the runtime headless twice and once on the replay, compare the tick hashes.
-- Published test fixtures ([API policy](api-policy.md#1-what-the-api-is)): `RecordingCommunitySession`, `RecordingBeaconLink` (`sc4j-engine-net`), `ClientScenario` with emulated NATs on 127.0.0.1 (`sc4j-beaconlink`), `FakeInstallationRecords` (`sc4j-mod-manifest`).
+- Published test fixtures ([API policy](api-policy.md#1-what-the-api-is)): `RecordingCommunitySession`, `RecordingBeaconLink` (`sc4j-engine-net`), `ClientScenario` with emulated NATs on 127.0.0.1 (`sc4j-beaconlink`), `FakeInstallationRecords` (`sc4j-install`).
 - Inside this repository: `RuntimeSession.run` in the test JVM (`DemoModTest`), the client offscreen (`DemoClientScenario`), two runtime JVMs (`determinismCheck`).
 
 ## 19. Two ways a mod runs

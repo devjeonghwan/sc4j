@@ -9,7 +9,6 @@ import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.net.DatagramLink;
 import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
 import org.fogofwarlabs.sc4j.engine.net.TransportTimeouts;
@@ -33,7 +32,7 @@ import java.util.List;
  * {@link OverlayLobbyTest}.
  */
 final class ChannelOverlayTest {
-    private static final @NotNull ModIdentity IDENTITY = ClientScenario.createIdentity("1.0.0");
+    private static final @NotNull ParticipantIdentity IDENTITY = ClientScenario.createParticipant("1.0.0");
     private static final long CHANNEL_STEP_MILLIS = 100L;
     private static final long CONNECT_MILLIS = 20_000L;
     private static final long OUTAGE_MILLIS = 30_000L;

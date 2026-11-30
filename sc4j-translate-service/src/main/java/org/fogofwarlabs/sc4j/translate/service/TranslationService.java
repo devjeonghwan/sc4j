@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.install.TranslationFiles;
 import org.fogofwarlabs.sc4j.translate.*;
 import org.fogofwarlabs.sc4j.translate.service.model.*;
 import org.jetbrains.annotations.NotNull;
@@ -234,15 +235,15 @@ public final class TranslationService implements Translator, AutoCloseable {
     private long lastRequestNanos;
 
     /**
-     * Creates a {@link TranslationService} instance for a preset installed in the translation storage, with a disk cache there and the
-     * idle time {@link #IDLE_TIME}, and starts its worker thread. No model is loaded until a request needs it.
+     * Creates a {@link TranslationService} instance for a preset installed in the translation files of an install, with a disk cache there
+     * and the idle time {@link #IDLE_TIME}, and starts its worker thread. No model is loaded until a request needs it.
      *
      * @param preset  the preset
      * @param options the options the preset creates its translation model with
-     * @param storage the translation storage of the install
+     * @param files   the translation files of the install
      */
-    public TranslationService(@NotNull TranslationPreset preset, @NotNull TranslationModelOptions options, @NotNull TranslationStorage storage) {
-        this(preset, options, storage.getPresetFolder(preset), storage.getCacheFolder(), IDLE_TIME);
+    public TranslationService(@NotNull TranslationPreset preset, @NotNull TranslationModelOptions options, @NotNull TranslationFiles files) {
+        this(preset, options, files.getPresetDirectory(preset.getId()), files.getCacheDirectory(), IDLE_TIME);
     }
 
     /**

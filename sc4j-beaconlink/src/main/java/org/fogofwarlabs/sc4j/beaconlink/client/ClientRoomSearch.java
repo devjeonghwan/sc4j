@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.room.ModFingerprint;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomAdvertisement;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomDescription;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomKey;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
 import org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal;
 import org.jetbrains.annotations.NotNull;
@@ -80,7 +80,7 @@ final class ClientRoomSearch implements RoomSearch, RequestOwner {
     }
 
     /**
-     * Returns the rooms of the run's own mod identity found so far, which this run can join. The list is complete when {@link #isComplete()} is
+     * Returns the rooms of the run's own session identity found so far, which this run can join. The list is complete when {@link #isComplete()} is
      * {@code true}.
      *
      * @return the rooms, ordered by host and room number
@@ -111,7 +111,7 @@ final class ClientRoomSearch implements RoomSearch, RequestOwner {
 
             if (!advertisement.isWithdrawn() && (refusal == null) == joinable) {
                 RoomKey key = advertisement.getKey();
-                ModIdentity identity = BeaconLinkClient.readIdentity(fingerprint);
+                SessionIdentity identity = BeaconLinkClient.readIdentity(fingerprint);
 
                 rooms.add(new FoundRoom(LinkParticipant.of(LinkPlayer.of(key.getHost().getBytes()), key.getConnection()), key.getNumber(),
                                         new RoomSettings(description.getRoomName(), description.getMapName(), description.getPlayers(),

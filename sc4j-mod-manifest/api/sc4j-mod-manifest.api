@@ -60,33 +60,6 @@ public final class org.fogofwarlabs.sc4j.manifest.ModTool {
   public org.fogofwarlabs.sc4j.manifest.ModTool(java.lang.String, java.lang.String);
 }
 
-public final class org.fogofwarlabs.sc4j.manifest.install.InstallLayout {
-  public java.nio.file.Path getBeaconLinkDirectory();
-  public java.nio.file.Path getLauncherDirectory();
-  public java.nio.file.Path getLauncherSettingsFile();
-  public java.nio.file.Path getLogDirectory(java.lang.String);
-  public java.nio.file.Path getModsDirectory();
-  public java.nio.file.Path getNodesFile();
-  public java.nio.file.Path getRoot();
-  public java.nio.file.Path getRuntimeDirectory();
-  public java.nio.file.Path getRuntimeScript(java.lang.String);
-  public java.nio.file.Path getSeedsFile();
-  public java.nio.file.Path getSettingsFile(java.lang.String);
-  public java.nio.file.Path getSharedSettingsFile();
-  public java.nio.file.Path getStorageDirectory(java.lang.String);
-  public java.nio.file.Path getStorageFolder(java.lang.String, org.fogofwarlabs.sc4j.manifest.ModFolder);
-  public java.nio.file.Path getUserDataDirectory();
-  public static final java.lang.String DEVELOPMENT_INSTALL = "build/dev-install";
-  public static final java.lang.String INSTALL_PROPERTY = "sc4j.install";
-  public static final java.lang.String LAUNCHER_FOLDER = "launcher";
-  public static final java.lang.String MODS_FOLDER = "mods";
-  public static final java.lang.String RUNTIME_FOLDER = "runtime";
-  public static final java.lang.String USER_DATA_FOLDER = "userdata";
-  public static org.fogofwarlabs.sc4j.manifest.install.InstallLayout detect(java.lang.Class<?>, java.lang.String);
-  public static org.fogofwarlabs.sc4j.manifest.install.InstallLayout fromCodeLocation(java.nio.file.Path, java.lang.String);
-  public static org.fogofwarlabs.sc4j.manifest.install.InstallLayout of(java.nio.file.Path);
-}
-
 public final class org.fogofwarlabs.sc4j.manifest.settings.BooleanSetting extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition {
   public org.fogofwarlabs.sc4j.manifest.settings.BooleanSetting(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, boolean, java.lang.Boolean, org.fogofwarlabs.sc4j.manifest.text.LocalizedText);
   public org.fogofwarlabs.sc4j.manifest.settings.SettingType getType();
@@ -103,7 +76,7 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting extends
 
 public final class org.fogofwarlabs.sc4j.manifest.settings.DirectorySetting extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition {
   public java.lang.String getSharedName();
-  public java.nio.file.Path detect(org.fogofwarlabs.sc4j.manifest.settings.InstallationRecords);
+  public java.nio.file.Path detect(org.fogofwarlabs.sc4j.install.records.InstallationRecords);
   public java.util.List<java.lang.String> getAnyContainedPaths();
   public java.util.List<java.lang.String> getContainedPaths();
   public java.util.List<java.lang.String> getProgramFolders();
@@ -117,13 +90,6 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.FileSetting extends o
   public org.fogofwarlabs.sc4j.manifest.settings.FileSetting(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, boolean, java.nio.file.Path, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, java.util.List<java.lang.String>);
   public org.fogofwarlabs.sc4j.manifest.settings.SettingType getType();
   public static java.lang.String normalizeExtension(java.lang.String);
-}
-
-public interface org.fogofwarlabs.sc4j.manifest.settings.InstallationRecords {
-  public abstract java.util.List<java.nio.file.Path> findUninstallLocations(java.lang.String);
-  public abstract java.util.List<java.nio.file.Path> getProgramDirectories();
-  public static final org.fogofwarlabs.sc4j.manifest.settings.InstallationRecords NONE;
-  public static org.fogofwarlabs.sc4j.manifest.settings.InstallationRecords system();
 }
 
 public final class org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition {
@@ -179,11 +145,10 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.StringSetting extends
 
 public final class org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore {
   public java.util.Map<java.lang.String, java.lang.Object> read() throws java.io.IOException, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
-  public java.util.Map<java.lang.String, java.lang.Object> resolve(org.fogofwarlabs.sc4j.manifest.settings.InstallationRecords) throws java.io.IOException, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+  public java.util.Map<java.lang.String, java.lang.Object> resolve(org.fogofwarlabs.sc4j.install.records.InstallationRecords) throws java.io.IOException, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
   public org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile);
   public org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile getModFile();
   public org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile getSharedFile();
-  public static org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore of(org.fogofwarlabs.sc4j.manifest.install.InstallLayout, org.fogofwarlabs.sc4j.manifest.ModManifest);
   public void write(java.util.Map<java.lang.String, ?>) throws java.io.IOException, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 }
 

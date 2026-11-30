@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.catalog;
 
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
-import org.fogofwarlabs.sc4j.manifest.settings.InstallationRecords;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
@@ -42,7 +42,7 @@ final class ModCatalogTest {
         InstallLayout install = InstallLayout.of(directory);
 
         writeMod(install, "example.jar", MANIFEST.formatted("example", "0.1"), true);
-        new SettingValuesFile(install.getSettingsFile("example")).write(Map.of("folder", directory.toString()));
+        new SettingValuesFile(install.getModFiles("example").getSettingsFile()).write(Map.of("folder", directory.toString()));
 
         ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE).getEntries().getFirst();
 

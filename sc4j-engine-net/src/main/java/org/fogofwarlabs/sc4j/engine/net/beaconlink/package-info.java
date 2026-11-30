@@ -2,10 +2,10 @@
  * Defines what a mod sees of Beacon.Link, the network of nodes that anyone runs: a session that registers at the nodes of the run's command
  * line and learns the observed address ({@link org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLinkSession}), rooms the mod publishes
  * ({@link org.fogofwarlabs.sc4j.engine.net.beaconlink.HostedRoom}) and room searches in the topic of the run's mod, which tell the joinable
- * rooms of the run's mod identity from the rooms of the mod's other versions ({@link org.fogofwarlabs.sc4j.engine.net.beaconlink.RoomSearch})
+ * rooms of the run's session identity from the rooms of the mod's other versions ({@link org.fogofwarlabs.sc4j.engine.net.beaconlink.RoomSearch})
  * with the estimated round trip time to each host ({@link org.fogofwarlabs.sc4j.engine.net.beaconlink.LatencyEstimate}), and channels to
  * other participants ({@link org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantChannel}): to a room's host when joining a room (the host
- * checks the engine version and the mod identity), or to another participant, directly or through a third participant, and the overlay over
+ * checks the engine version and the session identity), or to another participant, directly or through a third participant, and the overlay over
  * those channels ({@link org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkOverlay}) that the engine's lobby, lockstep transport
  * ({@link org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkLockstepTransport}) and transfer of payloads
  * ({@link org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkTransferService}) run on. A session's community part (presence, chat channels

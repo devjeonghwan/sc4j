@@ -14,10 +14,9 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.message.*;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.topic.*;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireReader;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireWriter;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.LatencyEstimate;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkPlayer;
+import org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -95,7 +94,7 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
         private static @NotNull ShownState of(@NotNull PlayerPresence presence) {
             return switch (presence.getStatus()) {
                 case AWAY -> AWAY;
-                case AVAILABLE -> BeaconLink.LAUNCHER_MOD_ID.equals(presence.getModId()) ? IN_LAUNCHER : IN_MOD;
+                case AVAILABLE -> presence.isInLauncher() ? IN_LAUNCHER : IN_MOD;
                 case IN_ROOM -> IN_ROOM;
                 case IN_GAME -> IN_GAME;
             };
@@ -316,11 +315,11 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
     }
 
     private @NotNull PlayerPresence createOwnPresence(int deviceCount) {
-        ModIdentity identity = this.client.getIdentity();
+        ParticipantIdentity identity = this.client.getIdentity();
         String channel = this.channels.isEmpty() ? null : this.channels.getFirst().getName();
 
-        return new PlayerPresence(this.client.getParticipant().getPlayer(), this.client.getDisplayName(), identity.getModId(),
-                                  identity.getModVersion().toString(), true, toPlayerStatus(this.status), this.awayText, channel,
+        return new PlayerPresence(this.client.getParticipant().getPlayer(), this.client.getDisplayName(), identity.getId(),
+                                  identity.getVersion().toString(), true, toPlayerStatus(this.status), this.awayText, channel,
                                   LatencyEstimate.UNKNOWN, deviceCount);
     }
 
@@ -995,14 +994,14 @@ final class ClientCommunity implements CommunitySession, RequestOwner {
             }
         }
 
-        ModIdentity identity = this.client.getIdentity();
+        ParticipantIdentity identity = this.client.getIdentity();
         String channel = this.channels.isEmpty() ? "" : this.channels.getFirst().getName();
         PresenceContent previous = this.content;
         // The coordinate moves with every sample; it is renewed with the presence's refresh only, so that it causes no extra records.
         NetworkCoordinate coordinate = previous == null || nowMillis >= this.presenceRefreshMillis
                                        ? this.client.getCoordinates().getSettledCoordinate()
                                        : previous.getCoordinate();
-        PresenceContent current = new PresenceContent(this.client.getDisplayName(), identity.getModId(), identity.getModVersion().toString(),
+        PresenceContent current = new PresenceContent(this.client.getDisplayName(), identity.getId(), identity.getVersion().toString(),
                                                       this.identityDigest, this.status, this.status == PresenceStatus.AWAY ? this.awayText : "",
                                                       channel, this.whisperKeys.getPublicKey(), endpoints,
                                                       coordinate);

@@ -69,7 +69,7 @@ public final class PresetInstallation {
      * Creates a {@link PresetInstallation} instance.
      *
      * @param preset the preset
-     * @param folder the folder of the preset's files, such as {@link TranslationStorage#getPresetFolder}
+     * @param folder the folder of the preset's files, such as {@link org.fogofwarlabs.sc4j.install.TranslationFiles#getPresetDirectory}
      */
     public PresetInstallation(@NotNull TranslationPreset preset, @NotNull Path folder) {
         this.preset = preset;

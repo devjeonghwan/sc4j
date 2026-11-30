@@ -24,11 +24,6 @@ import java.util.*;
  */
 public final class SettingsStore {
     /**
-     * The file name of a mod's settings file in its storage folder.
-     */
-    public static final @NotNull String FILE_NAME = "sc4j-settings.json";
-
-    /**
      * Reads a settings file.
      *
      * @param path the settings file

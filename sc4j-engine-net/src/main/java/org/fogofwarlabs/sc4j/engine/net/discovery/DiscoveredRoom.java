@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.net.discovery;
 
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentityMismatch;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -8,12 +8,12 @@ import java.net.InetSocketAddress;
 
 /**
  * Holds a room the LAN room discovery found: the room as announced, the address of its network lobby (the announcing host's address with the
- * room's lobby port), how its mod identity differs from the local one, and when it was last announced.
+ * room's lobby port), how its session identity differs from the local one, and when it was last announced.
  */
 public final class DiscoveredRoom {
     private final @NotNull LanRoom room;
     private final @NotNull InetSocketAddress lobbyAddress;
-    private final @Nullable ModIdentityMismatch mismatch;
+    private final @Nullable SessionIdentityMismatch mismatch;
     private final long seenTime;
 
     /**
@@ -21,10 +21,10 @@ public final class DiscoveredRoom {
      *
      * @param room         the room as announced
      * @param lobbyAddress the address of the room's network lobby
-     * @param mismatch     the first part in which the room's mod identity differs from the local one, or {@code null} if they are equal
+     * @param mismatch     the first part in which the room's session identity differs from the local one, or {@code null} if they are equal
      * @param seenTime     the time of the discovery's clock when the room was last announced
      */
-    public DiscoveredRoom(@NotNull LanRoom room, @NotNull InetSocketAddress lobbyAddress, @Nullable ModIdentityMismatch mismatch, long seenTime) {
+    public DiscoveredRoom(@NotNull LanRoom room, @NotNull InetSocketAddress lobbyAddress, @Nullable SessionIdentityMismatch mismatch, long seenTime) {
         this.room         = room;
         this.lobbyAddress = lobbyAddress;
         this.mismatch     = mismatch;
@@ -46,9 +46,9 @@ public final class DiscoveredRoom {
     }
 
     /**
-     * @return the first part in which the room's mod identity differs from the local one, or {@code null} if they are equal
+     * @return the first part in which the room's session identity differs from the local one, or {@code null} if they are equal
      */
-    public @Nullable ModIdentityMismatch getMismatch() {
+    public @Nullable SessionIdentityMismatch getMismatch() {
         return this.mismatch;
     }
 
@@ -60,7 +60,7 @@ public final class DiscoveredRoom {
     }
 
     /**
-     * @return {@code true} if the room runs the local mod identity and takes joiners, {@code false} otherwise
+     * @return {@code true} if the room runs the local session identity and takes joiners, {@code false} otherwise
      */
     public boolean isJoinable() {
         return this.mismatch == null && this.room.isOpen() && this.room.getMemberCount() < this.room.getCapacity();

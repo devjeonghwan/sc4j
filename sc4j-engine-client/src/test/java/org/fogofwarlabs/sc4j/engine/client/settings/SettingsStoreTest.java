@@ -18,6 +18,7 @@ import java.util.stream.Stream;
  * failures, and writes that replace only the given keys, keep every other group and key and leave no temporary file.
  */
 final class SettingsStoreTest {
+    private static final @NotNull String FILE_NAME = "sc4j-settings.json";
     /**
      * A settings file in the stable layout the store writes (one line per group).
      */
@@ -37,7 +38,7 @@ final class SettingsStoreTest {
     private static final int CHANGED_VOLUME = 40;
 
     private static @NotNull Path writeFile(@NotNull Path directory, @NotNull String contents) throws IOException {
-        Path file = directory.resolve(SettingsStore.FILE_NAME);
+        Path file = directory.resolve(FILE_NAME);
 
         Files.writeString(file, contents, StandardCharsets.UTF_8);
 
@@ -140,7 +141,7 @@ final class SettingsStoreTest {
 
     @Test
     void write_should_create_a_missing_file_and_refuse_a_document_that_is_no_object(@TempDir @NotNull Path directory) throws IOException {
-        Path file = directory.resolve("mods").resolve("demo").resolve(SettingsStore.FILE_NAME);
+        Path file = directory.resolve("mods").resolve("demo").resolve(FILE_NAME);
 
         SettingsStore.write(file, "createGame", Map.of("type", 3));
 

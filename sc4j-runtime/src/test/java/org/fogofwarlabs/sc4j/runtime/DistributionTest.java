@@ -8,9 +8,9 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.ProtocolClock;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.NodeListFile;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.NodeListReading;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
 import org.fogofwarlabs.sc4j.runtime.cli.ExitCode;
 import org.fogofwarlabs.sc4j.testmod.BeaconLinkMod;
@@ -283,7 +283,7 @@ final class DistributionTest {
             launcherCache = walked.toList();
         }
 
-        NodeListReading seeds = new NodeListFile(install.getSeedsFile()).read();
+        NodeListReading seeds = new NodeListFile(install.getBeaconLinkFiles().getSeedsFile()).read();
 
         Assertions.assertNull(seeds.getProblem());
         Assertions.assertFalse(seeds.getNodes().isEmpty(), "the shipped seed list names a node");
@@ -337,7 +337,8 @@ final class DistributionTest {
         Path modJar = install.getModsDirectory().resolve(MOD_ID + ".jar");
         Path script = install.getRuntimeScript(isWindows() ? WINDOWS_SCRIPT : UNIX_SCRIPT);
         Path output = directory.resolve("runtime-output.txt");
-        Path peersFile = install.getBeaconLinkDirectory().resolve(PeerStore.FILE_NAME);
+        Path peersFile = install.getBeaconLinkFiles().getPeersFile();
+        Path seedsFile = install.getBeaconLinkFiles().getSeedsFile();
 
         Assertions.assertFalse(Files.exists(install.getUserDataDirectory()));
         TestJarUtils.write(modJar, TestJarUtils.createEntries(MANIFEST.formatted(BeaconLinkMod.class.getName()), BeaconLinkMod.class));
@@ -345,11 +346,10 @@ final class DistributionTest {
         try (PeerSocket node = PeerSocket.open(PeerConfiguration.createDefault(), IdentityKeyPair.generate(new SecureRandom()),
                                                new InetSocketAddress(LOOPBACK, 0), ProtocolClock.SYSTEM, new SecureRandom())) {
             // The shipped seed list names the public node; the test lists the node on 127.0.0.1 in its place.
-            Files.writeString(install.getSeedsFile(), "{\"format\": 1, \"nodes\": [\"127.0.0.1:" + node.getLocalAddress().getPort() + "\"]}",
-                              StandardCharsets.UTF_8);
+            Files.writeString(seedsFile, "{\"format\": 1, \"nodes\": [\"127.0.0.1:" + node.getLocalAddress().getPort() + "\"]}", StandardCharsets.UTF_8);
 
             ProcessBuilder builder = new ProcessBuilder(script.toString(), "--install", install.getRoot().toString(), "--mod", modJar.toString(),
-                                                        "--seeds", install.getSeedsFile().toString(), "--peers", peersFile.toString(), "--headless");
+                                                        "--seeds", seedsFile.toString(), "--peers", peersFile.toString(), "--headless");
 
             builder.directory(install.getRoot().toFile());
             builder.redirectErrorStream(true);
@@ -377,9 +377,9 @@ final class DistributionTest {
                                   "the runtime keeps the node in the peers file");
         }
 
-        String run = Files.readString(install.getStorageDirectory(MOD_ID).resolve(BeaconLinkMod.RUN_FILE), StandardCharsets.UTF_8);
+        String run = Files.readString(install.getModFiles(MOD_ID).getStorageDirectory().resolve(BeaconLinkMod.RUN_FILE), StandardCharsets.UTF_8);
 
         Assertions.assertTrue(run.startsWith(BeaconLinkMod.REGISTERED + " ") && run.contains(LOOPBACK.getHostAddress()), run);
-        Assertions.assertFalse(Files.exists(install.getNodesFile()), "the runtime writes no node list of the user");
+        Assertions.assertFalse(Files.exists(install.getBeaconLinkFiles().getNodesFile()), "the runtime writes no node list of the user");
     }
 }

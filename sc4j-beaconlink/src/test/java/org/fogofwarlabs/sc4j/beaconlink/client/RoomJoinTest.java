@@ -7,10 +7,9 @@ import org.fogofwarlabs.sc4j.beaconlink.peer.configuration.PeerConfiguration;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.ModFingerprint;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
 import org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal;
-import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
@@ -29,7 +28,7 @@ import java.util.List;
  * which leaves its channel, and the two-person room whose pair cannot connect.
  */
 final class RoomJoinTest {
-    private static final @NotNull ModIdentity IDENTITY = ClientScenario.createIdentity("1.0.0");
+    private static final @NotNull SessionIdentity IDENTITY = ClientScenario.createIdentity("1.0.0");
     private static final @NotNull RoomSettings SETTINGS = new RoomSettings("Evening game", "Ashen Ford", 1, 4);
     private static final @NotNull String OTHER_ENGINE = "0.2";
     private static final long CHANNEL_STEP_MILLIS = 100L;
@@ -68,8 +67,8 @@ final class RoomJoinTest {
         this.scenario.close();
     }
 
-    private @NotNull BeaconLinkClient openClient(@NotNull PeerSocket node, @NotNull NatType type, @NotNull ModIdentity identity) throws IOException {
-        BeaconLinkClient client = this.scenario.openClient(identity, List.of(ClientScenario.listed(node)),
+    private @NotNull BeaconLinkClient openClient(@NotNull PeerSocket node, @NotNull NatType type, @NotNull SessionIdentity identity) throws IOException {
+        BeaconLinkClient client = this.scenario.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)),
                                                            this.scenario.openNat(type).openEndpoint());
 
         this.scenario.await(() -> client.getObservedAddress() != null, "the client registers");
@@ -116,7 +115,7 @@ final class RoomJoinTest {
     void join_reaches_the_connection_that_holds_the_room_while_another_connection_of_the_host_is_online() throws IOException {
         PeerSocket node = this.scenario.openNode(ClientScenario.createNodeConfiguration());
         BeaconLinkClient host = this.openClient(node, NatType.ADDRESS_RESTRICTED, IDENTITY);
-        BeaconLinkClient hostElsewhere = this.scenario.openConnection(host, IDENTITY, List.of(ClientScenario.listed(node)));
+        BeaconLinkClient hostElsewhere = this.scenario.openConnection(host, ParticipantIdentity.of(IDENTITY), List.of(ClientScenario.listed(node)));
         BeaconLinkClient joiner = this.openClient(node, NatType.PORT_RESTRICTED, IDENTITY);
 
         this.scenario.await(() -> hostElsewhere.getObservedAddress() != null, "the host's other connection registers");
@@ -228,7 +227,7 @@ final class RoomJoinTest {
         HostedRoom room = this.publish(host);
         FoundRoom target = this.findOwnRoom(host);
         BeaconLinkClient otherEngine = this.openClient(node, NatType.FULL_CONE,
-                                                       ClientScenario.createIdentity(EngineVersion.parse(OTHER_ENGINE), "1.0.0"));
+                                                       ClientScenario.createIdentity(OTHER_ENGINE, "1.0.0"));
         BeaconLinkClient otherMod = this.openClient(node, NatType.FULL_CONE, ClientScenario.createIdentity("1.0.1"));
         ParticipantChannel engineChannel = otherEngine.joinRoom(target);
         ParticipantChannel modChannel = otherMod.joinRoom(target);
@@ -267,7 +266,7 @@ final class RoomJoinTest {
         BeaconLinkClient host = this.openClient(node, NatType.FULL_CONE, IDENTITY);
         HostedRoom room = this.publish(host);
         FoundRoom target = this.findOwnRoom(host);
-        ModFingerprint fingerprint = BeaconLinkClient.createFingerprint(IDENTITY);
+        ModFingerprint fingerprint = BeaconLinkClient.createFingerprint(ParticipantIdentity.of(IDENTITY));
         SecureRandom random = new SecureRandom();
         List<RawClientScenario> strangers = new ArrayList<>();
 
@@ -308,7 +307,7 @@ final class RoomJoinTest {
         this.publish(host);
 
         FoundRoom target = this.findOwnRoom(host);
-        ModFingerprint fingerprint = BeaconLinkClient.createFingerprint(IDENTITY);
+        ModFingerprint fingerprint = BeaconLinkClient.createFingerprint(ParticipantIdentity.of(IDENTITY));
         SecureRandom random = new SecureRandom();
 
         try (RawClientScenario joiner = new RawClientScenario(this.scenario)) {

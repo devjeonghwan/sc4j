@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -32,10 +32,6 @@ import java.util.Map;
  */
 public final class NodeSettingsFile {
     /**
-     * The name of the node settings file in the install's Beacon.Link folder.
-     */
-    public static final @NotNull String FILE_NAME = "node.json";
-    /**
      * The format this release reads and writes.
      */
     public static final int FORMAT = 1;
@@ -52,7 +48,7 @@ public final class NodeSettingsFile {
      * @return the created {@link NodeSettingsFile} instance
      */
     public static @NotNull NodeSettingsFile of(@NotNull InstallLayout install) {
-        return new NodeSettingsFile(install.getBeaconLinkDirectory().resolve(FILE_NAME));
+        return new NodeSettingsFile(install.getBeaconLinkFiles().getNodeSettingsFile());
     }
 
 

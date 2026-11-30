@@ -29,7 +29,6 @@ import org.fogofwarlabs.sc4j.engine.client.world.Camera;
 import org.fogofwarlabs.sc4j.engine.client.world.ContinuousScrollRate;
 import org.fogofwarlabs.sc4j.engine.client.world.PlacementLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.TerrainColors;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -276,8 +275,8 @@ final class GameScreenTest {
         try (ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
              BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), font,
-                                                new SquareProjection(), new TerrainColors(), ContentType::getDebugName,
-                                                "supply", ContentType::getDebugName)) {
+                                                new SquareProjection(), new TerrainColors(), type -> type.getId().getName(),
+                                                "supply", type -> type.getId().getName())) {
             ConsoleCommandRegistry registry = new ConsoleCommandRegistry(Integer.MAX_VALUE);
 
             screen.registerCommands(registry);
@@ -355,7 +354,7 @@ final class GameScreenTest {
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, new PointerCapture(), font,
                                                 new SquareProjection(), new TerrainColors(),
-                                                ContentType::getDebugName, "supply", ContentType::getDebugName)) {
+                                                type -> type.getId().getName(), "supply", type -> type.getId().getName())) {
             screen.draw(UiSurface.of(WIDTH * DISPLAY_SCALE, HEIGHT * DISPLAY_SCALE, DisplayScale.of(DISPLAY_SCALE, 1)));
 
             Assertions.assertEquals(WIDTH, screen.getCamera().getScreenWidth());
@@ -382,7 +381,7 @@ final class GameScreenTest {
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, new PointerCapture(), font,
                                                 new SquareProjection(), new TerrainColors(),
-                                                ContentType::getDebugName, "supply", ContentType::getDebugName)) {
+                                                type -> type.getId().getName(), "supply", type -> type.getId().getName())) {
             HudBlock[] sections = {screen.getMinimap(), screen.getSelectionPanel(), panel, screen.getCommandCard()};
             float sectionTop = height - GameScreen.getConsoleHeight(height) + GameScreen.SECTION_GAP;
 
@@ -454,8 +453,8 @@ final class GameScreenTest {
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), font,
-                                                new SquareProjection(), new TerrainColors(), ContentType::getDebugName,
-                                                "supply", ContentType::getDebugName)) {
+                                                new SquareProjection(), new TerrainColors(), type -> type.getId().getName(),
+                                                "supply", type -> type.getId().getName())) {
             screen.setListener(listener);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
             screen.getSelection().select(keep);
@@ -500,8 +499,8 @@ final class GameScreenTest {
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), font,
-                                                new SquareProjection(), new TerrainColors(), ContentType::getDebugName,
-                                                "supply", ContentType::getDebugName)) {
+                                                new SquareProjection(), new TerrainColors(), type -> type.getId().getName(),
+                                                "supply", type -> type.getId().getName())) {
             screen.setListener(listener);
             screen.setCommands(List.of(new CommandButton("Keeper", Key.K, train)), null);
             screen.getSelection().select(keep);
@@ -549,11 +548,11 @@ final class GameScreenTest {
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), font,
-                                                new SquareProjection(), new TerrainColors(), ContentType::getDebugName,
-                                                "supply", ContentType::getDebugName)) {
+                                                new SquareProjection(), new TerrainColors(), type -> type.getId().getName(),
+                                                "supply", type -> type.getId().getName())) {
             PlacementLayer placement = screen.getPlacement();
 
-            placement.setGhost((viewport, type, x, y, color) -> ghosts.add(type.getDebugName() + " " + Integer.toHexString(color)));
+            placement.setGhost((viewport, type, x, y, color) -> ghosts.add(type.getId().getName() + " " + Integer.toHexString(color)));
             screen.getSelection().select(worker);
             screen.getTranslator().run(construct, false);
             screen.update(0);
@@ -569,7 +568,7 @@ final class GameScreenTest {
 
             Assertions.assertSame(keepType, placement.getType(), "the waiting construction shows the building's footprint");
             Assertions.assertFalse(placement.isBuildable(), "a site over the standing keep is blocked");
-            Assertions.assertEquals(List.of(keepType.getDebugName() + " " + Integer.toHexString(PlacementLayer.BLOCKED_GHOST_COLOR)), ghosts);
+            Assertions.assertEquals(List.of(keepType.getId().getName() + " " + Integer.toHexString(PlacementLayer.BLOCKED_GHOST_COLOR)), ghosts);
 
             ghosts.clear();
             screen.handleInput(InputEvent.createPointerMoved((FREE_SITE_X - camera.getX()) * camera.getZoom(),
@@ -577,7 +576,7 @@ final class GameScreenTest {
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertTrue(placement.isBuildable(), "free buildable ground takes the building");
-            Assertions.assertEquals(List.of(keepType.getDebugName() + " " + Integer.toHexString(PlacementLayer.GHOST_COLOR)), ghosts);
+            Assertions.assertEquals(List.of(keepType.getId().getName() + " " + Integer.toHexString(PlacementLayer.GHOST_COLOR)), ghosts);
         }
     }
 
@@ -592,7 +591,7 @@ final class GameScreenTest {
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, stack.getPointerCapture(), font,
                                                 new SquareProjection(), new TerrainColors(),
-                                                ContentType::getDebugName, "supply", ContentType::getDebugName)) {
+                                                type -> type.getId().getName(), "supply", type -> type.getId().getName())) {
             Minimap minimap = screen.getMinimap();
             Camera camera = screen.getCamera();
 
@@ -639,7 +638,7 @@ final class GameScreenTest {
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), font,
                                                 new SquareProjection(), new TerrainColors(),
-                                                ContentType::getDebugName, "supply", ContentType::getDebugName)) {
+                                                type -> type.getId().getName(), "supply", type -> type.getId().getName())) {
             draw(screen);
 
             UnitView scoutView = skirmish.getView().getUnitView(scout);

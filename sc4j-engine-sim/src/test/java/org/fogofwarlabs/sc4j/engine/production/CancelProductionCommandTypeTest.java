@@ -6,8 +6,9 @@ import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
@@ -46,12 +47,12 @@ final class CancelProductionCommandTypeTest {
     private final @NotNull CancelProductionCommandType cancel;
 
     CancelProductionCommandTypeTest() {
-        this.gold     = new ResourceKind("gold");
-        this.walker   = new MotionProfile("walker");
-        this.soldier  = new UnitType("soldier");
-        this.knight   = new UnitType("knight");
-        this.barracks = new UnitType("barracks");
-        this.tower    = new UnitType("tower");
+        this.gold     = new ResourceKind(ContentId.of("test", "gold"));
+        this.walker   = new MotionProfile(ContentId.of("test", "walker"));
+        this.soldier  = new UnitType(ContentId.of("test", "soldier"));
+        this.knight   = new UnitType(ContentId.of("test", "knight"));
+        this.barracks = new UnitType(ContentId.of("test", "barracks"));
+        this.tower    = new UnitType(ContentId.of("test", "tower"));
         this.cancel   = new CancelProductionCommandType(CANCEL_ID, 0);
     }
 
@@ -68,7 +69,7 @@ final class CancelProductionCommandTypeTest {
 
         Assertions.assertEquals(CancelProductionCommandType.PAYLOAD_LENGTH, output.toByteArray().length);
         Assertions.assertEquals(CANCEL_ID, this.cancel.getId());
-        Assertions.assertEquals(command.getProducerHandle(), read.getProducerHandle());
+        Assertions.assertEquals(command.getProducer(), read.getProducer());
         Assertions.assertEquals(CancelProductionCommandType.MAXIMUM_SLOT, read.getSlot());
         Assertions.assertThrows(IllegalArgumentException.class,
                                 () -> this.cancel.create(game, producer, CancelProductionCommandType.MAXIMUM_SLOT + 1));

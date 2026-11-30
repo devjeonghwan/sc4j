@@ -2,15 +2,14 @@ package org.fogofwarlabs.sc4j.engine.movement;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
-import org.fogofwarlabs.sc4j.engine.content.modifier.Stat;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.table.MotionProfileTable;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
+import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.MovingEntity;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
@@ -283,10 +282,9 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
     public void run(@NotNull Game game) {
         EntityPool<Unit> pool = requireAttached(this.units);
         MotionProfileProperties<MovingEntity> attachedProperties = requireAttached(this.properties);
-        SlotList used = pool.getUsedSlots();
 
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            this.update(pool.get(index), attachedProperties);
+        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+            this.update(unit, attachedProperties);
         }
     }
 
@@ -324,10 +322,12 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        EntityPool<Unit> pool = requireAttached(this.units);
+
         reader.readLength(this.targetUnits.length);
 
         for (int slot = 0; slot < this.targetUnits.length; slot++) {
-            this.targetUnits[slot] = reader.readEntity(reader.getGame().getUnits());
+            this.targetUnits[slot] = reader.readEntity(pool);
         }
     }
 

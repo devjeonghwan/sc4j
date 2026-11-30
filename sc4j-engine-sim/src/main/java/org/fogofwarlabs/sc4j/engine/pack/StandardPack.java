@@ -4,6 +4,10 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
+import org.fogofwarlabs.sc4j.engine.content.definition.ImageDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.SoundDefinition;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.ImageType;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
@@ -171,40 +175,50 @@ public final class StandardPack implements ResourceProvider, Closeable {
         this.source           = source;
         this.manifest         = manifest;
         this.instructionTypes = instructionTypes;
-        this.soundTypes       = manifest.getSoundIds().stream().map(SoundType::new).toList();
-        this.imageTypes       = manifest.getSpriteSheetIds().stream().map(ImageType::new).toList();
+        this.soundTypes       = manifest.getSoundIds().stream().map(id -> new SoundType(ContentId.of(manifest.getNamespace(), id))).toList();
+        this.imageTypes       = manifest.getSpriteSheetIds().stream().map(id -> new ImageType(ContentId.of(manifest.getNamespace(), id))).toList();
 
         this.animations = null;
     }
 
     /**
-     * @return the sprite sheet ids of the pack in index order: sprite sheet {@code n} has animation set {@code n}
+     * @return the content namespace of the pack: its content, its animations and the image and sound types of its sprite sheets and sounds
+     * have content ids in it
+     */
+    public @NotNull String getNamespace() {
+        return this.manifest.getNamespace();
+    }
+
+    /**
+     * @return the sprite sheet ids of the pack in manifest order; sprite sheet {@code id} has the animation set and the image type
+     * {@code namespace:id}
      */
     public @NotNull List<@NotNull String> getSpriteSheetIds() {
         return this.manifest.getSpriteSheetIds();
     }
 
     /**
-     * @return the sound ids of the pack in index order, the sound indices of the animations
+     * @return the sound ids of the pack in manifest order; sound {@code id} has the sound type {@code namespace:id}
      */
     public @NotNull List<@NotNull String> getSoundIds() {
         return this.manifest.getSoundIds();
     }
 
     /**
-     * The sound types are the sounds the animations play; a mod registers them as its content sound types, in this order.
+     * The sound types are the sounds the animations play, named by the sound ids in the pack's namespace; {@link #registerAnimations}
+     * registers them.
      *
-     * @return the sound types of the pack in sound index order, named by their sound ids and not yet registered
+     * @return the sound types of the pack in manifest order, not yet registered
      */
     public @NotNull List<@NotNull SoundType> getSoundTypes() {
         return this.soundTypes;
     }
 
     /**
-     * The image types are the overlays the animations create; a mod registers them as its content image types, in this order, so that image
-     * type {@code n} has animation set {@code n}.
+     * The image types are the overlays the animations create, one per sprite sheet, named by the sheet id in the pack's namespace like the
+     * sheet's animation set; {@link #registerAnimations} registers them with that set.
      *
-     * @return the image types of the pack in sprite sheet index order, one per sprite sheet, named by its id and not yet registered
+     * @return the image types of the pack in manifest order, not yet registered
      */
     public @NotNull List<@NotNull ImageType> getImageTypes() {
         return this.imageTypes;
@@ -223,7 +237,7 @@ public final class StandardPack implements ResourceProvider, Closeable {
      * definitions and declarative requirements, as new types the mod registers ({@link PackContent#register}). Each call reads the file again
      * and creates new types.
      *
-     * @param orderTypes the order types of the mod that a unit definition may name as its idle order, by their debug names
+     * @param orderTypes the order types of the mod that a unit definition may name as its idle order, by their content ids
      * @return the content
      * @throws IOException if the pack has no content definitions file, or the file cannot be read, is not a content file of the format or names a missing type
      */
@@ -234,7 +248,29 @@ public final class StandardPack implements ResourceProvider, Closeable {
             throw Exceptions.newIOException("The pack {0} has no content definitions file.", this.source.getLocation());
         }
 
-        return PackContentReader.read(this.source.read(path), this.source.getLocation() + "!" + path, orderTypes);
+        return PackContentReader.read(this.source.read(path), this.source.getLocation() + "!" + path, this.manifest.getNamespace(), orderTypes);
+    }
+
+
+    /**
+     * Registers the animations of the pack in a content registry: the animation library ({@link #loadAnimations}), the sound types with
+     * default definitions and the image types, each with the animation set of its own content id. A mod calls it once, before the content
+     * is built; the order of the types is free, since every reference names a content id.
+     *
+     * @param registry the content registry of the mod's games
+     * @throws IOException           if the animations cannot be read
+     * @throws IllegalStateException if the registry is closed or a type is already registered
+     */
+    public void registerAnimations(@NotNull ContentRegistry registry) throws IOException {
+        registry.setAnimations(this.loadAnimations());
+
+        for (SoundType sound : this.soundTypes) {
+            registry.getSoundTypes().register(sound, new SoundDefinition.Builder().build());
+        }
+
+        for (ImageType image : this.imageTypes) {
+            registry.getImageTypes().register(image, new ImageDefinition.Builder().setAnimationSet(image.getId()).build());
+        }
     }
 
 

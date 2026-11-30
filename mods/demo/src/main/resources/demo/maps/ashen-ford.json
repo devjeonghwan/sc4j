@@ -106,43 +106,43 @@
   ],
   "resources": [
     {
-      "type": "gold-mine",
-      "kind": "gold",
+      "type": "demo:gold-mine",
+      "kind": "demo:gold",
       "amount": 3000,
       "x": 112,
       "y": 96
     },
     {
-      "type": "gold-mine",
-      "kind": "gold",
+      "type": "demo:gold-mine",
+      "kind": "demo:gold",
       "amount": 3000,
       "x": 272,
       "y": 64
     },
     {
-      "type": "gold-mine",
-      "kind": "gold",
+      "type": "demo:gold-mine",
+      "kind": "demo:gold",
       "amount": 3000,
       "x": 432,
       "y": 96
     },
     {
-      "type": "gold-mine",
-      "kind": "gold",
+      "type": "demo:gold-mine",
+      "kind": "demo:gold",
       "amount": 3000,
       "x": 1936,
       "y": 1952
     },
     {
-      "type": "gold-mine",
-      "kind": "gold",
+      "type": "demo:gold-mine",
+      "kind": "demo:gold",
       "amount": 3000,
       "x": 1776,
       "y": 1984
     },
     {
-      "type": "gold-mine",
-      "kind": "gold",
+      "type": "demo:gold-mine",
+      "kind": "demo:gold",
       "amount": 3000,
       "x": 1616,
       "y": 1952

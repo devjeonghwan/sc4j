@@ -1,13 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.content.table;
 
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.TypeColumn;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnTable;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
@@ -22,7 +22,7 @@ import java.util.List;
 
 /**
  * Holds the per-game values of one content kind: one primitive array per engine column and the mod's extension
- * columns, all indexed by the type index. A game creates its tables from the content definition when it is created,
+ * columns, all indexed by the type index the content definition owns. A game creates its tables from the content definition when it is created,
  * so every game starts from the definitions and changes only its own copy.
  * <p>
  * Write rules (determinism contract):
@@ -36,7 +36,7 @@ import java.util.List;
  *     <li>The state hash mixes one {@code 64}-bit digest of the table: the hash of the engine columns, column by column,
  *     each in type index order, then of the extension columns, type by type in index order and within a type in
  *     registration order. The digest is recomputed only after a write: every engine setter and every write to an
- *     extension column counts one ({@link org.fogofwarlabs.sc4j.engine.entity.column.Column#getWriteCount()}), and an
+ *     extension column counts one ({@link org.fogofwarlabs.sc4j.engine.column.Column#getWriteCount()}), and an
  *     unchanged count reuses the last digest. A table without types mixes nothing.</li>
  * </ul>
  * <p>
@@ -92,15 +92,16 @@ public abstract sealed class TypeTable implements StateHashContributor, Snapshot
      *
      * @param <T>   the referenced kind
      * @param types the registry of the referenced kind
-     * @param index the stored index, {@link ContentType#NO_INDEX} for none
-     * @return the identity, or {@code null} for {@link ContentType#NO_INDEX}
+     * @param index the stored index, {@link TypeRegistry#NO_INDEX} for none
+     * @return the identity, or {@code null} for {@link TypeRegistry#NO_INDEX}
      * @throws IndexOutOfBoundsException if the index names no identity of the registry
      */
     static <T extends ContentType> @Nullable T resolve(@NotNull TypeRegistry<T> types, int index) {
-        return index == ContentType.NO_INDEX ? null : types.get(index);
+        return types.resolve(index);
     }
 
     private final @NotNull ContentDefinition content;
+    private final @NotNull TypeRegistry<?> types;
     private final int count;
     private final @NotNull List<@NotNull TypeColumn<?>> columnDefinitions;
     private final @NotNull ColumnTable extensionColumns;
@@ -112,10 +113,11 @@ public abstract sealed class TypeTable implements StateHashContributor, Snapshot
      * calls {@link #initializeExtensionColumns()}.
      *
      * @param content           the content definition, whose registries resolve the type reference columns
-     * @param count             the number of types
+     * @param types             the registry of the table's kind, which owns the type indices
      * @param columnDefinitions the extension columns the mod registered for the table
      */
-    TypeTable(@NotNull ContentDefinition content, int count, @NotNull List<@NotNull TypeColumn<?>> columnDefinitions) {
+    TypeTable(@NotNull ContentDefinition content, @NotNull TypeRegistry<?> types, @NotNull List<@NotNull TypeColumn<?>> columnDefinitions) {
+        int count = types.getCount();
         List<ColumnKey<?>> keys = new ArrayList<>(columnDefinitions.size());
 
         for (TypeColumn<?> column : columnDefinitions) {
@@ -123,6 +125,7 @@ public abstract sealed class TypeTable implements StateHashContributor, Snapshot
         }
 
         this.content           = content;
+        this.types             = types;
         this.count             = count;
         this.columnDefinitions = columnDefinitions;
         this.extensionColumns  = new ColumnTable(keys, count);
@@ -142,6 +145,17 @@ public abstract sealed class TypeTable implements StateHashContributor, Snapshot
      */
     public final int getCount() {
         return this.count;
+    }
+
+    /**
+     * Returns the index of a type of this table in the content definition. A system that reads one type many times resolves the index
+     * once and uses the {@code int} accessors. Allocates nothing.
+     *
+     * @param type the type
+     * @return the type index, or {@link TypeRegistry#NO_INDEX} if the type is not registered in the content
+     */
+    public final int indexOf(@NotNull ContentType type) {
+        return this.types.indexOf(type);
     }
 
     /**

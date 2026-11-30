@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.client.view;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.player.Player;

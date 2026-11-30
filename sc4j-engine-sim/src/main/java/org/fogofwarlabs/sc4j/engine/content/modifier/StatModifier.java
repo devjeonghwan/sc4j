@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.content.modifier;
 
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
+import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.player.Player;

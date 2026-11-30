@@ -1,5 +1,6 @@
 {
   "format": 1,
+  "namespace": "demo",
   "animationKinds": ["idle", "walk", "attack", "death", "construct"],
   "spriteSheets": {
     "tiller": "sprites/tiller.json",

@@ -31,8 +31,8 @@ public final class PackInstructionReader {
      * @param instruction the instruction object
      * @param keyword     the keyword of the instruction
      * @param labels      the label positions of the program
-     * @param soundTypes  the sound types of the pack in index order, named by their sound ids
-     * @param imageTypes  the image types of the pack in index order, one per sprite sheet, named by their sprite sheet ids
+     * @param soundTypes  the sound types of the pack, named by their sound ids in the pack namespace
+     * @param imageTypes  the image types of the pack, one per sprite sheet, named by their sprite sheet ids in the pack namespace
      * @param frameLimit  the number of frame numbers the sprite sheet of the program has
      */
     PackInstructionReader(@NotNull JsonObjectReader instruction, @NotNull String keyword,
@@ -168,7 +168,7 @@ public final class PackInstructionReader {
      */
     public @NotNull SoundType resolveSound(@NotNull String soundId) throws IOException {
         for (SoundType sound : this.soundTypes) {
-            if (sound.getDebugName().equals(soundId)) {
+            if (sound.getId().getName().equals(soundId)) {
                 return sound;
             }
         }
@@ -185,7 +185,7 @@ public final class PackInstructionReader {
      */
     public @NotNull ImageType resolveSpriteSheet(@NotNull String spriteSheetId) throws IOException {
         for (ImageType imageType : this.imageTypes) {
-            if (imageType.getDebugName().equals(spriteSheetId)) {
+            if (imageType.getId().getName().equals(spriteSheetId)) {
                 return imageType;
             }
         }

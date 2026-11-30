@@ -6,12 +6,13 @@ import org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
 import org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition;
 import org.fogofwarlabs.sc4j.engine.content.table.PlayerProgressTable;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
@@ -62,14 +63,14 @@ final class BuildBehaviorTest {
     private final @NotNull ArrayTerrainGrid terrain;
 
     BuildBehaviorTest() {
-        this.gold    = new ResourceKind("gold");
-        this.humans  = new Faction("humans");
-        this.walker  = new MotionProfile("walker");
-        this.idle    = new OrderType("idle");
-        this.build   = new OrderType("build");
-        this.hall    = new UnitType("hall");
-        this.farm    = new UnitType("farm");
-        this.peasant = new UnitType("peasant");
+        this.gold    = new ResourceKind(ContentId.of("test", "gold"));
+        this.humans  = new Faction(ContentId.of("test", "humans"));
+        this.walker  = new MotionProfile(ContentId.of("test", "walker"));
+        this.idle    = new OrderType(ContentId.of("test", "idle"));
+        this.build   = new OrderType(ContentId.of("test", "build"));
+        this.hall    = new UnitType(ContentId.of("test", "hall"));
+        this.farm    = new UnitType(ContentId.of("test", "farm"));
+        this.peasant = new UnitType(ContentId.of("test", "peasant"));
         this.bounds  = new TableUnitBounds();
         this.terrain = new ArrayTerrainGrid(TILE_SIZE, WALK_CELL_SIZE, MAP_TILES, MAP_TILES);
 

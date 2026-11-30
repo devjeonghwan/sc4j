@@ -1,12 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.combat;
 
 import org.fogofwarlabs.sc4j.engine.content.definition.*;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
@@ -31,10 +31,8 @@ final class AttackMoveBehaviorTest {
     private static final int FRAME_LIMIT = 1000;
 
     private static void updateOrders(@NotNull Game game) {
-        SlotList used = game.getUnits().getUsedSlots();
-
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            game.getOrders().update(game.getUnits().get(index), 0);
+        for (Unit unit = game.getUnits().getFirstUsed(); unit != null; unit = game.getUnits().getNextUsed(unit)) {
+            game.getOrders().update(unit, 0);
         }
     }
 
@@ -49,14 +47,14 @@ final class AttackMoveBehaviorTest {
     private final @NotNull UnitType peasant;
 
     AttackMoveBehaviorTest() {
-        this.walker       = new MotionProfile("walker");
-        this.rifle        = new WeaponType("rifle");
-        this.idle         = new OrderType("idle");
-        this.attackMove   = new OrderType("attack move");
-        this.patrol       = new OrderType("patrol");
-        this.holdPosition = new OrderType("hold position");
-        this.soldier      = new UnitType("soldier");
-        this.peasant      = new UnitType("peasant");
+        this.walker       = new MotionProfile(ContentId.of("test", "walker"));
+        this.rifle        = new WeaponType(ContentId.of("test", "rifle"));
+        this.idle         = new OrderType(ContentId.of("test", "idle"));
+        this.attackMove   = new OrderType(ContentId.of("test", "attack-move"));
+        this.patrol       = new OrderType(ContentId.of("test", "patrol"));
+        this.holdPosition = new OrderType(ContentId.of("test", "hold-position"));
+        this.soldier      = new UnitType(ContentId.of("test", "soldier"));
+        this.peasant      = new UnitType(ContentId.of("test", "peasant"));
     }
 
     @Test

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.visibility;
 
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
@@ -24,8 +25,8 @@ final class DetectionTest {
     private final @NotNull UnitType rogue;
 
     DetectionTest() {
-        this.watchtower = new UnitType("watchtower");
-        this.rogue      = new UnitType("rogue");
+        this.watchtower = new UnitType(ContentId.of("test", "watchtower"));
+        this.rogue      = new UnitType(ContentId.of("test", "rogue"));
     }
 
     @Test

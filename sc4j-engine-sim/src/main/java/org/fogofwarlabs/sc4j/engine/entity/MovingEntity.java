@@ -490,14 +490,14 @@ public abstract class MovingEntity extends Entity {
     }
 
     /**
-     * Mixes the position, the motion profile index and the motion fields into a hash, in declaration order.
+     * Mixes the position, the motion profile ({@link ContentType#hashOf}) and the motion fields into a hash, in declaration order.
      *
      * @param hash the hash being computed
      */
     protected final void contributeMotionStateHash(@NotNull StateHash hash) {
         hash.mix(this.positionX);
         hash.mix(this.positionY);
-        hash.mix(ContentType.indexOf(this.motionProfile));
+        hash.mix(ContentType.hashOf(this.motionProfile));
         hash.mix(this.movementControl);
         hash.mix(this.movementFlags);
         hash.mix(this.heading);
@@ -562,7 +562,7 @@ public abstract class MovingEntity extends Entity {
     protected final void readMotionSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         this.positionX                = reader.readInt();
         this.positionY                = reader.readInt();
-        this.motionProfile            = reader.readType(reader.getGame().getContent().getDefinition().getMotionProfiles().getTypes());
+        this.motionProfile            = reader.readType(MotionProfile.class);
         this.movementControl          = reader.readInt();
         this.movementFlags            = reader.readInt();
         this.heading                  = reader.readInt();

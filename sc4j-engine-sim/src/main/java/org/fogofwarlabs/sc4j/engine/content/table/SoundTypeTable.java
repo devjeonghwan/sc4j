@@ -33,7 +33,7 @@ public final class SoundTypeTable extends TypeTable {
      * @throws IllegalArgumentException if a definition refers to a type that is not registered in the content
      */
     SoundTypeTable(@NotNull ContentDefinition content) {
-        super(content, content.getSoundTypes().getCount(), content.getColumns(TableKind.SOUND));
+        super(content, content.getSoundTypes().getTypes(), content.getColumns(TableKind.SOUND));
 
         DefinitionRegistry<SoundType, SoundDefinition> definitions = content.getSoundTypes();
         int count = this.getCount();
@@ -56,7 +56,7 @@ public final class SoundTypeTable extends TypeTable {
      * @return the priority; a sound of higher priority replaces one of lower priority
      */
     public int getPriority(@NotNull SoundType type) {
-        return this.priority[type.getIndex()];
+        return this.priority[this.indexOf(type)];
     }
 
     /**
@@ -74,7 +74,7 @@ public final class SoundTypeTable extends TypeTable {
      * @param value the value
      */
     public void setPriority(@NotNull SoundType type, int value) {
-        this.priority[type.getIndex()] = value;
+        this.priority[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -96,7 +96,7 @@ public final class SoundTypeTable extends TypeTable {
      * @return the volume in percent
      */
     public int getVolume(@NotNull SoundType type) {
-        return this.volume[type.getIndex()];
+        return this.volume[this.indexOf(type)];
     }
 
     /**
@@ -114,7 +114,7 @@ public final class SoundTypeTable extends TypeTable {
      * @param value the value
      */
     public void setVolume(@NotNull SoundType type, int value) {
-        this.volume[type.getIndex()] = value;
+        this.volume[this.indexOf(type)] = value;
 
         this.recordWrite();
     }

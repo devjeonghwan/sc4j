@@ -235,6 +235,10 @@ JSON definitions, PNG pictures and WAV sounds under one jar folder, opened with 
 
 `content.json` holds `resourceKinds`, `motionProfiles` (top speed, acceleration, stopping distance, turn rate), `weapons`, `factions` (worker, town hall, supply provider, resource kinds, start units), `units` (faction, motion profile, hit points, armor, sight, weapons, cost, build time, supply, collision box, placement size, traits, idle orders) and `requirements`. `StandardPack.readContent` reads it into a `PackContent`; `PackContent.register` adds its types.
 
+**Content ids**: every content element (unit type, weapon, faction, resource kind, order, stat, sound, image, animation kind, program and set) has a `ContentId`, `namespace:name`, usually `my-mod:name` (lower-case letters, digits, `_`, `-`, `.`, and `/` in the name). Data files, maps, saves and diagnostics name elements by it; `pack.json` declares the pack's `namespace`, and the files of the pack write bare names inside it. Declare identities with `new UnitType(ContentId.of("my-mod", "tiller"))`; the engine's own (the engine stats) use the namespace `sc4j`.
+
+**Indices**: an identity has no index of its own. The registry it is registered in (`ContentRegistry`, frozen into the `ContentDefinition`) gives it the index of its registration position, so the same identity may sit at different indices in two definitions. Per-game tables and systems resolve the index once (`TypeTable.indexOf`, `ContentDefinition.getTypes(UnitType.class).indexOf`) and then use arrays; commands carry these indices, state snapshots write them. Animation kinds, programs and sets are content of the `AnimationLibrary` the mod sets with `ContentRegistry.setAnimations` (`StandardPack.registerAnimations` does it with the pack's image and sound types); an image type names its set by content id.
+
 Demo: [pack](../mods/demo/src/main/resources/demo/pack/), [`DemoContent`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/content/DemoContent.java).
 
 ## 6. Rules: the game definition, systems, orders and commands
@@ -253,16 +257,16 @@ registration.getSimulation()
 
 Demo: [`DemoRules`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/rules/DemoRules.java).
 
-**New games**: `GameSetup` (map `MapReference`, `PlayerSlot`s with slot, controller kind, team, colour, faction, seed); `Game.create(definition, setup)`; `MapPlacementUtils.placeUnits`. Demo: [`DemoGames`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/game/DemoGames.java).
+**New games**: `GameSetup` (map `MapReference`, `PlayerSlot`s with slot, controller kind, team, colour, faction, seed; the player count, the size of the per-player tables, is the highest slot plus one or a fixed `setPlayerCount` for rules with fixed slots); `Game.create(definition, setup)`; `MapPlacementUtils.placeUnits`. Demo: [`DemoGames`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/game/DemoGames.java).
 
 **Orders**: an `OrderType` is content; its `OrderBehavior` (`MoveBehavior`, `AttackBehavior`, `GatherBehavior`, `BuildBehavior`, ...) is registered per game: `new StandardOrderSystem((game, behaviors) -> behaviors.register(move, new MoveBehavior(16)))` (arrival distance 16 world pixels). Demo: [`DemoOrders`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/order/DemoOrders.java).
 
-**Commands**: every player action is a command of a `CommandRegistry` of `CommandType`s with fixed ids (`IssueOrderCommandType`, `TrainUnitCommandType`, `ConstructBuildingCommandType`, own types), sent through a `CommandSink` and applied by the game's `Simulation` from its `TickInputs` before the tick phases. Replays and network turns carry them: change ids or encoding only with a new mod version.
+**Commands**: every player action is a command of a `CommandRegistry` of `CommandType`s with fixed ids (`IssueOrderCommandType`, `TrainUnitCommandType`, `ConstructBuildingCommandType`, own types), sent through a `CommandSink` and applied by the game's `Simulation` from its `TickInputs` before the tick phases. A command names units by `EntityRef` (`EntityPool.createRef`, `resolve`: a reference to a freed or reused slot resolves to nothing) and content by its index in the definition. Replays and network turns carry them: change ids or encoding only with a new mod version.
 
 **Mechanics of your own** plug in here:
 
-- values changed by upgrades or effects: a `Stat` registered after the engine stats (`ContentRegistry.getStats().register(new Stat("..."))`) with `StatModifier`s (`ContentRegistry.addModifier`);
-- per-type values: `ContentRegistry.addColumn`; per-unit values: a unit pool extension column or a field of an own `Unit` subclass;
+- values changed by upgrades or effects: a `Stat` registered after the engine stats (`ContentRegistry.getStats().register(new Stat(ContentId.of("my-mod", "...")))`) with `StatModifier`s (`ContentRegistry.addModifier`);
+- per-type values: `ContentRegistry.addColumn`; per-unit values: a unit pool extension column (package `engine.column`) or a field of an own `Unit` subclass; systems read the used slots in allocation order with `EntityPool.getFirstUsed`/`getNextUsed`;
 - damage layers before hit points (shields, armour plates): a `DamageLayer` added per unit type with `GameContent.addDamageLayer` in a system's `attach`; the standard combat system asks layers in chain order, the HUD shows a bar per layer;
 - movement: own code over `MotionModel`, an own algorithm over the `MovingEntity` fields that may move the prospective `MotionStep`, or an own movement system.
 
@@ -317,7 +321,7 @@ The demo uses the same plugin ([`mods/demo/build.gradle`](../mods/demo/build.gra
 
 ## 8. Maps and first-run content
 
-**Map format**: one JSON file (`"format": "sc4j-map"`, version 1): name, tileset, tile and walk cell size, size in tiles, terrain rows of one-character codes with a legend (walkable, buildable, elevation), neutral slot, start locations, units, resource containers, locations, victory rule, triggers. Fields: Javadoc of [`JsonMapLoader`](../sc4j-engine-sim/src/main/java/org/fogofwarlabs/sc4j/engine/map/JsonMapLoader.java). Read maps with `new JsonMapLoader(unitTypes, resourceKinds)` into a `MapCatalog` (gives each map its `MapReference`: name and digest). The victory rule and triggers need `StandardTriggerSystem` as the last tick phase: `new StandardTriggerSystem.Builder().addTriggers(data.getTriggers()).build()` with the map's `StandardMapData`, victory rule first.
+**Map format**: one JSON file (`"format": "sc4j-map"`, version 1): name, tileset, tile and walk cell size, size in tiles, terrain rows of one-character codes with a legend (walkable, buildable, elevation), neutral slot, start locations, units, resource containers, locations, victory rule, triggers. Fields: Javadoc of [`JsonMapLoader`](../sc4j-engine-sim/src/main/java/org/fogofwarlabs/sc4j/engine/map/JsonMapLoader.java). A map names unit types and resource kinds by content id (`"type": "my-mod:gold-mine"`). Read maps with `new JsonMapLoader(unitTypes, resourceKinds)` into a `MapCatalog` (gives each map its `MapReference`: name and digest). The victory rule and triggers need `StandardTriggerSystem` as the last tick phase: `new StandardTriggerSystem.Builder().addTriggers(data.getTriggers()).build()` with the map's `StandardMapData`, victory rule first.
 
 **Grids and projection**: the simulation works in world pixels on a square grid of walk cells (`TerrainGrid`); the client projects it with `SquareProjection` or `IsometricProjection` (demo: [`DemoWorldUtils`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/DemoWorldUtils.java)).
 

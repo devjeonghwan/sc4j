@@ -4,12 +4,11 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
 import org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapPlacementUtils;
@@ -210,11 +209,8 @@ public final class DemoGames {
         }
 
         EntityPool<Unit> units = game.getUnits();
-        SlotList used = units.getUsedSlots();
 
-        for (int index = used.getFirst(); index != SlotList.NONE && worker != null && target != null; index = used.getNext(index)) {
-            Unit unit = units.get(index);
-
+        for (Unit unit = units.getFirstUsed(); unit != null && worker != null && target != null; unit = units.getNextUsed(unit)) {
             if (unit.getOwner() == player && unit.getType() == worker) {
                 DemoOrders orders = this.content.getOrders();
 

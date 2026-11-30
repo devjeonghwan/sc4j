@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -62,11 +63,11 @@ final class OrderActionTest {
     private final @NotNull IssueOrderCommandType commands;
 
     OrderActionTest() {
-        this.walker     = new MotionProfile("walker");
-        this.move       = new OrderType("move");
-        this.attack     = new OrderType("attack");
-        this.attackMove = new OrderType("attack-move");
-        this.soldier    = new UnitType("soldier");
+        this.walker     = new MotionProfile(ContentId.of("test", "walker"));
+        this.move       = new OrderType(ContentId.of("test", "move"));
+        this.attack     = new OrderType(ContentId.of("test", "attack"));
+        this.attackMove = new OrderType(ContentId.of("test", "attack-move"));
+        this.soldier    = new UnitType(ContentId.of("test", "soldier"));
         this.commands   = new IssueOrderCommandType(COMMAND_ID, 0);
     }
 
@@ -118,8 +119,8 @@ final class OrderActionTest {
         new OrderAction(game, this.commands, this.move, true).issue(translator, CommandTarget.of(target), true);
 
         Assertions.assertNotNull(submitted[0]);
-        Assertions.assertEquals(game.getUnits().createHandle(unit), submitted[0].getUnitHandle());
-        Assertions.assertEquals(game.getUnits().createHandle(target), submitted[0].getTargetUnitHandle());
+        Assertions.assertEquals(game.getUnits().createRef(unit), submitted[0].getUnit());
+        Assertions.assertEquals(game.getUnits().createRef(target), submitted[0].getTargetUnit());
         Assertions.assertEquals(target.getPositionX(), submitted[0].getTargetX());
         Assertions.assertTrue(submitted[0].isQueued());
     }

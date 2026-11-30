@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.map;
 
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerActionUtils;
@@ -29,10 +30,10 @@ final class JsonMapLoaderTest {
     private final @NotNull JsonMapLoader loader;
 
     JsonMapLoaderTest() {
-        UnitType mine = new UnitType("gold mine");
+        UnitType mine = new UnitType(ContentId.of("test", "gold-mine"));
 
-        this.scout  = new UnitType("scout");
-        this.gold   = new ResourceKind("gold");
+        this.scout  = new UnitType(ContentId.of("test", "scout"));
+        this.gold   = new ResourceKind(ContentId.of("test", "gold"));
         this.loader = new JsonMapLoader(List.of(mine, this.scout), List.of(this.gold));
     }
 
@@ -104,12 +105,12 @@ final class JsonMapLoaderTest {
         Assertions.assertEquals(2, this.read("").getTerrain().getHeight());
 
         this.assertBroken(", \"units\": [{\"type\": \"castle\", \"slot\": 0, \"x\": 1, \"y\": 1}]", "units[0].type");
-        this.assertBroken(", \"units\": [{\"type\": \"scout\", \"slot\": 0, \"x\": 64, \"y\": 1}]", "units[0].x");
+        this.assertBroken(", \"units\": [{\"type\": \"test:scout\", \"slot\": 0, \"x\": 64, \"y\": 1}]", "units[0].x");
         this.assertBroken(", \"extra\": 1", "extra");
         this.assertBroken(", \"triggers\": [{\"players\": \"all\", \"actions\": [{\"type\": \"explode\"}]}]", "triggers[0].actions[0].type");
         this.assertBroken(", \"triggers\": [{\"players\": [], \"actions\": []}]", "triggers[0].players");
         this.assertBroken(", \"victory\": \"conquest\"", "victory");
-        this.assertBroken(", \"resources\": [{\"type\": \"gold mine\", \"kind\": \"gold\", \"amount\": 0, \"x\": 1, \"y\": 1}]", "resources[0].amount");
+        this.assertBroken(", \"resources\": [{\"type\": \"test:gold-mine\", \"kind\": \"test:gold\", \"amount\": 0, \"x\": 1, \"y\": 1}]", "resources[0].amount");
 
         byte[] otherFormat = "{\"format\": \"other\", \"version\": 1}".getBytes(StandardCharsets.UTF_8);
         IOException format = Assertions.assertThrows(IOException.class, () -> this.loader.read(otherFormat, "other.json"));

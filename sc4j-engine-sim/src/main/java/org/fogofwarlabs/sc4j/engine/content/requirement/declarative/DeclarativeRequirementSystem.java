@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.content.requirement.StandardRequirementResul
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.table.PlayerProgressTable;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -53,6 +54,7 @@ public final class DeclarativeRequirementSystem implements RequirementSystem {
     private final @NotNull DeclarativeRequirements requirements;
 
     private @Nullable GameContent content;
+    private @NotNull TypeRegistry<?> @Nullable [] registries;
     private @Nullable Requirement @Nullable [] @NotNull [] resolved;
 
     /**
@@ -63,8 +65,9 @@ public final class DeclarativeRequirementSystem implements RequirementSystem {
     public DeclarativeRequirementSystem(@NotNull DeclarativeRequirements requirements) {
         this.requirements = requirements;
 
-        this.content  = null;
-        this.resolved = null;
+        this.content    = null;
+        this.registries = null;
+        this.resolved   = null;
     }
 
     /**
@@ -78,23 +81,24 @@ public final class DeclarativeRequirementSystem implements RequirementSystem {
         GameContent gameContent = game.getContent();
         ContentDefinition definition = gameContent.getDefinition();
         RequirementAction[] actions = RequirementAction.values();
+        TypeRegistry<?>[] byActionRegistries = new TypeRegistry<?>[actions.length];
         Requirement[][] byAction = new Requirement[actions.length][];
 
         for (RequirementAction action : actions) {
-            byAction[action.ordinal()] = switch (action) {
-                case BUILD_UNIT -> this.requirements.resolve(action, definition.getUnitTypes().getCount(),
-                                                             definition.getUnitTypes().getTypes()::contains);
-                case RESEARCH_UPGRADE -> this.requirements.resolve(action, definition.getUpgradeTypes().getCount(),
-                                                                   definition.getUpgradeTypes().getTypes()::contains);
-                case RESEARCH_TECH, USE_TECH -> this.requirements.resolve(action, definition.getTechTypes().getCount(),
-                                                                          definition.getTechTypes().getTypes()::contains);
-                case ISSUE_ORDER -> this.requirements.resolve(action, definition.getOrderTypes().getCount(),
-                                                              definition.getOrderTypes().getTypes()::contains);
+            TypeRegistry<?> registry = switch (action) {
+                case BUILD_UNIT -> definition.getUnitTypes().getTypes();
+                case RESEARCH_UPGRADE -> definition.getUpgradeTypes().getTypes();
+                case RESEARCH_TECH, USE_TECH -> definition.getTechTypes().getTypes();
+                case ISSUE_ORDER -> definition.getOrderTypes().getTypes();
             };
+
+            byActionRegistries[action.ordinal()] = registry;
+            byAction[action.ordinal()]           = this.requirements.resolve(action, registry);
         }
 
-        this.content  = gameContent;
-        this.resolved = byAction;
+        this.content    = gameContent;
+        this.registries = byActionRegistries;
+        this.resolved   = byAction;
     }
 
     /**
@@ -111,19 +115,26 @@ public final class DeclarativeRequirementSystem implements RequirementSystem {
     @Override
     public @NotNull RequirementResult check(@NotNull RequirementAction action, @NotNull ContentType type, @NotNull Player player, @Nullable Unit actor) {
         GameContent gameContent = this.content;
+        TypeRegistry<?>[] byActionRegistries = this.registries;
         Requirement[][] byAction = this.resolved;
 
-        if (gameContent == null || byAction == null) {
+        if (gameContent == null || byActionRegistries == null || byAction == null) {
             throw Exceptions.newIllegalStateException("The requirement system is not attached.");
         }
 
-        RequirementResult builtIn = checkBuiltIn(gameContent.getProgress(), action, type.getIndex(), player.getIndex());
+        int typeIndex = byActionRegistries[action.ordinal()].indexOf(type);
+
+        if (typeIndex == TypeRegistry.NO_INDEX) {
+            throw Exceptions.newIllegalArgumentException("The type {0} of {1} is not registered.", type, action);
+        }
+
+        RequirementResult builtIn = checkBuiltIn(gameContent.getProgress(), action, typeIndex, player.getIndex());
 
         if (!builtIn.isMet()) {
             return builtIn;
         }
 
-        Requirement requirement = byAction[action.ordinal()][type.getIndex()];
+        Requirement requirement = byAction[action.ordinal()][typeIndex];
 
         if (requirement == null) {
             return StandardRequirementResult.MET;

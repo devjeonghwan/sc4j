@@ -13,7 +13,7 @@ import org.fogofwarlabs.sc4j.engine.client.app.GameFileEntry;
 import org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene;
 import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.mod.JoinTarget;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;

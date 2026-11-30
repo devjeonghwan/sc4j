@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.view;
 
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;

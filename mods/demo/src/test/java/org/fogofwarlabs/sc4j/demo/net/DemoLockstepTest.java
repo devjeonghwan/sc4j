@@ -170,7 +170,7 @@ final class DemoLockstepTest {
 
             for (int slot = 0; slot < PERSON_COUNT; slot++) {
                 IssueOrderCommand command = this.scoutOrders[slot];
-                Unit scout = command == null ? null : this.game.getUnits().resolveHandle(command.getUnitHandle());
+                Unit scout = command == null ? null : this.game.getUnits().resolve(command.getUnit());
 
                 if (this.scoutTicks[slot] == NOT_RUN && scout != null && scout.getOrderType() == orders.getMove() &&
                     scout.getOrderTargetX() == command.getTargetX() && scout.getOrderTargetY() == command.getTargetY()) {

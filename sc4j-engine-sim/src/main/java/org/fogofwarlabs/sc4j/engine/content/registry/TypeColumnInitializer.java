@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.content.registry;
 
-import org.fogofwarlabs.sc4j.engine.entity.column.Column;
+import org.fogofwarlabs.sc4j.engine.column.Column;
 import org.jetbrains.annotations.NotNull;
 
 /**

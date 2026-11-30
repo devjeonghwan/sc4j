@@ -1,16 +1,16 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
 import org.fogofwarlabs.sc4j.engine.entity.pool.StandardSlotPolicy;
+import org.fogofwarlabs.sc4j.engine.game.system.*;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseSelector;
-import org.fogofwarlabs.sc4j.engine.game.system.*;
 import org.fogofwarlabs.sc4j.engine.hook.HookFactory;
 import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.fogofwarlabs.sc4j.engine.hook.HookRegistry;

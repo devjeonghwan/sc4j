@@ -3,12 +3,12 @@ package org.fogofwarlabs.sc4j.engine.order;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
@@ -41,12 +41,12 @@ final class FollowBehaviorTest {
     private final @NotNull MotionProfile walker;
 
     FollowBehaviorTest() {
-        this.follow    = new OrderType("follow");
-        this.guard     = new OrderType("guard");
-        this.enter     = new OrderType("enter");
-        this.soldier   = new UnitType("soldier");
-        this.transport = new UnitType("transport");
-        this.walker    = new MotionProfile("walker");
+        this.follow    = new OrderType(ContentId.of("test", "follow"));
+        this.guard     = new OrderType(ContentId.of("test", "guard"));
+        this.enter     = new OrderType(ContentId.of("test", "enter"));
+        this.soldier   = new UnitType(ContentId.of("test", "soldier"));
+        this.transport = new UnitType(ContentId.of("test", "transport"));
+        this.walker    = new MotionProfile(ContentId.of("test", "walker"));
     }
 
     @Test
@@ -161,10 +161,8 @@ final class FollowBehaviorTest {
 
     private static void updateOrders(@NotNull Game game) {
         EntityPool<Unit> units = game.getUnits();
-        SlotList used = units.getUsedSlots();
-
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            game.getOrders().update(units.get(index), INSTRUCTION_LIMIT);
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+            game.getOrders().update(unit, INSTRUCTION_LIMIT);
         }
     }
 }

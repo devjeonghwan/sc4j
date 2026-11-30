@@ -21,7 +21,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.Arrays;
-import java.util.List;
 import java.util.function.BiConsumer;
 
 /**
@@ -171,7 +170,7 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, Snapsh
      */
     @Override
     public void attach(@NotNull Game game) {
-        List<OrderType> orderTypes = game.getContent().getDefinition().getOrderTypes().getTypes().getTypes();
+        TypeRegistry<OrderType> orderTypes = game.getContent().getDefinition().getOrderTypes().getTypes();
         OrderRegistry<OrderBehavior<OrderContext, Unit>> registry = new OrderRegistry<>(orderTypes);
 
         this.registration.accept(game, registry);
@@ -402,7 +401,7 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, Snapsh
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         EntityPool<Unit> pool = requireAttached(this.units);
-        TypeRegistry<OrderType> orderTypes = reader.getGame().getContent().getDefinition().getOrderTypes().getTypes();
+        TypeRegistry<OrderType> orderTypes = reader.getTypes().getTypes(OrderType.class);
 
         reader.readLength(pool.getCapacity());
 

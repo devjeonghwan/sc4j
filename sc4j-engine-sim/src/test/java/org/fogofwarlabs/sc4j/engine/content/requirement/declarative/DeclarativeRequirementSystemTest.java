@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementAction;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.content.requirement.StandardRequirementResult;
 import org.fogofwarlabs.sc4j.engine.content.table.PlayerProgressTable;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.TechType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -44,13 +45,13 @@ final class DeclarativeRequirementSystemTest {
     private final @NotNull GameDefinition.Builder definition;
 
     DeclarativeRequirementSystemTest() {
-        this.worker     = new UnitType("worker");
-        this.barracks   = new UnitType("barracks");
-        this.soldier    = new UnitType("soldier");
-        this.knight     = new UnitType("knight");
-        this.armor      = new UpgradeType("armor");
-        this.charge     = new TechType("charge");
-        this.patrol     = new OrderType("patrol");
+        this.worker     = new UnitType(ContentId.of("test", "worker"));
+        this.barracks   = new UnitType(ContentId.of("test", "barracks"));
+        this.soldier    = new UnitType(ContentId.of("test", "soldier"));
+        this.knight     = new UnitType(ContentId.of("test", "knight"));
+        this.armor      = new UpgradeType(ContentId.of("test", "armor"));
+        this.charge     = new TechType(ContentId.of("test", "charge"));
+        this.patrol     = new OrderType(ContentId.of("test", "patrol"));
         this.definition = new GameDefinition.Builder();
 
         this.definition.getContent().getUnitTypes().register(this.worker, new UnitDefinition.Builder().build());
@@ -151,7 +152,7 @@ final class DeclarativeRequirementSystemTest {
     @Test
     void attach_should_reject_a_requirement_of_an_unregistered_type() {
         DeclarativeRequirements requirements = new DeclarativeRequirements.Builder()
-                .requireBuild(new UnitType("unregistered"), Requirement.allOf())
+                .requireBuild(new UnitType(ContentId.of("test", "unregistered")), Requirement.allOf())
                 .build();
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> this.createGame(requirements));

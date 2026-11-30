@@ -4,8 +4,6 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.engine.content.definition.*;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
 import org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition;
 import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.*;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
@@ -79,12 +77,14 @@ final class PackContentReader {
      *
      * @param contents   the file contents
      * @param location   the file location, for diagnostics
-     * @param orderTypes the order types a unit definition may name as its idle order, by their debug names
+     * @param namespace  the namespace of the pack, the namespace of the ids the file declares and of the bare ids it names
+     * @param orderTypes the order types a unit definition may name as its idle order, by their content ids
      * @return the content
      * @throws IOException if the contents are not a content file of the format or name a missing type
      */
-    static @NotNull PackContent read(byte @NotNull [] contents, @NotNull String location, @NotNull List<@NotNull OrderType> orderTypes) throws IOException {
-        return new PackContentReader(orderTypes).read(JsonObjectReader.parse(contents, location));
+    static @NotNull PackContent read(byte @NotNull [] contents, @NotNull String location, @NotNull String namespace,
+                                     @NotNull List<@NotNull OrderType> orderTypes) throws IOException {
+        return new PackContentReader(namespace, orderTypes).read(JsonObjectReader.parse(contents, location));
     }
 
     private static void checkFields(@NotNull JsonObjectReader object, @NotNull Set<@NotNull String> fields) throws IOException {
@@ -95,23 +95,6 @@ final class PackContentReader {
         }
     }
 
-    private static <T extends ContentType> @NotNull Map<@NotNull String, @NotNull T> createTypes(@NotNull JsonObjectReader section,
-                                                                                                 @NotNull Function<@NotNull String, @NotNull T> factory) throws IOException {
-        Map<String, T> types = new LinkedHashMap<>();
-
-        for (Object name : section.getNames()) {
-            String id = String.valueOf(name);
-
-            if (id.isEmpty()) {
-                throw Exceptions.newIOException("{0}: empty id.", section.getLocation());
-            }
-
-            types.put(id, factory.apply(id));
-        }
-
-        return Collections.unmodifiableMap(types);
-    }
-
     private static <E extends Enum<E>> @NotNull E parseConstant(@NotNull Class<E> type, @NotNull String name, @NotNull String location) throws IOException {
         try {
             return Enum.valueOf(type, name.toUpperCase(Locale.ROOT).replace('-', '_'));
@@ -120,39 +103,24 @@ final class PackContentReader {
         }
     }
 
-    private static <T extends ContentType> @Nullable T findType(@NotNull Map<@NotNull String, @NotNull T> types, @NotNull JsonObjectReader object,
-                                                                @NotNull String name) throws IOException {
-        String id = object.findText(name);
 
-        return id == null ? null : requireType(types, id, object.getLocation(name));
-    }
+    private final @NotNull String namespace;
+    private final @NotNull Map<@NotNull ContentId, @NotNull OrderType> orderTypes;
 
-    private static <T> @NotNull T requireType(@NotNull Map<@NotNull String, @NotNull T> types, @NotNull String id, @NotNull String location) throws IOException {
-        T type = types.get(id);
+    private @NotNull Map<@NotNull ContentId, @NotNull ResourceKind> resourceKinds;
+    private @NotNull Map<@NotNull ContentId, @NotNull MotionProfile> motionProfiles;
+    private @NotNull Map<@NotNull ContentId, @NotNull WeaponType> weaponTypes;
+    private @NotNull Map<@NotNull ContentId, @NotNull Faction> factions;
+    private @NotNull Map<@NotNull ContentId, @NotNull UnitType> unitTypes;
 
-        if (type == null) {
-            throw Exceptions.newIOException("{0}: unknown id {1}.", location, id);
-        }
-
-        return type;
-    }
-
-
-    private final @NotNull Map<@NotNull String, @NotNull OrderType> orderTypes;
-
-    private @NotNull Map<@NotNull String, @NotNull ResourceKind> resourceKinds;
-    private @NotNull Map<@NotNull String, @NotNull MotionProfile> motionProfiles;
-    private @NotNull Map<@NotNull String, @NotNull WeaponType> weaponTypes;
-    private @NotNull Map<@NotNull String, @NotNull Faction> factions;
-    private @NotNull Map<@NotNull String, @NotNull UnitType> unitTypes;
-
-    private PackContentReader(@NotNull List<@NotNull OrderType> orderTypes) {
-        Map<String, OrderType> orders = new LinkedHashMap<>();
+    private PackContentReader(@NotNull String namespace, @NotNull List<@NotNull OrderType> orderTypes) {
+        Map<ContentId, OrderType> orders = new LinkedHashMap<>();
 
         for (OrderType order : orderTypes) {
-            orders.put(order.getDebugName(), order);
+            orders.put(order.getId(), order);
         }
 
+        this.namespace  = namespace;
         this.orderTypes = orders;
 
         this.resourceKinds  = Map.of();
@@ -172,11 +140,13 @@ final class PackContentReader {
 
         checkFields(content, CONTENT_FIELDS);
 
-        Map<String, ResourceKind> kinds = new LinkedHashMap<>();
+        Map<ContentId, ResourceKind> kinds = new LinkedHashMap<>();
 
-        for (String id : content.getTextList("resourceKinds")) {
-            if (id.isEmpty() || kinds.put(id, new ResourceKind(id)) != null) {
-                throw Exceptions.newIOException("{0}: the resource kind {1} is empty or listed twice.", content.getLocation("resourceKinds"), id);
+        for (String name : content.getTextList("resourceKinds")) {
+            ContentId id = this.parseDeclaredId(name, content.getLocation("resourceKinds"));
+
+            if (kinds.put(id, new ResourceKind(id)) != null) {
+                throw Exceptions.newIOException("{0}: the resource kind {1} is listed twice.", content.getLocation("resourceKinds"), id);
             }
         }
 
@@ -186,35 +156,86 @@ final class PackContentReader {
         JsonObjectReader units = readSection(content, "units");
 
         this.resourceKinds  = Collections.unmodifiableMap(kinds);
-        this.motionProfiles = createTypes(motionProfileSection, MotionProfile::new);
-        this.weaponTypes    = createTypes(weapons, WeaponType::new);
-        this.factions       = createTypes(factionSection, Faction::new);
-        this.unitTypes      = createTypes(units, UnitType::new);
+        this.motionProfiles = this.createTypes(motionProfileSection, MotionProfile::new);
+        this.weaponTypes    = this.createTypes(weapons, WeaponType::new);
+        this.factions       = this.createTypes(factionSection, Faction::new);
+        this.unitTypes      = this.createTypes(units, UnitType::new);
 
         List<MotionProfileDefinition> motionProfileDefinitions = new ArrayList<>();
         List<WeaponDefinition> weaponDefinitions = new ArrayList<>();
         List<FactionDefinition> factionDefinitions = new ArrayList<>();
         List<UnitDefinition> unitDefinitions = new ArrayList<>();
 
-        for (String id : this.motionProfiles.keySet()) {
-            motionProfileDefinitions.add(this.readMotionProfile(motionProfileSection.getObject(id)));
+        for (Object name : motionProfileSection.getNames()) {
+            motionProfileDefinitions.add(this.readMotionProfile(motionProfileSection.getObject(String.valueOf(name))));
         }
 
-        for (String id : this.weaponTypes.keySet()) {
-            weaponDefinitions.add(this.readWeapon(weapons.getObject(id)));
+        for (Object name : weapons.getNames()) {
+            weaponDefinitions.add(this.readWeapon(weapons.getObject(String.valueOf(name))));
         }
 
-        for (String id : this.factions.keySet()) {
-            factionDefinitions.add(this.readFaction(factionSection.getObject(id)));
+        for (Object name : factionSection.getNames()) {
+            factionDefinitions.add(this.readFaction(factionSection.getObject(String.valueOf(name))));
         }
 
-        for (String id : this.unitTypes.keySet()) {
-            unitDefinitions.add(this.readUnit(units.getObject(id)));
+        for (Object name : units.getNames()) {
+            unitDefinitions.add(this.readUnit(units.getObject(String.valueOf(name))));
         }
 
         return new PackContent(this.resourceKinds, this.motionProfiles, this.weaponTypes, this.factions, this.unitTypes,
                                motionProfileDefinitions, weaponDefinitions, factionDefinitions, unitDefinitions,
                                this.readRequirements(readSection(content, "requirements")));
+    }
+
+    private <T extends ContentType> @NotNull Map<@NotNull ContentId, @NotNull T> createTypes(@NotNull JsonObjectReader section,
+                                                                                         @NotNull Function<@NotNull ContentId, @NotNull T> factory) throws IOException {
+        Map<ContentId, T> types = new LinkedHashMap<>();
+
+        for (Object name : section.getNames()) {
+            ContentId id = this.parseDeclaredId(String.valueOf(name), section.getLocation());
+
+            if (types.put(id, factory.apply(id)) != null) {
+                throw Exceptions.newIOException("{0}: the id {1} is declared twice.", section.getLocation(), id);
+            }
+        }
+
+        return Collections.unmodifiableMap(types);
+    }
+
+    private @NotNull ContentId parseDeclaredId(@NotNull String name, @NotNull String location) throws IOException {
+        ContentId id = this.parseId(name, location);
+
+        if (!id.getNamespace().equals(this.namespace)) {
+            throw Exceptions.newIOException("{0}: the id {1} is not in the namespace {2} of the pack.", location, id, this.namespace);
+        }
+
+        return id;
+    }
+
+    private @NotNull ContentId parseId(@NotNull String text, @NotNull String location) throws IOException {
+        try {
+            return ContentId.parse(text, this.namespace);
+        } catch (IllegalArgumentException exception) {
+            throw Exceptions.newIOException(exception, "{0}: invalid id {1}.", location, text);
+        }
+    }
+
+    private <T extends ContentType> @Nullable T findType(@NotNull Map<@NotNull ContentId, @NotNull T> types, @NotNull JsonObjectReader object,
+                                                         @NotNull String name) throws IOException {
+        String text = object.findText(name);
+
+        return text == null ? null : this.requireType(types, text, object.getLocation(name));
+    }
+
+    private <T> @NotNull T requireType(@NotNull Map<@NotNull ContentId, @NotNull T> types, @NotNull String text, @NotNull String location) throws IOException {
+        ContentId id = this.parseId(text, location);
+        T type = types.get(id);
+
+        if (type == null) {
+            throw Exceptions.newIOException("{0}: unknown id {1}.", location, id);
+        }
+
+        return type;
     }
 
     private static @NotNull JsonObjectReader readSection(@NotNull JsonObjectReader content, @NotNull String name) throws IOException {
@@ -241,7 +262,7 @@ final class PackContentReader {
                                                                          .setCooldown(weapon.getInt("cooldown", 0))
                                                                          .setMinimumRange(weapon.getInt("minimumRange", 0))
                                                                          .setMaximumRange(weapon.getInt("maximumRange", 0))
-                                                                         .setProjectile(findType(this.motionProfiles, weapon, "projectile"))
+                                                                         .setProjectile(this.findType(this.motionProfiles, weapon, "projectile"))
                                                                          .setHoming(weapon.getBoolean("homing", true))
                                                                          .setSplashInnerRadius(weapon.getInt("splashInnerRadius", 0))
                                                                          .setSplashMiddleRadius(weapon.getInt("splashMiddleRadius", 0))
@@ -258,18 +279,18 @@ final class PackContentReader {
     private @NotNull FactionDefinition readFaction(@NotNull JsonObjectReader faction) throws IOException {
         checkFields(faction, FACTION_FIELDS);
 
-        FactionDefinition.Builder builder = new FactionDefinition.Builder().setWorker(findType(this.unitTypes, faction, "worker"))
-                                                                           .setTownHall(findType(this.unitTypes, faction, "townHall"))
-                                                                           .setSupplyProvider(findType(this.unitTypes, faction, "supplyProvider"));
+        FactionDefinition.Builder builder = new FactionDefinition.Builder().setWorker(this.findType(this.unitTypes, faction, "worker"))
+                                                                           .setTownHall(this.findType(this.unitTypes, faction, "townHall"))
+                                                                           .setSupplyProvider(this.findType(this.unitTypes, faction, "supplyProvider"));
         List<String> kinds = faction.getTextList("resourceKinds");
         List<String> startUnits = faction.getTextList("startUnits");
 
         for (int index = 0; index < kinds.size(); index++) {
-            builder.addResourceKind(requireType(this.resourceKinds, kinds.get(index), faction.getLocation("resourceKinds") + "[" + index + "]"));
+            builder.addResourceKind(this.requireType(this.resourceKinds, kinds.get(index), faction.getLocation("resourceKinds") + "[" + index + "]"));
         }
 
         for (int index = 0; index < startUnits.size(); index++) {
-            builder.addStartUnit(requireType(this.unitTypes, startUnits.get(index), faction.getLocation("startUnits") + "[" + index + "]"));
+            builder.addStartUnit(this.requireType(this.unitTypes, startUnits.get(index), faction.getLocation("startUnits") + "[" + index + "]"));
         }
 
         return builder.build();
@@ -278,14 +299,14 @@ final class PackContentReader {
     private @NotNull UnitDefinition readUnit(@NotNull JsonObjectReader unit) throws IOException {
         checkFields(unit, UNIT_FIELDS);
 
-        UnitDefinition.Builder builder = new UnitDefinition.Builder().setFaction(findType(this.factions, unit, "faction"))
-                                                                     .setMotionProfile(findType(this.motionProfiles, unit, "motionProfile"))
+        UnitDefinition.Builder builder = new UnitDefinition.Builder().setFaction(this.findType(this.factions, unit, "faction"))
+                                                                     .setMotionProfile(this.findType(this.motionProfiles, unit, "motionProfile"))
                                                                      .setHitPoints(unit.getInt("hitPoints", 0))
                                                                      .setArmor(unit.getInt("armor", 0))
                                                                      .setSightRange(unit.getInt("sightRange", 0))
                                                                      .setTargetAcquisitionRange(unit.getInt("targetAcquisitionRange", 0))
-                                                                     .setGroundWeapon(findType(this.weaponTypes, unit, "groundWeapon"))
-                                                                     .setAirWeapon(findType(this.weaponTypes, unit, "airWeapon"))
+                                                                     .setGroundWeapon(this.findType(this.weaponTypes, unit, "groundWeapon"))
+                                                                     .setAirWeapon(this.findType(this.weaponTypes, unit, "airWeapon"))
                                                                      .setCost(this.readCost(unit))
                                                                      .setBuildTime(unit.getInt("buildTime", 0))
                                                                      .setSupplyProvided(unit.getInt("supplyProvided", 0))
@@ -309,7 +330,7 @@ final class PackContentReader {
                 String kind = String.valueOf(name);
 
                 builder.setIdleOrder(parseConstant(ControllerKind.class, kind, idleOrders.getLocation(kind)),
-                                     requireType(this.orderTypes, idleOrders.getText(kind), idleOrders.getLocation(kind)));
+                                     this.requireType(this.orderTypes, idleOrders.getText(kind), idleOrders.getLocation(kind)));
             }
         }
 
@@ -327,7 +348,7 @@ final class PackContentReader {
         for (Object name : cost.getNames()) {
             String kind = String.valueOf(name);
 
-            builder.add(requireType(this.resourceKinds, kind, cost.getLocation(kind)), cost.getInt(kind));
+            builder.add(this.requireType(this.resourceKinds, kind, cost.getLocation(kind)), cost.getInt(kind));
         }
 
         return builder.build();
@@ -362,7 +383,7 @@ final class PackContentReader {
 
         for (Object name : requirements.getNames()) {
             String id = String.valueOf(name);
-            UnitType type = requireType(this.unitTypes, id, requirements.getLocation(id));
+            UnitType type = this.requireType(this.unitTypes, id, requirements.getLocation(id));
 
             builder.requireBuild(type, Requirement.allOf(this.readConditions(requirements.getArray(id), requirements.getLocation(id))));
         }
@@ -388,7 +409,7 @@ final class PackContentReader {
             UnitType[] actors = new UnitType[ids.size()];
 
             for (int index = 0; index < actors.length; index++) {
-                actors[index] = requireType(this.unitTypes, ids.get(index), condition.getLocation("actor"));
+                actors[index] = this.requireType(this.unitTypes, ids.get(index), condition.getLocation("actor"));
             }
 
             return new ActorTypeCondition(actors);
@@ -396,7 +417,7 @@ final class PackContentReader {
 
         if (condition.has("completed") && condition.getNames().size() <= COMPLETED_CONDITION_FIELD_LIMIT &&
             (condition.getNames().size() == 1 || condition.has("count"))) {
-            UnitType type = requireType(this.unitTypes, condition.getText("completed"), condition.getLocation("completed"));
+            UnitType type = this.requireType(this.unitTypes, condition.getText("completed"), condition.getLocation("completed"));
 
             return new CompletedUnitCondition(type, condition.getInt("count", 1));
         }

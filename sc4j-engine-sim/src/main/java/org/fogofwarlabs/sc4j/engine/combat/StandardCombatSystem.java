@@ -2,25 +2,24 @@ package org.fogofwarlabs.sc4j.engine.combat;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.combat.DamageHit;
-import org.fogofwarlabs.sc4j.engine.content.combat.DamageKind;
 import org.fogofwarlabs.sc4j.engine.content.combat.DamageLayer;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.definition.WeaponTarget;
-import org.fogofwarlabs.sc4j.engine.content.modifier.Stat;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
 import org.fogofwarlabs.sc4j.engine.content.table.WeaponTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.DamageKind;
+import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnReset;
-import org.fogofwarlabs.sc4j.engine.entity.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
@@ -583,12 +582,10 @@ public final class StandardCombatSystem implements CombatSystem {
         }
 
         EntityPool<Unit> pool = requireAttached(this.units);
-        SlotList used = pool.getUsedSlots();
         Unit nearest = null;
         long nearestDistance = (long) range * range;
 
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            Unit candidate = pool.get(index);
+        for (Unit candidate = pool.getFirstUsed(); candidate != null; candidate = pool.getNextUsed(candidate)) {
             long distanceX = candidate.getPositionX() - unit.getPositionX();
             long distanceY = candidate.getPositionY() - unit.getPositionY();
             long distance = distanceX * distanceX + distanceY * distanceY;
@@ -769,10 +766,8 @@ public final class StandardCombatSystem implements CombatSystem {
         }
 
         EntityPool<Unit> pool = requireAttached(this.units);
-        SlotList used = pool.getUsedSlots();
 
-        for (int index = used.getFirst(); index != SlotList.NONE && !found.isFull(); index = used.getNext(index)) {
-            Unit unit = pool.get(index);
+        for (Unit unit = pool.getFirstUsed(); unit != null && !found.isFull(); unit = pool.getNextUsed(unit)) {
             long distanceX = unit.getPositionX() - x;
             long distanceY = unit.getPositionY() - y;
 

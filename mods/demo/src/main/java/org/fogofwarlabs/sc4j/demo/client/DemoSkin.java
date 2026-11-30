@@ -15,9 +15,9 @@ import org.fogofwarlabs.sc4j.engine.client.render.PictureScaling;
 import org.fogofwarlabs.sc4j.engine.client.render.SliceFill;
 import org.fogofwarlabs.sc4j.engine.client.skin.*;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
@@ -180,7 +180,7 @@ public final class DemoSkin implements AutoCloseable {
                                          .setSupplyIcon(faction, pictures.getPicture(createFactionKey(faction, SUPPLY)));
 
         for (OrderType orderType : content.getOrders().getOrderTypes()) {
-            Picture icon = pictures.findPicture(createFactionKey(faction, ORDER_PREFIX + orderType.getDebugName()));
+            Picture icon = pictures.findPicture(createFactionKey(faction, ORDER_PREFIX + orderType.getId().getName()));
 
             if (icon != null) {
                 builder.setOrderIcon(orderType, icon);
@@ -188,8 +188,8 @@ public final class DemoSkin implements AutoCloseable {
         }
 
         for (UnitType unitType : content.getUnitTypes()) {
-            Picture icon = pictures.findPicture(ResourceKey.of(ICON_PREFIX + unitType.getDebugName()));
-            Picture portrait = pictures.findPicture(ResourceKey.of(PORTRAIT_PREFIX + unitType.getDebugName()));
+            Picture icon = pictures.findPicture(ResourceKey.of(ICON_PREFIX + unitType.getId().getName()));
+            Picture portrait = pictures.findPicture(ResourceKey.of(PORTRAIT_PREFIX + unitType.getId().getName()));
 
             if (icon != null) {
                 builder.setUnitIcon(unitType, icon);
@@ -201,7 +201,7 @@ public final class DemoSkin implements AutoCloseable {
         }
 
         for (ResourceKind kind : content.getResourceKinds()) {
-            Picture icon = pictures.findPicture(ResourceKey.of(RESOURCE_PREFIX + kind.getDebugName()));
+            Picture icon = pictures.findPicture(ResourceKey.of(RESOURCE_PREFIX + kind.getId().getName()));
 
             if (icon != null) {
                 builder.setResourceIcon(kind, icon);
@@ -266,7 +266,7 @@ public final class DemoSkin implements AutoCloseable {
     }
 
     private static @NotNull ResourceKey createFactionKey(@NotNull Faction faction, @NotNull String piece) {
-        return ResourceKey.of(faction.getDebugName() + SEPARATOR + piece);
+        return ResourceKey.of(faction.getId().getName() + SEPARATOR + piece);
     }
 
     private final @NotNull PictureRenderer pictures;
@@ -334,7 +334,7 @@ public final class DemoSkin implements AutoCloseable {
      * @throws IOException if the picture cannot be read
      */
     public void drawLoadingScreen(@NotNull Canvas canvas, @NotNull Faction faction) throws IOException {
-        this.drawScreen(canvas, LOADING_PREFIX + faction.getDebugName());
+        this.drawScreen(canvas, LOADING_PREFIX + faction.getId().getName());
     }
 
     /**
@@ -352,7 +352,7 @@ public final class DemoSkin implements AutoCloseable {
             return;
         }
 
-        Picture picture = this.pictures.getPicture(ResourceKey.of(EMBLEM_PREFIX + faction.getDebugName()));
+        Picture picture = this.pictures.getPicture(ResourceKey.of(EMBLEM_PREFIX + faction.getId().getName()));
         float half = size / HALF;
 
         this.pictures.draw(canvas, picture, centerX - half, centerY - half, size, size, PictureScaling.FIT, PictureRenderer.NO_TEAM_COLOR,

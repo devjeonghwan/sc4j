@@ -2,9 +2,10 @@ package org.fogofwarlabs.sc4j.engine.economy;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
@@ -13,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 
@@ -28,6 +30,8 @@ import java.io.IOException;
  * player order, then kind or faction order.
  */
 public final class StandardEconomySystem implements EconomySystem, StateHashContributor, SnapshotContributor {
+    private @Nullable TypeRegistry<ResourceKind> resourceKinds;
+    private @Nullable TypeRegistry<Faction> factions;
     private int playerCount;
     private int resourceKindCount;
     private int factionCount;
@@ -40,6 +44,8 @@ public final class StandardEconomySystem implements EconomySystem, StateHashCont
      * Creates a {@link StandardEconomySystem} instance; it holds no value until it is attached.
      */
     public StandardEconomySystem() {
+        this.resourceKinds     = null;
+        this.factions          = null;
         this.playerCount       = 0;
         this.resourceKindCount = 0;
         this.factionCount      = 0;
@@ -58,6 +64,8 @@ public final class StandardEconomySystem implements EconomySystem, StateHashCont
     public void attach(@NotNull Game game) {
         ContentDefinition content = game.getContent().getDefinition();
 
+        this.resourceKinds     = content.getResourceKinds();
+        this.factions          = content.getFactions().getTypes();
         this.playerCount       = game.getPlayerCount();
         this.resourceKindCount = content.getResourceKinds().getCount();
         this.factionCount      = content.getFactions().getCount();
@@ -192,7 +200,8 @@ public final class StandardEconomySystem implements EconomySystem, StateHashCont
 
     private int getAmountIndex(@NotNull Player player, @NotNull ResourceKind resourceKind) {
         int playerIndex = player.getIndex();
-        int kindIndex = resourceKind.getIndex();
+        TypeRegistry<ResourceKind> kinds = this.resourceKinds;
+        int kindIndex = kinds != null ? kinds.indexOf(resourceKind) : TypeRegistry.NO_INDEX;
 
         if (playerIndex < 0 || playerIndex >= this.playerCount || kindIndex < 0 || kindIndex >= this.resourceKindCount) {
             throw Exceptions.newIndexOutOfBoundsException("No resource {0} of {1} in this game.", resourceKind, player);
@@ -203,7 +212,8 @@ public final class StandardEconomySystem implements EconomySystem, StateHashCont
 
     private int getSupplyIndex(@NotNull Player player, @NotNull Faction faction) {
         int playerIndex = player.getIndex();
-        int factionIndex = faction.getIndex();
+        TypeRegistry<Faction> attachedFactions = this.factions;
+        int factionIndex = attachedFactions != null ? attachedFactions.indexOf(faction) : TypeRegistry.NO_INDEX;
 
         if (playerIndex < 0 || playerIndex >= this.playerCount || factionIndex < 0 || factionIndex >= this.factionCount) {
             throw Exceptions.newIndexOutOfBoundsException("No supply of faction {0} of {1} in this game.", faction, player);

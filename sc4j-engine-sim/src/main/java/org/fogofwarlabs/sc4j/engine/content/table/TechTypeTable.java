@@ -1,13 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.content.table;
 
 import org.fogofwarlabs.sc4j.engine.content.definition.TechDefinition;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.TableKind;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.TechType;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -21,7 +21,7 @@ import java.io.IOException;
  * <p>
  * The engine columns, in state hash order, are {@code faction}, {@code cost}, {@code researchTime} and
  * {@code energyCost}. A cost column holds one value per type and resource kind, type-major. A type reference holds the
- * index of the referenced type, {@link ContentType#NO_INDEX} for none. The extension columns the mod registered for
+ * index of the referenced type, {@link TypeRegistry#NO_INDEX} for none. The extension columns the mod registered for
  * {@link TableKind#TECH} follow ({@link #getExtensionColumns()}).
  * <p>
  * The values start as the {@link TechDefinition} of each type and may be written during the game; see {@link TypeTable}
@@ -43,7 +43,7 @@ public final class TechTypeTable extends TypeTable {
      * @throws IllegalArgumentException if a definition refers to a type that is not registered in the content
      */
     TechTypeTable(@NotNull ContentDefinition content) {
-        super(content, content.getTechTypes().getCount(), content.getColumns(TableKind.TECH));
+        super(content, content.getTechTypes().getTypes(), content.getColumns(TableKind.TECH));
 
         DefinitionRegistry<TechType, TechDefinition> definitions = content.getTechTypes();
         int count = this.getCount();
@@ -73,12 +73,12 @@ public final class TechTypeTable extends TypeTable {
      * @throws IndexOutOfBoundsException if the stored index names no registered type
      */
     public @Nullable Faction getFaction(@NotNull TechType type) {
-        return resolve(this.getContent().getFactions().getTypes(), this.faction[type.getIndex()]);
+        return resolve(this.getContent().getFactions().getTypes(), this.faction[this.indexOf(type)]);
     }
 
     /**
      * @param typeIndex the index of the tech type
-     * @return the index of the faction that researches the tech, or {@link ContentType#NO_INDEX} for none
+     * @return the index of the faction that researches the tech, or {@link TypeRegistry#NO_INDEX} for none
      */
     public int getFactionIndex(int typeIndex) {
         return this.faction[typeIndex];
@@ -91,7 +91,7 @@ public final class TechTypeTable extends TypeTable {
      * @param value the faction registered in the same content, or {@code null} for none
      */
     public void setFaction(@NotNull TechType type, @Nullable Faction value) {
-        this.faction[type.getIndex()] = ContentType.indexOf(value);
+        this.faction[this.indexOf(type)] = this.getContent().requireIndex(value);
 
         this.recordWrite();
     }
@@ -100,7 +100,7 @@ public final class TechTypeTable extends TypeTable {
      * Sets the faction that researches the tech.
      *
      * @param typeIndex the index of the tech type
-     * @param value     the index of the referenced type, or {@link ContentType#NO_INDEX} for none
+     * @param value     the index of the referenced type, or {@link TypeRegistry#NO_INDEX} for none
      */
     public void setFactionIndex(int typeIndex, int value) {
         this.faction[typeIndex] = value;
@@ -116,7 +116,7 @@ public final class TechTypeTable extends TypeTable {
      * @return the amount
      */
     public int getCost(@NotNull TechType type, @NotNull ResourceKind kind) {
-        return this.cost[type.getIndex() * this.resourceKindCount + kind.getIndex()];
+        return this.cost[this.indexOf(type) * this.resourceKindCount + this.getContent().getResourceKinds().indexOf(kind)];
     }
 
     /**
@@ -138,7 +138,7 @@ public final class TechTypeTable extends TypeTable {
      * @param value the amount
      */
     public void setCost(@NotNull TechType type, @NotNull ResourceKind kind, int value) {
-        this.cost[type.getIndex() * this.resourceKindCount + kind.getIndex()] = value;
+        this.cost[this.indexOf(type) * this.resourceKindCount + this.getContent().getResourceKinds().indexOf(kind)] = value;
 
         this.recordWrite();
     }
@@ -161,7 +161,7 @@ public final class TechTypeTable extends TypeTable {
      * @return the research time in ticks
      */
     public int getResearchTime(@NotNull TechType type) {
-        return this.researchTime[type.getIndex()];
+        return this.researchTime[this.indexOf(type)];
     }
 
     /**
@@ -179,7 +179,7 @@ public final class TechTypeTable extends TypeTable {
      * @param value the value
      */
     public void setResearchTime(@NotNull TechType type, int value) {
-        this.researchTime[type.getIndex()] = value;
+        this.researchTime[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -201,7 +201,7 @@ public final class TechTypeTable extends TypeTable {
      * @return the energy one use costs, in the energy unit of the mod
      */
     public int getEnergyCost(@NotNull TechType type) {
-        return this.energyCost[type.getIndex()];
+        return this.energyCost[this.indexOf(type)];
     }
 
     /**
@@ -219,7 +219,7 @@ public final class TechTypeTable extends TypeTable {
      * @param value the value
      */
     public void setEnergyCost(@NotNull TechType type, int value) {
-        this.energyCost[type.getIndex()] = value;
+        this.energyCost[this.indexOf(type)] = value;
 
         this.recordWrite();
     }

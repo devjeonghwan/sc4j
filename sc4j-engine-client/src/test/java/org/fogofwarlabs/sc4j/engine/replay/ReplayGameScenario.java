@@ -7,7 +7,6 @@ import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.map.*;
@@ -71,11 +70,9 @@ public final class ReplayGameScenario {
 
     private static @Nullable Unit findUnit(@NotNull Game game, @NotNull Player owner) {
         EntityPool<Unit> units = game.getUnits();
-        SlotList used = units.getUsedSlots();
-
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            if (units.get(index).getOwner() == owner) {
-                return units.get(index);
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+            if (unit.getOwner() == owner) {
+                return unit;
             }
         }
 

@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.engine.animation.instruction;
 import org.fogofwarlabs.sc4j.engine.animation.*;
 import org.fogofwarlabs.sc4j.engine.animation.system.AnimationRunner;
 import org.fogofwarlabs.sc4j.engine.animation.system.AnimationState;
+import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.ImageType;
 import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
 import org.fogofwarlabs.sc4j.engine.entity.Image;
@@ -25,7 +27,7 @@ final class CallTest {
     private static final int SKIPPED_FRAME = 9;
     private static final int CALLED_FRAME = 1;
     private static final int RETURNED_FRAME = 2;
-    private static final @NotNull AnimationKind MAIN = AnimationKind.of(0, "main");
+    private static final @NotNull AnimationKind MAIN = new AnimationKind(ContentId.of("test", "main"));
     private static final @NotNull Image OBJECT_IMAGE = new Image(OBJECT);
 
     /**
@@ -54,11 +56,12 @@ final class CallTest {
         int[] frames = new int[STATE_LENGTH];
         List<AnimationInstruction> instructions = List.of(new Call(3), new ShowFrame(SKIPPED_FRAME), new ShowFrame(RETURNED_FRAME),
                                                           new ShowFrame(CALLED_FRAME), new Wait(1), Return.INSTANCE, new Wait(1), End.INSTANCE);
-        AnimationProgram program = new AnimationProgram(0, "native", instructions, List.of(new AnimationLabel("main", 0)),
+        AnimationProgram program = new AnimationProgram(ContentId.of("test", "native"), instructions, List.of(new AnimationLabel("main", 0)),
                                                         new int[]{2, 6, 6, 4, 5, 6, 7, 8});
-        AnimationSet set = new AnimationSet.Builder(0, "test").setAnimation(MAIN, program, 0).build();
+        AnimationSet set = new AnimationSet.Builder(ContentId.of("test", "test")).setAnimation(MAIN, program, 0).build();
+        AnimationLibrary library = new AnimationLibrary(List.of(MAIN), List.of(program), List.of(set));
         PcgRandom random = new PcgRandom(SEED, PcgRandom.DEFAULT_STREAM);
-        AnimationRunner runner = new AnimationRunner(new AnimationState(STATE_LENGTH, CALL_STACK_CAPACITY),
+        AnimationRunner runner = new AnimationRunner(new AnimationState(library, STATE_LENGTH, CALL_STACK_CAPACITY),
                                                      (image, frame) -> frames[image.getIndex()] = frame, new NoEffects(),
                                                      random, INSTRUCTION_LIMIT);
 

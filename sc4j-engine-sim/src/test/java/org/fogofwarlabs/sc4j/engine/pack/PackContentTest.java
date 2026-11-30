@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.pack;
 
 import org.fogofwarlabs.sc4j.engine.content.definition.*;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
@@ -24,14 +24,14 @@ import java.util.List;
  */
 final class PackContentTest {
     private static final @NotNull String RESOURCE_ROOT = "packs/valley";
-    private static final @NotNull String CONTENT_MANIFEST = "{\"format\": 1, \"content\": \"content.json\"}";
+    private static final @NotNull String CONTENT_MANIFEST = "{\"format\": 1, \"namespace\": \"test\", \"content\": \"content.json\"}";
 
     private final @NotNull OrderType idle;
     private final @NotNull OrderType guard;
 
     PackContentTest() {
-        this.idle  = new OrderType("idle");
-        this.guard = new OrderType("guard");
+        this.idle  = new OrderType(ContentId.of("test", "idle"));
+        this.guard = new OrderType(ContentId.of("test", "guard"));
     }
 
     @Test
@@ -51,26 +51,26 @@ final class PackContentTest {
         content.register(registry);
 
         ContentDefinition definition = registry.build();
-        UnitType farmer = content.requireUnitType("farmer");
-        UnitType hall = content.requireUnitType("hall");
+        UnitType farmer = content.requireUnitType(ContentId.of("test", "farmer"));
+        UnitType hall = content.requireUnitType(ContentId.of("test", "hall"));
         UnitDefinition farmerDefinition = definition.getUnitTypes().getDefinition(farmer);
-        UnitDefinition mineDefinition = definition.getUnitTypes().getDefinition(content.requireUnitType("mine"));
+        UnitDefinition mineDefinition = definition.getUnitTypes().getDefinition(content.requireUnitType(ContentId.of("test", "mine")));
         UnitDefinition hallDefinition = definition.getUnitTypes().getDefinition(hall);
-        FactionDefinition valley = definition.getFactions().getDefinition(content.requireFaction("valley"));
+        FactionDefinition valley = definition.getFactions().getDefinition(content.requireFaction(ContentId.of("test", "valley")));
         WeaponDefinition sling = definition.getWeaponTypes().getDefinition(definition.getWeaponTypes().getTypes().get(1));
 
-        Assertions.assertEquals(List.of("gold", "wood"), content.getResourceKinds().stream().map(ResourceKind::getDebugName).toList());
-        Assertions.assertEquals(List.of("mine", "farmer", "hall", "barn", "slinger"), content.getUnitTypes().stream().map(UnitType::getDebugName).toList());
+        Assertions.assertEquals(List.of("gold", "wood"), content.getResourceKinds().stream().map(type -> type.getId().getName()).toList());
+        Assertions.assertEquals(List.of("mine", "farmer", "hall", "barn", "slinger"), content.getUnitTypes().stream().map(type -> type.getId().getName()).toList());
         Assertions.assertEquals(40, farmerDefinition.getHitPoints());
         Assertions.assertEquals(6, farmerDefinition.getCollisionLeft());
         Assertions.assertEquals(6, farmerDefinition.getCollisionDown());
-        Assertions.assertEquals(50, farmerDefinition.getCost().getAmount(content.requireResourceKind("gold")));
+        Assertions.assertEquals(50, farmerDefinition.getCost().getAmount(content.requireResourceKind(ContentId.of("test", "gold"))));
         Assertions.assertSame(this.idle, farmerDefinition.getIdleOrder(ControllerKind.COMPUTER));
         Assertions.assertNull(farmerDefinition.getIdleOrder(ControllerKind.NEUTRAL));
         Assertions.assertNotEquals(0, farmerDefinition.getTraits() & UnitTrait.WORKER.getMask());
         Assertions.assertEquals(31, mineDefinition.getCollisionLeft());
         Assertions.assertEquals(29, mineDefinition.getCollisionDown());
-        Assertions.assertEquals(50, hallDefinition.getCost().getAmount(content.requireResourceKind("wood")));
+        Assertions.assertEquals(50, hallDefinition.getCost().getAmount(content.requireResourceKind(ContentId.of("test", "wood"))));
         Assertions.assertNotEquals(0, hallDefinition.getTraits() & UnitTrait.RESOURCE_DEPOT.getMask());
         Assertions.assertSame(farmer, valley.getWorker());
         Assertions.assertSame(hall, valley.getTownHall());
@@ -81,7 +81,7 @@ final class PackContentTest {
         Assertions.assertEquals(WeaponTarget.GROUND.getMask(), sling.getTargets());
         Assertions.assertSame(definition.getMotionProfiles().getTypes().get(1), sling.getProjectile());
         Assertions.assertNotNull(content.getRequirements());
-        Assertions.assertThrows(IllegalArgumentException.class, () -> content.requireUnitType("knight"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> content.requireUnitType(ContentId.of("test", "knight")));
     }
 
     @Test
@@ -93,12 +93,13 @@ final class PackContentTest {
         this.assertBroken(directory.resolve("condition"),
                           "{\"format\": 1, \"units\": {\"a\": {}}, \"requirements\": {\"a\": [{\"actor\": \"a\", \"completed\": \"a\"}]}}",
                           "requirements.a[0]");
+        this.assertBroken(directory.resolve("namespace"), "{\"format\": 1, \"units\": {\"other:a\": {}}}", "other:a");
         this.assertBroken(directory.resolve("format"), "{\"format\": 2, \"races\": {}}", "format 2");
     }
 
     @Test
     void read_content_should_fail_for_a_pack_without_content_file(@TempDir @NotNull Path directory) throws IOException {
-        Files.writeString(directory.resolve(PackManifest.FILE_NAME), "{\"format\": 1}");
+        Files.writeString(directory.resolve(PackManifest.FILE_NAME), "{\"format\": 1, \"namespace\": \"test\"}");
 
         try (StandardPack pack = StandardPack.open(directory)) {
             Assertions.assertFalse(pack.hasContent());

@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.WeaponTarget;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
@@ -35,11 +36,11 @@ final class ProjectileLandingTest {
     private final @NotNull UnitType target;
 
     ProjectileLandingTest() {
-        this.stone   = new MotionProfile("stone");
-        this.sling   = new WeaponType("sling");
-        this.mortar  = new WeaponType("mortar");
-        this.slinger = new UnitType("slinger");
-        this.target  = new UnitType("target");
+        this.stone   = new MotionProfile(ContentId.of("test", "stone"));
+        this.sling   = new WeaponType(ContentId.of("test", "sling"));
+        this.mortar  = new WeaponType(ContentId.of("test", "mortar"));
+        this.slinger = new UnitType(ContentId.of("test", "slinger"));
+        this.target  = new UnitType(ContentId.of("test", "target"));
     }
 
     @Test

@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -30,9 +31,9 @@ final class ConstructBuildingCommandTypeTest {
     private final @NotNull ConstructBuildingCommandType construct;
 
     ConstructBuildingCommandTypeTest() {
-        this.walker    = new MotionProfile("walker");
-        this.soldier   = new UnitType("soldier");
-        this.barracks  = new UnitType("barracks");
+        this.walker    = new MotionProfile(ContentId.of("test", "walker"));
+        this.soldier   = new UnitType(ContentId.of("test", "soldier"));
+        this.barracks  = new UnitType(ContentId.of("test", "barracks"));
         this.construct = new ConstructBuildingCommandType(CONSTRUCT_ID, 0);
     }
 
@@ -49,8 +50,8 @@ final class ConstructBuildingCommandTypeTest {
 
         Assertions.assertEquals(ConstructBuildingCommandType.PAYLOAD_LENGTH, output.toByteArray().length);
         Assertions.assertEquals(CONSTRUCT_ID, this.construct.getId());
-        Assertions.assertEquals(construction.getWorkerHandle(), read.getWorkerHandle());
-        Assertions.assertEquals(this.barracks.getIndex(), read.getBuildingTypeIndex());
+        Assertions.assertEquals(construction.getWorker(), read.getWorker());
+        Assertions.assertEquals(game.getContent().getUnitTypes().indexOf(this.barracks), read.getBuildingTypeIndex());
         Assertions.assertEquals(-16, read.getSiteX());
         Assertions.assertEquals(640, read.getSiteY());
     }

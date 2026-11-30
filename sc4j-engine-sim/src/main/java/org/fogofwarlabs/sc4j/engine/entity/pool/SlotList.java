@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.engine.entity.pool;
 
-import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -11,11 +10,12 @@ import java.util.Arrays;
 /**
  * Links slot indices {@code 1} up to the capacity into one doubly linked list; {@link #NONE} ends the list.
  * <p>
+ * A pool keeps its free and used slots in two lists and hands the free list only to its {@link SlotPolicy}; no other caller sees a list.
  * The list keeps no membership flag: the owner of the list adds an index only when it is not linked and removes it only
  * when it is. The raw setters write one link or end as they are, for mods that reproduce another engine's list writes;
  * they do not update the size.
  */
-public final class SlotList implements SnapshotContributor {
+public final class SlotList {
     /**
      * The index that ends the list and names no slot.
      */
@@ -33,7 +33,7 @@ public final class SlotList implements SnapshotContributor {
      *
      * @param capacity the highest slot index
      */
-    public SlotList(int capacity) {
+    SlotList(int capacity) {
         this.nextIndices     = new int[capacity + 1];
         this.previousIndices = new int[capacity + 1];
 
@@ -236,8 +236,7 @@ public final class SlotList implements SnapshotContributor {
      *
      * @param writer the writer of the snapshot
      */
-    @Override
-    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+    void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         writer.writeInt(this.firstIndex);
         writer.writeInt(this.lastIndex);
         writer.writeInt(this.size);
@@ -251,8 +250,7 @@ public final class SlotList implements SnapshotContributor {
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or holds another capacity
      */
-    @Override
-    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+    void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         this.firstIndex = reader.readInt();
         this.lastIndex  = reader.readInt();
         this.size       = reader.readInt();

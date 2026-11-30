@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
@@ -34,8 +35,8 @@ final class StandardTriggerSystemTest {
     private final @NotNull List<@NotNull String> events;
 
     StandardTriggerSystemTest() {
-        this.tower   = new UnitType("tower");
-        this.soldier = new UnitType("soldier");
+        this.tower   = new UnitType(ContentId.of("test", "tower"));
+        this.soldier = new UnitType(ContentId.of("test", "soldier"));
         this.events  = new ArrayList<>();
     }
 

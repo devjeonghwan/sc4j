@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.economy.GatherBehavior;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
@@ -24,7 +25,7 @@ import java.util.List;
  * demo's command stream: the engine order, training, construction, cancel and rally commands, the commands a player sends.
  * <p>
  * The orders: idle, guard (the idle order of fighting units, attacks what comes near), move, stop, attack, attack-move, patrol, hold
- * position, gather, return resources and build. Each order type's debug name is the id the pack content names it by.
+ * position, gather, return resources and build. Each order type has the content id {@code namespace:name} the pack content names it by.
  */
 public final class DemoOrders {
     /**
@@ -90,19 +91,21 @@ public final class DemoOrders {
 
     /**
      * Creates a {@link DemoOrders} instance with new order types and the frozen command registry.
+     *
+     * @param namespace the content namespace of the order types, the namespace of the demo's pack
      */
-    public DemoOrders() {
-        this.idle            = new OrderType("idle");
-        this.guard           = new OrderType("guard");
-        this.move            = new OrderType("move");
-        this.stop            = new OrderType("stop");
-        this.attack          = new OrderType("attack");
-        this.attackMove      = new OrderType("attack-move");
-        this.patrol          = new OrderType("patrol");
-        this.holdPosition    = new OrderType("hold-position");
-        this.gather          = new OrderType("gather");
-        this.returnResources = new OrderType("return-resources");
-        this.build           = new OrderType("build");
+    public DemoOrders(@NotNull String namespace) {
+        this.idle            = new OrderType(ContentId.of(namespace, "idle"));
+        this.guard           = new OrderType(ContentId.of(namespace, "guard"));
+        this.move            = new OrderType(ContentId.of(namespace, "move"));
+        this.stop            = new OrderType(ContentId.of(namespace, "stop"));
+        this.attack          = new OrderType(ContentId.of(namespace, "attack"));
+        this.attackMove      = new OrderType(ContentId.of(namespace, "attack-move"));
+        this.patrol          = new OrderType(ContentId.of(namespace, "patrol"));
+        this.holdPosition    = new OrderType(ContentId.of(namespace, "hold-position"));
+        this.gather          = new OrderType(ContentId.of(namespace, "gather"));
+        this.returnResources = new OrderType(ContentId.of(namespace, "return-resources"));
+        this.build           = new OrderType(ContentId.of(namespace, "build"));
 
         this.orderCommand     = new IssueOrderCommandType(ORDER_COMMAND_ID, INSTRUCTION_LIMIT);
         this.trainCommand     = new TrainUnitCommandType(TRAIN_COMMAND_ID);

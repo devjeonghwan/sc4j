@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -12,22 +12,26 @@ import java.util.List;
 
 /**
  * Writes and reads a {@link GameSetup} in the engine's wire form, for the network lobby's start and the engine replay: the map reference, the
- * player slots, the seed, the options and the pool sizes. Factions and options cross by their position in the codec's lists, which every machine
- * of a mod builds in the same order; option values are {@link Integer}, {@link Long}, {@link Boolean} or {@link String} objects. The map
- * reference and the faction have their own wire forms ({@link #writeMap}, {@link #writeFaction}), for a lobby that names them before the start.
+ * player slots and the player count, the seed, the options and the pool sizes. Factions cross by their content id, options by their position
+ * in the codec's options, which every machine of a mod builds in the same order; option values are {@link Integer}, {@link Long},
+ * {@link Boolean} or {@link String} objects. The map reference and the faction have their own wire forms ({@link #writeMap},
+ * {@link #writeFaction}), for a lobby that names them before the start.
  * <p>
- * Wire format ({@link DataOutput}, big-endian): the map name (modified UTF-8), the map digest (its length in four bytes, then its bytes), the
- * player count (one byte) and per player its slot index, controller kind ({@link ControllerKind} position), team and color index (four bytes
- * each) and its faction position (two bytes, {@code -1} for none); the seed (eight bytes); the option count (two bytes) and per option its
- * position (two bytes), its value kind (one byte: {@code 1} integer, {@code 2} long, {@code 3} boolean, {@code 4} string) and its value; then
- * a byte {@code 1} and the six pool sizes (units, sprites, images, orders, paths, projectiles, four bytes each) if the setup sets them, a byte
+ * Wire format ({@link DataOutput}, big-endian): the map name (modified UTF-8), the map digest (its length in four bytes, then its bytes), the number
+ * of slots (one byte) and per player its slot index, controller kind ({@link ControllerKind} position), team and color index (four bytes each) and
+ * its faction ({@link #writeFaction}); the player count (four bytes); the seed (eight bytes); the option count (two bytes) and per option its
+ * position (two bytes), its value kind (one byte: {@code 1} integer, {@code 2} long, {@code 3} boolean, {@code 4} string) and its value; then a byte
+ * {@code 1} and the six pool sizes (units, sprites, images, orders, paths, projectiles, four bytes each) if the setup sets them, a byte
  * {@code 0} otherwise.
  */
 public final class GameSetupCodec {
     private static final int MAXIMUM_DIGEST_LENGTH = 1 << 24;
     private static final int MAXIMUM_PLAYERS = 0xFF;
     private static final int MAXIMUM_OPTIONS = 0xFFFF;
-    private static final int NO_FACTION = -1;
+    /**
+     * The wire form of no faction: an empty content id.
+     */
+    private static final @NotNull String NO_FACTION = "";
     private static final int INTEGER_VALUE = 1;
     private static final int LONG_VALUE = 2;
     private static final int BOOLEAN_VALUE = 3;
@@ -39,7 +43,7 @@ public final class GameSetupCodec {
     /**
      * Creates a {@link GameSetupCodec} instance.
      *
-     * @param factions the factions a player slot may name, in the mod's order; copied
+     * @param factions the factions a player slot may name; copied
      * @param options  the options a setup may set, in the mod's order; copied
      */
     public GameSetupCodec(@NotNull List<@NotNull Faction> factions, @NotNull List<@NotNull GameOption<?>> options) {
@@ -91,7 +95,7 @@ public final class GameSetupCodec {
     }
 
     /**
-     * Writes a faction in the wire form: its position in the codec's factions (two bytes), {@code -1} for none.
+     * Writes a faction in the wire form: its content id (modified UTF-8), empty for none.
      *
      * @param faction the faction, or {@code null} for none
      * @param output  the output
@@ -99,13 +103,11 @@ public final class GameSetupCodec {
      * @throws IllegalArgumentException if the codec does not know the faction
      */
     public void writeFaction(@Nullable Faction faction, @NotNull DataOutput output) throws IOException {
-        int factionPosition = faction == null ? NO_FACTION : this.factions.indexOf(faction);
-
-        if (faction != null && factionPosition < 0) {
+        if (faction != null && !this.factions.contains(faction)) {
             throw Exceptions.newIllegalArgumentException("The setup codec does not know the faction {0}.", faction);
         }
 
-        output.writeShort(factionPosition);
+        output.writeUTF(faction != null ? faction.getId().toString() : NO_FACTION);
     }
 
     /**
@@ -116,13 +118,19 @@ public final class GameSetupCodec {
      * @throws IOException if the input ends early or names no faction of the codec
      */
     public @Nullable Faction readFaction(@NotNull DataInput input) throws IOException {
-        int factionPosition = input.readShort();
+        String id = input.readUTF();
 
-        if (factionPosition < NO_FACTION || factionPosition >= this.factions.size()) {
-            throw Exceptions.newIOException("Invalid faction position: {0}", factionPosition);
+        if (id.equals(NO_FACTION)) {
+            return null;
         }
 
-        return factionPosition == NO_FACTION ? null : this.factions.get(factionPosition);
+        for (Faction faction : this.factions) {
+            if (faction.getId().toString().equals(id)) {
+                return faction;
+            }
+        }
+
+        throw Exceptions.newIOException("Unknown faction: {0}", id);
     }
 
     /**
@@ -161,6 +169,7 @@ public final class GameSetupCodec {
             this.writeFaction(player.getFaction(), output);
         }
 
+        output.writeInt(setup.getPlayerCount());
         output.writeLong(setup.getSeed());
         output.writeShort(options.getCount());
 
@@ -191,23 +200,28 @@ public final class GameSetupCodec {
         MapReference map = this.readMap(input);
         String mapName = map.getName();
         GameSetup.Builder builder = new GameSetup.Builder(map);
-        int playerCount = input.readUnsignedByte();
+        int slotCount = input.readUnsignedByte();
         ControllerKind[] kinds = ControllerKind.values();
 
         try {
-            for (int index = 0; index < playerCount; index++) {
+            for (int index = 0; index < slotCount; index++) {
                 int slotIndex = input.readInt();
                 int kind = input.readUnsignedByte();
                 int team = input.readInt();
                 int colorIndex = input.readInt();
-                int factionPosition = input.readShort();
+                Faction faction = this.readFaction(input);
 
-                if (kind >= kinds.length || factionPosition < NO_FACTION || factionPosition >= this.factions.size()) {
-                    throw Exceptions.newIOException("Invalid player slot {0} of the setup: kind {1}, faction {2}", slotIndex, kind, factionPosition);
+                if (kind >= kinds.length) {
+                    throw Exceptions.newIOException("Invalid player slot {0} of the setup: kind {1}", slotIndex, kind);
                 }
 
-                builder.addPlayer(new PlayerSlot(slotIndex, kinds[kind], team, colorIndex,
-                                                 factionPosition == NO_FACTION ? null : this.factions.get(factionPosition)));
+                builder.addPlayer(new PlayerSlot(slotIndex, kinds[kind], team, colorIndex, faction));
+            }
+
+            int playerCount = input.readInt();
+
+            if (playerCount > 0) {
+                builder.setPlayerCount(playerCount);
             }
 
             builder.setSeed(input.readLong());

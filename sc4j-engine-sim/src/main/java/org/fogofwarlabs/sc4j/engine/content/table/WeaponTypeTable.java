@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.engine.content.table;
 
-import org.fogofwarlabs.sc4j.engine.content.combat.DamageKind;
 import org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.WeaponTarget;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
@@ -20,7 +19,7 @@ import java.io.IOException;
  * The engine columns, in state hash order, are {@code damage}, {@code damageBonus}, {@code damageFactor},
  * {@code damageKind}, {@code upgrade}, {@code cooldown}, {@code minimumRange}, {@code maximumRange}, {@code targets},
  * {@code projectile}, {@code splashInnerRadius}, {@code splashMiddleRadius}, {@code splashOuterRadius} and {@code homing}. A type
- * reference holds the index of the referenced type, {@link ContentType#NO_INDEX} for none. The extension columns the
+ * reference holds the index of the referenced type, {@link TypeRegistry#NO_INDEX} for none. The extension columns the
  * mod registered for {@link TableKind#WEAPON} follow ({@link #getExtensionColumns()}).
  * <p>
  * The values start as the {@link WeaponDefinition} of each type and may be written during the game; see {@link TypeTable}
@@ -50,7 +49,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @throws IllegalArgumentException if a definition refers to a type that is not registered in the content
      */
     WeaponTypeTable(@NotNull ContentDefinition content) {
-        super(content, content.getWeaponTypes().getCount(), content.getColumns(TableKind.WEAPON));
+        super(content, content.getWeaponTypes().getTypes(), content.getColumns(TableKind.WEAPON));
 
         DefinitionRegistry<WeaponType, WeaponDefinition> definitions = content.getWeaponTypes();
         int count = this.getCount();
@@ -97,7 +96,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @return the base damage of one hit
      */
     public int getDamage(@NotNull WeaponType type) {
-        return this.damage[type.getIndex()];
+        return this.damage[this.indexOf(type)];
     }
 
     /**
@@ -115,7 +114,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @param value the value
      */
     public void setDamage(@NotNull WeaponType type, int value) {
-        this.damage[type.getIndex()] = value;
+        this.damage[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -137,7 +136,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @return the damage added per level of the weapon upgrade
      */
     public int getDamageBonus(@NotNull WeaponType type) {
-        return this.damageBonus[type.getIndex()];
+        return this.damageBonus[this.indexOf(type)];
     }
 
     /**
@@ -155,7 +154,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @param value the value
      */
     public void setDamageBonus(@NotNull WeaponType type, int value) {
-        this.damageBonus[type.getIndex()] = value;
+        this.damageBonus[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -177,7 +176,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @return the number of hits of one attack
      */
     public int getDamageFactor(@NotNull WeaponType type) {
-        return this.damageFactor[type.getIndex()];
+        return this.damageFactor[this.indexOf(type)];
     }
 
     /**
@@ -195,7 +194,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @param value the value
      */
     public void setDamageFactor(@NotNull WeaponType type, int value) {
-        this.damageFactor[type.getIndex()] = value;
+        this.damageFactor[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -218,12 +217,12 @@ public final class WeaponTypeTable extends TypeTable {
      * @throws IndexOutOfBoundsException if the stored index names no registered damage kind
      */
     public @Nullable DamageKind getDamageKind(@NotNull WeaponType type) {
-        return resolve(this.getContent().getDamageKinds(), this.damageKind[type.getIndex()]);
+        return resolve(this.getContent().getDamageKinds(), this.damageKind[this.indexOf(type)]);
     }
 
     /**
      * @param typeIndex the index of the weapon type
-     * @return the index of the damage kind, or {@link ContentType#NO_INDEX} for none
+     * @return the index of the damage kind, or {@link TypeRegistry#NO_INDEX} for none
      */
     public int getDamageKind(int typeIndex) {
         return this.damageKind[typeIndex];
@@ -236,7 +235,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @param value the damage kind registered in the same content, or {@code null} for none
      */
     public void setDamageKind(@NotNull WeaponType type, @Nullable DamageKind value) {
-        this.damageKind[type.getIndex()] = ContentType.indexOf(value);
+        this.damageKind[this.indexOf(type)] = this.getContent().requireIndex(value);
 
         this.recordWrite();
     }
@@ -245,7 +244,7 @@ public final class WeaponTypeTable extends TypeTable {
      * Sets the damage kind.
      *
      * @param typeIndex the index of the weapon type
-     * @param value     the index of the damage kind, or {@link ContentType#NO_INDEX} for none
+     * @param value     the index of the damage kind, or {@link TypeRegistry#NO_INDEX} for none
      */
     public void setDamageKind(int typeIndex, int value) {
         this.damageKind[typeIndex] = value;
@@ -259,12 +258,12 @@ public final class WeaponTypeTable extends TypeTable {
      * @throws IndexOutOfBoundsException if the stored index names no registered type
      */
     public @Nullable UpgradeType getUpgrade(@NotNull WeaponType type) {
-        return resolve(this.getContent().getUpgradeTypes().getTypes(), this.upgrade[type.getIndex()]);
+        return resolve(this.getContent().getUpgradeTypes().getTypes(), this.upgrade[this.indexOf(type)]);
     }
 
     /**
      * @param typeIndex the index of the weapon type
-     * @return the index of the upgrade that raises the damage, or {@link ContentType#NO_INDEX} for none
+     * @return the index of the upgrade that raises the damage, or {@link TypeRegistry#NO_INDEX} for none
      */
     public int getUpgradeIndex(int typeIndex) {
         return this.upgrade[typeIndex];
@@ -277,7 +276,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @param value the upgrade type registered in the same content, or {@code null} for none
      */
     public void setUpgrade(@NotNull WeaponType type, @Nullable UpgradeType value) {
-        this.upgrade[type.getIndex()] = ContentType.indexOf(value);
+        this.upgrade[this.indexOf(type)] = this.getContent().requireIndex(value);
 
         this.recordWrite();
     }
@@ -286,7 +285,7 @@ public final class WeaponTypeTable extends TypeTable {
      * Sets the upgrade that raises the damage.
      *
      * @param typeIndex the index of the weapon type
-     * @param value     the index of the referenced type, or {@link ContentType#NO_INDEX} for none
+     * @param value     the index of the referenced type, or {@link TypeRegistry#NO_INDEX} for none
      */
     public void setUpgradeIndex(int typeIndex, int value) {
         this.upgrade[typeIndex] = value;
@@ -299,7 +298,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @return the ticks between two attacks
      */
     public int getCooldown(@NotNull WeaponType type) {
-        return this.cooldown[type.getIndex()];
+        return this.cooldown[this.indexOf(type)];
     }
 
     /**
@@ -317,7 +316,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @param value the value
      */
     public void setCooldown(@NotNull WeaponType type, int value) {
-        this.cooldown[type.getIndex()] = value;
+        this.cooldown[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -339,7 +338,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @return the minimum range, in the distance unit of the mod
      */
     public int getMinimumRange(@NotNull WeaponType type) {
-        return this.minimumRange[type.getIndex()];
+        return this.minimumRange[this.indexOf(type)];
     }
 
     /**
@@ -357,7 +356,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @param value the value
      */
     public void setMinimumRange(@NotNull WeaponType type, int value) {
-        this.minimumRange[type.getIndex()] = value;
+        this.minimumRange[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -379,7 +378,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @return the maximum range, in the distance unit of the mod
      */
     public int getMaximumRange(@NotNull WeaponType type) {
-        return this.maximumRange[type.getIndex()];
+        return this.maximumRange[this.indexOf(type)];
     }
 
     /**
@@ -397,7 +396,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @param value the value
      */
     public void setMaximumRange(@NotNull WeaponType type, int value) {
-        this.maximumRange[type.getIndex()] = value;
+        this.maximumRange[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -419,7 +418,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @return the targets the weapon can attack, a mask of {@link WeaponTarget#getMask()} bits
      */
     public int getTargets(@NotNull WeaponType type) {
-        return this.targets[type.getIndex()];
+        return this.targets[this.indexOf(type)];
     }
 
     /**
@@ -437,7 +436,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @param value a mask of {@link WeaponTarget#getMask()} bits
      */
     public void setTargets(@NotNull WeaponType type, int value) {
-        this.targets[type.getIndex()] = value;
+        this.targets[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -462,7 +461,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @return {@code true} if the type has the target, {@code false} otherwise
      */
     public boolean hasTarget(@NotNull WeaponType type, @NotNull WeaponTarget target) {
-        return (this.targets[type.getIndex()] & target.getMask()) != 0;
+        return (this.targets[this.indexOf(type)] & target.getMask()) != 0;
     }
 
     /**
@@ -482,12 +481,12 @@ public final class WeaponTypeTable extends TypeTable {
      * @throws IndexOutOfBoundsException if the stored index names no registered type
      */
     public @Nullable MotionProfile getProjectile(@NotNull WeaponType type) {
-        return resolve(this.getContent().getMotionProfiles().getTypes(), this.projectile[type.getIndex()]);
+        return resolve(this.getContent().getMotionProfiles().getTypes(), this.projectile[this.indexOf(type)]);
     }
 
     /**
      * @param typeIndex the index of the weapon type
-     * @return the index of the motion profile of the projectile, or {@link ContentType#NO_INDEX} for none
+     * @return the index of the motion profile of the projectile, or {@link TypeRegistry#NO_INDEX} for none
      */
     public int getProjectileIndex(int typeIndex) {
         return this.projectile[typeIndex];
@@ -500,7 +499,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @param value the motion profile registered in the same content, or {@code null} for none
      */
     public void setProjectile(@NotNull WeaponType type, @Nullable MotionProfile value) {
-        this.projectile[type.getIndex()] = ContentType.indexOf(value);
+        this.projectile[this.indexOf(type)] = this.getContent().requireIndex(value);
 
         this.recordWrite();
     }
@@ -509,7 +508,7 @@ public final class WeaponTypeTable extends TypeTable {
      * Sets the motion profile of the projectile.
      *
      * @param typeIndex the index of the weapon type
-     * @param value     the index of the referenced type, or {@link ContentType#NO_INDEX} for none
+     * @param value     the index of the referenced type, or {@link TypeRegistry#NO_INDEX} for none
      */
     public void setProjectileIndex(int typeIndex, int value) {
         this.projectile[typeIndex] = value;
@@ -522,7 +521,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @return the radius of full splash damage, in pixels
      */
     public int getSplashInnerRadius(@NotNull WeaponType type) {
-        return this.splashInnerRadius[type.getIndex()];
+        return this.splashInnerRadius[this.indexOf(type)];
     }
 
     /**
@@ -540,7 +539,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @param value the value
      */
     public void setSplashInnerRadius(@NotNull WeaponType type, int value) {
-        this.splashInnerRadius[type.getIndex()] = value;
+        this.splashInnerRadius[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -562,7 +561,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @return the radius of half splash damage, in pixels
      */
     public int getSplashMiddleRadius(@NotNull WeaponType type) {
-        return this.splashMiddleRadius[type.getIndex()];
+        return this.splashMiddleRadius[this.indexOf(type)];
     }
 
     /**
@@ -580,7 +579,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @param value the value
      */
     public void setSplashMiddleRadius(@NotNull WeaponType type, int value) {
-        this.splashMiddleRadius[type.getIndex()] = value;
+        this.splashMiddleRadius[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -602,7 +601,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @return the radius of quarter splash damage, in pixels
      */
     public int getSplashOuterRadius(@NotNull WeaponType type) {
-        return this.splashOuterRadius[type.getIndex()];
+        return this.splashOuterRadius[this.indexOf(type)];
     }
 
     /**
@@ -620,7 +619,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @param value the value
      */
     public void setSplashOuterRadius(@NotNull WeaponType type, int value) {
-        this.splashOuterRadius[type.getIndex()] = value;
+        this.splashOuterRadius[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -642,7 +641,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @return {@code true} if the projectile follows its target, {@code false} if it lands where the target stood at its launch
      */
     public boolean isHoming(@NotNull WeaponType type) {
-        return this.homing[type.getIndex()];
+        return this.homing[this.indexOf(type)];
     }
 
     /**
@@ -660,7 +659,7 @@ public final class WeaponTypeTable extends TypeTable {
      * @param value the value
      */
     public void setHoming(@NotNull WeaponType type, boolean value) {
-        this.homing[type.getIndex()] = value;
+        this.homing[this.indexOf(type)] = value;
 
         this.recordWrite();
     }

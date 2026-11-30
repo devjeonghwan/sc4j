@@ -1,12 +1,16 @@
 package org.fogofwarlabs.sc4j.engine.combat;
 
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.combat.DamageHit;
-import org.fogofwarlabs.sc4j.engine.content.combat.DamageKind;
 import org.fogofwarlabs.sc4j.engine.content.combat.DamageLayer;
 import org.fogofwarlabs.sc4j.engine.content.definition.*;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
 import org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition;
 import org.fogofwarlabs.sc4j.engine.content.table.PlayerProgressTable;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.DamageKind;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -15,11 +19,7 @@ import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnReset;
-import org.fogofwarlabs.sc4j.engine.entity.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
@@ -140,10 +140,8 @@ final class StandardCombatSystemTest {
 
     private static void updateOrders(@NotNull Game game) {
         EntityPool<Unit> units = game.getUnits();
-        SlotList used = units.getUsedSlots();
-
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            game.getOrders().update(units.get(index), INSTRUCTION_LIMIT);
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+            game.getOrders().update(unit, INSTRUCTION_LIMIT);
         }
     }
 
@@ -162,17 +160,17 @@ final class StandardCombatSystemTest {
     private final @NotNull List<@NotNull Unit> removedUnits;
 
     StandardCombatSystemTest() {
-        this.humans       = new Faction("humans");
-        this.explosive    = new DamageKind("explosive");
-        this.attack       = new OrderType("attack");
-        this.guard        = new OrderType("guard");
-        this.walker       = new MotionProfile("walker");
-        this.rifle        = new WeaponType("rifle");
-        this.needle       = new WeaponType("needle");
-        this.rocket       = new WeaponType("rocket");
-        this.soldier      = new UnitType("soldier");
-        this.flyer        = new UnitType("flyer");
-        this.launcher     = new UnitType("launcher");
+        this.humans       = new Faction(ContentId.of("test", "humans"));
+        this.explosive    = new DamageKind(ContentId.of("test", "explosive"));
+        this.attack       = new OrderType(ContentId.of("test", "attack"));
+        this.guard        = new OrderType(ContentId.of("test", "guard"));
+        this.walker       = new MotionProfile(ContentId.of("test", "walker"));
+        this.rifle        = new WeaponType(ContentId.of("test", "rifle"));
+        this.needle       = new WeaponType(ContentId.of("test", "needle"));
+        this.rocket       = new WeaponType(ContentId.of("test", "rocket"));
+        this.soldier      = new UnitType(ContentId.of("test", "soldier"));
+        this.flyer        = new UnitType(ContentId.of("test", "flyer"));
+        this.launcher     = new UnitType(ContentId.of("test", "launcher"));
         this.removedUnits = new ArrayList<>();
     }
 

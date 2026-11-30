@@ -9,7 +9,6 @@ import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
@@ -100,7 +99,7 @@ final class SelectionPanelTest {
 
     private static @NotNull UnitType findSpearmanType(@NotNull Game game) {
         for (UnitType type : game.getContent().getDefinition().getUnitTypes().getTypes().getTypes()) {
-            if (type.getDebugName().equals(SPEARMAN)) {
+            if (type.getId().getName().equals(SPEARMAN)) {
                 return type;
             }
         }
@@ -110,7 +109,7 @@ final class SelectionPanelTest {
 
     private static @NotNull SelectionPanel createPanel(@NotNull GameView view, @NotNull OrderedSelection selection, @NotNull Font font,
                                                        float width) {
-        SelectionPanel panel = new SelectionPanel(view, selection, font, ContentType::getDebugName, ContentType::getDebugName);
+        SelectionPanel panel = new SelectionPanel(view, selection, font, type -> type.getId().getName(), type -> type.getId().getName());
 
         panel.setBounds(PANEL_LEFT, PANEL_TOP, width, PANEL_HEIGHT);
 
@@ -197,15 +196,15 @@ final class SelectionPanelTest {
         OrderedSelection selection = new OrderedSelection(GROUP_SIZE);
         RecordingFont font = new RecordingFont();
         SelectionPanel wide = createPanel(skirmish.getView(), selection, font, WIDE_PANEL_WIDTH);
-        String order = MOVING_TO + " " + content.getGoldMine().getDebugName();
-        String carried = "Carrying " + harvest.getCarriedAmount(worker) + " " + content.getGold().getDebugName();
+        String order = MOVING_TO + " " + content.getGoldMine().getId().getName();
+        String carried = "Carrying " + harvest.getCarriedAmount(worker) + " " + content.getGold().getId().getName();
 
         texts.setText(content.getMove(), MOVING_TO, true);
         wide.setOrderTexts(texts);
         selection.select(worker);
         draw(wide);
 
-        int hitPointsLine = font.lines.indexOf(content.getKeeper().getDebugName()) + 1;
+        int hitPointsLine = font.lines.indexOf(content.getKeeper().getId().getName()) + 1;
         int orderLine = font.lines.indexOf(order);
 
         Assertions.assertTrue(orderLine > 0, "the order names its target: " + font.lines);
@@ -232,7 +231,7 @@ final class SelectionPanelTest {
         selection.select(mine);
         draw(minePanel);
 
-        Assertions.assertTrue(mineFont.lines.contains(harvest.getResourceAmount(mine) + " " + content.getGold().getDebugName()),
+        Assertions.assertTrue(mineFont.lines.contains(harvest.getResourceAmount(mine) + " " + content.getGold().getId().getName()),
                               "a gold mine shows the gold it holds: " + mineFont.lines);
     }
 
@@ -299,7 +298,7 @@ final class SelectionPanelTest {
         RecordingFont font = new RecordingFont();
         SelectionPanel panel = createPanel(skirmish.getView(), selection, font, WIDE_PANEL_WIDTH);
         int hitPoints = game.getContent().getUnitTypes().getHitPoints(content.getKeeper());
-        String name = content.getKeeper().getDebugName();
+        String name = content.getKeeper().getId().getName();
 
         texts.setText(content.getMove(), MOVING_TO, false);
         panel.setOrderTexts(texts);
@@ -337,7 +336,7 @@ final class SelectionPanelTest {
         OrderedSelection selection = new OrderedSelection(GROUP_SIZE);
         RecordingFont font = new RecordingFont();
         SelectionPanel panel = createPanel(skirmish.getView(), selection, font, WIDE_PANEL_WIDTH);
-        String keeperName = content.getKeeper().getDebugName();
+        String keeperName = content.getKeeper().getId().getName();
 
         Assertions.assertNotNull(player);
         Assertions.assertNull(panel.getOverviewPlayer(), "the overview shows the local player by default");
@@ -410,7 +409,7 @@ final class SelectionPanelTest {
 
         RecordingFont font = new RecordingFont();
         String longName = "keeper of the long and winding road through the hills";
-        SelectionPanel panel = new SelectionPanel(skirmish.getView(), selection, font, type -> longName, ContentType::getDebugName);
+        SelectionPanel panel = new SelectionPanel(skirmish.getView(), selection, font, type -> longName, type -> type.getId().getName());
 
         panel.setBounds(PANEL_LEFT, PANEL_TOP, WIDE_PANEL_WIDTH, PANEL_HEIGHT);
         selection.select(group);
@@ -499,14 +498,14 @@ final class SelectionPanelTest {
 
         Assertions.assertEquals(GROUP_SIZE, found.size(), "every selected unit has a cell");
         Assertions.assertNotNull(hovered);
-        Assertions.assertFalse(font.lines.contains(content.getKeeper().getDebugName()), "no tooltip without hover");
+        Assertions.assertFalse(font.lines.contains(content.getKeeper().getId().getName()), "no tooltip without hover");
 
         int hitPoints = game.getContent().getUnitTypes().getHitPoints(content.getKeeper());
 
         panel.handleInput(InputEvent.createPointerMoved(hovered[0], hovered[1]));
         draw(panel);
 
-        Assertions.assertEquals(List.of(content.getKeeper().getDebugName(), hitPoints + "/" + hitPoints),
+        Assertions.assertEquals(List.of(content.getKeeper().getId().getName(), hitPoints + "/" + hitPoints),
                                 font.lines.subList(font.lines.size() - 2, font.lines.size()),
                                 "the hovered cell shows its unit's name and hit points");
         Assertions.assertTrue(font.positions.getLast()[1] < panel.getY(), "the tooltip stands over the panel");

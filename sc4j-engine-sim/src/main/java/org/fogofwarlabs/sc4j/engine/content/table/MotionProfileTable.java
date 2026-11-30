@@ -3,10 +3,10 @@ package org.fogofwarlabs.sc4j.engine.content.table;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.TableKind;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.SpriteType;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -20,7 +20,7 @@ import java.io.IOException;
  * <p>
  * The engine columns, in state hash order, are {@code sprite}, {@code topSpeed}, {@code acceleration},
  * {@code stoppingDistance}, {@code turnRate} and {@code acceleratingTurn}. A type reference holds the index of the referenced type,
- * {@link ContentType#NO_INDEX} for none. The extension columns the mod registered for {@link TableKind#MOTION_PROFILE} follow
+ * {@link TypeRegistry#NO_INDEX} for none. The extension columns the mod registered for {@link TableKind#MOTION_PROFILE} follow
  * ({@link #getExtensionColumns()}).
  * <p>
  * The values start as the {@link MotionProfileDefinition} of each type and may be written during the game; see {@link TypeTable}
@@ -42,7 +42,7 @@ public final class MotionProfileTable extends TypeTable {
      * @throws IllegalArgumentException if a definition refers to a type that is not registered in the content
      */
     MotionProfileTable(@NotNull ContentDefinition content) {
-        super(content, content.getMotionProfiles().getCount(), content.getColumns(TableKind.MOTION_PROFILE));
+        super(content, content.getMotionProfiles().getTypes(), content.getColumns(TableKind.MOTION_PROFILE));
 
         DefinitionRegistry<MotionProfile, MotionProfileDefinition> definitions = content.getMotionProfiles();
         int count = this.getCount();
@@ -74,12 +74,12 @@ public final class MotionProfileTable extends TypeTable {
      * @throws IndexOutOfBoundsException if the stored index names no registered type
      */
     public @Nullable SpriteType getSprite(@NotNull MotionProfile type) {
-        return resolve(this.getContent().getSpriteTypes().getTypes(), this.sprite[type.getIndex()]);
+        return resolve(this.getContent().getSpriteTypes().getTypes(), this.sprite[this.indexOf(type)]);
     }
 
     /**
      * @param typeIndex the index of the motion profile
-     * @return the index of the sprite type that draws the object, or {@link ContentType#NO_INDEX} for none
+     * @return the index of the sprite type that draws the object, or {@link TypeRegistry#NO_INDEX} for none
      */
     public int getSpriteIndex(int typeIndex) {
         return this.sprite[typeIndex];
@@ -92,7 +92,7 @@ public final class MotionProfileTable extends TypeTable {
      * @param value the sprite type registered in the same content, or {@code null} for none
      */
     public void setSprite(@NotNull MotionProfile type, @Nullable SpriteType value) {
-        this.sprite[type.getIndex()] = ContentType.indexOf(value);
+        this.sprite[this.indexOf(type)] = this.getContent().requireIndex(value);
 
         this.recordWrite();
     }
@@ -101,7 +101,7 @@ public final class MotionProfileTable extends TypeTable {
      * Sets the sprite type that draws the object.
      *
      * @param typeIndex the index of the motion profile
-     * @param value     the index of the referenced type, or {@link ContentType#NO_INDEX} for none
+     * @param value     the index of the referenced type, or {@link TypeRegistry#NO_INDEX} for none
      */
     public void setSpriteIndex(int typeIndex, int value) {
         this.sprite[typeIndex] = value;
@@ -114,7 +114,7 @@ public final class MotionProfileTable extends TypeTable {
      * @return the top speed, in the speed unit of the mod
      */
     public int getTopSpeed(@NotNull MotionProfile type) {
-        return this.topSpeed[type.getIndex()];
+        return this.topSpeed[this.indexOf(type)];
     }
 
     /**
@@ -132,7 +132,7 @@ public final class MotionProfileTable extends TypeTable {
      * @param value the value
      */
     public void setTopSpeed(@NotNull MotionProfile type, int value) {
-        this.topSpeed[type.getIndex()] = value;
+        this.topSpeed[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -154,7 +154,7 @@ public final class MotionProfileTable extends TypeTable {
      * @return the acceleration, in the speed unit of the mod per tick
      */
     public int getAcceleration(@NotNull MotionProfile type) {
-        return this.acceleration[type.getIndex()];
+        return this.acceleration[this.indexOf(type)];
     }
 
     /**
@@ -172,7 +172,7 @@ public final class MotionProfileTable extends TypeTable {
      * @param value the value
      */
     public void setAcceleration(@NotNull MotionProfile type, int value) {
-        this.acceleration[type.getIndex()] = value;
+        this.acceleration[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -194,7 +194,7 @@ public final class MotionProfileTable extends TypeTable {
      * @return the distance needed to stop from top speed, in the distance unit of the mod
      */
     public int getStoppingDistance(@NotNull MotionProfile type) {
-        return this.stoppingDistance[type.getIndex()];
+        return this.stoppingDistance[this.indexOf(type)];
     }
 
     /**
@@ -212,7 +212,7 @@ public final class MotionProfileTable extends TypeTable {
      * @param value the value
      */
     public void setStoppingDistance(@NotNull MotionProfile type, int value) {
-        this.stoppingDistance[type.getIndex()] = value;
+        this.stoppingDistance[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -234,7 +234,7 @@ public final class MotionProfileTable extends TypeTable {
      * @return the direction change per tick, in the direction unit of the mod
      */
     public int getTurnRate(@NotNull MotionProfile type) {
-        return this.turnRate[type.getIndex()];
+        return this.turnRate[this.indexOf(type)];
     }
 
     /**
@@ -252,7 +252,7 @@ public final class MotionProfileTable extends TypeTable {
      * @param value the value
      */
     public void setTurnRate(@NotNull MotionProfile type, int value) {
-        this.turnRate[type.getIndex()] = value;
+        this.turnRate[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -274,7 +274,7 @@ public final class MotionProfileTable extends TypeTable {
      * @return {@code true} if the turn rate of an object grows by one each tick it turns, {@code false} otherwise
      */
     public boolean isAcceleratingTurn(@NotNull MotionProfile type) {
-        return this.acceleratingTurn[type.getIndex()];
+        return this.acceleratingTurn[this.indexOf(type)];
     }
 
     /**
@@ -292,7 +292,7 @@ public final class MotionProfileTable extends TypeTable {
      * @param value the value
      */
     public void setAcceleratingTurn(@NotNull MotionProfile type, boolean value) {
-        this.acceleratingTurn[type.getIndex()] = value;
+        this.acceleratingTurn[this.indexOf(type)] = value;
 
         this.recordWrite();
     }

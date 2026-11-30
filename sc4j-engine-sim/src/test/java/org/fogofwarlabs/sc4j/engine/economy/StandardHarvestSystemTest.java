@@ -4,12 +4,12 @@ import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
@@ -47,14 +47,14 @@ final class StandardHarvestSystemTest {
     private final @NotNull TableUnitBounds bounds;
 
     StandardHarvestSystemTest() {
-        this.gold            = new ResourceKind("gold");
-        this.walker          = new MotionProfile("walker");
-        this.idle            = new OrderType("idle");
-        this.gather          = new OrderType("gather");
-        this.returnResources = new OrderType("return");
-        this.hall            = new UnitType("hall");
-        this.mine            = new UnitType("mine");
-        this.peasant         = new UnitType("peasant");
+        this.gold            = new ResourceKind(ContentId.of("test", "gold"));
+        this.walker          = new MotionProfile(ContentId.of("test", "walker"));
+        this.idle            = new OrderType(ContentId.of("test", "idle"));
+        this.gather          = new OrderType(ContentId.of("test", "gather"));
+        this.returnResources = new OrderType(ContentId.of("test", "return"));
+        this.hall            = new UnitType(ContentId.of("test", "hall"));
+        this.mine            = new UnitType(ContentId.of("test", "mine"));
+        this.peasant         = new UnitType(ContentId.of("test", "peasant"));
         this.bounds          = new TableUnitBounds();
     }
 
@@ -158,15 +158,14 @@ final class StandardHarvestSystemTest {
     }
 
     private static void updateOrders(@NotNull Game game) {
-        SlotList used = game.getUnits().getUsedSlots();
-        int index = used.getFirst();
+        Unit unit = game.getUnits().getFirstUsed();
 
-        while (index != SlotList.NONE) {
-            int next = used.getNext(index);
+        while (unit != null) {
+            Unit next = game.getUnits().getNextUsed(unit);
 
-            game.getOrders().update(game.getUnits().get(index), 0);
+            game.getOrders().update(unit, 0);
 
-            index = next;
+            unit = next;
         }
     }
 }

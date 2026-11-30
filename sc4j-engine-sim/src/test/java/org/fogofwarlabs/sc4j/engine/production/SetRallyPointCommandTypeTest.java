@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -33,8 +34,8 @@ final class SetRallyPointCommandTypeTest {
     private final @NotNull SetRallyPointCommandType rally;
 
     SetRallyPointCommandTypeTest() {
-        this.walker   = new MotionProfile("walker");
-        this.barracks = new UnitType("barracks");
+        this.walker   = new MotionProfile(ContentId.of("test", "walker"));
+        this.barracks = new UnitType(ContentId.of("test", "barracks"));
         this.rally    = new SetRallyPointCommandType(RALLY_ID);
     }
 
@@ -51,7 +52,7 @@ final class SetRallyPointCommandTypeTest {
 
         Assertions.assertEquals(SetRallyPointCommandType.PAYLOAD_LENGTH, output.toByteArray().length);
         Assertions.assertEquals(RALLY_ID, this.rally.getId());
-        Assertions.assertEquals(command.getProducerHandle(), read.getProducerHandle());
+        Assertions.assertEquals(command.getProducer(), read.getProducer());
         Assertions.assertEquals(RALLY_X, read.getX());
         Assertions.assertEquals(RALLY_Y, read.getY());
         Assertions.assertThrows(IllegalArgumentException.class, () -> new SetRallyPointCommandType(-1));

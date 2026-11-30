@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.entity.pool;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.column.Column;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
-import org.fogofwarlabs.sc4j.engine.entity.column.Column;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnTable;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
@@ -28,18 +28,17 @@ import java.util.List;
  *     initializes its entity fields and then commits it ({@link #commit}); with {@link GenerationTiming#ON_INITIALIZE}
  *     it advances the generation ({@link #advanceGeneration}) between the two. The commit lets the policy unlink the
  *     slot from the free list, marks it allocated, links it after the last used slot and resets its
- *     {@link org.fogofwarlabs.sc4j.engine.entity.column.ColumnReset#ON_ALLOCATE} columns in registration order. An
+ *     {@link org.fogofwarlabs.sc4j.engine.column.ColumnReset#ON_ALLOCATE} columns in registration order. An
  *     initialization that fails before the commit leaves the slot free. {@link #allocate()} does the steps at once and
  *     leaves the entity fields as they are.</li>
  *     <li>{@link #free}: unlinks the slot from the used slots, marks it free, advances its generation with
  *     {@link GenerationTiming#ON_FREE} and lets the policy link it into the free list. Columns and entity fields keep
  *     their values.</li>
  * </ul>
- * The used slots are listed in allocation order ({@link #getUsedSlots()}); systems iterate them from the first to the
- * last used slot, so the iteration order is the same in every run.
+ * The used slots are listed in allocation order; systems iterate them from the first to the last used slot ({@link #getFirstUsed()},
+ * {@link #getNextUsed}), so the iteration order is the same in every run. The slot lists themselves are seen only by the slot policy.
  * <p>
- * A handle names a slot and its generation, so a handle kept after the entity was freed resolves to nothing: the low
- * {@code 16} bits hold the index and the high {@code 16} bits the generation.
+ * A reference ({@link EntityRef}) names a slot and its generation, so a reference kept after the entity was freed resolves to nothing.
  * <p>
  * The slot accessors that take an index ({@link #get(int)}, {@link #isAllocated(int)}, the generation accessors) are the
  * documented {@code int} form of the pool: the slot index identifies a slot inside its pool, as a saved game or a mod's
@@ -49,22 +48,14 @@ import java.util.List;
  */
 public final class EntityPool<E extends Entity> implements StateHashContributor, SnapshotContributor {
     /**
-     * The largest capacity: an index fits the {@code 16} index bits of a handle.
+     * The largest capacity: an index fits the {@code 16} index bits of an encoded reference.
      */
     public static final int MAXIMUM_CAPACITY = 0xFFFF;
 
     /**
-     * The number of low handle bits that hold the index.
+     * The mask of a generation: a stored generation keeps these bits, so it fits the generation bits of a reference.
      */
-    private static final int HANDLE_INDEX_BITS = 16;
-    /**
-     * The mask of the index bits of a handle.
-     */
-    private static final int HANDLE_INDEX_MASK = 0xFFFF;
-    /**
-     * The mask of a generation: a stored generation keeps these bits, so it fits the generation bits of a handle.
-     */
-    private static final int GENERATION_MASK = 0xFFFF;
+    private static final int GENERATION_MASK = EntityRef.GENERATION_MASK;
 
     private final int capacity;
     private final @NotNull SlotPolicy policy;
@@ -192,17 +183,39 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
     }
 
     /**
-     * @return the free slots in the order the next allocations take them
+     * Returns the free slot after a free slot, in the order the next allocations take them.
+     *
+     * @param entity the entity of a free slot of this pool
+     * @return the entity of the next free slot, or {@code null} after the last one
      */
-    public @NotNull SlotList getFreeSlots() {
-        return this.freeSlots;
+    public @Nullable E getNextFree(@NotNull E entity) {
+        int index = this.freeSlots.getNext(entity.getIndex());
+
+        return index == SlotList.NONE ? null : this.entities[index - 1];
     }
 
     /**
-     * @return the allocated slots in allocation order
+     * Returns the first allocated slot, where an iteration of the used slots in allocation order starts. Allocates nothing.
+     *
+     * @return the entity of the first allocated slot, or {@code null} if no slot is allocated
      */
-    public @NotNull SlotList getUsedSlots() {
-        return this.usedSlots;
+    public @Nullable E getFirstUsed() {
+        int index = this.usedSlots.getFirst();
+
+        return index == SlotList.NONE ? null : this.entities[index - 1];
+    }
+
+    /**
+     * Returns the allocated slot after an allocated slot, in allocation order. A slot freed since has no next slot, so an iteration that may
+     * free the current entity takes the next one first. Allocates nothing.
+     *
+     * @param entity the entity of an allocated slot of this pool
+     * @return the entity of the next allocated slot, or {@code null} after the last one
+     */
+    public @Nullable E getNextUsed(@NotNull E entity) {
+        int index = this.usedSlots.getNext(entity.getIndex());
+
+        return index == SlotList.NONE ? null : this.entities[index - 1];
     }
 
     /**
@@ -266,7 +279,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
     /**
      * Commits the allocation of the first free slot after the allocating system initialized it: the policy unlinks it
      * from the free list, the slot is marked allocated and linked after the last used slot, and its
-     * {@link org.fogofwarlabs.sc4j.engine.entity.column.ColumnReset#ON_ALLOCATE} columns are reset.
+     * {@link org.fogofwarlabs.sc4j.engine.column.ColumnReset#ON_ALLOCATE} columns are reset.
      *
      * @param entity the entity of the first free slot
      * @throws IllegalArgumentException if the entity does not belong to this pool
@@ -308,8 +321,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
     /**
      * Frees every slot without the policy, for example before a saved game is restored: every slot is unallocated with
      * generation {@code 0}, and the free and used lists are empty. Entity fields and column values keep their values.
-     * The caller then marks the restored slots ({@link #restoreAllocated}) and links the free slots
-     * ({@link #getFreeSlots()}).
+     * The caller then marks the restored slots ({@link #restoreAllocated}) and links the free slots ({@link #restoreFree}).
      */
     public void clear() {
         Arrays.fill(this.allocated, false);
@@ -336,27 +348,71 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
     }
 
     /**
-     * Creates the handle of an entity: its index and its current generation.
+     * Links a free slot after the last free slot as it is, for example when a saved game is restored; the used list, the generation and
+     * the columns are not changed.
      *
-     * @param entity the entity
-     * @return the handle
+     * @param index the slot index, {@code 1} up to the capacity
+     * @throws IllegalStateException if the slot is allocated
      */
-    public int createHandle(@NotNull E entity) {
-        int index = entity.getIndex();
+    public void restoreFree(int index) {
+        if (this.allocated[index]) {
+            throw Exceptions.newIllegalStateException("The slot {0} is allocated.", index);
+        }
 
-        return index | (this.generations[index] << HANDLE_INDEX_BITS);
+        this.freeSlots.addLast(index);
     }
 
     /**
-     * Resolves a handle.
+     * Creates a reference to an entity: its slot and the slot's current generation.
      *
-     * @param handle the handle
-     * @return the entity if its slot is allocated and has the handle's generation, {@code null} otherwise
+     * @param entity the entity of this pool
+     * @return the created reference
      */
-    public @Nullable E resolveHandle(int handle) {
-        int index = handle & HANDLE_INDEX_MASK;
+    public @NotNull EntityRef<E> createRef(@NotNull E entity) {
+        int index = entity.getIndex();
 
-        if (index < 1 || index > this.capacity || !this.allocated[index] || this.generations[index] != handle >>> HANDLE_INDEX_BITS) {
+        return new EntityRef<>(index, this.generations[index]);
+    }
+
+    /**
+     * Resolves a reference.
+     *
+     * @param reference the reference, or {@code null} for none
+     * @return the entity if its slot is allocated and has the reference's generation, {@code null} otherwise
+     */
+    public @Nullable E resolve(@Nullable EntityRef<? extends E> reference) {
+        return reference != null ? this.resolve(reference.getSlotIndex(), reference.getGeneration()) : null;
+    }
+
+    /**
+     * Returns the {@code int} form of a reference to an entity without creating the reference, for a codec or a reference column that
+     * stores references as values ({@link EntityRef#encode()}). Allocates nothing.
+     *
+     * @param entity the entity of this pool, or {@code null} for none
+     * @return the encoded reference, {@link EntityRef#NONE} for none
+     */
+    public int encodeRef(@Nullable E entity) {
+        if (entity == null) {
+            return EntityRef.NONE;
+        }
+
+        int index = entity.getIndex();
+
+        return EntityRef.encode(index, this.generations[index]);
+    }
+
+    /**
+     * Resolves the {@code int} form of a reference without decoding it into an object, for a codec or a reference column. Allocates nothing.
+     *
+     * @param encoded the encoded reference, {@link EntityRef#NONE} for none
+     * @return the entity if its slot is allocated and has the reference's generation, {@code null} otherwise
+     */
+    public @Nullable E resolveEncoded(int encoded) {
+        return encoded != EntityRef.NONE ? this.resolve(encoded & EntityRef.INDEX_MASK, encoded >>> EntityRef.INDEX_BITS) : null;
+    }
+
+    private @Nullable E resolve(int index, int generation) {
+        if (index < 1 || index > this.capacity || !this.allocated[index] || this.generations[index] != generation) {
             return null;
         }
 

@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.engine.pack;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.engine.animation.*;
+import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.ImageType;
 import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
 import org.jetbrains.annotations.NotNull;
@@ -17,9 +19,9 @@ import java.util.Map;
 /**
  * Reads the JSON animations of every sprite sheet of a pack into one {@link AnimationLibrary}.
  * <p>
- * Every sprite sheet is one animation set, of the index of the sheet in the pack. A sheet with animations is also one
- * program: its animations in file order, each a label at its first instruction. An animation whose name is a kind of
- * the pack is that kind's animation of the set; others are blocks to jump to or call. An object {@code {"label": name}}
+ * Every sprite sheet is one animation set, named by the sheet id in the pack's namespace. A sheet with animations is also one program of
+ * the same id: its animations in file order, each a label at its first instruction. An animation whose name is the name of a kind of the
+ * pack is that kind's animation of the set; others are blocks to jump to or call. An object {@code {"label": name}}
  * in an animation labels the next instruction and is no instruction itself. Labels are resolved in a first pass, so
  * an instruction may name a label that comes later.
  */
@@ -47,13 +49,13 @@ final class PackAnimationReader {
      * @param source           the pack files
      * @param manifest         the pack manifest
      * @param instructionTypes the instruction types by keyword
-     * @param soundTypes       the sound types of the pack in sound index order
-     * @param imageTypes       the image types of the pack in sprite sheet index order
-     * @throws IllegalArgumentException if a kind name is empty
+     * @param soundTypes       the sound types of the pack, named by the sound ids
+     * @param imageTypes       the image types of the pack, one per sprite sheet, named by the sheet ids
+     * @throws IOException if a kind name is not a valid content id
      */
     PackAnimationReader(@NotNull PackSource source, @NotNull PackManifest manifest,
                         @NotNull Map<@NotNull String, @NotNull PackInstructionType> instructionTypes,
-                        @NotNull List<@NotNull SoundType> soundTypes, @NotNull List<@NotNull ImageType> imageTypes) {
+                        @NotNull List<@NotNull SoundType> soundTypes, @NotNull List<@NotNull ImageType> imageTypes) throws IOException {
         this.source           = source;
         this.manifest         = manifest;
         this.instructionTypes = instructionTypes;
@@ -63,8 +65,12 @@ final class PackAnimationReader {
         List<String> kindNames = manifest.getAnimationKinds();
         List<AnimationKind> packKinds = new ArrayList<>(kindNames.size());
 
-        for (int index = 0; index < kindNames.size(); index++) {
-            packKinds.add(AnimationKind.of(index, kindNames.get(index)));
+        for (String kindName : kindNames) {
+            try {
+                packKinds.add(new AnimationKind(ContentId.parse(kindName, manifest.getNamespace())));
+            } catch (IllegalArgumentException exception) {
+                throw Exceptions.newIOException(exception, "{0}: invalid animation kind {1}.", source.getLocation(), kindName);
+            }
         }
 
         this.kinds = List.copyOf(packKinds);
@@ -81,11 +87,10 @@ final class PackAnimationReader {
         List<AnimationSet> sets = new ArrayList<>();
         List<String> sheetIds = this.manifest.getSpriteSheetIds();
 
-        for (int setIndex = 0; setIndex < sheetIds.size(); setIndex++) {
-            String sheetId = sheetIds.get(setIndex);
+        for (String sheetId : sheetIds) {
             String definitionPath = this.manifest.getSpriteSheetPath(sheetId);
             JsonObjectReader definition = JsonObjectReader.parse(this.source.read(definitionPath), definitionPath);
-            AnimationSet.Builder set = new AnimationSet.Builder(setIndex, sheetId);
+            AnimationSet.Builder set = new AnimationSet.Builder(this.createId(sheetId, definitionPath));
 
             if (definition.has(ANIMATIONS_FIELD)) {
                 this.readProgram(definition, sheetId, programs, set);
@@ -155,16 +160,25 @@ final class PackAnimationReader {
             programLabels.add(new AnimationLabel(label.getKey(), label.getValue()));
         }
 
-        AnimationProgram program = new AnimationProgram(programs.size(), sheetId, instructions, programLabels);
+        AnimationProgram program = new AnimationProgram(this.createId(sheetId, animations.getLocation()), instructions, programLabels);
 
         programs.add(program);
 
         for (AnimationKind kind : this.kinds) {
-            Integer start = labels.get(kind.getName());
+            String kindName = kind.getId().getName();
+            Integer start = labels.get(kindName);
 
-            if (start != null && animations.has(kind.getName())) {
+            if (start != null && animations.has(kindName)) {
                 set.setAnimation(kind, program, start);
             }
+        }
+    }
+
+    private @NotNull ContentId createId(@NotNull String sheetId, @NotNull String location) throws IOException {
+        try {
+            return ContentId.of(this.manifest.getNamespace(), sheetId);
+        } catch (IllegalArgumentException exception) {
+            throw Exceptions.newIOException(exception, "{0}: the sprite sheet id {1} is not a valid content name.", location, sheetId);
         }
     }
 

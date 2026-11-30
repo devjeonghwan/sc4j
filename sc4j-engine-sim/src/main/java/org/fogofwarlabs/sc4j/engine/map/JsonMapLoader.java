@@ -3,9 +3,10 @@ package org.fogofwarlabs.sc4j.engine.map;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.terrain.ArrayTerrainGrid;
 import org.fogofwarlabs.sc4j.engine.trigger.*;
@@ -23,7 +24,7 @@ import java.util.Set;
 /**
  * Reads maps of the engine map format, a JSON file, into the engine map model with {@link StandardMapData} as its map data: the engine default
  * {@link MapLoader}. A mod creates it over its content, or over the types it is about to register, whose unit types and resource kinds the map
- * names by their debug names.
+ * names by their content ids ({@code namespace:name}, for example {@code "demo:gold-mine"}).
  * {@snippet :
  * MapModel map = new JsonMapLoader(definition.getContent()).load(file);
  *}
@@ -409,8 +410,16 @@ public final class JsonMapLoader implements MapLoader {
 
     private static <T extends ContentType> @NotNull T findType(@NotNull List<@NotNull T> types, @NotNull String name, @NotNull String location,
                                                                @NotNull String kind) throws IOException {
+        ContentId id;
+
+        try {
+            id = ContentId.parse(name);
+        } catch (IllegalArgumentException exception) {
+            throw Exceptions.newIOException(exception, "{0}: invalid {1} id {2}.", location, kind, name);
+        }
+
         for (T type : types) {
-            if (type.getDebugName().equals(name)) {
+            if (type.getId().equals(id)) {
                 return type;
             }
         }

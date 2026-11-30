@@ -2,13 +2,14 @@ package org.fogofwarlabs.sc4j.engine.animation.system;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationEffects;
-import org.fogofwarlabs.sc4j.engine.animation.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationSet;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationTarget;
+import org.fogofwarlabs.sc4j.engine.content.table.ImageTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ImageType;
 import org.fogofwarlabs.sc4j.engine.entity.Image;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
@@ -25,12 +26,13 @@ import java.io.IOException;
  * tick phase: a mod registers it under {@link AnimationSystem#KEY} and adds the phase where the animations run in its
  * tick.
  * {@snippet :
- * builder.useSystem(AnimationSystem.KEY, context -> new StandardAnimationSystem(library, effects, 1));
+ * builder.useSystem(AnimationSystem.KEY, context -> new StandardAnimationSystem(effects, 1));
  * builder.addTickPhase(AnimationSystem.KEY);
  *}
  * <p>
- * A shown frame sets {@link Image#setFrameIndex}. The state holds one entry per image index ({@code 0} unused) and is
- * created when the system is attached. A system that allocates an image starts its animation ({@link #play}) or stops it
+ * The animations come from the content's animation library; an image runs the set its image type names in the image type table
+ * ({@link ImageTypeTable#getAnimationSet}). A shown frame sets {@link Image#setFrameIndex}. The state holds one entry per image index
+ * ({@code 0} unused) and is created when the system is attached. A system that allocates an image starts its animation ({@link #play}) or stops it
  * ({@link #stop}) before the image's first tick, because a reused slot keeps the running animation of its previous
  * use.
  * <p>
@@ -54,56 +56,57 @@ public final class StandardAnimationSystem implements AnimationSystem, StateHash
         }
     }
 
-    private final @NotNull AnimationLibrary library;
     private final @NotNull AnimationEffects effects;
     private final int callStackCapacity;
 
     private @Nullable EntityPool<@NotNull Image> images;
+    private @Nullable ImageTypeTable imageTypes;
     private @Nullable AnimationRunner runner;
 
     /**
      * Creates a {@link StandardAnimationSystem} instance for one game.
      *
-     * @param library           the animation library, shared by the games
      * @param effects           the effects of this game
      * @param callStackCapacity the number of return positions each call stack holds, at least {@code 0}
      * @throws IllegalArgumentException if the call stack capacity is negative
      */
-    public StandardAnimationSystem(@NotNull AnimationLibrary library, @NotNull AnimationEffects effects, int callStackCapacity) {
+    public StandardAnimationSystem(@NotNull AnimationEffects effects, int callStackCapacity) {
         if (callStackCapacity < 0) {
             throw Exceptions.newIllegalArgumentException("The call stack capacity must not be negative: {0}", callStackCapacity);
         }
 
-        this.library           = library;
         this.effects           = effects;
         this.callStackCapacity = callStackCapacity;
 
-        this.images = null;
-        this.runner = null;
+        this.images     = null;
+        this.imageTypes = null;
+        this.runner     = null;
     }
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Creates the animation state for the image pool and the runner with the game generator.
+     * Creates the animation state over the content's animation library for the image pool and the runner with the game generator.
      *
      * @param game the game
      */
     @Override
     public void attach(@NotNull Game game) {
         EntityPool<Image> pool = game.getImages();
-        AnimationState state = new AnimationState(pool.getCapacity() + 1, this.callStackCapacity);
+        AnimationState state = new AnimationState(game.getContent().getDefinition().getAnimations(), pool.getCapacity() + 1, this.callStackCapacity);
 
-        this.images = pool;
+        this.images     = pool;
+        this.imageTypes = game.getContent().getImageTypes();
         this.runner = new AnimationRunner(state, new ImageTarget(), this.effects, game.getRandom(), AnimationRunner.DEFAULT_INSTRUCTION_LIMIT);
     }
 
     /**
      * @return the animation library of the game
+     * @throws IllegalStateException if the system is not attached
      */
     @Override
     public @NotNull AnimationLibrary getLibrary() {
-        return this.library;
+        return this.requireRunner().getState().getLibrary();
     }
 
     /**
@@ -121,19 +124,23 @@ public final class StandardAnimationSystem implements AnimationSystem, StateHash
      *
      * @param image the allocated image
      * @param kind  the kind
-     * @return {@code true} if the image's set has the animation and it was started, {@code false} otherwise
-     * @throws IllegalStateException     if the system is not attached or the image has no type
-     * @throws IndexOutOfBoundsException if the image type index names no animation set
+     * @return {@code true} if the image's set has the animation and it was started, {@code false} if the image type has no set or the set
+     * has no animation of the kind
+     * @throws IllegalStateException if the system is not attached or the image has no type
      */
     @Override
     public boolean play(@NotNull Image image, @NotNull AnimationKind kind) {
+        AnimationRunner attachedRunner = this.requireRunner();
         ImageType type = image.getType();
 
         if (type == null) {
             throw Exceptions.newIllegalStateException("The image {0} has no type.", image.getIndex());
         }
 
-        return this.requireRunner().start(image, this.library.getSet(type.getIndex()), kind);
+        ImageTypeTable attachedImageTypes = this.imageTypes;
+        AnimationSet set = attachedImageTypes != null ? attachedImageTypes.getAnimationSet(type) : null;
+
+        return set != null && attachedRunner.start(image, set, kind);
     }
 
     /**
@@ -187,15 +194,14 @@ public final class StandardAnimationSystem implements AnimationSystem, StateHash
             throw Exceptions.newIllegalStateException("The animation system is not attached.");
         }
 
-        SlotList used = pool.getUsedSlots();
-        int index = used.getFirst();
+        Image image = pool.getFirstUsed();
 
-        while (index != SlotList.NONE) {
-            int next = used.getNext(index);
+        while (image != null) {
+            Image next = pool.getNextUsed(image);
 
-            animationRunner.update(pool.get(index));
+            animationRunner.update(image);
 
-            index = next;
+            image = next;
         }
     }
 
@@ -230,7 +236,7 @@ public final class StandardAnimationSystem implements AnimationSystem, StateHash
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        this.requireRunner().getState().readSnapshot(reader, this.library);
+        this.requireRunner().getState().readSnapshot(reader);
     }
 
     private @NotNull AnimationRunner requireRunner() {

@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.combat.AttackBehavior;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.*;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -11,7 +12,6 @@ import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
@@ -46,11 +46,11 @@ final class StandardProjectileSystemTest {
     private final @NotNull UnitType archer;
 
     StandardProjectileSystemTest() {
-        this.attack      = new OrderType("attack");
-        this.guard       = new OrderType("guard");
-        this.arrowFlight = new MotionProfile("arrow");
-        this.bow         = new WeaponType("bow");
-        this.archer      = new UnitType("archer");
+        this.attack      = new OrderType(ContentId.of("test", "attack"));
+        this.guard       = new OrderType(ContentId.of("test", "guard"));
+        this.arrowFlight = new MotionProfile(ContentId.of("test", "arrow"));
+        this.bow         = new WeaponType(ContentId.of("test", "bow"));
+        this.archer      = new UnitType(ContentId.of("test", "archer"));
     }
 
     @Test
@@ -138,7 +138,7 @@ final class StandardProjectileSystemTest {
     private @NotNull Projectile findProjectile(@NotNull Game game) {
         EntityPool<Projectile> pool = game.getProjectiles();
 
-        return pool.get(pool.getUsedSlots().getFirst());
+        return pool.getFirstUsed();
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int ownerIndex, int x, int y) {
@@ -204,10 +204,8 @@ final class StandardProjectileSystemTest {
 
     private static void updateOrders(@NotNull Game game) {
         EntityPool<Unit> units = game.getUnits();
-        SlotList used = units.getUsedSlots();
-
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            game.getOrders().update(units.get(index), INSTRUCTION_LIMIT);
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+            game.getOrders().update(unit, INSTRUCTION_LIMIT);
         }
     }
 }

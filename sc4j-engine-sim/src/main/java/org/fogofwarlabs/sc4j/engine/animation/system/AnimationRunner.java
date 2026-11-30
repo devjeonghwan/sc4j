@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.animation.system;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.animation.*;
+import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.entity.Image;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.jetbrains.annotations.NotNull;
@@ -343,7 +344,7 @@ public final class AnimationRunner {
             return false;
         }
 
-        this.state.start(image.getIndex(), set, kind.getIndex(), program, set.getStartPosition(kind));
+        this.state.start(image.getIndex(), set, kind, program, set.getStartPosition(kind));
 
         return true;
     }

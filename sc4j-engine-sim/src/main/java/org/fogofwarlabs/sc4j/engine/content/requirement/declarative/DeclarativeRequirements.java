@@ -131,20 +131,6 @@ public final class DeclarativeRequirements {
         }
     }
 
-    /**
-     * Checks whether a type is registered in one content kind.
-     */
-    @FunctionalInterface
-    interface TypeCheck {
-        /**
-         * Checks a type.
-         *
-         * @param type the type
-         * @return {@code true} if the type is registered, {@code false} otherwise
-         */
-        boolean contains(@NotNull ContentType type);
-    }
-
     private final @NotNull ContentType @NotNull [] @NotNull [] types;
     private final @NotNull Requirement @NotNull [] @NotNull [] requirements;
 
@@ -156,24 +142,25 @@ public final class DeclarativeRequirements {
     /**
      * Returns the requirements of an action by type index, for a game whose types are registered.
      *
-     * @param action     the action
-     * @param typeCount  the number of registered types of the action's content kind
-     * @param registered checks that a type is registered in the content kind of the action
+     * @param action the action
+     * @param types  the registry of the action's content kind in the game's content, which owns the type indices
      * @return one entry per type index, {@code null} for a type without a requirement
      * @throws IllegalArgumentException if a requirement names a type that is not registered
      */
-    @Nullable Requirement @NotNull [] resolve(@NotNull RequirementAction action, int typeCount, @NotNull TypeCheck registered) {
+    @Nullable Requirement @NotNull [] resolve(@NotNull RequirementAction action, @NotNull TypeRegistry<?> types) {
         ContentType[] actionTypes = this.types[action.ordinal()];
         Requirement[] actionRequirements = this.requirements[action.ordinal()];
-        Requirement[] resolved = new Requirement[typeCount];
+        Requirement[] resolved = new Requirement[types.getCount()];
 
         for (int entry = 0; entry < actionTypes.length; entry++) {
-            if (!registered.contains(actionTypes[entry])) {
+            int typeIndex = types.indexOf(actionTypes[entry]);
+
+            if (typeIndex == TypeRegistry.NO_INDEX) {
                 throw Exceptions.newIllegalArgumentException("The requirement of {0} for {1} names a type that is not registered.",
                                                              actionTypes[entry], action);
             }
 
-            resolved[actionTypes[entry].getIndex()] = actionRequirements[entry];
+            resolved[typeIndex] = actionRequirements[entry];
         }
 
         return resolved;

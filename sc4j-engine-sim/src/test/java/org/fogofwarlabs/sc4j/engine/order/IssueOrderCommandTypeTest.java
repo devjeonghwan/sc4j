@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -33,9 +34,9 @@ final class IssueOrderCommandTypeTest {
     private final @NotNull IssueOrderCommandType commands;
 
     IssueOrderCommandTypeTest() {
-        this.walker   = new MotionProfile("walker");
-        this.move     = new OrderType("move");
-        this.soldier  = new UnitType("soldier");
+        this.walker   = new MotionProfile(ContentId.of("test", "walker"));
+        this.move     = new OrderType(ContentId.of("test", "move"));
+        this.soldier  = new UnitType(ContentId.of("test", "soldier"));
         this.commands = new IssueOrderCommandType(COMMAND_ID, 0);
     }
 
@@ -54,11 +55,11 @@ final class IssueOrderCommandTypeTest {
 
         Assertions.assertEquals(IssueOrderCommandType.PAYLOAD_LENGTH, payload.length);
         Assertions.assertEquals(COMMAND_ID, this.commands.getId());
-        Assertions.assertEquals(command.getUnitHandle(), read.getUnitHandle());
-        Assertions.assertEquals(this.move.getIndex(), read.getOrderTypeIndex());
+        Assertions.assertEquals(command.getUnit(), read.getUnit());
+        Assertions.assertEquals(game.getContent().getOrderTypes().indexOf(this.move), read.getOrderTypeIndex());
         Assertions.assertEquals(-5, read.getTargetX());
         Assertions.assertEquals(700, read.getTargetY());
-        Assertions.assertEquals(game.getUnits().createHandle(target), read.getTargetUnitHandle());
+        Assertions.assertEquals(game.getUnits().createRef(target), read.getTargetUnit());
         Assertions.assertTrue(read.isQueued());
 
         payload[payload.length - 1] = 2;
@@ -92,8 +93,7 @@ final class IssueOrderCommandTypeTest {
         game.getUnits().free(other);
         this.createUnit(game, 1);
         this.commands.execute(game, game.getPlayer(1), stale);
-        this.commands.execute(game, game.getPlayer(0), new IssueOrderCommand(game.getUnits().createHandle(unit), 99, 0, 0,
-                                                                             IssueOrderCommandType.NO_UNIT, false));
+        this.commands.execute(game, game.getPlayer(0), new IssueOrderCommand(game.getUnits().createRef(unit), 99, 0, 0, null, false));
 
         Assertions.assertSame(this.move, unit.getOrderType());
         Assertions.assertEquals(90, unit.getOrderTargetX());

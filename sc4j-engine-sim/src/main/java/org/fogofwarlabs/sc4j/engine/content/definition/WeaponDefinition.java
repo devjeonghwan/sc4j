@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.content.definition;
 
-import org.fogofwarlabs.sc4j.engine.content.combat.DamageKind;
+import org.fogofwarlabs.sc4j.engine.content.type.DamageKind;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;

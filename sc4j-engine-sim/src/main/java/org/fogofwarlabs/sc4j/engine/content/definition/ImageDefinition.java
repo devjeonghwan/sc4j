@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.content.definition;
 
-import org.fogofwarlabs.sc4j.engine.animation.AnimationSet;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.ImageType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -15,7 +15,7 @@ public final class ImageDefinition {
      * unless its setter says otherwise.
      */
     public static final class Builder {
-        private @Nullable AnimationSet animationSet;
+        private @Nullable ContentId animationSet;
         private boolean turning;
         private boolean clickable;
 
@@ -29,12 +29,12 @@ public final class ImageDefinition {
         }
 
         /**
-         * Sets the animation set of the image, from the animation library of the mod.
+         * Sets the animation set of the image: the content id of a set of the content's animation library.
          *
-         * @param animationSet the animation set, or {@code null} without one
+         * @param animationSet the content id of the animation set, or {@code null} without one
          * @return this instance for chaining
          */
-        public @NotNull Builder setAnimationSet(@Nullable AnimationSet animationSet) {
+        public @NotNull Builder setAnimationSet(@Nullable ContentId animationSet) {
             this.animationSet = animationSet;
 
             return this;
@@ -75,7 +75,7 @@ public final class ImageDefinition {
         }
     }
 
-    private final @Nullable AnimationSet animationSet;
+    private final @Nullable ContentId animationSet;
     private final boolean turning;
     private final boolean clickable;
 
@@ -86,9 +86,9 @@ public final class ImageDefinition {
     }
 
     /**
-     * @return the animation set of the image, or {@code null} without one
+     * @return the content id of the animation set of the image, or {@code null} without one
      */
-    public @Nullable AnimationSet getAnimationSet() {
+    public @Nullable ContentId getAnimationSet() {
         return this.animationSet;
     }
 

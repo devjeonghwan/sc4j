@@ -1,8 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.animation.system;
 
+import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.End;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.ShowFrame;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -19,8 +21,8 @@ final class AnimationStateTest {
 
     @Test
     void set_position_should_keep_a_position_until_the_program_is_set() {
-        AnimationState state = new AnimationState(STATE_LENGTH, 1);
-        AnimationProgram program = new AnimationProgram(0, "test", List.of(new ShowFrame(0), new ShowFrame(1), End.INSTANCE), List.of());
+        AnimationState state = new AnimationState(AnimationLibrary.EMPTY, STATE_LENGTH, 1);
+        AnimationProgram program = new AnimationProgram(ContentId.of("test", "test"), List.of(new ShowFrame(0), new ShowFrame(1), End.INSTANCE), List.of());
 
         state.setPosition(OBJECT, 2);
 
@@ -41,7 +43,7 @@ final class AnimationStateTest {
 
     @Test
     void set_kind_index_should_store_any_kind_index_from_no_kind() {
-        AnimationState state = new AnimationState(STATE_LENGTH, 1);
+        AnimationState state = new AnimationState(AnimationLibrary.EMPTY, STATE_LENGTH, 1);
 
         Assertions.assertEquals(AnimationState.NO_KIND, state.getKindIndex(OBJECT));
 

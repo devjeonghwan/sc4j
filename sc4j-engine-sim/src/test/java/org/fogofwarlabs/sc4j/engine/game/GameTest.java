@@ -1,17 +1,17 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnReset;
-import org.fogofwarlabs.sc4j.engine.entity.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
-import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.fogofwarlabs.sc4j.engine.random.RandomState;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
@@ -41,8 +41,8 @@ final class GameTest {
     private static final @NotNull ColumnKey<IntColumn> ENERGY = ColumnKey.ofInt("energy", 120, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<IntColumn> LIVES = ColumnKey.ofInt("lives", 0, ColumnReset.KEEP);
     private static final @NotNull SystemKey<WanderSystem> WANDER = SystemKey.of("wander", WanderSystem.class);
-    private static final @NotNull UnitType @NotNull [] UNIT_TYPES = {new UnitType("first"), new UnitType("second"), new UnitType("third"),
-                                                                     new UnitType("fourth")};
+    private static final @NotNull UnitType @NotNull [] UNIT_TYPES = {new UnitType(ContentId.of("test", "first")), new UnitType(ContentId.of("test", "second")), new UnitType(ContentId.of("test", "third")),
+                                                                     new UnitType(ContentId.of("test", "fourth"))};
 
     /**
      * Spawns units at random places, moves every unit a random step per tick, drains its energy and removes it when
@@ -109,12 +109,11 @@ final class GameTest {
                 }
             }
 
-            SlotList used = pool.getUsedSlots();
-            int index = used.getFirst();
+            Unit unit = pool.getFirstUsed();
 
-            while (index != SlotList.NONE) {
-                int next = used.getNext(index);
-                Unit unit = pool.get(index);
+            while (unit != null) {
+                Unit next = pool.getNextUsed(unit);
+                int index = unit.getIndex();
                 int stepX = generator.nextRange(-MAXIMUM_STEP, MAXIMUM_STEP);
                 int stepY = generator.nextRange(-MAXIMUM_STEP, MAXIMUM_STEP);
                 int remaining = energyColumn.get(index) - generator.nextRange(1, MAXIMUM_DRAIN);
@@ -128,7 +127,7 @@ final class GameTest {
                     this.lifecycle.add("-" + index);
                 }
 
-                index = next;
+                unit = next;
             }
         }
 

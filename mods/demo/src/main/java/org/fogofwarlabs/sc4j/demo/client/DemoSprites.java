@@ -83,7 +83,7 @@ public final class DemoSprites {
         DefinitionRegistry<UnitType, UnitDefinition> unitTypes = definition.getUnitTypes();
 
         for (UnitType type : content.getUnitTypes()) {
-            String id = type.getDebugName();
+            String id = type.getId().getName();
 
             if (!content.getPack().getSpriteSheetIds().contains(id)) {
                 continue;
@@ -113,7 +113,7 @@ public final class DemoSprites {
 
         for (MotionProfile type : definition.getMotionProfiles().getTypes().getTypes()) {
             for (ProjectileArt art : PROJECTILES) {
-                if (art.id.equals(type.getDebugName())) {
+                if (art.id.equals(type.getId().getName())) {
                     DetailSet<SpriteSheet> flight = DetailUtils.loadSpriteSheets(content.getPack(), ResourceKey.of(art.id));
                     DetailSet<SpriteSheet> impact = DetailUtils.loadSpriteSheets(content.getPack(), ResourceKey.of(art.impactId));
 

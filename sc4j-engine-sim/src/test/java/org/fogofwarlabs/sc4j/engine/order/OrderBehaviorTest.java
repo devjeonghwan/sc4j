@@ -3,11 +3,11 @@ package org.fogofwarlabs.sc4j.engine.order;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
@@ -40,11 +40,11 @@ final class OrderBehaviorTest {
     private final @NotNull List<@NotNull String> starts;
 
     OrderBehaviorTest() {
-        this.walker  = new MotionProfile("walker");
-        this.idle    = new OrderType("idle");
-        this.move    = new OrderType("move");
-        this.stop    = new OrderType("stop");
-        this.soldier = new UnitType("soldier");
+        this.walker  = new MotionProfile(ContentId.of("test", "walker"));
+        this.idle    = new OrderType(ContentId.of("test", "idle"));
+        this.move    = new OrderType(ContentId.of("test", "move"));
+        this.stop    = new OrderType(ContentId.of("test", "stop"));
+        this.soldier = new UnitType(ContentId.of("test", "soldier"));
         this.starts  = new ArrayList<>();
     }
 
@@ -163,10 +163,8 @@ final class OrderBehaviorTest {
     }
 
     private static void updateOrders(@NotNull Game game) {
-        SlotList used = game.getUnits().getUsedSlots();
-
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            game.getOrders().update(game.getUnits().get(index), 0);
+        for (Unit unit = game.getUnits().getFirstUsed(); unit != null; unit = game.getUnits().getNextUsed(unit)) {
+            game.getOrders().update(unit, 0);
         }
     }
 }

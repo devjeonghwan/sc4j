@@ -771,11 +771,11 @@ public final class org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMember {
   public int getSlotIndex();
   public java.lang.String getName();
   public java.lang.String toString();
-  public org.fogofwarlabs.sc4j.engine.content.faction.Faction getFaction();
+  public org.fogofwarlabs.sc4j.engine.content.type.Faction getFaction();
   public org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer getPeer();
   public org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState getMapState();
   public org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMember(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, java.lang.String, int);
-  public org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMember(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, java.lang.String, int, org.fogofwarlabs.sc4j.engine.content.faction.Faction, boolean, org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState);
+  public org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMember(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, java.lang.String, int, org.fogofwarlabs.sc4j.engine.content.type.Faction, boolean, org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.net.lobby.LobbyState extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.net.lobby.LobbyState> {
@@ -846,7 +846,7 @@ public final class org.fogofwarlabs.sc4j.engine.net.lobby.NetworkLobby implement
   public void close();
   public void poll() throws java.io.IOException;
   public void requestSlot(int) throws java.io.IOException;
-  public void setFaction(org.fogofwarlabs.sc4j.engine.content.faction.Faction) throws java.io.IOException;
+  public void setFaction(org.fogofwarlabs.sc4j.engine.content.type.Faction) throws java.io.IOException;
   public void setMap(org.fogofwarlabs.sc4j.engine.game.MapReference) throws java.io.IOException;
   public void setReady(boolean) throws java.io.IOException;
 }

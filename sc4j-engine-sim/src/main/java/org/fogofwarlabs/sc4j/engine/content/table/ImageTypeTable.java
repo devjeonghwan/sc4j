@@ -4,20 +4,24 @@ import org.fogofwarlabs.sc4j.engine.animation.AnimationSet;
 import org.fogofwarlabs.sc4j.engine.content.definition.ImageDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.TableKind;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.ImageType;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 
 /**
  * Holds the per-game values of every {@link ImageType} as one array per column, indexed by the type index.
  * <p>
- * The engine columns, in state hash order, are {@code animationSetIndex}, {@code turning} and {@code clickable}. The
+ * The engine columns, in state hash order, are {@code animationSet}, {@code turning} and {@code clickable}. The animation set column holds
+ * the index of a set in the content's animation library ({@link TypeRegistry#NO_INDEX} for none), resolved from the content id the
+ * definition names. The
  * extension columns the mod registered for {@link TableKind#IMAGE} follow ({@link #getExtensionColumns()}).
  * <p>
  * The values start as the {@link ImageDefinition} of each type and may be written during the game; see {@link TypeTable}
@@ -33,12 +37,13 @@ public final class ImageTypeTable extends TypeTable {
      * Creates an {@link ImageTypeTable} instance from the definitions of a content.
      *
      * @param content the content definition
-     * @throws IllegalArgumentException if a definition refers to a type that is not registered in the content
+     * @throws IllegalArgumentException if a definition refers to a type or an animation set that is not registered in the content
      */
     ImageTypeTable(@NotNull ContentDefinition content) {
-        super(content, content.getImageTypes().getCount(), content.getColumns(TableKind.IMAGE));
+        super(content, content.getImageTypes().getTypes(), content.getColumns(TableKind.IMAGE));
 
         DefinitionRegistry<ImageType, ImageDefinition> definitions = content.getImageTypes();
+        TypeRegistry<AnimationSet> sets = content.getAnimations().getSets();
         int count = this.getCount();
 
         this.animationSetIndex = new int[count];
@@ -47,9 +52,9 @@ public final class ImageTypeTable extends TypeTable {
 
         for (int index = 0; index < count; index++) {
             ImageDefinition definition = definitions.getDefinition(index);
-            AnimationSet animationSet = definition.getAnimationSet();
+            ContentId animationSet = definition.getAnimationSet();
 
-            this.animationSetIndex[index] = animationSet != null ? animationSet.getIndex() : ContentType.NO_INDEX;
+            this.animationSetIndex[index] = animationSet != null ? sets.requireIndex(sets.get(animationSet)) : TypeRegistry.NO_INDEX;
             this.turning[index]           = definition.isTurning();
             this.clickable[index]         = definition.isClickable();
         }
@@ -59,34 +64,56 @@ public final class ImageTypeTable extends TypeTable {
 
     /**
      * @param type the image type
-     * @return the index of the animation set in the animation library of the mod, {@link ContentType#NO_INDEX} without one
+     * @return the animation set of the image type, or {@code null} without one
+     * @throws IndexOutOfBoundsException if the stored index names no set of the animation library
+     */
+    public @Nullable AnimationSet getAnimationSet(@NotNull ImageType type) {
+        return this.getContent().getAnimations().getSets().resolve(this.animationSetIndex[this.indexOf(type)]);
+    }
+
+    /**
+     * Sets the animation set of the image type.
+     *
+     * @param type  the image type
+     * @param value the animation set of the content's animation library, or {@code null} for none
+     * @throws IllegalArgumentException if the set is not in the content's animation library
+     */
+    public void setAnimationSet(@NotNull ImageType type, @Nullable AnimationSet value) {
+        this.animationSetIndex[this.indexOf(type)] = this.getContent().getAnimations().getSets().requireIndex(value);
+
+        this.recordWrite();
+    }
+
+    /**
+     * @param type the image type
+     * @return the index of the animation set in the content's animation library, {@link TypeRegistry#NO_INDEX} without one
      */
     public int getAnimationSetIndex(@NotNull ImageType type) {
-        return this.animationSetIndex[type.getIndex()];
+        return this.animationSetIndex[this.indexOf(type)];
     }
 
     /**
      * @param typeIndex the index of the image type
-     * @return the index of the animation set in the animation library of the mod, {@link ContentType#NO_INDEX} without one
+     * @return the index of the animation set in the content's animation library, {@link TypeRegistry#NO_INDEX} without one
      */
     public int getAnimationSetIndex(int typeIndex) {
         return this.animationSetIndex[typeIndex];
     }
 
     /**
-     * Sets the index of the animation set in the animation library of the mod, {@link ContentType#NO_INDEX} without one.
+     * Sets the index of the animation set in the content's animation library, {@link TypeRegistry#NO_INDEX} without one.
      *
      * @param type  the image type
      * @param value the value
      */
     public void setAnimationSetIndex(@NotNull ImageType type, int value) {
-        this.animationSetIndex[type.getIndex()] = value;
+        this.animationSetIndex[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
 
     /**
-     * Sets the index of the animation set in the animation library of the mod, {@link ContentType#NO_INDEX} without one.
+     * Sets the index of the animation set in the content's animation library, {@link TypeRegistry#NO_INDEX} without one.
      *
      * @param typeIndex the index of the image type
      * @param value     the value
@@ -102,7 +129,7 @@ public final class ImageTypeTable extends TypeTable {
      * @return {@code true} if the image has frames for each direction, {@code false} otherwise
      */
     public boolean isTurning(@NotNull ImageType type) {
-        return this.turning[type.getIndex()];
+        return this.turning[this.indexOf(type)];
     }
 
     /**
@@ -120,7 +147,7 @@ public final class ImageTypeTable extends TypeTable {
      * @param value the value
      */
     public void setTurning(@NotNull ImageType type, boolean value) {
-        this.turning[type.getIndex()] = value;
+        this.turning[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -142,7 +169,7 @@ public final class ImageTypeTable extends TypeTable {
      * @return {@code true} if a click on the image selects its owner, {@code false} otherwise
      */
     public boolean isClickable(@NotNull ImageType type) {
-        return this.clickable[type.getIndex()];
+        return this.clickable[this.indexOf(type)];
     }
 
     /**
@@ -160,7 +187,7 @@ public final class ImageTypeTable extends TypeTable {
      * @param value the value
      */
     public void setClickable(@NotNull ImageType type, boolean value) {
-        this.clickable[type.getIndex()] = value;
+        this.clickable[this.indexOf(type)] = value;
 
         this.recordWrite();
     }

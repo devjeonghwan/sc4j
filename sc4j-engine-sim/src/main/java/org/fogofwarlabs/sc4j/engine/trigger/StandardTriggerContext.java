@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
@@ -160,11 +159,10 @@ public final class StandardTriggerContext implements TriggerContext {
      */
     public int countUnits(@NotNull Player player, @Nullable UnitType unitType, @Nullable UnitTrait unitTrait, @Nullable TriggerArea area) {
         EntityPool<Unit> units = this.game.getUnits();
-        SlotList used = units.getUsedSlots();
         int count = 0;
 
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            if (this.matches(units.get(index), player, unitType, unitTrait, area)) {
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+            if (this.matches(unit, player, unitType, unitTrait, area)) {
                 count++;
             }
         }

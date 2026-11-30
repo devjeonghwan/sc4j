@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.command;
 
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

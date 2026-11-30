@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.visibility;
 
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
@@ -21,7 +22,7 @@ final class StandardVisibilitySystemTest {
     private static final int SCOUT_SIGHT_RANGE = 4;
     private static final int UNIT_LIMIT = 4;
 
-    private static final @NotNull UnitType SCOUT = new UnitType("scout");
+    private static final @NotNull UnitType SCOUT = new UnitType(ContentId.of("test", "scout"));
 
     @Test
     void units_reveal_their_sight_to_their_owner() {

@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.collision;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -43,9 +44,9 @@ final class StandardCollisionSystemTest {
     private final @NotNull TableUnitBounds bounds;
 
     StandardCollisionSystemTest() {
-        this.walker  = new MotionProfile("walker");
-        this.soldier = new UnitType("soldier");
-        this.tower   = new UnitType("tower");
+        this.walker  = new MotionProfile(ContentId.of("test", "walker"));
+        this.soldier = new UnitType(ContentId.of("test", "soldier"));
+        this.tower   = new UnitType(ContentId.of("test", "tower"));
         this.bounds  = new TableUnitBounds();
     }
 

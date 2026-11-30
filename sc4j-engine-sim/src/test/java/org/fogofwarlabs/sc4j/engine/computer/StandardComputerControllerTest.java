@@ -6,7 +6,6 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -107,13 +106,12 @@ final class StandardComputerControllerTest {
 
     private int countWithTrait(@NotNull Game game, @NotNull Player player, @NotNull UnitTypeTable table, @NotNull UnitTrait trait) {
         EntityPool<Unit> units = game.getUnits();
-        SlotList used = units.getUsedSlots();
         int count = 0;
 
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            UnitType type = units.get(index).getType();
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+            UnitType type = unit.getType();
 
-            if (units.get(index).getOwner() == player && type != null && table.hasTrait(type, trait)) {
+            if (unit.getOwner() == player && type != null && table.hasTrait(type, trait)) {
                 count++;
             }
         }

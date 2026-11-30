@@ -1,16 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.content.registry;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.combat.DamageKind;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
+import org.fogofwarlabs.sc4j.engine.column.Column;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.content.definition.*;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
 import org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition;
-import org.fogofwarlabs.sc4j.engine.content.modifier.Stat;
 import org.fogofwarlabs.sc4j.engine.content.modifier.StatModifier;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
-import org.fogofwarlabs.sc4j.engine.entity.column.Column;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -19,18 +16,13 @@ import java.util.List;
 
 /**
  * Receives the content a mod registers for its games: the type identities with their definitions, the factions, the
- * resource kinds, the stats, the extension columns of the type tables and the stat modifiers. A mod reaches it through
+ * resource kinds, the stats, the animation library, the extension columns of the type tables and the stat modifiers. A mod reaches it through
  * {@code ModRegistration.getContent()}; {@link #build()} freezes every registry and closes the registration.
  * <p>
  * Every content starts with the engine stats registered ({@link Stat#getEngineStats()}). The mod registers each kind in
  * a fixed order, so the registration-order indices are the same on every machine.
  */
 public final class ContentRegistry {
-    /**
-     * The player count of a content that takes the number of player slots from the game setup.
-     */
-    public static final int PLAYER_COUNT_FROM_SETUP = 0;
-
     private static <C extends Column> void addColumnTo(@NotNull List<@NotNull TypeColumn<?>> tableColumns, @NotNull TableKind table,
                                                        @NotNull ColumnKey<C> key, @NotNull TypeColumnInitializer<? super C> initializer) {
         for (TypeColumn<?> added : tableColumns) {
@@ -59,13 +51,12 @@ public final class ContentRegistry {
     private final @NotNull List<@NotNull List<@NotNull TypeColumn<?>>> columns;
     private final @NotNull List<@NotNull List<@NotNull TypeColumn<?>>> playerColumns;
     private final @NotNull List<@NotNull StatModifier @NotNull []> modifiers;
-    private int playerCount;
+    private @NotNull AnimationLibrary animations;
 
     private @Nullable ContentDefinition definition;
 
     /**
-     * Creates an open {@link ContentRegistry} instance with the engine stats and nothing else registered, taking the
-     * player count from the game setup.
+     * Creates an open {@link ContentRegistry} instance with the engine stats and nothing else registered and an empty animation library.
      */
     public ContentRegistry() {
         TableKind[] tableKinds = TableKind.values();
@@ -87,7 +78,7 @@ public final class ContentRegistry {
         this.columns       = new ArrayList<>(tableKinds.length);
         this.playerColumns = new ArrayList<>(tableKinds.length);
         this.modifiers     = new ArrayList<>();
-        this.playerCount   = PLAYER_COUNT_FROM_SETUP;
+        this.animations    = AnimationLibrary.EMPTY;
 
         this.definition = null;
 
@@ -235,21 +226,16 @@ public final class ContentRegistry {
     }
 
     /**
-     * Sets the number of players the per-player tables hold, for a mod whose rules use a fixed number of player slots;
-     * every slot index of a game setup must be below it.
+     * Sets the animation library of the content: the animation sets the image types name by content id, with the kinds and programs
+     * they use. The content starts with an empty library.
      *
-     * @param playerCount the player count, at least {@code 1}, or {@link #PLAYER_COUNT_FROM_SETUP} to use the highest slot index of each game setup plus one
-     * @throws IllegalArgumentException if the count is negative
-     * @throws IllegalStateException    if the registration is closed
+     * @param animations the animation library
+     * @throws IllegalStateException if the registration is closed
      */
-    public void setPlayerCount(int playerCount) {
+    public void setAnimations(@NotNull AnimationLibrary animations) {
         this.requireOpen();
 
-        if (playerCount < 0) {
-            throw Exceptions.newIllegalArgumentException("Invalid player count: {0}", playerCount);
-        }
-
-        this.playerCount = playerCount;
+        this.animations = animations;
     }
 
 
@@ -308,13 +294,14 @@ public final class ContentRegistry {
 
         this.addMissingModifierLists();
 
-        StatModifier[] statModifiers = this.modifiers.get(stat.getIndex());
+        int statIndex = this.stats.indexOf(stat);
+        StatModifier[] statModifiers = this.modifiers.get(statIndex);
         StatModifier[] extended = new StatModifier[statModifiers.length + 1];
 
         System.arraycopy(statModifiers, 0, extended, 0, statModifiers.length);
         extended[statModifiers.length] = modifier;
 
-        this.modifiers.set(stat.getIndex(), extended);
+        this.modifiers.set(statIndex, extended);
     }
 
     /**
@@ -361,7 +348,7 @@ public final class ContentRegistry {
                                       this.techTypes, this.orderTypes, this.soundTypes,
                                       this.factions, this.resourceKinds, this.damageKinds, this.stats,
                                       List.copyOf(frozenColumns), List.copyOf(frozenPlayerColumns), this.modifiers.toArray(new StatModifier[0][]),
-                                      this.playerCount);
+                                      this.animations);
 
         this.definition = built;
 

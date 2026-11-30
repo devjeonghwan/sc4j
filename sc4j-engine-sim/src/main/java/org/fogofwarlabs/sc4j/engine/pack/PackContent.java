@@ -4,13 +4,14 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
 import org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.DeclarativeRequirements;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.jetbrains.annotations.NotNull;
@@ -20,13 +21,13 @@ import java.util.Map;
 
 /**
  * Holds the content definitions of a standard pack ({@link StandardPack#readContent}): the resource kinds, motion profiles, weapon types, factions
- * and unit types with their definitions, each named by its pack id (also its debug name, which maps name unit types and resource kinds by),
- * and the declarative requirements of the unit types. The types are new identities, not yet registered; {@link #register} registers them
+ * and unit types with their definitions, each named by its content id in the pack's namespace (the id maps name unit types and resource kinds
+ * by), and the declarative requirements of the unit types. The types are new identities, not yet registered; {@link #register} registers them
  * with their definitions in a content registry.
  */
 public final class PackContent {
-    private static <T extends ContentType> @NotNull T requireType(@NotNull Map<@NotNull String, @NotNull T> types, @NotNull String kind,
-                                                                  @NotNull String id) {
+    private static <T extends ContentType> @NotNull T requireType(@NotNull Map<@NotNull ContentId, @NotNull T> types, @NotNull String kind,
+                                                                  @NotNull ContentId id) {
         T type = types.get(id);
 
         if (type == null) {
@@ -37,11 +38,11 @@ public final class PackContent {
     }
 
 
-    private final @NotNull Map<@NotNull String, @NotNull ResourceKind> resourceKinds;
-    private final @NotNull Map<@NotNull String, @NotNull MotionProfile> motionProfiles;
-    private final @NotNull Map<@NotNull String, @NotNull WeaponType> weaponTypes;
-    private final @NotNull Map<@NotNull String, @NotNull Faction> factions;
-    private final @NotNull Map<@NotNull String, @NotNull UnitType> unitTypes;
+    private final @NotNull Map<@NotNull ContentId, @NotNull ResourceKind> resourceKinds;
+    private final @NotNull Map<@NotNull ContentId, @NotNull MotionProfile> motionProfiles;
+    private final @NotNull Map<@NotNull ContentId, @NotNull WeaponType> weaponTypes;
+    private final @NotNull Map<@NotNull ContentId, @NotNull Faction> factions;
+    private final @NotNull Map<@NotNull ContentId, @NotNull UnitType> unitTypes;
 
     private final @NotNull List<@NotNull MotionProfileDefinition> motionProfileDefinitions;
     private final @NotNull List<@NotNull WeaponDefinition> weaponDefinitions;
@@ -64,9 +65,9 @@ public final class PackContent {
      * @param unitDefinitions          the definitions of the unit types
      * @param requirements             the declarative requirements of the unit types
      */
-    PackContent(@NotNull Map<@NotNull String, @NotNull ResourceKind> resourceKinds,
-                @NotNull Map<@NotNull String, @NotNull MotionProfile> motionProfiles, @NotNull Map<@NotNull String, @NotNull WeaponType> weaponTypes,
-                @NotNull Map<@NotNull String, @NotNull Faction> factions, @NotNull Map<@NotNull String, @NotNull UnitType> unitTypes,
+    PackContent(@NotNull Map<@NotNull ContentId, @NotNull ResourceKind> resourceKinds,
+                @NotNull Map<@NotNull ContentId, @NotNull MotionProfile> motionProfiles, @NotNull Map<@NotNull ContentId, @NotNull WeaponType> weaponTypes,
+                @NotNull Map<@NotNull ContentId, @NotNull Faction> factions, @NotNull Map<@NotNull ContentId, @NotNull UnitType> unitTypes,
                 @NotNull List<@NotNull MotionProfileDefinition> motionProfileDefinitions, @NotNull List<@NotNull WeaponDefinition> weaponDefinitions,
                 @NotNull List<@NotNull FactionDefinition> factionDefinitions, @NotNull List<@NotNull UnitDefinition> unitDefinitions,
                 @NotNull DeclarativeRequirements requirements) {
@@ -116,33 +117,33 @@ public final class PackContent {
     /**
      * Returns a resource kind of the content.
      *
-     * @param id the pack id
+     * @param id the content id
      * @return the resource kind
      * @throws IllegalArgumentException if the content has no resource kind of the id
      */
-    public @NotNull ResourceKind requireResourceKind(@NotNull String id) {
+    public @NotNull ResourceKind requireResourceKind(@NotNull ContentId id) {
         return requireType(this.resourceKinds, "resource kind", id);
     }
 
     /**
      * Returns a faction of the content.
      *
-     * @param id the pack id
+     * @param id the content id
      * @return the faction
      * @throws IllegalArgumentException if the content has no faction of the id
      */
-    public @NotNull Faction requireFaction(@NotNull String id) {
+    public @NotNull Faction requireFaction(@NotNull ContentId id) {
         return requireType(this.factions, "faction", id);
     }
 
     /**
      * Returns a unit type of the content.
      *
-     * @param id the pack id
+     * @param id the content id
      * @return the unit type
      * @throws IllegalArgumentException if the content has no unit type of the id
      */
-    public @NotNull UnitType requireUnitType(@NotNull String id) {
+    public @NotNull UnitType requireUnitType(@NotNull ContentId id) {
         return requireType(this.unitTypes, "unit type", id);
     }
 

@@ -2,9 +2,9 @@ package org.fogofwarlabs.sc4j.engine.content.table;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.combat.DamageLayer;
-import org.fogofwarlabs.sc4j.engine.content.modifier.Stat;
 import org.fogofwarlabs.sc4j.engine.content.modifier.StatModifier;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
+import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -84,7 +84,7 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
         this.modifiers = new StatModifier[statCount][];
 
         for (int statIndex = 0; statIndex < statCount; statIndex++) {
-            this.modifiers[statIndex] = definition.getModifiers(statIndex);
+            this.modifiers[statIndex] = definition.getModifiers(definition.getStats().get(statIndex));
         }
 
         this.damageLayers = new ArrayList<>(Collections.nCopies(definition.getUnitTypes().getCount(), List.of()));
@@ -187,17 +187,14 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
             throw Exceptions.newIllegalStateException("The content of the game is sealed; {0} cannot get another modifier.", stat);
         }
 
-        if (stat.getIndex() < 0 || stat.getIndex() >= this.modifiers.length) {
-            throw Exceptions.newIllegalArgumentException("The stat {0} is not registered.", stat);
-        }
-
-        StatModifier[] statModifiers = this.modifiers[stat.getIndex()];
+        int statIndex = this.definition.getStats().requireIndex(stat);
+        StatModifier[] statModifiers = this.modifiers[statIndex];
         StatModifier[] added = new StatModifier[statModifiers.length + 1];
 
         System.arraycopy(statModifiers, 0, added, 0, statModifiers.length);
         added[statModifiers.length] = modifier;
 
-        this.modifiers[stat.getIndex()] = added;
+        this.modifiers[statIndex] = added;
     }
 
     /**
@@ -258,7 +255,7 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
                               int baseValue) {
         int value = baseValue;
 
-        for (StatModifier modifier : this.modifiers[stat.getIndex()]) {
+        for (StatModifier modifier : this.modifiers[this.definition.getStats().indexOf(stat)]) {
             value = modifier.apply(this, player, unitType, weaponType, value);
         }
 
@@ -266,13 +263,7 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
     }
 
     private int requireUnitTypeIndex(@NotNull UnitType type) {
-        int typeIndex = type.getIndex();
-
-        if (typeIndex < 0 || typeIndex >= this.damageLayers.size()) {
-            throw Exceptions.newIllegalArgumentException("The unit type {0} is not registered.", type);
-        }
-
-        return typeIndex;
+        return this.definition.getUnitTypes().getTypes().requireIndex(type);
     }
 
     /**

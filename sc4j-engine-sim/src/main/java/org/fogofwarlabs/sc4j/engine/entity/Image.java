@@ -96,13 +96,13 @@ public class Image extends Entity {
 
 
     /**
-     * Mixes this part of the simulation state into the hash: the type index, the frame index and the offset.
+     * Mixes this part of the simulation state into the hash: the type ({@link ContentType#hashOf}), the frame index and the offset.
      *
      * @param hash the hash being computed
      */
     @Override
     public void contributeStateHash(@NotNull StateHash hash) {
-        hash.mix(ContentType.indexOf(this.type));
+        hash.mix(ContentType.hashOf(this.type));
         hash.mix(this.frameIndex);
         hash.mix(this.offsetX);
         hash.mix(this.offsetY);
@@ -129,7 +129,7 @@ public class Image extends Entity {
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        this.type       = reader.readType(reader.getGame().getContent().getDefinition().getImageTypes().getTypes());
+        this.type       = reader.readType(ImageType.class);
         this.frameIndex = reader.readInt();
         this.offsetX    = reader.readInt();
         this.offsetY    = reader.readInt();

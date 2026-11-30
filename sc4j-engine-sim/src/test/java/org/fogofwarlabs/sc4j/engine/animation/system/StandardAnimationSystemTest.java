@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.animation.system;
 
 import org.fogofwarlabs.sc4j.engine.animation.AnimationEffects;
-import org.fogofwarlabs.sc4j.engine.animation.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationSet;
-import org.fogofwarlabs.sc4j.engine.content.definition.ImageDefinition;
+import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.ImageType;
 import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
 import org.fogofwarlabs.sc4j.engine.entity.Image;
@@ -50,7 +50,7 @@ final class StandardAnimationSystemTest {
     private static final int LAST_FRAME = FRAME_COLUMNS - 1;
 
     private static final @NotNull String PACK_MANIFEST = """
-                                                         {"format": 1, "animationKinds": ["idle", "walk"], "spriteSheets": {"soldier": "units/soldier.json"}}
+                                                         {"format": 1, "namespace": "test", "animationKinds": ["idle", "walk"], "spriteSheets": {"soldier": "units/soldier.json"}}
                                                          """;
     private static final @NotNull String SOLDIER_DEFINITION = """
                                                               {
@@ -85,12 +85,12 @@ final class StandardAnimationSystemTest {
 
         @Override
         public void playSound(@NotNull Image image, @NotNull SoundType sound) {
-            this.calls.add(this.getGameTime() + ": sound " + image.getIndex() + " " + sound.getDebugName());
+            this.calls.add(this.getGameTime() + ": sound " + image.getIndex() + " " + sound.getId().getName());
         }
 
         @Override
         public void spawnOverlay(@NotNull Image image, @NotNull ImageType imageType, int offsetX, int offsetY) {
-            this.calls.add(this.getGameTime() + ": overlay " + image.getIndex() + " " + imageType.getDebugName());
+            this.calls.add(this.getGameTime() + ": overlay " + image.getIndex() + " " + imageType.getId().getName());
         }
 
         @Override
@@ -135,10 +135,9 @@ final class StandardAnimationSystemTest {
         writePack(packFolder);
 
         try (StandardPack pack = StandardPack.open(packFolder)) {
-            AnimationLibrary library = pack.loadAnimations();
             SpriteSheet sheet = pack.loadSpriteSheet(ResourceKey.of("soldier"));
-            Run first = run(library);
-            Run second = run(library);
+            Run first = run(pack);
+            Run second = run(pack);
 
             Assertions.assertEquals(FRAME_COLUMNS, sheet.getFrameCount());
             Assertions.assertEquals(OPAQUE | LAST_FRAME << RED_SHIFT, sheet.getColor().getValue(sheet.getFrame(LAST_FRAME).getPixelOffset()));
@@ -156,8 +155,7 @@ final class StandardAnimationSystemTest {
         writePack(packFolder);
 
         try (StandardPack pack = StandardPack.open(packFolder)) {
-            AnimationLibrary library = pack.loadAnimations();
-            Game captured = createGame(library, new RecordingEffects());
+            Game captured = createGame(pack, new RecordingEffects());
             Simulation capturedSimulation = new Simulation(captured);
             long[] expected = new long[FRAME_COUNT - SNAPSHOT_FRAME];
             long[] restoredHashes = new long[FRAME_COUNT - SNAPSHOT_FRAME];
@@ -167,7 +165,7 @@ final class StandardAnimationSystemTest {
             }
 
             StateSnapshot snapshot = StateSnapshot.capture(captured);
-            Game restored = createGame(library, new RecordingEffects());
+            Game restored = createGame(pack, new RecordingEffects());
             Simulation restoredSimulation = new Simulation(restored);
 
             for (int frame = 0; frame < expected.length; frame++) {
@@ -184,16 +182,16 @@ final class StandardAnimationSystemTest {
 
             Assertions.assertArrayEquals(expected, restoredHashes);
             Assertions.assertEquals(EXPECTED_POSITIONS[FRAME_COUNT - 1],
-                                    restored.getModSystem(AnimationSystem.KEY).getState().getPosition(restored.getImages().getUsedSlots().getFirst()));
+                                    restored.getModSystem(AnimationSystem.KEY).getState().getPosition(restored.getImages().getFirstUsed().getIndex()));
         }
     }
 
-    private static @NotNull Run run(@NotNull AnimationLibrary library) {
+    private static @NotNull Run run(@NotNull StandardPack pack) throws IOException {
         RecordingEffects effects = new RecordingEffects();
-        Game game = createGame(library, effects);
+        Game game = createGame(pack, effects);
         Simulation simulation = new Simulation(game);
         AnimationSystem animations = game.getModSystem(AnimationSystem.KEY);
-        Image image = game.getImages().get(game.getImages().getUsedSlots().getFirst());
+        Image image = game.getImages().getFirstUsed();
         int[] frames = new int[FRAME_COUNT];
         int[] positions = new int[FRAME_COUNT];
         long[] hashes = new long[FRAME_COUNT];
@@ -225,16 +223,16 @@ final class StandardAnimationSystemTest {
     }
 
     /**
-     * Creates the game of one run: the animation system over the library and one soldier image playing the idle animation.
+     * Creates the game of one run: the pack's animations in the content, the animation system and one soldier image playing the idle
+     * animation. Every game registers the same identities of the pack again in its own content.
      */
-    private static @NotNull Game createGame(@NotNull AnimationLibrary library, @NotNull RecordingEffects effects) {
-        ImageType soldierType = new ImageType("soldier");
+    private static @NotNull Game createGame(@NotNull StandardPack pack, @NotNull RecordingEffects effects) throws IOException {
         GameDefinition.Builder builder = new GameDefinition.Builder().setLimits(new EngineLimits.Builder().setImages(IMAGE_LIMIT).build())
                                                                      .useSystem(AnimationSystem.KEY,
-                                                                                setup -> new StandardAnimationSystem(library, effects, CALL_STACK_CAPACITY))
+                                                                                setup -> new StandardAnimationSystem(effects, CALL_STACK_CAPACITY))
                                                                      .addTickPhase(AnimationSystem.KEY);
 
-        builder.getContent().getImageTypes().register(soldierType, new ImageDefinition.Builder().build());
+        pack.registerAnimations(builder.getContent());
 
         GameDefinition definition = builder.build();
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
@@ -242,8 +240,10 @@ final class StandardAnimationSystemTest {
                                                                                        .build();
         Game game = Game.create(definition, setup);
         AnimationSystem animations = game.getModSystem(AnimationSystem.KEY);
-        AnimationKind idle = library.findKind("idle");
-        AnimationSet soldier = library.findSet("soldier");
+        AnimationLibrary library = game.getContent().getDefinition().getAnimations();
+        AnimationKind idle = library.getKinds().find(ContentId.of("test", "idle"));
+        ImageType soldierType = game.getContent().getDefinition().getImageTypes().getTypes().get(ContentId.of("test", "soldier"));
+        AnimationSet soldier = library.getSets().find(ContentId.of("test", "soldier"));
         Image image = game.getImages().allocate();
 
         Assertions.assertNotNull(idle);
@@ -251,7 +251,7 @@ final class StandardAnimationSystemTest {
         Assertions.assertNotNull(image);
 
         effects.game = game;
-        Assertions.assertEquals(soldier.getIndex(), soldierType.getIndex(), "the image type indexes the soldier set");
+        Assertions.assertSame(soldier, game.getContent().getImageTypes().getAnimationSet(soldierType), "the image type names the soldier set");
         image.setType(soldierType);
 
         Assertions.assertTrue(animations.play(image, idle));

@@ -235,6 +235,10 @@ jar 폴더 하나 아래의 JSON 정의, PNG 그림, WAV 소리이며, `Standard
 
 `content.json`에는 `resourceKinds`, `motionProfiles`(최고 속도, 가속도, 정지 거리, 회전 속도), `weapons`, `factions`(일꾼, 본진 건물, 보급 건물, 자원 종류, 시작 유닛), `units`(진영, 이동 프로필, 체력, 방어력, 시야, 무기, 비용, 생산 시간, 보급, 충돌 상자, 배치 크기, 특성, 대기 명령), `requirements`가 있습니다. `StandardPack.readContent`가 `PackContent`로 읽고, `PackContent.register`가 타입을 추가합니다.
 
+**콘텐츠 id**: 모든 콘텐츠 요소(유닛 타입, 무기, 진영, 자원 종류, 명령, 스탯, 소리, 이미지, 애니메이션 종류, 프로그램, 세트)는 `ContentId`, 곧 `namespace:name`을 가집니다. 보통 `my-mod:name`이며(소문자, 숫자, `_`, `-`, `.`, 이름에는 `/`도), 데이터 파일, 맵, 저장, 진단 출력은 요소를 이 id로 부릅니다. `pack.json`이 팩의 `namespace`를 정하고, 팩의 파일은 그 안의 이름만 씁니다. 식별자는 `new UnitType(ContentId.of("my-mod", "tiller"))`로 선언합니다. 엔진 자신의 요소(엔진 스탯)는 `sc4j` 네임스페이스를 씁니다.
+
+**인덱스**: 식별자는 자기 인덱스를 갖지 않습니다. 등록된 레지스트리(`ContentRegistry`, 고정되면 `ContentDefinition`)가 등록 순서의 위치를 인덱스로 주므로, 같은 식별자가 두 정의에서 다른 인덱스를 가질 수 있습니다. 게임별 테이블과 시스템은 인덱스를 한 번 구해(`TypeTable.indexOf`, `ContentDefinition.getTypes(UnitType.class).indexOf`) 배열로 씁니다. 커맨드는 이 인덱스를 싣고, 상태 스냅샷은 이를 기록합니다. 애니메이션 종류, 프로그램, 세트는 모드가 `ContentRegistry.setAnimations`로 정하는 `AnimationLibrary`의 콘텐츠입니다(`StandardPack.registerAnimations`가 팩의 이미지, 소리 타입과 함께 해 줍니다). 이미지 타입은 세트를 콘텐츠 id로 가리킵니다.
+
 데모: [팩](../mods/demo/src/main/resources/demo/pack/), [`DemoContent`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/content/DemoContent.java).
 
 ## 6. 규칙: 게임 정의, 시스템, 명령, 커맨드
@@ -253,16 +257,16 @@ registration.getSimulation()
 
 데모: [`DemoRules`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/rules/DemoRules.java).
 
-**새 게임**: `GameSetup`(맵 `MapReference`, 슬롯, 컨트롤러 종류, 팀, 색, 진영을 가진 `PlayerSlot`, 시드), `Game.create(definition, setup)`, `MapPlacementUtils.placeUnits`. 데모: [`DemoGames`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/game/DemoGames.java).
+**새 게임**: `GameSetup`(맵 `MapReference`, 슬롯, 컨트롤러 종류, 팀, 색, 진영을 가진 `PlayerSlot`, 시드. 플레이어별 테이블의 크기인 플레이어 수는 가장 큰 슬롯에 1을 더한 값이거나, 슬롯이 고정된 규칙이면 `setPlayerCount`로 정한 값), `Game.create(definition, setup)`, `MapPlacementUtils.placeUnits`. 데모: [`DemoGames`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/game/DemoGames.java).
 
 **명령**: `OrderType`은 콘텐츠이고, 그 `OrderBehavior`(`MoveBehavior`, `AttackBehavior`, `GatherBehavior`, `BuildBehavior` 등)는 게임마다 등록합니다: `new StandardOrderSystem((game, behaviors) -> behaviors.register(move, new MoveBehavior(16)))`(도착 거리 16 월드 픽셀). 데모: [`DemoOrders`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/order/DemoOrders.java).
 
-**커맨드**: 플레이어의 모든 행동은 고정 id를 가진 `CommandType`들의 `CommandRegistry`에 속한 커맨드입니다(`IssueOrderCommandType`, `TrainUnitCommandType`, `ConstructBuildingCommandType`, 자기 타입). `CommandSink`로 보내고, 게임의 `Simulation`이 `TickInputs`에서 받아 틱 단계 전에 적용합니다. 리플레이와 네트워크 턴이 이를 담으므로 id나 인코딩은 새 모드 버전에서만 바꿉니다.
+**커맨드**: 플레이어의 모든 행동은 고정 id를 가진 `CommandType`들의 `CommandRegistry`에 속한 커맨드입니다(`IssueOrderCommandType`, `TrainUnitCommandType`, `ConstructBuildingCommandType`, 자기 타입). `CommandSink`로 보내고, 게임의 `Simulation`이 `TickInputs`에서 받아 틱 단계 전에 적용합니다. 커맨드는 유닛을 `EntityRef`로 가리키고(`EntityPool.createRef`, `resolve`: 해제되거나 다시 쓰인 슬롯의 참조는 아무것도 가리키지 않음), 콘텐츠는 정의 안의 인덱스로 가리킵니다. 리플레이와 네트워크 턴이 이를 담으므로 id나 인코딩은 새 모드 버전에서만 바꿉니다.
 
 **자기만의 메커니즘**의 연결 지점:
 
-- 업그레이드나 효과로 바뀌는 값: 엔진 스탯 다음에 등록한 `Stat`(`ContentRegistry.getStats().register(new Stat("..."))`)과 `StatModifier`(`ContentRegistry.addModifier`).
-- 타입별 값: `ContentRegistry.addColumn`. 유닛별 값: 유닛 풀 확장 열, 또는 자기 `Unit` 하위 클래스의 필드.
+- 업그레이드나 효과로 바뀌는 값: 엔진 스탯 다음에 등록한 `Stat`(`ContentRegistry.getStats().register(new Stat(ContentId.of("my-mod", "...")))`)과 `StatModifier`(`ContentRegistry.addModifier`).
+- 타입별 값: `ContentRegistry.addColumn`. 유닛별 값: 유닛 풀 확장 열(`engine.column` 패키지), 또는 자기 `Unit` 하위 클래스의 필드. 시스템은 사용 중인 슬롯을 할당 순서로 `EntityPool.getFirstUsed`/`getNextUsed`로 읽습니다.
 - 체력보다 먼저 피해를 받는 층(보호막, 장갑판): 시스템의 `attach`에서 `GameContent.addDamageLayer`로 유닛 타입마다 추가하는 `DamageLayer`. 표준 전투 시스템은 체인 순서대로 층에 묻고, HUD는 층마다 막대를 보여 줍니다.
 - 이동: `MotionModel` 위의 자기 코드, 예정된 `MotionStep`을 옮길 수 있는 `MovingEntity` 필드 위의 자기 알고리즘, 또는 자기 이동 시스템.
 
@@ -317,7 +321,7 @@ plugins {
 
 ## 8. 맵과 첫 실행 콘텐츠
 
-**맵 형식**: JSON 파일 하나(`"format": "sc4j-map"`, 버전 1): 이름, 타일셋, 타일과 보행 셀 크기, 타일 단위 크기, 범례(보행 가능, 건설 가능, 고도)가 있는 한 글자 코드 행의 지형, 중립 슬롯, 시작 위치, 유닛, 자원 컨테이너, 로케이션, 승리 규칙, 트리거. 필드: [`JsonMapLoader`](../sc4j-engine-sim/src/main/java/org/fogofwarlabs/sc4j/engine/map/JsonMapLoader.java)의 Javadoc. `new JsonMapLoader(unitTypes, resourceKinds)`로 읽어 `MapCatalog`에 둡니다(맵마다 `MapReference`: 이름과 다이제스트). 승리 규칙과 트리거에는 마지막 틱 단계의 `StandardTriggerSystem`이 필요합니다: 맵의 `StandardMapData`로 `new StandardTriggerSystem.Builder().addTriggers(data.getTriggers()).build()`, 승리 규칙이 처음.
+**맵 형식**: JSON 파일 하나(`"format": "sc4j-map"`, 버전 1): 이름, 타일셋, 타일과 보행 셀 크기, 타일 단위 크기, 범례(보행 가능, 건설 가능, 고도)가 있는 한 글자 코드 행의 지형, 중립 슬롯, 시작 위치, 유닛, 자원 컨테이너, 로케이션, 승리 규칙, 트리거. 필드: [`JsonMapLoader`](../sc4j-engine-sim/src/main/java/org/fogofwarlabs/sc4j/engine/map/JsonMapLoader.java)의 Javadoc. 맵은 유닛 타입과 자원 종류를 콘텐츠 id로 부릅니다(`"type": "my-mod:gold-mine"`). `new JsonMapLoader(unitTypes, resourceKinds)`로 읽어 `MapCatalog`에 둡니다(맵마다 `MapReference`: 이름과 다이제스트). 승리 규칙과 트리거에는 마지막 틱 단계의 `StandardTriggerSystem`이 필요합니다: 맵의 `StandardMapData`로 `new StandardTriggerSystem.Builder().addTriggers(data.getTriggers()).build()`, 승리 규칙이 처음.
 
 **격자와 투영**: 시뮬레이션은 보행 셀의 정사각형 격자(`TerrainGrid`) 위에서 월드 픽셀로 동작하고, 클라이언트는 `SquareProjection`이나 `IsometricProjection`으로 투영합니다(데모: [`DemoWorldUtils`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/DemoWorldUtils.java)).
 

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.path;
 
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
@@ -41,8 +42,8 @@ final class StandardPathfindingSystemTest {
     private final @NotNull TableUnitBounds bounds;
 
     StandardPathfindingSystemTest() {
-        this.soldier = new UnitType("soldier");
-        this.tower   = new UnitType("tower");
+        this.soldier = new UnitType(ContentId.of("test", "soldier"));
+        this.tower   = new UnitType(ContentId.of("test", "tower"));
         this.bounds  = new TableUnitBounds();
     }
 

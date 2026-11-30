@@ -6,8 +6,6 @@ import org.fogofwarlabs.sc4j.engine.combat.GuardBehavior;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.*;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
 import org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.CompletedUnitCondition;
@@ -20,7 +18,6 @@ import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitAccountingUtils;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
@@ -111,21 +108,21 @@ final class StandardProductionSystemTest {
     private final @NotNull List<@NotNull Integer> moveStartLimits;
 
     StandardProductionSystemTest() {
-        this.ore        = new ResourceKind("ore");
-        this.humans     = new Faction("humans");
-        this.guard      = new OrderType("guard");
-        this.attack     = new OrderType("attack");
-        this.move       = new OrderType("move");
-        this.walker     = new MotionProfile("walker");
-        this.rifle      = new WeaponType("rifle");
-        this.hall       = new UnitType("hall");
-        this.barracks   = new UnitType("barracks");
-        this.academy    = new UnitType("academy");
-        this.soldier    = new UnitType("soldier");
-        this.knight     = new UnitType("knight");
-        this.peasant    = new UnitType("peasant");
-        this.shieldWall = new TechType("shield wall");
-        this.plating    = new UpgradeType("plating");
+        this.ore        = new ResourceKind(ContentId.of("test", "ore"));
+        this.humans     = new Faction(ContentId.of("test", "humans"));
+        this.guard      = new OrderType(ContentId.of("test", "guard"));
+        this.attack     = new OrderType(ContentId.of("test", "attack"));
+        this.move       = new OrderType(ContentId.of("test", "move"));
+        this.walker     = new MotionProfile(ContentId.of("test", "walker"));
+        this.rifle      = new WeaponType(ContentId.of("test", "rifle"));
+        this.hall       = new UnitType(ContentId.of("test", "hall"));
+        this.barracks   = new UnitType(ContentId.of("test", "barracks"));
+        this.academy    = new UnitType(ContentId.of("test", "academy"));
+        this.soldier    = new UnitType(ContentId.of("test", "soldier"));
+        this.knight     = new UnitType(ContentId.of("test", "knight"));
+        this.peasant    = new UnitType(ContentId.of("test", "peasant"));
+        this.shieldWall = new TechType(ContentId.of("test", "shield-wall"));
+        this.plating    = new UpgradeType(ContentId.of("test", "plating"));
 
         this.slotEvents      = new ArrayList<>();
         this.moveStartLimits = new ArrayList<>();
@@ -473,11 +470,9 @@ final class StandardProductionSystemTest {
 
     private @NotNull Unit findUnit(@NotNull Game game, @NotNull UnitType type) {
         EntityPool<Unit> units = game.getUnits();
-        SlotList used = units.getUsedSlots();
-
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            if (units.get(index).getType() == type) {
-                return units.get(index);
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+            if (unit.getType() == type) {
+                return unit;
             }
         }
 
@@ -601,10 +596,8 @@ final class StandardProductionSystemTest {
 
     private static void updateOrders(@NotNull Game game) {
         EntityPool<Unit> units = game.getUnits();
-        SlotList used = units.getUsedSlots();
-
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            game.getOrders().update(units.get(index), INSTRUCTION_LIMIT);
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+            game.getOrders().update(unit, INSTRUCTION_LIMIT);
         }
     }
 }

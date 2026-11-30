@@ -4,18 +4,17 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.collision.BlockingHook;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionAnswer;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnReset;
-import org.fogofwarlabs.sc4j.engine.entity.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitAccountingUtils;
@@ -68,7 +67,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
      */
     public static final @NotNull ColumnKey<IntColumn> CARRIED_AMOUNT = ColumnKey.ofInt("harvest.carried-amount", 0, ColumnReset.ON_ALLOCATE);
     /**
-     * The unit column holding the handle of the container a worker gathers from ({@link EntityPool#createHandle}), {@code 0} for none.
+     * The unit column holding the reference to the container a worker gathers from ({@link EntityPool#encodeRef}), {@code 0} for none.
      */
     public static final @NotNull ColumnKey<IntColumn> GATHER_TARGET = ColumnKey.ofInt("harvest.gather-target", 0, ColumnReset.ON_ALLOCATE);
     /**
@@ -192,7 +191,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
      */
     @Override
     public void setResources(@NotNull Unit container, @NotNull ResourceKind kind, int amount) {
-        requireAttached(this.resourceKindColumn).set(container.getIndex(), kind.getIndex() + 1);
+        requireAttached(this.resourceKindColumn).set(container.getIndex(), requireAttached(this.resourceKinds).requireIndex(kind) + 1);
         requireAttached(this.resourceAmounts).set(container.getIndex(), amount);
     }
 
@@ -259,16 +258,17 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
         EntityPool<Unit> pool = requireAttached(this.units);
         IntColumn kinds = requireAttached(this.resourceKindColumn);
         IntColumn amounts = requireAttached(this.resourceAmounts);
-        SlotList used = pool.getUsedSlots();
+        int kindValue = kind != null ? requireAttached(this.resourceKinds).requireIndex(kind) + 1 : NONE;
         Unit nearest = null;
         long nearestDistance = (long) range * range;
 
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            if (kinds.get(index) == NONE || amounts.get(index) <= 0 || kind != null && kinds.get(index) != kind.getIndex() + 1) {
+        for (Unit candidate = pool.getFirstUsed(); candidate != null; candidate = pool.getNextUsed(candidate)) {
+            int index = candidate.getIndex();
+
+            if (kinds.get(index) == NONE || amounts.get(index) <= 0 || kind != null && kinds.get(index) != kindValue) {
                 continue;
             }
 
-            Unit candidate = pool.get(index);
             long distance = squareDistance(candidate.getPositionX() - x, candidate.getPositionY() - y);
 
             if (distance <= nearestDistance && (nearest == null || distance < nearestDistance)) {
@@ -315,7 +315,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
      */
     public @Nullable Unit getGatherTarget(@NotNull Unit worker) {
         int handle = requireAttached(this.gatherTargets).get(worker.getIndex());
-        Unit container = handle != NONE ? requireAttached(this.units).resolveHandle(handle) : null;
+        Unit container = handle != NONE ? requireAttached(this.units).resolveEncoded(handle) : null;
 
         return container != null && this.getResourceAmount(container) > 0 ? container : null;
     }
@@ -330,7 +330,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
     public void setGatherTarget(@NotNull Unit worker, @Nullable Unit container) {
         int index = worker.getIndex();
 
-        requireAttached(this.gatherTargets).set(index, container != null ? requireAttached(this.units).createHandle(container) : NONE);
+        requireAttached(this.gatherTargets).set(index, container != null ? requireAttached(this.units).encodeRef(container) : NONE);
         requireAttached(this.gatherRemainingTimes).set(index, 0);
     }
 
@@ -417,7 +417,6 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
         UnitTypeTable table = requireAttached(this.unitTypes);
         Game attachedGame = requireAttached(this.game);
         ProductionSystem production = attachedGame.hasSystem(ProductionSystem.KEY) ? attachedGame.getProduction() : null;
-        SlotList used = pool.getUsedSlots();
         Player owner = worker.getOwner();
         Unit nearest = null;
         long nearestDistance = Long.MAX_VALUE;
@@ -426,8 +425,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
             return null;
         }
 
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            Unit candidate = pool.get(index);
+        for (Unit candidate = pool.getFirstUsed(); candidate != null; candidate = pool.getNextUsed(candidate)) {
             UnitType type = candidate.getType();
 
             if (candidate.getOwner() != owner || type == null || !table.hasTrait(type, UnitTrait.RESOURCE_DEPOT) ||

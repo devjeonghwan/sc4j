@@ -14,7 +14,6 @@ import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.world.TerrainColors;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.pack.StandardPack;
@@ -105,7 +104,7 @@ final class HudSkinTest {
 
         try (GameScreen screen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, new PointerCapture(), new EmptyFont(),
                                                 new SquareProjection(), new TerrainColors(),
-                                                ContentType::getDebugName, "supply", ContentType::getDebugName)) {
+                                                type -> type.getId().getName(), "supply", type -> type.getId().getName())) {
             screen.setSkins(table);
             screen.update(0);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
@@ -123,7 +122,7 @@ final class HudSkinTest {
         Picture cancelIcon = createPicture(PRESSED_COLOR);
         Picture rallyIcon = createPicture(SUPPLY_COLOR);
 
-        Files.writeString(folder.resolve("pack.json"), "{\"format\": 1}", StandardCharsets.UTF_8);
+        Files.writeString(folder.resolve("pack.json"), "{\"format\": 1, \"namespace\": \"test\"}", StandardCharsets.UTF_8);
 
         try (StandardPack pack = StandardPack.open(folder);
              PictureRenderer renderer = new PictureRenderer(new ImageCanvas(1, 1), pack)) {

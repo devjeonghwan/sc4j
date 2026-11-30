@@ -2,10 +2,11 @@ package org.fogofwarlabs.sc4j.demo.content;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.DeclarativeRequirements;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.pack.PackContent;
@@ -27,15 +28,15 @@ public final class DemoContent implements Closeable {
      */
     public static final @NotNull String PACK_ROOT = "demo/pack";
     /**
-     * The pack id of the valley folk faction.
+     * The name of the valley folk faction in the pack's namespace.
      */
     public static final @NotNull String DAWNHOLD = "dawnhold";
     /**
-     * The pack id of the hill clans faction.
+     * The name of the hill clans faction in the pack's namespace.
      */
     public static final @NotNull String CINDERMAW = "cindermaw";
     /**
-     * The pack id of the only resource kind.
+     * The name of the only resource kind in the pack's namespace.
      */
     public static final @NotNull String GOLD = "gold";
 
@@ -47,10 +48,11 @@ public final class DemoContent implements Closeable {
      * @throws IOException if the pack or its content cannot be read
      */
     public static @NotNull DemoContent open(@NotNull ClassLoader loader) throws IOException {
-        DemoOrders orders = new DemoOrders();
         StandardPack pack = StandardPack.openResources(loader, PACK_ROOT);
 
         try {
+            DemoOrders orders = new DemoOrders(pack.getNamespace());
+
             return new DemoContent(pack, orders, pack.readContent(orders.getOrderTypes()));
         } catch (IOException | RuntimeException exception) {
             IgnoreException.execute(
@@ -75,9 +77,9 @@ public final class DemoContent implements Closeable {
         this.orders  = orders;
         this.content = content;
 
-        this.dawnhold  = content.requireFaction(DAWNHOLD);
-        this.cindermaw = content.requireFaction(CINDERMAW);
-        this.gold      = content.requireResourceKind(GOLD);
+        this.dawnhold  = content.requireFaction(ContentId.of(pack.getNamespace(), DAWNHOLD));
+        this.cindermaw = content.requireFaction(ContentId.of(pack.getNamespace(), CINDERMAW));
+        this.gold      = content.requireResourceKind(ContentId.of(pack.getNamespace(), GOLD));
     }
 
     /**
@@ -130,7 +132,7 @@ public final class DemoContent implements Closeable {
     }
 
     /**
-     * @return the unit types in content order, the types a map names by their debug names
+     * @return the unit types in content order, the types a map names by their content ids
      */
     public @NotNull List<@NotNull UnitType> getUnitTypes() {
         return this.content.getUnitTypes();
@@ -157,12 +159,12 @@ public final class DemoContent implements Closeable {
     /**
      * Returns a unit type of the content.
      *
-     * @param id the pack id, such as {@code "tiller"}
+     * @param name the name in the pack's namespace, such as {@code "tiller"}
      * @return the unit type
-     * @throws IllegalArgumentException if the content has no unit type of the id
+     * @throws IllegalArgumentException if the content has no unit type of the name
      */
-    public @NotNull UnitType requireUnitType(@NotNull String id) {
-        return this.content.requireUnitType(id);
+    public @NotNull UnitType requireUnitType(@NotNull String name) {
+        return this.content.requireUnitType(ContentId.of(this.pack.getNamespace(), name));
     }
 
     /**

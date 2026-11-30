@@ -3,9 +3,9 @@ package org.fogofwarlabs.sc4j.engine.state.snapshot;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -14,36 +14,48 @@ import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
 import java.io.EOFException;
 import java.io.IOException;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Reads the values of a state snapshot back into one game ({@link StateSnapshot#restore}), for its {@link SnapshotContributor}s, in the
- * encoding of {@link StateSnapshotWriter}. References are read back as the objects of the reading game: an entity of a named pool, a content
- * type of a named registry, a player of the game.
+ * encoding of {@link StateSnapshotWriter}. References are read back as the objects of the reading game: an entity of a pool, a content type
+ * of the game's content ({@link #getTypes()}), a player of the game. The reader knows the game only through these three; it hands no game
+ * object to the contributors.
  * <p>
  * Every read checks what it reads: an array must have the length of the part it is read into, a reference must name an object of the game.
  * A snapshot that ends early is reported as an {@link IOException} too.
  */
 public final class StateSnapshotReader {
-    private final @NotNull Game game;
+    private final @NotNull TypeResolver types;
+    private final @NotNull List<@NotNull Player> players;
+    private final @NotNull Map<@NotNull Class<?>, @NotNull EntityPool<?>> pools;
+
     private final @NotNull DataInputStream input;
 
     /**
      * Creates a {@link StateSnapshotReader} instance over the values of a snapshot.
      *
-     * @param game   the game the snapshot is read into
-     * @param values the array that holds the values of the snapshot from index {@code 0}
-     * @param length the number of bytes of the values
+     * @param types   the content of the game the snapshot is read into
+     * @param players the players of the game, by slot index
+     * @param pools   the entity pools of the game by the entity class they hold, for references to entities of another pool
+     * @param values  the array that holds the values of the snapshot from index {@code 0}
+     * @param length  the number of bytes of the values
      */
-    StateSnapshotReader(@NotNull Game game, byte @NotNull [] values, int length) {
-        this.game  = game;
+    StateSnapshotReader(@NotNull TypeResolver types, @NotNull List<@NotNull Player> players, @NotNull Map<@NotNull Class<?>, @NotNull EntityPool<?>> pools,
+                        byte @NotNull [] values, int length) {
+        this.types   = types;
+        this.players = players;
+        this.pools   = pools;
+
         this.input = new DataInputStream(new ByteArrayInputStream(values, 0, length));
     }
 
     /**
-     * @return the game the snapshot is read into, whose players and pools the references name
+     * @return the content of the game the snapshot is read into, whose registries the type references name
      */
-    public @NotNull Game getGame() {
-        return this.game;
+    public @NotNull TypeResolver getTypes() {
+        return this.types;
     }
 
     /**
@@ -202,6 +214,40 @@ public final class StateSnapshotReader {
     }
 
     /**
+     * Reads a reference to an entity of the game's pool of an entity class.
+     *
+     * @param <E>         the entity class
+     * @param entityClass the entity class of the pool, such as {@code Unit.class}
+     * @return the entity, or {@code null} if the reference names none
+     * @throws IOException              if the snapshot ends or the slot index is outside the pool
+     * @throws IllegalArgumentException if the game has no pool of the class
+     */
+    @SuppressWarnings("unchecked")
+    public <E extends Entity> @Nullable E readEntity(@NotNull Class<E> entityClass) throws IOException {
+        EntityPool<?> pool = this.pools.get(entityClass);
+
+        if (pool == null) {
+            throw Exceptions.newIllegalArgumentException("The game has no pool of {0}.", entityClass.getSimpleName());
+        }
+
+        // The game lists each pool under the class of the entities it creates.
+        return this.readEntity((EntityPool<E>) pool);
+    }
+
+    /**
+     * Reads a reference to a content type of the game's content.
+     *
+     * @param <T>       the content kind
+     * @param typeClass the identity class, such as {@code UnitType.class}
+     * @return the type, or {@code null} if the reference names none
+     * @throws IOException              if the snapshot ends or the index names no type of the registry
+     * @throws IllegalArgumentException if the content has no registry of the class
+     */
+    public <T extends ContentType> @Nullable T readType(@NotNull Class<T> typeClass) throws IOException {
+        return this.readType(this.types.getTypes(typeClass));
+    }
+
+    /**
      * Reads a reference to a content type of a registry.
      *
      * @param <T>   the content kind
@@ -212,7 +258,7 @@ public final class StateSnapshotReader {
     public <T extends ContentType> @Nullable T readType(@NotNull TypeRegistry<T> types) throws IOException {
         int index = this.readInt();
 
-        if (index == ContentType.NO_INDEX) {
+        if (index == TypeRegistry.NO_INDEX) {
             return null;
         }
 
@@ -236,11 +282,11 @@ public final class StateSnapshotReader {
             return null;
         }
 
-        if (index < 0 || index >= this.game.getPlayerCount()) {
-            throw Exceptions.newIOException("The state snapshot names the player {0} of {1}.", index, this.game.getPlayerCount());
+        if (index < 0 || index >= this.players.size()) {
+            throw Exceptions.newIOException("The state snapshot names the player {0} of {1}.", index, this.players.size());
         }
 
-        return this.game.getPlayer(index);
+        return this.players.get(index);
     }
 
     /**

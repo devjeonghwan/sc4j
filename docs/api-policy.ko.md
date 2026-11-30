@@ -13,8 +13,8 @@
 | `sc4j-base` | 예외, 로깅, 바이너리, 파일, JSON, 텍스트 도우미 | `sc4j-base/api/sc4j-base.api` |
 | `sc4j-install` | 설치 폴더 구조, 모드, 런처, Beacon.Link, 번역의 파일, 개발 설치본, 설치 기록 | `sc4j-install/api/sc4j-install.api` |
 | `sc4j-mod-manifest` | 모드 매니페스트 `sc4j-mod.json`, 검증, 설정, 버전 | `sc4j-mod-manifest/api/sc4j-mod-manifest.api` |
-| `sc4j-engine-core` | JSON, 고정소수점 연산, 맵 격자, 지형, 플레이어, 상태 해시, 콘텐츠 타입, 세션 정체성, 리소스 모델 | `sc4j-engine-core/api/sc4j-engine-core.api` |
-| `sc4j-engine-sim` | 게임, 유닛, 기본 시스템, 콘텐츠, 애니메이션 프로그램, 명령, 커맨드, 컴퓨터 플레이어, 트리거, 데이터 팩, 맵, 락스텝, 리플레이, 저장 | `sc4j-engine-sim/api/sc4j-engine-sim.api` |
+| `sc4j-engine-core` | JSON, 고정소수점 연산, 맵 격자, 지형, 플레이어, 상태 해시, 세션 정체성, 리소스 모델 | `sc4j-engine-core/api/sc4j-engine-core.api` |
+| `sc4j-engine-sim` | 게임, 유닛, 엔티티 풀과 열, 기본 시스템, 콘텐츠 식별자와 id와 레지스트리, 콘텐츠 테이블, 애니메이션 프로그램, 명령, 커맨드, 컴퓨터 플레이어, 트리거, 데이터 팩, 맵, 락스텝, 리플레이, 저장 | `sc4j-engine-sim/api/sc4j-engine-sim.api` |
 | `sc4j-engine-net` | 데이터그램 링크, 락스텝 전송, 페이로드 전송, LAN 탐색, 네트워크 로비, Beacon.Link와 커뮤니티 인터페이스, 채널 채팅 | `sc4j-engine-net/api/sc4j-engine-net.api` |
 | `sc4j-engine-client` | 클라이언트 플랫폼 계약과 헤드리스 플랫폼, 호스트, 씬, 입력, 렌더 API, 투영, 텍스트, HUD, 커맨드 카드, 콘솔, 대화 상자, 커서, 스킨, 월드 뷰, 오디오, 동영상, 설정 저장소 | `sc4j-engine-client/api/sc4j-engine-client.api` |
 | `sc4j-engine-client-lwjgl` | 데스크톱 클라이언트 플랫폼 `LwjglPlatform`(GLFW, OpenGL, OpenAL, Ogg Vorbis, Windows 부가 기능). 구현은 내부 요소입니다 | `sc4j-engine-client-lwjgl/api/sc4j-engine-client-lwjgl.api` |

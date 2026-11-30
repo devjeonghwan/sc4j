@@ -16,7 +16,7 @@ import java.io.IOException;
  * Holds the per-game values of every {@link OrderType} as one array per column, indexed by the type index.
  * <p>
  * The engine columns, in state hash order, are {@code weapon}, {@code tech}, {@code interruptible} and
- * {@code queueable}. A type reference holds the index of the referenced type, {@link ContentType#NO_INDEX} for none.
+ * {@code queueable}. A type reference holds the index of the referenced type, {@link TypeRegistry#NO_INDEX} for none.
  * The extension columns the mod registered for {@link TableKind#ORDER} follow ({@link #getExtensionColumns()}).
  * <p>
  * The values start as the {@link OrderDefinition} of each type and may be written during the game; see {@link TypeTable}
@@ -36,7 +36,7 @@ public final class OrderTypeTable extends TypeTable {
      * @throws IllegalArgumentException if a definition refers to a type that is not registered in the content
      */
     OrderTypeTable(@NotNull ContentDefinition content) {
-        super(content, content.getOrderTypes().getCount(), content.getColumns(TableKind.ORDER));
+        super(content, content.getOrderTypes().getTypes(), content.getColumns(TableKind.ORDER));
 
         DefinitionRegistry<OrderType, OrderDefinition> definitions = content.getOrderTypes();
         int count = this.getCount();
@@ -64,12 +64,12 @@ public final class OrderTypeTable extends TypeTable {
      * @throws IndexOutOfBoundsException if the stored index names no registered type
      */
     public @Nullable WeaponType getWeapon(@NotNull OrderType type) {
-        return resolve(this.getContent().getWeaponTypes().getTypes(), this.weapon[type.getIndex()]);
+        return resolve(this.getContent().getWeaponTypes().getTypes(), this.weapon[this.indexOf(type)]);
     }
 
     /**
      * @param typeIndex the index of the order type
-     * @return the index of the weapon the order uses, or {@link ContentType#NO_INDEX} for none
+     * @return the index of the weapon the order uses, or {@link TypeRegistry#NO_INDEX} for none
      */
     public int getWeaponIndex(int typeIndex) {
         return this.weapon[typeIndex];
@@ -82,7 +82,7 @@ public final class OrderTypeTable extends TypeTable {
      * @param value the weapon type registered in the same content, or {@code null} for none
      */
     public void setWeapon(@NotNull OrderType type, @Nullable WeaponType value) {
-        this.weapon[type.getIndex()] = ContentType.indexOf(value);
+        this.weapon[this.indexOf(type)] = this.getContent().requireIndex(value);
 
         this.recordWrite();
     }
@@ -91,7 +91,7 @@ public final class OrderTypeTable extends TypeTable {
      * Sets the weapon the order uses.
      *
      * @param typeIndex the index of the order type
-     * @param value     the index of the referenced type, or {@link ContentType#NO_INDEX} for none
+     * @param value     the index of the referenced type, or {@link TypeRegistry#NO_INDEX} for none
      */
     public void setWeaponIndex(int typeIndex, int value) {
         this.weapon[typeIndex] = value;
@@ -105,12 +105,12 @@ public final class OrderTypeTable extends TypeTable {
      * @throws IndexOutOfBoundsException if the stored index names no registered type
      */
     public @Nullable TechType getTech(@NotNull OrderType type) {
-        return resolve(this.getContent().getTechTypes().getTypes(), this.tech[type.getIndex()]);
+        return resolve(this.getContent().getTechTypes().getTypes(), this.tech[this.indexOf(type)]);
     }
 
     /**
      * @param typeIndex the index of the order type
-     * @return the index of the tech the order uses, or {@link ContentType#NO_INDEX} for none
+     * @return the index of the tech the order uses, or {@link TypeRegistry#NO_INDEX} for none
      */
     public int getTechIndex(int typeIndex) {
         return this.tech[typeIndex];
@@ -123,7 +123,7 @@ public final class OrderTypeTable extends TypeTable {
      * @param value the tech type registered in the same content, or {@code null} for none
      */
     public void setTech(@NotNull OrderType type, @Nullable TechType value) {
-        this.tech[type.getIndex()] = ContentType.indexOf(value);
+        this.tech[this.indexOf(type)] = this.getContent().requireIndex(value);
 
         this.recordWrite();
     }
@@ -132,7 +132,7 @@ public final class OrderTypeTable extends TypeTable {
      * Sets the tech the order uses.
      *
      * @param typeIndex the index of the order type
-     * @param value     the index of the referenced type, or {@link ContentType#NO_INDEX} for none
+     * @param value     the index of the referenced type, or {@link TypeRegistry#NO_INDEX} for none
      */
     public void setTechIndex(int typeIndex, int value) {
         this.tech[typeIndex] = value;
@@ -145,7 +145,7 @@ public final class OrderTypeTable extends TypeTable {
      * @return {@code true} if a new order replaces the order at once, {@code false} otherwise
      */
     public boolean isInterruptible(@NotNull OrderType type) {
-        return this.interruptible[type.getIndex()];
+        return this.interruptible[this.indexOf(type)];
     }
 
     /**
@@ -163,7 +163,7 @@ public final class OrderTypeTable extends TypeTable {
      * @param value the value
      */
     public void setInterruptible(@NotNull OrderType type, boolean value) {
-        this.interruptible[type.getIndex()] = value;
+        this.interruptible[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -185,7 +185,7 @@ public final class OrderTypeTable extends TypeTable {
      * @return {@code true} if the order can be queued after others, {@code false} otherwise
      */
     public boolean isQueueable(@NotNull OrderType type) {
-        return this.queueable[type.getIndex()];
+        return this.queueable[this.indexOf(type)];
     }
 
     /**
@@ -203,7 +203,7 @@ public final class OrderTypeTable extends TypeTable {
      * @param value the value
      */
     public void setQueueable(@NotNull OrderType type, boolean value) {
-        this.queueable[type.getIndex()] = value;
+        this.queueable[this.indexOf(type)] = value;
 
         this.recordWrite();
     }

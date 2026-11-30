@@ -1,14 +1,15 @@
 package org.fogofwarlabs.sc4j.engine.content.table;
 
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.registry.TableKind;
 import org.fogofwarlabs.sc4j.engine.content.registry.TypeColumn;
 import org.fogofwarlabs.sc4j.engine.content.type.TechType;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnTable;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
@@ -51,6 +52,9 @@ public final class PlayerProgressTable implements StateHashContributor, Snapshot
         };
     }
 
+    private final @NotNull TypeRegistry<UnitType> unitTypes;
+    private final @NotNull TypeRegistry<UpgradeType> upgradeTypes;
+    private final @NotNull TypeRegistry<TechType> techTypes;
     private final int playerCount;
     private final int unitTypeCount;
     private final int upgradeCount;
@@ -74,6 +78,9 @@ public final class PlayerProgressTable implements StateHashContributor, Snapshot
      * @param playerCount the number of players
      */
     PlayerProgressTable(@NotNull ContentDefinition content, int playerCount) {
+        this.unitTypes     = content.getUnitTypes().getTypes();
+        this.upgradeTypes  = content.getUpgradeTypes().getTypes();
+        this.techTypes     = content.getTechTypes().getTypes();
         this.playerCount   = playerCount;
         this.unitTypeCount = content.getUnitTypes().getCount();
         this.upgradeCount  = content.getUpgradeTypes().getCount();
@@ -146,7 +153,7 @@ public final class PlayerProgressTable implements StateHashContributor, Snapshot
      * @return the level of an upgrade the player has
      */
     public int getUpgradeLevel(@NotNull Player player, @NotNull UpgradeType type) {
-        return this.getUpgradeLevel(player.getIndex(), type.getIndex());
+        return this.getUpgradeLevel(player.getIndex(), this.upgradeTypes.indexOf(type));
     }
 
     /**
@@ -166,7 +173,7 @@ public final class PlayerProgressTable implements StateHashContributor, Snapshot
      * @param value  the value
      */
     public void setUpgradeLevel(@NotNull Player player, @NotNull UpgradeType type, int value) {
-        this.setUpgradeLevel(player.getIndex(), type.getIndex(), value);
+        this.setUpgradeLevel(player.getIndex(), this.upgradeTypes.indexOf(type), value);
     }
 
     /**
@@ -188,7 +195,7 @@ public final class PlayerProgressTable implements StateHashContributor, Snapshot
      * @return the highest level of an upgrade the player may research
      */
     public int getMaximumUpgradeLevel(@NotNull Player player, @NotNull UpgradeType type) {
-        return this.getMaximumUpgradeLevel(player.getIndex(), type.getIndex());
+        return this.getMaximumUpgradeLevel(player.getIndex(), this.upgradeTypes.indexOf(type));
     }
 
     /**
@@ -208,7 +215,7 @@ public final class PlayerProgressTable implements StateHashContributor, Snapshot
      * @param value  the value
      */
     public void setMaximumUpgradeLevel(@NotNull Player player, @NotNull UpgradeType type, int value) {
-        this.setMaximumUpgradeLevel(player.getIndex(), type.getIndex(), value);
+        this.setMaximumUpgradeLevel(player.getIndex(), this.upgradeTypes.indexOf(type), value);
     }
 
     /**
@@ -230,7 +237,7 @@ public final class PlayerProgressTable implements StateHashContributor, Snapshot
      * @return {@code true} if the player has researched a tech, {@code false} otherwise
      */
     public boolean isTechResearched(@NotNull Player player, @NotNull TechType type) {
-        return this.isTechResearched(player.getIndex(), type.getIndex());
+        return this.isTechResearched(player.getIndex(), this.techTypes.indexOf(type));
     }
 
     /**
@@ -250,7 +257,7 @@ public final class PlayerProgressTable implements StateHashContributor, Snapshot
      * @param value  the value
      */
     public void setTechResearched(@NotNull Player player, @NotNull TechType type, boolean value) {
-        this.setTechResearched(player.getIndex(), type.getIndex(), value);
+        this.setTechResearched(player.getIndex(), this.techTypes.indexOf(type), value);
     }
 
     /**
@@ -272,7 +279,7 @@ public final class PlayerProgressTable implements StateHashContributor, Snapshot
      * @return {@code true} if the player may research a tech, {@code false} otherwise
      */
     public boolean isTechAvailable(@NotNull Player player, @NotNull TechType type) {
-        return this.isTechAvailable(player.getIndex(), type.getIndex());
+        return this.isTechAvailable(player.getIndex(), this.techTypes.indexOf(type));
     }
 
     /**
@@ -292,7 +299,7 @@ public final class PlayerProgressTable implements StateHashContributor, Snapshot
      * @param value  the value
      */
     public void setTechAvailable(@NotNull Player player, @NotNull TechType type, boolean value) {
-        this.setTechAvailable(player.getIndex(), type.getIndex(), value);
+        this.setTechAvailable(player.getIndex(), this.techTypes.indexOf(type), value);
     }
 
     /**
@@ -314,7 +321,7 @@ public final class PlayerProgressTable implements StateHashContributor, Snapshot
      * @return {@code true} if the player may build a unit type, {@code false} otherwise
      */
     public boolean isUnitAvailable(@NotNull Player player, @NotNull UnitType type) {
-        return this.isUnitAvailable(player.getIndex(), type.getIndex());
+        return this.isUnitAvailable(player.getIndex(), this.unitTypes.indexOf(type));
     }
 
     /**
@@ -334,7 +341,7 @@ public final class PlayerProgressTable implements StateHashContributor, Snapshot
      * @param value  the value
      */
     public void setUnitAvailable(@NotNull Player player, @NotNull UnitType type, boolean value) {
-        this.setUnitAvailable(player.getIndex(), type.getIndex(), value);
+        this.setUnitAvailable(player.getIndex(), this.unitTypes.indexOf(type), value);
     }
 
     /**
@@ -356,7 +363,7 @@ public final class PlayerProgressTable implements StateHashContributor, Snapshot
      * @return the number of units of a unit type the player owns, complete or not
      */
     public int getUnitCount(@NotNull Player player, @NotNull UnitType type) {
-        return this.getUnitCount(player.getIndex(), type.getIndex());
+        return this.getUnitCount(player.getIndex(), this.unitTypes.indexOf(type));
     }
 
     /**
@@ -376,7 +383,7 @@ public final class PlayerProgressTable implements StateHashContributor, Snapshot
      * @param value  the value
      */
     public void setUnitCount(@NotNull Player player, @NotNull UnitType type, int value) {
-        this.setUnitCount(player.getIndex(), type.getIndex(), value);
+        this.setUnitCount(player.getIndex(), this.unitTypes.indexOf(type), value);
     }
 
     /**
@@ -398,7 +405,7 @@ public final class PlayerProgressTable implements StateHashContributor, Snapshot
      * @return the number of completed units of a unit type the player owns
      */
     public int getCompletedUnitCount(@NotNull Player player, @NotNull UnitType type) {
-        return this.getCompletedUnitCount(player.getIndex(), type.getIndex());
+        return this.getCompletedUnitCount(player.getIndex(), this.unitTypes.indexOf(type));
     }
 
     /**
@@ -418,7 +425,7 @@ public final class PlayerProgressTable implements StateHashContributor, Snapshot
      * @param value  the value
      */
     public void setCompletedUnitCount(@NotNull Player player, @NotNull UnitType type, int value) {
-        this.setCompletedUnitCount(player.getIndex(), type.getIndex(), value);
+        this.setCompletedUnitCount(player.getIndex(), this.unitTypes.indexOf(type), value);
     }
 
     /**

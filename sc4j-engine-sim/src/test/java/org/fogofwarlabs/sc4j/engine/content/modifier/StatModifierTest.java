@@ -7,6 +7,8 @@ import org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.TechType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
@@ -41,12 +43,12 @@ final class StatModifierTest {
     private final @NotNull ContentRegistry registry;
 
     StatModifierTest() {
-        this.plating  = new UpgradeType("plating");
-        this.blades   = new UpgradeType("blades");
-        this.optics   = new TechType("optics");
-        this.soldier  = new UnitType("soldier");
-        this.scout    = new UnitType("scout");
-        this.sword    = new WeaponType("sword");
+        this.plating  = new UpgradeType(ContentId.of("test", "plating"));
+        this.blades   = new UpgradeType(ContentId.of("test", "blades"));
+        this.optics   = new TechType(ContentId.of("test", "optics"));
+        this.soldier  = new UnitType(ContentId.of("test", "soldier"));
+        this.scout    = new UnitType(ContentId.of("test", "scout"));
+        this.sword    = new WeaponType(ContentId.of("test", "sword"));
         this.registry = new ContentRegistry();
 
         this.registry.getUpgradeTypes().register(this.plating, new UpgradeDefinition.Builder().setMaximumLevel(MAXIMUM_LEVEL).build());
@@ -117,7 +119,7 @@ final class StatModifierTest {
 
         GameContent content = GameContent.create(this.registry.build(), 2);
 
-        content.getProgress().setUpgradeLevel(OWNER.getIndex(), this.plating.getIndex(), 1);
+        content.getProgress().setUpgradeLevel(OWNER, this.plating, 1);
 
         Assertions.assertEquals(SPEED_BONUS, content.applyModifiers(Stat.TOP_SPEED, OWNER, this.scout, null, 0));
         Assertions.assertEquals(0, content.applyModifiers(Stat.TOP_SPEED, OWNER, this.soldier, null, 0));

@@ -2,8 +2,6 @@ package org.fogofwarlabs.sc4j.engine.content.table;
 
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.TableKind;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
@@ -26,7 +24,7 @@ import java.io.IOException;
  * {@code collisionLeft}, {@code collisionUp}, {@code collisionRight}, {@code collisionDown}, {@code traits} and
  * {@code idleOrder}. A cost column holds one value per type and resource kind, the idle order column one per type and
  * {@link ControllerKind}, both type-major. A type reference holds the index of the referenced type,
- * {@link ContentType#NO_INDEX} for none. The extension columns the mod registered for {@link TableKind#UNIT} follow
+ * {@link TypeRegistry#NO_INDEX} for none. The extension columns the mod registered for {@link TableKind#UNIT} follow
  * ({@link #getExtensionColumns()}).
  * <p>
  * The values start as the {@link UnitDefinition} of each type and may be written during the game; see {@link TypeTable}
@@ -68,7 +66,7 @@ public final class UnitTypeTable extends TypeTable {
      * @throws IllegalArgumentException if a definition refers to a type that is not registered in the content
      */
     UnitTypeTable(@NotNull ContentDefinition content) {
-        super(content, content.getUnitTypes().getCount(), content.getColumns(TableKind.UNIT));
+        super(content, content.getUnitTypes().getTypes(), content.getColumns(TableKind.UNIT));
 
         DefinitionRegistry<UnitType, UnitDefinition> definitions = content.getUnitTypes();
         int count = this.getCount();
@@ -142,12 +140,12 @@ public final class UnitTypeTable extends TypeTable {
      * @throws IndexOutOfBoundsException if the stored index names no registered type
      */
     public @Nullable Faction getFaction(@NotNull UnitType type) {
-        return resolve(this.getContent().getFactions().getTypes(), this.faction[type.getIndex()]);
+        return resolve(this.getContent().getFactions().getTypes(), this.faction[this.indexOf(type)]);
     }
 
     /**
      * @param typeIndex the index of the unit type
-     * @return the index of the faction the unit type belongs to, or {@link ContentType#NO_INDEX} for none
+     * @return the index of the faction the unit type belongs to, or {@link TypeRegistry#NO_INDEX} for none
      */
     public int getFactionIndex(int typeIndex) {
         return this.faction[typeIndex];
@@ -160,7 +158,7 @@ public final class UnitTypeTable extends TypeTable {
      * @param value the faction registered in the same content, or {@code null} for none
      */
     public void setFaction(@NotNull UnitType type, @Nullable Faction value) {
-        this.faction[type.getIndex()] = ContentType.indexOf(value);
+        this.faction[this.indexOf(type)] = this.getContent().requireIndex(value);
 
         this.recordWrite();
     }
@@ -169,7 +167,7 @@ public final class UnitTypeTable extends TypeTable {
      * Sets the faction the unit type belongs to.
      *
      * @param typeIndex the index of the unit type
-     * @param value     the index of the referenced type, or {@link ContentType#NO_INDEX} for none
+     * @param value     the index of the referenced type, or {@link TypeRegistry#NO_INDEX} for none
      */
     public void setFactionIndex(int typeIndex, int value) {
         this.faction[typeIndex] = value;
@@ -183,12 +181,12 @@ public final class UnitTypeTable extends TypeTable {
      * @throws IndexOutOfBoundsException if the stored index names no registered type
      */
     public @Nullable MotionProfile getMotionProfile(@NotNull UnitType type) {
-        return resolve(this.getContent().getMotionProfiles().getTypes(), this.motionProfile[type.getIndex()]);
+        return resolve(this.getContent().getMotionProfiles().getTypes(), this.motionProfile[this.indexOf(type)]);
     }
 
     /**
      * @param typeIndex the index of the unit type
-     * @return the index of the motion profile that moves and draws the unit, or {@link ContentType#NO_INDEX} for none
+     * @return the index of the motion profile that moves and draws the unit, or {@link TypeRegistry#NO_INDEX} for none
      */
     public int getMotionProfileIndex(int typeIndex) {
         return this.motionProfile[typeIndex];
@@ -201,7 +199,7 @@ public final class UnitTypeTable extends TypeTable {
      * @param value the motion profile registered in the same content, or {@code null} for none
      */
     public void setMotionProfile(@NotNull UnitType type, @Nullable MotionProfile value) {
-        this.motionProfile[type.getIndex()] = ContentType.indexOf(value);
+        this.motionProfile[this.indexOf(type)] = this.getContent().requireIndex(value);
 
         this.recordWrite();
     }
@@ -210,7 +208,7 @@ public final class UnitTypeTable extends TypeTable {
      * Sets the motion profile that moves and draws the unit.
      *
      * @param typeIndex the index of the unit type
-     * @param value     the index of the referenced type, or {@link ContentType#NO_INDEX} for none
+     * @param value     the index of the referenced type, or {@link TypeRegistry#NO_INDEX} for none
      */
     public void setMotionProfileIndex(int typeIndex, int value) {
         this.motionProfile[typeIndex] = value;
@@ -223,7 +221,7 @@ public final class UnitTypeTable extends TypeTable {
      * @return the maximum hit points, in the hit point unit of the mod
      */
     public int getHitPoints(@NotNull UnitType type) {
-        return this.hitPoints[type.getIndex()];
+        return this.hitPoints[this.indexOf(type)];
     }
 
     /**
@@ -241,7 +239,7 @@ public final class UnitTypeTable extends TypeTable {
      * @param value the value
      */
     public void setHitPoints(@NotNull UnitType type, int value) {
-        this.hitPoints[type.getIndex()] = value;
+        this.hitPoints[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -263,7 +261,7 @@ public final class UnitTypeTable extends TypeTable {
      * @return the base armor
      */
     public int getArmor(@NotNull UnitType type) {
-        return this.armor[type.getIndex()];
+        return this.armor[this.indexOf(type)];
     }
 
     /**
@@ -281,7 +279,7 @@ public final class UnitTypeTable extends TypeTable {
      * @param value the value
      */
     public void setArmor(@NotNull UnitType type, int value) {
-        this.armor[type.getIndex()] = value;
+        this.armor[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -304,12 +302,12 @@ public final class UnitTypeTable extends TypeTable {
      * @throws IndexOutOfBoundsException if the stored index names no registered type
      */
     public @Nullable UpgradeType getArmorUpgrade(@NotNull UnitType type) {
-        return resolve(this.getContent().getUpgradeTypes().getTypes(), this.armorUpgrade[type.getIndex()]);
+        return resolve(this.getContent().getUpgradeTypes().getTypes(), this.armorUpgrade[this.indexOf(type)]);
     }
 
     /**
      * @param typeIndex the index of the unit type
-     * @return the index of the upgrade that raises the armor, or {@link ContentType#NO_INDEX} for none
+     * @return the index of the upgrade that raises the armor, or {@link TypeRegistry#NO_INDEX} for none
      */
     public int getArmorUpgradeIndex(int typeIndex) {
         return this.armorUpgrade[typeIndex];
@@ -322,7 +320,7 @@ public final class UnitTypeTable extends TypeTable {
      * @param value the upgrade type registered in the same content, or {@code null} for none
      */
     public void setArmorUpgrade(@NotNull UnitType type, @Nullable UpgradeType value) {
-        this.armorUpgrade[type.getIndex()] = ContentType.indexOf(value);
+        this.armorUpgrade[this.indexOf(type)] = this.getContent().requireIndex(value);
 
         this.recordWrite();
     }
@@ -331,7 +329,7 @@ public final class UnitTypeTable extends TypeTable {
      * Sets the upgrade that raises the armor.
      *
      * @param typeIndex the index of the unit type
-     * @param value     the index of the referenced type, or {@link ContentType#NO_INDEX} for none
+     * @param value     the index of the referenced type, or {@link TypeRegistry#NO_INDEX} for none
      */
     public void setArmorUpgradeIndex(int typeIndex, int value) {
         this.armorUpgrade[typeIndex] = value;
@@ -344,7 +342,7 @@ public final class UnitTypeTable extends TypeTable {
      * @return the sight range, in the distance unit of the mod
      */
     public int getSightRange(@NotNull UnitType type) {
-        return this.sightRange[type.getIndex()];
+        return this.sightRange[this.indexOf(type)];
     }
 
     /**
@@ -362,7 +360,7 @@ public final class UnitTypeTable extends TypeTable {
      * @param value the value
      */
     public void setSightRange(@NotNull UnitType type, int value) {
-        this.sightRange[type.getIndex()] = value;
+        this.sightRange[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -384,7 +382,7 @@ public final class UnitTypeTable extends TypeTable {
      * @return the range in which the unit picks targets by itself, in the distance unit of the mod
      */
     public int getTargetAcquisitionRange(@NotNull UnitType type) {
-        return this.targetAcquisitionRange[type.getIndex()];
+        return this.targetAcquisitionRange[this.indexOf(type)];
     }
 
     /**
@@ -402,7 +400,7 @@ public final class UnitTypeTable extends TypeTable {
      * @param value the value
      */
     public void setTargetAcquisitionRange(@NotNull UnitType type, int value) {
-        this.targetAcquisitionRange[type.getIndex()] = value;
+        this.targetAcquisitionRange[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -425,12 +423,12 @@ public final class UnitTypeTable extends TypeTable {
      * @throws IndexOutOfBoundsException if the stored index names no registered type
      */
     public @Nullable WeaponType getGroundWeapon(@NotNull UnitType type) {
-        return resolve(this.getContent().getWeaponTypes().getTypes(), this.groundWeapon[type.getIndex()]);
+        return resolve(this.getContent().getWeaponTypes().getTypes(), this.groundWeapon[this.indexOf(type)]);
     }
 
     /**
      * @param typeIndex the index of the unit type
-     * @return the index of the weapon against ground targets, or {@link ContentType#NO_INDEX} for none
+     * @return the index of the weapon against ground targets, or {@link TypeRegistry#NO_INDEX} for none
      */
     public int getGroundWeaponIndex(int typeIndex) {
         return this.groundWeapon[typeIndex];
@@ -443,7 +441,7 @@ public final class UnitTypeTable extends TypeTable {
      * @param value the weapon type registered in the same content, or {@code null} for none
      */
     public void setGroundWeapon(@NotNull UnitType type, @Nullable WeaponType value) {
-        this.groundWeapon[type.getIndex()] = ContentType.indexOf(value);
+        this.groundWeapon[this.indexOf(type)] = this.getContent().requireIndex(value);
 
         this.recordWrite();
     }
@@ -452,7 +450,7 @@ public final class UnitTypeTable extends TypeTable {
      * Sets the weapon against ground targets.
      *
      * @param typeIndex the index of the unit type
-     * @param value     the index of the referenced type, or {@link ContentType#NO_INDEX} for none
+     * @param value     the index of the referenced type, or {@link TypeRegistry#NO_INDEX} for none
      */
     public void setGroundWeaponIndex(int typeIndex, int value) {
         this.groundWeapon[typeIndex] = value;
@@ -466,12 +464,12 @@ public final class UnitTypeTable extends TypeTable {
      * @throws IndexOutOfBoundsException if the stored index names no registered type
      */
     public @Nullable WeaponType getAirWeapon(@NotNull UnitType type) {
-        return resolve(this.getContent().getWeaponTypes().getTypes(), this.airWeapon[type.getIndex()]);
+        return resolve(this.getContent().getWeaponTypes().getTypes(), this.airWeapon[this.indexOf(type)]);
     }
 
     /**
      * @param typeIndex the index of the unit type
-     * @return the index of the weapon against air targets, or {@link ContentType#NO_INDEX} for none
+     * @return the index of the weapon against air targets, or {@link TypeRegistry#NO_INDEX} for none
      */
     public int getAirWeaponIndex(int typeIndex) {
         return this.airWeapon[typeIndex];
@@ -484,7 +482,7 @@ public final class UnitTypeTable extends TypeTable {
      * @param value the weapon type registered in the same content, or {@code null} for none
      */
     public void setAirWeapon(@NotNull UnitType type, @Nullable WeaponType value) {
-        this.airWeapon[type.getIndex()] = ContentType.indexOf(value);
+        this.airWeapon[this.indexOf(type)] = this.getContent().requireIndex(value);
 
         this.recordWrite();
     }
@@ -493,7 +491,7 @@ public final class UnitTypeTable extends TypeTable {
      * Sets the weapon against air targets.
      *
      * @param typeIndex the index of the unit type
-     * @param value     the index of the referenced type, or {@link ContentType#NO_INDEX} for none
+     * @param value     the index of the referenced type, or {@link TypeRegistry#NO_INDEX} for none
      */
     public void setAirWeaponIndex(int typeIndex, int value) {
         this.airWeapon[typeIndex] = value;
@@ -509,7 +507,7 @@ public final class UnitTypeTable extends TypeTable {
      * @return the amount
      */
     public int getCost(@NotNull UnitType type, @NotNull ResourceKind kind) {
-        return this.cost[type.getIndex() * this.resourceKindCount + kind.getIndex()];
+        return this.cost[this.indexOf(type) * this.resourceKindCount + this.getContent().getResourceKinds().indexOf(kind)];
     }
 
     /**
@@ -531,7 +529,7 @@ public final class UnitTypeTable extends TypeTable {
      * @param value the amount
      */
     public void setCost(@NotNull UnitType type, @NotNull ResourceKind kind, int value) {
-        this.cost[type.getIndex() * this.resourceKindCount + kind.getIndex()] = value;
+        this.cost[this.indexOf(type) * this.resourceKindCount + this.getContent().getResourceKinds().indexOf(kind)] = value;
 
         this.recordWrite();
     }
@@ -554,7 +552,7 @@ public final class UnitTypeTable extends TypeTable {
      * @return the build time in ticks
      */
     public int getBuildTime(@NotNull UnitType type) {
-        return this.buildTime[type.getIndex()];
+        return this.buildTime[this.indexOf(type)];
     }
 
     /**
@@ -572,7 +570,7 @@ public final class UnitTypeTable extends TypeTable {
      * @param value the value
      */
     public void setBuildTime(@NotNull UnitType type, int value) {
-        this.buildTime[type.getIndex()] = value;
+        this.buildTime[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -594,7 +592,7 @@ public final class UnitTypeTable extends TypeTable {
      * @return the supply the unit provides to its owner
      */
     public int getSupplyProvided(@NotNull UnitType type) {
-        return this.supplyProvided[type.getIndex()];
+        return this.supplyProvided[this.indexOf(type)];
     }
 
     /**
@@ -612,7 +610,7 @@ public final class UnitTypeTable extends TypeTable {
      * @param value the value
      */
     public void setSupplyProvided(@NotNull UnitType type, int value) {
-        this.supplyProvided[type.getIndex()] = value;
+        this.supplyProvided[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -634,7 +632,7 @@ public final class UnitTypeTable extends TypeTable {
      * @return the supply the unit uses
      */
     public int getSupplyRequired(@NotNull UnitType type) {
-        return this.supplyRequired[type.getIndex()];
+        return this.supplyRequired[this.indexOf(type)];
     }
 
     /**
@@ -652,7 +650,7 @@ public final class UnitTypeTable extends TypeTable {
      * @param value the value
      */
     public void setSupplyRequired(@NotNull UnitType type, int value) {
-        this.supplyRequired[type.getIndex()] = value;
+        this.supplyRequired[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -674,7 +672,7 @@ public final class UnitTypeTable extends TypeTable {
      * @return the transport space the unit takes
      */
     public int getSpaceRequired(@NotNull UnitType type) {
-        return this.spaceRequired[type.getIndex()];
+        return this.spaceRequired[this.indexOf(type)];
     }
 
     /**
@@ -692,7 +690,7 @@ public final class UnitTypeTable extends TypeTable {
      * @param value the value
      */
     public void setSpaceRequired(@NotNull UnitType type, int value) {
-        this.spaceRequired[type.getIndex()] = value;
+        this.spaceRequired[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -714,7 +712,7 @@ public final class UnitTypeTable extends TypeTable {
      * @return the transport space the unit offers
      */
     public int getSpaceProvided(@NotNull UnitType type) {
-        return this.spaceProvided[type.getIndex()];
+        return this.spaceProvided[this.indexOf(type)];
     }
 
     /**
@@ -732,7 +730,7 @@ public final class UnitTypeTable extends TypeTable {
      * @param value the value
      */
     public void setSpaceProvided(@NotNull UnitType type, int value) {
-        this.spaceProvided[type.getIndex()] = value;
+        this.spaceProvided[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -754,7 +752,7 @@ public final class UnitTypeTable extends TypeTable {
      * @return the width of the placement footprint in pixels
      */
     public int getPlacementWidth(@NotNull UnitType type) {
-        return this.placementWidth[type.getIndex()];
+        return this.placementWidth[this.indexOf(type)];
     }
 
     /**
@@ -772,7 +770,7 @@ public final class UnitTypeTable extends TypeTable {
      * @param value the value
      */
     public void setPlacementWidth(@NotNull UnitType type, int value) {
-        this.placementWidth[type.getIndex()] = value;
+        this.placementWidth[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -794,7 +792,7 @@ public final class UnitTypeTable extends TypeTable {
      * @return the height of the placement footprint in pixels
      */
     public int getPlacementHeight(@NotNull UnitType type) {
-        return this.placementHeight[type.getIndex()];
+        return this.placementHeight[this.indexOf(type)];
     }
 
     /**
@@ -812,7 +810,7 @@ public final class UnitTypeTable extends TypeTable {
      * @param value the value
      */
     public void setPlacementHeight(@NotNull UnitType type, int value) {
-        this.placementHeight[type.getIndex()] = value;
+        this.placementHeight[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -834,7 +832,7 @@ public final class UnitTypeTable extends TypeTable {
      * @return the extent of the collision box left of the position, in pixels
      */
     public int getCollisionLeft(@NotNull UnitType type) {
-        return this.collisionLeft[type.getIndex()];
+        return this.collisionLeft[this.indexOf(type)];
     }
 
     /**
@@ -852,7 +850,7 @@ public final class UnitTypeTable extends TypeTable {
      * @param value the value
      */
     public void setCollisionLeft(@NotNull UnitType type, int value) {
-        this.collisionLeft[type.getIndex()] = value;
+        this.collisionLeft[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -874,7 +872,7 @@ public final class UnitTypeTable extends TypeTable {
      * @return the extent of the collision box above the position, in pixels
      */
     public int getCollisionUp(@NotNull UnitType type) {
-        return this.collisionUp[type.getIndex()];
+        return this.collisionUp[this.indexOf(type)];
     }
 
     /**
@@ -892,7 +890,7 @@ public final class UnitTypeTable extends TypeTable {
      * @param value the value
      */
     public void setCollisionUp(@NotNull UnitType type, int value) {
-        this.collisionUp[type.getIndex()] = value;
+        this.collisionUp[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -914,7 +912,7 @@ public final class UnitTypeTable extends TypeTable {
      * @return the extent of the collision box right of the position, in pixels
      */
     public int getCollisionRight(@NotNull UnitType type) {
-        return this.collisionRight[type.getIndex()];
+        return this.collisionRight[this.indexOf(type)];
     }
 
     /**
@@ -932,7 +930,7 @@ public final class UnitTypeTable extends TypeTable {
      * @param value the value
      */
     public void setCollisionRight(@NotNull UnitType type, int value) {
-        this.collisionRight[type.getIndex()] = value;
+        this.collisionRight[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -954,7 +952,7 @@ public final class UnitTypeTable extends TypeTable {
      * @return the extent of the collision box below the position, in pixels
      */
     public int getCollisionDown(@NotNull UnitType type) {
-        return this.collisionDown[type.getIndex()];
+        return this.collisionDown[this.indexOf(type)];
     }
 
     /**
@@ -972,7 +970,7 @@ public final class UnitTypeTable extends TypeTable {
      * @param value the value
      */
     public void setCollisionDown(@NotNull UnitType type, int value) {
-        this.collisionDown[type.getIndex()] = value;
+        this.collisionDown[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -994,7 +992,7 @@ public final class UnitTypeTable extends TypeTable {
      * @return the traits, a mask of {@link UnitTrait#getMask()} bits
      */
     public int getTraits(@NotNull UnitType type) {
-        return this.traits[type.getIndex()];
+        return this.traits[this.indexOf(type)];
     }
 
     /**
@@ -1012,7 +1010,7 @@ public final class UnitTypeTable extends TypeTable {
      * @param value a mask of {@link UnitTrait#getMask()} bits
      */
     public void setTraits(@NotNull UnitType type, int value) {
-        this.traits[type.getIndex()] = value;
+        this.traits[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -1037,7 +1035,7 @@ public final class UnitTypeTable extends TypeTable {
      * @return {@code true} if the type has the trait, {@code false} otherwise
      */
     public boolean hasTrait(@NotNull UnitType type, @NotNull UnitTrait trait) {
-        return (this.traits[type.getIndex()] & trait.getMask()) != 0;
+        return (this.traits[this.indexOf(type)] & trait.getMask()) != 0;
     }
 
     /**
@@ -1060,13 +1058,13 @@ public final class UnitTypeTable extends TypeTable {
      * @throws IndexOutOfBoundsException if the stored index names no registered type
      */
     public @Nullable OrderType getIdleOrder(@NotNull UnitType type, @NotNull ControllerKind kind) {
-        return resolve(this.getContent().getOrderTypes().getTypes(), this.idleOrder[type.getIndex() * this.controllerKindCount + kind.ordinal()]);
+        return resolve(this.getContent().getOrderTypes().getTypes(), this.idleOrder[this.indexOf(type) * this.controllerKindCount + kind.ordinal()]);
     }
 
     /**
      * @param typeIndex the index of the unit type
      * @param kind      the controller kind of the owner
-     * @return the index of the idle order, or {@link ContentType#NO_INDEX} for none
+     * @return the index of the idle order, or {@link TypeRegistry#NO_INDEX} for none
      */
     public int getIdleOrderIndex(int typeIndex, @NotNull ControllerKind kind) {
         return this.idleOrder[typeIndex * this.controllerKindCount + kind.ordinal()];
@@ -1080,7 +1078,7 @@ public final class UnitTypeTable extends TypeTable {
      * @param value the order type registered in the same content, or {@code null} for none
      */
     public void setIdleOrder(@NotNull UnitType type, @NotNull ControllerKind kind, @Nullable OrderType value) {
-        this.idleOrder[type.getIndex() * this.controllerKindCount + kind.ordinal()] = ContentType.indexOf(value);
+        this.idleOrder[this.indexOf(type) * this.controllerKindCount + kind.ordinal()] = this.getContent().requireIndex(value);
 
         this.recordWrite();
     }
@@ -1090,7 +1088,7 @@ public final class UnitTypeTable extends TypeTable {
      *
      * @param typeIndex the index of the unit type
      * @param kind      the controller kind of the owner
-     * @param value     the index of the referenced type, or {@link ContentType#NO_INDEX} for none
+     * @param value     the index of the referenced type, or {@link TypeRegistry#NO_INDEX} for none
      */
     public void setIdleOrderIndex(int typeIndex, @NotNull ControllerKind kind, int value) {
         this.idleOrder[typeIndex * this.controllerKindCount + kind.ordinal()] = value;

@@ -2,12 +2,13 @@ package org.fogofwarlabs.sc4j.engine.production;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
+import org.fogofwarlabs.sc4j.engine.column.BooleanColumn;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.combat.DamageLayer;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
-import org.fogofwarlabs.sc4j.engine.content.modifier.Stat;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementAction;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.content.table.*;
@@ -15,12 +16,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.column.BooleanColumn;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnReset;
-import org.fogofwarlabs.sc4j.engine.entity.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
@@ -146,7 +142,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
      */
     public static final @NotNull ColumnKey<IntColumn> CONSTRUCTION_TYPE = ColumnKey.ofInt("production.construction-type", 0, ColumnReset.ON_ALLOCATE);
     /**
-     * The unit column holding the handle of the building a worker constructs ({@link EntityPool#createHandle}), {@code 0} for none.
+     * The unit column holding the reference to the building a worker constructs ({@link EntityPool#encodeRef}), {@code 0} for none.
      */
     public static final @NotNull ColumnKey<IntColumn> CONSTRUCTED_BUILDING = ColumnKey.ofInt("production.constructed-building", 0,
                                                                                              ColumnReset.ON_ALLOCATE);
@@ -556,7 +552,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
             this.addSupplyUsed(owner, type, 1);
         }
 
-        this.entries[length].set(index, type.getIndex() + 1);
+        this.entries[length].set(index, requireAttached(this.content).getUnitTypes().indexOf(type) + 1);
         queueLengths.set(index, length + 1);
 
         return length;
@@ -596,7 +592,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
             return false;
         }
 
-        requireAttached(this.researchTechs).set(producer.getIndex(), type.getIndex() + 1);
+        requireAttached(this.researchTechs).set(producer.getIndex(), requireAttached(this.content).getTechTypes().indexOf(type) + 1);
         requireAttached(this.researchRemainingTimes).set(producer.getIndex(), Math.max(MINIMUM_TIME, techs.getResearchTime(type)));
 
         return true;
@@ -640,7 +636,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
 
         int time = upgrades.getBaseTime(type) + level * upgrades.getTimeFactor(type);
 
-        requireAttached(this.researchUpgrades).set(producer.getIndex(), type.getIndex() + 1);
+        requireAttached(this.researchUpgrades).set(producer.getIndex(), requireAttached(this.content).getUpgradeTypes().indexOf(type) + 1);
         requireAttached(this.researchRemainingTimes).set(producer.getIndex(), Math.max(MINIMUM_TIME, time));
 
         return true;
@@ -942,11 +938,8 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         }
 
         EntityPool<Unit> pool = requireAttached(this.units);
-        SlotList used = pool.getUsedSlots();
 
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            Unit unit = pool.get(index);
-
+        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
             if (unit.getPositionX() >= left && unit.getPositionX() <= right && unit.getPositionY() >= top && unit.getPositionY() <= bottom &&
                 this.isPlacementBlocker(unit)) {
                 return false;
@@ -1023,7 +1016,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         }
 
         attachedGame.getOrders().issue(worker, order, x, y, null, instructionLimit);
-        requireAttached(this.constructionTypes).set(worker.getIndex(), type.getIndex() + 1);
+        requireAttached(this.constructionTypes).set(worker.getIndex(), requireAttached(this.content).getUnitTypes().indexOf(type) + 1);
         requireAttached(this.constructedBuildings).set(worker.getIndex(), NONE);
 
         return true;
@@ -1052,7 +1045,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
     public @Nullable Unit getConstructedBuilding(@NotNull Unit worker) {
         int handle = requireAttached(this.constructedBuildings).get(worker.getIndex());
 
-        return handle != NONE ? requireAttached(this.units).resolveHandle(handle) : null;
+        return handle != NONE ? requireAttached(this.units).resolveEncoded(handle) : null;
     }
 
     /**
@@ -1063,7 +1056,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
      * @throws IllegalStateException if the system is not attached
      */
     public void setConstructedBuilding(@NotNull Unit worker, @NotNull Unit building) {
-        requireAttached(this.constructedBuildings).set(worker.getIndex(), requireAttached(this.units).createHandle(building));
+        requireAttached(this.constructedBuildings).set(worker.getIndex(), requireAttached(this.units).encodeRef(building));
     }
 
     /**
@@ -1321,12 +1314,10 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
     @Override
     public void run(@NotNull Game game) {
         EntityPool<Unit> pool = requireAttached(this.units);
-        SlotList used = pool.getUsedSlots();
-        int index = used.getFirst();
+        Unit producer = pool.getFirstUsed();
 
-        while (index != SlotList.NONE) {
-            int next = used.getNext(index);
-            Unit producer = pool.get(index);
+        while (producer != null) {
+            Unit next = pool.getNextUsed(producer);
 
             if (this.isUnderConstruction(producer)) {
                 this.updateConstruction(producer);
@@ -1335,7 +1326,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
                 this.updateResearch(producer);
             }
 
-            index = next;
+            producer = next;
         }
     }
 

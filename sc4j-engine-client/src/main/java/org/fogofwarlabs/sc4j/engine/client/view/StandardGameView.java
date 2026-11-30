@@ -2,12 +2,11 @@ package org.fogofwarlabs.sc4j.engine.client.view;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -157,12 +156,11 @@ public final class StandardGameView implements GameView {
     @Override
     public @NotNull List<@NotNull Unit> getUnits() {
         EntityPool<Unit> pool = this.game.getUnits();
-        SlotList used = pool.getUsedSlots();
 
         this.units.clear();
 
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            this.units.add(pool.get(index));
+        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+            this.units.add(unit);
         }
 
         return this.unitList;
@@ -195,15 +193,15 @@ public final class StandardGameView implements GameView {
     @Override
     public @NotNull List<@NotNull ProjectileView> getProjectiles() {
         EntityPool<Projectile> pool = this.game.getProjectiles();
-        SlotList used = pool.getUsedSlots();
 
         this.projectiles.clear();
 
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
+        for (Projectile projectile = pool.getFirstUsed(); projectile != null; projectile = pool.getNextUsed(projectile)) {
+            int index = projectile.getIndex();
             StandardProjectileView view = this.projectileViews[index];
 
             if (view == null) {
-                view = new StandardProjectileView(pool, pool.get(index), this.projectileDirectionCount);
+                view = new StandardProjectileView(pool, projectile, this.projectileDirectionCount);
 
                 this.projectileViews[index] = view;
             }
@@ -226,11 +224,8 @@ public final class StandardGameView implements GameView {
     @Override
     public void findUnits(int left, int top, int right, int bottom, @NotNull Collection<@NotNull Unit> result) {
         EntityPool<Unit> pool = this.game.getUnits();
-        SlotList used = pool.getUsedSlots();
 
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            Unit unit = pool.get(index);
-
+        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
             if (this.bounds.isPlaced(unit) &&
                 this.bounds.getLeft(unit) <= right && this.bounds.getRight(unit) >= left &&
                 this.bounds.getTop(unit) <= bottom && this.bounds.getBottom(unit) >= top) {
@@ -250,13 +245,10 @@ public final class StandardGameView implements GameView {
     @Override
     public @Nullable Unit findUnitAt(int x, int y) {
         EntityPool<Unit> pool = this.game.getUnits();
-        SlotList used = pool.getUsedSlots();
         Unit found = null;
         int foundBottom = Integer.MIN_VALUE;
 
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            Unit unit = pool.get(index);
-
+        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
             if (!this.bounds.isPlaced(unit) ||
                 x < this.bounds.getLeft(unit) || x > this.bounds.getRight(unit) ||
                 y < this.bounds.getTop(unit) || y > this.bounds.getBottom(unit)) {

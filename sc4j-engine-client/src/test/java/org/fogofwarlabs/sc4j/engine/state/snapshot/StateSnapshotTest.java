@@ -78,7 +78,7 @@ final class StateSnapshotTest {
         Assertions.assertEquals(SNAPSHOT_TICK, restored.getClock().getGameTime());
         Assertions.assertEquals(snapshot.getStateHash(), restored.computeStateHash());
         Assertions.assertArrayEquals(expected, runTicks(restored, LATER_TICK_COUNT));
-        Assertions.assertTrue(captured.getUnits().getUsedSlots().getSize() > 0);
+        Assertions.assertTrue(captured.getUnits().getAllocatedCount() > 0);
     }
 
     @Test

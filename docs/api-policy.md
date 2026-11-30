@@ -13,8 +13,8 @@ Every `public` or `protected` class, interface, constructor, method and field (c
 | `sc4j-base` | exceptions, logging, binary, file, JSON and text helpers | `sc4j-base/api/sc4j-base.api` |
 | `sc4j-install` | install layout, files of a mod, of the launcher, of Beacon.Link and of translation, development install, installation records | `sc4j-install/api/sc4j-install.api` |
 | `sc4j-mod-manifest` | mod manifest `sc4j-mod.json`, validation, settings, versions | `sc4j-mod-manifest/api/sc4j-mod-manifest.api` |
-| `sc4j-engine-core` | JSON, fixed-point math, map grid, terrain, players, state hash, content types, session identity, resource models | `sc4j-engine-core/api/sc4j-engine-core.api` |
-| `sc4j-engine-sim` | game, units, default systems, content, animation programs, orders, commands, computer players, triggers, data pack, maps, lockstep, replays, saves | `sc4j-engine-sim/api/sc4j-engine-sim.api` |
+| `sc4j-engine-core` | JSON, fixed-point math, map grid, terrain, players, state hash, session identity, resource models | `sc4j-engine-core/api/sc4j-engine-core.api` |
+| `sc4j-engine-sim` | game, units, entity pools and columns, default systems, content identities, ids and registries, content tables, animation programs, orders, commands, computer players, triggers, data pack, maps, lockstep, replays, saves | `sc4j-engine-sim/api/sc4j-engine-sim.api` |
 | `sc4j-engine-net` | datagram links, lockstep transport, payload transfer, LAN discovery, network lobby, Beacon.Link and community interfaces, channel chat | `sc4j-engine-net/api/sc4j-engine-net.api` |
 | `sc4j-engine-client` | client platform contracts and the headless platform, host, scenes, input, render API, projections, text, HUD, command card, console, dialogs, cursors, skins, world view, audio, video, settings store | `sc4j-engine-client/api/sc4j-engine-client.api` |
 | `sc4j-engine-client-lwjgl` | the desktop client platform `LwjglPlatform` (GLFW, OpenGL, OpenAL, Ogg Vorbis, Windows extras); its implementations are internal | `sc4j-engine-client-lwjgl/api/sc4j-engine-client-lwjgl.api` |

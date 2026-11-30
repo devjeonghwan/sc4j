@@ -7,6 +7,7 @@
  * {@snippet lang = "json":
  * {
  *   "format": 1,
+ *   "namespace": "knights",
  *   "animationKinds": ["idle", "walk", "attack", "death"],
  *   "spriteSheets": {"footman": "units/footman.json", "fx_smoke": "effects/fx_smoke.json"},
  *   "spriteSheetDetails": {"footman-2x": "units/footman-2x.json"},
@@ -20,9 +21,12 @@
  *   "content": "content.json"
  * }
  *}
- * Only {@code format} is required. Each map gives the id of a resource (its {@link org.fogofwarlabs.sc4j.engine.resource.ResourceKey})
- * and its pack path; the order of the maps is the index order: sprite sheet {@code n} has animation set {@code n} and
- * sound {@code n} is sound index {@code n} of the animations. A palette file is a JSON array of {@code "#RRGGBB"} or
+ * Only {@code format} and {@code namespace} are required. The namespace is the namespace of every content id of the pack
+ * ({@link org.fogofwarlabs.sc4j.engine.content.type.ContentId}, {@code namespace:name}), usually the id of the mod. Each map gives the id of a
+ * resource (its {@link org.fogofwarlabs.sc4j.engine.resource.ResourceKey}) and its pack path. Sprite sheet {@code id} has the animation set, the
+ * animation program and the image type {@code namespace:id}, sound {@code id} the sound type {@code namespace:id}, and animation kind {@code name}
+ * (or a qualified {@code other:name}) the kind {@code namespace:name}; sprite sheet and sound ids are therefore content names (lower case). Content
+ * refers to these by content id, never by position, so the order of the maps is free. A palette file is a JSON array of {@code "#RRGGBB"} or
  * {@code "#AARRGGBB"} strings, a string table file a JSON array of strings, a sound an uncompressed PCM WAV file.
  * <p>
  * A sprite sheet definition gives its PNG pictures relative to its own folder, the frame grid, the anchor and its
@@ -91,8 +95,9 @@
  * display's pixels per unit; a resource without details is scaled.
  * <p>
  * The content definitions file ({@link org.fogofwarlabs.sc4j.engine.pack.StandardPack#readContent}, format {@code 1}) defines the
- * content types; each section maps the id of a type, also its debug name, to its definition, and the file order is the registration
- * order:
+ * content types; each section maps the name of a type to its definition, and the file order is the registration order. A declared name is
+ * bare or qualified with the pack's namespace; a type is {@code namespace:name}. A reference to a type is its content id, bare names in
+ * the pack's namespace:
  * {@snippet lang = "json":
  * {
  *   "format": 1,

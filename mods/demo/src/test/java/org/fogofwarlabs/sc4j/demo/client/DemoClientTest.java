@@ -23,8 +23,8 @@ import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -133,7 +133,7 @@ final class DemoClientTest {
             UnitView unitView = view.getUnitView(unit);
             UnitType type = unitView.getType();
 
-            return unitView.getOwner() == owner && type != null && type.getDebugName().equals(typeId);
+            return unitView.getOwner() == owner && type != null && type.getId().getName().equals(typeId);
         }).toList();
     }
 
@@ -150,7 +150,7 @@ final class DemoClientTest {
             long distanceX = unitView.getX() - townHall.getX();
             long distanceY = unitView.getY() - townHall.getY();
 
-            if (type != null && type.getDebugName().equals(GOLD_MINE) && distanceX * distanceX + distanceY * distanceY < nearestDistance) {
+            if (type != null && type.getId().getName().equals(GOLD_MINE) && distanceX * distanceX + distanceY * distanceY < nearestDistance) {
                 nearest         = unit;
                 nearestDistance = distanceX * distanceX + distanceY * distanceY;
             }
@@ -190,7 +190,7 @@ final class DemoClientTest {
     private static @NotNull Unit placeLarder(@NotNull Game game, @NotNull Unit worker, @NotNull UnitView townHall) {
         StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
         UnitType larder = game.getContent().getDefinition().getUnitTypes().getTypes().getTypes().stream()
-                              .filter(type -> type.getDebugName().equals(LARDER)).findFirst().orElseThrow();
+                              .filter(type -> type.getId().getName().equals(LARDER)).findFirst().orElseThrow();
 
         for (int attempt = 1; attempt <= SITE_TRIES; attempt++) {
             Unit building = production.placeBuilding(worker, larder, townHall.getX() + SITE_STEP * attempt, townHall.getY() + SITE_STEP * attempt, 0);

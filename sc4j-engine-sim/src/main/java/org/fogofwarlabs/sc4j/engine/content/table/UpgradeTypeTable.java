@@ -1,12 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.content.table;
 
 import org.fogofwarlabs.sc4j.engine.content.definition.UpgradeDefinition;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.TableKind;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -21,7 +21,7 @@ import java.io.IOException;
  * <p>
  * The engine columns, in state hash order, are {@code faction}, {@code baseCost}, {@code costFactor}, {@code baseTime},
  * {@code timeFactor} and {@code maximumLevel}. A cost column holds one value per type and resource kind, type-major. A
- * type reference holds the index of the referenced type, {@link ContentType#NO_INDEX} for none. The extension columns
+ * type reference holds the index of the referenced type, {@link TypeRegistry#NO_INDEX} for none. The extension columns
  * the mod registered for {@link TableKind#UPGRADE} follow ({@link #getExtensionColumns()}).
  * <p>
  * The values start as the {@link UpgradeDefinition} of each type and may be written during the game; see {@link TypeTable}
@@ -45,7 +45,7 @@ public final class UpgradeTypeTable extends TypeTable {
      * @throws IllegalArgumentException if a definition refers to a type that is not registered in the content
      */
     UpgradeTypeTable(@NotNull ContentDefinition content) {
-        super(content, content.getUpgradeTypes().getCount(), content.getColumns(TableKind.UPGRADE));
+        super(content, content.getUpgradeTypes().getTypes(), content.getColumns(TableKind.UPGRADE));
 
         DefinitionRegistry<UpgradeType, UpgradeDefinition> definitions = content.getUpgradeTypes();
         int count = this.getCount();
@@ -79,12 +79,12 @@ public final class UpgradeTypeTable extends TypeTable {
      * @throws IndexOutOfBoundsException if the stored index names no registered type
      */
     public @Nullable Faction getFaction(@NotNull UpgradeType type) {
-        return resolve(this.getContent().getFactions().getTypes(), this.faction[type.getIndex()]);
+        return resolve(this.getContent().getFactions().getTypes(), this.faction[this.indexOf(type)]);
     }
 
     /**
      * @param typeIndex the index of the upgrade type
-     * @return the index of the faction that researches the upgrade, or {@link ContentType#NO_INDEX} for none
+     * @return the index of the faction that researches the upgrade, or {@link TypeRegistry#NO_INDEX} for none
      */
     public int getFactionIndex(int typeIndex) {
         return this.faction[typeIndex];
@@ -97,7 +97,7 @@ public final class UpgradeTypeTable extends TypeTable {
      * @param value the faction registered in the same content, or {@code null} for none
      */
     public void setFaction(@NotNull UpgradeType type, @Nullable Faction value) {
-        this.faction[type.getIndex()] = ContentType.indexOf(value);
+        this.faction[this.indexOf(type)] = this.getContent().requireIndex(value);
 
         this.recordWrite();
     }
@@ -106,7 +106,7 @@ public final class UpgradeTypeTable extends TypeTable {
      * Sets the faction that researches the upgrade.
      *
      * @param typeIndex the index of the upgrade type
-     * @param value     the index of the referenced type, or {@link ContentType#NO_INDEX} for none
+     * @param value     the index of the referenced type, or {@link TypeRegistry#NO_INDEX} for none
      */
     public void setFactionIndex(int typeIndex, int value) {
         this.faction[typeIndex] = value;
@@ -122,7 +122,7 @@ public final class UpgradeTypeTable extends TypeTable {
      * @return the amount
      */
     public int getBaseCost(@NotNull UpgradeType type, @NotNull ResourceKind kind) {
-        return this.baseCost[type.getIndex() * this.resourceKindCount + kind.getIndex()];
+        return this.baseCost[this.indexOf(type) * this.resourceKindCount + this.getContent().getResourceKinds().indexOf(kind)];
     }
 
     /**
@@ -144,7 +144,7 @@ public final class UpgradeTypeTable extends TypeTable {
      * @param value the amount
      */
     public void setBaseCost(@NotNull UpgradeType type, @NotNull ResourceKind kind, int value) {
-        this.baseCost[type.getIndex() * this.resourceKindCount + kind.getIndex()] = value;
+        this.baseCost[this.indexOf(type) * this.resourceKindCount + this.getContent().getResourceKinds().indexOf(kind)] = value;
 
         this.recordWrite();
     }
@@ -170,7 +170,7 @@ public final class UpgradeTypeTable extends TypeTable {
      * @return the amount
      */
     public int getCostFactor(@NotNull UpgradeType type, @NotNull ResourceKind kind) {
-        return this.costFactor[type.getIndex() * this.resourceKindCount + kind.getIndex()];
+        return this.costFactor[this.indexOf(type) * this.resourceKindCount + this.getContent().getResourceKinds().indexOf(kind)];
     }
 
     /**
@@ -192,7 +192,7 @@ public final class UpgradeTypeTable extends TypeTable {
      * @param value the amount
      */
     public void setCostFactor(@NotNull UpgradeType type, @NotNull ResourceKind kind, int value) {
-        this.costFactor[type.getIndex() * this.resourceKindCount + kind.getIndex()] = value;
+        this.costFactor[this.indexOf(type) * this.resourceKindCount + this.getContent().getResourceKinds().indexOf(kind)] = value;
 
         this.recordWrite();
     }
@@ -215,7 +215,7 @@ public final class UpgradeTypeTable extends TypeTable {
      * @return the research time of the first level in ticks
      */
     public int getBaseTime(@NotNull UpgradeType type) {
-        return this.baseTime[type.getIndex()];
+        return this.baseTime[this.indexOf(type)];
     }
 
     /**
@@ -233,7 +233,7 @@ public final class UpgradeTypeTable extends TypeTable {
      * @param value the value
      */
     public void setBaseTime(@NotNull UpgradeType type, int value) {
-        this.baseTime[type.getIndex()] = value;
+        this.baseTime[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -255,7 +255,7 @@ public final class UpgradeTypeTable extends TypeTable {
      * @return the research time added per further level in ticks
      */
     public int getTimeFactor(@NotNull UpgradeType type) {
-        return this.timeFactor[type.getIndex()];
+        return this.timeFactor[this.indexOf(type)];
     }
 
     /**
@@ -273,7 +273,7 @@ public final class UpgradeTypeTable extends TypeTable {
      * @param value the value
      */
     public void setTimeFactor(@NotNull UpgradeType type, int value) {
-        this.timeFactor[type.getIndex()] = value;
+        this.timeFactor[this.indexOf(type)] = value;
 
         this.recordWrite();
     }
@@ -295,7 +295,7 @@ public final class UpgradeTypeTable extends TypeTable {
      * @return the default maximum level
      */
     public int getMaximumLevel(@NotNull UpgradeType type) {
-        return this.maximumLevel[type.getIndex()];
+        return this.maximumLevel[this.indexOf(type)];
     }
 
     /**
@@ -313,7 +313,7 @@ public final class UpgradeTypeTable extends TypeTable {
      * @param value the value
      */
     public void setMaximumLevel(@NotNull UpgradeType type, int value) {
-        this.maximumLevel[type.getIndex()] = value;
+        this.maximumLevel[this.indexOf(type)] = value;
 
         this.recordWrite();
     }

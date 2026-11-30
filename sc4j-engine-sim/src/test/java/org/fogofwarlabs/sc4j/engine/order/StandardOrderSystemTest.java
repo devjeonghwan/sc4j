@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.order;
 
 import org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -33,11 +34,11 @@ final class StandardOrderSystemTest {
     private int lastInstructionLimit;
 
     StandardOrderSystemTest() {
-        this.move    = new OrderType("move");
-        this.stop    = new OrderType("stop");
-        this.guard   = new OrderType("guard");
-        this.hunt    = new OrderType("hunt");
-        this.soldier = new UnitType("soldier");
+        this.move    = new OrderType(ContentId.of("test", "move"));
+        this.stop    = new OrderType(ContentId.of("test", "stop"));
+        this.guard   = new OrderType(ContentId.of("test", "guard"));
+        this.hunt    = new OrderType(ContentId.of("test", "hunt"));
+        this.soldier = new UnitType(ContentId.of("test", "soldier"));
 
         this.moveUpdates          = 0;
         this.lastInstructionLimit = 0;

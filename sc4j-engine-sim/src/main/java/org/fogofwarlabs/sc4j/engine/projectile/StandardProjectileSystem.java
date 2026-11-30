@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.table.MotionProfileTable;
 import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.table.WeaponTypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -12,7 +13,6 @@ import org.fogofwarlabs.sc4j.engine.entity.MovingEntity;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.movement.*;
@@ -225,12 +225,11 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
     public void run(@NotNull Game game) {
         EntityPool<Projectile> pool = requireAttached(this.projectiles);
         MotionProfileProperties<MovingEntity> attachedProperties = requireAttached(this.properties);
-        SlotList used = pool.getUsedSlots();
-        int index = used.getFirst();
+        Projectile projectile = pool.getFirstUsed();
 
-        while (index != SlotList.NONE) {
-            int next = used.getNext(index);
-            Projectile projectile = pool.get(index);
+        while (projectile != null) {
+            Projectile next = pool.getNextUsed(projectile);
+            int index = projectile.getIndex();
             Unit target = this.findLiving(this.targetUnits[index], this.targetGenerations[index]);
 
             if (target != null && this.homing[index]) {
@@ -249,7 +248,7 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
                 this.release(projectile);
             }
 
-            index = next;
+            projectile = next;
         }
     }
 
@@ -261,12 +260,14 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
      */
     @Override
     public void contributeStateHash(@NotNull StateHash hash) {
+        WeaponTypeTable weaponTypes = requireAttached(this.game).getContent().getWeaponTypes();
+
         for (int index = 0; index < this.weapons.length; index++) {
             WeaponType weapon = this.weapons[index];
             Unit source = this.sourceUnits[index];
             Unit target = this.targetUnits[index];
 
-            hash.mix(weapon != null ? weapon.getIndex() : -1);
+            hash.mix(weapon != null ? weaponTypes.indexOf(weapon) : TypeRegistry.NO_INDEX);
             hash.mix(source != null ? source.getIndex() : 0);
             hash.mix(target != null ? target.getIndex() : 0);
             hash.mix(this.sourceGenerations[index]);
@@ -305,8 +306,8 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        TypeRegistry<WeaponType> weaponTypes = reader.getGame().getContent().getDefinition().getWeaponTypes().getTypes();
-        EntityPool<Unit> unitPool = reader.getGame().getUnits();
+        TypeRegistry<WeaponType> weaponTypes = reader.getTypes().getTypes(WeaponType.class);
+        EntityPool<Unit> unitPool = requireAttached(this.units);
 
         reader.readLength(this.weapons.length);
 

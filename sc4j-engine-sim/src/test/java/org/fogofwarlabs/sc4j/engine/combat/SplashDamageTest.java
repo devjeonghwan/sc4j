@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.combat;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.WeaponTarget;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -37,9 +38,9 @@ final class SplashDamageTest {
     private boolean missing;
 
     SplashDamageTest() {
-        this.bomb     = new WeaponType("bomb");
-        this.catapult = new UnitType("catapult");
-        this.dummy    = new UnitType("dummy");
+        this.bomb     = new WeaponType(ContentId.of("test", "bomb"));
+        this.catapult = new UnitType(ContentId.of("test", "catapult"));
+        this.dummy    = new UnitType(ContentId.of("test", "dummy"));
 
         this.missing = false;
     }

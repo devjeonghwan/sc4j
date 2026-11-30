@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.movement;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.collision.StandardCollisionSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
@@ -45,7 +46,7 @@ final class StandardMovementSystemTest {
     private static final int DIRECTION_RIGHT = SkirmishScenario.MOTION_MODEL.getDirectionCount() / 4;
     private static final int DIRECTION_LEFT = SkirmishScenario.MOTION_MODEL.getDirectionCount() * 3 / 4;
 
-    private static final @NotNull MotionProfile WALKER = new MotionProfile("walker");
+    private static final @NotNull MotionProfile WALKER = new MotionProfile(ContentId.of("test", "walker"));
 
     /**
      * Reads square bounds around the engine unit position; a unit is placed once it has an owner.

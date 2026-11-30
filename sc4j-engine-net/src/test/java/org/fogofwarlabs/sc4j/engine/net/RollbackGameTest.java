@@ -232,8 +232,8 @@ final class RollbackGameTest {
     }
 
     private @NotNull List<RollbackGameScenario.@NotNull Machine> createMachines(@NotNull List<@NotNull UdpLockstepTransport> transports,
-                                                                               int @NotNull [] delays,
-                                                                               @NotNull InputMode @NotNull [] modes) throws IOException {
+                                                                                int @NotNull [] delays,
+                                                                                @NotNull InputMode @NotNull [] modes) throws IOException {
         List<RollbackGameScenario.Machine> machines = new ArrayList<>(transports.size());
 
         for (int index = 0; index < transports.size(); index++) {

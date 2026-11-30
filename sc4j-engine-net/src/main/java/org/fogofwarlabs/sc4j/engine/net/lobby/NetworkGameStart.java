@@ -44,10 +44,10 @@ public final class NetworkGameStart {
      * @param schedule         the turn timing
      * @param rollbackSettings the rules of a frame-stamped game, or {@code null} for a turn-based game
      * @param setup            the game setup
-     * @param members   the members in peer number order; copied
-     * @param addresses the participants' UDP game addresses in the members' order, empty over Beacon.Link; copied
-     * @param linkPeers the participants' Beacon.Link participants in the members' order, empty on a local network; copied
-     * @param localPeer the local participant
+     * @param members          the members in peer number order; copied
+     * @param addresses        the participants' UDP game addresses in the members' order, empty over Beacon.Link; copied
+     * @param linkPeers        the participants' Beacon.Link participants in the members' order, empty on a local network; copied
+     * @param localPeer        the local participant
      */
     NetworkGameStart(int sessionId, @NotNull TurnSchedule schedule, @Nullable RollbackSettings rollbackSettings, @NotNull GameSetup setup,
                      @NotNull List<@NotNull LobbyMember> members,

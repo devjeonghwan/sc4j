@@ -63,14 +63,14 @@ public final class GameSession {
     /**
      * Creates a {@link GameSession} instance.
      *
-     * @param kind            where the session's commands come from
-     * @param game            the game, whose frame runner already has the session's command source if the frame runner applies it
-     * @param localPlayer     the player of the person at this machine, or {@code null} for a session without local player
-     * @param view            the read-only view of the game
-     * @param commandPoint    who applies the session's commands
-     * @param commandSource   the game's command source over the session's controllers
-     * @param commandSink     the sink of the local player's commands, or {@code null} for a session without local player
-     * @param networkSession  the engine network session the frames wait for, or {@code null} for a session without one
+     * @param kind           where the session's commands come from
+     * @param game           the game, whose frame runner already has the session's command source if the frame runner applies it
+     * @param localPlayer    the player of the person at this machine, or {@code null} for a session without local player
+     * @param view           the read-only view of the game
+     * @param commandPoint   who applies the session's commands
+     * @param commandSource  the game's command source over the session's controllers
+     * @param commandSink    the sink of the local player's commands, or {@code null} for a session without local player
+     * @param networkSession the engine network session the frames wait for, or {@code null} for a session without one
      */
     GameSession(@NotNull Kind kind,
                 @NotNull Game game,

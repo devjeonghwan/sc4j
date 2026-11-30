@@ -10,7 +10,9 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
+import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
+import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -142,8 +144,8 @@ final class SceneClientTest {
         RecordingScene game = new RecordingScene("game", BLUE, events);
         ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
 
-        try (SceneClient client = ClientLaunchScenario.createClient(ClientLaunchScenario.createLaunch(List.of()),
-                                                                    ClientLaunchScenario.createStorage(storage), canvas)) {
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
             client.start(started -> menu);
 
             Assertions.assertThrows(IllegalStateException.class, () -> client.start(started -> game));
@@ -180,8 +182,8 @@ final class SceneClientTest {
         ImageCanvas canvas = new ImageCanvas(framebufferWidth, framebufferHeight);
         HeadlessCursorSurface cursor = new HeadlessCursorSurface();
 
-        try (SceneClient client = new SceneClient(ClientLaunchScenario.createLaunch(List.of()), ClientLaunchScenario.createStorage(storage), canvas,
-                                                  new AudioMixer(new SilentAudioDevice(() -> 0)), cursor)) {
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = new SceneClient(host.getRun(), LaunchRequest.CLIENT, canvas, new AudioMixer(new SilentAudioDevice(() -> 0)), cursor)) {
             client.setDisplayScale(DisplayScale.of(scale, 1));
             client.start(started -> scene);
             client.runFrame(FRAME_TIME, framebufferWidth, framebufferHeight);
@@ -215,8 +217,8 @@ final class SceneClientTest {
         int windowWidth = Math.round(framebufferWidth / scale);
         int windowHeight = Math.round(framebufferHeight / scale);
 
-        try (SceneClient client = new SceneClient(ClientLaunchScenario.createLaunch(List.of()), ClientLaunchScenario.createStorage(storage), canvas,
-                                                  new AudioMixer(new SilentAudioDevice(() -> 0)), cursor)) {
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = new SceneClient(host.getRun(), LaunchRequest.CLIENT, canvas, new AudioMixer(new SilentAudioDevice(() -> 0)), cursor)) {
             client.setDisplayScale(DisplayScale.of(scale, 1));
             client.start(started -> scene);
             client.runFrame(FRAME_TIME, framebufferWidth, framebufferHeight);

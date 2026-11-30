@@ -1,18 +1,14 @@
 package org.fogofwarlabs.sc4j.testmod;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.mod.ModApplication;
-import org.fogofwarlabs.sc4j.engine.mod.ModLaunch;
-import org.fogofwarlabs.sc4j.engine.mod.ModStorage;
-import org.fogofwarlabs.sc4j.engine.replay.ReplayFormat;
+import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.nio.file.Files;
-import java.util.List;
 
 /**
- * A test application that writes its launch request to {@value #LAUNCH_FILE} in the mod's storage, and fails when asked
+ * A test application that writes its launch request and the player's locale to {@value #LAUNCH_FILE} in the mod's storage, and fails when asked
  * to join {@value #FAILING_JOIN}.
  */
 public final class RecordingApplication implements ModApplication {
@@ -24,23 +20,17 @@ public final class RecordingApplication implements ModApplication {
     /**
      * The join address that makes {@link #run} fail.
      */
-    public static final @NotNull String FAILING_JOIN = "fail";
+    public static final @NotNull String FAILING_JOIN = "localhost:6113";
 
-    private final @NotNull ModStorage storage;
     private final boolean headlessCapable;
-    private final @NotNull List<@NotNull String> arguments;
 
     /**
      * Creates a {@link RecordingApplication} instance.
      *
-     * @param storage         the mod's storage
      * @param headlessCapable whether the application claims it can run headless
-     * @param arguments       the mod arguments
      */
-    RecordingApplication(@NotNull ModStorage storage, boolean headlessCapable, @NotNull List<@NotNull String> arguments) {
-        this.storage         = storage;
+    RecordingApplication(boolean headlessCapable) {
         this.headlessCapable = headlessCapable;
-        this.arguments       = List.copyOf(arguments);
     }
 
     /**
@@ -54,23 +44,26 @@ public final class RecordingApplication implements ModApplication {
     /**
      * Runs the application until the user or the launch request ends it.
      *
-     * @param launch the launch request of the command line and the mod's identity
+     * @param run     the mod's run: context, identity, game definition, resources, formats and services
+     * @param request what to start: headless or not, a replay to play or a game to join
      */
     @Override
-    public void run(@NotNull ModLaunch launch) {
-        if (FAILING_JOIN.equals(launch.getJoin())) {
+    public void run(@NotNull ModRun run, @NotNull LaunchRequest request) {
+        JoinTarget join = request.getJoin();
+
+        if (join != null && FAILING_JOIN.equals(join.toString())) {
             throw Exceptions.newIllegalStateException("The test application fails as asked.");
         }
 
-        ReplayFormat replayFormat = launch.getReplayFormat();
-        String text = "headless=" + launch.isHeadless() + "\nreplay=" + launch.getReplay() + "\njoin=" + launch.getJoin() +
-                      "\narguments=" + this.arguments + "\nidentity=" + launch.getIdentity().getModId() +
-                      "\nunits=" + launch.getGameDefinition().getLimits().getUnits() +
-                      "\nreplayFormat=" + (replayFormat == null ? null : replayFormat.getName()) +
-                      "\nsaveFormats=" + launch.getSaveFormats().size() + "\n";
+        ReplayRequest replay = request.getReplay();
+        String text = "headless=" + request.isHeadless() + "\nreplay=" + (replay == null ? null : replay.getFile()) + "\njoin=" + join +
+                      "\narguments=" + run.getContext().getArguments() + "\nidentity=" + run.getIdentity().getModId() +
+                      "\nunits=" + run.getGameDefinition().getLimits().getUnits() +
+                      "\nreplayFormat=" + (replay == null ? null : replay.getFormat().getName()) +
+                      "\nsaveFormats=" + run.getSaveFormats().size() + "\nlocale=" + run.getContext().getLocale() + "\n";
 
         try {
-            Files.writeString(this.storage.resolve(LAUNCH_FILE), text);
+            Files.writeString(run.getContext().getFiles().resolve(LAUNCH_FILE), text);
         } catch (IOException exception) {
             throw Exceptions.newUncheckedIOException(exception);
         }

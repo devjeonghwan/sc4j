@@ -577,7 +577,7 @@ final class NetworkSceneTest {
             BeaconLinkScene tab = openRecordedTab(scenario);
             ChatLogBox log = (ChatLogBox) tab.requireControl(BeaconLinkScene.CHAT_LOG_ID);
             TableBox side = (TableBox) tab.requireControl(BeaconLinkScene.SIDE_ID);
-            String channel = tab.getDemo().getClient().getLaunch().getIdentity().getModId() + "-1";
+            String channel = tab.getDemo().getClient().getRun().getIdentity().getModId() + "-1";
 
             Assertions.assertNotNull(tab.getChat(), "the tab enters the chat once the node registered the session");
             Assertions.assertEquals(List.of("Kira's game", "Open field", "Old rules"), getRoomNames(tab));

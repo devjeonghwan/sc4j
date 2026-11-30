@@ -30,7 +30,6 @@ public final class org.fogofwarlabs.sc4j.install.InstallLayout {
   public org.fogofwarlabs.sc4j.install.LauncherFiles getLauncherFiles();
   public org.fogofwarlabs.sc4j.install.ModFiles getModFiles(java.lang.String);
   public org.fogofwarlabs.sc4j.install.TranslationFiles getTranslationFiles();
-  public static final java.lang.String INSTALL_PROPERTY = "sc4j.install";
   public static final java.lang.String JAVA_FOLDER = "java";
   public static final java.lang.String LAUNCHER_FOLDER = "launcher";
   public static final java.lang.String MODS_FOLDER = "mods";
@@ -60,6 +59,9 @@ public final class org.fogofwarlabs.sc4j.install.ModFiles {
   public java.nio.file.Path getStorageDirectory();
   public java.nio.file.Path resolve(java.lang.String);
   public java.nio.file.Path resolveFolder(java.lang.String);
+  public org.fogofwarlabs.sc4j.install.ModFiles withLogDirectory(java.nio.file.Path);
+  public org.fogofwarlabs.sc4j.install.ModFiles withSettingsFile(java.nio.file.Path);
+  public org.fogofwarlabs.sc4j.install.ModFiles withStorageDirectory(java.nio.file.Path);
   public static final java.lang.String CACHE_FOLDER = "cache";
   public static final java.lang.String MAPS_FOLDER = "maps";
   public static final java.lang.String OPTIONS_FILE = "sc4j-settings.json";

@@ -163,7 +163,7 @@ def createApiToolConfiguration = { module ->
 
 // The modules whose test fixtures are published (the testFixtures variants of their component), with the API listing
 // api/<module>-test-fixtures.api of the tasks testFixturesApiDump and testFixturesApiCheck; check also builds their Javadoc.
-def publishedTestFixtureModules = ['sc4j-install', 'sc4j-mod-manifest', 'sc4j-engine-net', 'sc4j-beaconlink-protocol', 'sc4j-beaconlink']
+def publishedTestFixtureModules = ['sc4j-install', 'sc4j-mod-manifest', 'sc4j-engine-net', 'sc4j-engine', 'sc4j-beaconlink-protocol', 'sc4j-beaconlink']
 // The listing file suffix, the task names and the report of each listed source set.
 def apiListings = [
     main        : [suffix: '', dump: 'apiDump', check: 'apiCheck', report: 'api-check'],
@@ -225,7 +225,7 @@ configure((apiModules + publishedTestFixtureModules).unique().collect { name -> 
 }
 
 // The mod API packages: the root packages (org.fogofwarlabs.sc4j.<root>) of the API modules above, which mods compile against. The mod
-// class loader of sc4j-engine (engine.mod.loading.ModClassLoader) takes them from the resource mod-api-packages.txt and loads them only
+// class loader of sc4j-engine (engine.mod.host.ModClassLoader) takes them from the resource mod-api-packages.txt and loads them only
 // from the runtime, so a mod jar that ships a class of one of them cannot shadow it.
 def modApiPackages = apiModules.collectMany { name ->
     def packageRoot = file(name + '/src/main/java/org/fogofwarlabs/sc4j')
@@ -238,7 +238,7 @@ project(':sc4j-engine') { module ->
         inputs.property('modApiPackages', modApiPackages)
         outputs.dir(modApiResources)
         doLast {
-            def folder = modApiResources.get().dir('org/fogofwarlabs/sc4j/engine/mod/loading').asFile
+            def folder = modApiResources.get().dir('org/fogofwarlabs/sc4j/engine/mod/host').asFile
             modApiResources.get().asFile.deleteDir()
             folder.mkdirs()
             new File(folder, 'mod-api-packages.txt').setText(modApiPackages.collect { prefix -> prefix + '\n' }.join(''), 'UTF-8')

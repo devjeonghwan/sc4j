@@ -58,27 +58,18 @@ public final class InvalidSimulationMod implements Mod {
     }
 
     /**
-     * Opens and validates what the mod needs, such as external data and its version.
+     * Opens and validates what the mod needs, such as external data and its version, and registers what the mod adds to the engine.
      *
-     * @param context the settings, storage, logger and paths of the run
-     */
-    @Override
-    public void initialize(@NotNull ModContext context) {
-        // The test mod needs nothing.
-    }
-
-    /**
-     * Registers what the mod adds to the engine. The registration is closed when this method returns.
-     *
+     * @param context      the manifest, settings, files, logger, translator, locale and arguments of the run
      * @param registration receives the mod's registrations
      */
     @Override
-    public void register(@NotNull ModRegistration registration) {
+    public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
         registration.getSimulation().addFramePhase(IDLE);
     }
 
     /**
-     * Releases what {@link #initialize} opened, in reverse order.
+     * Releases what {@link #load} opened, in reverse order.
      */
     @Override
     public void close() {

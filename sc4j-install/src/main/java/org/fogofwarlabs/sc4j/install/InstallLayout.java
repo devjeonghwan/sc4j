@@ -47,12 +47,6 @@ public final class InstallLayout {
      * The user data folder.
      */
     public static final @NotNull String USER_DATA_FOLDER = "userdata";
-    /**
-     * The system property that names the install folder in the Java process of a mod tool, which the launcher starts with
-     * {@code tool <mod id> <tool id>}.
-     */
-    public static final @NotNull String INSTALL_PROPERTY = "sc4j.install";
-
     private static final @NotNull String LIBRARY_FOLDER = "lib";
     private static final @NotNull String BINARY_FOLDER = "bin";
     private static final @NotNull String JAR_EXTENSION = ".jar";

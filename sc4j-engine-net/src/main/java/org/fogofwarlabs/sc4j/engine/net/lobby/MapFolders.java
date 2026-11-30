@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.net.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -51,6 +52,18 @@ public final class MapFolders {
      */
     public static @NotNull MapFolders of(@NotNull List<Path> readFolders, @NotNull String saveSubfolder) {
         return new MapFolders(readFolders, readFolders.isEmpty() ? null : readFolders.getFirst().resolve(saveSubfolder));
+    }
+
+    /**
+     * Creates the map folders of a mod, the folders of the engine's default lobby maps ({@link FolderLobbyMaps}): the mod's map folder
+     * ({@link ModFiles#getMapsDirectory()}), searched with its subfolders, and its subfolder {@value #DOWNLOAD_FOLDER} that received maps are
+     * saved to.
+     *
+     * @param files the files of the mod
+     * @return the created {@link MapFolders} instance
+     */
+    public static @NotNull MapFolders of(@NotNull ModFiles files) {
+        return of(List.of(files.getMapsDirectory()), DOWNLOAD_FOLDER);
     }
 
     /**

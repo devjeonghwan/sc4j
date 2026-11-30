@@ -507,7 +507,7 @@ public final class DemoGameScene implements ClientScene {
         }
 
         String name = REPLAY_PREFIX + this.setup.getSeed() + "." + EngineReplayFormat.FILE_EXTENSION;
-        Path file = this.demo.getClient().getStorage().resolve(DemoClient.REPLAY_FOLDER + "/" + name);
+        Path file = this.demo.getClient().getRun().getContext().getFiles().resolve(DemoClient.REPLAY_FOLDER + "/" + name);
 
         try {
             Files.createDirectories(file.getParent());

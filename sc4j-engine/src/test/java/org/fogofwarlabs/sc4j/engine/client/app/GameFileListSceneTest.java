@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
+import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayFormat;
 import org.fogofwarlabs.sc4j.engine.replay.ReplaySummary;
 import org.fogofwarlabs.sc4j.engine.resource.dialog.TextAlignment;
@@ -112,21 +113,21 @@ final class GameFileListSceneTest {
     void game_file_list_scene_lists_the_readable_replays_and_reports_the_choice(@TempDir @NotNull Path storage) throws IOException,
                                                                                                                        ManifestException,
                                                                                                                        ModException {
-        Path folder = Files.createDirectories(storage.resolve(FOLDER));
-
-        Files.writeString(folder.resolve("b-second.sc4r"), MAGIC + "Ford", StandardCharsets.UTF_8);
-        Files.writeString(folder.resolve("a-first.sc4r"), MAGIC + "Hollow", StandardCharsets.UTF_8);
-        Files.setLastModifiedTime(folder.resolve("a-first.sc4r"), FileTime.fromMillis(NEWER_TIME));
-        Files.setLastModifiedTime(folder.resolve("b-second.sc4r"), FileTime.fromMillis(OLDER_TIME));
-        Files.writeString(folder.resolve("c-damaged.sc4r"), MAGIC + " ", StandardCharsets.UTF_8);
-        Files.writeString(folder.resolve("notes.txt"), "not a replay", StandardCharsets.UTF_8);
-
         ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
         RecordingListener listener = new RecordingListener();
 
-        try (BitmapFont font = ClientLaunchScenario.createFont(canvas);
-             SceneClient client = ClientLaunchScenario.createClient(ClientLaunchScenario.createLaunch(List.of(new TestReplayFormat())),
-                                                                    ClientLaunchScenario.createStorage(storage), canvas)) {
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of(new TestReplayFormat()));
+             BitmapFont font = ClientLaunchScenario.createFont(canvas);
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+            Path folder = Files.createDirectories(host.getRun().getContext().getFiles().resolve(FOLDER));
+
+            Files.writeString(folder.resolve("b-second.sc4r"), MAGIC + "Ford", StandardCharsets.UTF_8);
+            Files.writeString(folder.resolve("a-first.sc4r"), MAGIC + "Hollow", StandardCharsets.UTF_8);
+            Files.setLastModifiedTime(folder.resolve("a-first.sc4r"), FileTime.fromMillis(NEWER_TIME));
+            Files.setLastModifiedTime(folder.resolve("b-second.sc4r"), FileTime.fromMillis(OLDER_TIME));
+            Files.writeString(folder.resolve("c-damaged.sc4r"), MAGIC + " ", StandardCharsets.UTF_8);
+            Files.writeString(folder.resolve("notes.txt"), "not a replay", StandardCharsets.UTF_8);
+
             GameFileListScene scene = GameFileListScene.createReplayList("Replays", DialogTheme.createDefault(font), FOLDER, LOOP_MILLISECONDS,
                                                                          listener);
 

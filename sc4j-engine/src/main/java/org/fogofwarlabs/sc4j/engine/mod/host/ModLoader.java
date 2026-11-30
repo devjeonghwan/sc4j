@@ -1,23 +1,23 @@
-package org.fogofwarlabs.sc4j.engine.mod.loading;
+package org.fogofwarlabs.sc4j.engine.mod.host;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.mod.Mod;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.manifest.ModArchive;
-import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.jetbrains.annotations.NotNull;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Modifier;
 import java.net.MalformedURLException;
+import java.util.List;
 
 /**
  * Creates a mod from its jar: a {@link ModClassLoader} for the jar, then an instance of the manifest's {@code entry} class
  * through its public constructor without arguments. Every failure becomes a {@link ModException} that names the jar and
  * the reason.
  */
-public final class ModLoader {
+final class ModLoader {
     private final @NotNull ClassLoader parent;
 
     /**
@@ -25,36 +25,57 @@ public final class ModLoader {
      *
      * @param parent the class loader that provides the engine and the runtime's libraries to mods
      */
-    public ModLoader(@NotNull ClassLoader parent) {
+    ModLoader(@NotNull ClassLoader parent) {
         this.parent = parent;
+    }
+
+    /**
+     * Loads the mod of a jar whose manifest has been validated, without required mods.
+     *
+     * @param archive the mod jar with its validated manifest
+     * @return the created mod with its class loader
+     * @throws ModException if the entry class is missing or breaks the rules of {@link #load(ModArchive, List)}, or its constructor fails
+     */
+    @NotNull LoadedMod load(@NotNull ModArchive archive) throws ModException {
+        return this.load(archive, List.of());
     }
 
     /**
      * Loads the mod of a jar whose manifest has been validated. The entry class must be a concrete class in the mod jar that implements
      * {@link Mod} and has a public constructor without arguments.
      *
-     * @param archive the mod jar with its validated manifest
+     * @param archive         the mod jar with its validated manifest
+     * @param requiredLoaders the class loaders of the mods the mod requires, in the order of its requirements
      * @return the created mod with its class loader
      * @throws ModException if the entry class is missing or breaks these rules, or its constructor fails
      */
-    public @NotNull LoadedMod load(@NotNull ModArchive archive) throws ModException {
-        ModManifest manifest = archive.getManifest();
-        ModClassLoader classLoader;
+    @NotNull LoadedMod load(@NotNull ModArchive archive, @NotNull List<@NotNull ModClassLoader> requiredLoaders) throws ModException {
+        ModClassLoader classLoader = this.createClassLoader(archive, requiredLoaders);
 
         try {
-            classLoader = new ModClassLoader(manifest.getId(), archive.getPath().toUri().toURL(), this.parent);
-        } catch (MalformedURLException exception) {
-            throw ModException.create(exception, "The mod jar path is not a valid URL: {0}", archive.getPath());
-        }
-
-        try {
-            return new LoadedMod(this.createMod(classLoader, manifest.getEntry(), archive), classLoader);
+            return new LoadedMod(this.createMod(classLoader, archive.getManifest().getEntry(), archive), classLoader, List.of(), List.of(classLoader::close));
         } catch (ModException | RuntimeException | Error exception) {
             IgnoreException.execute(
                     classLoader::close
             );
 
             throw exception;
+        }
+    }
+
+    /**
+     * Creates the class loader of a mod jar over the class loaders of the mods it requires.
+     *
+     * @param archive         the mod jar with its validated manifest
+     * @param requiredLoaders the class loaders of the mods the mod requires, in the order of its requirements
+     * @return the created class loader, closed by the caller
+     * @throws ModException if the jar path is not a valid URL
+     */
+    @NotNull ModClassLoader createClassLoader(@NotNull ModArchive archive, @NotNull List<@NotNull ModClassLoader> requiredLoaders) throws ModException {
+        try {
+            return new ModClassLoader(archive.getManifest().getId(), archive.getPath().toUri().toURL(), requiredLoaders, this.parent);
+        } catch (MalformedURLException exception) {
+            throw ModException.create(exception, "The mod jar path is not a valid URL: {0}", archive.getPath());
         }
     }
 

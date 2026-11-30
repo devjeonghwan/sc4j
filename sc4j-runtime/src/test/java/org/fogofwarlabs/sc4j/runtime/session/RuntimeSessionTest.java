@@ -53,6 +53,7 @@ final class RuntimeSessionTest {
     private static final @NotNull String AFTER_RUN_MESSAGE = "AFTER RUN: not in the run's log file";
     private static final @NotNull String MANIFEST = """
                                                     {"format": 1, "id": "recording", "name": {"en": "Recording"}, "version": "1.0.0", "engine": "%s", "entry": "%s",
+                                                     "tools": [{"id": "echo"}],
                                                      "settings": [
                                                        {"key": "dataDirectory", "type": "directory", "required": true, "label": {"en": "Data"}},
                                                        {"key": "headlessCapable", "type": "boolean", "default": true, "label": {"en": "Headless"}}
@@ -100,13 +101,14 @@ final class RuntimeSessionTest {
     void run_should_run_the_application_and_close_the_mod(@TempDir @NotNull Path directory) throws IOException {
         InstallLayout install = createInstall(directory, MANIFEST.formatted("0.1", RecordingMod.class.getName()), true, true);
         Path replay = Files.write(directory.resolve("game." + EngineReplayFormat.FILE_EXTENSION), ENGINE_REPLAY_START);
-        ExitCode exitCode = run(install, "--headless", "--replay", replay.toString(), "--join", "host:6121", "--", "--skirmish", "maps/x.json");
+        ExitCode exitCode = run(install, "--headless", "--language", "ko", "--replay", replay.toString(), "--join", "localhost:6121", "--", "--skirmish",
+                                "maps/x.json");
         Path storage = install.getModFiles(MOD_ID).getStorageDirectory();
 
         Assertions.assertEquals(ExitCode.SUCCESS, exitCode);
-        Assertions.assertEquals(List.of("headless=true", "replay=" + replay.toAbsolutePath(), "join=host:6121",
+        Assertions.assertEquals(List.of("headless=true", "replay=" + replay.toAbsolutePath(), "join=localhost:6121",
                                         "arguments=[--skirmish, maps/x.json]", "identity=recording", "units=" + RecordingMod.UNIT_LIMIT,
-                                        "replayFormat=" + EngineReplayFormat.NAME, "saveFormats=1"),
+                                        "replayFormat=" + EngineReplayFormat.NAME, "saveFormats=1", "locale=ko"),
                                 Files.readAllLines(storage.resolve(RecordingApplication.LAUNCH_FILE)));
         Assertions.assertTrue(Files.isRegularFile(storage.resolve(RecordingMod.CLOSED_FILE)));
         Path logFile = install.getModFiles(MOD_ID).getLogDirectory().resolve(RollingLogFile.FILE_NAME);
@@ -115,6 +117,21 @@ final class RuntimeSessionTest {
 
         Assertions.assertTrue(Files.readString(logFile).contains("RUNTIME END: exit code 0"));
         Assertions.assertFalse(Files.readString(logFile).contains(AFTER_RUN_MESSAGE));
+    }
+
+    @Test
+    void run_process_should_run_a_tool_of_the_mod_with_its_arguments_and_status(@TempDir @NotNull Path directory) throws IOException {
+        InstallLayout install = createInstall(directory, MANIFEST.formatted("0.1", RecordingMod.class.getName()), true, true);
+        Path storage = install.getModFiles(MOD_ID).getStorageDirectory();
+        List<String> arguments = List.of("--install", install.getRoot().toString(), "--mod", install.getModsDirectory().resolve(MOD_ID + ".jar").toString(),
+                                         "--tool", RecordingMod.ECHO_TOOL, "--", "a", "b", "c");
+
+        Assertions.assertEquals(3, RuntimeSession.runProcess(arguments.toArray(String[]::new)));
+        Assertions.assertEquals("[a, b, c] []", Files.readString(storage.resolve(RecordingMod.TOOL_FILE)), "the tool gets the arguments, the mod none");
+        Assertions.assertFalse(Files.exists(storage.resolve(RecordingApplication.LAUNCH_FILE)), "a tool run launches nothing");
+        Assertions.assertTrue(Files.isRegularFile(storage.resolve(RecordingMod.CLOSED_FILE)));
+        Assertions.assertEquals(ExitCode.MOD_FAILURE, run(install, "--tool", "unknown"));
+        Assertions.assertTrue(readLog(install, MOD_ID).contains("has no tool unknown"));
     }
 
     @Test

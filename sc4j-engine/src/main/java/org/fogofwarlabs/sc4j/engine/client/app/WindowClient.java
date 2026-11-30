@@ -9,15 +9,15 @@ import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.host.*;
 import org.fogofwarlabs.sc4j.engine.client.render.GpuCanvas;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
+import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
-import org.fogofwarlabs.sc4j.engine.mod.ModLaunch;
-import org.fogofwarlabs.sc4j.engine.mod.ModStorage;
+import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 
 /**
- * Runs an engine-only mod's client on a window: the runtime's own main loop. It opens the window with its OpenGL context, the
+ * Runs an engine-only mod's client on a window: the mod host's own main loop. It opens the window with its OpenGL context, the
  * {@link GpuCanvas} of the {@link GraphicsDevice}, the audio (the OpenAL default device, or silence without a usable output), the window's
  * cursor surface and the window input, starts the mod's first scene on a {@link SceneClient} and runs the frames on the {@link ClientHost}
  * until the window is closed or a scene asks the client to end; then it closes the scenes, the cursor surface, the audio, the canvas and the
@@ -42,8 +42,8 @@ public final class WindowClient implements HostApplication {
     /**
      * Runs the client until the window is closed or a scene asks it to end.
      *
-     * @param launch    the launch request of the run
-     * @param storage   the mod storage
+     * @param run       the mod's run
+     * @param request   the launch request of the run
      * @param settings  the settings of the window
      * @param userScale the user's interface scale of the mod ({@link DisplayScale#parseUserScale}), {@code 1} without the setting
      * @param factory   the mod's factory of the first scene
@@ -51,7 +51,7 @@ public final class WindowClient implements HostApplication {
      * @throws IOException           if a scene cannot read a resource it opens or draws
      * @throws IllegalStateException if the window cannot be opened
      */
-    public static void run(@NotNull ModLaunch launch, @NotNull ModStorage storage, @NotNull WindowSettings settings, float userScale,
+    public static void run(@NotNull ModRun run, @NotNull LaunchRequest request, @NotNull WindowSettings settings, float userScale,
                            @NotNull FirstSceneFactory factory) throws ModException, IOException {
         try (ClientHost host = ClientHost.initialize()) {
             HostWindow window = host.createWindow(settings);
@@ -63,7 +63,7 @@ public final class WindowClient implements HostApplication {
             try (GpuCanvas canvas = GraphicsDevice.getCurrent().createCanvas(FIELD_PAGE_SIZE);
                  AudioMixer audio = new AudioMixer(openAudio(host));
                  CursorSurface cursor = window.createCursorSurface();
-                 SceneClient client = new SceneClient(launch, storage, canvas, audio, cursor)) {
+                 SceneClient client = new SceneClient(run, request, canvas, audio, cursor)) {
                 WindowInput input = window.createInput(client::handleInput);
                 WindowClient application = new WindowClient(host, window, input, client);
 

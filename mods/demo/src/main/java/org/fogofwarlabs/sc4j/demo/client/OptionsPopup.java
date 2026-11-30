@@ -135,7 +135,7 @@ public final class OptionsPopup implements DemoPopup.Listener {
         options.apply(this.demo.getClient());
 
         try {
-            options.write(this.demo.getClient().getStorage().getSettingsFile());
+            options.write(this.demo.getClient().getRun().getContext().getFiles().getOptionsFile());
         } catch (IOException exception) {
             LOGGER.warning("OPTIONS NOT STORED: {0}", exception.getMessage());
         }

@@ -1,12 +1,11 @@
-package org.fogofwarlabs.sc4j.runtime.session;
+package org.fogofwarlabs.sc4j.engine.mod.host;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.client.app.FirstSceneFactory;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.mod.HeadlessRunner;
-import org.fogofwarlabs.sc4j.engine.mod.ModApplication;
-import org.fogofwarlabs.sc4j.engine.mod.ModLaunch;
+import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayFormatFactory;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
@@ -21,18 +20,26 @@ import org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.StringTable;
 import org.fogofwarlabs.sc4j.engine.save.SaveFormatFactory;
+import org.fogofwarlabs.sc4j.manifest.ManifestException;
+import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
- * Tests the registration of a mod's resource provider (one per mod), content, formats and how it runs (an own application, or a first
- * scene and a headless runner), only while the registration is open.
+ * Tests the registration of a mod's resource provider (one per mod), content, formats, tools (only those of the manifest) and how it runs
+ * (an own application, or a first scene and a headless runner), only while the registration is open.
  */
-final class RuntimeModRegistrationTest {
+final class HostModRegistrationTest {
+    private static final @NotNull String MANIFEST = """
+                                                    {"format": 1, "id": "example", "name": {"en": "Example"}, "version": "1.0.0", "engine": "0.1",
+                                                     "entry": "org.example.ExampleMod", "tools": [{"id": "check"}]}
+                                                    """;
+
     /**
      * A provider without resources.
      */
@@ -83,9 +90,17 @@ final class RuntimeModRegistrationTest {
         }
     }
 
+    private static @NotNull HostModRegistration createRegistration() {
+        try {
+            return new HostModRegistration(ModManifestReader.parse(MANIFEST.getBytes(StandardCharsets.UTF_8)));
+        } catch (ManifestException exception) {
+            throw Exceptions.newIllegalStateException(exception, "The test manifest is invalid: {0}", exception.getMessage());
+        }
+    }
+
     @Test
     void register_resource_provider_should_accept_one_provider_while_open() {
-        RuntimeModRegistration registration = new RuntimeModRegistration();
+        HostModRegistration registration = createRegistration();
         ResourceProvider provider = new EmptyProvider();
 
         Assertions.assertNull(registration.getResourceProvider());
@@ -95,7 +110,7 @@ final class RuntimeModRegistrationTest {
         Assertions.assertSame(provider, registration.getResourceProvider());
         Assertions.assertThrows(IllegalStateException.class, () -> registration.registerResourceProvider(new EmptyProvider()));
 
-        RuntimeModRegistration closed = new RuntimeModRegistration();
+        HostModRegistration closed = createRegistration();
 
         closed.close();
 
@@ -104,7 +119,7 @@ final class RuntimeModRegistrationTest {
 
     @Test
     void register_formats_should_keep_the_registration_order_while_open() {
-        RuntimeModRegistration registration = new RuntimeModRegistration();
+        HostModRegistration registration = createRegistration();
         ReplayFormatFactory replay = identity -> Assertions.fail("the registration creates no format");
         SaveFormatFactory first = identity -> Assertions.fail("the registration creates no format");
         SaveFormatFactory second = identity -> Assertions.fail("the registration creates no format");
@@ -122,10 +137,10 @@ final class RuntimeModRegistrationTest {
 
     @Test
     void register_first_scene_should_exclude_an_own_application() {
-        RuntimeModRegistration engineOnly = new RuntimeModRegistration();
-        RuntimeModRegistration ownLoop = new RuntimeModRegistration();
+        HostModRegistration engineOnly = createRegistration();
+        HostModRegistration ownLoop = createRegistration();
         FirstSceneFactory scene = client -> Assertions.fail("the registration creates no scene");
-        HeadlessRunner runner = launch -> Assertions.fail("the registration runs nothing");
+        HeadlessRunner runner = (run, request) -> Assertions.fail("the registration runs nothing");
         ModApplication application = new ModApplication() {
             @Override
             public boolean isHeadlessCapable() {
@@ -133,7 +148,7 @@ final class RuntimeModRegistrationTest {
             }
 
             @Override
-            public void run(@NotNull ModLaunch launch) {
+            public void run(@NotNull ModRun run, @NotNull LaunchRequest request) {
                 Assertions.fail("the registration runs nothing");
             }
         };
@@ -153,7 +168,7 @@ final class RuntimeModRegistrationTest {
         Assertions.assertThrows(IllegalStateException.class, () -> ownLoop.registerHeadlessRunner(runner));
         Assertions.assertNull(ownLoop.getFirstScene());
 
-        RuntimeModRegistration closed = new RuntimeModRegistration();
+        HostModRegistration closed = createRegistration();
 
         closed.close();
 
@@ -162,8 +177,27 @@ final class RuntimeModRegistrationTest {
     }
 
     @Test
+    void register_tool_should_accept_the_tools_of_the_manifest_once_while_open() {
+        HostModRegistration registration = createRegistration();
+        ModTool tool = (run, arguments) -> 0;
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> registration.registerTool("export", tool));
+
+        registration.registerTool("check", tool);
+
+        Assertions.assertSame(tool, registration.getTools().get("check"));
+        Assertions.assertThrows(IllegalStateException.class, () -> registration.registerTool("check", tool));
+
+        HostModRegistration closed = createRegistration();
+
+        closed.close();
+
+        Assertions.assertThrows(IllegalStateException.class, () -> closed.registerTool("check", tool));
+    }
+
+    @Test
     void get_content_should_register_into_the_game_definition_while_open() {
-        RuntimeModRegistration registration = new RuntimeModRegistration();
+        HostModRegistration registration = createRegistration();
         UnitType worker = registration.getContent().getUnitTypes().register(new UnitType("worker"), new UnitDefinition.Builder().build());
 
         Assertions.assertSame(worker, registration.buildGameDefinition().getContent().getUnitTypes().getTypes().get(0));

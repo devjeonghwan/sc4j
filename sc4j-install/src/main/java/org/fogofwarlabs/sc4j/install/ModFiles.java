@@ -72,6 +72,21 @@ public final class ModFiles {
     }
 
     /**
+     * Creates a {@link ModFiles} instance with every location given.
+     *
+     * @param modId            the mod id
+     * @param settingsFile     the absolute, normalized settings file
+     * @param logDirectory     the absolute, normalized log folder
+     * @param storageDirectory the absolute, normalized storage folder
+     */
+    private ModFiles(@NotNull String modId, @NotNull Path settingsFile, @NotNull Path logDirectory, @NotNull Path storageDirectory) {
+        this.modId            = modId;
+        this.settingsFile     = settingsFile;
+        this.logDirectory     = logDirectory;
+        this.storageDirectory = storageDirectory;
+    }
+
+    /**
      * @return the mod id
      */
     public @NotNull String getModId() {
@@ -134,6 +149,36 @@ public final class ModFiles {
         return this.storageDirectory.resolve(CACHE_FOLDER);
     }
 
+
+    /**
+     * Creates a copy whose pre-run settings are another file, for a run that names its own.
+     *
+     * @param settingsFile the settings file, made absolute and normalized
+     * @return the created {@link ModFiles} instance
+     */
+    public @NotNull ModFiles withSettingsFile(@NotNull Path settingsFile) {
+        return new ModFiles(this.modId, settingsFile.toAbsolutePath().normalize(), this.logDirectory, this.storageDirectory);
+    }
+
+    /**
+     * Creates a copy whose logs go to another folder, for a run that names its own.
+     *
+     * @param logDirectory the log folder, made absolute and normalized
+     * @return the created {@link ModFiles} instance
+     */
+    public @NotNull ModFiles withLogDirectory(@NotNull Path logDirectory) {
+        return new ModFiles(this.modId, this.settingsFile, logDirectory.toAbsolutePath().normalize(), this.storageDirectory);
+    }
+
+    /**
+     * Creates a copy whose storage is another folder, for a run that names its own; the storage files and folders move with it.
+     *
+     * @param storageDirectory the storage folder, made absolute and normalized
+     * @return the created {@link ModFiles} instance
+     */
+    public @NotNull ModFiles withStorageDirectory(@NotNull Path storageDirectory) {
+        return new ModFiles(this.modId, this.settingsFile, this.logDirectory, storageDirectory.toAbsolutePath().normalize());
+    }
 
     /**
      * Resolves a path inside the storage folder.

@@ -77,7 +77,7 @@ final class OptionsPopupTest {
 
             Assertions.assertTrue(scenario.getClient().getScenes().getModalScenes().isEmpty(), "Cancel closes the options");
             Assertions.assertEquals(1, scenario.getClient().getAudio().getMasterBus().getGain(), DELTA, "Cancel changes nothing");
-            Assertions.assertFalse(Files.exists(scenario.getClient().getStorage().getSettingsFile()), "Cancel stores nothing");
+            Assertions.assertFalse(Files.exists(scenario.getClient().getRun().getContext().getFiles().getOptionsFile()), "Cancel stores nothing");
 
             scenario.type("o");
             scenario.runFrame();
@@ -92,7 +92,7 @@ final class OptionsPopupTest {
             scenario.runFrame();
             scenario.press(Key.ENTER);
 
-            SettingsGroup stored = SettingsStore.read(scenario.getClient().getStorage().getSettingsFile()).getGroup(DemoOptions.GROUP);
+            SettingsGroup stored = SettingsStore.read(scenario.getClient().getRun().getContext().getFiles().getOptionsFile()).getGroup(DemoOptions.GROUP);
 
             Assertions.assertTrue(scenario.getClient().getScenes().getModalScenes().isEmpty(), "OK closes the options");
             Assertions.assertEquals(HALF_GAIN, scenario.getClient().getAudio().getMasterBus().getGain(), DELTA, "the sound plays at half volume");

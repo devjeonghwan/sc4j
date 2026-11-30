@@ -16,7 +16,7 @@ import java.util.*;
 /**
  * Reads and writes a mod's settings file: a JSON object of groups, each group a JSON object of keys and values, for example
  * {@code {"graphics": {"vsync": "off"}, "audio": {"musicVolume": 75}}}. Each mod has its own file in its storage folder
- * ({@code ModStorage.getSettingsFile()}); mods never share settings.
+ * ({@code ModFiles.getOptionsFile()}); mods never share settings.
  * <p>
  * A read keeps the groups and keys in file order and leaves validation to the mod ({@link SettingsGroup} reads typed values). A write
  * ({@link #write}) replaces only the given keys of one group: every other group and key, known to the mod or not, stays as it was, and the

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.runtime.cli;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
+import org.fogofwarlabs.sc4j.engine.mod.JoinTarget;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationDevice;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -15,8 +16,8 @@ import java.util.*;
  * {@snippet lang = "text":
  * sc4j-runtime --mod <jar> [--install <dir>] [--settings <json>] [--storage <dir>] [--log <dir>]
  *              [--account <dir>] [--seeds <file>] [--seed <host:port>]... [--peers <file>] [--no-port-mapping]
- *              [--launcher-link <file>] [--translation-preset <id>] [--translation-device automatic|cpu] [--headless]
- *              [--replay <file>] [--join <address>] [-- <mod arguments>]
+ *              [--launcher-link <file>] [--translation-preset <id>] [--translation-device automatic|cpu] [--language <tag>]
+ *              [--headless] [--replay <file>] [--join <address>|beaconlink:<room id>] [--tool <id>] [-- <mod or tool arguments>]
  *}
  * Paths are made absolute against the working directory. Every argument after {@code --} belongs to the mod. The settings, storage and log
  * options that are not given take their defaults from the install layout once the mod id is known. Beacon.Link takes nothing from the install
@@ -24,8 +25,9 @@ import java.util.*;
  * Its sessions map their socket on the router unless {@code --no-port-mapping} is given. {@code --launcher-link} names the socket of the
  * launcher that started the run; the launcher passes the token of that link in the environment, not on the command line.
  * {@code --translation-preset} names the installed translation preset that the mod's translator uses when the run has no launcher link or
- * its link closes, and {@code --translation-device} the device its model runs on (default {@code automatic}). Only {@code --seed} may be
- * given more than once.
+ * its link closes, and {@code --translation-device} the device its model runs on (default {@code automatic}). {@code --language} names the
+ * player's language as a language tag (default the operating system's). {@code --tool} runs a tool of the mod instead of the game, with the
+ * arguments after {@code --}; it takes no replay and no game to join. Only {@code --seed} may be given more than once.
  */
 public final class RuntimeCommandLine {
     /**
@@ -46,12 +48,15 @@ public final class RuntimeCommandLine {
                                                   --launcher-link <file>     the socket of the launcher that started the run (token in SC4J_LAUNCHER_LINK_TOKEN)
                                                   --translation-preset <id>  the installed translation preset used without the launcher
                                                   --translation-device <d>   the device of that preset's model: automatic (default) or cpu
+                                                  --language <tag>           the player's language, such as en or ko (default: the system's)
                                                   --headless                 run without window, audio and input
                                                   --replay <file>            play a replay (passed to the mod)
-                                                  --join <address>           join a game (passed to the mod)
+                                                  --join <target>            join a game at host:port or beaconlink:<room id> (passed to the mod)
+                                                  --tool <id>                run a tool of the mod with the arguments after --, instead of the game
                                                   --help                     print this text
                                                 Beacon.Link is offered only with --seeds, --seed or --peers.
-                                                Exit codes: 0 normal, 1 run failure, 2 command line or settings error, 3 mod load or validation failure.
+                                                Exit codes: 0 normal, 1 run failure, 2 command line or settings error, 3 mod load or validation failure;
+                                                a tool that runs to its end gives its own status.
                                                 """;
 
     private static final @NotNull String MOD_OPTION = "--mod";
@@ -67,9 +72,11 @@ public final class RuntimeCommandLine {
     private static final @NotNull String LAUNCHER_LINK_OPTION = "--launcher-link";
     private static final @NotNull String TRANSLATION_PRESET_OPTION = "--translation-preset";
     private static final @NotNull String TRANSLATION_DEVICE_OPTION = "--translation-device";
+    private static final @NotNull String LANGUAGE_OPTION = "--language";
     private static final @NotNull String HEADLESS_OPTION = "--headless";
     private static final @NotNull String REPLAY_OPTION = "--replay";
     private static final @NotNull String JOIN_OPTION = "--join";
+    private static final @NotNull String TOOL_OPTION = "--tool";
     private static final @NotNull String HELP_OPTION = "--help";
     private static final @NotNull String SHORT_HELP_OPTION = "-h";
     private static final @NotNull String MOD_ARGUMENTS_SEPARATOR = "--";
@@ -80,7 +87,8 @@ public final class RuntimeCommandLine {
      *
      * @param arguments the process arguments
      * @return the created {@link RuntimeCommandLine} instance
-     * @throws IllegalArgumentException if an option is unknown, repeated or lacks its value, a path or node address is invalid, or {@code --mod} is missing
+     * @throws IllegalArgumentException if an option is unknown, repeated or lacks its value, a path, node address, language or game to join is
+     *                                  invalid, {@code --mod} is missing, or {@code --tool} is given with a replay or a game to join
      */
     public static @NotNull RuntimeCommandLine parse(@NotNull String @NotNull [] arguments) {
         Set<String> seen = new HashSet<>();
@@ -98,8 +106,10 @@ public final class RuntimeCommandLine {
         Path launcherLink = null;
         String translationPreset = null;
         TranslationDevice translationDevice = TranslationDevice.AUTOMATIC;
+        Locale language = null;
         Path replay = null;
-        String join = null;
+        JoinTarget join = null;
+        String tool = null;
         boolean headless = false;
         boolean help = false;
 
@@ -121,7 +131,8 @@ public final class RuntimeCommandLine {
                 case NO_PORT_MAPPING_OPTION -> portMapping = false;
                 case HELP_OPTION, SHORT_HELP_OPTION -> help = true;
                 case MOD_OPTION, INSTALL_OPTION, SETTINGS_OPTION, STORAGE_OPTION, LOG_OPTION, ACCOUNT_OPTION, SEEDS_OPTION, SEED_OPTION, PEERS_OPTION,
-                     LAUNCHER_LINK_OPTION, TRANSLATION_PRESET_OPTION, TRANSLATION_DEVICE_OPTION, REPLAY_OPTION, JOIN_OPTION -> {
+                     LAUNCHER_LINK_OPTION, TRANSLATION_PRESET_OPTION, TRANSLATION_DEVICE_OPTION, LANGUAGE_OPTION, REPLAY_OPTION, JOIN_OPTION,
+                     TOOL_OPTION -> {
                     if (index + 1 >= arguments.length) {
                         throw Exceptions.newIllegalArgumentException("The option {0} needs a value.", argument);
                     }
@@ -141,8 +152,10 @@ public final class RuntimeCommandLine {
                         case LAUNCHER_LINK_OPTION -> launcherLink = parsePath(argument, value);
                         case TRANSLATION_PRESET_OPTION -> translationPreset = value;
                         case TRANSLATION_DEVICE_OPTION -> translationDevice = parseTranslationDevice(value);
+                        case LANGUAGE_OPTION -> language = parseLanguage(value);
                         case REPLAY_OPTION -> replay = parsePath(argument, value);
-                        default -> join = value;
+                        case JOIN_OPTION -> join = JoinTarget.parse(value);
+                        default -> tool = value;
                     }
                 }
                 default -> throw Exceptions.newIllegalArgumentException("Unknown option {0}; mod arguments follow --.", argument);
@@ -153,12 +166,27 @@ public final class RuntimeCommandLine {
             throw Exceptions.newIllegalArgumentException("The option {0} is required.", MOD_OPTION);
         }
 
+        if (tool != null && (replay != null || join != null)) {
+            throw Exceptions.newIllegalArgumentException("The option {0} runs no game; it takes no {1} or {2}.", TOOL_OPTION, REPLAY_OPTION, JOIN_OPTION);
+        }
+
         return new RuntimeCommandLine(help, mod,
                                       install, settings, storage, log,
                                       account, seedsFile, seeds, peersFile, portMapping,
                                       launcherLink, translationPreset, translationDevice,
-                                      headless, replay, join,
+                                      language != null ? language : Locale.getDefault(),
+                                      headless, replay, join, tool,
                                       modArguments);
+    }
+
+    private static @NotNull Locale parseLanguage(@NotNull String value) {
+        Locale locale = Locale.forLanguageTag(value);
+
+        if (locale.getLanguage().isEmpty()) {
+            throw Exceptions.newIllegalArgumentException("The option {0} names no language: {1}", LANGUAGE_OPTION, value);
+        }
+
+        return locale;
     }
 
     private static @NotNull TranslationDevice parseTranslationDevice(@NotNull String value) {
@@ -197,10 +225,12 @@ public final class RuntimeCommandLine {
     private final @Nullable Path launcherLink;
     private final @Nullable String translationPreset;
     private final @NotNull TranslationDevice translationDevice;
+    private final @NotNull Locale language;
 
     private final boolean headless;
     private final @Nullable Path replay;
-    private final @Nullable String join;
+    private final @Nullable JoinTarget join;
+    private final @Nullable String tool;
 
     private final @NotNull List<@NotNull String> modArguments;
 
@@ -221,9 +251,11 @@ public final class RuntimeCommandLine {
      * @param launcherLink      the socket of the launcher's link, or {@code null} for a run without a launcher
      * @param translationPreset the id of the translation preset used without the launcher, or {@code null} for none
      * @param translationDevice the device the model of that preset runs on
+     * @param language          the player's language
      * @param headless          whether the run has no window, audio and input
      * @param replay            the replay to play, or {@code null}
-     * @param join              the address of the game to join, or {@code null}
+     * @param join              the game to join, or {@code null}
+     * @param tool              the id of the tool to run, or {@code null} to run the game
      * @param modArguments      the arguments after {@code --}
      */
     private RuntimeCommandLine(boolean help, @Nullable Path mod,
@@ -231,7 +263,8 @@ public final class RuntimeCommandLine {
                                @Nullable Path account, @Nullable Path seedsFile, @NotNull List<@NotNull ConfiguredNode> seeds, @Nullable Path peersFile,
                                boolean portMapping,
                                @Nullable Path launcherLink, @Nullable String translationPreset, @NotNull TranslationDevice translationDevice,
-                               boolean headless, @Nullable Path replay, @Nullable String join,
+                               @NotNull Locale language,
+                               boolean headless, @Nullable Path replay, @Nullable JoinTarget join, @Nullable String tool,
                                @NotNull List<@NotNull String> modArguments) {
         this.help = help;
         this.mod  = mod;
@@ -250,10 +283,12 @@ public final class RuntimeCommandLine {
         this.launcherLink      = launcherLink;
         this.translationPreset = translationPreset;
         this.translationDevice = translationDevice;
+        this.language          = language;
 
         this.headless = headless;
         this.replay   = replay;
         this.join     = join;
+        this.tool     = tool;
 
         this.modArguments = List.copyOf(modArguments);
     }
@@ -365,6 +400,13 @@ public final class RuntimeCommandLine {
     }
 
     /**
+     * @return the player's language ({@code --language}), by default the operating system's
+     */
+    public @NotNull Locale getLanguage() {
+        return this.language;
+    }
+
+    /**
      * @return {@code true} if {@code --headless} was given, {@code false} otherwise
      */
     public boolean isHeadless() {
@@ -379,14 +421,21 @@ public final class RuntimeCommandLine {
     }
 
     /**
-     * @return the address of the game to join ({@code --join}), or {@code null}
+     * @return the game to join ({@code --join}), or {@code null}
      */
-    public @Nullable String getJoin() {
+    public @Nullable JoinTarget getJoin() {
         return this.join;
     }
 
     /**
-     * @return the arguments after {@code --}, for the mod
+     * @return the id of the mod's tool to run ({@code --tool}), or {@code null} to run the game
+     */
+    public @Nullable String getTool() {
+        return this.tool;
+    }
+
+    /**
+     * @return the arguments after {@code --}, for the mod, or for its tool with {@code --tool}
      */
     public @NotNull List<@NotNull String> getModArguments() {
         return this.modArguments;

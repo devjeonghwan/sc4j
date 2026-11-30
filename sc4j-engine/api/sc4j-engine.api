@@ -72,8 +72,8 @@ public final class org.fogofwarlabs.sc4j.engine.client.app.SceneClient implement
   public int getHeight();
   public int getWidth();
   public long getTime();
-  public org.fogofwarlabs.sc4j.engine.client.app.SceneClient(org.fogofwarlabs.sc4j.engine.mod.ModLaunch, org.fogofwarlabs.sc4j.engine.mod.ModStorage, org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer);
-  public org.fogofwarlabs.sc4j.engine.client.app.SceneClient(org.fogofwarlabs.sc4j.engine.mod.ModLaunch, org.fogofwarlabs.sc4j.engine.mod.ModStorage, org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer, org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface);
+  public org.fogofwarlabs.sc4j.engine.client.app.SceneClient(org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.engine.mod.LaunchRequest, org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer);
+  public org.fogofwarlabs.sc4j.engine.client.app.SceneClient(org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.engine.mod.LaunchRequest, org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer, org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface);
   public org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer getAudio();
   public org.fogofwarlabs.sc4j.engine.client.audio.MusicPlaylist getMusic();
   public org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface getCursor();
@@ -82,8 +82,8 @@ public final class org.fogofwarlabs.sc4j.engine.client.app.SceneClient implement
   public org.fogofwarlabs.sc4j.engine.client.host.FrameResult runFrame(long, int, int) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.client.render.Canvas getCanvas();
   public org.fogofwarlabs.sc4j.engine.client.scene.SceneStack<org.fogofwarlabs.sc4j.engine.client.app.SceneClient, org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.app.ClientScene> getScenes();
-  public org.fogofwarlabs.sc4j.engine.mod.ModLaunch getLaunch();
-  public org.fogofwarlabs.sc4j.engine.mod.ModStorage getStorage();
+  public org.fogofwarlabs.sc4j.engine.mod.LaunchRequest getLaunchRequest();
+  public org.fogofwarlabs.sc4j.engine.mod.ModRun getRun();
   public void close();
   public void requestQuit();
   public void setDisplayScale(org.fogofwarlabs.sc4j.engine.client.display.DisplayScale);
@@ -94,7 +94,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.app.SceneClient implement
 public final class org.fogofwarlabs.sc4j.engine.client.app.WindowClient implements org.fogofwarlabs.sc4j.engine.client.host.HostApplication {
   public int getFrameRateLimit();
   public org.fogofwarlabs.sc4j.engine.client.host.FrameResult runFrame() throws java.io.IOException;
-  public static void run(org.fogofwarlabs.sc4j.engine.mod.ModLaunch, org.fogofwarlabs.sc4j.engine.mod.ModStorage, org.fogofwarlabs.sc4j.engine.client.host.WindowSettings, float, org.fogofwarlabs.sc4j.engine.client.app.FirstSceneFactory) throws org.fogofwarlabs.sc4j.engine.mod.ModException, java.io.IOException;
+  public static void run(org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.engine.mod.LaunchRequest, org.fogofwarlabs.sc4j.engine.client.host.WindowSettings, float, org.fogofwarlabs.sc4j.engine.client.app.FirstSceneFactory) throws org.fogofwarlabs.sc4j.engine.mod.ModException, java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.community.ChatLogBox extends org.fogofwarlabs.sc4j.engine.client.dialog.Control {
@@ -167,47 +167,59 @@ public final class org.fogofwarlabs.sc4j.engine.client.lobby.RecentMaps {
 }
 
 public interface org.fogofwarlabs.sc4j.engine.mod.HeadlessRunner {
-  public abstract void run(org.fogofwarlabs.sc4j.engine.mod.ModLaunch) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
+  public abstract void run(org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.engine.mod.LaunchRequest) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.mod.JoinTarget {
+  public java.lang.String findBeaconLinkRoom();
+  public java.lang.String toString();
+  public java.net.InetSocketAddress findAddress();
+  public static final java.lang.String BEACON_LINK_PREFIX = "beaconlink:";
+  public static final java.lang.String LOOPBACK_HOST = "127.0.0.1";
+  public static org.fogofwarlabs.sc4j.engine.mod.JoinTarget ofAddress(java.net.InetSocketAddress);
+  public static org.fogofwarlabs.sc4j.engine.mod.JoinTarget ofBeaconLinkRoom(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.mod.JoinTarget parse(java.lang.String);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.mod.LaunchRequest {
+  public boolean isHeadless();
+  public org.fogofwarlabs.sc4j.engine.mod.JoinTarget getJoin();
+  public org.fogofwarlabs.sc4j.engine.mod.ReplayRequest getReplay();
+  public static final org.fogofwarlabs.sc4j.engine.mod.LaunchRequest CLIENT;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.mod.LaunchRequest$Builder {
+  public org.fogofwarlabs.sc4j.engine.mod.LaunchRequest build();
+  public org.fogofwarlabs.sc4j.engine.mod.LaunchRequest$Builder setHeadless(boolean);
+  public org.fogofwarlabs.sc4j.engine.mod.LaunchRequest$Builder setJoin(org.fogofwarlabs.sc4j.engine.mod.JoinTarget);
+  public org.fogofwarlabs.sc4j.engine.mod.LaunchRequest$Builder setReplay(org.fogofwarlabs.sc4j.engine.mod.ReplayRequest);
+  public org.fogofwarlabs.sc4j.engine.mod.LaunchRequest$Builder();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.mod.Mod {
   public abstract void close();
-  public abstract void initialize(org.fogofwarlabs.sc4j.engine.mod.ModContext) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
-  public abstract void register(org.fogofwarlabs.sc4j.engine.mod.ModRegistration) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
+  public abstract void load(org.fogofwarlabs.sc4j.engine.mod.ModContext, org.fogofwarlabs.sc4j.engine.mod.ModRegistration) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
 }
 
 public interface org.fogofwarlabs.sc4j.engine.mod.ModApplication {
   public abstract boolean isHeadlessCapable();
-  public abstract void run(org.fogofwarlabs.sc4j.engine.mod.ModLaunch) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
+  public abstract void run(org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.engine.mod.LaunchRequest) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
 }
 
-public interface org.fogofwarlabs.sc4j.engine.mod.ModContext {
-  public abstract java.nio.file.Path getInstallDirectory();
-  public abstract java.util.List<java.lang.String> getArguments();
-  public abstract org.fogofwarlabs.sc4j.base.log.Logger getLogger();
-  public abstract org.fogofwarlabs.sc4j.engine.mod.ModSettings getSettings();
-  public abstract org.fogofwarlabs.sc4j.engine.mod.ModStorage getStorage();
-  public abstract org.fogofwarlabs.sc4j.manifest.ModManifest getManifest();
-  public abstract org.fogofwarlabs.sc4j.translate.Translator getTranslator();
+public final class org.fogofwarlabs.sc4j.engine.mod.ModContext {
+  public java.util.List<java.lang.String> getArguments();
+  public java.util.Locale getLocale();
+  public org.fogofwarlabs.sc4j.base.log.Logger getLogger();
+  public org.fogofwarlabs.sc4j.engine.mod.ModContext(org.fogofwarlabs.sc4j.manifest.ModManifest, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues, org.fogofwarlabs.sc4j.install.ModFiles, java.util.Locale, java.util.List<java.lang.String>, org.fogofwarlabs.sc4j.base.log.Logger, org.fogofwarlabs.sc4j.translate.Translator);
+  public org.fogofwarlabs.sc4j.install.ModFiles getFiles();
+  public org.fogofwarlabs.sc4j.manifest.ModManifest getManifest();
+  public org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues getSettings();
+  public org.fogofwarlabs.sc4j.translate.Translator getTranslator();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.mod.ModException extends java.lang.Exception {
   public static org.fogofwarlabs.sc4j.engine.mod.ModException create(java.lang.String, java.lang.Object...);
   public static org.fogofwarlabs.sc4j.engine.mod.ModException create(java.lang.Throwable, java.lang.String, java.lang.Object...);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.mod.ModLaunch {
-  public boolean isHeadless();
-  public java.lang.String getJoin();
-  public java.nio.file.Path getReplay();
-  public java.util.List<org.fogofwarlabs.sc4j.engine.replay.ReplayFormat> getReplayFormats();
-  public java.util.List<org.fogofwarlabs.sc4j.engine.save.SaveFormat> getSaveFormats();
-  public org.fogofwarlabs.sc4j.engine.game.GameDefinition getGameDefinition();
-  public org.fogofwarlabs.sc4j.engine.mod.ModLaunch(boolean, java.nio.file.Path, org.fogofwarlabs.sc4j.engine.replay.ReplayFormat, java.lang.String, org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity, org.fogofwarlabs.sc4j.engine.game.GameDefinition, org.fogofwarlabs.sc4j.engine.resource.ResourceProvider, java.util.List<org.fogofwarlabs.sc4j.engine.replay.ReplayFormat>, java.util.List<org.fogofwarlabs.sc4j.engine.save.SaveFormat>, org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink);
-  public org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity getIdentity();
-  public org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink getBeaconLink();
-  public org.fogofwarlabs.sc4j.engine.replay.ReplayFormat getReplayFormat();
-  public org.fogofwarlabs.sc4j.engine.resource.ResourceProvider getResourceProvider();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.mod.ModRegistration {
@@ -219,24 +231,95 @@ public interface org.fogofwarlabs.sc4j.engine.mod.ModRegistration {
   public abstract void registerReplayFormat(org.fogofwarlabs.sc4j.engine.replay.ReplayFormatFactory);
   public abstract void registerResourceProvider(org.fogofwarlabs.sc4j.engine.resource.ResourceProvider);
   public abstract void registerSaveFormat(org.fogofwarlabs.sc4j.engine.save.SaveFormatFactory);
+  public abstract void registerTool(java.lang.String, org.fogofwarlabs.sc4j.engine.mod.ModTool);
   public default org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry getContent();
 }
 
-public interface org.fogofwarlabs.sc4j.engine.mod.ModSettings {
-  public abstract boolean getBoolean(java.lang.String);
-  public abstract boolean hasValue(java.lang.String);
-  public abstract int getInteger(java.lang.String);
-  public abstract java.lang.String getChoice(java.lang.String);
-  public abstract java.lang.String getString(java.lang.String);
-  public abstract java.nio.file.Path getDirectory(java.lang.String);
-  public abstract java.nio.file.Path getFile(java.lang.String);
+public final class org.fogofwarlabs.sc4j.engine.mod.ModRun {
+  public java.util.List<org.fogofwarlabs.sc4j.engine.replay.ReplayFormat> getReplayFormats();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.save.SaveFormat> getSaveFormats();
+  public org.fogofwarlabs.sc4j.engine.game.GameDefinition getGameDefinition();
+  public org.fogofwarlabs.sc4j.engine.mod.ModContext getContext();
+  public org.fogofwarlabs.sc4j.engine.mod.ModRun(org.fogofwarlabs.sc4j.engine.mod.ModContext, org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity, org.fogofwarlabs.sc4j.engine.game.GameDefinition, org.fogofwarlabs.sc4j.engine.resource.ResourceProvider, java.util.List<org.fogofwarlabs.sc4j.engine.replay.ReplayFormat>, java.util.List<org.fogofwarlabs.sc4j.engine.save.SaveFormat>, org.fogofwarlabs.sc4j.engine.mod.ModServices);
+  public org.fogofwarlabs.sc4j.engine.mod.ModServices getServices();
+  public org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity getIdentity();
+  public org.fogofwarlabs.sc4j.engine.resource.ResourceProvider getResourceProvider();
 }
 
-public interface org.fogofwarlabs.sc4j.engine.mod.ModStorage {
-  public abstract java.nio.file.Path getRoot();
-  public abstract java.nio.file.Path resolve(java.lang.String);
-  public default java.nio.file.Path getSettingsFile();
-  public default org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders getMapFolders();
+public final class org.fogofwarlabs.sc4j.engine.mod.ModServices {
+  public org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink findBeaconLink();
+  public static final org.fogofwarlabs.sc4j.engine.mod.ModServices NONE;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.mod.ModServices$Builder {
+  public org.fogofwarlabs.sc4j.engine.mod.ModServices build();
+  public org.fogofwarlabs.sc4j.engine.mod.ModServices$Builder setBeaconLink(org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink);
+  public org.fogofwarlabs.sc4j.engine.mod.ModServices$Builder();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.mod.ModTool {
+  public abstract int run(org.fogofwarlabs.sc4j.engine.mod.ModRun, java.util.List<java.lang.String>) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.mod.ReplayRequest {
+  public java.nio.file.Path getFile();
+  public org.fogofwarlabs.sc4j.engine.mod.ReplayRequest(java.nio.file.Path, org.fogofwarlabs.sc4j.engine.replay.ReplayFormat);
+  public org.fogofwarlabs.sc4j.engine.replay.ReplayFormat getFormat();
+  public static org.fogofwarlabs.sc4j.engine.mod.ReplayRequest find(java.nio.file.Path, java.util.List<org.fogofwarlabs.sc4j.engine.replay.ReplayFormat>) throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.mod.host.InstanceModSource extends org.fogofwarlabs.sc4j.engine.mod.host.ModSource {
+  public org.fogofwarlabs.sc4j.manifest.ModManifest getManifest();
+  public static org.fogofwarlabs.sc4j.engine.mod.host.InstanceModSource of(org.fogofwarlabs.sc4j.manifest.ModManifest, org.fogofwarlabs.sc4j.engine.mod.Mod);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.mod.host.JarModSource extends org.fogofwarlabs.sc4j.engine.mod.host.ModSource {
+  public java.nio.file.Path getJar();
+  public org.fogofwarlabs.sc4j.manifest.ModManifest getManifest();
+  public static org.fogofwarlabs.sc4j.engine.mod.host.JarModSource read(java.nio.file.Path) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.mod.host.ModHost implements java.lang.AutoCloseable {
+  public int runTool(java.lang.String, java.util.List<java.lang.String>) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
+  public org.fogofwarlabs.sc4j.engine.client.app.FirstSceneFactory findFirstScene();
+  public org.fogofwarlabs.sc4j.engine.mod.ModRun getRun();
+  public org.fogofwarlabs.sc4j.manifest.ModManifest getManifest();
+  public static org.fogofwarlabs.sc4j.engine.mod.host.ModHost open(org.fogofwarlabs.sc4j.engine.mod.host.ModSource, org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions) throws org.fogofwarlabs.sc4j.engine.mod.ModException, java.io.IOException, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+  public void close();
+  public void launch(org.fogofwarlabs.sc4j.engine.mod.LaunchRequest) throws org.fogofwarlabs.sc4j.engine.mod.ModException, java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions {
+  public java.lang.ClassLoader getParentClassLoader();
+  public java.util.List<java.lang.String> getArguments();
+  public java.util.Locale getLocale();
+  public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$BeaconLinkFactory getBeaconLinkFactory();
+  public org.fogofwarlabs.sc4j.install.InstallLayout getInstall();
+  public org.fogofwarlabs.sc4j.install.ModFiles getFiles();
+  public org.fogofwarlabs.sc4j.install.records.InstallationRecords getInstallationRecords();
+  public org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues getSettings();
+  public org.fogofwarlabs.sc4j.translate.Translator getTranslator();
+  public static org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder builder(org.fogofwarlabs.sc4j.install.InstallLayout);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$BeaconLinkFactory {
+  public abstract org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink create(org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder {
+  public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions build();
+  public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setArguments(java.util.List<java.lang.String>);
+  public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setBeaconLinkFactory(org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$BeaconLinkFactory);
+  public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setFiles(org.fogofwarlabs.sc4j.install.ModFiles);
+  public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setInstallationRecords(org.fogofwarlabs.sc4j.install.records.InstallationRecords);
+  public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setLocale(java.util.Locale);
+  public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setParentClassLoader(java.lang.ClassLoader);
+  public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setSettings(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues);
+  public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setTranslator(org.fogofwarlabs.sc4j.translate.Translator);
+}
+
+public abstract class org.fogofwarlabs.sc4j.engine.mod.host.ModSource {
+  public abstract org.fogofwarlabs.sc4j.manifest.ModManifest getManifest();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.mod.identity.ModContentDigestUtils {

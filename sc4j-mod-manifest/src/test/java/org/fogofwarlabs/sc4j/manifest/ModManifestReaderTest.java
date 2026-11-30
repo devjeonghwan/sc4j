@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.manifest;
 
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.DirectorySetting;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
@@ -90,6 +91,15 @@ final class ModManifestReaderTest {
 
     private static @NotNull List<@NotNull String> listToolSubjects(@NotNull String tools) {
         return parseInvalid(createManifestWithTools(tools)).getProblems().stream().map(ValidationProblem::getSubject).toList();
+    }
+
+    private static @NotNull String createManifestWithRequirements(@NotNull String requirements) {
+        return VALID_MANIFEST.replace("\"website\": \"https://example.org\",",
+                                      "\"website\": \"https://example.org\",\n  \"requires\": " + requirements + ",");
+    }
+
+    private static @NotNull List<@NotNull String> listRequirementSubjects(@NotNull String requirements) {
+        return parseInvalid(createManifestWithRequirements(requirements)).getProblems().stream().map(ValidationProblem::getSubject).toList();
     }
 
     private static @NotNull String createManifestWithFolders(@NotNull String folders) {
@@ -205,14 +215,18 @@ final class ModManifestReaderTest {
     @Test
     void parse_should_read_the_tools_in_listed_order() throws ManifestException {
         ModManifest manifest = ModManifestReader.parse(createManifestWithTools("""
-                                                                               [{"id": "script", "main": "org.example.tool.ScriptTool"},
-                                                                                {"id": "map-check", "main": "org.example.tool.MapCheck"}]
+                                                                               [{"id": "script", "description": {"en": "Runs a script."}},
+                                                                                {"id": "map-check"}]
                                                                                """).getBytes(StandardCharsets.UTF_8));
-        ModTool script = manifest.findTool("script");
+        ModToolEntry script = manifest.findTool("script");
+        ModToolEntry mapCheck = manifest.findTool("map-check");
 
-        Assertions.assertEquals(List.of("script", "map-check"), manifest.getTools().stream().map(ModTool::getId).toList());
+        Assertions.assertEquals(List.of("script", "map-check"), manifest.getTools().stream().map(ModToolEntry::getId).toList());
         Assertions.assertNotNull(script);
-        Assertions.assertEquals("org.example.tool.ScriptTool", script.getMain());
+        Assertions.assertNotNull(script.getDescription());
+        Assertions.assertEquals("Runs a script.", script.getDescription().get("en"));
+        Assertions.assertNotNull(mapCheck);
+        Assertions.assertNull(mapCheck.getDescription());
         Assertions.assertNull(manifest.findTool("missing"));
         Assertions.assertEquals(List.of(), ModManifestReader.parse(VALID_MANIFEST.getBytes(StandardCharsets.UTF_8)).getTools());
     }
@@ -221,11 +235,46 @@ final class ModManifestReaderTest {
     void parse_should_reject_invalid_tools() {
         Assertions.assertEquals(List.of("tools"), listToolSubjects("{\"id\": \"script\"}"));
         Assertions.assertEquals(List.of("tools[0]"), listToolSubjects("[\"script\"]"));
-        Assertions.assertEquals(List.of("tools[0].main"), listToolSubjects("[{\"id\": \"script\"}]"));
-        Assertions.assertEquals(List.of("tools[0].id"), listToolSubjects("[{\"id\": \"Script Tool\", \"main\": \"org.example.ScriptTool\"}]"));
-        Assertions.assertEquals(List.of("tools[0].main"), listToolSubjects("[{\"id\": \"script\", \"main\": \"org.example.Script Tool\"}]"));
-        Assertions.assertEquals(List.of("tools[1].id"), listToolSubjects("[{\"id\": \"script\", \"main\": \"org.example.First\"}, " +
-                                                                         "{\"id\": \"script\", \"main\": \"org.example.Second\"}]"));
+        Assertions.assertEquals(List.of("tools[0].id"), listToolSubjects("[{\"description\": {\"en\": \"Runs a script.\"}}]"));
+        Assertions.assertEquals(List.of("tools[0].id"), listToolSubjects("[{\"id\": \"Script Tool\"}]"));
+        Assertions.assertEquals(List.of("tools[1].id"), listToolSubjects("[{\"id\": \"script\"}, {\"id\": \"script\"}]"));
+    }
+
+    @Test
+    void parse_should_read_the_required_mods_in_listed_order() throws ManifestException {
+        ModManifest manifest = ModManifestReader.parse(createManifestWithRequirements("""
+                                                                                      [{"id": "base-game", "version": "0.3.1"},
+                                                                                       {"id": "maps", "version": "1.0.0"}]
+                                                                                      """).getBytes(StandardCharsets.UTF_8));
+        List<ModRequirement> requirements = manifest.getRequirements();
+
+        Assertions.assertEquals(List.of("base-game 0.3.1", "maps 1.0.0"), requirements.stream().map(ModRequirement::toString).toList());
+        Assertions.assertEquals(List.of(), ModManifestReader.parse(VALID_MANIFEST.getBytes(StandardCharsets.UTF_8)).getRequirements());
+    }
+
+    @Test
+    void parse_should_reject_invalid_required_mods() {
+        Assertions.assertEquals(List.of("requires"), listRequirementSubjects("{\"id\": \"base\"}"));
+        Assertions.assertEquals(List.of("requires[0].version"), listRequirementSubjects("[{\"id\": \"base\"}]"));
+        Assertions.assertEquals(List.of("requires[0].version"), listRequirementSubjects("[{\"id\": \"base\", \"version\": \"1.0\"}]"));
+        Assertions.assertEquals(List.of("requires[0].id"), listRequirementSubjects("[{\"id\": \"Base Game\", \"version\": \"1.0.0\"}]"));
+        Assertions.assertEquals(List.of("requires[0].id"), listRequirementSubjects("[{\"id\": \"example-mod\", \"version\": \"1.0.0\"}]"));
+        Assertions.assertEquals(List.of("requires[1].id"), listRequirementSubjects("[{\"id\": \"base\", \"version\": \"1.0.0\"}, " +
+                                                                                   "{\"id\": \"base\", \"version\": \"1.1.0\"}]"));
+    }
+
+    @Test
+    void is_satisfied_by_should_follow_the_engine_version_rule() {
+        ModRequirement unstable = new ModRequirement("base", SemanticVersion.parse("0.3.1"));
+        ModRequirement stable = new ModRequirement("base", SemanticVersion.parse("1.2.0"));
+
+        Assertions.assertTrue(unstable.isSatisfiedBy(SemanticVersion.parse("0.3.1")));
+        Assertions.assertTrue(unstable.isSatisfiedBy(SemanticVersion.parse("0.3.4")));
+        Assertions.assertFalse(unstable.isSatisfiedBy(SemanticVersion.parse("0.3.0")));
+        Assertions.assertFalse(unstable.isSatisfiedBy(SemanticVersion.parse("0.4.0")));
+        Assertions.assertTrue(stable.isSatisfiedBy(SemanticVersion.parse("1.5.0")));
+        Assertions.assertFalse(stable.isSatisfiedBy(SemanticVersion.parse("1.1.9")));
+        Assertions.assertFalse(stable.isSatisfiedBy(SemanticVersion.parse("2.0.0")));
     }
 
     @Test

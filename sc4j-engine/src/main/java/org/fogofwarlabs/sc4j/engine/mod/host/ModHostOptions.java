@@ -1,0 +1,282 @@
+package org.fogofwarlabs.sc4j.engine.mod.host;
+
+import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
+import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.ModFiles;
+import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
+import org.fogofwarlabs.sc4j.translate.Translator;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Holds what a {@link ModHost} runs a mod with: the install (its shared settings and the mods a jar requires), the mod's files, its pre-run
+ * settings, the computer's installation records that fill detected settings, the player's locale, the mod's own arguments, the translator,
+ * the parent class loader of mod jars and the factory of the run's Beacon.Link. Every part but the install has a default, so a test or a tool
+ * sets only what it needs.
+ */
+public final class ModHostOptions {
+    /**
+     * Creates the run's Beacon.Link once the run's identity is known. The caller closes what it creates after the host is closed.
+     */
+    @FunctionalInterface
+    public interface BeaconLinkFactory {
+        /**
+         * Creates the run's Beacon.Link; it opens nothing before the mod asks.
+         *
+         * @param identity the mod identity of the run
+         * @return the created Beacon.Link
+         */
+        @NotNull BeaconLink create(@NotNull ModIdentity identity);
+    }
+
+    /**
+     * Collects the options of a host.
+     */
+    public static final class Builder {
+        private final @NotNull InstallLayout install;
+        private @Nullable ModFiles files;
+        private @Nullable SettingValues settings;
+        private @NotNull InstallationRecords installationRecords;
+
+        private @NotNull Locale locale;
+        private @NotNull List<@NotNull String> arguments;
+
+        private @NotNull Translator translator;
+        private @NotNull ClassLoader parentClassLoader;
+        private @Nullable BeaconLinkFactory beaconLinkFactory;
+
+        /**
+         * Creates a {@link Builder} instance with the defaults: the install's files of the mod and the settings saved there, filled from the
+         * computer's installation records, the operating system's locale, no arguments, the unavailable translator, the class loader of the
+         * engine as the parent of mod jars and no Beacon.Link.
+         *
+         * @param install the install
+         */
+        private Builder(@NotNull InstallLayout install) {
+            this.install             = install;
+            this.files               = null;
+            this.settings            = null;
+            this.installationRecords = InstallationRecords.system();
+
+            this.locale    = Locale.getDefault();
+            this.arguments = List.of();
+
+            this.translator        = Translator.unavailable();
+            this.parentClassLoader = ModHost.class.getClassLoader();
+            this.beaconLinkFactory = null;
+        }
+
+        /**
+         * Sets the mod's files, for a run that names its own settings file, storage or log folder.
+         *
+         * @param files the files of the mod the host runs
+         * @return this builder
+         */
+        public @NotNull Builder setFiles(@NotNull ModFiles files) {
+            this.files = files;
+
+            return this;
+        }
+
+        /**
+         * Sets the mod's pre-run settings instead of the values saved in its settings files.
+         *
+         * @param settings the validated settings
+         * @return this builder
+         */
+        public @NotNull Builder setSettings(@NotNull SettingValues settings) {
+            this.settings = settings;
+
+            return this;
+        }
+
+        /**
+         * Sets the installation records that fill an empty directory setting that declares {@code detect}.
+         *
+         * @param installationRecords the records
+         * @return this builder
+         */
+        public @NotNull Builder setInstallationRecords(@NotNull InstallationRecords installationRecords) {
+            this.installationRecords = installationRecords;
+
+            return this;
+        }
+
+        /**
+         * Sets the player's locale.
+         *
+         * @param locale the locale
+         * @return this builder
+         */
+        public @NotNull Builder setLocale(@NotNull Locale locale) {
+            this.locale = locale;
+
+            return this;
+        }
+
+        /**
+         * Sets the mod's own arguments.
+         *
+         * @param arguments the arguments, copied
+         * @return this builder
+         */
+        public @NotNull Builder setArguments(@NotNull List<@NotNull String> arguments) {
+            this.arguments = List.copyOf(arguments);
+
+            return this;
+        }
+
+        /**
+         * Sets the translator of the run; the caller closes it after the host is closed.
+         *
+         * @param translator the translator
+         * @return this builder
+         */
+        public @NotNull Builder setTranslator(@NotNull Translator translator) {
+            this.translator = translator;
+
+            return this;
+        }
+
+        /**
+         * Sets the parent of the class loaders of mod jars, which provides the engine and the process's libraries.
+         *
+         * @param parentClassLoader the class loader
+         * @return this builder
+         */
+        public @NotNull Builder setParentClassLoader(@NotNull ClassLoader parentClassLoader) {
+            this.parentClassLoader = parentClassLoader;
+
+            return this;
+        }
+
+        /**
+         * Sets the factory of the run's Beacon.Link.
+         *
+         * @param beaconLinkFactory the factory, or {@code null} for a run without Beacon.Link
+         * @return this builder
+         */
+        public @NotNull Builder setBeaconLinkFactory(@Nullable BeaconLinkFactory beaconLinkFactory) {
+            this.beaconLinkFactory = beaconLinkFactory;
+
+            return this;
+        }
+
+        /**
+         * @return the created {@link ModHostOptions} instance
+         */
+        public @NotNull ModHostOptions build() {
+            return new ModHostOptions(this);
+        }
+    }
+
+    /**
+     * Creates a {@link Builder} instance with the defaults of every option but the install.
+     *
+     * @param install the install
+     * @return the created {@link Builder} instance
+     */
+    public static @NotNull Builder builder(@NotNull InstallLayout install) {
+        return new Builder(install);
+    }
+
+
+    private final @NotNull InstallLayout install;
+    private final @Nullable ModFiles files;
+    private final @Nullable SettingValues settings;
+    private final @NotNull InstallationRecords installationRecords;
+
+    private final @NotNull Locale locale;
+    private final @NotNull List<@NotNull String> arguments;
+
+    private final @NotNull Translator translator;
+    private final @NotNull ClassLoader parentClassLoader;
+    private final @Nullable BeaconLinkFactory beaconLinkFactory;
+
+    /**
+     * Creates a {@link ModHostOptions} instance.
+     *
+     * @param builder the builder
+     */
+    private ModHostOptions(@NotNull Builder builder) {
+        this.install             = builder.install;
+        this.files               = builder.files;
+        this.settings            = builder.settings;
+        this.installationRecords = builder.installationRecords;
+
+        this.locale    = builder.locale;
+        this.arguments = builder.arguments;
+
+        this.translator        = builder.translator;
+        this.parentClassLoader = builder.parentClassLoader;
+        this.beaconLinkFactory = builder.beaconLinkFactory;
+    }
+
+    /**
+     * @return the install: its shared settings and its mods folder, where a mod jar's required mods are found
+     */
+    public @NotNull InstallLayout getInstall() {
+        return this.install;
+    }
+
+    /**
+     * @return the mod's files, or {@code null} for the install's files of the mod
+     */
+    public @Nullable ModFiles getFiles() {
+        return this.files;
+    }
+
+    /**
+     * @return the mod's pre-run settings, or {@code null} for the values saved in its settings files
+     */
+    public @Nullable SettingValues getSettings() {
+        return this.settings;
+    }
+
+    /**
+     * @return the installation records that fill an empty directory setting that declares {@code detect}
+     */
+    public @NotNull InstallationRecords getInstallationRecords() {
+        return this.installationRecords;
+    }
+
+    /**
+     * @return the player's locale
+     */
+    public @NotNull Locale getLocale() {
+        return this.locale;
+    }
+
+    /**
+     * @return the mod's own arguments
+     */
+    public @NotNull List<@NotNull String> getArguments() {
+        return this.arguments;
+    }
+
+    /**
+     * @return the translator of the run
+     */
+    public @NotNull Translator getTranslator() {
+        return this.translator;
+    }
+
+    /**
+     * @return the parent of the class loaders of mod jars
+     */
+    public @NotNull ClassLoader getParentClassLoader() {
+        return this.parentClassLoader;
+    }
+
+    /**
+     * @return the factory of the run's Beacon.Link, or {@code null} for a run without Beacon.Link
+     */
+    public @Nullable BeaconLinkFactory getBeaconLinkFactory() {
+        return this.beaconLinkFactory;
+    }
+}

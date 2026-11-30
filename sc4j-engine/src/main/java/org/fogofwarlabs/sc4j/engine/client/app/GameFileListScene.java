@@ -138,7 +138,7 @@ public final class GameFileListScene implements ClientScene, DialogListener {
     private static final int TEXT_COLOR = 0xFFFFFFFF;
 
     /**
-     * Creates a {@link GameFileListScene} instance of the replays in a folder of the mod storage, read through the launch's replay formats.
+     * Creates a {@link GameFileListScene} instance of the replays in a folder of the mod storage, read through the run's replay formats.
      *
      * @param title            the title
      * @param theme            the look of the controls
@@ -150,12 +150,13 @@ public final class GameFileListScene implements ClientScene, DialogListener {
     public static @NotNull GameFileListScene createReplayList(@NotNull String title, @NotNull DialogTheme theme, @NotNull String folder,
                                                               long loopMilliseconds, @NotNull Listener listener) {
         return new GameFileListScene(title, theme,
-                                     client -> GameFileListUtils.listReplays(client.getStorage().resolve(folder), client.getLaunch().getReplayFormats()),
+                                     client -> GameFileListUtils.listReplays(client.getRun().getContext().getFiles().resolve(folder),
+                                                                             client.getRun().getReplayFormats()),
                                      loopMilliseconds, listener);
     }
 
     /**
-     * Creates a {@link GameFileListScene} instance of the saved games in a folder of the mod storage, read through the launch's save formats.
+     * Creates a {@link GameFileListScene} instance of the saved games in a folder of the mod storage, read through the run's save formats.
      *
      * @param title            the title
      * @param theme            the look of the controls
@@ -167,7 +168,8 @@ public final class GameFileListScene implements ClientScene, DialogListener {
     public static @NotNull GameFileListScene createSaveList(@NotNull String title, @NotNull DialogTheme theme, @NotNull String folder,
                                                             long loopMilliseconds, @NotNull Listener listener) {
         return new GameFileListScene(title, theme,
-                                     client -> GameFileListUtils.listSaves(client.getStorage().resolve(folder), client.getLaunch().getSaveFormats()),
+                                     client -> GameFileListUtils.listSaves(client.getRun().getContext().getFiles().resolve(folder),
+                                                                           client.getRun().getSaveFormats()),
                                      loopMilliseconds, listener);
     }
 

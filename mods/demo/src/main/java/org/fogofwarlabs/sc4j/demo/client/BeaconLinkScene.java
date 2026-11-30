@@ -207,7 +207,6 @@ public final class BeaconLinkScene extends DemoMenuScene {
     /**
      * The demo's texts are English.
      */
-    private static final @NotNull Locale TEXT_LOCALE = Locale.ENGLISH;
     private static final @NotNull String MOD_SEPARATOR = " ";
     private static final @NotNull String COUNT_FORMAT = "%s (%d)";
     /**
@@ -350,7 +349,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
      */
     @Override
     protected void onOpened() {
-        BeaconLink beaconLink = this.getDemo().getClient().getLaunch().getBeaconLink();
+        BeaconLink beaconLink = this.getDemo().getClient().getRun().getServices().findBeaconLink();
         Dialog dialog = this.requireDialog();
         int rowHeight = this.getDemo().getFont().getLineHeight();
 
@@ -365,7 +364,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
         this.fillChoices();
 
         if (beaconLink == null || beaconLink.getAccount() == null) {
-            this.showUnavailable(CommunityText.NEEDS_ACCOUNT.get(TEXT_LOCALE));
+            this.showUnavailable(CommunityText.NEEDS_ACCOUNT.get(this.getDemo().getLocale()));
 
             return;
         }
@@ -373,16 +372,16 @@ public final class BeaconLinkScene extends DemoMenuScene {
         try {
             this.session = beaconLink.open();
         } catch (IOException | IllegalArgumentException exception) {
-            this.showUnavailable(exception.getMessage() == null ? CommunityText.UNKNOWN.get(TEXT_LOCALE) : exception.getMessage());
+            this.showUnavailable(exception.getMessage() == null ? CommunityText.UNKNOWN.get(this.getDemo().getLocale()) : exception.getMessage());
         }
     }
 
     private void fillChoices() {
-        List<String> latencies = List.of(CommunityText.ANY.get(TEXT_LOCALE), CommunityText.LATENCY_GOOD.get(TEXT_LOCALE),
-                                         CommunityText.LATENCY_FAIR.get(TEXT_LOCALE));
+        List<String> latencies = List.of(CommunityText.ANY.get(this.getDemo().getLocale()), CommunityText.LATENCY_GOOD.get(this.getDemo().getLocale()),
+                                         CommunityText.LATENCY_FAIR.get(this.getDemo().getLocale()));
         List<String> players = new ArrayList<>();
 
-        players.add(CommunityText.ANY.get(TEXT_LOCALE));
+        players.add(CommunityText.ANY.get(this.getDemo().getLocale()));
 
         for (int count : PLAYER_COUNTS) {
             players.add(Integer.toString(count));
@@ -390,8 +389,8 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
         this.fillChoice(LATENCY_ID, latencies);
         this.fillChoice(PLAYERS_ID, players);
-        this.fillChoice(VERSIONS_ID, List.of(CommunityText.SHOW.get(TEXT_LOCALE), CommunityText.HIDE.get(TEXT_LOCALE)));
-        this.fillChoice(PRESENCE_ID, List.of(CommunityText.STATUS_AVAILABLE.get(TEXT_LOCALE), CommunityText.STATUS_AWAY.get(TEXT_LOCALE)));
+        this.fillChoice(VERSIONS_ID, List.of(CommunityText.SHOW.get(this.getDemo().getLocale()), CommunityText.HIDE.get(this.getDemo().getLocale())));
+        this.fillChoice(PRESENCE_ID, List.of(CommunityText.STATUS_AVAILABLE.get(this.getDemo().getLocale()), CommunityText.STATUS_AWAY.get(this.getDemo().getLocale())));
     }
 
     private void fillChoice(int id, @NotNull List<String> entries) {
@@ -490,7 +489,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
     }
 
     private void enterChat(@NotNull BeaconLinkSession current) {
-        ChannelChat opened = new ChannelChat(current.getCommunity(), TEXT_LOCALE, this.getDemo().getClient().getLaunch().getIdentity().getModId());
+        ChannelChat opened = new ChannelChat(current.getCommunity(), this.getDemo().getLocale(), this.getDemo().getClient().getRun().getIdentity().getModId());
         ChatLogBox log = (ChatLogBox) this.requireControl(CHAT_LOG_ID);
 
         this.chat = opened;
@@ -577,7 +576,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
     }
 
     private @NotNull Path getRecentMapsFile() {
-        return this.getDemo().getClient().getStorage().resolve(RECENT_MAPS_FILE);
+        return this.getDemo().getClient().getRun().getContext().getFiles().resolve(RECENT_MAPS_FILE);
     }
 
     /**
@@ -625,7 +624,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
         }
 
         try {
-            DemoLobby lobby = DemoLobby.host(current, demo.getClient().getLaunch().getIdentity(), demo.getContent().createSetupCodec(),
+            DemoLobby lobby = DemoLobby.host(current, demo.getClient().getRun().getIdentity(), demo.getContent().createSetupCodec(),
                                              demo.getMaps(), demo.getTaggedPlayerName(), roomName, map,
                                              DemoNetworkSettings.ROOM_CAPACITY, turnRate, password, NetworkClock.SYSTEM);
 
@@ -680,7 +679,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
         }
 
         try {
-            DemoLobby lobby = DemoLobby.join(current, room, demo.getClient().getLaunch().getIdentity(), demo.getContent().createSetupCodec(),
+            DemoLobby lobby = DemoLobby.join(current, room, demo.getClient().getRun().getIdentity(), demo.getContent().createSetupCodec(),
                                              demo.getMaps(), demo.getTaggedPlayerName(), password, NetworkClock.SYSTEM);
 
             this.leaveChat();
@@ -813,7 +812,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
         }
 
         ChatChannel channel = current.getChannel();
-        String heading = channel == null ? CommunityText.NO_CHANNEL.get(TEXT_LOCALE)
+        String heading = channel == null ? CommunityText.NO_CHANNEL.get(this.getDemo().getLocale())
                                          : String.format(Locale.ROOT, COUNT_FORMAT, channel.getName(), channel.getMembers().size());
 
         if (!heading.equals(this.requireControl(CHANNEL_ID).getText())) {
@@ -855,7 +854,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
                 for (LinkPlayer friend : current.getFriends()) {
                     PlayerPresence presence = current.findPresence(friend);
-                    String mod = presence == null ? CommunityText.UNKNOWN.get(TEXT_LOCALE)
+                    String mod = presence == null ? CommunityText.UNKNOWN.get(this.getDemo().getLocale())
                                                   : presence.getModId() + MOD_SEPARATOR + presence.getModVersion();
 
                     players.add(friend);
@@ -952,7 +951,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
         for (FoundRoom room : rooms) {
             RoomSettings roomSettings = room.getSettings();
             boolean ownVersion = room.getJoinRefusal() == null;
-            String mod = room.getModId().isEmpty() ? ownVersion ? ownMod : CommunityText.OTHER_VERSION.get(TEXT_LOCALE)
+            String mod = room.getModId().isEmpty() ? ownVersion ? ownMod : CommunityText.OTHER_VERSION.get(this.getDemo().getLocale())
                                                    : room.getModId() + MOD_SEPARATOR + room.getModVersion();
 
             rows.add(new TableRow(List.of(roomSettings.getRoomName(), roomSettings.getMapName(),

@@ -10,20 +10,19 @@ import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.controller.ControllerCommandSource;
 import org.fogofwarlabs.sc4j.engine.game.*;
-import org.fogofwarlabs.sc4j.engine.mod.HeadlessRunner;
-import org.fogofwarlabs.sc4j.engine.mod.ModException;
-import org.fogofwarlabs.sc4j.engine.mod.ModLaunch;
-import org.fogofwarlabs.sc4j.engine.mod.ModStorage;
+import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.*;
+import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -159,7 +158,7 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
 
     private final @NotNull DemoContent content;
     private final @NotNull DemoMaps maps;
-    private final @NotNull ModStorage storage;
+    private final @NotNull ModFiles files;
     private final @NotNull List<@NotNull String> arguments;
     private final @NotNull Logger logger;
 
@@ -168,15 +167,15 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
      *
      * @param content   the demo's content
      * @param maps      the demo's maps
-     * @param storage   the mod storage
+     * @param files     the mod's files
      * @param arguments the demo's own command line arguments, copied
      * @param logger    the logger of the mod
      */
-    public DemoHeadlessRunner(@NotNull DemoContent content, @NotNull DemoMaps maps, @NotNull ModStorage storage,
+    public DemoHeadlessRunner(@NotNull DemoContent content, @NotNull DemoMaps maps, @NotNull ModFiles files,
                               @NotNull List<@NotNull String> arguments, @NotNull Logger logger) {
         this.content   = content;
         this.maps      = maps;
-        this.storage   = storage;
+        this.files     = files;
         this.arguments = List.copyOf(arguments);
         this.logger    = logger;
     }
@@ -186,14 +185,16 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
      * <p>
      * Plays a computer game, a network game or the requested replay.
      *
-     * @param launch the launch request of the command line and the mod's identity
+     * @param run     the mod's run: context, identity, game definition, resources, formats and services
+     * @param request what to start: a replay to play or a game to join
      * @throws ModException if the mod refuses the launch request or its run fails
      */
     @Override
-    public void run(@NotNull ModLaunch launch) throws ModException {
-        DemoGames games = new DemoGames(launch.getGameDefinition(), this.content, this.maps);
-        Path replay = launch.getReplay();
-        ReplayFormat replayFormat = replay == null ? launch.getReplayFormats().getFirst() : launch.getReplayFormat();
+    public void run(@NotNull ModRun run, @NotNull LaunchRequest request) throws ModException {
+        DemoGames games = new DemoGames(run.getGameDefinition(), this.content, this.maps);
+        ReplayRequest replayRequest = request.getReplay();
+        Path replay = replayRequest == null ? null : replayRequest.getFile();
+        ReplayFormat replayFormat = replayRequest == null ? run.getReplayFormats().getFirst() : replayRequest.getFormat();
 
         if (!(replayFormat instanceof EngineReplayFormat format)) {
             throw ModException.create("The demo plays only replays of the engine format, not {0}.", replayFormat);
@@ -213,9 +214,10 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
             if (replay != null) {
                 game = this.playReplay(games, format, replay, frameHashes);
             } else if (linkHost || linkJoin) {
-                game = this.playLinkGame(games, format, launch, this.requireMap(mapName), parseSeed(seedText), linkHost, frameHashes);
-            } else if (hostFile != null || launch.getJoin() != null) {
-                game = this.playNetworkGame(games, format, launch, this.requireMap(mapName), parseSeed(seedText), hostFile, frameHashes);
+                game = this.playLinkGame(games, format, run, this.requireMap(mapName), parseSeed(seedText), linkHost, frameHashes);
+            } else if (hostFile != null || request.getJoin() != null) {
+                game = this.playNetworkGame(games, format, run, request.getJoin(), this.requireMap(mapName), parseSeed(seedText), hostFile,
+                                            frameHashes);
             } else {
                 game = this.playComputerGame(games, format, this.requireMap(mapName), parseSeed(seedText), frameHashes);
             }
@@ -268,20 +270,24 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
      * Plays a network game of two machines on the loopback address: hosts or joins the room, waits until both members have the map and are
      * ready, plays the started game to its end, leaves it and writes the replay.
      */
-    private @NotNull Game playNetworkGame(@NotNull DemoGames games, @NotNull EngineReplayFormat format, @NotNull ModLaunch launch,
+    private @NotNull Game playNetworkGame(@NotNull DemoGames games, @NotNull EngineReplayFormat format,
+                                          @NotNull ModRun run, @Nullable JoinTarget join,
                                           @NotNull MapReference map, long seed, @Nullable String hostFile,
                                           @NotNull List<@NotNull Long> frameHashes) throws ModException, IOException {
         DemoNetworkSettings settings = DemoNetworkSettings.ANY_PORTS;
         GameSetupCodec codec = this.content.createSetupCodec();
-        String join = launch.getJoin();
+        InetSocketAddress address = join == null ? null : join.findAddress();
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(NETWORK_TIMEOUT_MILLIS);
         DemoLobby lobby;
 
+        if (hostFile == null && address == null) {
+            throw ModException.create("The demo joins a network game at an address, not {0}.", join);
+        }
+
         try {
-            lobby = hostFile != null ? DemoLobby.host(settings, launch.getIdentity(), codec, this.maps, HOST_NAME, DemoLobby.createRoomName(HOST_NAME),
+            lobby = hostFile != null ? DemoLobby.host(settings, run.getIdentity(), codec, this.maps, HOST_NAME, DemoLobby.createRoomName(HOST_NAME),
                                                       map, NetworkClock.SYSTEM)
-                                     : DemoLobby.join(settings, launch.getIdentity(), codec, this.maps, JOINER_NAME,
-                                                      DemoLobby.parseAddress(join != null ? join : ""));
+                                     : DemoLobby.join(settings, run.getIdentity(), codec, this.maps, JOINER_NAME, address);
         } catch (IllegalArgumentException exception) {
             throw ModException.create(exception, "The demo cannot join {0}.", join);
         }
@@ -312,10 +318,10 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
      * searches and joins the first room of the demo, waits until both members have the map, are ready and connected, plays the started game
      * to its end, leaves it and writes the replay.
      */
-    private @NotNull Game playLinkGame(@NotNull DemoGames games, @NotNull EngineReplayFormat format, @NotNull ModLaunch launch,
+    private @NotNull Game playLinkGame(@NotNull DemoGames games, @NotNull EngineReplayFormat format, @NotNull ModRun run,
                                        @NotNull MapReference map, long seed, boolean host,
                                        @NotNull List<@NotNull Long> frameHashes) throws ModException, IOException {
-        BeaconLink beaconLink = launch.getBeaconLink();
+        BeaconLink beaconLink = run.getServices().findBeaconLink();
         DemoNetworkSettings settings = DemoNetworkSettings.ANY_PORTS;
         GameSetupCodec codec = this.content.createSetupCodec();
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(NETWORK_TIMEOUT_MILLIS);
@@ -337,9 +343,9 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
 
         try {
             this.waitForRegistration(session, deadline);
-            lobby = host ? DemoLobby.host(session, launch.getIdentity(), codec, this.maps, HOST_NAME, DemoLobby.createRoomName(HOST_NAME), map,
+            lobby = host ? DemoLobby.host(session, run.getIdentity(), codec, this.maps, HOST_NAME, DemoLobby.createRoomName(HOST_NAME), map,
                                           DemoNetworkSettings.ROOM_CAPACITY, DemoNetworkSettings.DEFAULT_TURN_RATE, "", NetworkClock.SYSTEM)
-                         : DemoLobby.join(session, this.findRoom(session, deadline), launch.getIdentity(), codec, this.maps, JOINER_NAME, "",
+                         : DemoLobby.join(session, this.findRoom(session, deadline), run.getIdentity(), codec, this.maps, JOINER_NAME, "",
                                           NetworkClock.SYSTEM);
         } catch (IOException | ModException | RuntimeException exception) {
             session.close();
@@ -516,7 +522,7 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
     }
 
     private void writeReplay(@NotNull String storagePath, byte @NotNull [] contents) throws IOException {
-        Path replay = this.storage.resolve(storagePath);
+        Path replay = this.files.resolve(storagePath);
 
         Files.createDirectories(replay.getParent());
         Files.write(replay, contents);

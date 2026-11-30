@@ -33,11 +33,12 @@ public final class org.fogofwarlabs.sc4j.manifest.ModManifest {
   public java.lang.String getWebsite();
   public java.util.List<java.lang.String> getAuthors();
   public java.util.List<org.fogofwarlabs.sc4j.manifest.ModFolder> getFolders();
-  public java.util.List<org.fogofwarlabs.sc4j.manifest.ModTool> getTools();
+  public java.util.List<org.fogofwarlabs.sc4j.manifest.ModRequirement> getRequirements();
+  public java.util.List<org.fogofwarlabs.sc4j.manifest.ModToolEntry> getTools();
   public java.util.List<org.fogofwarlabs.sc4j.manifest.text.LocalizedText> getNotices();
   public org.fogofwarlabs.sc4j.base.version.SemanticVersion getVersion();
   public org.fogofwarlabs.sc4j.manifest.ModImages getImages();
-  public org.fogofwarlabs.sc4j.manifest.ModTool findTool(java.lang.String);
+  public org.fogofwarlabs.sc4j.manifest.ModToolEntry findTool(java.lang.String);
   public org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema getSettings();
   public org.fogofwarlabs.sc4j.manifest.text.LocalizedText getDescription();
   public org.fogofwarlabs.sc4j.manifest.text.LocalizedText getName();
@@ -54,10 +55,18 @@ public final class org.fogofwarlabs.sc4j.manifest.ModManifestReader {
   public static org.fogofwarlabs.sc4j.manifest.ModManifest parse(byte[]) throws org.fogofwarlabs.sc4j.manifest.ManifestException;
 }
 
-public final class org.fogofwarlabs.sc4j.manifest.ModTool {
+public final class org.fogofwarlabs.sc4j.manifest.ModRequirement {
+  public boolean isSatisfiedBy(org.fogofwarlabs.sc4j.base.version.SemanticVersion);
   public java.lang.String getId();
-  public java.lang.String getMain();
-  public org.fogofwarlabs.sc4j.manifest.ModTool(java.lang.String, java.lang.String);
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.base.version.SemanticVersion getVersion();
+  public org.fogofwarlabs.sc4j.manifest.ModRequirement(java.lang.String, org.fogofwarlabs.sc4j.base.version.SemanticVersion);
+}
+
+public final class org.fogofwarlabs.sc4j.manifest.ModToolEntry {
+  public java.lang.String getId();
+  public org.fogofwarlabs.sc4j.manifest.ModToolEntry(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText);
+  public org.fogofwarlabs.sc4j.manifest.text.LocalizedText getDescription();
 }
 
 public final class org.fogofwarlabs.sc4j.manifest.settings.BooleanSetting extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition {

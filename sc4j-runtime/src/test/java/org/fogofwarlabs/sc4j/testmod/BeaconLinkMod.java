@@ -44,44 +44,26 @@ public final class BeaconLinkMod implements Mod {
     private static final long REGISTRATION_TIMEOUT_MILLIS = 60_000L;
     private static final long POLL_PAUSE_NANOS = TimeUnit.MILLISECONDS.toNanos(10L);
 
-    private @Nullable ModContext context;
-
     /**
      * Creates a {@link BeaconLinkMod} instance.
      */
     public BeaconLinkMod() {
-        this.context = null;
+        // The test mod has no state.
     }
 
     /**
-     * Opens and validates what the mod needs, such as external data and its version.
+     * Opens and validates what the mod needs, such as external data and its version, and registers what the mod adds to the engine.
      *
-     * @param context the settings, storage, logger and paths of the run
-     */
-    @Override
-    public void initialize(@NotNull ModContext context) {
-        this.context = context;
-    }
-
-    /**
-     * Registers what the mod adds to the engine. The registration is closed when this method returns.
-     *
+     * @param context      the manifest, settings, files, logger, translator, locale and arguments of the run
      * @param registration receives the mod's registrations
-     * @throws ModException if the mod was not initialized
      */
     @Override
-    public void register(@NotNull ModRegistration registration) throws ModException {
-        ModContext initialized = this.context;
-
-        if (initialized == null) {
-            throw ModException.create("The test mod was not initialized.");
-        }
-
-        registration.registerHeadlessRunner(launch -> this.openSession(initialized, launch));
+    public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
+        registration.registerHeadlessRunner((run, request) -> openSession(run));
     }
 
-    private void openSession(@NotNull ModContext initialized, @NotNull ModLaunch launch) throws ModException {
-        BeaconLink beaconLink = launch.getBeaconLink();
+    private static void openSession(@NotNull ModRun run) throws ModException {
+        BeaconLink beaconLink = run.getServices().findBeaconLink();
 
         if (beaconLink == null) {
             throw ModException.create("The run offers no Beacon.Link.");
@@ -111,14 +93,14 @@ public final class BeaconLinkMod implements Mod {
 
             LinkParticipant participant = session.getParticipant();
 
-            Path runFile = initialized.getStorage().resolve(RUN_FILE);
+            Path runFile = run.getContext().getFiles().resolve(RUN_FILE);
             Path writtenFile = runFile.resolveSibling(RUN_FILE + WRITING_SUFFIX);
 
             Files.writeString(writtenFile, REGISTERED + ' ' + observed + ' ' + HexFormat.of().formatHex(participant.getPlayer().getKey()) + ' ' +
                                            Long.toHexString(participant.getConnection()), StandardCharsets.UTF_8);
             Files.move(writtenFile, runFile, StandardCopyOption.ATOMIC_MOVE);
 
-            Path release = findHoldFile(initialized.getArguments());
+            Path release = findHoldFile(run.getContext().getArguments());
             long holdDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(REGISTRATION_TIMEOUT_MILLIS);
 
             while (release != null && !Files.exists(release)) {
@@ -142,10 +124,10 @@ public final class BeaconLinkMod implements Mod {
     }
 
     /**
-     * Releases what {@link #initialize} opened, in reverse order.
+     * Releases what {@link #load} opened, in reverse order.
      */
     @Override
     public void close() {
-        this.context = null;
+        // The test mod opened nothing.
     }
 }

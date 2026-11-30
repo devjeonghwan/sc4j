@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
@@ -13,11 +14,13 @@ import org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene;
 import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
+import org.fogofwarlabs.sc4j.engine.mod.JoinTarget;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
+import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.nio.file.Path;
+import java.net.InetSocketAddress;
 import java.util.List;
 
 /**
@@ -76,15 +79,15 @@ public final class MainMenuScene extends DemoMenuScene implements GameFileListSc
         }
 
         MainMenuScene menu = new MainMenuScene(demo);
-        Path replay = client.getLaunch().getReplay();
-        String join = client.getLaunch().getJoin();
+        ReplayRequest replay = client.getLaunchRequest().getReplay();
+        JoinTarget join = client.getLaunchRequest().getJoin();
 
         client.getScenes().setRetainedScene(menu);
 
         if (join != null) {
             try {
-                DemoLobby lobby = DemoLobby.join(DemoNetworkSettings.DEFAULTS, client.getLaunch().getIdentity(), content.createSetupCodec(), maps,
-                                                 demo.getTaggedPlayerName(), DemoLobby.parseAddress(join));
+                DemoLobby lobby = DemoLobby.join(DemoNetworkSettings.DEFAULTS, client.getRun().getIdentity(), content.createSetupCodec(), maps,
+                                                 demo.getTaggedPlayerName(), requireAddress(join));
 
                 return new NetworkRoomScene(demo, menu, DemoNetworkSettings.DEFAULTS, lobby);
             } catch (IOException | IllegalArgumentException exception) {
@@ -96,7 +99,17 @@ public final class MainMenuScene extends DemoMenuScene implements GameFileListSc
             }
         }
 
-        return replay != null ? new ReplayViewerScene(demo, menu, replay) : menu;
+        return replay != null ? new ReplayViewerScene(demo, menu, replay.getFile()) : menu;
+    }
+
+    private static @NotNull InetSocketAddress requireAddress(@NotNull JoinTarget join) {
+        InetSocketAddress address = join.findAddress();
+
+        if (address == null) {
+            throw Exceptions.newIllegalArgumentException("The demo joins Beacon.Link rooms from its Beacon.Link screen, not {0}.", join);
+        }
+
+        return address;
     }
 
     /**

@@ -19,7 +19,6 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Shows the demo's network screen on its tab of games on this computer: network games of two people on this computer, every socket on the
@@ -77,7 +76,6 @@ public final class NetworkScene extends DemoMenuScene {
     /**
      * The demo's texts are English.
      */
-    private static final @NotNull Locale TEXT_LOCALE = Locale.ENGLISH;
 
     private final @NotNull MainMenuScene menu;
     private final @NotNull DemoNetworkSettings settings;
@@ -123,14 +121,14 @@ public final class NetworkScene extends DemoMenuScene {
 
         this.requireControl(NAME_ID).setText(this.getDemo().getTaggedPlayerName());
         this.requireControl(ADDRESS_ID).setText(DemoNetworkSettings.LOOPBACK + ':' + this.settings.getLobbyAddress().getPort());
-        this.requireControl(STATUS_ID).setText(guest ? CommunityText.NEEDS_ACCOUNT.get(TEXT_LOCALE) : "Host a game, or join one of this computer.");
+        this.requireControl(STATUS_ID).setText(guest ? CommunityText.NEEDS_ACCOUNT.get(this.getDemo().getLocale()) : "Host a game, or join one of this computer.");
         this.requireControl(BEACON_LINK_TAB_ID).setEnabled(!guest);
 
         try {
             DatagramEndpoint endpoint = UdpDatagramEndpoint.open(new InetSocketAddress(DemoNetworkSettings.LOOPBACK, DemoNetworkSettings.ANY_PORT));
 
             this.discoveryEndpoint = endpoint;
-            this.discovery         = new LanRoomDiscovery(endpoint, NetworkClock.SYSTEM, this.getDemo().getClient().getLaunch().getIdentity());
+            this.discovery         = new LanRoomDiscovery(endpoint, NetworkClock.SYSTEM, this.getDemo().getClient().getRun().getIdentity());
             this.refresh();
         } catch (IOException exception) {
             this.showStatus("The room list is not available: " + exception.getMessage());
@@ -205,7 +203,7 @@ public final class NetworkScene extends DemoMenuScene {
         MapReference map = demo.getMaps().getReferences().getFirst();
 
         try {
-            DemoLobby lobby = DemoLobby.host(this.settings, demo.getClient().getLaunch().getIdentity(), demo.getContent().createSetupCodec(),
+            DemoLobby lobby = DemoLobby.host(this.settings, demo.getClient().getRun().getIdentity(), demo.getContent().createSetupCodec(),
                                              demo.getMaps(), demo.getTaggedPlayerName(), DemoLobby.createRoomName(demo.getPlayerName()), map,
                                              NetworkClock.SYSTEM);
 
@@ -230,7 +228,7 @@ public final class NetworkScene extends DemoMenuScene {
         }
 
         try {
-            DemoLobby lobby = DemoLobby.join(this.settings, demo.getClient().getLaunch().getIdentity(), demo.getContent().createSetupCodec(),
+            DemoLobby lobby = DemoLobby.join(this.settings, demo.getClient().getRun().getIdentity(), demo.getContent().createSetupCodec(),
                                              demo.getMaps(), demo.getTaggedPlayerName(), address);
 
             demo.getClient().getScenes().replace(new NetworkRoomScene(demo, this.menu, this.settings, lobby));

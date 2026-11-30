@@ -11,6 +11,8 @@ plugins {
 // launcher uses too. No client and no mod API.
 dependencies {
     api project(':sc4j-engine-sim')
+    // The files of a mod that the default map folders of a lobby name (MapFolders.of(ModFiles)).
+    api project(':sc4j-install')
 
     // The lockstep game of the lobby and transport tests (LockstepGameScenario).
     testImplementation testFixtures(project(':sc4j-engine-sim'))

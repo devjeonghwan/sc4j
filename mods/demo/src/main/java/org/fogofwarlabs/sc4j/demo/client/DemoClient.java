@@ -131,8 +131,8 @@ public final class DemoClient implements AutoCloseable {
      * @throws IOException if the font, a sprite sheet, a sound or a picture of the pack cannot be read
      */
     public static @NotNull DemoClient open(@NotNull SceneClient client, @NotNull DemoContent content, @NotNull DemoMaps maps) throws IOException {
-        DemoGames games = new DemoGames(client.getLaunch().getGameDefinition(), content, maps);
-        DemoSprites sprites = DemoSprites.load(content, client.getLaunch().getGameDefinition().getContent());
+        DemoGames games = new DemoGames(client.getRun().getGameDefinition(), content, maps);
+        DemoSprites sprites = DemoSprites.load(content, client.getRun().getGameDefinition().getContent());
         BitmapFont font = BitmapFont.load(client.getCanvas(), content.getPack(), ResourceKey.of(FONT), TextColorHook.NONE);
         DemoSounds sounds;
 
@@ -146,7 +146,7 @@ public final class DemoClient implements AutoCloseable {
             throw exception;
         }
 
-        DemoOptions options = DemoOptions.read(client.getStorage().getSettingsFile());
+        DemoOptions options = DemoOptions.read(client.getRun().getContext().getFiles().getOptionsFile());
 
         options.apply(client);
 
@@ -312,10 +312,17 @@ public final class DemoClient implements AutoCloseable {
     }
 
     /**
+     * @return the player's locale, the language of the texts the demo shows where it has them
+     */
+    public @NotNull Locale getLocale() {
+        return this.client.getRun().getContext().getLocale();
+    }
+
+    /**
      * @return the run's account, or {@code null} for a run without an account (a guest)
      */
     public @Nullable LinkAccount getAccount() {
-        BeaconLink beaconLink = this.client.getLaunch().getBeaconLink();
+        BeaconLink beaconLink = this.client.getRun().getServices().findBeaconLink();
 
         return beaconLink == null ? null : beaconLink.getAccount();
     }
@@ -343,7 +350,7 @@ public final class DemoClient implements AutoCloseable {
      * @throws IllegalStateException if the launch has no engine replay format
      */
     public @NotNull EngineReplayFormat getReplayFormat() {
-        for (ReplayFormat format : this.client.getLaunch().getReplayFormats()) {
+        for (ReplayFormat format : this.client.getRun().getReplayFormats()) {
             if (format instanceof EngineReplayFormat engine) {
                 return engine;
             }

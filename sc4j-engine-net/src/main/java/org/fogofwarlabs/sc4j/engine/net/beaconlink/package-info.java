@@ -10,7 +10,7 @@
  * ({@link org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkLockstepTransport}) and transfer of payloads
  * ({@link org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkTransferService}) run on. A session's community part (presence, chat channels
  * shared by every mod, whispers, friends) is in the subpackage {@code community}. The runtime gives a mod the implementation of
- * {@link org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink} in the launch request of the mod API ({@code ModLaunch#getBeaconLink()});
+ * {@link org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink} in the services of a mod run ({@code ModServices#findBeaconLink()});
  * the engine holds no network implementation of it.
  * <p>
  * A session is driven by its owner's thread: {@link org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLinkSession#poll()} receives the

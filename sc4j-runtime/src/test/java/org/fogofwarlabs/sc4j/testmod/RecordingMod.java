@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.mod.Mod;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
+import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
 import org.jetbrains.annotations.NotNull;
@@ -22,7 +23,7 @@ import java.util.List;
 
 /**
  * A test mod that registers a {@link RecordingApplication}, a unit limit of {@value #UNIT_LIMIT} and the engine replay and save formats
- * (no command types, no factions or options), and writes {@value #CLOSED_FILE} into its storage when it is closed. Its package is outside
+ * (no command types, no factions or options) and the tool {@value #ECHO_TOOL}, and writes {@value #CLOSED_FILE} into its storage when it is closed. Its package is outside
  * the protected engine packages, so the runtime loads it from the test jar.
  */
 public final class RecordingMod implements Mod {
@@ -41,43 +42,39 @@ public final class RecordingMod implements Mod {
      */
     public static final int UNIT_LIMIT = 12;
 
-    private @Nullable ModContext context;
+    /**
+     * The tool the mod registers: it writes its arguments into {@value #TOOL_FILE} and ends with their count as its status.
+     */
+    public static final @NotNull String ECHO_TOOL = "echo";
+
+    /**
+     * The storage file written by the {@value #ECHO_TOOL} tool.
+     */
+    public static final @NotNull String TOOL_FILE = "tool.txt";
+
+    private @Nullable Path closedFile;
 
     /**
      * Creates a {@link RecordingMod} instance.
      */
     public RecordingMod() {
-        this.context = null;
+        this.closedFile = null;
     }
 
     /**
-     * Opens and validates what the mod needs, such as external data and its version.
+     * Opens and validates what the mod needs, such as external data and its version, and registers what the mod adds to the engine.
      *
-     * @param context the settings, storage, logger and paths of the run
-     */
-    @Override
-    public void initialize(@NotNull ModContext context) {
-        this.context = context;
-    }
-
-    /**
-     * Registers what the mod adds to the engine. The registration is closed when this method returns.
-     *
+     * @param context      the manifest, settings, files, logger, translator, locale and arguments of the run
      * @param registration receives the mod's registrations
-     * @throws ModException if the mod was not initialized
      */
     @Override
-    public void register(@NotNull ModRegistration registration) throws ModException {
-        ModContext initialized = this.context;
+    public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
+        this.closedFile = context.getFiles().resolve(CLOSED_FILE);
 
-        if (initialized == null) {
-            throw ModException.create("The test mod was not initialized.");
-        }
-
-        registration.addIdentityData(initialized.getManifest().getId().getBytes(StandardCharsets.UTF_8));
+        registration.addIdentityData(context.getManifest().getId().getBytes(StandardCharsets.UTF_8));
         registration.getSimulation().setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).build());
-        registration.registerApplication(new RecordingApplication(initialized.getStorage(), initialized.getSettings().getBoolean(HEADLESS_SETTING),
-                                                                  initialized.getArguments()));
+        registration.registerApplication(new RecordingApplication(context.getSettings().getBoolean(HEADLESS_SETTING)));
+        registration.registerTool(ECHO_TOOL, RecordingMod::echo);
 
         CommandRegistry<CommandType<?>> commands = new CommandRegistry<>(0);
         GameSetupCodec setupCodec = new GameSetupCodec(List.of(), List.of());
@@ -87,18 +84,26 @@ public final class RecordingMod implements Mod {
         registration.registerSaveFormat(identity -> new EngineSaveFormat(identity, setupCodec));
     }
 
+    private static int echo(@NotNull ModRun run, @NotNull List<@NotNull String> arguments) throws ModException {
+        try {
+            Files.writeString(run.getContext().getFiles().resolve(TOOL_FILE), arguments + " " + run.getContext().getArguments());
+        } catch (IOException exception) {
+            throw ModException.create(exception, "The tool file cannot be written: {0}", exception.getMessage());
+        }
+
+        return arguments.size();
+    }
+
     /**
-     * Releases what {@link #initialize} opened, in reverse order.
+     * Releases what {@link #load} opened, in reverse order.
      */
     @Override
     public void close() {
-        ModContext initialized = this.context;
+        Path closed = this.closedFile;
 
-        if (initialized == null) {
+        if (closed == null) {
             return;
         }
-
-        Path closed = initialized.getStorage().resolve(CLOSED_FILE);
 
         try {
             Files.writeString(closed, "closed");

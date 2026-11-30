@@ -1,27 +1,29 @@
-package org.fogofwarlabs.sc4j.runtime.session;
+package org.fogofwarlabs.sc4j.engine.mod.host;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.app.FirstSceneFactory;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
-import org.fogofwarlabs.sc4j.engine.mod.HeadlessRunner;
-import org.fogofwarlabs.sc4j.engine.mod.ModApplication;
-import org.fogofwarlabs.sc4j.engine.mod.ModLaunch;
-import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
+import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayFormatFactory;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
 import org.fogofwarlabs.sc4j.engine.save.SaveFormatFactory;
+import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * Collects what a mod registers during {@code Mod.register} until the session closes the registration.
+ * Collects what a mod registers during {@link Mod#load} until the host closes the registration.
  */
-final class RuntimeModRegistration implements ModRegistration {
+final class HostModRegistration implements ModRegistration {
+    private final @NotNull ModManifest manifest;
+
     private @Nullable ModApplication application;
     private @Nullable FirstSceneFactory firstScene;
     private @Nullable HeadlessRunner headlessRunner;
@@ -31,13 +33,18 @@ final class RuntimeModRegistration implements ModRegistration {
     private @Nullable ResourceProvider resourceProvider;
     private final @NotNull List<@NotNull ReplayFormatFactory> replayFormats;
     private final @NotNull List<@NotNull SaveFormatFactory> saveFormats;
+    private final @NotNull Map<@NotNull String, @NotNull ModTool> tools;
 
     private boolean closed;
 
     /**
-     * Creates an open {@link RuntimeModRegistration} instance without registrations.
+     * Creates an open {@link HostModRegistration} instance without registrations.
+     *
+     * @param manifest the manifest of the mod, whose tools the mod may register
      */
-    RuntimeModRegistration() {
+    HostModRegistration(@NotNull ModManifest manifest) {
+        this.manifest = manifest;
+
         this.application    = null;
         this.firstScene     = null;
         this.headlessRunner = null;
@@ -47,6 +54,7 @@ final class RuntimeModRegistration implements ModRegistration {
         this.resourceProvider = null;
         this.replayFormats    = new ArrayList<>();
         this.saveFormats      = new ArrayList<>();
+        this.tools            = new LinkedHashMap<>();
 
         this.closed = false;
     }
@@ -100,9 +108,16 @@ final class RuntimeModRegistration implements ModRegistration {
         return List.copyOf(this.saveFormats);
     }
 
+    /**
+     * @return the registered tools by tool id
+     */
+    @NotNull Map<@NotNull String, @NotNull ModTool> getTools() {
+        return Map.copyOf(this.tools);
+    }
+
 
     /**
-     * Registers the application the runtime runs after the registration is closed, for a mod with its own application loop. A
+     * Registers the application the mod host runs after the registration is closed, for a mod with its own application loop. A
      * mod registers at most one, and then neither a first scene nor a headless runner.
      *
      * @param application the application
@@ -124,7 +139,7 @@ final class RuntimeModRegistration implements ModRegistration {
     }
 
     /**
-     * Registers the factory of the first scene of the mod's client: the runtime opens the window and the devices, creates the scene and
+     * Registers the factory of the first scene of the mod's client: the mod host opens the window and the devices, creates the scene and
      * runs its own main loop ({@link org.fogofwarlabs.sc4j.engine.client.app.WindowClient}). A mod registers at most one.
      *
      * @param factory the factory of the first scene
@@ -161,6 +176,30 @@ final class RuntimeModRegistration implements ModRegistration {
     }
 
     /**
+     * Registers the code of a command line tool that the manifest declares ({@code tools}); the mod host runs it on request instead of a
+     * client or headless runner.
+     *
+     * @param toolId the tool id, an entry of the manifest's {@code tools}
+     * @param tool   the tool
+     * @throws IllegalArgumentException if the manifest declares no tool with the id
+     * @throws IllegalStateException    if the registration is closed or a tool with the id is already registered
+     */
+    @Override
+    public void registerTool(@NotNull String toolId, @NotNull ModTool tool) {
+        this.requireOpen();
+
+        if (this.manifest.findTool(toolId) == null) {
+            throw Exceptions.newIllegalArgumentException("The manifest of {0} declares no tool {1}.", this.manifest.getId(), toolId);
+        }
+
+        if (this.tools.containsKey(toolId)) {
+            throw Exceptions.newIllegalStateException("The mod already registered its tool {0}.", toolId);
+        }
+
+        this.tools.put(toolId, tool);
+    }
+
+    /**
      * Adds data to the mod's identity, for example the build number of external data the mod checked. Two runs connect,
      * replay and compare only when their identities are equal; what to add is the mod's choice.
      *
@@ -174,7 +213,7 @@ final class RuntimeModRegistration implements ModRegistration {
     }
 
     /**
-     * Registers the provider of the mod's resources; the runtime hands it to the mod's run ({@link ModLaunch#getResourceProvider()}). A mod
+     * Registers the provider of the mod's resources; the mod host hands it to the mod's run ({@link ModRun#getResourceProvider()}). A mod
      * registers at most one.
      *
      * @param provider the provider
@@ -193,9 +232,9 @@ final class RuntimeModRegistration implements ModRegistration {
 
     /**
      * Registers a format of the mod's replays: the engine replay format ({@link EngineReplayFormat}) for a mod without its own, or the mod's
-     * own. The runtime creates the format with the run's identity once the registration is closed and hands it to the mod's run
-     * ({@link ModLaunch#getReplayFormats()}, in registration order); it finds the format of a {@code --replay} file among them. A mod without
-     * replay format plays no replay from the command line.
+     * own. The mod host creates the format with the run's identity once the registration is closed and hands it to the mod's run
+     * ({@link ModRun#getReplayFormats()}, in registration order); a requested replay is found among them ({@link ReplayRequest#find}). A mod
+     * without replay format plays no replay from the command line.
      *
      * @param factory the factory of the format
      * @throws IllegalStateException if the registration is closed
@@ -208,8 +247,8 @@ final class RuntimeModRegistration implements ModRegistration {
 
     /**
      * Registers a format of the mod's saved games: the engine save format ({@link EngineSaveFormat}) for a mod without its own, or the mod's
-     * own (one per kind of saved game). The runtime creates the format with the run's identity once the registration is closed and hands it
-     * to the mod's run ({@link ModLaunch#getSaveFormats()}, in registration order).
+     * own (one per kind of saved game). The mod host creates the format with the run's identity once the registration is closed and hands
+     * it to the mod's run ({@link ModRun#getSaveFormats()}, in registration order).
      *
      * @param factory the factory of the format
      * @throws IllegalStateException if the registration is closed
@@ -222,8 +261,8 @@ final class RuntimeModRegistration implements ModRegistration {
 
     /**
      * Returns the definition of the mod's games, open while the registration is open: the mod sets its random generator,
-     * limits, slot policies, extension columns, systems and frame phases on it. The runtime builds the definition when
-     * the registration is closed and hands it to the mod's run ({@link ModLaunch#getGameDefinition()}).
+     * limits, slot policies, extension columns, systems and frame phases on it. The mod host builds the definition when
+     * the registration is closed and hands it to the mod's run ({@link ModRun#getGameDefinition()}).
      *
      * @return the open definition builder of the mod's games
      * @throws IllegalStateException if the registration is closed

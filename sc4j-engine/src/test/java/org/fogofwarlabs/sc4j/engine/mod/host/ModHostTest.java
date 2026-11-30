@@ -1,0 +1,183 @@
+package org.fogofwarlabs.sc4j.engine.mod.host;
+
+import org.fogofwarlabs.sc4j.engine.mod.*;
+import org.fogofwarlabs.sc4j.engine.mod.test.TestModHost;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.manifest.ManifestException;
+import org.fogofwarlabs.sc4j.manifest.ModManifest;
+import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
+import org.fogofwarlabs.sc4j.testmod.BaseLibrary;
+import org.fogofwarlabs.sc4j.testmod.ExampleMod;
+import org.fogofwarlabs.sc4j.testmod.LayeredMod;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Tests the boot of a mod in the process: the context and run a mod instance gets, its launch and tools through the host, its shutdown, and
+ * a mod jar that builds on a required mod jar through layered class loaders.
+ */
+final class ModHostTest {
+    private static final @NotNull String MANIFEST = """
+                                                    {"format": 1, "id": "recording", "name": {"en": "Recording"}, "version": "1.0.0", "engine": "0.1",
+                                                     "entry": "org.example.RecordingMod", "tools": [{"id": "count"}, {"id": "missing"}]}
+                                                    """;
+    private static final @NotNull String BASE_MANIFEST = """
+                                                         {"format": 1, "id": "base", "name": {"en": "Base"}, "version": "%s", "engine": "0.1",
+                                                          "entry": "%s"}
+                                                         """;
+    private static final @NotNull String LAYERED_MANIFEST = """
+                                                            {"format": 1, "id": "layered", "name": {"en": "Layered"}, "version": "1.0.0", "engine": "0.1",
+                                                             "entry": "%s", "requires": [{"id": "base", "version": "1.2.0"}]}
+                                                            """;
+
+    /**
+     * Records what the host hands it and does.
+     */
+    private static final class RecordingMod implements Mod {
+        private final @NotNull List<@NotNull String> events;
+
+        private RecordingMod(@NotNull List<@NotNull String> events) {
+            this.events = events;
+        }
+
+        @Override
+        public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
+            this.events.add("load " + context.getLocale() + " " + context.getArguments() + " " + Files.isDirectory(context.getFiles().getStorageDirectory()));
+            registration.registerHeadlessRunner((run, request) -> this.events.add("headless " + run.getIdentity().getModId() + " " + request.getJoin()));
+            registration.registerTool("count", (run, arguments) -> arguments.size());
+        }
+
+        @Override
+        public void close() {
+            this.events.add("close");
+        }
+    }
+
+    @Test
+    void open_should_load_the_mod_and_close_it_after_its_launch(@TempDir @NotNull Path directory) throws ManifestException, ModException,
+                                                                                                         IOException, SettingValuesException {
+        List<String> events = new ArrayList<>();
+        LaunchRequest request = new LaunchRequest.Builder().setHeadless(true).setJoin(JoinTarget.parse("localhost:6112")).build();
+
+        try (ModHost host = TestModHost.open(parseManifest(MANIFEST), new RecordingMod(events), directory, "--fast")) {
+            ModRun run = host.getRun();
+
+            Assertions.assertEquals(List.of("load " + TestModHost.LOCALE + " [--fast] true"), events);
+            Assertions.assertEquals("recording", run.getIdentity().getModId());
+            Assertions.assertNull(run.getServices().findBeaconLink());
+            Assertions.assertEquals(InstallLayout.of(directory).getModFiles("recording").getStorageDirectory(),
+                                    run.getContext().getFiles().getStorageDirectory());
+
+            host.launch(request);
+
+            Assertions.assertEquals("headless recording localhost:6112", events.getLast());
+            Assertions.assertThrows(ModException.class, () -> host.launch(LaunchRequest.CLIENT), "the mod has no client");
+        }
+
+        Assertions.assertEquals("close", events.getLast());
+    }
+
+    @Test
+    void run_tool_should_run_the_registered_tool_of_the_manifest(@TempDir @NotNull Path directory) throws ManifestException, ModException,
+                                                                                                           IOException, SettingValuesException {
+        try (ModHost host = TestModHost.open(parseManifest(MANIFEST), new RecordingMod(new ArrayList<>()), directory)) {
+            Assertions.assertEquals(2, host.runTool("count", List.of("a", "b")));
+
+            ModException unknown = Assertions.assertThrows(ModException.class, () -> host.runTool("export", List.of()));
+            ModException unregistered = Assertions.assertThrows(ModException.class, () -> host.runTool("missing", List.of()));
+
+            Assertions.assertTrue(unknown.getMessage().contains("has no tool export"), unknown.getMessage());
+            Assertions.assertTrue(unregistered.getMessage().contains("registered no code"), unregistered.getMessage());
+        }
+    }
+
+    @Test
+    void open_should_refuse_a_mod_that_refuses_the_run_and_release_it(@TempDir @NotNull Path directory) throws ManifestException {
+        List<String> events = new ArrayList<>();
+        Mod refusing = new Mod() {
+            @Override
+            public void load(@NotNull ModContext context, @NotNull ModRegistration registration) throws ModException {
+                events.add("load");
+
+                throw ModException.create("The data is not supported.");
+            }
+
+            @Override
+            public void close() {
+                events.add("close");
+            }
+        };
+        ModManifest manifest = parseManifest(MANIFEST);
+        ModException refused = Assertions.assertThrows(ModException.class, () -> TestModHost.open(manifest, refusing, directory).close());
+
+        Assertions.assertEquals("The mod refused the run: The data is not supported.", refused.getMessage());
+        Assertions.assertEquals(List.of("load"), events, "a mod that refuses the run releases what it opened itself");
+    }
+
+    @Test
+    void a_jar_mod_should_use_the_classes_of_the_mod_jar_it_requires(@TempDir @NotNull Path directory) throws IOException, ModException,
+                                                                                                              SettingValuesException {
+        InstallLayout install = InstallLayout.of(directory);
+        Path layeredJar = install.getModsDirectory().resolve("layered.jar");
+
+        Files.createDirectories(install.getModsDirectory());
+        TestJarUtils.write(install.getModsDirectory().resolve("base.jar"),
+                           TestJarUtils.createEntries(BASE_MANIFEST.formatted("1.2.3", ExampleMod.class.getName()), ExampleMod.class, BaseLibrary.class));
+        TestJarUtils.write(layeredJar, TestJarUtils.createEntries(LAYERED_MANIFEST.formatted(LayeredMod.class.getName()), LayeredMod.class));
+
+        try (ModHost host = ModHost.open(JarModSource.read(layeredJar), TestModHost.createOptions(directory).build())) {
+            Path layers = host.getRun().getContext().getFiles().resolve(LayeredMod.LAYERS_FILE);
+
+            Assertions.assertEquals(List.of("mod:layered", "mod:base"), Files.readAllLines(layers, StandardCharsets.UTF_8));
+        }
+
+        TestJarUtils.write(install.getModsDirectory().resolve("base.jar"),
+                           TestJarUtils.createEntries(BASE_MANIFEST.formatted("1.1.0", ExampleMod.class.getName()), ExampleMod.class, BaseLibrary.class));
+
+        ModException outdated = Assertions.assertThrows(ModException.class, () -> ModHost.open(JarModSource.read(layeredJar),
+                                                                                                TestModHost.createOptions(directory).build()));
+
+        Assertions.assertTrue(outdated.getMessage().contains("the installed version is 1.1.0"), outdated.getMessage());
+
+        Files.delete(install.getModsDirectory().resolve("base.jar"));
+
+        ModException missing = Assertions.assertThrows(ModException.class, () -> ModHost.open(JarModSource.read(layeredJar),
+                                                                                               TestModHost.createOptions(directory).build()));
+
+        Assertions.assertTrue(missing.getMessage().contains("which is not installed"), missing.getMessage());
+    }
+
+    @Test
+    void join_target_should_parse_addresses_and_beacon_link_rooms() {
+        JoinTarget address = JoinTarget.parse("localhost:6112");
+        JoinTarget port = JoinTarget.parse("6112");
+        JoinTarget room = JoinTarget.parse("beaconlink:room-7");
+
+        Assertions.assertNotNull(address.findAddress());
+        Assertions.assertEquals("localhost", address.findAddress().getHostString());
+        Assertions.assertEquals(6112, address.findAddress().getPort());
+        Assertions.assertNotNull(port.findAddress());
+        Assertions.assertEquals(JoinTarget.LOOPBACK_HOST, port.findAddress().getHostString());
+        Assertions.assertNull(room.findAddress());
+        Assertions.assertEquals("room-7", room.findBeaconLinkRoom());
+        Assertions.assertEquals("beaconlink:room-7", room.toString());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> JoinTarget.parse("localhost"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> JoinTarget.parse("localhost:70000"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> JoinTarget.parse("beaconlink: "));
+    }
+
+    private static @NotNull ModManifest parseManifest(@NotNull String manifest) throws ManifestException {
+        return ModManifestReader.parse(manifest.getBytes(StandardCharsets.UTF_8));
+    }
+}

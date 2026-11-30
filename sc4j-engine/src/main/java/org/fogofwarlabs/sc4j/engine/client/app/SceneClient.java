@@ -14,9 +14,9 @@ import org.fogofwarlabs.sc4j.engine.client.host.FrameResult;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.scene.SceneStack;
+import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
-import org.fogofwarlabs.sc4j.engine.mod.ModLaunch;
-import org.fogofwarlabs.sc4j.engine.mod.ModStorage;
+import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -24,8 +24,8 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Runs the scenes of an engine-only mod's client, independent of the window: the shared services its {@link ClientScene}s open with (the launch
- * request, the mod storage, the canvas, the audio mixer, the music ({@link MusicPlaylist}, which plays across the scenes), the cursor surface and the
+ * Runs the scenes of an engine-only mod's client, independent of the window: the shared services its {@link ClientScene}s open with (the mod's
+ * run with its context and files, the launch request, the canvas, the audio mixer, the music ({@link MusicPlaylist}, which plays across the scenes), the cursor surface and the
  * scene stack) and the frame of its main loop. Each frame ({@link #runFrame}) applies the requested scene switch, updates the music and the scenes
  * and draws the scenes on the canvas over a black background; input events go to the top scene ({@link #handleInput}). A scene asks the client to end
  * with {@link #requestQuit}; the frame that follows is the last.
@@ -70,8 +70,8 @@ public final class SceneClient implements AutoCloseable {
         }
     }
 
-    private final @NotNull ModLaunch launch;
-    private final @NotNull ModStorage storage;
+    private final @NotNull ModRun run;
+    private final @NotNull LaunchRequest request;
     private final @NotNull Canvas canvas;
     private final @NotNull AudioMixer audio;
     private final @NotNull MusicPlaylist music;
@@ -89,28 +89,28 @@ public final class SceneClient implements AutoCloseable {
     /**
      * Creates a {@link SceneClient} instance without scenes and without window pointer: its cursor surface shows nothing.
      *
-     * @param launch  the launch request of the run
-     * @param storage the mod storage
+     * @param run     the mod's run
+     * @param request the launch request of the run
      * @param canvas  the canvas the scenes draw on
      * @param audio   the audio mixer of the scenes' sounds
      */
-    public SceneClient(@NotNull ModLaunch launch, @NotNull ModStorage storage, @NotNull Canvas canvas, @NotNull AudioMixer audio) {
-        this(launch, storage, canvas, audio, new HeadlessCursorSurface());
+    public SceneClient(@NotNull ModRun run, @NotNull LaunchRequest request, @NotNull Canvas canvas, @NotNull AudioMixer audio) {
+        this(run, request, canvas, audio, new HeadlessCursorSurface());
     }
 
     /**
      * Creates a {@link SceneClient} instance without scenes.
      *
-     * @param launch  the launch request of the run
-     * @param storage the mod storage
+     * @param run     the mod's run
+     * @param request the launch request of the run
      * @param canvas  the canvas the scenes draw on
      * @param audio   the audio mixer of the scenes' sounds
      * @param cursor  the surface that shows the window's pointer, closed by the caller
      */
-    public SceneClient(@NotNull ModLaunch launch, @NotNull ModStorage storage, @NotNull Canvas canvas, @NotNull AudioMixer audio,
+    public SceneClient(@NotNull ModRun run, @NotNull LaunchRequest request, @NotNull Canvas canvas, @NotNull AudioMixer audio,
                        @NotNull CursorSurface cursor) {
-        this.launch  = launch;
-        this.storage = storage;
+        this.run     = run;
+        this.request = request;
         this.canvas  = canvas;
         this.audio   = audio;
         this.music   = new MusicPlaylist(audio);
@@ -127,17 +127,18 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * @return the launch request of the run: the mod's identity, game definition, resources and formats, and a requested replay or game to join
+     * @return the mod's run: its context (settings, files, locale, logger, translator), identity, game definition, resources, formats and
+     *         services
      */
-    public @NotNull ModLaunch getLaunch() {
-        return this.launch;
+    public @NotNull ModRun getRun() {
+        return this.run;
     }
 
     /**
-     * @return the mod storage, where the mod keeps its replays and saved games
+     * @return the launch request of the run: a requested replay or game to join
      */
-    public @NotNull ModStorage getStorage() {
-        return this.storage;
+    public @NotNull LaunchRequest getLaunchRequest() {
+        return this.request;
     }
 
     /**

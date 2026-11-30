@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Creates a mod's {@link ReplayFormat} once the run's session identity is known: a mod registers it while its registration is open
  * ({@code ModRegistration#registerReplayFormat} of the mod API), before the runtime computes the identity, and the runtime hands the
- * created format to the mod's application ({@code ModLaunch#getReplayFormats()}).
+ * created format to the mod's application ({@code ModRun#getReplayFormats()}).
  */
 @FunctionalInterface
 public interface ReplayFormatFactory {

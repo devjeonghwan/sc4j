@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Tests parsing the runtime command line: every option, the repeatable seeds, the launcher link, the translation preset and device, the mod
@@ -18,7 +19,7 @@ final class RuntimeCommandLineTest {
                 "--mod", "mods/my-mod.jar", "--install", "install", "--settings", "my-mod.json", "--storage", "storage", "--log", "logs",
                 "--account", "accounts/0123456789abcdef", "--seeds", "seeds.json", "--seed", "127.0.0.1:7455", "--seed", "[::1]:7456",
                 "--peers", "peers.json", "--no-port-mapping", "--launcher-link", "userdata/run/launcher-1234.sock",
-                "--translation-preset", "index-translate-2b", "--translation-device", "cpu",
+                "--translation-preset", "index-translate-2b", "--translation-device", "cpu", "--language", "ko",
                 "--headless", "--replay", "game.sc4r", "--join", "192.0.2.2:6121", "--", "--skirmish", "--mod", "x"
         });
 
@@ -38,7 +39,10 @@ final class RuntimeCommandLineTest {
         Assertions.assertEquals(TranslationDevice.CPU, commandLine.getTranslationDevice());
         Assertions.assertTrue(commandLine.isHeadless());
         Assertions.assertEquals(Path.of("game.sc4r").toAbsolutePath(), commandLine.getReplay());
-        Assertions.assertEquals("192.0.2.2:6121", commandLine.getJoin());
+        Assertions.assertNotNull(commandLine.getJoin());
+        Assertions.assertEquals("192.0.2.2:6121", commandLine.getJoin().toString());
+        Assertions.assertEquals(Locale.KOREAN, commandLine.getLanguage());
+        Assertions.assertNull(commandLine.getTool());
         Assertions.assertEquals(List.of("--skirmish", "--mod", "x"), commandLine.getModArguments());
         Assertions.assertFalse(commandLine.isHelp());
     }
@@ -61,7 +65,9 @@ final class RuntimeCommandLineTest {
         Assertions.assertNull(commandLine.getTranslationPreset());
         Assertions.assertEquals(TranslationDevice.AUTOMATIC, commandLine.getTranslationDevice());
         Assertions.assertFalse(commandLine.isHeadless());
+        Assertions.assertEquals(Locale.getDefault(), commandLine.getLanguage());
         Assertions.assertEquals(List.of(), commandLine.getModArguments());
+        Assertions.assertEquals("check", RuntimeCommandLine.parse(new String[]{"--mod", "a.jar", "--tool", "check"}).getTool());
         Assertions.assertTrue(RuntimeCommandLine.parse(new String[]{"--help"}).isHelp());
     }
 
@@ -79,5 +85,9 @@ final class RuntimeCommandLineTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> RuntimeCommandLine.parse(new String[]{"--mod", "a.jar", "--translation-preset"}));
         Assertions.assertThrows(IllegalArgumentException.class,
                                 () -> RuntimeCommandLine.parse(new String[]{"--mod", "a.jar", "--translation-device", "gpu"}));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> RuntimeCommandLine.parse(new String[]{"--mod", "a.jar", "--join", "host"}));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> RuntimeCommandLine.parse(new String[]{"--mod", "a.jar", "--language", "!"}));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> RuntimeCommandLine.parse(new String[]{"--mod", "a.jar", "--tool", "check", "--join", "host:1"}));
     }
 }

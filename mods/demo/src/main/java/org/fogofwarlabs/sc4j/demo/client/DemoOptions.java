@@ -17,7 +17,7 @@ import java.util.Map;
 /**
  * Holds the demo's options, which the options screen changes: the sound volume, the music volume, the game speed a local game starts at, the camera's
  * scroll speed and the interface size. They live in the group {@value #GROUP} of the demo's own settings file in its storage folder
- * ({@link org.fogofwarlabs.sc4j.engine.mod.ModStorage#getSettingsFile}), never shared with another mod; a missing file or a value outside its choices
+ * ({@link org.fogofwarlabs.sc4j.install.ModFiles#getOptionsFile}), never shared with another mod; a missing file or a value outside its choices
  * reads as the default. Applying them sets the client's master volume, music volume and interface size ({@link #apply}); the game scenes read the
  * game and scroll speed when a game starts.
  */

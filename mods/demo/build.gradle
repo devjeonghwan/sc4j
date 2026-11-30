@@ -4,7 +4,7 @@ plugins {
 }
 
 // The demo: a small real-time strategy game made only of the engine, its standard data pack and its default systems. It depends on
-// the engine only; the runtime provides the engine when it loads mods/demo.jar. The tests also run the jar through the runtime.
+// the engine only; the runtime provides the engine when it loads mods/demo.jar. The tests boot the demo and its jar with the engine's mod host.
 // The build tools of the demo's assets (src/assets/java): DemoArtExport turns the SVG font drawings (src/assets/svg/fonts) into the PNG font
 // pictures of the pack, DemoSoundSynthesis writes its sound effects (JDK only). They run at build time only; neither they nor Apache Batik are
 // on the demo's runtime classpath or in demo.jar. The sprite sheets, the tileset and the other pictures are PNG files of the pack itself
@@ -32,7 +32,8 @@ configurations {
 }
 
 dependencies {
-    testImplementation project(':sc4j-runtime')
+    // The engine's mod host of the tests, which boots the demo in the test's process (org.fogofwarlabs.sc4j.engine.mod.test.TestModHost).
+    testImplementation testFixtures(project(':sc4j-engine'))
     // The demo's network games over Beacon.Link run with real nodes and clients on 127.0.0.1 behind emulated NATs.
     testImplementation testFixtures(project(':sc4j-beaconlink'))
     // The Beacon.Link tab on a session and community part played by hand (RecordingBeaconLink, RecordingCommunitySession).
@@ -99,7 +100,7 @@ def modJar = tasks.named('jar') {
     from('THIRD-PARTY.md')
 }
 
-// The runtime tests of the demo start the built jar (org.fogofwarlabs.sc4j.demo.DemoModTest).
+// The tests of the demo boot the built jar (org.fogofwarlabs.sc4j.demo.DemoModTest).
 tasks.withType(Test).configureEach {
     dependsOn modJar
     systemProperty 'sc4j.demo.jar', modJar.get().archiveFile.get().asFile.absolutePath

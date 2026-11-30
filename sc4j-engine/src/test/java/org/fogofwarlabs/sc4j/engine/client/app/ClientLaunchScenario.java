@@ -6,20 +6,23 @@ import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
 import org.fogofwarlabs.sc4j.engine.client.text.TextColorHook;
-import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
-import org.fogofwarlabs.sc4j.engine.mod.ModLaunch;
-import org.fogofwarlabs.sc4j.engine.mod.ModStorage;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
+import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
+import org.fogofwarlabs.sc4j.engine.mod.Mod;
+import org.fogofwarlabs.sc4j.engine.mod.ModContext;
+import org.fogofwarlabs.sc4j.engine.mod.ModException;
+import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
+import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
+import org.fogofwarlabs.sc4j.engine.mod.test.TestModHost;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayFormat;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
-import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
-import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -27,8 +30,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Creates the parts of an offscreen engine client: a launch request of a small mod without simulation, a mod storage folder, an image canvas,
- * a silent audio mixer and a font whose printable ASCII glyphs are filled squares.
+ * Creates the parts of an offscreen engine client: the host of a small mod without simulation booted in the test's process, an image
+ * canvas, a silent audio mixer and a font whose printable ASCII glyphs are filled squares.
  */
 public final class ClientLaunchScenario {
     /**
@@ -40,7 +43,6 @@ public final class ClientLaunchScenario {
      */
     public static final int HEIGHT = 600;
 
-    private static final int DIGEST_LENGTH = 32;
     private static final int GLYPH_SIZE = 4;
     private static final int GLYPH_ADVANCE = 5;
     private static final int LINE_HEIGHT = 6;
@@ -50,66 +52,54 @@ public final class ClientLaunchScenario {
                                                     " \"engine\": \"0.1\", \"entry\": \"org.example.ScenesMod\"}";
 
     /**
-     * Stores the mod's files under a folder.
+     * Registers the given replay formats and nothing else.
      */
-    private static final class FolderStorage implements ModStorage {
-        private final @NotNull Path root;
+    private static final class ScenesMod implements Mod {
+        private final @NotNull List<@NotNull ReplayFormat> replayFormats;
 
-        private FolderStorage(@NotNull Path root) {
-            this.root = root;
+        private ScenesMod(@NotNull List<@NotNull ReplayFormat> replayFormats) {
+            this.replayFormats = List.copyOf(replayFormats);
         }
 
         @Override
-        public @NotNull Path getRoot() {
-            return this.root;
-        }
-
-        @Override
-        public @NotNull Path resolve(@NotNull String relativePath) {
-            Path resolved = this.root.resolve(relativePath).normalize();
-
-            if (!resolved.startsWith(this.root)) {
-                throw Exceptions.newIllegalArgumentException("The path {0} leaves the storage.", relativePath);
+        public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
+            for (ReplayFormat format : this.replayFormats) {
+                registration.registerReplayFormat(identity -> format);
             }
+        }
 
-            return resolved;
+        @Override
+        public void close() {
+            // The test mod opened nothing.
         }
     }
 
     /**
-     * Creates a {@link ModLaunch} instance of a windowed run without replay.
+     * Boots a mod without simulation that registers the given replay formats, its install in a folder.
      *
+     * @param folder        the folder of the test install
      * @param replayFormats the mod's replay formats
-     * @return the created {@link ModLaunch} instance
-     * @throws ManifestException if the test manifest is invalid
+     * @return the created {@link ModHost} instance, closed by the caller
+     * @throws ModException if the mod cannot be booted
+     * @throws IOException  if the storage folder cannot be created
      */
-    public static @NotNull ModLaunch createLaunch(@NotNull List<@NotNull ReplayFormat> replayFormats) throws ManifestException {
-        ModManifest manifest = ModManifestReader.parse(MANIFEST.getBytes(StandardCharsets.UTF_8));
-        ModIdentity identity = ModIdentity.create(EngineVersion.CURRENT, manifest, new byte[DIGEST_LENGTH], List.of());
-
-        return new ModLaunch(false, null, null, null, identity, new GameDefinition.Builder().build(), null, replayFormats, List.of(), null);
+    public static @NotNull ModHost openHost(@NotNull Path folder, @NotNull List<@NotNull ReplayFormat> replayFormats) throws ModException, IOException {
+        try {
+            return TestModHost.open(ModManifestReader.parse(MANIFEST.getBytes(StandardCharsets.UTF_8)), new ScenesMod(replayFormats), folder);
+        } catch (ManifestException | SettingValuesException exception) {
+            throw Exceptions.newIllegalStateException(exception, "The test mod cannot be booted: {0}", exception.getMessage());
+        }
     }
 
     /**
-     * Creates a {@link ModStorage} instance under a folder.
+     * Creates a {@link SceneClient} instance of a windowed run on an image canvas of {@link #WIDTH} by {@link #HEIGHT} with a silent audio mixer.
      *
-     * @param root the folder
-     * @return the created {@link ModStorage} instance
-     */
-    public static @NotNull ModStorage createStorage(@NotNull Path root) {
-        return new FolderStorage(root.toAbsolutePath().normalize());
-    }
-
-    /**
-     * Creates a {@link SceneClient} instance on an image canvas of {@link #WIDTH} by {@link #HEIGHT} with a silent audio mixer.
-     *
-     * @param launch  the launch request
-     * @param storage the mod storage
-     * @param canvas  the canvas
+     * @param host   the host of the mod
+     * @param canvas the canvas
      * @return the created {@link SceneClient} instance
      */
-    public static @NotNull SceneClient createClient(@NotNull ModLaunch launch, @NotNull ModStorage storage, @NotNull ImageCanvas canvas) {
-        return new SceneClient(launch, storage, canvas, new AudioMixer(new SilentAudioDevice(System::currentTimeMillis)));
+    public static @NotNull SceneClient createClient(@NotNull ModHost host, @NotNull ImageCanvas canvas) {
+        return new SceneClient(host.getRun(), LaunchRequest.CLIENT, canvas, new AudioMixer(new SilentAudioDevice(System::currentTimeMillis)));
     }
 
     /**

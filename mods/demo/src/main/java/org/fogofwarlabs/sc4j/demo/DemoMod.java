@@ -1,22 +1,24 @@
 package org.fogofwarlabs.sc4j.demo;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.demo.client.MainMenuScene;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
+import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.mod.Mod;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
+import org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.Deque;
 
 /**
  * Represents the demo, a small real-time strategy game made only of the engine: its content comes from the engine standard data pack in the
@@ -24,95 +26,82 @@ import java.io.IOException;
  * replays and saved games are the engine formats. It needs no external data and has no pre-run settings.
  */
 public final class DemoMod implements Mod {
-    private @Nullable ModContext context;
-    private @Nullable DemoContent content;
-    private @Nullable DemoMaps maps;
+    /**
+     * The tool that prints the names of the demo's maps, one per line.
+     */
+    public static final @NotNull String MAPS_TOOL = "maps";
+
+    private final @NotNull Deque<IgnoreException.@NotNull Callback> releases;
 
     /**
-     * Creates a {@link DemoMod} instance; the runtime creates it through the manifest's entry.
+     * Creates a {@link DemoMod} instance; the mod host creates it through the manifest's entry.
      */
     public DemoMod() {
-        this.context = null;
-        this.content = null;
-        this.maps    = null;
+        this.releases = new ArrayDeque<>();
     }
 
     /**
-     * Opens and validates what the mod needs, such as external data and its version.
+     * Opens and validates what the mod needs, such as external data and its version, and registers what the mod adds to the engine.
      * <p>
-     * Opens the demo's pack and reads its content and maps from the demo's class loader.
+     * Opens the demo's pack and reads its content and maps from the demo's class loader, then registers the rules and content of the demo's
+     * games, the pack as the resource provider, the engine replay and save formats, the headless runner, the first scene of the demo's
+     * client, the main menu, and the tool {@value #MAPS_TOOL}.
      *
-     * @param context the settings, storage, logger and paths of the run
-     * @throws ModException if the mod refuses the run, for example for unsupported external data
+     * @param context      the manifest, settings, files, logger, translator, locale and arguments of the run
+     * @param registration receives the mod's registrations
+     * @throws ModException if the pack or the maps cannot be read
      */
     @Override
-    public void initialize(@NotNull ModContext context) throws ModException {
+    public void load(@NotNull ModContext context, @NotNull ModRegistration registration) throws ModException {
         ClassLoader loader = DemoMod.class.getClassLoader();
-        DemoContent opened;
+        DemoContent content;
+        DemoMaps maps;
 
         try {
-            opened = DemoContent.open(loader);
+            content = DemoContent.open(loader);
         } catch (IOException exception) {
             throw ModException.create(exception, "The demo pack cannot be read: {0}", exception.getMessage());
         }
 
         try {
-            this.maps = DemoMaps.load(loader, opened, context.getStorage().getMapFolders());
+            maps = DemoMaps.load(loader, content, MapFolders.of(context.getFiles()));
         } catch (IOException exception) {
             IgnoreException.execute(
-                    opened::close
+                    content::close
             );
 
             throw ModException.create(exception, "The demo maps cannot be read: {0}", exception.getMessage());
         }
 
-        this.context = context;
-        this.content = opened;
+        this.releases.push(content::close);
+
+        GameSetupCodec setupCodec = content.createSetupCodec();
+
+        new DemoRules(content, maps).define(registration.getSimulation());
+        registration.registerResourceProvider(content.getPack());
+        registration.registerReplayFormat(identity -> new EngineReplayFormat(identity, content.getOrders().getCommands(), setupCodec));
+        registration.registerSaveFormat(identity -> new EngineSaveFormat(identity, setupCodec));
+        registration.registerHeadlessRunner(new DemoHeadlessRunner(content, maps, context.getFiles(), context.getArguments(), context.getLogger()));
+        registration.registerFirstScene(client -> MainMenuScene.createFirstScene(client, content, maps));
+        registration.registerTool(MAPS_TOOL, (run, arguments) -> printMaps(maps));
     }
 
-    /**
-     * Registers what the mod adds to the engine. The registration is closed when this method returns.
-     * <p>
-     * Registers the rules and content of the demo's games, the pack as the resource provider, the engine replay and save formats, the
-     * headless runner and the first scene of the demo's client, the main menu.
-     *
-     * @param registration receives the mod's registrations
-     */
-    @Override
-    public void register(@NotNull ModRegistration registration) {
-        ModContext modContext = this.context;
-        DemoContent demoContent = this.content;
-        DemoMaps demoMaps = this.maps;
-
-        if (modContext == null || demoContent == null || demoMaps == null) {
-            throw Exceptions.newIllegalStateException("The demo is not initialized.");
+    private static int printMaps(@NotNull DemoMaps maps) {
+        for (MapReference map : maps.getReferences()) {
+            System.out.println(map.getName());
         }
 
-        GameSetupCodec setupCodec = demoContent.createSetupCodec();
-
-        new DemoRules(demoContent, demoMaps).define(registration.getSimulation());
-        registration.registerResourceProvider(demoContent.getPack());
-        registration.registerReplayFormat(identity -> new EngineReplayFormat(identity, demoContent.getOrders().getCommands(), setupCodec));
-        registration.registerSaveFormat(identity -> new EngineSaveFormat(identity, setupCodec));
-        registration.registerHeadlessRunner(new DemoHeadlessRunner(demoContent, demoMaps, modContext.getStorage(), modContext.getArguments(),
-                                                                   modContext.getLogger()));
-        registration.registerFirstScene(client -> MainMenuScene.createFirstScene(client, demoContent, demoMaps));
+        return 0;
     }
 
     /**
-     * Releases what {@link #initialize} opened, in reverse order.
+     * Releases what {@link #load} opened, in reverse order.
      */
     @Override
     public void close() {
-        DemoContent demoContent = this.content;
-
-        this.maps    = null;
-        this.content = null;
-        this.context = null;
-
-        if (demoContent != null) {
+        while (!this.releases.isEmpty()) {
             IgnoreException.execute(
-                    demoContent::close
+                    this.releases.pop()
             );
         }
     }

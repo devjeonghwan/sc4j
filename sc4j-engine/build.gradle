@@ -1,9 +1,11 @@
 plugins {
     id 'java-library'
+    // The mod host of a mod's tests (org.fogofwarlabs.sc4j.engine.mod.test.TestModHost): a mod boots in the test's own process.
+    id 'java-test-fixtures'
     id 'org.fogofwarlabs.sc4j.java'
 }
 
-// The engine that mods compile against and the runtime runs: the mod API (engine.mod), the mod loader (engine.mod.loading), the client
+// The engine that mods compile against and the runtime runs: the mod API (engine.mod), the mod host (engine.mod.host), the client
 // application (engine.client.app: the window, audio and first scene of a run, the file lists over replays and saves) and the default parts
 // of the community screens (engine.client.community: room filter, chat log and table controls) and the lobby (engine.client.lobby: recent
 // maps), over the engine modules core, sim, net and client, the mod manifest (with the mod identity it computes, engine.mod.identity) and

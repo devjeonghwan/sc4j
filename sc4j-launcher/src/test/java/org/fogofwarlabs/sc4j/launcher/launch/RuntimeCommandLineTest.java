@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -59,7 +60,7 @@ final class RuntimeCommandLineTest {
         Files.writeString(install.getBeaconLinkFiles().getSeedsFile(), NODE_LIST);
 
         RuntimeCommandLine commandLine = RuntimeCommandLine.create(install, "my-mod", jar, getAccountDirectory(install), true, null, null,
-                                                                   TranslationDevice.AUTOMATIC, root.resolve("java"), true);
+                                                                   TranslationDevice.AUTOMATIC, Locale.ENGLISH, root.resolve("java"), true);
 
         Assertions.assertEquals(List.of(java.toString(),
                                         "-XX:-UsePerfData", "-Djava.io.tmpdir=" + runtime + "/.cache/tmp", "-cp", runtime + "/lib/*", "main.Main",
@@ -68,6 +69,7 @@ final class RuntimeCommandLineTest {
                                         "--settings", userData.resolve("settings").resolve("my-mod.json").toString(),
                                         "--storage", userData.resolve("mods").resolve("my-mod").toString(),
                                         "--log", userData.resolve("logs").resolve("my-mod").toString(),
+                                        "--language", "en",
                                         "--account", userData.resolve("beaconlink").resolve("accounts").resolve(ACCOUNT_ID).toString(),
                                         "--seeds", root.resolve("launcher").resolve("seeds.json").toString(),
                                         "--peers", userData.resolve("beaconlink").resolve("peers.json").toString()),
@@ -85,7 +87,7 @@ final class RuntimeCommandLineTest {
         Path jar = directory.resolve("mods").resolve("demo.jar");
 
         Assertions.assertFalse(RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null, null,
-                                                         TranslationDevice.AUTOMATIC, directory, true)
+                                                         TranslationDevice.AUTOMATIC, Locale.ENGLISH, directory, true)
                                                  .getArguments().contains("--seeds"),
                                "without a list the peers file is the only seed source");
 
@@ -93,7 +95,7 @@ final class RuntimeCommandLineTest {
         Files.writeString(install.getBeaconLinkFiles().getNodesFile(), NODE_LIST);
 
         List<String> arguments = RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null, null,
-                                                           TranslationDevice.AUTOMATIC, directory, true)
+                                                           TranslationDevice.AUTOMATIC, Locale.ENGLISH, directory, true)
                                                    .getArguments();
 
         Assertions.assertEquals(install.getBeaconLinkFiles().getNodesFile().toString(), arguments.get(arguments.indexOf("--seeds") + 1));
@@ -105,10 +107,10 @@ final class RuntimeCommandLineTest {
         Path jar = directory.resolve("mods").resolve("demo.jar");
 
         Assertions.assertFalse(RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null, null,
-                                                         TranslationDevice.AUTOMATIC, directory, true)
+                                                         TranslationDevice.AUTOMATIC, Locale.ENGLISH, directory, true)
                                                  .getArguments().contains("--no-port-mapping"));
         Assertions.assertEquals("--no-port-mapping", RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), false, null, null,
-                                                                               TranslationDevice.AUTOMATIC,
+                                                                               TranslationDevice.AUTOMATIC, Locale.ENGLISH,
                                                                                directory, true).getArguments().getLast());
     }
 
@@ -118,9 +120,9 @@ final class RuntimeCommandLineTest {
         Path jar = directory.resolve("mods").resolve("demo.jar");
         LauncherLinkAddress link = LauncherLinkAddress.create(directory.resolve("userdata").resolve("run").resolve("launcher-1.sock"));
         RuntimeCommandLine linked = RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, link, null,
-                                                              TranslationDevice.AUTOMATIC, directory, true);
+                                                              TranslationDevice.AUTOMATIC, Locale.ENGLISH, directory, true);
         RuntimeCommandLine unlinked = RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null, null,
-                                                                TranslationDevice.AUTOMATIC, directory, true);
+                                                                TranslationDevice.AUTOMATIC, Locale.ENGLISH, directory, true);
         List<String> arguments = linked.getArguments();
 
         Assertions.assertEquals(link.getSocket().toString(), arguments.get(arguments.indexOf("--launcher-link") + 1));
@@ -135,13 +137,13 @@ final class RuntimeCommandLineTest {
         InstallLayout install = InstallLayout.of(directory);
         Path jar = directory.resolve("mods").resolve("demo.jar");
         List<String> translated = RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null,
-                                                            "index-translate-2b", TranslationDevice.AUTOMATIC, directory, true)
+                                                            "index-translate-2b", TranslationDevice.AUTOMATIC, Locale.ENGLISH, directory, true)
                                                     .getArguments();
         List<String> onCpu = RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null,
-                                                       "index-translate-2b", TranslationDevice.CPU, directory, true)
+                                                       "index-translate-2b", TranslationDevice.CPU, Locale.ENGLISH, directory, true)
                                                .getArguments();
         List<String> untranslated = RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null, null,
-                                                              TranslationDevice.CPU, directory, true)
+                                                              TranslationDevice.CPU, Locale.ENGLISH, directory, true)
                                                       .getArguments();
 
         Assertions.assertEquals("index-translate-2b", translated.get(translated.indexOf("--translation-preset") + 1));
@@ -158,7 +160,7 @@ final class RuntimeCommandLineTest {
         InstallLayout install = InstallLayout.of(directory);
         Path java = writePrograms(install, directory.resolve("jdk"), "java");
         RuntimeCommandLine commandLine = RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null, null,
-                                                                   TranslationDevice.AUTOMATIC, directory.resolve("jdk"), false);
+                                                                   TranslationDevice.AUTOMATIC, Locale.ENGLISH, directory.resolve("jdk"), false);
 
         Assertions.assertEquals(java, commandLine.getProgram());
         Assertions.assertNull(commandLine.getMissingProgram());
@@ -175,15 +177,15 @@ final class RuntimeCommandLineTest {
 
         Files.delete(libraries);
         Assertions.assertEquals(libraries, RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null, null,
-                                                                     TranslationDevice.AUTOMATIC, javaHome, true).getMissingProgram());
+                                                                     TranslationDevice.AUTOMATIC, Locale.ENGLISH, javaHome, true).getMissingProgram());
 
         Files.delete(launchFile);
         Assertions.assertEquals(launchFile, RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null, null,
-                                                                      TranslationDevice.AUTOMATIC, javaHome, true).getMissingProgram());
+                                                                      TranslationDevice.AUTOMATIC, Locale.ENGLISH, javaHome, true).getMissingProgram());
 
         Files.delete(java);
         Assertions.assertEquals(java, RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null, null,
-                                                                TranslationDevice.AUTOMATIC, javaHome, true)
+                                                                TranslationDevice.AUTOMATIC, Locale.ENGLISH, javaHome, true)
                                                         .getMissingProgram());
     }
 
@@ -193,11 +195,11 @@ final class RuntimeCommandLineTest {
         Path jar = root.resolve("mods").resolve("my-mod.jar");
         InstallLayout install = InstallLayout.of(root);
         RuntimeCommandLine commandLine = RuntimeCommandLine.create(install, "my-mod", jar, getAccountDirectory(install), true, null, null,
-                                                                   TranslationDevice.AUTOMATIC, root.resolve("java"), true);
+                                                                   TranslationDevice.AUTOMATIC, Locale.ENGLISH, root.resolve("java"), true);
         String text = commandLine.describe();
         String java = root.resolve("java").resolve("bin").resolve("java.exe").toString();
 
         Assertions.assertTrue(text.startsWith("\"" + java + "\" --install \"" + root + "\" --mod "), text);
-        Assertions.assertEquals(15, commandLine.getArguments().size());
+        Assertions.assertEquals(17, commandLine.getArguments().size());
     }
 }

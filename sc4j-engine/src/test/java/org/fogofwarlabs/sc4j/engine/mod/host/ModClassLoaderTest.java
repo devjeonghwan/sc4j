@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.engine.mod.loading;
+package org.fogofwarlabs.sc4j.engine.mod.host;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.catalog.ReleaseCheck;

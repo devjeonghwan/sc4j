@@ -9,7 +9,7 @@ import org.jetbrains.annotations.Nullable;
  * settings, the mod id and version the host runs, whether the room is private (its join key, with which a joiner proves the password), for a
  * room of another version or content of the run's mod the refusal its host gives this run, and the estimated round trip time to the host, by
  * which a room list sorts and filters. Only the host can sign the room's advertisements, so the host and the number identify the room; a join
- * reaches the host's connection that holds it. A room can be joined while it runs the run's mod identity, has a free place and its game has
+ * reaches the host's connection that holds it. A room can be joined while it runs the run's session identity, has a free place and its game has
  * not started ({@link #isJoinable()}).
  */
 public final class FoundRoom {
@@ -41,7 +41,7 @@ public final class FoundRoom {
      * @param host        the room's host
      * @param number      the room number the host chose
      * @param settings    the room's settings
-     * @param joinRefusal the refusal the host gives this run (its mod identity differs from the room's), or {@code null} if this run can join
+     * @param joinRefusal the refusal the host gives this run (its session identity differs from the room's), or {@code null} if this run can join
      */
     public FoundRoom(@NotNull LinkParticipant host, long number, @NotNull RoomSettings settings, @Nullable JoinRefusal joinRefusal) {
         this(host, number, settings, joinRefusal, LatencyEstimate.UNKNOWN);
@@ -53,7 +53,7 @@ public final class FoundRoom {
      * @param host        the room's host
      * @param number      the room number the host chose
      * @param settings    the room's settings
-     * @param joinRefusal the refusal the host gives this run (its mod identity differs from the room's), or {@code null} if this run can join
+     * @param joinRefusal the refusal the host gives this run (its session identity differs from the room's), or {@code null} if this run can join
      * @param latency     the estimated round trip time to the host
      */
     public FoundRoom(@NotNull LinkParticipant host, long number, @NotNull RoomSettings settings, @Nullable JoinRefusal joinRefusal,
@@ -70,7 +70,7 @@ public final class FoundRoom {
      * @param modId       the id of the mod the host runs, empty if it is not known
      * @param modVersion  the version of the mod the host runs, empty if it is not known
      * @param joinKey     the private room's join key, copied, or {@code null} for a public room
-     * @param joinRefusal the refusal the host gives this run (its mod identity differs from the room's), or {@code null} if this run can join
+     * @param joinRefusal the refusal the host gives this run (its session identity differs from the room's), or {@code null} if this run can join
      * @param latency     the estimated round trip time to the host
      */
     public FoundRoom(@NotNull LinkParticipant host, long number, @NotNull RoomSettings settings,
@@ -137,7 +137,7 @@ public final class FoundRoom {
     }
 
     /**
-     * @return {@code true} if this run can join the room: it runs the run's mod identity, has a free place and its game has not started, {@code false} otherwise
+     * @return {@code true} if this run can join the room: it runs the run's session identity, has a free place and its game has not started, {@code false} otherwise
      */
     public boolean isJoinable() {
         return this.joinRefusal == null && !this.settings.isStarted() && this.settings.getPlayers() < this.settings.getCapacity();

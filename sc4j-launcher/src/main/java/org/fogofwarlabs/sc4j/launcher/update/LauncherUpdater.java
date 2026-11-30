@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.catalog.ReleaseCheck;
 import org.fogofwarlabs.sc4j.catalog.github.*;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -68,7 +68,7 @@ public final class LauncherUpdater {
             return;
         }
 
-        for (String item : List.of(PackageSwap.JAVA_FOLDER, InstallLayout.LAUNCHER_FOLDER, InstallLayout.RUNTIME_FOLDER)) {
+        for (String item : List.of(InstallLayout.JAVA_FOLDER, InstallLayout.LAUNCHER_FOLDER, InstallLayout.RUNTIME_FOLDER)) {
             Path binaries = packageRoot.resolve(item).resolve(BINARY_FOLDER);
 
             if (Files.isDirectory(binaries)) {
@@ -80,7 +80,7 @@ public final class LauncherUpdater {
             }
         }
 
-        Path spawnHelper = packageRoot.resolve(PackageSwap.JAVA_FOLDER).resolve(LIBRARY_FOLDER).resolve(JAVA_SPAWN_HELPER);
+        Path spawnHelper = packageRoot.resolve(InstallLayout.JAVA_FOLDER).resolve(LIBRARY_FOLDER).resolve(JAVA_SPAWN_HELPER);
 
         if (Files.isRegularFile(spawnHelper)) {
             Files.setPosixFilePermissions(spawnHelper, EXECUTABLE);
@@ -253,7 +253,7 @@ public final class LauncherUpdater {
      * @throws IOException if the updater cannot be started
      */
     public @NotNull Process startUpdater(@NotNull Path packageRoot, long launcherProcessId, boolean windows) throws IOException {
-        Path binaries = packageRoot.resolve(PackageSwap.JAVA_FOLDER).resolve(BINARY_FOLDER);
+        Path binaries = packageRoot.resolve(InstallLayout.JAVA_FOLDER).resolve(BINARY_FOLDER);
         Path java = binaries.resolve(windows ? WINDOWS_JAVA : UNIX_JAVA);
         Path libraries = packageRoot.resolve(InstallLayout.LAUNCHER_FOLDER).resolve(LIBRARY_FOLDER);
         Path temporary = this.folder.getTemporaryDirectory();

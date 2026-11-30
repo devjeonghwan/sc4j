@@ -10,7 +10,7 @@ SC4J 엔진용 게임(모드)을 만드는 방법입니다. 각 장은 그 부�
 
 - 런타임 세션 하나에서 모드 하나가 자체 클래스 로더에서 실행됩니다.
 - **모드 id**는 설정 파일 `userdata/settings/<id>.json`, 저장 폴더 `userdata/mods/<id>/`(`ModStorage`: 리플레이, 저장 게임, 맵, 옵션), 로그 폴더 `userdata/logs/<id>/`의 이름입니다.
-- **모드 정체성**(`ModIdentity`)은 엔진 API 버전, 모드 id와 버전, jar 내용의 다이제스트, 모드가 추가한 정체성 데이터의 다이제스트입니다. 정체성이 같아야 함께 플레이하고 리플레이를 재생할 수 있습니다.
+- **모드 정체성**(`ModIdentity`, 모드 실행의 엔진 `SessionIdentity`)은 엔진 API 버전, 모드 id와 버전, jar 내용의 다이제스트, 모드가 추가한 정체성 데이터의 다이제스트입니다. 정체성이 같아야 함께 플레이하고 리플레이를 재생할 수 있습니다.
 - 런타임은 진입 클래스를 만들고(인자 없는 public 생성자), `Mod.initialize(ModContext)`, `Mod.register(ModRegistration)`을 호출하고, 등록된 것을 실행한 뒤 `Mod.close()`를 호출합니다.
 
 JDK 25와 이 저장소(Gradle 래퍼와 개발용 설치본)가 필요합니다.
@@ -436,7 +436,7 @@ for (String file : List.of("maps/first-field.json")) {
 
 자세히: [엔진 API 정책](api-policy.ko.md).
 
-- API는 `sc4j-base`, `sc4j-mod-manifest`, `sc4j-engine-core`, `-sim`, `-net`, `-client`, `sc4j-engine`, `sc4j-catalog`, `sc4j-translate`의 public, protected 클래스와 멤버이며 `api/*.api`에 나열됩니다. 각 클래스의 Javadoc이 계약입니다.
+- API는 `sc4j-base`, `sc4j-install`, `sc4j-mod-manifest`, `sc4j-engine-core`, `-sim`, `-net`, `-client`, `sc4j-engine`, `sc4j-catalog`, `sc4j-translate`의 public, protected 클래스와 멤버이며 `api/*.api`에 나열됩니다. 각 클래스의 Javadoc이 계약입니다.
 - API가 아닌 내부 요소(`@ApiStatus.Internal`): `engine.mod.loading`, `engine.client.render.gl`, `engine.client.audio.openal`, `GlfwClientHost`, `GlfwHostWindow`, `GlfwInput`, `GlfwKeyCodes`, `GlfwCursorSurface`, `WindowsTextInputMethod`, `WindowsSystemPointerSpeed`, `WindowsHostTickClock`. 대신 `engine.client.render`(`GraphicsDevice.getCurrent()`), `engine.client.audio`(`AudioDevice.openDefault()`), `engine.client.host` 인터페이스(`ClientHost.initialize()`. `HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `createCursorSurface`, 포커스, 클립보드, 끌어다 놓은 파일, 감마 램프, `getTextInputMethod`. `SystemPointerSpeed`, `HostTickClock`)를 씁니다.
 - SC4J 버전은 유의적 버전이며, 그 `MAJOR.MINOR`가 엔진 API 버전(`EngineVersion.CURRENT`)입니다. 모드 플러그인이 이 값을 매니페스트의 `engine` 필드에 씁니다. major는 모드를 깨뜨릴 수 있고 minor는 추가만 합니다. 0.x에서는 무엇이든 바뀔 수 있으며 `.api` 차이로 드러납니다.
 - 시뮬레이션 결과가 바뀌면 적어도 minor 버전을 올립니다. 리플레이와 저장 게임은 엔진 버전 사이에 호환되지 않습니다.
@@ -449,7 +449,7 @@ for (String file : List.of("maps/first-field.json")) {
 ## 18. 모드 테스트
 
 - 이 저장소 밖: jar를 빌드해 임시 설치본에 설치하고, 런타임을 헤드리스로 두 번, 리플레이로 한 번 실행해 프레임 해시를 비교합니다.
-- 배포되는 테스트 픽스처([API 정책](api-policy.ko.md#1-api란)): `RecordingCommunitySession`, `RecordingBeaconLink`(`sc4j-engine-net`), 127.0.0.1에서 NAT를 에뮬레이션하는 `ClientScenario`(`sc4j-beaconlink`), `FakeInstallationRecords`(`sc4j-mod-manifest`).
+- 배포되는 테스트 픽스처([API 정책](api-policy.ko.md#1-api란)): `RecordingCommunitySession`, `RecordingBeaconLink`(`sc4j-engine-net`), 127.0.0.1에서 NAT를 에뮬레이션하는 `ClientScenario`(`sc4j-beaconlink`), `FakeInstallationRecords`(`sc4j-install`).
 - 이 저장소 안: 테스트 JVM의 `RuntimeSession.run`(`DemoModTest`), 화면 밖 클라이언트(`DemoClientScenario`), 런타임 JVM 둘(`determinismCheck`).
 
 ## 19. 모드가 실행되는 두 방식

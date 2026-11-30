@@ -255,7 +255,7 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
     }
 
     /**
-     * Takes the channel of the next participant that joined the room: it passed the join check (the engine version and the mod identity are
+     * Takes the channel of the next participant that joined the room: it passed the join check (the engine version and the session identity are
      * the room's) and its channel opened. Returns at once when none waits.
      *
      * @return the channel, or {@code null} if no joined participant waits

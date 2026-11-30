@@ -238,3 +238,19 @@ public interface org.fogofwarlabs.sc4j.engine.mod.ModStorage {
   public default java.nio.file.Path getSettingsFile();
   public default org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders getMapFolders();
 }
+
+public final class org.fogofwarlabs.sc4j.engine.mod.identity.ModContentDigestUtils {
+  public static byte[] compute(java.nio.file.Path) throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity implements org.fogofwarlabs.sc4j.engine.identity.SessionIdentity {
+  public boolean equals(java.lang.Object);
+  public byte[] getContentDigest();
+  public byte[] getDataDigest();
+  public int hashCode();
+  public java.lang.String getEngineVersion();
+  public java.lang.String getModId();
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.base.version.SemanticVersion getModVersion();
+  public static org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity create(org.fogofwarlabs.sc4j.manifest.version.EngineVersion, org.fogofwarlabs.sc4j.manifest.ModManifest, byte[], java.util.List<byte[]>);
+}

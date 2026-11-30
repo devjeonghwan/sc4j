@@ -1,10 +1,9 @@
 package org.fogofwarlabs.sc4j.runtime.session;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.mod.ModStorage;
+import org.fogofwarlabs.sc4j.install.FolderPathUtils;
 import org.jetbrains.annotations.NotNull;
 
-import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 
 /**
@@ -40,24 +39,6 @@ public final class DirectoryModStorage implements ModStorage {
      */
     @Override
     public @NotNull Path resolve(@NotNull String relativePath) {
-        Path relative;
-
-        try {
-            relative = Path.of(relativePath);
-        } catch (InvalidPathException exception) {
-            throw Exceptions.newIllegalArgumentException(exception, "Invalid storage path: {0}", relativePath);
-        }
-
-        if (relative.isAbsolute() || relative.getRoot() != null) {
-            throw Exceptions.newIllegalArgumentException("A storage path must be relative: {0}", relativePath);
-        }
-
-        Path resolved = this.root.resolve(relative).normalize();
-
-        if (!resolved.startsWith(this.root)) {
-            throw Exceptions.newIllegalArgumentException("The storage path leaves the storage folder: {0}", relativePath);
-        }
-
-        return resolved;
+        return FolderPathUtils.resolve(this.root, relativePath);
     }
 }

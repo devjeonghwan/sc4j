@@ -22,10 +22,6 @@ import java.util.List;
  */
 public final class MapFolders {
     /**
-     * The map folder of a mod's storage.
-     */
-    public static final @NotNull String STORAGE_FOLDER = "maps";
-    /**
      * The subfolder of the first map folder that a mod's storage saves received maps to.
      */
     public static final @NotNull String DOWNLOAD_FOLDER = "downloads";

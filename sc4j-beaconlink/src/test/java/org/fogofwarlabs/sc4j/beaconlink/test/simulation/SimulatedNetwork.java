@@ -12,7 +12,7 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.test.ManualProtocolClock;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
+import org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantIdentity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -457,12 +457,12 @@ public final class SimulatedNetwork {
      *
      * @param configuration the client's configuration
      * @param nat           the client's NAT, or {@code null} for a public host
-     * @param identity      the client's mod identity
+     * @param identity      the client's participant identity
      * @param displayName   the client's display name
      * @param nodes         the addresses of the client's nodes, its node list
      * @return the added client
      */
-    public @NotNull SimulatedClient addClient(@NotNull ClientConfiguration configuration, @Nullable NatType nat, @NotNull ModIdentity identity,
+    public @NotNull SimulatedClient addClient(@NotNull ClientConfiguration configuration, @Nullable NatType nat, @NotNull ParticipantIdentity identity,
                                               @NotNull String displayName, @NotNull List<@NotNull InetSocketAddress> nodes) {
         IdentityKeyPair keyPair = this.createKeyPair();
         PlayerStamp stamp = PlayerStamp.solve(keyPair.getPublicKey(), displayName, configuration.getStampDifficulty());

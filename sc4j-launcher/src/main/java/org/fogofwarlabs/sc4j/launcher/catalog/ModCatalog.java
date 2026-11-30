@@ -1,14 +1,16 @@
 package org.fogofwarlabs.sc4j.launcher.catalog;
 
+import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.ModFiles;
+import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModArchive;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
-import org.fogofwarlabs.sc4j.manifest.settings.InstallationRecords;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationProblem;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationResult;
@@ -104,6 +106,21 @@ public final class ModCatalog {
     }
 
     /**
+     * Creates the store of a mod's settings values in an install: the mod's settings value file ({@link ModFiles#getSettingsFile()}) and the
+     * install's shared settings value file ({@link InstallLayout#getSharedSettingsFile()}).
+     *
+     * @param install  the install
+     * @param manifest the mod's manifest
+     * @return the created {@link SettingValueStore} instance
+     */
+    public static @NotNull SettingValueStore createSettingValueStore(@NotNull InstallLayout install, @NotNull ModManifest manifest) {
+        ModFiles files = install.getModFiles(manifest.getId());
+
+        return new SettingValueStore(manifest.getSettings(), new SettingValuesFile(files.getSettingsFile()),
+                                     new SettingValuesFile(install.getSharedSettingsFile()));
+    }
+
+    /**
      * Creates a {@link ModCatalog} instance without mods, for a folder that could not be scanned.
      *
      * @param modsDirectory the folder {@code <install>/mods}
@@ -181,7 +198,7 @@ public final class ModCatalog {
 
     private static void addSettingsIssues(@NotNull InstallLayout install, @NotNull InstallationRecords records, @NotNull ModManifest manifest,
                                           @NotNull List<@NotNull ModIssue> issues) {
-        SettingValueStore store = SettingValueStore.of(install, manifest);
+        SettingValueStore store = createSettingValueStore(install, manifest);
         SettingsSchema schema = manifest.getSettings();
         Map<String, Object> savedValues;
 

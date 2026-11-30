@@ -3,12 +3,13 @@ package org.fogofwarlabs.sc4j.engine.net.beaconlink.community;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.LatencyEstimate;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkPlayer;
+import org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantIdentity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Holds what a player's presence tells: the player, its display name (shown with the player's tag, {@code Name#abcd12}), the mod it runs
- * (id and version) and whether that is this run's mod identity, so that the two can play together, its status and away text, the channel it
+ * (id and version) and whether that is this run's session identity, so that the two can play together, its status and away text, the channel it
  * chats in, the estimated round trip time to the player and the number of the player's live connections (devices) it was merged from.
  */
 public final class PlayerPresence {
@@ -30,7 +31,7 @@ public final class PlayerPresence {
      * @param name             the player's display name
      * @param modId            the id of the mod the player runs
      * @param modVersion       the version of the mod the player runs
-     * @param playableTogether whether the player runs this run's mod identity, so that the two can play together
+     * @param playableTogether whether the player runs this run's session identity, so that the two can play together
      * @param status           the player's status
      * @param channel          the name of the channel the player chats in, or {@code null} for none
      * @param latency          the estimated round trip time to the player
@@ -47,7 +48,7 @@ public final class PlayerPresence {
      * @param name             the player's display name
      * @param modId            the id of the mod the player runs
      * @param modVersion       the version of the mod the player runs
-     * @param playableTogether whether the player runs this run's mod identity, so that the two can play together
+     * @param playableTogether whether the player runs this run's session identity, so that the two can play together
      * @param status           the player's status
      * @param awayText         the text the player shows while away, empty for none
      * @param channel          the name of the channel the player chats in, or {@code null} for none
@@ -96,21 +97,28 @@ public final class PlayerPresence {
     }
 
     /**
-     * @return the id of the mod the player runs
+     * @return the id of the mod the player runs, or the launcher's id while the player is in the launcher ({@link #isInLauncher()})
      */
     public @NotNull String getModId() {
         return this.modId;
     }
 
     /**
-     * @return the version of the mod the player runs
+     * @return {@code true} if the player shows this presence from the launcher rather than from a mod, {@code false} otherwise
+     */
+    public boolean isInLauncher() {
+        return ParticipantIdentity.isLauncherId(this.modId);
+    }
+
+    /**
+     * @return the version of the mod the player runs, or of the launcher
      */
     public @NotNull String getModVersion() {
         return this.modVersion;
     }
 
     /**
-     * @return {@code true} if the player runs this run's mod identity (engine version, mod version and content), so that the two can play together, {@code false} otherwise
+     * @return {@code true} if the player runs this run's session identity (engine version, mod version and content), so that the two can play together, {@code false} otherwise
      */
     public boolean canPlayTogether() {
         return this.playableTogether;

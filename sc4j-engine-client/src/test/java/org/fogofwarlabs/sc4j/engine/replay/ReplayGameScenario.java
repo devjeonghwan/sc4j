@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.replay;
 
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.engine.client.game.GameSession;
 import org.fogofwarlabs.sc4j.engine.client.game.GameSessionFactory;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
@@ -10,20 +11,15 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.map.*;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.manifest.ManifestException;
-import org.fogofwarlabs.sc4j.manifest.ModManifest;
-import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
-import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
@@ -52,26 +48,24 @@ public final class ReplayGameScenario {
     private static final int COMMAND_ID = 0;
     private static final int INSTRUCTION_LIMIT = 100000;
     private static final int DIGEST_LENGTH = 32;
+    private static final @NotNull String ENGINE_VERSION = "0.1";
+    private static final @NotNull String MOD_ID = "duel";
     private static final int @NotNull [] TEAM_COLORS = {0x2050E0, 0xE03020, 0xA0A0A0, 0x20C0C0};
     private static final int @NotNull [] TARGETS = {600, 140, 200, 420, 420, 120, 120, 420};
 
     /**
-     * Creates a {@link ModIdentity} instance of a run of the duel mod.
+     * Creates a {@link SessionIdentity} instance of a run of the duel mod.
      *
      * @param version the mod version
      * @param content the first byte of the content digest
-     * @return the created {@link ModIdentity} instance
-     * @throws ManifestException if the manifest is invalid
+     * @return the created {@link SessionIdentity} instance
      */
-    public static @NotNull ModIdentity createIdentity(@NotNull String version, int content) throws ManifestException {
-        String text = "{\"format\": 1, \"id\": \"duel\", \"name\": {\"en\": \"Duel\"}, \"version\": \"" + version +
-                      "\", \"engine\": \"0.1\", \"entry\": \"org.example.DuelMod\"}";
-        ModManifest manifest = ModManifestReader.parse(text.getBytes(StandardCharsets.UTF_8));
+    public static @NotNull SessionIdentity createIdentity(@NotNull String version, int content) {
         byte[] digest = new byte[DIGEST_LENGTH];
 
         digest[0] = (byte) content;
 
-        return ModIdentity.create(EngineVersion.CURRENT, manifest, digest, List.of());
+        return SessionIdentity.of(ENGINE_VERSION, MOD_ID, SemanticVersion.parse(version), digest, new byte[DIGEST_LENGTH]);
     }
 
     private static @Nullable Unit findUnit(@NotNull Game game, @NotNull Player owner) {
@@ -137,7 +131,7 @@ public final class ReplayGameScenario {
      * @param identity the identity of the run
      * @return the created {@link EngineReplayFormat} instance
      */
-    public @NotNull EngineReplayFormat createFormat(@NotNull ModIdentity identity) {
+    public @NotNull EngineReplayFormat createFormat(@NotNull SessionIdentity identity) {
         return new EngineReplayFormat(identity, this.commands, this.setupCodec);
     }
 

@@ -2154,7 +2154,6 @@ public final class org.fogofwarlabs.sc4j.engine.client.settings.SettingsGroup {
 public final class org.fogofwarlabs.sc4j.engine.client.settings.SettingsStore {
   public java.util.List<java.lang.String> getGroupNames();
   public org.fogofwarlabs.sc4j.engine.client.settings.SettingsGroup getGroup(java.lang.String);
-  public static final java.lang.String FILE_NAME = "sc4j-settings.json";
   public static org.fogofwarlabs.sc4j.engine.client.settings.SettingsStore read(java.nio.file.Path) throws java.io.IOException;
   public static void write(java.nio.file.Path, java.lang.String, java.util.Map<java.lang.String, ?>) throws java.io.IOException;
 }

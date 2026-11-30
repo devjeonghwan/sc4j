@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.update;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -30,11 +30,6 @@ import java.util.List;
  * item that cannot be restored keeps the new one. A failed move is tried again a few times.
  */
 public final class PackageSwap {
-    /**
-     * The Java runtime folder of the user package.
-     */
-    public static final @NotNull String JAVA_FOLDER = "java";
-
     /**
      * The start program of the launcher on Windows.
      */
@@ -68,7 +63,7 @@ public final class PackageSwap {
     /**
      * The items of the install an update replaces, in the order they are replaced.
      */
-    public static final @NotNull List<@NotNull String> ITEMS = List.of(JAVA_FOLDER, InstallLayout.LAUNCHER_FOLDER, InstallLayout.RUNTIME_FOLDER,
+    public static final @NotNull List<@NotNull String> ITEMS = List.of(InstallLayout.JAVA_FOLDER, InstallLayout.LAUNCHER_FOLDER, InstallLayout.RUNTIME_FOLDER,
                                                                        WINDOWS_PROGRAM, WINDOWS_CONSOLE_PROGRAM, WINDOWS_PROGRAM_FOLDER,
                                                                        WINDOWS_START_FILE, UNIX_START_FILE, MACOS_START_FILE, "LICENSE", "NOTICE",
                                                                        "licenses");

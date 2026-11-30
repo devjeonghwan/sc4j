@@ -6,9 +6,9 @@ import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
 import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.net.DatagramLink;
 import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
 import org.fogofwarlabs.sc4j.engine.net.TransportTimeouts;
@@ -34,7 +34,7 @@ import java.util.SplittableRandom;
  * connections of one account; a join the host refuses ends with its reason, and a join of a pair that cannot connect ends with the failure.
  */
 final class OverlayLobbyTest {
-    private static final @NotNull ModIdentity IDENTITY = ClientScenario.createIdentity("1.0.0");
+    private static final @NotNull SessionIdentity IDENTITY = ClientScenario.createIdentity("1.0.0");
     private static final long CHANNEL_STEP_MILLIS = 100L;
     private static final long CONNECT_MILLIS = 30_000L;
     private static final long GAME_MILLIS = 60_000L;
@@ -170,8 +170,8 @@ final class OverlayLobbyTest {
         this.scenario.close();
     }
 
-    private @NotNull BeaconLinkClient openClient(@NotNull PeerSocket node, @NotNull NatType type, @NotNull ModIdentity identity) throws IOException {
-        BeaconLinkClient client = this.scenario.openClient(identity, List.of(ClientScenario.listed(node)),
+    private @NotNull BeaconLinkClient openClient(@NotNull PeerSocket node, @NotNull NatType type, @NotNull SessionIdentity identity) throws IOException {
+        BeaconLinkClient client = this.scenario.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)),
                                                            this.scenario.openNat(type).openEndpoint());
 
         this.scenario.await(() -> client.getObservedAddress() != null, "the client registers");
@@ -236,7 +236,7 @@ final class OverlayLobbyTest {
         PeerSocket node = this.scenario.openNode(ClientScenario.createNodeConfiguration());
         BeaconLinkClient host = this.openClient(node, NatType.FULL_CONE, IDENTITY);
         BeaconLinkClient first = this.openClient(node, NatType.PORT_RESTRICTED, IDENTITY);
-        BeaconLinkClient second = this.scenario.openConnection(first, IDENTITY, List.of(ClientScenario.listed(node)));
+        BeaconLinkClient second = this.scenario.openConnection(first, ParticipantIdentity.of(IDENTITY), List.of(ClientScenario.listed(node)));
 
         this.scenario.await(() -> second.getObservedAddress() != null, "the account's second connection registers");
 

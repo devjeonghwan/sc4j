@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.mod.loading;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.catalog.ReleaseCheck;
 import org.fogofwarlabs.sc4j.engine.mod.Mod;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
 import org.fogofwarlabs.sc4j.testmod.ExampleMod;
@@ -29,6 +30,7 @@ final class ModClassLoaderTest {
             "org.fogofwarlabs.sc4j.base.",
             "org.fogofwarlabs.sc4j.catalog.",
             "org.fogofwarlabs.sc4j.engine.",
+            "org.fogofwarlabs.sc4j.install.",
             "org.fogofwarlabs.sc4j.manifest.",
             "org.fogofwarlabs.sc4j.translate."
     );
@@ -39,6 +41,7 @@ final class ModClassLoaderTest {
             Exceptions.class,
             ReleaseCheck.class,
             Mod.class,
+            InstallLayout.class,
             ModManifest.class,
             Translator.class
     );

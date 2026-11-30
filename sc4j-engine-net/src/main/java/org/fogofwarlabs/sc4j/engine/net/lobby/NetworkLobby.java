@@ -9,10 +9,10 @@ import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentityMismatch;
 import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
 import org.fogofwarlabs.sc4j.engine.net.PeerAddress;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
@@ -28,14 +28,14 @@ import java.security.SecureRandom;
 import java.util.*;
 
 /**
- * Runs the engine's network lobby of one game room: the host accepts joiners, checks each joiner's lobby protocol and {@link ModIdentity} and
+ * Runs the engine's network lobby of one game room: the host accepts joiners, checks each joiner's lobby protocol and {@link SessionIdentity} and
  * refuses it with its {@link JoinRefusal} reason, gives every member a participant number and a player slot (members may ask for another), and
  * starts the game by sending every member the session id, the turn timing, the participants' game addresses and the {@link GameSetup} with its
  * seed ({@link NetworkGameStart}). Each machine then creates its game from the setup and its transport and lockstep session from the start.
  * <p>
  * One lobby routine runs on two networks. On a local network the messages go over TCP and the game over UDP: a game address is the address
  * of a member's UDP endpoint. Over Beacon.Link a room the host publishes ({@link HostedRoom}) is the lobby: a joiner joins it through the
- * nodes (the host's channel checks the engine version and the mod identity first), the messages go reliably over the lobby port of the
+ * nodes (the host's channel checks the engine version and the session identity first), the messages go reliably over the lobby port of the
  * {@link LinkOverlay}, and a game address is the member's Beacon.Link participant. The host tells every member the participants of the others
  * and each member adds them to its overlay, so the members hold channels to each other (a full mesh) before the start; a member reports the
  * members its channels are open to, and the host starts only a room whose every pair of members has a channel, directly or through another
@@ -50,7 +50,7 @@ import java.util.*;
  * Wire format: every message is its length (four bytes) and its bytes, big-endian, starting with the message type (one byte); maps and factions
  * are in the wire forms of the {@link GameSetupCodec} ({@link GameSetupCodec#writeMap}, {@link GameSetupCodec#writeFaction}):
  * <ul>
- *     <li>greeting (1, joiner): the lobby protocol version (two bytes), the joiner's {@link ModIdentity} in its wire form, its name (modified
+ *     <li>greeting (1, joiner): the lobby protocol version (two bytes), the joiner's {@link SessionIdentity} in its wire form, its name (modified
  *     UTF-8) and the UDP port of its game endpoint (two bytes);</li>
  *     <li>welcome (2, host): the joiner's peer number (two bytes);</li>
  *     <li>refusal (3, host): the {@link JoinRefusal} code (one byte) and a text naming the host's identity (modified UTF-8); the host closes
@@ -176,7 +176,7 @@ public final class NetworkLobby implements GameLobby, Closeable {
      * @param lobbyAddress the local address of the lobby, for example {@code 127.0.0.1} with port {@code 0} for any free port
      * @param gameAddress  the address of the host's game endpoint; joiners use its port
      * @param hostName     the host's name
-     * @param identity     the host's mod identity, which every joiner must share
+     * @param identity     the host's session identity, which every joiner must share
      * @param codec        the codec of the game setup
      * @param maps         the maps of this machine
      * @param map          the room's first map, one of this machine's maps
@@ -187,7 +187,7 @@ public final class NetworkLobby implements GameLobby, Closeable {
      * @throws IllegalArgumentException if the capacity is below {@code 1} or above {@code 255}, or this machine does not have the map
      */
     public static @NotNull NetworkLobby host(@NotNull InetSocketAddress lobbyAddress, @NotNull InetSocketAddress gameAddress,
-                                             @NotNull String hostName, @NotNull ModIdentity identity, @NotNull GameSetupCodec codec,
+                                             @NotNull String hostName, @NotNull SessionIdentity identity, @NotNull GameSetupCodec codec,
                                              @NotNull LobbyMaps maps, @NotNull MapReference map, int @NotNull [] openSlots, int capacity) throws IOException {
         if (capacity < 1 || capacity > MAXIMUM_MEMBERS) {
             throw Exceptions.newIllegalArgumentException("Invalid lobby capacity: {0}", capacity);
@@ -225,7 +225,7 @@ public final class NetworkLobby implements GameLobby, Closeable {
      * @param overlay   the overlay of the room's session; the lobby opens its lobby port
      * @param clock     the clock of the lobby messages' resends
      * @param hostName  the host's name
-     * @param identity  the host's mod identity, which every joiner must share
+     * @param identity  the host's session identity, which every joiner must share
      * @param codec     the codec of the game setup
      * @param maps      the maps of this machine
      * @param map       the room's first map, one of this machine's maps
@@ -236,7 +236,7 @@ public final class NetworkLobby implements GameLobby, Closeable {
      * @throws IllegalStateException    if the overlay's lobby port is open already
      */
     public static @NotNull NetworkLobby host(@NotNull HostedRoom room, @NotNull LinkOverlay overlay, @NotNull NetworkClock clock,
-                                             @NotNull String hostName, @NotNull ModIdentity identity, @NotNull GameSetupCodec codec,
+                                             @NotNull String hostName, @NotNull SessionIdentity identity, @NotNull GameSetupCodec codec,
                                              @NotNull LobbyMaps maps, @NotNull MapReference map, int @NotNull [] openSlots, int capacity) {
         if (capacity < 1 || capacity > MAXIMUM_MEMBERS) {
             throw Exceptions.newIllegalArgumentException("Invalid lobby capacity: {0}", capacity);
@@ -260,14 +260,14 @@ public final class NetworkLobby implements GameLobby, Closeable {
      * @param hostAddress the address of the host's lobby, from the room discovery
      * @param gamePort    the UDP port of this machine's game endpoint
      * @param name        this member's name
-     * @param identity    this machine's mod identity
+     * @param identity    this machine's session identity
      * @param codec       the codec of the game setup
      * @param maps        the maps of this machine, which keep a map the host sends
      * @return the created {@link NetworkLobby} instance
      * @throws IOException if the connection cannot be opened
      */
     public static @NotNull NetworkLobby join(@NotNull InetSocketAddress hostAddress, int gamePort, @NotNull String name,
-                                             @NotNull ModIdentity identity, @NotNull GameSetupCodec codec, @NotNull LobbyMaps maps) throws IOException {
+                                             @NotNull SessionIdentity identity, @NotNull GameSetupCodec codec, @NotNull LobbyMaps maps) throws IOException {
         SocketChannel channel = SocketChannel.open();
 
         try {
@@ -292,14 +292,14 @@ public final class NetworkLobby implements GameLobby, Closeable {
      * @param overlay     the overlay of the channel's session; the lobby opens its lobby port
      * @param clock       the clock of the lobby messages' resends
      * @param name        this member's name
-     * @param identity    this machine's mod identity
+     * @param identity    this machine's session identity
      * @param codec       the codec of the game setup
      * @param maps        the maps of this machine, which keep a map the host sends
      * @return the created {@link NetworkLobby} instance
      * @throws IllegalStateException if the overlay's lobby port is open already
      */
     public static @NotNull NetworkLobby join(@NotNull ParticipantChannel hostChannel, @NotNull LinkOverlay overlay, @NotNull NetworkClock clock,
-                                             @NotNull String name, @NotNull ModIdentity identity, @NotNull GameSetupCodec codec,
+                                             @NotNull String name, @NotNull SessionIdentity identity, @NotNull GameSetupCodec codec,
                                              @NotNull LobbyMaps maps) {
         LinkLobbyPort port = new LinkLobbyPort(overlay, clock);
 
@@ -308,7 +308,7 @@ public final class NetworkLobby implements GameLobby, Closeable {
     }
 
 
-    private final @NotNull ModIdentity identity;
+    private final @NotNull SessionIdentity identity;
     private final @NotNull GameSetupCodec codec;
     private final @NotNull LobbyMaps maps;
     private final @NotNull String localName;
@@ -337,7 +337,7 @@ public final class NetworkLobby implements GameLobby, Closeable {
     private @Nullable NetworkGameStart start;
     private int nextPeerNumber;
 
-    private NetworkLobby(@NotNull ModIdentity identity, @NotNull GameSetupCodec codec, @NotNull LobbyMaps maps, @NotNull String localName,
+    private NetworkLobby(@NotNull SessionIdentity identity, @NotNull GameSetupCodec codec, @NotNull LobbyMaps maps, @NotNull String localName,
                          int gamePort, int @NotNull [] openSlots, int capacity,
                          @Nullable ServerSocketChannel server, @Nullable HostedRoom room, @Nullable LinkLobbyPort linkPort,
                          @Nullable LobbyConnection hostConnection) {
@@ -1003,19 +1003,19 @@ public final class NetworkLobby implements GameLobby, Closeable {
 
     private boolean handleGreeting(@NotNull Joiner joiner, @NotNull DataInputStream input) throws IOException {
         JoinRefusal refused = null;
-        ModIdentity joinerIdentity = null;
+        SessionIdentity joinerIdentity = null;
 
         if (input.readUnsignedShort() != PROTOCOL_VERSION) {
             refused = JoinRefusal.PROTOCOL_VERSION;
         } else {
             try {
-                joinerIdentity = ModIdentity.read(input);
+                joinerIdentity = SessionIdentity.read(input);
             } catch (IOException exception) {
                 refused = JoinRefusal.PROTOCOL_VERSION;
             }
         }
 
-        ModIdentityMismatch mismatch = joinerIdentity == null ? null : this.identity.findMismatch(joinerIdentity);
+        SessionIdentityMismatch mismatch = joinerIdentity == null ? null : this.identity.findMismatch(joinerIdentity);
 
         if (refused == null && mismatch != null) {
             refused = JoinRefusal.of(mismatch);

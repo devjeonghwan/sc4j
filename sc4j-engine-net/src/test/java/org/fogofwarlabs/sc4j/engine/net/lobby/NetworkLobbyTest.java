@@ -1,18 +1,15 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.net.*;
-import org.fogofwarlabs.sc4j.manifest.ManifestException;
-import org.fogofwarlabs.sc4j.manifest.ModManifest;
-import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
-import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -23,7 +20,6 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.channels.ServerSocketChannel;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -41,6 +37,8 @@ import java.util.stream.Stream;
 final class NetworkLobbyTest {
     private static final @NotNull InetSocketAddress LOOPBACK = new InetSocketAddress("127.0.0.1", 0);
     private static final int DIGEST_LENGTH = 32;
+    private static final @NotNull String ENGINE_VERSION = "0.1";
+    private static final @NotNull String MOD_ID = "duel";
     private static final int SCOUT_SLOT = 3;
     private static final int FRAME_COUNT = 600;
     private static final int PATROL_FRAME = 40;
@@ -111,15 +109,12 @@ final class NetworkLobbyTest {
         }
     }
 
-    private static @NotNull ModIdentity createIdentity(@NotNull String version, int content) throws ManifestException {
-        String text = "{\"format\": 1, \"id\": \"duel\", \"name\": {\"en\": \"Duel\"}, \"version\": \"" + version +
-                      "\", \"engine\": \"0.1\", \"entry\": \"org.example.DuelMod\"}";
-        ModManifest manifest = ModManifestReader.parse(text.getBytes(StandardCharsets.UTF_8));
+    private static @NotNull SessionIdentity createIdentity(@NotNull String version, int content) {
         byte[] digest = new byte[DIGEST_LENGTH];
 
         digest[0] = (byte) content;
 
-        return ModIdentity.create(EngineVersion.CURRENT, manifest, digest, List.of());
+        return SessionIdentity.of(ENGINE_VERSION, MOD_ID, SemanticVersion.parse(version), digest, new byte[DIGEST_LENGTH]);
     }
 
     private final @NotNull LockstepGameScenario scenario;
@@ -154,8 +149,8 @@ final class NetworkLobbyTest {
     }
 
     @Test
-    void a_started_game_reaches_the_joiner_and_runs_the_same_state_hash_every_frame_as_in_memory() throws IOException, ManifestException {
-        ModIdentity identity = createIdentity("1.0.0", 1);
+    void a_started_game_reaches_the_joiner_and_runs_the_same_state_hash_every_frame_as_in_memory() throws IOException {
+        SessionIdentity identity = createIdentity("1.0.0", 1);
         DatagramEndpoint hostGame = this.open();
         DatagramEndpoint joinerGame = this.open();
         NetworkLobby host = this.host(identity, hostGame.getLocalAddress(), new int[]{SCOUT_SLOT}, 2);
@@ -208,9 +203,8 @@ final class NetworkLobbyTest {
     }
 
     @Test
-    void a_joiner_receives_the_missing_map_chooses_its_faction_and_the_host_starts_once_every_member_is_ready() throws IOException,
-                                                                                                                       ManifestException {
-        ModIdentity identity = createIdentity("1.0.0", 1);
+    void a_joiner_receives_the_missing_map_chooses_its_faction_and_the_host_starts_once_every_member_is_ready() throws IOException {
+        SessionIdentity identity = createIdentity("1.0.0", 1);
         MemoryMaps joinerMaps = new MemoryMaps();
         NetworkLobby host = this.host(identity, this.open().getLocalAddress(), new int[]{0, 1}, 2);
         NetworkLobby joiner = this.join(host, identity, joinerMaps, this.open().getLocalAddress().getPort());
@@ -265,9 +259,8 @@ final class NetworkLobbyTest {
     }
 
     @Test
-    void a_joiner_with_folder_maps_saves_the_missing_map_and_has_it_in_the_next_room(@TempDir @NotNull Path folder) throws IOException,
-                                                                                                                           ManifestException {
-        ModIdentity identity = createIdentity("1.0.0", 1);
+    void a_joiner_with_folder_maps_saves_the_missing_map_and_has_it_in_the_next_room(@TempDir @NotNull Path folder) throws IOException {
+        SessionIdentity identity = createIdentity("1.0.0", 1);
         MapFolders folders = MapFolders.of(List.of(folder), MapFolders.DOWNLOAD_FOLDER);
         NetworkLobby host = this.host(identity, this.open().getLocalAddress(), new int[]{0, 1}, 3);
         NetworkLobby joiner = this.join(host, identity, new FolderLobbyMaps(folders, MAP_EXTENSION), this.open().getLocalAddress().getPort());
@@ -288,8 +281,8 @@ final class NetworkLobbyTest {
     }
 
     @Test
-    void request_slot_should_move_the_joiner_between_an_open_free_slot_and_the_observers() throws IOException, ManifestException {
-        ModIdentity identity = createIdentity("1.0.0", 1);
+    void request_slot_should_move_the_joiner_between_an_open_free_slot_and_the_observers() throws IOException {
+        SessionIdentity identity = createIdentity("1.0.0", 1);
         NetworkLobby host = this.host(identity, this.open().getLocalAddress(), new int[]{0, 1}, 2);
         NetworkLobby joiner = this.join(host, identity, this.hostMaps, this.open().getLocalAddress().getPort());
 
@@ -312,8 +305,8 @@ final class NetworkLobbyTest {
     }
 
     @Test
-    void a_joiner_with_another_mod_identity_is_refused_with_the_first_differing_part() throws IOException, ManifestException {
-        ModIdentity identity = createIdentity("1.0.0", 1);
+    void a_joiner_with_another_mod_identity_is_refused_with_the_first_differing_part() throws IOException {
+        SessionIdentity identity = createIdentity("1.0.0", 1);
         NetworkLobby host = this.host(identity, this.open().getLocalAddress(), new int[]{SCOUT_SLOT}, 3);
         NetworkLobby newer = this.join(host, createIdentity("1.0.1", 1), this.hostMaps, this.open().getLocalAddress().getPort());
         NetworkLobby changed = this.join(host, createIdentity("1.0.0", 2), this.hostMaps, this.open().getLocalAddress().getPort());
@@ -327,8 +320,8 @@ final class NetworkLobbyTest {
     }
 
     @Test
-    void a_full_room_refuses_a_joiner_and_a_leaving_joiner_frees_its_place() throws IOException, ManifestException {
-        ModIdentity identity = createIdentity("1.0.0", 1);
+    void a_full_room_refuses_a_joiner_and_a_leaving_joiner_frees_its_place() throws IOException {
+        SessionIdentity identity = createIdentity("1.0.0", 1);
         NetworkLobby host = this.host(identity, this.open().getLocalAddress(), new int[]{SCOUT_SLOT}, 2);
         NetworkLobby first = this.join(host, identity, this.hostMaps, this.open().getLocalAddress().getPort());
 
@@ -354,7 +347,7 @@ final class NetworkLobbyTest {
     }
 
     @Test
-    void a_joiner_whose_connection_is_refused_closes_its_lobby_and_later_polls_do_nothing() throws IOException, ManifestException {
+    void a_joiner_whose_connection_is_refused_closes_its_lobby_and_later_polls_do_nothing() throws IOException {
         InetSocketAddress unused;
 
         try (ServerSocketChannel server = ServerSocketChannel.open()) {
@@ -425,7 +418,7 @@ final class NetworkLobbyTest {
         return null;
     }
 
-    private @NotNull NetworkLobby host(@NotNull ModIdentity identity, @NotNull InetSocketAddress gameAddress, int @NotNull [] openSlots, int capacity) throws IOException {
+    private @NotNull NetworkLobby host(@NotNull SessionIdentity identity, @NotNull InetSocketAddress gameAddress, int @NotNull [] openSlots, int capacity) throws IOException {
         NetworkLobby lobby = NetworkLobby.host(LOOPBACK, gameAddress, "host", identity, this.codec, this.hostMaps, this.twinRocks, openSlots, capacity);
 
         this.lobbies.add(lobby);
@@ -433,7 +426,7 @@ final class NetworkLobbyTest {
         return lobby;
     }
 
-    private @NotNull NetworkLobby join(@NotNull NetworkLobby host, @NotNull ModIdentity identity, @NotNull LobbyMaps maps, int gamePort) throws IOException {
+    private @NotNull NetworkLobby join(@NotNull NetworkLobby host, @NotNull SessionIdentity identity, @NotNull LobbyMaps maps, int gamePort) throws IOException {
         NetworkLobby lobby = NetworkLobby.join(host.getLocalAddress(), gamePort, "joiner " + this.lobbies.size(), identity, this.codec, maps);
 
         this.lobbies.add(lobby);

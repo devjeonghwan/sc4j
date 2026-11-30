@@ -35,6 +35,8 @@ import org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository;
 import org.fogofwarlabs.sc4j.catalog.mods.ModIndex;
 import org.fogofwarlabs.sc4j.catalog.mods.ModRelease;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkConnectivity;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModCatalog;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModStatus;
@@ -67,8 +69,6 @@ import org.fogofwarlabs.sc4j.launcher.update.LauncherRelease;
 import org.fogofwarlabs.sc4j.launcher.update.LauncherUpdater;
 import org.fogofwarlabs.sc4j.manifest.ModFolder;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
-import org.fogofwarlabs.sc4j.manifest.settings.InstallationRecords;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile;
@@ -394,10 +394,10 @@ public final class LauncherWindow {
         this.playChatSound      = playChatSound;
         this.launcherLink       = launcherLink;
         this.translation        = translation;
-        this.settingsFile       = new LauncherSettingsFile(install.getLauncherSettingsFile());
-        this.nodesFile          = new NodeListFile(install.getNodesFile());
-        this.seedsFile          = new NodeListFile(install.getSeedsFile());
-        this.accountStore       = AccountStore.of(install.getBeaconLinkDirectory());
+        this.settingsFile       = new LauncherSettingsFile(install.getLauncherFiles().getSettingsFile());
+        this.nodesFile          = new NodeListFile(install.getBeaconLinkFiles().getNodesFile());
+        this.seedsFile          = new NodeListFile(install.getBeaconLinkFiles().getSeedsFile());
+        this.accountStore       = AccountStore.of(install.getBeaconLinkFiles().getDirectory());
         this.launcherUpdater    = new LauncherUpdater(install, releaseClient);
         this.modInstaller       = new ModInstaller(install, releaseClient);
         this.modIndex           = new ModIndex(releaseClient, ModIndex.DEFAULT_ADDRESS);
@@ -983,7 +983,7 @@ public final class LauncherWindow {
                 ModManifest manifest = entry.getManifest();
 
                 if (manifest != null) {
-                    LauncherWindow.this.openFolder.accept(LauncherWindow.this.install.getStorageFolder(manifest.getId(), folder));
+                    LauncherWindow.this.openFolder.accept(LauncherWindow.this.install.getModFiles(manifest.getId()).resolveFolder(folder.getPath()));
                 }
             }
         });

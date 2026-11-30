@@ -19,7 +19,6 @@ import org.fogofwarlabs.sc4j.beaconlink.test.mapping.GatewayScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.LoopbackNat;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatEndpoint;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.net.DatagramEndpoint;
 import org.fogofwarlabs.sc4j.engine.net.UdpDatagramEndpoint;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
@@ -49,8 +48,8 @@ import java.util.SplittableRandom;
  * request, the port mapping offered once a node observed its address, and the firewall check of the process's executable.
  */
 final class BeaconLinkClientTest {
-    private static final @NotNull ModIdentity IDENTITY = ClientScenario.createIdentity("1.0.0");
-    private static final @NotNull ModIdentity OTHER_IDENTITY = ClientScenario.createIdentity("1.0.1");
+    private static final @NotNull ParticipantIdentity IDENTITY = ClientScenario.createParticipant("1.0.0");
+    private static final @NotNull ParticipantIdentity OTHER_IDENTITY = ClientScenario.createParticipant("1.0.1");
     private static final @NotNull RoomSettings SETTINGS = new RoomSettings("Evening game", "Ashen Ford", 1, 4);
     private static final long REGISTRATION_REFRESH_MILLIS = 61_000L;
     private static final long NODE_DEATH_MILLIS = 70_000L;

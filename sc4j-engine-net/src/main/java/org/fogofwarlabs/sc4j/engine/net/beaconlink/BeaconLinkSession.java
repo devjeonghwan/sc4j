@@ -83,7 +83,7 @@ public interface BeaconLinkSession extends Closeable {
 
     /**
      * Starts a search for the rooms of the run's mod, of every version of it, at every registered node, and at the nodes that register while
-     * it runs; the rooms of the run's own mod identity are the joinable ones.
+     * it runs; the rooms of the run's own session identity are the joinable ones.
      *
      * @return the search
      */
@@ -115,7 +115,7 @@ public interface BeaconLinkSession extends Closeable {
 
     /**
      * Joins a room: opens a channel to the room's host and asks it to let this participant join. The host checks the engine version and the
-     * mod identity against its own and refuses a joiner that differs ({@link ChannelFailure#JOIN_REFUSED} with
+     * session identity against its own and refuses a joiner that differs ({@link ChannelFailure#JOIN_REFUSED} with
      * {@link ParticipantChannel#getJoinRefusal()}), a joiner of a private room that does not prove its password
      * ({@link JoinRefusal#WRONG_PASSWORD}), or a room it no longer holds ({@link ChannelFailure#ROOM_NOT_FOUND}).
      *

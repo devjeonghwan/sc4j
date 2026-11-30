@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.manifest.settings.value;
 
-import org.fogofwarlabs.sc4j.manifest.ModManifest;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
 import org.fogofwarlabs.sc4j.manifest.settings.*;
 import org.jetbrains.annotations.NotNull;
 
@@ -18,20 +17,6 @@ import java.util.Map;
  * only for a mod with shared settings.
  */
 public final class SettingValueStore {
-    /**
-     * Creates a {@link SettingValueStore} instance for a mod of an install, with its settings value file
-     * ({@link InstallLayout#getSettingsFile}) and the install's shared settings value file ({@link InstallLayout#getSharedSettingsFile()}).
-     *
-     * @param install  the install
-     * @param manifest the mod's manifest
-     * @return the created {@link SettingValueStore} instance
-     */
-    public static @NotNull SettingValueStore of(@NotNull InstallLayout install, @NotNull ModManifest manifest) {
-        return new SettingValueStore(manifest.getSettings(), new SettingValuesFile(install.getSettingsFile(manifest.getId())),
-                                     new SettingValuesFile(install.getSharedSettingsFile()));
-    }
-
-
     private final @NotNull SettingsSchema schema;
     private final @NotNull SettingValuesFile modFile;
     private final @NotNull SettingValuesFile sharedFile;

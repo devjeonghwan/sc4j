@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.launch;
 
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.link.LauncherLinkAddress;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationDevice;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -31,7 +31,7 @@ final class RuntimeCommandLineTest {
                                                        """;
 
     private static @NotNull Path getAccountDirectory(@NotNull InstallLayout install) {
-        return install.getBeaconLinkDirectory().resolve("accounts").resolve(ACCOUNT_ID);
+        return install.getBeaconLinkFiles().getDirectory().resolve("accounts").resolve(ACCOUNT_ID);
     }
 
     private static @NotNull Path writePrograms(@NotNull InstallLayout install, @NotNull Path javaHome, @NotNull String javaName) throws IOException {
@@ -55,8 +55,8 @@ final class RuntimeCommandLineTest {
         Path runtime = root.resolve("runtime");
         Path java = writePrograms(install, root.resolve("java"), "java.exe");
 
-        Files.createDirectories(install.getSeedsFile().getParent());
-        Files.writeString(install.getSeedsFile(), NODE_LIST);
+        Files.createDirectories(install.getBeaconLinkFiles().getSeedsFile().getParent());
+        Files.writeString(install.getBeaconLinkFiles().getSeedsFile(), NODE_LIST);
 
         RuntimeCommandLine commandLine = RuntimeCommandLine.create(install, "my-mod", jar, getAccountDirectory(install), true, null, null,
                                                                    TranslationDevice.AUTOMATIC, root.resolve("java"), true);
@@ -89,14 +89,14 @@ final class RuntimeCommandLineTest {
                                                  .getArguments().contains("--seeds"),
                                "without a list the peers file is the only seed source");
 
-        Files.createDirectories(install.getNodesFile().getParent());
-        Files.writeString(install.getNodesFile(), NODE_LIST);
+        Files.createDirectories(install.getBeaconLinkFiles().getNodesFile().getParent());
+        Files.writeString(install.getBeaconLinkFiles().getNodesFile(), NODE_LIST);
 
         List<String> arguments = RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null, null,
                                                            TranslationDevice.AUTOMATIC, directory, true)
                                                    .getArguments();
 
-        Assertions.assertEquals(install.getNodesFile().toString(), arguments.get(arguments.indexOf("--seeds") + 1));
+        Assertions.assertEquals(install.getBeaconLinkFiles().getNodesFile().toString(), arguments.get(arguments.indexOf("--seeds") + 1));
     }
 
     @Test

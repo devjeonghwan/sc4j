@@ -146,11 +146,11 @@ configure([project(':sc4j-engine-core'), project(':sc4j-engine-sim')]) { module 
 // Public API list (docs/api-policy.md): the API of an engine module is every public or protected class, constructor,
 // method and field of its main classes outside the internal elements: the packages and classes annotated ApiStatus.Internal, which stay
 // public for the engine's own modules and the runtime. apiDump writes it with the JDK's javap to api/<module>.api
-// (checked in); apiCheck, which "check" (and so "build") runs, fails when the compiled classes differ from that file. The base and the
-// manifest are listed too: mods compile against them through the engine. The catalog is the part of the mod API that a mod declares itself;
+// (checked in); apiCheck, which "check" (and so "build") runs, fails when the compiled classes differ from that file. The base, the install
+// layout and the manifest are listed too: mods compile against them through the engine. The catalog is the part of the mod API that a mod declares itself;
 // the translation contract is what the engine's mod context gives.
-def apiModules = ['sc4j-base', 'sc4j-mod-manifest', 'sc4j-engine-core', 'sc4j-engine-sim', 'sc4j-engine-net', 'sc4j-engine-client', 'sc4j-engine',
-                  'sc4j-catalog', 'sc4j-translate']
+def apiModules = ['sc4j-base', 'sc4j-install', 'sc4j-mod-manifest', 'sc4j-engine-core', 'sc4j-engine-sim', 'sc4j-engine-net', 'sc4j-engine-client',
+                  'sc4j-engine', 'sc4j-catalog', 'sc4j-translate']
 def apiToolMainClass = 'org.fogofwarlabs.sc4j.tools.api.ApiTool'
 def createApiToolConfiguration = { module ->
     def configuration = module.configurations.create('apiTool') {
@@ -163,7 +163,7 @@ def createApiToolConfiguration = { module ->
 
 // The modules whose test fixtures are published (the testFixtures variants of their component), with the API listing
 // api/<module>-test-fixtures.api of the tasks testFixturesApiDump and testFixturesApiCheck; check also builds their Javadoc.
-def publishedTestFixtureModules = ['sc4j-mod-manifest', 'sc4j-engine-net', 'sc4j-beaconlink-protocol', 'sc4j-beaconlink']
+def publishedTestFixtureModules = ['sc4j-install', 'sc4j-mod-manifest', 'sc4j-engine-net', 'sc4j-beaconlink-protocol', 'sc4j-beaconlink']
 // The listing file suffix, the task names and the report of each listed source set.
 def apiListings = [
     main        : [suffix: '', dump: 'apiDump', check: 'apiCheck', report: 'api-check'],
@@ -733,6 +733,8 @@ tasks.register('distribution', Zip) {
 // The modules published to Maven Central as org.fogofwarlabs.sc4j:<module>:<version>, with their POM descriptions.
 def publishedModules = [
     'sc4j-base'               : 'Generic base of the SC4J engine and its mods: exceptions, logging, binary and JSON helpers and small utilities.',
+    'sc4j-install'            : 'SC4J install layout: the programs, the mods, the user data, the files of each owner and the installation ' +
+                                'records of the computer.',
     'sc4j-mod-manifest'       : 'SC4J mod manifest (sc4j-mod.json), its settings schema and the settings value files.',
     'sc4j-engine-core'        : 'SC4J engine core: fixed-point math, the map grid, terrain, players, the state hash, content identities and ' +
                                 'resource models.',

@@ -305,7 +305,7 @@ final class PeerChannel implements ParticipantChannel, RequestOwner {
      * carries the proof of the password, made with this side's ephemeral key and the room's join key ({@link JoinProofUtils}).
      *
      * @param roomNumber the room number
-     * @param identity   this side's mod identity in its wire form
+     * @param identity   this side's session identity in its wire form
      * @param joinKey    the private room's join key, or {@code null} for a public room
      * @param password   the password of a private room
      */

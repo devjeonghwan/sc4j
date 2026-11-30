@@ -32,8 +32,8 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.topic.TopicKey;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.topic.TopicKind;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireReader;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireWriter;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentityMismatch;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch;
 import org.fogofwarlabs.sc4j.engine.net.DatagramEndpoint;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.CommunitySession;
@@ -53,7 +53,7 @@ import java.util.random.RandomGenerator;
 /**
  * Runs one Beacon.Link session of a client on one datagram endpoint: a {@link NodeSession} per seed of the run and per best
  * learned peers, rooms it publishes in its mod's topic ({@link TopicKey} of the run's mod id), room searches in that topic (the
- * rooms of the run's {@link ModIdentity}, by the fingerprint that is its wire form, and of the mod's other versions) and {@link PeerChannel}s
+ * rooms of the run's {@link SessionIdentity}, by the fingerprint that is its wire form, and of the mod's other versions) and {@link PeerChannel}s
  * to other participants. The session is one connection of the player's account: its participant is the player and the connection number
  * of the session, which every registration, room, signal and channel names, so that several sessions of one account (the launcher, a game,
  * another computer) are registered, host rooms and hold channels side by side, even to each other. The nodes carry only the signals that open
@@ -80,7 +80,7 @@ import java.util.random.RandomGenerator;
  * listed nodes are asked for their node lists again at a doubling interval, a bounded number of times ({@link NodeSession}), so that a session
  * started while its nodes knew few others learns the ones that join later.
  * <p>
- * The client checks the joins of its rooms: an offer that joins a room it holds is answered only when the joiner's mod identity (engine
+ * The client checks the joins of its rooms: an offer that joins a room it holds is answered only when the joiner's session identity (engine
  * version included) equals the run's; otherwise the client refuses it with the first differing part ({@link JoinRefusal}). It relays for
  * other participants: a relay frame from a participant it has a direct open channel to is passed on, still sealed, to another participant it
  * has a direct open channel to.
@@ -191,23 +191,23 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     }
 
     /**
-     * Creates the mod fingerprint of a run: its mod identity in the identity's wire form.
+     * Creates the mod fingerprint of a run: its participant identity in the identity's wire form.
      *
-     * @param identity the run's mod identity
+     * @param identity the run's participant identity
      * @return the created {@link ModFingerprint} instance
      * @throws IllegalArgumentException if the identity's wire form is longer than {@value ModFingerprint#MAXIMUM_LENGTH} bytes or has none
      */
-    public static @NotNull ModFingerprint createFingerprint(@NotNull ModIdentity identity) {
+    public static @NotNull ModFingerprint createFingerprint(@NotNull ParticipantIdentity identity) {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 
         try (DataOutputStream output = new DataOutputStream(bytes)) {
             identity.write(output);
         } catch (IOException exception) {
-            throw Exceptions.newIllegalArgumentException(exception, "The mod identity {0} has no wire form.", identity.describe());
+            throw Exceptions.newIllegalArgumentException(exception, "The participant identity {0} has no wire form.", identity.describe());
         }
 
         if (bytes.size() > ModFingerprint.MAXIMUM_LENGTH) {
-            throw Exceptions.newIllegalArgumentException("The mod identity {0} has {1} bytes in its wire form, more than {2}.",
+            throw Exceptions.newIllegalArgumentException("The participant identity {0} has {1} bytes in its wire form, more than {2}.",
                                                          identity.describe(), bytes.size(), ModFingerprint.MAXIMUM_LENGTH);
         }
 
@@ -236,14 +236,14 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     }
 
     /**
-     * Reads the mod identity of a fingerprint, the identity's wire form.
+     * Reads the session identity of a fingerprint, the identity's wire form.
      *
      * @param fingerprint the fingerprint
-     * @return the mod identity, or {@code null} if the fingerprint is no mod identity
+     * @return the session identity, or {@code null} if the fingerprint is no session identity (the launcher's, for example)
      */
-    static @Nullable ModIdentity readIdentity(@NotNull ModFingerprint fingerprint) {
+    static @Nullable SessionIdentity readIdentity(@NotNull ModFingerprint fingerprint) {
         try (DataInputStream input = new DataInputStream(new ByteArrayInputStream(fingerprint.getBytes()))) {
-            ModIdentity identity = ModIdentity.read(input);
+            SessionIdentity identity = SessionIdentity.read(input);
 
             return input.available() > 0 ? null : identity;
         } catch (IOException exception) {
@@ -261,7 +261,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     private final long connection;
     private final long connectionStartMillis;
     private final @NotNull LinkParticipant participant;
-    private final @NotNull ModIdentity identity;
+    private final @NotNull ParticipantIdentity identity;
     private final @NotNull ModFingerprint fingerprint;
     private final @NotNull TopicKey topic;
     private final @NotNull PlayerStamp stamp;
@@ -311,14 +311,14 @@ public final class BeaconLinkClient implements BeaconLinkSession {
      * @param keyPair       the player's key pair
      * @param stamp         the player's stamp of the key, whose name other participants see
      * @param connection    the session's connection number, random and kept for the session's life
-     * @param identity      the run's mod identity
+     * @param identity      the run's participant identity
      * @param knownNodes    the run's seeds and the shared learned peers, which the session records what it finds into
      * @param setup         the run's setup, which keeps the friends, or {@code null} to keep them in memory only
      * @param endpoint      the datagram endpoint; the session closes it
-     * @throws IllegalArgumentException if the display name is too long or the mod identity does not fit a fingerprint
+     * @throws IllegalArgumentException if the display name is too long or the participant identity does not fit a fingerprint
      */
     public BeaconLinkClient(@NotNull ClientConfiguration configuration, @NotNull ProtocolClock clock, @NotNull RandomGenerator random,
-                            @NotNull IdentityKeyPair keyPair, @NotNull PlayerStamp stamp, long connection, @NotNull ModIdentity identity,
+                            @NotNull IdentityKeyPair keyPair, @NotNull PlayerStamp stamp, long connection, @NotNull ParticipantIdentity identity,
                             @NotNull KnownNodes knownNodes, @Nullable ClientSetup setup,
                             @NotNull DatagramEndpoint endpoint) {
         if (!stamp.getKey().equals(keyPair.getPublicKey())) {
@@ -336,7 +336,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
         this.participant           = LinkParticipant.of(LinkPlayer.of(keyPair.getPublicKey().getBytes()), connection);
         this.identity              = identity;
         this.fingerprint           = createFingerprint(identity);
-        this.topic                 = TopicKey.of(TopicKind.MOD, identity.getModId());
+        this.topic                 = TopicKey.of(TopicKind.MOD, identity.getId());
         this.stamp                 = stamp;
 
         this.endpoint          = endpoint;
@@ -578,9 +578,9 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     }
 
     /**
-     * @return the run's mod identity
+     * @return the run's participant identity
      */
-    @NotNull ModIdentity getIdentity() {
+    @NotNull ParticipantIdentity getIdentity() {
         return this.identity;
     }
 
@@ -852,7 +852,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     }
 
     /**
-     * Starts a search for the rooms of the run's mod identity at every registered node, and at the nodes that register while it runs.
+     * Starts a search for the rooms of the run's session identity at every registered node, and at the nodes that register while it runs.
      *
      * @return the search
      */
@@ -911,7 +911,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
 
     /**
      * Joins a room: opens a channel to the room's host and asks it to let this participant join. The host checks the engine version and the
-     * mod identity against its own and refuses a joiner that differs ({@link ChannelFailure#JOIN_REFUSED} with
+     * session identity against its own and refuses a joiner that differs ({@link ChannelFailure#JOIN_REFUSED} with
      * {@link ParticipantChannel#getJoinRefusal()}), a joiner of a private room that does not prove its password
      * ({@link JoinRefusal#WRONG_PASSWORD}), or a room it no longer holds ({@link ChannelFailure#ROOM_NOT_FOUND}). The join goes to the host's
      * connection that holds the room, whatever other connections the host's account has. When the session shares no node with the host, it
@@ -1757,20 +1757,26 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     }
 
     /**
-     * Compares another run's mod identity, in its fingerprint form, with this run's: the refusal a host gives a joiner that differs, or this
+     * Compares another run's session identity, in its fingerprint form, with this run's: the refusal a host gives a joiner that differs, or this
      * run's search a room that differs.
      *
      * @param other the other run's fingerprint
-     * @return the first differing part as a refusal ({@link JoinRefusal#PROTOCOL_VERSION} if the fingerprint is no mod identity), or {@code null} if the identities are equal
+     * @return the first differing part as a refusal ({@link JoinRefusal#PROTOCOL_VERSION} if the fingerprint is no session identity,
+     *         {@link JoinRefusal#MOD_ID} if this run is the launcher), or {@code null} if the identities are equal
      */
     @Nullable JoinRefusal findJoinRefusal(@NotNull ModFingerprint other) {
-        ModIdentity otherIdentity = readIdentity(other);
+        SessionIdentity session = this.identity.getSession();
+        SessionIdentity otherIdentity = readIdentity(other);
 
         if (otherIdentity == null) {
             return JoinRefusal.PROTOCOL_VERSION;
         }
 
-        ModIdentityMismatch mismatch = this.identity.findMismatch(otherIdentity);
+        if (session == null) {
+            return JoinRefusal.MOD_ID;
+        }
+
+        SessionIdentityMismatch mismatch = session.findMismatch(otherIdentity);
 
         return mismatch == null ? null : JoinRefusal.of(mismatch);
     }

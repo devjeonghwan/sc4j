@@ -1,12 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentityMismatch;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Names why a {@link NetworkLobby} host refused a joiner: another lobby protocol, a mod identity that differs (by its first differing part,
- * {@link ModIdentityMismatch}), a full room, a started game or a wrong password of a private room. The code is the reason's byte on the wire.
+ * Names why a {@link NetworkLobby} host refused a joiner: another lobby protocol, a session identity that differs (by its first differing part,
+ * {@link SessionIdentityMismatch}), a full room, a started game or a wrong password of a private room. The code is the reason's byte on the wire.
  */
 public enum JoinRefusal {
     /**
@@ -47,12 +47,12 @@ public enum JoinRefusal {
     WRONG_PASSWORD(9, "wrong password");
 
     /**
-     * Returns the refusal of a mod identity mismatch.
+     * Returns the refusal of a session identity mismatch.
      *
      * @param mismatch the first differing part of the identities
      * @return the refusal
      */
-    public static @NotNull JoinRefusal of(@NotNull ModIdentityMismatch mismatch) {
+    public static @NotNull JoinRefusal of(@NotNull SessionIdentityMismatch mismatch) {
         return switch (mismatch) {
             case ENGINE_VERSION -> ENGINE_VERSION;
             case MOD_ID -> MOD_ID;

@@ -7,6 +7,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModCatalog;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
 import org.fogofwarlabs.sc4j.launcher.form.FormField;
@@ -15,8 +16,6 @@ import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.ui.ComponentUtils;
 import org.fogofwarlabs.sc4j.launcher.ui.Spacing;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
-import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -29,7 +28,7 @@ import java.util.Map;
  * Shows the Mods screen: the mod list on the left and the selected mod's details on the right. The settings form of each
  * mod is created once from its saved values and kept while the screen lives, so edits survive switching between mods. Every change of a
  * form, invalid values and a reset to the defaults included, is saved at once to the mod's settings value file and the shared settings
- * value file ({@link SettingValueStore#of}); a failed save is logged and the form keeps the values. The field of a shared setting is created
+ * value file ({@link ModCatalog#createSettingValueStore}); a failed save is logged and the form keeps the values. The field of a shared setting is created
  * once per shared name and used by the forms of every mod that declares it. The details show the newer release of a mod when the launcher
  * has found one ({@link #setUpdates}).
  */
@@ -162,7 +161,7 @@ public final class ModsScreen {
 
     private @NotNull Map<@NotNull String, ?> readSavedValues(@NotNull ModManifest manifest) {
         try {
-            return SettingValueStore.of(this.install, manifest).read();
+            return ModCatalog.createSettingValueStore(this.install, manifest).read();
         } catch (IOException | SettingValuesException exception) {
             // The catalog lists the unreadable file as a settings issue; the form starts from the defaults.
             return Map.of();
@@ -181,7 +180,7 @@ public final class ModsScreen {
         }
 
         try {
-            form.save(SettingValueStore.of(this.install, manifest));
+            form.save(ModCatalog.createSettingValueStore(this.install, manifest));
         } catch (IOException | SettingValuesException exception) {
             LOGGER.warning("The settings of {0} cannot be saved: {1}", manifest.getId(), exception.getMessage());
         }

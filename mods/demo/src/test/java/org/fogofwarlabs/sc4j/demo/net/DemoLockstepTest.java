@@ -24,6 +24,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.FoundRoom;
+import org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.RoomSearch;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMember;
@@ -447,7 +448,7 @@ final class DemoLockstepTest {
      */
     private static @NotNull BeaconLinkClient openLinkClient(@NotNull ClientScenario link, @NotNull PeerSocket node, @NotNull NatType type,
                                                             @NotNull ModIdentity identity) throws IOException {
-        BeaconLinkClient client = link.openClient(identity, List.of(ClientScenario.listed(node)), link.openNat(type).openEndpoint());
+        BeaconLinkClient client = link.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)), link.openNat(type).openEndpoint());
 
         link.await(() -> client.getObservedAddress() != null, "the client registers");
 

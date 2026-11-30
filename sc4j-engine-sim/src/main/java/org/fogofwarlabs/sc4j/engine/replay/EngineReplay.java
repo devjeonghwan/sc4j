@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.engine.replay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -18,7 +18,7 @@ import java.util.List;
  * not bound to the game that recorded it.
  */
 public final class EngineReplay {
-    private final @NotNull ModIdentity identity;
+    private final @NotNull SessionIdentity identity;
     private final @NotNull GameSetup setup;
     private final long loopCount;
     private final @NotNull List<@NotNull RecordedCommand> commands;
@@ -33,7 +33,7 @@ public final class EngineReplay {
      * @param commands    the commands in the order they ran; copied
      * @param checkpoints the state hash checkpoints in loop order; copied
      */
-    EngineReplay(@NotNull ModIdentity identity, @NotNull GameSetup setup, long loopCount, @NotNull List<@NotNull RecordedCommand> commands,
+    EngineReplay(@NotNull SessionIdentity identity, @NotNull GameSetup setup, long loopCount, @NotNull List<@NotNull RecordedCommand> commands,
                  @NotNull List<@NotNull StateCheckpoint> checkpoints) {
         this.identity    = identity;
         this.setup       = setup;
@@ -45,7 +45,7 @@ public final class EngineReplay {
     /**
      * @return the identity of the mod that recorded the game
      */
-    public @NotNull ModIdentity getIdentity() {
+    public @NotNull SessionIdentity getIdentity() {
         return this.identity;
     }
 

@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.net.discovery;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.net.DatagramEndpoint;
 import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
 import org.jetbrains.annotations.NotNull;
@@ -16,11 +16,11 @@ import java.util.List;
 /**
  * Finds the game rooms of a LAN over UDP and announces the local one: the engine's default room discovery. A client sends a query to an
  * address (the LAN's broadcast address, or a host's address directly) and every host there answers with its room; a host may also announce its
- * room unasked. Each found room carries the address of its network lobby and how its mod identity differs from the local one; a room that
+ * room unasked. Each found room carries the address of its network lobby and how its session identity differs from the local one; a room that
  * was not announced again within {@link #ROOM_EXPIRY_MILLIS} is forgotten.
  * <p>
  * Wire format, big-endian: {@link #MAGIC} (two bytes), {@link #PROTOCOL_VERSION} (one byte) and the message type (one byte), then for a room
- * (type 2) the room's {@link ModIdentity} in its wire form, its name and its host's name (modified UTF-8), the lobby port (two bytes), the
+ * (type 2) the room's {@link SessionIdentity} in its wire form, its name and its host's name (modified UTF-8), the lobby port (two bytes), the
  * member count, the capacity and the open flag (one byte each). A query (type 1) has no body. Other datagrams are ignored.
  * <p>
  * The discovery is not thread-safe and never blocks; the caller polls it ({@link #poll()}).
@@ -50,7 +50,7 @@ public final class LanRoomDiscovery {
 
     private final @NotNull DatagramEndpoint endpoint;
     private final @NotNull NetworkClock clock;
-    private final @NotNull ModIdentity identity;
+    private final @NotNull SessionIdentity identity;
 
     private final @NotNull ByteBuffer receiveBuffer;
     private final @NotNull List<@NotNull DiscoveredRoom> rooms;
@@ -61,9 +61,9 @@ public final class LanRoomDiscovery {
      *
      * @param endpoint the local datagram endpoint, which the caller closes
      * @param clock    the clock of the room expiry
-     * @param identity the local mod identity, which found rooms are compared with
+     * @param identity the local session identity, which found rooms are compared with
      */
-    public LanRoomDiscovery(@NotNull DatagramEndpoint endpoint, @NotNull NetworkClock clock, @NotNull ModIdentity identity) {
+    public LanRoomDiscovery(@NotNull DatagramEndpoint endpoint, @NotNull NetworkClock clock, @NotNull SessionIdentity identity) {
         this.endpoint = endpoint;
         this.clock    = clock;
         this.identity = identity;
@@ -215,7 +215,7 @@ public final class LanRoomDiscovery {
         DataInputStream input = new DataInputStream(new ByteArrayInputStream(body));
 
         try {
-            ModIdentity announced = ModIdentity.read(input);
+            SessionIdentity announced = SessionIdentity.read(input);
             String name = input.readUTF();
             String hostName = input.readUTF();
             int lobbyPort = input.readUnsignedShort();

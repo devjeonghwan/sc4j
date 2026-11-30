@@ -1,9 +1,10 @@
 package org.fogofwarlabs.sc4j.launcher.launch;
 
-import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.PeerStore;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.NodeListFile;
+import org.fogofwarlabs.sc4j.install.BeaconLinkFiles;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.fogofwarlabs.sc4j.launcher.link.LauncherLinkAddress;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationDevice;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -95,8 +96,11 @@ public final class RuntimeCommandLine {
                                                      @Nullable String translationPreset, @NotNull TranslationDevice translationDevice,
                                                      @NotNull Path javaHome, boolean windows) {
         List<String> arguments = new ArrayList<>();
-        Path settingsFile = install.getSettingsFile(modId);
-        Path seedsFile = new NodeListFile(install.getNodesFile()).selectExistingOr(new NodeListFile(install.getSeedsFile())).getPath();
+        ModFiles files = install.getModFiles(modId);
+        BeaconLinkFiles beaconLinkFiles = install.getBeaconLinkFiles();
+        Path settingsFile = files.getSettingsFile();
+        NodeListFile nodesFile = new NodeListFile(beaconLinkFiles.getNodesFile());
+        Path seedsFile = nodesFile.selectExistingOr(new NodeListFile(beaconLinkFiles.getSeedsFile())).getPath();
         Path java = getJavaProgram(javaHome, windows);
         List<String> launchArguments = readLaunchArguments(install);
         Path missingProgram = findMissingProgram(install, java, launchArguments != null);
@@ -114,9 +118,9 @@ public final class RuntimeCommandLine {
         arguments.add(SETTINGS_OPTION);
         arguments.add(settingsFile.toString());
         arguments.add(STORAGE_OPTION);
-        arguments.add(install.getStorageDirectory(modId).toString());
+        arguments.add(files.getStorageDirectory().toString());
         arguments.add(LOG_OPTION);
-        arguments.add(install.getLogDirectory(modId).toString());
+        arguments.add(files.getLogDirectory().toString());
         arguments.add(ACCOUNT_OPTION);
         arguments.add(accountDirectory.toAbsolutePath().normalize().toString());
 
@@ -126,7 +130,7 @@ public final class RuntimeCommandLine {
         }
 
         arguments.add(PEERS_OPTION);
-        arguments.add(install.getBeaconLinkDirectory().resolve(PeerStore.FILE_NAME).toString());
+        arguments.add(beaconLinkFiles.getPeersFile().toString());
 
         if (!portMapping) {
             arguments.add(NO_PORT_MAPPING_OPTION);
@@ -150,7 +154,7 @@ public final class RuntimeCommandLine {
         Map<String, String> environment = launcherLink == null ? Map.of()
                                                                : Map.of(LauncherLinkAddress.TOKEN_ENVIRONMENT_VARIABLE, launcherLink.getTokenText());
 
-        return new RuntimeCommandLine(arguments, environment, install.getRoot(), settingsFile, install.getLogDirectory(modId), missingProgram);
+        return new RuntimeCommandLine(arguments, environment, install.getRoot(), settingsFile, files.getLogDirectory(), missingProgram);
     }
 
     /**

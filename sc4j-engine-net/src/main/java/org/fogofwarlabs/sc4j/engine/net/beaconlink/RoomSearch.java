@@ -8,7 +8,7 @@ import java.util.List;
 /**
  * Holds one search for the rooms of the run's mod: the rooms of the mod's topic, of every version of the mod. It lists the topic's rooms at
  * every registered node, page by page, keeps the newest signed advertisement of each room and drops withdrawn and expired ones. The rooms of
- * the run's own mod identity are the joinable ones ({@link #getRooms()}); the rooms of another version or content of the mod are listed
+ * the run's own session identity are the joinable ones ({@link #getRooms()}); the rooms of another version or content of the mod are listed
  * apart with the refusal their hosts give this run ({@link #getOtherRooms()}). It is complete when every node has answered, failed, or
  * settled without a registration.
  */
@@ -19,7 +19,7 @@ public interface RoomSearch {
     boolean isComplete();
 
     /**
-     * Returns the rooms of the run's own mod identity found so far, which this run can join. The list is complete when {@link #isComplete()} is
+     * Returns the rooms of the run's own session identity found so far, which this run can join. The list is complete when {@link #isComplete()} is
      * {@code true}.
      *
      * @return the rooms, ordered by host and room number

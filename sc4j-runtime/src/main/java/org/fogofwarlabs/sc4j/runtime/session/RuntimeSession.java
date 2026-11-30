@@ -23,10 +23,15 @@ import org.fogofwarlabs.sc4j.engine.mod.identity.ModContentDigestUtils;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.mod.loading.LoadedMod;
 import org.fogofwarlabs.sc4j.engine.mod.loading.ModLoader;
+import org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayFormat;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayFormatFactory;
 import org.fogofwarlabs.sc4j.engine.save.SaveFormat;
 import org.fogofwarlabs.sc4j.engine.save.SaveFormatFactory;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.ModFiles;
+import org.fogofwarlabs.sc4j.install.TranslationFiles;
+import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
 import org.fogofwarlabs.sc4j.launcher.link.LauncherLinkAddress;
 import org.fogofwarlabs.sc4j.launcher.link.LauncherLinkClient;
 import org.fogofwarlabs.sc4j.launcher.link.LauncherLinkException;
@@ -34,8 +39,6 @@ import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModArchive;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
-import org.fogofwarlabs.sc4j.manifest.install.InstallLayout;
-import org.fogofwarlabs.sc4j.manifest.settings.InstallationRecords;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
@@ -48,7 +51,6 @@ import org.fogofwarlabs.sc4j.runtime.cli.RuntimeCommandLine;
 import org.fogofwarlabs.sc4j.translate.Translator;
 import org.fogofwarlabs.sc4j.translate.service.TranslationPresetUtils;
 import org.fogofwarlabs.sc4j.translate.service.TranslationService;
-import org.fogofwarlabs.sc4j.translate.service.TranslationStorage;
 import org.fogofwarlabs.sc4j.translate.service.link.LinkTranslator;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationModelOptions;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationPreset;
@@ -239,16 +241,17 @@ public final class RuntimeSession {
 
         ModArchive archive = this.readArchive(modJar);
         ModManifest manifest = archive.getManifest();
+        ModFiles files = install.getModFiles(manifest.getId());
 
         if (this.logFile == null) {
-            this.openLog(install.getLogDirectory(manifest.getId()), false);
+            this.openLog(files.getLogDirectory(), false);
         }
 
         LOGGER.info("MOD: {0} {1} (engine {2}, entry {3})", manifest.getId(), manifest.getVersion(), manifest.getEngine(), manifest.getEntry());
         this.connectLauncherLink();
 
-        SettingValues settings = this.readSettings(install, manifest);
-        ModStorage storage = this.openStorage(install, manifest.getId());
+        SettingValues settings = this.readSettings(install, files, manifest);
+        ModStorage storage = this.openStorage(files);
         LoadedMod loaded = this.loadMod(archive);
         Mod mod = loaded.getMod();
         Translator translator = this.openTranslator(install);
@@ -324,15 +327,15 @@ public final class RuntimeSession {
      * the command line names for the time after the link closes; without a link a local {@link TranslationService} of that preset; else the
      * unavailable translator. The translator is closed by a shutdown step.
      *
-     * @param install the install, whose translation storage holds the presets
+     * @param install the install, whose translation files hold the presets
      * @return the translator of the run
      */
     private @NotNull Translator openTranslator(@NotNull InstallLayout install) {
         String presetId = this.commandLine.getTranslationPreset();
         TranslationPreset preset = presetId == null ? null : TranslationPresetUtils.findPreset(presetId);
-        TranslationStorage storage = TranslationStorage.of(install.getUserDataDirectory());
+        TranslationFiles translationFiles = install.getTranslationFiles();
         TranslationModelOptions options = new TranslationModelOptions(this.commandLine.getTranslationDevice());
-        Supplier<TranslationService> localFactory = preset == null ? null : () -> new TranslationService(preset, options, storage);
+        Supplier<TranslationService> localFactory = preset == null ? null : () -> new TranslationService(preset, options, translationFiles);
         LauncherLinkClient link = this.launcherLink;
 
         if (presetId != null && preset == null) {
@@ -466,11 +469,10 @@ public final class RuntimeSession {
         return archive;
     }
 
-    private @NotNull SettingValues readSettings(@NotNull InstallLayout install, @NotNull ModManifest manifest) throws SessionFailure {
+    private @NotNull SettingValues readSettings(@NotNull InstallLayout install, @NotNull ModFiles files, @NotNull ModManifest manifest) throws SessionFailure {
         Path configured = this.commandLine.getSettings();
-        SettingValueStore store = new SettingValueStore(manifest.getSettings(),
-                                                        new SettingValuesFile(configured != null ? configured
-                                                                                                 : install.getSettingsFile(manifest.getId())),
+        Path modFile = configured != null ? configured : files.getSettingsFile();
+        SettingValueStore store = new SettingValueStore(manifest.getSettings(), new SettingValuesFile(modFile),
                                                         new SettingValuesFile(install.getSharedSettingsFile()));
 
         LOGGER.info("SETTINGS: {0}, shared {1}", store.getModFile().getPath(), store.getSharedFile().getPath());
@@ -488,9 +490,9 @@ public final class RuntimeSession {
         }
     }
 
-    private @NotNull ModStorage openStorage(@NotNull InstallLayout install, @NotNull String modId) throws SessionFailure {
+    private @NotNull ModStorage openStorage(@NotNull ModFiles files) throws SessionFailure {
         Path configured = this.commandLine.getStorage();
-        Path root = configured != null ? configured : install.getStorageDirectory(modId);
+        Path root = configured != null ? configured : files.getStorageDirectory();
 
         try {
             Files.createDirectories(root);
@@ -613,7 +615,7 @@ public final class RuntimeSession {
         Path replay = this.commandLine.getReplay();
         ReplayFormat replayFormat = replay == null ? null : this.findReplayFormat(replay, identity, replayFormats);
         ClientBeaconLink beaconLink = beaconLinkSetup == null ? null
-                                                              : ClientBeaconLink.create(beaconLinkSetup, identity, this.commandLine.isPortMapping());
+                                                              : ClientBeaconLink.create(beaconLinkSetup, ParticipantIdentity.of(identity), this.commandLine.isPortMapping());
 
         if (beaconLink != null) {
             this.shutdownSteps.push(beaconLink::close);

@@ -6,7 +6,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandRecorder;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
@@ -24,7 +24,7 @@ import java.util.List;
  * when the command runs, so a command object changed later does not change the recording.
  */
 public final class ReplayRecorder implements CommandRecorder {
-    private final @NotNull ModIdentity identity;
+    private final @NotNull SessionIdentity identity;
     private final @NotNull GameSetup setup;
     private final int checkpointInterval;
 
@@ -42,7 +42,7 @@ public final class ReplayRecorder implements CommandRecorder {
      * @param checkpointInterval the game loops between two state hash checkpoints, {@code 0} for none
      * @throws IllegalArgumentException if the interval is negative
      */
-    ReplayRecorder(@NotNull ModIdentity identity, @NotNull GameSetup setup, int checkpointInterval) {
+    ReplayRecorder(@NotNull SessionIdentity identity, @NotNull GameSetup setup, int checkpointInterval) {
         if (checkpointInterval < 0) {
             throw Exceptions.newIllegalArgumentException("Invalid replay checkpoint interval: {0}", checkpointInterval);
         }

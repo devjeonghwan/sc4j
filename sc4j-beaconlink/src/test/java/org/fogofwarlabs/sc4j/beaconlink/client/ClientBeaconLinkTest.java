@@ -147,7 +147,7 @@ final class ClientBeaconLinkTest {
     }
 
     private @NotNull ClientBeaconLink createLink(@NotNull Path folder, @Nullable Account account, @NotNull List<@NotNull ConfiguredNode> seeds) {
-        return new ClientBeaconLink(createSetup(folder, account, seeds), ClientScenario.createIdentity("1.0.0"), this.scenario.getConfiguration(),
+        return new ClientBeaconLink(createSetup(folder, account, seeds), ClientScenario.createParticipant("1.0.0"), this.scenario.getConfiguration(),
                                     ClientScenario.createNodeConfiguration(), new InetSocketAddress(ClientScenario.LOOPBACK, 0),
                                     this.scenario.getClock());
     }
@@ -156,7 +156,7 @@ final class ClientBeaconLinkTest {
      * Creates the Beacon.Link of a run with the default leaf embedded peer.
      */
     private @NotNull ClientBeaconLink createLeafLink(@NotNull Path folder, @NotNull List<@NotNull ConfiguredNode> seeds) {
-        return new ClientBeaconLink(createSetup(folder, null, seeds), ClientScenario.createIdentity("1.0.0"), this.scenario.getConfiguration(),
+        return new ClientBeaconLink(createSetup(folder, null, seeds), ClientScenario.createParticipant("1.0.0"), this.scenario.getConfiguration(),
                                     new InetSocketAddress(ClientScenario.LOOPBACK, 0), this.scenario.getClock());
     }
 
@@ -195,7 +195,7 @@ final class ClientBeaconLinkTest {
         Path folder = directory.resolve("userdata").resolve("beaconlink");
         Account account = createAccount(folder, "Alice", IdentityKeyPair.generate(new SecureRandom()));
         ClientBeaconLink link = new ClientBeaconLink(createSetup(folder, account, List.of(ClientScenario.listed(listed))),
-                                                     ClientScenario.createIdentity("1.0.0"), this.scenario.getConfiguration(),
+                                                     ClientScenario.createParticipant("1.0.0"), this.scenario.getConfiguration(),
                                                      new InetSocketAddress(ClientScenario.LOOPBACK, 0), this.scenario.getClock());
 
         try (Stream<Path> files = Files.list(folder)) {

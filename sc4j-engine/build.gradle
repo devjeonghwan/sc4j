@@ -6,8 +6,10 @@ plugins {
 // The engine that mods compile against and the runtime runs: the mod API (engine.mod), the mod loader (engine.mod.loading), the client
 // application (engine.client.app: the window, audio and first scene of a run, the file lists over replays and saves) and the default parts
 // of the community screens (engine.client.community: room filter, chat log and table controls) and the lobby (engine.client.lobby: recent
-// maps), over the engine modules core, sim, net and client, and the translation contract of the mod context.
+// maps), over the engine modules core, sim, net and client, the mod manifest (with the mod identity it computes, engine.mod.identity) and
+// the translation contract of the mod context.
 dependencies {
+    api project(':sc4j-mod-manifest')
     api project(':sc4j-engine-core')
     api project(':sc4j-engine-sim')
     api project(':sc4j-engine-net')

@@ -18,7 +18,7 @@ import java.util.List;
  * Loads the classes and resources of one mod jar. It holds only the mod jar; its parent is the runtime's class loader.
  * <p>
  * The packages of the JDK, of the annotations and of the mod API (every package of the engine modules that mods compile against: base,
- * manifest, engine, translate, catalog) are protected: they come only from the parent, so a mod that ships a class in one of them neither
+ * install, manifest, engine, translate, catalog) are protected: they come only from the parent, so a mod that ships a class in one of them neither
  * replaces nor extends it, and the types the engine and the mod share stay one type. The build writes the mod API packages into this
  * module from the list of the API modules. Every other class and resource is looked up in the mod jar first and then in the parent, which
  * provides the runtime's libraries.

@@ -2334,6 +2334,7 @@ public final class org.fogofwarlabs.sc4j.engine.lockstep.WaitCountdown {
   public int getCount();
   public org.fogofwarlabs.sc4j.engine.lockstep.WaitCountdown(int, long, long, int);
   public static final int CLOSED = -1;
+  public void hold(long);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers {

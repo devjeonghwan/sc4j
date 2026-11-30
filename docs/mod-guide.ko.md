@@ -384,7 +384,7 @@ for (String file : List.of("maps/first-field.json")) {
 
 ## 13. 리플레이와 저장 게임
 
-`EngineReplayFormat`(`.sc4r`, 매직 `SC4R`)은 설정과 모든 커맨드를 기록하고 n 틱마다 상태 해시 체크포인트를 남깁니다(`createRecorder`, 게임의 `Simulation`에 설정). `read`와 `createController`가 재생하며 불일치를 셉니다. `EngineSaveFormat`(매직 `SC4S`)은 게임 상태를 저장합니다. 둘 다 같은 정체성에서만 불러옵니다. 자기 형식은 `ReplayFormat`과 `SaveFormat`을 구현합니다. 파일은 저장 폴더(`replays/`, `saves/`)에 두며, `GameFileListScene`이 목록을 보여 줍니다.
+`EngineReplayFormat`(`.sc4r`, 매직 `SC4R`)은 설정, 저장에서 이어 한 게임의 시작 스냅샷, 모든 커맨드를 기록하고 n 틱마다 상태 해시 체크포인트를 남깁니다(`createRecorder(game, interval)`, 게임의 `Simulation`에 설정). `read`, `restoreStart`, `createInputs`가 재생하며 불일치를 셉니다. `ReplayPlayer`는 클라이언트 없이 재생, 일시정지, 속도 변경, 탐색을 합니다. `EngineSaveFormat`(매직 `SC4S`)은 게임 상태를 저장합니다. 둘 다 같은 정체성에서만 불러옵니다. 자기 형식은 `GameFileFormat`(`engine.file`)을 구현합니다. 파일은 저장 폴더(`replays/`, `saves/`)에 두며, `GameFileListScene`이 목록을 보여 줍니다.
 
 ## 14. 네트워크 플레이
 

@@ -6,18 +6,25 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.engine.game.GameSetup;
+import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
+import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
+import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the engine default replay panel: it shows the game time reached and the replay's game time with the speed, a press on its progress bar
- * seeks to the pointed share of the replay, and its buttons pause and play, slow down, speed up and follow the next player, whose name the last
- * button shows.
+ * Tests the engine default replay panel over an engine replay player: it shows the game time reached and the replay's end time with the
+ * speed, a press on its progress bar seeks to the pointed share of the replay, and its buttons pause and play the player, slow down, speed up
+ * and follow the next player, whose name the last button shows.
  */
 final class ReplayPanelTest {
     private static final int WIDTH = 400;
@@ -29,7 +36,9 @@ final class ReplayPanelTest {
     private static final float PANEL_WIDTH = 300;
     private static final float PANEL_HEIGHT = 90;
     private static final @NotNull TickRate TICK_RATE = TickRate.ofMilliseconds(50);
-    private static final int TICK_COUNT = 5667;
+    private static final int END_TICK = 5667;
+    private static final int SNAPSHOT_INTERVAL = 1000;
+    private static final @NotNull MapReference MAP = new MapReference("empty", new byte[0]);
     private static final int TICK = 1500;
     /**
      * The padding of the panel around its line, bar and buttons.
@@ -75,50 +84,20 @@ final class ReplayPanelTest {
     }
 
     /**
-     * Records what the panel asks of the playback.
+     * Records what the panel asks of the viewer and seeks the player.
      */
-    private static final class RecordingPlayback implements ReplayPanel.Playback {
+    private static final class RecordingViewer implements ReplayPanel.Viewer {
+        private final @NotNull ReplayPlayer player;
         private final @NotNull List<@NotNull String> calls;
-        private int tick;
-        private int speed;
-        private boolean paused;
 
-        private RecordingPlayback() {
+        private RecordingViewer(@NotNull ReplayPlayer player) {
+            this.player = player;
             this.calls  = new ArrayList<>();
-            this.tick   = TICK;
-            this.speed  = 1;
-            this.paused = false;
-        }
-
-        @Override
-        public int getTick() {
-            return this.tick;
-        }
-
-        @Override
-        public int getTickCount() {
-            return TICK_COUNT;
-        }
-
-        @Override
-        public int getSpeed() {
-            return this.speed;
-        }
-
-        @Override
-        public boolean isPaused() {
-            return this.paused;
-        }
-
-        @Override
-        public void setPaused(boolean paused) {
-            this.paused = paused;
-            this.calls.add(paused ? "pause" : "play");
         }
 
         @Override
         public void increaseSpeed() {
-            this.speed *= 2;
+            this.player.getPacer().setSpeed(this.player.getPacer().getSpeed() * 2);
             this.calls.add("faster");
         }
 
@@ -129,7 +108,12 @@ final class ReplayPanelTest {
 
         @Override
         public void seek(int tick) {
-            this.tick = tick;
+            try {
+                this.player.seek(tick);
+            } catch (IOException exception) {
+                Assertions.fail(exception);
+            }
+
             this.calls.add("seek");
         }
 
@@ -161,11 +145,15 @@ final class ReplayPanelTest {
     }
 
     @Test
-    void replay_panel_shows_the_game_time_and_seeks_pauses_changes_speed_and_follows_the_next_player() {
+    void replay_panel_shows_the_game_time_and_seeks_pauses_changes_speed_and_follows_the_next_player() throws IOException {
         RecordingFont font = new RecordingFont();
-        RecordingPlayback playback = new RecordingPlayback();
-        ReplayPanel panel = new ReplayPanel(playback, font, TICK_RATE);
+        Game game = Game.create(new GameDefinition.Builder().setTickRate(TICK_RATE).build(), new GameSetup.Builder(MAP).build());
+        ReplayPlayer player = new ReplayPlayer(game, TickInputs.NONE, END_TICK, SNAPSHOT_INTERVAL);
+        RecordingViewer viewer = new RecordingViewer(player);
+        ReplayPanel panel = new ReplayPanel(player, viewer, font);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+
+        player.seek(TICK);
 
         panel.setBounds(PANEL_LEFT, PANEL_TOP, PANEL_WIDTH, PANEL_HEIGHT);
         canvas.begin(WIDTH, HEIGHT);
@@ -177,11 +165,11 @@ final class ReplayPanelTest {
 
         long middle = panel.findTickAt(PANEL_LEFT + PANEL_WIDTH / HALF_DIVISOR, PANEL_TOP + PADDING + LINE_HEIGHT + PADDING);
 
-        Assertions.assertEquals(TICK_COUNT / HALF_DIVISOR, middle, 1, "the middle of the bar is the middle of the replay");
+        Assertions.assertEquals(END_TICK / HALF_DIVISOR, middle, 1, "the middle of the bar is the middle of the replay");
 
         press(panel, PANEL_LEFT + PANEL_WIDTH / HALF_DIVISOR, PANEL_TOP + PADDING + LINE_HEIGHT + PADDING);
 
-        Assertions.assertEquals(middle, playback.getTick());
+        Assertions.assertEquals(middle, player.getTick());
 
         for (int button = 0; button < ReplayPanel.BUTTON_COUNT; button++) {
             float[] center = findButtonCenter(panel, button);
@@ -189,7 +177,8 @@ final class ReplayPanelTest {
             press(panel, center[0], center[1]);
         }
 
-        Assertions.assertEquals(List.of("seek", "pause", "slower", "faster", "next player"), playback.calls);
+        Assertions.assertEquals(List.of("seek", "slower", "faster", "next player"), viewer.calls);
+        Assertions.assertTrue(player.getPacer().isPaused(), "the pause button pauses the player");
 
         font.lines.clear();
         canvas.begin(WIDTH, HEIGHT);

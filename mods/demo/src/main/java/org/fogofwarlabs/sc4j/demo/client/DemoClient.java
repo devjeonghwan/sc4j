@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.client.view.StandardGameView;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
@@ -22,7 +23,6 @@ import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkAccount;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
-import org.fogofwarlabs.sc4j.engine.replay.ReplayFormat;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
 import org.jetbrains.annotations.NotNull;
@@ -350,7 +350,7 @@ public final class DemoClient implements AutoCloseable {
      * @throws IllegalStateException if the launch has no engine replay format
      */
     public @NotNull EngineReplayFormat getReplayFormat() {
-        for (ReplayFormat format : this.client.getRun().getReplayFormats()) {
+        for (GameFileFormat<?> format : this.client.getRun().getReplayFormats()) {
             if (format instanceof EngineReplayFormat engine) {
                 return engine;
             }

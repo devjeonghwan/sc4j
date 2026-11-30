@@ -1,10 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.mod;
 
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
-import org.fogofwarlabs.sc4j.engine.replay.ReplayFormat;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
-import org.fogofwarlabs.sc4j.engine.save.SaveFormat;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -22,8 +21,8 @@ public final class ModRun {
 
     private final @NotNull GameDefinition gameDefinition;
     private final @Nullable ResourceProvider resourceProvider;
-    private final @NotNull List<@NotNull ReplayFormat> replayFormats;
-    private final @NotNull List<@NotNull SaveFormat> saveFormats;
+    private final @NotNull List<@NotNull GameFileFormat<?>> replayFormats;
+    private final @NotNull List<@NotNull GameFileFormat<?>> saveFormats;
 
     private final @NotNull ModServices services;
 
@@ -40,7 +39,7 @@ public final class ModRun {
      */
     public ModRun(@NotNull ModContext context, @NotNull ModIdentity identity,
                   @NotNull GameDefinition gameDefinition, @Nullable ResourceProvider resourceProvider,
-                  @NotNull List<@NotNull ReplayFormat> replayFormats, @NotNull List<@NotNull SaveFormat> saveFormats,
+                  @NotNull List<@NotNull GameFileFormat<?>> replayFormats, @NotNull List<@NotNull GameFileFormat<?>> saveFormats,
                   @NotNull ModServices services) {
         this.context  = context;
         this.identity = identity;
@@ -84,14 +83,14 @@ public final class ModRun {
     /**
      * @return the formats of the mod's replays in registration order, created with the run's identity; the first is the one the mod records
      */
-    public @NotNull List<@NotNull ReplayFormat> getReplayFormats() {
+    public @NotNull List<@NotNull GameFileFormat<?>> getReplayFormats() {
         return this.replayFormats;
     }
 
     /**
      * @return the formats of the mod's saved games in registration order, created with the run's identity
      */
-    public @NotNull List<@NotNull SaveFormat> getSaveFormats() {
+    public @NotNull List<@NotNull GameFileFormat<?>> getSaveFormats() {
         return this.saveFormats;
     }
 

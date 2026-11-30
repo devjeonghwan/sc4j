@@ -2,12 +2,11 @@ package org.fogofwarlabs.sc4j.engine.mod;
 
 import org.fogofwarlabs.sc4j.engine.client.app.FirstSceneFactory;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
-import org.fogofwarlabs.sc4j.engine.replay.ReplayFormatFactory;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
-import org.fogofwarlabs.sc4j.engine.save.SaveFormatFactory;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -89,7 +88,7 @@ public interface ModRegistration {
      * @param factory the factory of the format
      * @throws IllegalStateException if the registration is closed
      */
-    void registerReplayFormat(@NotNull ReplayFormatFactory factory);
+    void registerReplayFormat(@NotNull GameFileFormatFactory factory);
 
     /**
      * Registers a format of the mod's saved games: the engine save format ({@link EngineSaveFormat}) for a mod without its own, or the mod's
@@ -99,7 +98,7 @@ public interface ModRegistration {
      * @param factory the factory of the format
      * @throws IllegalStateException if the registration is closed
      */
-    void registerSaveFormat(@NotNull SaveFormatFactory factory);
+    void registerSaveFormat(@NotNull GameFileFormatFactory factory);
 
     /**
      * Returns the definition of the mod's games, open while the registration is open: the mod sets its random generator,

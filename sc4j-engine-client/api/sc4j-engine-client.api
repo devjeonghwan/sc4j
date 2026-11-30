@@ -1442,7 +1442,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel extends o
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public int findButtonAt(float, float);
   public int findTickAt(float, float);
-  public org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel(org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel$Playback, org.fogofwarlabs.sc4j.engine.client.text.Font, org.fogofwarlabs.sc4j.engine.game.TickRate);
+  public org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel(org.fogofwarlabs.sc4j.engine.session.ReplayPlayer, org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel$Viewer, org.fogofwarlabs.sc4j.engine.client.text.Font);
   public static final int BUTTON_COUNT = 4;
   public static final int FASTER_BUTTON = 2;
   public static final int NO_BUTTON = -1;
@@ -1458,16 +1458,11 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel extends o
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas);
 }
 
-public interface org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel$Playback {
-  public abstract boolean isPaused();
-  public abstract int getSpeed();
-  public abstract int getTick();
-  public abstract int getTickCount();
+public interface org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel$Viewer {
   public abstract java.lang.String getViewedPlayerName();
   public abstract void decreaseSpeed();
   public abstract void increaseSpeed();
   public abstract void seek(int);
-  public abstract void setPaused(boolean);
   public abstract void viewNextPlayer();
 }
 

@@ -1,11 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.client.app;
 
-import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.jetbrains.annotations.NotNull;
 
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.List;
 
 /**
  * Describes one stored game file a mod's registered format reads: a replay or a saved game, with the summary its format read from the file's
@@ -15,11 +14,7 @@ public final class GameFileEntry {
     private final @NotNull Path path;
     private final @NotNull String formatName;
     private final @NotNull Instant modifiedTime;
-
-    private final @NotNull String mapName;
-    private final int tickCount;
-    private final int playerCount;
-    private final @NotNull List<@NotNull PlayerSlot> players;
+    private final @NotNull GameFileSummary summary;
 
     /**
      * Creates a {@link GameFileEntry} instance.
@@ -27,21 +22,13 @@ public final class GameFileEntry {
      * @param path         the file
      * @param formatName   the name of the format that reads it
      * @param modifiedTime the time the file was last written
-     * @param mapName      the name of the game's map
-     * @param tickCount    the ticks of a replay, or the tick a saved game was saved at
-     * @param playerCount  the players of the game
-     * @param players      the slots of the players who played, copied; empty when the format reads only their number
+     * @param summary      what the format read of the file: map, tick and players
      */
-    public GameFileEntry(@NotNull Path path, @NotNull String formatName, @NotNull Instant modifiedTime,
-                         @NotNull String mapName, int tickCount, int playerCount, @NotNull List<@NotNull PlayerSlot> players) {
+    public GameFileEntry(@NotNull Path path, @NotNull String formatName, @NotNull Instant modifiedTime, @NotNull GameFileSummary summary) {
         this.path         = path;
         this.formatName   = formatName;
         this.modifiedTime = modifiedTime;
-
-        this.mapName     = mapName;
-        this.tickCount   = tickCount;
-        this.playerCount = playerCount;
-        this.players     = List.copyOf(players);
+        this.summary      = summary;
     }
 
     /**
@@ -66,30 +53,9 @@ public final class GameFileEntry {
     }
 
     /**
-     * @return the name of the game's map
+     * @return what the format read of the file: map, tick and players
      */
-    public @NotNull String getMapName() {
-        return this.mapName;
-    }
-
-    /**
-     * @return the ticks of a replay, or the tick a saved game was saved at
-     */
-    public int getTickCount() {
-        return this.tickCount;
-    }
-
-    /**
-     * @return the players of the game
-     */
-    public int getPlayerCount() {
-        return this.playerCount;
-    }
-
-    /**
-     * @return the slots of the players who played, empty when the format reads only their number
-     */
-    public @NotNull List<@NotNull PlayerSlot> getPlayers() {
-        return this.players;
+    public @NotNull GameFileSummary getSummary() {
+        return this.summary;
     }
 }

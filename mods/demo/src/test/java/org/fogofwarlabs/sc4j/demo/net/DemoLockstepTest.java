@@ -240,7 +240,7 @@ final class DemoLockstepTest {
         Assertions.assertArrayEquals(firstReplay, secondReplay, "both machines record the same replay");
 
         EngineReplay replay = format.read(firstReplay);
-        DemoGameScenario.Outcome playedBack = scenario.playBack(replay.getSetup(), replay.createController(null));
+        DemoGameScenario.Outcome playedBack = scenario.playBack(replay, replay.createInputs(null));
 
         Assertions.assertEquals(PERSON_COUNT, replay.getCommandCount(), "the scout orders of both people");
         Assertions.assertEquals(first.tickHashes, playedBack.getTickHashes(), "the replay plays the game back");
@@ -297,7 +297,7 @@ final class DemoLockstepTest {
                                                                SessionRoster.of(peers, peerPlayers, peer), DemoNetworkSettings.ANY_PORTS.getSchedule(), null,
                                                                null);
                 GameSession session = SessionFactory.createNetwork(lockstep, peerPlayers.get(peer.getNumber()));
-                ReplayRecorder recorder = format.createRecorder(setup, CHECKPOINT_INTERVAL);
+                ReplayRecorder recorder = format.createRecorder(game, CHECKPOINT_INTERVAL);
 
                 session.getSimulation().setRecorder(recorder);
                 machines.add(new Machine(game, session, recorder));
@@ -334,7 +334,7 @@ final class DemoLockstepTest {
                                                                SessionRoster.of(peers, peerPlayers, peer), DemoNetworkSettings.ANY_PORTS.getSchedule(), null,
                                                                null);
                 GameSession session = SessionFactory.createNetwork(lockstep, peerPlayers.get(peer.getNumber()));
-                ReplayRecorder recorder = format.createRecorder(setup, CHECKPOINT_INTERVAL);
+                ReplayRecorder recorder = format.createRecorder(game, CHECKPOINT_INTERVAL);
 
                 session.getSimulation().setRecorder(recorder);
                 machines.add(new Machine(game, session, recorder));
@@ -354,7 +354,7 @@ final class DemoLockstepTest {
             Assertions.assertArrayEquals(firstReplay, format.write(second.recorder.createReplay()), "both machines record the same replay");
             Assertions.assertEquals(QUEUE_COMMANDS_PER_PERSON * PERSON_COUNT, replay.getCommandCount(),
                                     "the training and cancel commands of both people");
-            Assertions.assertEquals(first.tickHashes, scenario.playBack(replay.getSetup(), replay.createController(null)).getTickHashes(),
+            Assertions.assertEquals(first.tickHashes, scenario.playBack(replay, replay.createInputs(null)).getTickHashes(),
                                     "the replay plays the game back");
 
             for (Machine machine : machines) {

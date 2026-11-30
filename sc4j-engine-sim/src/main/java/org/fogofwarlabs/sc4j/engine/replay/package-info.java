@@ -1,12 +1,11 @@
 /**
- * Defines replay formats ({@link org.fogofwarlabs.sc4j.engine.replay.ReplayFormat}, the format of a mod's replay files) and the engine replay
- * format, the default of a mod without its own ({@link org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat}): a recorded game
- * ({@link org.fogofwarlabs.sc4j.engine.replay.EngineReplay}) with the identity of the recording mod, its setup, its commands and state hash
- * checkpoints; the recorder of the game's simulation ({@link org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder}), the tick inputs that play
- * a replay back ({@link org.fogofwarlabs.sc4j.engine.replay.ReplayController}) and the refusal of a replay of another session identity
- * ({@link org.fogofwarlabs.sc4j.engine.identity.SessionIdentityException}). A replay seek runs the replay's inputs through a
- * {@link org.fogofwarlabs.sc4j.engine.timeline.Timeline}, which restores the nearest earlier snapshot and plays on from its tick, or
- * restores a {@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot} into a game that plays on with a controller from that tick
- * ({@link org.fogofwarlabs.sc4j.engine.replay.EngineReplay#createController(CheckpointMismatchListener, int)}).
+ * Defines the engine replay format, the replay {@link org.fogofwarlabs.sc4j.engine.file.GameFileFormat} of a mod without its own
+ * ({@link org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat}): a recorded game ({@link org.fogofwarlabs.sc4j.engine.replay.EngineReplay})
+ * with the identity of the recording mod, its setup, the state snapshot it started from when it did not start at the first tick (a game
+ * resumed from a saved game), its commands and state hash checkpoints; the recorder of the game's simulation
+ * ({@link org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder}), the tick inputs that hand a replay's commands over and compare its
+ * checkpoints ({@link org.fogofwarlabs.sc4j.engine.replay.ReplayInputs}) and the refusal of a replay of another session identity
+ * ({@link org.fogofwarlabs.sc4j.engine.identity.SessionIdentityException}). A replay plays back, pauses and seeks in a
+ * {@link org.fogofwarlabs.sc4j.engine.session.ReplayPlayer}.
  */
 package org.fogofwarlabs.sc4j.engine.replay;

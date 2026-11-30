@@ -1,10 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.app;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.engine.replay.ReplayFormat;
-import org.fogofwarlabs.sc4j.engine.replay.ReplaySummary;
-import org.fogofwarlabs.sc4j.engine.save.SaveFormat;
-import org.fogofwarlabs.sc4j.engine.save.SaveSummary;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -16,9 +13,9 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * Lists the stored games of a folder through a mod's registered formats: the replays its replay formats read, or the saved games its save
- * formats read. A file that no format recognizes or whose header cannot be read is left out (and logged); a missing folder lists nothing.
- * The entries are sorted newest first (by the time the file was last written), files of the same time by name.
+ * Lists the stored games of a folder through a mod's registered formats of one kind: the replays its replay formats read, or the saved games
+ * its save formats read. A file that no format recognizes or whose header cannot be read is left out (and logged); a missing folder lists
+ * nothing. The entries are sorted newest first (by the time the file was last written), files of the same time by name.
  */
 public final class GameFileListUtils {
     private static final @NotNull Logger LOGGER = Logger.of(GameFileListUtils.class);
@@ -29,65 +26,29 @@ public final class GameFileListUtils {
                                                                                      .thenComparing(entry -> entry.getPath().getFileName().toString());
 
     /**
-     * Lists the replays of a folder.
+     * Lists the game files of a folder that a mod's formats of one kind read.
      *
      * @param folder  the folder, searched without its subfolders
-     * @param formats the mod's replay formats, in registration order
+     * @param formats the mod's formats of the kind, in registration order
      * @return the entries, newest first
      * @throws IOException if the folder cannot be listed
      */
-    public static @NotNull List<@NotNull GameFileEntry> listReplays(@NotNull Path folder, @NotNull List<@NotNull ReplayFormat> formats) throws IOException {
+    public static @NotNull List<@NotNull GameFileEntry> list(@NotNull Path folder,
+                                                             @NotNull List<? extends @NotNull GameFileFormat<?>> formats) throws IOException {
         List<GameFileEntry> entries = new ArrayList<>();
 
         for (Path file : listFiles(folder)) {
             byte[] contents = Files.readAllBytes(file);
-            ReplayFormat format = ReplayFormat.find(formats, contents);
+            GameFileFormat<?> format = GameFileFormat.find(formats, contents);
 
             if (format == null) {
                 continue;
             }
 
             try {
-                ReplaySummary summary = format.readSummary(contents);
-
-                entries.add(new GameFileEntry(file, format.getName(), Files.getLastModifiedTime(file).toInstant(), summary.getMapName(),
-                                              summary.getTickCount(), summary.getPlayerCount(), summary.getPlayers()));
+                entries.add(new GameFileEntry(file, format.getName(), Files.getLastModifiedTime(file).toInstant(), format.readSummary(contents)));
             } catch (IOException exception) {
-                LOGGER.warning("REPLAY SKIPPED: {0} ({1})", file, exception.getMessage());
-            }
-        }
-
-        entries.sort(NEWEST_FIRST);
-
-        return entries;
-    }
-
-    /**
-     * Lists the saved games of a folder.
-     *
-     * @param folder  the folder, searched without its subfolders
-     * @param formats the mod's save formats, in registration order
-     * @return the entries, newest first
-     * @throws IOException if the folder cannot be listed
-     */
-    public static @NotNull List<@NotNull GameFileEntry> listSaves(@NotNull Path folder, @NotNull List<@NotNull SaveFormat> formats) throws IOException {
-        List<GameFileEntry> entries = new ArrayList<>();
-
-        for (Path file : listFiles(folder)) {
-            byte[] contents = Files.readAllBytes(file);
-            SaveFormat format = SaveFormat.find(formats, contents);
-
-            if (format == null) {
-                continue;
-            }
-
-            try {
-                SaveSummary summary = format.readSummary(contents);
-
-                entries.add(new GameFileEntry(file, format.getName(), Files.getLastModifiedTime(file).toInstant(), summary.getMapName(),
-                                              summary.getTick(), summary.getPlayerCount(), List.of()));
-            } catch (IOException exception) {
-                LOGGER.warning("SAVE SKIPPED: {0} ({1})", file, exception.getMessage());
+                LOGGER.warning("GAME FILE SKIPPED: {0} ({1})", file, exception.getMessage());
             }
         }
 

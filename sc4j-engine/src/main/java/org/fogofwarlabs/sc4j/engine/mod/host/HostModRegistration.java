@@ -2,13 +2,12 @@ package org.fogofwarlabs.sc4j.engine.mod.host;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.app.FirstSceneFactory;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
-import org.fogofwarlabs.sc4j.engine.replay.ReplayFormatFactory;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
-import org.fogofwarlabs.sc4j.engine.save.SaveFormatFactory;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -31,8 +30,8 @@ final class HostModRegistration implements ModRegistration {
     private final @NotNull List<byte @NotNull []> identityData;
     private final GameDefinition.@NotNull Builder simulation;
     private @Nullable ResourceProvider resourceProvider;
-    private final @NotNull List<@NotNull ReplayFormatFactory> replayFormats;
-    private final @NotNull List<@NotNull SaveFormatFactory> saveFormats;
+    private final @NotNull List<@NotNull GameFileFormatFactory> replayFormats;
+    private final @NotNull List<@NotNull GameFileFormatFactory> saveFormats;
     private final @NotNull Map<@NotNull String, @NotNull ModTool> tools;
 
     private boolean closed;
@@ -97,14 +96,14 @@ final class HostModRegistration implements ModRegistration {
     /**
      * @return the factories of the mod's replay formats in registration order
      */
-    @NotNull List<@NotNull ReplayFormatFactory> getReplayFormats() {
+    @NotNull List<@NotNull GameFileFormatFactory> getReplayFormats() {
         return List.copyOf(this.replayFormats);
     }
 
     /**
      * @return the factories of the mod's save formats in registration order
      */
-    @NotNull List<@NotNull SaveFormatFactory> getSaveFormats() {
+    @NotNull List<@NotNull GameFileFormatFactory> getSaveFormats() {
         return List.copyOf(this.saveFormats);
     }
 
@@ -240,7 +239,7 @@ final class HostModRegistration implements ModRegistration {
      * @throws IllegalStateException if the registration is closed
      */
     @Override
-    public void registerReplayFormat(@NotNull ReplayFormatFactory factory) {
+    public void registerReplayFormat(@NotNull GameFileFormatFactory factory) {
         this.requireOpen();
         this.replayFormats.add(factory);
     }
@@ -254,7 +253,7 @@ final class HostModRegistration implements ModRegistration {
      * @throws IllegalStateException if the registration is closed
      */
     @Override
-    public void registerSaveFormat(@NotNull SaveFormatFactory factory) {
+    public void registerSaveFormat(@NotNull GameFileFormatFactory factory) {
         this.requireOpen();
         this.saveFormats.add(factory);
     }

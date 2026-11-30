@@ -384,7 +384,7 @@ The client may use anything. Check like `determinismCheck`: two runs and the rep
 
 ## 13. Replays and saved games
 
-`EngineReplayFormat` (`.sc4r`, magic `SC4R`) records the setup and every command with a state hash checkpoint every n ticks (`createRecorder`, set on the game's `Simulation`); `read` and `createController` play it back and count mismatches. `EngineSaveFormat` (magic `SC4S`) stores a game's state. Both load only with an equal identity. Own formats implement `ReplayFormat` and `SaveFormat`. Keep files in the storage (`replays/`, `saves/`); `GameFileListScene` lists them.
+`EngineReplayFormat` (`.sc4r`, magic `SC4R`) records the setup, a start snapshot for a game resumed from a save, and every command with a state hash checkpoint every n ticks (`createRecorder(game, interval)`, set on the game's `Simulation`); `read`, `restoreStart` and `createInputs` play it back and count mismatches. `ReplayPlayer` plays, pauses, changes speed and seeks a replay without a client. `EngineSaveFormat` (magic `SC4S`) stores a game's state. Both load only with an equal identity. Own formats implement `GameFileFormat` (`engine.file`). Keep files in the storage (`replays/`, `saves/`); `GameFileListScene` lists them.
 
 ## 14. Network play
 

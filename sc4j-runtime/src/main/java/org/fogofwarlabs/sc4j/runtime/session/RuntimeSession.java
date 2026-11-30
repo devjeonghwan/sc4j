@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountLock;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountStore;
 import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.KnownNodes;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
@@ -22,7 +23,6 @@ import org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantIdentity;
-import org.fogofwarlabs.sc4j.engine.replay.ReplayFormat;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.fogofwarlabs.sc4j.install.TranslationFiles;
@@ -324,7 +324,7 @@ public final class RuntimeSession {
     }
 
     private static @NotNull ReplayRequest findReplay(@NotNull Path replay, @NotNull ModHost host) throws SessionFailure {
-        List<ReplayFormat> replayFormats = host.getRun().getReplayFormats();
+        List<GameFileFormat<?>> replayFormats = host.getRun().getReplayFormats();
         ReplayRequest request;
 
         try {
@@ -337,7 +337,7 @@ public final class RuntimeSession {
         if (request == null) {
             List<String> names = new ArrayList<>(replayFormats.size());
 
-            for (ReplayFormat known : replayFormats) {
+            for (GameFileFormat<?> known : replayFormats) {
                 names.add(known.getName());
             }
 

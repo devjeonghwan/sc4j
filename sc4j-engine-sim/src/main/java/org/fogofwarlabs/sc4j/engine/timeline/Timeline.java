@@ -33,8 +33,9 @@ import java.io.UncheckedIOException;
  * The timeline runs every tick unrecorded ({@link Simulation#tickUnrecorded}): its owner records each tick once its inputs are final
  * ({@link Simulation#recordTick}). The simulation's {@link TickListener}s hear every run and restore, and its {@link TickEffects} journal
  * keeps the effects of the ticks that may run again; the timeline measures its captures, restores and simulation in its
- * {@link TimelineCosts}. An owner that never confirms (a replay viewer) keeps every snapshot and the inputs of every tick, so its timeline
- * rewinds to any tick it ran.
+ * {@link TimelineCosts}. An owner that never confirms (a {@link org.fogofwarlabs.sc4j.engine.session.ReplayPlayer}) keeps every snapshot and
+ * the inputs of every tick, so its timeline rewinds to any tick it ran; such an owner confirms the effects of the ticks it reached in the
+ * simulation itself ({@link Simulation#confirm}).
  * <p>
  * Determinism contract: the game state is complete in the game's snapshot, the inputs of a tick depend only on the tick and the game, and a
  * tick listener only reads. The timeline is not thread-safe; it runs on the game's thread.
@@ -103,7 +104,8 @@ public final class Timeline {
     private int resimulatedTicks;
 
     /**
-     * Creates a {@link Timeline} instance of a game before its first tick, with a snapshot before every tick that is not confirmed yet.
+     * Creates a {@link Timeline} instance of a game between ticks, with a snapshot before every tick that is not confirmed yet. The timeline
+     * starts at the game's tick: the ticks before it are confirmed.
      *
      * @param game the game, whose simulation the timeline creates
      */
@@ -112,7 +114,7 @@ public final class Timeline {
     }
 
     /**
-     * Creates a {@link Timeline} instance of a game before its first tick.
+     * Creates a {@link Timeline} instance of a game between ticks. The timeline starts at the game's tick: the ticks before it are confirmed.
      *
      * @param game             the game, whose simulation the timeline creates
      * @param snapshotInterval the ticks between two snapshots, at least {@code 1}: a rewind restores at most that many ticks before its
@@ -135,9 +137,9 @@ public final class Timeline {
         this.snapshotStart = 0;
         this.snapshotCount = 0;
 
-        this.tick             = 0;
-        this.present          = 0;
-        this.confirmed        = 0;
+        this.tick             = game.getClock().getTick();
+        this.present          = this.tick;
+        this.confirmed        = this.tick;
         this.dirty            = NO_TICK;
         this.running          = null;
         this.restoreCount     = 0;

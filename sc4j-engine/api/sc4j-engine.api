@@ -8,14 +8,11 @@ public interface org.fogofwarlabs.sc4j.engine.client.app.FirstSceneFactory {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.app.GameFileEntry {
-  public int getPlayerCount();
-  public int getTickCount();
   public java.lang.String getFormatName();
-  public java.lang.String getMapName();
   public java.nio.file.Path getPath();
   public java.time.Instant getModifiedTime();
-  public java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot> getPlayers();
-  public org.fogofwarlabs.sc4j.engine.client.app.GameFileEntry(java.nio.file.Path, java.lang.String, java.time.Instant, java.lang.String, int, int, java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot>);
+  public org.fogofwarlabs.sc4j.engine.client.app.GameFileEntry(java.nio.file.Path, java.lang.String, java.time.Instant, org.fogofwarlabs.sc4j.engine.file.GameFileSummary);
+  public org.fogofwarlabs.sc4j.engine.file.GameFileSummary getSummary();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene implements org.fogofwarlabs.sc4j.engine.client.app.ClientScene,org.fogofwarlabs.sc4j.engine.client.dialog.DialogListener {
@@ -62,8 +59,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Sourc
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.app.GameFileListUtils {
-  public static java.util.List<org.fogofwarlabs.sc4j.engine.client.app.GameFileEntry> listReplays(java.nio.file.Path, java.util.List<org.fogofwarlabs.sc4j.engine.replay.ReplayFormat>) throws java.io.IOException;
-  public static java.util.List<org.fogofwarlabs.sc4j.engine.client.app.GameFileEntry> listSaves(java.nio.file.Path, java.util.List<org.fogofwarlabs.sc4j.engine.save.SaveFormat>) throws java.io.IOException;
+  public static java.util.List<org.fogofwarlabs.sc4j.engine.client.app.GameFileEntry> list(java.nio.file.Path, java.util.List<? extends org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>>) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.app.SceneClient implements java.lang.AutoCloseable {
@@ -228,19 +224,19 @@ public interface org.fogofwarlabs.sc4j.engine.mod.ModRegistration {
   public abstract void registerApplication(org.fogofwarlabs.sc4j.engine.mod.ModApplication);
   public abstract void registerFirstScene(org.fogofwarlabs.sc4j.engine.client.app.FirstSceneFactory);
   public abstract void registerHeadlessRunner(org.fogofwarlabs.sc4j.engine.mod.HeadlessRunner);
-  public abstract void registerReplayFormat(org.fogofwarlabs.sc4j.engine.replay.ReplayFormatFactory);
+  public abstract void registerReplayFormat(org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory);
   public abstract void registerResourceProvider(org.fogofwarlabs.sc4j.engine.resource.ResourceProvider);
-  public abstract void registerSaveFormat(org.fogofwarlabs.sc4j.engine.save.SaveFormatFactory);
+  public abstract void registerSaveFormat(org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory);
   public abstract void registerTool(java.lang.String, org.fogofwarlabs.sc4j.engine.mod.ModTool);
   public default org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry getContent();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.mod.ModRun {
-  public java.util.List<org.fogofwarlabs.sc4j.engine.replay.ReplayFormat> getReplayFormats();
-  public java.util.List<org.fogofwarlabs.sc4j.engine.save.SaveFormat> getSaveFormats();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>> getReplayFormats();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>> getSaveFormats();
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition getGameDefinition();
   public org.fogofwarlabs.sc4j.engine.mod.ModContext getContext();
-  public org.fogofwarlabs.sc4j.engine.mod.ModRun(org.fogofwarlabs.sc4j.engine.mod.ModContext, org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity, org.fogofwarlabs.sc4j.engine.game.GameDefinition, org.fogofwarlabs.sc4j.engine.resource.ResourceProvider, java.util.List<org.fogofwarlabs.sc4j.engine.replay.ReplayFormat>, java.util.List<org.fogofwarlabs.sc4j.engine.save.SaveFormat>, org.fogofwarlabs.sc4j.engine.mod.ModServices);
+  public org.fogofwarlabs.sc4j.engine.mod.ModRun(org.fogofwarlabs.sc4j.engine.mod.ModContext, org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity, org.fogofwarlabs.sc4j.engine.game.GameDefinition, org.fogofwarlabs.sc4j.engine.resource.ResourceProvider, java.util.List<org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>>, java.util.List<org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>>, org.fogofwarlabs.sc4j.engine.mod.ModServices);
   public org.fogofwarlabs.sc4j.engine.mod.ModServices getServices();
   public org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity getIdentity();
   public org.fogofwarlabs.sc4j.engine.resource.ResourceProvider getResourceProvider();
@@ -263,9 +259,9 @@ public interface org.fogofwarlabs.sc4j.engine.mod.ModTool {
 
 public final class org.fogofwarlabs.sc4j.engine.mod.ReplayRequest {
   public java.nio.file.Path getFile();
-  public org.fogofwarlabs.sc4j.engine.mod.ReplayRequest(java.nio.file.Path, org.fogofwarlabs.sc4j.engine.replay.ReplayFormat);
-  public org.fogofwarlabs.sc4j.engine.replay.ReplayFormat getFormat();
-  public static org.fogofwarlabs.sc4j.engine.mod.ReplayRequest find(java.nio.file.Path, java.util.List<org.fogofwarlabs.sc4j.engine.replay.ReplayFormat>) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?> getFormat();
+  public org.fogofwarlabs.sc4j.engine.mod.ReplayRequest(java.nio.file.Path, org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>);
+  public static org.fogofwarlabs.sc4j.engine.mod.ReplayRequest find(java.nio.file.Path, java.util.List<org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>>) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.mod.host.InstanceModSource extends org.fogofwarlabs.sc4j.engine.mod.host.ModSource {

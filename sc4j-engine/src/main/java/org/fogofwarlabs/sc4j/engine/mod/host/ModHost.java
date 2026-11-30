@@ -6,14 +6,12 @@ import org.fogofwarlabs.sc4j.engine.client.app.FirstSceneFactory;
 import org.fogofwarlabs.sc4j.engine.client.app.WindowClient;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.host.WindowSettings;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink;
-import org.fogofwarlabs.sc4j.engine.replay.ReplayFormat;
-import org.fogofwarlabs.sc4j.engine.replay.ReplayFormatFactory;
-import org.fogofwarlabs.sc4j.engine.save.SaveFormat;
-import org.fogofwarlabs.sc4j.engine.save.SaveFormatFactory;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
@@ -131,16 +129,16 @@ public final class ModHost implements AutoCloseable {
 
         LOGGER.info("IDENTITY: {0}", identity.describe());
 
-        List<ReplayFormat> replayFormats = new ArrayList<>();
-        List<SaveFormat> saveFormats = new ArrayList<>();
+        List<GameFileFormat<?>> replayFormats = new ArrayList<>();
+        List<GameFileFormat<?>> saveFormats = new ArrayList<>();
 
         try {
-            for (ReplayFormatFactory factory : registration.getReplayFormats()) {
-                replayFormats.add(factory.createReplayFormat(identity));
+            for (GameFileFormatFactory factory : registration.getReplayFormats()) {
+                replayFormats.add(factory.createFormat(identity));
             }
 
-            for (SaveFormatFactory factory : registration.getSaveFormats()) {
-                saveFormats.add(factory.createSaveFormat(identity));
+            for (GameFileFormatFactory factory : registration.getSaveFormats()) {
+                saveFormats.add(factory.createFormat(identity));
             }
         } catch (RuntimeException | LinkageError exception) {
             throw ModException.create(exception, "The mod failed to create its formats: {0}", exception.toString());

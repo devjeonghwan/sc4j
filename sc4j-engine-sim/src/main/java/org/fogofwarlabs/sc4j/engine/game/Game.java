@@ -26,7 +26,6 @@ import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
-import org.fogofwarlabs.sc4j.engine.random.RandomState;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
@@ -46,12 +45,11 @@ import java.util.List;
  * Holds one running game: the composition root of the simulation. It owns the parts and exposes them; the rules are in
  * the systems and tick phases the mod registered.
  * <p>
- * {@link #create} builds a game in this fixed order: the random generator from the setup seed, or the setup's existing
- * generator (then the setup's saved random state, if any), the game clock, the content tables, one {@link Player} per
- * player slot of the content, the unit, sprite, image and projectile pools with their columns (empty for a kind the mod
- * pools itself), the systems in registration order, the hooks in registration order, the tick phases, the tick runner,
- * then the attach of every system in registration order, the attach of every hook that is a system in registration
- * order, and last the sealing of the stat modifiers.
+ * {@link #create} builds a game in this fixed order: the random generator from the setup seed, the game clock, the content
+ * tables, one {@link Player} per player slot of the content, the unit, sprite, image and projectile pools with their columns
+ * (empty for a kind the mod pools itself), the systems in registration order, the hooks in registration order, the tick
+ * phases, the tick runner, then the attach of every system in registration order, the attach of every hook that is a system
+ * in registration order, the definition's initializers in registration order, and last the sealing of the stat modifiers.
  * <p>
  * The engine systems a mod may register under their keys ({@link MovementSystem#KEY}, {@link PathfindingSystem#KEY} and the
  * others of the getters below) are resolved once, when the game is created, into fields of the game; a system keeps what it
@@ -69,10 +67,10 @@ import java.util.List;
  */
 public final class Game implements SnapshotContributor {
     /**
-     * Creates a {@link Game} instance from a definition and a setup, in the order of the class description, and attaches
-     * its systems. The setup or definition is rejected if the setup's saved random state does not fit the generator, a phase
-     * system is not registered, a player slot index is not below the content's player count or a definition refers to a type
-     * that is not registered in the content.
+     * Creates a {@link Game} instance from a definition and a setup, in the order of the class description, attaches its systems and
+     * hooks, runs the definition's initializers ({@link GameInitializer}) in registration order inside an active random range and seals the
+     * content. The setup or definition is rejected if a phase system is not registered, a player slot index is not below the content's
+     * player count or a definition refers to a type that is not registered in the content.
      *
      * @param definition the definition the mod registered
      * @param setup      the inputs of this game
@@ -85,6 +83,7 @@ public final class Game implements SnapshotContributor {
 
         game.systems.attach(game);
         game.hooks.attach(game);
+        game.runInitializers();
         game.content.seal();
 
         return game;
@@ -181,19 +180,13 @@ public final class Game implements SnapshotContributor {
 
     private Game(@NotNull GameDefinition definition, @NotNull GameSetup setup) {
         EngineLimits setupLimits = setup.getLimits();
-        DeterministicRandom setupRandom = setup.getRandom();
-        RandomState initialRandomState = setup.getInitialRandomState();
 
         this.definition = definition;
         this.setup      = setup;
         this.limits     = setupLimits != null ? setupLimits : definition.getLimits();
 
-        this.random = setupRandom != null ? setupRandom : definition.getRandomFactory().create(setup.getSeed());
+        this.random = definition.getRandomFactory().create(setup.getSeed());
         this.clock  = new GameClock();
-
-        if (initialRandomState != null) {
-            this.random.restoreState(initialRandomState);
-        }
 
         this.content = GameContent.create(definition.getContent(), resolvePlayerCount(definition.getContent().getPlayerCount(), setup));
         this.players = new Player[this.content.getProgress().getPlayerCount()];
@@ -236,6 +229,27 @@ public final class Game implements SnapshotContributor {
 
     private int getEnginePoolCapacity(@NotNull EntityKind kind) {
         return this.definition.isModPool(kind) ? 0 : this.limits.getCapacity(kind);
+    }
+
+    /**
+     * Runs the definition's initializers in registration order inside an active random range.
+     */
+    private void runInitializers() {
+        List<GameInitializer> initializers = this.definition.getInitializers();
+
+        if (initializers.isEmpty()) {
+            return;
+        }
+
+        boolean active = this.random.setActive(true);
+
+        try {
+            for (GameInitializer initializer : initializers) {
+                initializer.initialize(this);
+            }
+        } finally {
+            this.random.setActive(active);
+        }
     }
 
     /**

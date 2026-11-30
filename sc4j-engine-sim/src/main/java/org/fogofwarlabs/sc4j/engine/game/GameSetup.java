@@ -1,9 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
-import org.fogofwarlabs.sc4j.engine.random.RandomFactory;
-import org.fogofwarlabs.sc4j.engine.random.RandomState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -11,9 +8,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds the inputs a game is created from: the map, the player slots, the seed or a saved random state, the options and
+ * Holds the inputs a game is created from: the map, the player slots, the seed of the random generator, the options and
  * the pool sizes when they differ from the definition. Two machines that create a game from the same definition and
- * the same setup get the same game.
+ * the same setup get the same game. A setup is an immutable value; what a game draws or builds before its first tick
+ * belongs to the definition's initializers ({@link GameInitializer}), and a resumed game restores a state snapshot.
  */
 public final class GameSetup {
     /**
@@ -24,8 +22,6 @@ public final class GameSetup {
         private final @NotNull List<@NotNull PlayerSlot> players;
 
         private long seed;
-        private @Nullable RandomState initialRandomState;
-        private @Nullable DeterministicRandom random;
 
         private @NotNull GameOptions options;
         private @Nullable EngineLimits limits;
@@ -40,9 +36,7 @@ public final class GameSetup {
             this.map     = map;
             this.players = new ArrayList<>();
 
-            this.seed               = 0L;
-            this.initialRandomState = null;
-            this.random             = null;
+            this.seed = 0L;
 
             this.options = GameOptions.DEFAULTS;
             this.limits  = null;
@@ -79,34 +73,6 @@ public final class GameSetup {
         }
 
         /**
-         * Sets a saved random state that replaces the seeded state when the game is created, for example from a saved
-         * game.
-         *
-         * @param initialRandomState the saved state, or {@code null} to start from the seed
-         * @return this instance for chaining
-         */
-        public @NotNull Builder setInitialRandomState(@Nullable RandomState initialRandomState) {
-            this.initialRandomState = initialRandomState;
-
-            return this;
-        }
-
-        /**
-         * Sets an existing generator that the game adopts as it is, instead of creating one from the seed: for a session
-         * that draws from the game's generator before the game exists, such as a map initialization that the mod runs
-         * before game creation. The generator must come from the definition's {@link RandomFactory} (or be of its
-         * implementation), and a setup that carries one creates one game only.
-         *
-         * @param random the generator, or {@code null} to create one from the seed
-         * @return this instance for chaining
-         */
-        public @NotNull Builder setRandom(@Nullable DeterministicRandom random) {
-            this.random = random;
-
-            return this;
-        }
-
-        /**
          * Sets the options.
          *
          * @param options the options
@@ -137,7 +103,7 @@ public final class GameSetup {
          * @return the built {@link GameSetup} instance
          */
         public @NotNull GameSetup build() {
-            return new GameSetup(this.map, List.copyOf(this.players), this.seed, this.initialRandomState, this.random, this.options, this.limits);
+            return new GameSetup(this.map, List.copyOf(this.players), this.seed, this.options, this.limits);
         }
     }
 
@@ -145,21 +111,16 @@ public final class GameSetup {
     private final @NotNull List<@NotNull PlayerSlot> players;
 
     private final long seed;
-    private final @Nullable RandomState initialRandomState;
-    private final @Nullable DeterministicRandom random;
 
     private final @NotNull GameOptions options;
     private final @Nullable EngineLimits limits;
 
-    private GameSetup(@NotNull MapReference map, @NotNull List<@NotNull PlayerSlot> players,
-                      long seed, @Nullable RandomState initialRandomState, @Nullable DeterministicRandom random,
-                      @NotNull GameOptions options, @Nullable EngineLimits limits) {
+    private GameSetup(@NotNull MapReference map, @NotNull List<@NotNull PlayerSlot> players, long seed, @NotNull GameOptions options,
+                      @Nullable EngineLimits limits) {
         this.map     = map;
         this.players = players;
 
-        this.seed               = seed;
-        this.initialRandomState = initialRandomState;
-        this.random             = random;
+        this.seed = seed;
 
         this.options = options;
         this.limits  = limits;
@@ -184,20 +145,6 @@ public final class GameSetup {
      */
     public long getSeed() {
         return this.seed;
-    }
-
-    /**
-     * @return the saved random state that replaces the seeded state, or {@code null} to start from the seed
-     */
-    public @Nullable RandomState getInitialRandomState() {
-        return this.initialRandomState;
-    }
-
-    /**
-     * @return the existing generator the game adopts, or {@code null} to create one from the seed
-     */
-    public @Nullable DeterministicRandom getRandom() {
-        return this.random;
     }
 
     /**

@@ -14,20 +14,19 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Plays an {@link EngineReplay} back: the {@link TickInputs} of the simulation of a game created from the replay's setup (a replay session,
- * {@link org.fogofwarlabs.sc4j.engine.session.SessionFactory#createReplay}). Each tick it hands over the recorded commands of that tick, every
- * player's, in their recorded order, and compares the game's state hash with the tick's checkpoint, if the recording took one; a mismatch is
- * counted and reported to its {@link CheckpointMismatchListener}. After the last recorded tick it hands over nothing.
+ * Hands the recorded commands of an {@link EngineReplay} to the simulation of a game brought to the replay's start
+ * ({@link EngineReplay#restoreStart}): the {@link TickInputs} of a replay player
+ * ({@link org.fogofwarlabs.sc4j.engine.session.ReplayPlayer}). At each tick it compares the game's state hash with the tick's checkpoint, if
+ * the recording took one, then hands over the recorded commands of the tick, every player's, in their recorded order. A mismatch is counted
+ * and reported to its {@link CheckpointMismatchListener}. A tick outside the recording has no command.
  * <p>
- * The checkpoints are compared where the recorder took them, at the command point before any command of the tick. One controller plays one
- * game; {@link EngineReplay#createController} creates one per playback, from the first tick or, for a seek, from the tick of a restored state
- * snapshot. It hands over the commands of any tick of the replay, so a replay seek through a
- * {@link org.fogofwarlabs.sc4j.engine.timeline.Timeline} runs every tick the first time and the ticks it runs again after a rewind
- * with it. A checkpoint is compared once, at the first run of its tick.
+ * The checkpoints are compared where the recorder took them, at the command point before any command of the tick, once each, at the first run
+ * of its tick. The inputs hand over the commands of any tick of the replay in any order, so a player that rewinds runs the ticks again with
+ * them. {@link EngineReplay#createInputs} creates one per playback.
  * <p>
- * Determinism contract: what the controller hands over at a tick depends only on the replay.
+ * Determinism contract: what the inputs hand over at a tick depends only on the replay.
  */
-public final class ReplayController implements TickInputs {
+public final class ReplayInputs implements TickInputs {
     private static <C> void submit(@NotNull CommandType<C> type, @NotNull CommandInput input, @NotNull Player player,
                                    @NotNull CommandSink sink) throws IOException {
         sink.submit(player, type, type.read(input));
@@ -36,7 +35,6 @@ public final class ReplayController implements TickInputs {
 
     private final @NotNull List<@NotNull RecordedCommand> commands;
     private final @NotNull List<@NotNull StateCheckpoint> checkpoints;
-    private final int tickCount;
     private final @Nullable CheckpointMismatchListener listener;
 
     private final @NotNull CommandInput input;
@@ -47,41 +45,24 @@ public final class ReplayController implements TickInputs {
     private int mismatchCount;
 
     /**
-     * Creates a {@link ReplayController} instance at a tick of the replay: the first command and checkpoint it hands over or compares are
-     * the first ones of that tick or later.
+     * Creates a {@link ReplayInputs} instance at the replay's start tick.
      *
-     * @param replay    the replay
-     * @param listener  the receiver of the checkpoint mismatches, or {@code null} to only count them
-     * @param startTick the tick to start at, {@code 0} up to the replay's tick count
+     * @param replay   the replay
+     * @param listener the receiver of the checkpoint mismatches, or {@code null} to only count them
      */
-    ReplayController(@NotNull EngineReplay replay, @Nullable CheckpointMismatchListener listener, int startTick) {
+    ReplayInputs(@NotNull EngineReplay replay, @Nullable CheckpointMismatchListener listener) {
         this.commands    = replay.getCommands();
         this.checkpoints = replay.getCheckpoints();
-        this.tickCount   = replay.getTickCount();
         this.listener    = listener;
 
         this.input          = new CommandInput();
         this.tick           = 0;
-        this.comparedTicks  = startTick;
+        this.comparedTicks  = replay.getStartTick();
         this.nextCommand    = 0;
         this.nextCheckpoint = 0;
         this.mismatchCount  = 0;
 
-        this.moveTo(startTick);
-    }
-
-    /**
-     * @return the ticks played back so far, the start tick of a seek included
-     */
-    public int getTick() {
-        return this.tick;
-    }
-
-    /**
-     * @return {@code true} if every recorded tick was played back, {@code false} otherwise
-     */
-    public boolean isFinished() {
-        return this.tick >= this.tickCount;
+        this.moveTo(replay.getStartTick());
     }
 
     /**
@@ -94,10 +75,10 @@ public final class ReplayController implements TickInputs {
 
     /**
      * Hands over the commands of a tick of the replay at its command point, in their recorded order, after the tick's checkpoint, if any,
-     * was compared with the game's state hash at the first run of the tick. The playback continues at the next tick.
+     * was compared with the game's state hash at the first run of the tick.
      *
      * @param game the game in its state before the tick's commands
-     * @param tick the tick, {@code 0} or later; a tick after the replay's last one has no command
+     * @param tick the tick; a tick outside the recording has no command
      * @param sink the sink of the commands, which executes them
      * @throws IndexOutOfBoundsException if a recorded player is not a player of the game
      */
@@ -133,7 +114,7 @@ public final class ReplayController implements TickInputs {
     }
 
     /**
-     * Moves the playback to a tick: the next command and checkpoint are the first ones of that tick or later.
+     * Moves the read position to a tick: the next command and checkpoint are the first ones of that tick or later.
      */
     private void moveTo(int tick) {
         if (tick < this.tick) {

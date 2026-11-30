@@ -25,14 +25,14 @@ import java.util.List;
 
 /**
  * Holds what a mod registered for its games: the tick rate, the random generator, the limits, the slot policy and the extension
- * columns of each entity kind, the systems, the hooks, the tick phases and the content. Every game of a session is created from the same
- * definition; the definition is immutable.
+ * columns of each entity kind, the systems, the hooks, the tick phases, the initializers and the content. Every game of a session is created
+ * from the same definition; the definition is immutable.
  */
 public final class GameDefinition {
     /**
      * Builds the {@link GameDefinition} of a mod during its registration. Without registrations, a definition has
      * {@link TickRate#DEFAULT}, the engine default generator ({@link PcgRandom}), {@link EngineLimits#EMPTY},
-     * {@link StandardSlotPolicy#REUSE_RECENT} for every kind, no column, system, hook or phase and an empty content.
+     * {@link StandardSlotPolicy#REUSE_RECENT} for every kind, no column, system, hook, phase or initializer and an empty content.
      * <p>
      * {@link #build()} closes the builder and builds the content ({@link ContentRegistry#build()}): later registrations
      * fail, and later calls of {@link #build()} return the same definition.
@@ -47,6 +47,7 @@ public final class GameDefinition {
         private final @NotNull SystemRegistry systems;
         private final @NotNull HookRegistry hooks;
         private final TickPhaseList.@NotNull Builder phases;
+        private final @NotNull List<@NotNull GameInitializer> initializers;
         private final @NotNull ContentRegistry content;
 
         private @Nullable GameDefinition definition;
@@ -66,6 +67,7 @@ public final class GameDefinition {
             this.systems       = new SystemRegistry();
             this.hooks         = new HookRegistry();
             this.phases        = new TickPhaseList.Builder();
+            this.initializers  = new ArrayList<>();
             this.content       = new ContentRegistry();
 
             this.definition = null;
@@ -254,6 +256,20 @@ public final class GameDefinition {
         }
 
         /**
+         * Appends an initializer that every game runs once it is created, before its first tick ({@link GameInitializer}).
+         *
+         * @param initializer the initializer, shared by every game of the definition
+         * @return this instance for chaining
+         * @throws IllegalStateException if the builder is closed
+         */
+        public @NotNull Builder addInitializer(@NotNull GameInitializer initializer) {
+            this.requireOpen();
+            this.initializers.add(initializer);
+
+            return this;
+        }
+
+        /**
          * Returns the content registry: the types, definitions, table extension columns and modifiers of the mod's games.
          *
          * @return the open content registry
@@ -288,7 +304,7 @@ public final class GameDefinition {
 
             built = new GameDefinition(this.tickRate, this.randomFactory, this.limits, this.slotPolicies.clone(), this.modPools.clone(),
                                        List.copyOf(frozenColumns), new SystemRegistry(this.systems), new HookRegistry(this.hooks),
-                                       new TickPhaseList.Builder(this.phases), this.content.build());
+                                       new TickPhaseList.Builder(this.phases), List.copyOf(this.initializers), this.content.build());
 
             this.definition = built;
 
@@ -311,13 +327,14 @@ public final class GameDefinition {
     private final @NotNull SystemRegistry systems;
     private final @NotNull HookRegistry hooks;
     private final TickPhaseList.@NotNull Builder phases;
+    private final @NotNull List<@NotNull GameInitializer> initializers;
     private final @NotNull ContentDefinition content;
 
     private GameDefinition(@NotNull TickRate tickRate, @NotNull RandomFactory randomFactory, @NotNull EngineLimits limits,
                            @NotNull SlotPolicy @NotNull [] slotPolicies, boolean @NotNull [] modPools,
                            @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns,
                            @NotNull SystemRegistry systems, @NotNull HookRegistry hooks, TickPhaseList.@NotNull Builder phases,
-                           @NotNull ContentDefinition content) {
+                           @NotNull List<@NotNull GameInitializer> initializers, @NotNull ContentDefinition content) {
         this.tickRate      = tickRate;
         this.randomFactory = randomFactory;
         this.limits        = limits;
@@ -327,6 +344,7 @@ public final class GameDefinition {
         this.systems       = systems;
         this.hooks         = hooks;
         this.phases        = phases;
+        this.initializers  = initializers;
         this.content       = content;
     }
 
@@ -410,6 +428,13 @@ public final class GameDefinition {
      */
     public int getTickPhaseCount() {
         return this.phases.getCount();
+    }
+
+    /**
+     * @return the initializers every game runs once it is created, in registration order
+     */
+    public @NotNull List<@NotNull GameInitializer> getInitializers() {
+        return this.initializers;
     }
 
     /**

@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.mod;
 
-import org.fogofwarlabs.sc4j.engine.replay.ReplayFormat;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -14,22 +14,22 @@ import java.util.List;
  */
 public final class ReplayRequest {
     /**
-     * Finds the format of a replay file among a mod's replay formats: the first the file starts like ({@link ReplayFormat#find}).
+     * Finds the format of a replay file among a mod's replay formats: the first the file starts like ({@link GameFileFormat#find}).
      *
      * @param file    the replay file
      * @param formats the mod's replay formats ({@link ModRun#getReplayFormats()})
      * @return the created {@link ReplayRequest} instance, or {@code null} if the file is in none of the formats
      * @throws IOException if the file cannot be read
      */
-    public static @Nullable ReplayRequest find(@NotNull Path file, @NotNull List<@NotNull ReplayFormat> formats) throws IOException {
-        ReplayFormat format = ReplayFormat.find(formats, Files.readAllBytes(file));
+    public static @Nullable ReplayRequest find(@NotNull Path file, @NotNull List<@NotNull GameFileFormat<?>> formats) throws IOException {
+        GameFileFormat<?> format = GameFileFormat.find(formats, Files.readAllBytes(file));
 
         return format == null ? null : new ReplayRequest(file, format);
     }
 
 
     private final @NotNull Path file;
-    private final @NotNull ReplayFormat format;
+    private final @NotNull GameFileFormat<?> format;
 
     /**
      * Creates a {@link ReplayRequest} instance.
@@ -37,7 +37,7 @@ public final class ReplayRequest {
      * @param file   the replay file
      * @param format the format of the replay, one of the mod's replay formats
      */
-    public ReplayRequest(@NotNull Path file, @NotNull ReplayFormat format) {
+    public ReplayRequest(@NotNull Path file, @NotNull GameFileFormat<?> format) {
         this.file   = file;
         this.format = format;
     }
@@ -52,7 +52,7 @@ public final class ReplayRequest {
     /**
      * @return the format of the replay, one of the mod's replay formats
      */
-    public @NotNull ReplayFormat getFormat() {
+    public @NotNull GameFileFormat<?> getFormat() {
         return this.format;
     }
 }

@@ -19,6 +19,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.fogofwarlabs.sc4j.engine.simulation.LocalInputs;
@@ -44,6 +45,7 @@ final class GameSessionTest {
     private static final int COMMAND_ID = 0;
     private static final int CAPACITY = 12;
     private static final int LATENCY_TURNS = 2;
+    private static final int REPLAY_END_TICK = 10;
 
     @Test
     void local_session_applies_the_local_commands_at_the_next_tick() throws IOException {
@@ -82,7 +84,7 @@ final class GameSessionTest {
     @Test
     void replay_session_has_no_local_player_and_no_sink() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
-        GameSession replay = SessionFactory.createReplay(skirmish.getSession().getGame(), TickInputs.NONE);
+        GameSession replay = SessionFactory.createReplay(new ReplayPlayer(skirmish.getSession().getGame(), TickInputs.NONE, REPLAY_END_TICK));
 
         Assertions.assertEquals(GameSession.Kind.REPLAY, replay.getKind());
         Assertions.assertNull(replay.getLocalPlayer());

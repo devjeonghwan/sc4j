@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
 import org.fogofwarlabs.sc4j.engine.client.text.TextColorHook;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.Mod;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
@@ -13,7 +14,6 @@ import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.engine.mod.test.TestModHost;
-import org.fogofwarlabs.sc4j.engine.replay.ReplayFormat;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
@@ -55,15 +55,15 @@ public final class ClientLaunchScenario {
      * Registers the given replay formats and nothing else.
      */
     private static final class ScenesMod implements Mod {
-        private final @NotNull List<@NotNull ReplayFormat> replayFormats;
+        private final @NotNull List<@NotNull GameFileFormat<?>> replayFormats;
 
-        private ScenesMod(@NotNull List<@NotNull ReplayFormat> replayFormats) {
+        private ScenesMod(@NotNull List<@NotNull GameFileFormat<?>> replayFormats) {
             this.replayFormats = List.copyOf(replayFormats);
         }
 
         @Override
         public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
-            for (ReplayFormat format : this.replayFormats) {
+            for (GameFileFormat<?> format : this.replayFormats) {
                 registration.registerReplayFormat(identity -> format);
             }
         }
@@ -83,7 +83,7 @@ public final class ClientLaunchScenario {
      * @throws ModException if the mod cannot be booted
      * @throws IOException  if the storage folder cannot be created
      */
-    public static @NotNull ModHost openHost(@NotNull Path folder, @NotNull List<@NotNull ReplayFormat> replayFormats) throws ModException, IOException {
+    public static @NotNull ModHost openHost(@NotNull Path folder, @NotNull List<@NotNull GameFileFormat<?>> replayFormats) throws ModException, IOException {
         try {
             return TestModHost.open(ModManifestReader.parse(MANIFEST.getBytes(StandardCharsets.UTF_8)), new ScenesMod(replayFormats), folder);
         } catch (ManifestException | SettingValuesException exception) {

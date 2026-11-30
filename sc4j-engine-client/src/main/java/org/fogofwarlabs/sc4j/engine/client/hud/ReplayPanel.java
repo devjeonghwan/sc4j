@@ -8,15 +8,18 @@ import org.fogofwarlabs.sc4j.engine.client.skin.HudSkin;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.world.StatusBarUtils;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
+import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
+import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Shows the playback of a replay in a HUD rectangle and controls it: the engine default replay panel, which a replay viewer hosts in the
- * console's queue region ({@link org.fogofwarlabs.sc4j.engine.client.game.GameScreen#setQueuePanel}). Its top line shows the game time
- * reached and the replay's game time ({@link GameTimeUtils}) at the left and the speed (or that the playback is paused or at its end) at the
- * right; below it a bar shows how far the playback is, and a left press on the bar seeks there. A row of buttons below pauses or plays,
- * slows down ({@code -} on a narrow panel), speeds up ({@code +}) and follows the next player, whose name the last button shows. The mod's
- * {@link Playback} does what the panel asks.
+ * console's queue region ({@link org.fogofwarlabs.sc4j.engine.client.game.GameScreen#setQueuePanel}). It reads and pauses the engine
+ * {@link ReplayPlayer}. Its top line shows the game time reached and the replay's end time ({@link GameTimeUtils}, at the replayed game's
+ * {@link TickRate}) at the left and the speed (or that the playback is paused or at its end) at the right; below it a bar shows how far the
+ * playback is, and a left press on the bar seeks there. A row of buttons below pauses or plays, slows down ({@code -} on a narrow panel),
+ * speeds up ({@code +}) and follows the next player, whose name the last button shows. The hosting {@link Viewer} chooses the speeds, the
+ * followed player and how a seek reports a failure.
  * <p>
  * The panel draws no box of its own: its host draws the skin's queue panel box under it. The buttons draw in the skin's command button boxes.
  */
@@ -84,38 +87,11 @@ public final class ReplayPanel extends HudBlock {
     private static final @NotNull String END = "End";
 
     /**
-     * Plays a replay back for a {@link ReplayPanel}.
+     * Does what a {@link ReplayPanel} asks of the replay viewer that hosts it.
      */
-    public interface Playback {
+    public interface Viewer {
         /**
-         * @return the tick the playback reached
-         */
-        int getTick();
-
-        /**
-         * @return the ticks of the replay
-         */
-        int getTickCount();
-
-        /**
-         * @return how many ticks play in the time of one at normal speed
-         */
-        int getSpeed();
-
-        /**
-         * @return {@code true} if the playback is paused, {@code false} otherwise
-         */
-        boolean isPaused();
-
-        /**
-         * Pauses or resumes the playback.
-         *
-         * @param paused whether the playback pauses
-         */
-        void setPaused(boolean paused);
-
-        /**
-         * Plays faster, up to the highest speed.
+         * Plays faster, up to the viewer's highest speed ({@link SimulationPacer#setSpeed}).
          */
         void increaseSpeed();
 
@@ -125,7 +101,7 @@ public final class ReplayPanel extends HudBlock {
         void decreaseSpeed();
 
         /**
-         * Seeks the playback to a tick.
+         * Seeks the playback to a tick ({@link ReplayPlayer#seek}) and reports a failed seek.
          *
          * @param tick the tick, within the replay
          */
@@ -143,7 +119,8 @@ public final class ReplayPanel extends HudBlock {
     }
 
 
-    private final @NotNull Playback playback;
+    private final @NotNull ReplayPlayer player;
+    private final @NotNull Viewer viewer;
     private final @NotNull Font font;
     private final @NotNull TickRate tickRate;
     private final @NotNull StringBuilder text;
@@ -154,14 +131,15 @@ public final class ReplayPanel extends HudBlock {
     /**
      * Creates a {@link ReplayPanel} instance.
      *
-     * @param playback the playback it shows and controls
-     * @param font     the font of its texts
-     * @param tickRate the nominal duration of one tick of the replayed game, for the game time
+     * @param player the player of the replay it shows and pauses
+     * @param viewer the viewer that hosts it
+     * @param font   the font of its texts
      */
-    public ReplayPanel(@NotNull Playback playback, @NotNull Font font, @NotNull TickRate tickRate) {
-        this.playback = playback;
+    public ReplayPanel(@NotNull ReplayPlayer player, @NotNull Viewer viewer, @NotNull Font font) {
+        this.player   = player;
+        this.viewer   = viewer;
         this.font     = font;
-        this.tickRate = tickRate;
+        this.tickRate = player.getSimulation().getGame().getDefinition().getTickRate();
         this.text     = new StringBuilder();
 
         this.pointerX = -1;
@@ -211,7 +189,7 @@ public final class ReplayPanel extends HudBlock {
             return -1;
         }
 
-        return Math.clamp(Math.round((x - left) / width * this.playback.getTickCount()), 0, this.playback.getTickCount());
+        return Math.clamp(Math.round((x - left) / width * this.player.getEndTick()), 0, this.player.getEndTick());
     }
 
     /**
@@ -222,8 +200,9 @@ public final class ReplayPanel extends HudBlock {
     @Override
     public void draw(@NotNull Canvas canvas) {
         HudSkin skin = this.getSkin();
-        int tick = this.playback.getTick();
-        int tickCount = this.playback.getTickCount();
+        SimulationPacer pacer = this.player.getPacer();
+        int tick = this.player.getTick();
+        int endTick = this.player.getEndTick();
         float left = this.getX() + PADDING;
         float right = this.getX() + this.getWidth() - PADDING;
         float top = this.getY() + PADDING;
@@ -231,22 +210,22 @@ public final class ReplayPanel extends HudBlock {
         canvas.setClip((int) this.getX(), (int) this.getY(), (int) Math.ceil(this.getWidth()), (int) Math.ceil(this.getHeight()));
         this.text.setLength(0);
         this.text.append(GameTimeUtils.format(tick, this.tickRate)).append(TIME_SEPARATOR)
-                 .append(GameTimeUtils.format(tickCount, this.tickRate));
+                 .append(GameTimeUtils.format(endTick, this.tickRate));
         this.font.draw(canvas, this.text, left, top, TEXT_COLOR);
 
         this.text.setLength(0);
 
-        if (this.playback.isPaused()) {
+        if (pacer.isPaused()) {
             this.text.append(PAUSED);
-        } else if (tick >= tickCount) {
+        } else if (tick >= endTick) {
             this.text.append(END);
         } else {
-            this.text.append(SPEED_PREFIX).append(this.playback.getSpeed());
+            this.text.append(SPEED_PREFIX).append(pacer.getSpeed());
         }
 
         this.font.draw(canvas, this.text, right - this.font.measure(this.text), top, STATUS_COLOR);
         StatusBarUtils.drawBar(canvas, left, this.getBarTop(), right - left, BAR_HEIGHT,
-                               tick, Math.max(tickCount, 1),
+                               tick, Math.max(endTick, 1),
                                PROGRESS_COLOR, StatusBarUtils.EMPTY_COLOR);
 
         float buttonTop = this.getButtonTop();
@@ -257,10 +236,10 @@ public final class ReplayPanel extends HudBlock {
         for (int index = 0; index < BUTTON_COUNT; index++) {
             float buttonLeft = left + index * (buttonWidth + GAP);
             String label = switch (index) {
-                case PAUSE_BUTTON -> this.playback.isPaused() ? PLAY_LABEL : PAUSE_LABEL;
+                case PAUSE_BUTTON -> pacer.isPaused() ? PLAY_LABEL : PAUSE_LABEL;
                 case SLOWER_BUTTON -> this.font.measure(SLOWER_LABEL) + 2 * BUTTON_MARGIN <= buttonWidth ? SLOWER_LABEL : SLOWER_SHORT_LABEL;
                 case FASTER_BUTTON -> this.font.measure(FASTER_LABEL) + 2 * BUTTON_MARGIN <= buttonWidth ? FASTER_LABEL : FASTER_SHORT_LABEL;
-                default -> this.playback.getViewedPlayerName();
+                default -> this.viewer.getViewedPlayerName();
             };
 
             skin.getCommandButton().findStyle(true, false, hovered == index).draw(canvas, buttonLeft, buttonTop, buttonWidth, buttonHeight);
@@ -297,16 +276,16 @@ public final class ReplayPanel extends HudBlock {
         int tick = this.findTickAt(event.getX(), event.getY());
 
         if (tick >= 0) {
-            this.playback.seek(tick);
+            this.viewer.seek(tick);
 
             return true;
         }
 
         switch (this.findButtonAt(event.getX(), event.getY())) {
-            case PAUSE_BUTTON -> this.playback.setPaused(!this.playback.isPaused());
-            case SLOWER_BUTTON -> this.playback.decreaseSpeed();
-            case FASTER_BUTTON -> this.playback.increaseSpeed();
-            case PLAYER_BUTTON -> this.playback.viewNextPlayer();
+            case PAUSE_BUTTON -> this.player.getPacer().setPaused(!this.player.getPacer().isPaused());
+            case SLOWER_BUTTON -> this.viewer.decreaseSpeed();
+            case FASTER_BUTTON -> this.viewer.increaseSpeed();
+            case PLAYER_BUTTON -> this.viewer.viewNextPlayer();
             default -> {
                 // A press beside the bar and the buttons does nothing.
             }

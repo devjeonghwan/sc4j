@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.save;
 
+import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentityException;
@@ -56,16 +57,16 @@ final class EngineSaveFormatTest {
         byte[] contents = this.format.write(this.format.createSave(saved));
         long[] expected = runTicks(saved, LATER_TICK_COUNT);
         EngineSave loaded = this.format.read(contents);
-        SaveSummary summary = this.format.readSummary(contents);
+        GameFileSummary summary = this.format.readSummary(contents);
         Game resumed = this.scenario.createGame(loaded.getSetup());
 
         loaded.restore(resumed);
 
-        Assertions.assertTrue(this.format.isSave(contents));
+        Assertions.assertTrue(this.format.matches(contents));
         Assertions.assertEquals(EngineSaveFormat.FILE_EXTENSION, this.format.getFileExtension());
         Assertions.assertEquals(saved.getSetup().getMap().getName(), summary.getMapName());
         Assertions.assertEquals(SAVE_TICK, summary.getTick());
-        Assertions.assertEquals(saved.getSetup().getPlayers().size(), summary.getPlayerCount());
+        Assertions.assertEquals(GameFileSummary.findPlayingSlots(saved.getSetup().getPlayers()), summary.getPlayers());
         Assertions.assertEquals(ReplayGameScenario.SEED, loaded.getSetup().getSeed());
         Assertions.assertEquals(SAVE_TICK, resumed.getClock().getGameTime());
         Assertions.assertArrayEquals(expected, runTicks(resumed, LATER_TICK_COUNT));
@@ -106,7 +107,7 @@ final class EngineSaveFormatTest {
         this.assertRefused("not a saved game".getBytes(StandardCharsets.US_ASCII), "The file is not an engine saved game.");
         this.assertRefused(new byte[0], "The file is not an engine saved game.");
         this.assertRefused(newer, "The engine saved game has the format version 2; this engine reads version 1.");
-        Assertions.assertFalse(this.format.isSave("SC4R engine replay".getBytes(StandardCharsets.US_ASCII)));
+        Assertions.assertFalse(this.format.matches("SC4R engine replay".getBytes(StandardCharsets.US_ASCII)));
     }
 
     private void assertRefused(byte @NotNull [] contents, @NotNull String message) {

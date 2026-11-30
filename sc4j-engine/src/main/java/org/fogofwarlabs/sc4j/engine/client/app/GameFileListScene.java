@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.client.dialog.*;
 import org.fogofwarlabs.sc4j.engine.client.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind;
@@ -151,8 +152,8 @@ public final class GameFileListScene implements ClientScene, DialogListener {
     public static @NotNull GameFileListScene createReplayList(@NotNull String title, @NotNull DialogTheme theme, @NotNull String folder,
                                                               @NotNull TickRate tickRate, @NotNull Listener listener) {
         return new GameFileListScene(title, theme,
-                                     client -> GameFileListUtils.listReplays(client.getRun().getContext().getFiles().resolve(folder),
-                                                                             client.getRun().getReplayFormats()),
+                                     client -> GameFileListUtils.list(client.getRun().getContext().getFiles().resolve(folder),
+                                                                      client.getRun().getReplayFormats()),
                                      tickRate, listener);
     }
 
@@ -169,8 +170,8 @@ public final class GameFileListScene implements ClientScene, DialogListener {
     public static @NotNull GameFileListScene createSaveList(@NotNull String title, @NotNull DialogTheme theme, @NotNull String folder,
                                                             @NotNull TickRate tickRate, @NotNull Listener listener) {
         return new GameFileListScene(title, theme,
-                                     client -> GameFileListUtils.listSaves(client.getRun().getContext().getFiles().resolve(folder),
-                                                                           client.getRun().getSaveFormats()),
+                                     client -> GameFileListUtils.list(client.getRun().getContext().getFiles().resolve(folder),
+                                                                      client.getRun().getSaveFormats()),
                                      tickRate, listener);
     }
 
@@ -184,11 +185,12 @@ public final class GameFileListScene implements ClientScene, DialogListener {
      */
     public static @NotNull List<@NotNull String> describe(@NotNull GameFileEntry entry, @NotNull TickRate tickRate,
                                                           @NotNull Function<@NotNull PlayerSlot, @NotNull String> playerNames) {
-        List<PlayerSlot> players = entry.getPlayers();
+        GameFileSummary summary = entry.getSummary();
+        List<PlayerSlot> players = summary.getPlayers();
         String shownPlayers;
 
         if (players.isEmpty()) {
-            shownPlayers = entry.getPlayerCount() + PLAYERS_SUFFIX;
+            shownPlayers = summary.getPlayerCount() + PLAYERS_SUFFIX;
         } else {
             List<String> names = new ArrayList<>(players.size());
 
@@ -199,7 +201,7 @@ public final class GameFileListScene implements ClientScene, DialogListener {
             shownPlayers = String.join(names.size() == TWO_PLAYERS ? TWO_PLAYERS_SEPARATOR : PLAYERS_SEPARATOR, names);
         }
 
-        return List.of(entry.getMapName(), shownPlayers, GameTimeUtils.format(entry.getTickCount(), tickRate),
+        return List.of(summary.getMapName(), shownPlayers, GameTimeUtils.format(summary.getTick(), tickRate),
                        DATE_FORMAT.format(entry.getModifiedTime().atZone(ZoneId.systemDefault())), entry.getPath().getFileName().toString());
     }
 

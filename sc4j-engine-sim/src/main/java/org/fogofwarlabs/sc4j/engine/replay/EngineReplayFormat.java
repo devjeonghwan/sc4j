@@ -4,12 +4,17 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
+import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
+import org.fogofwarlabs.sc4j.engine.file.IdentityFileFrame;
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
-import org.fogofwarlabs.sc4j.engine.identity.IdentityFileFrame;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentityException;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -19,21 +24,24 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Writes and reads the engine replay format, the default {@link ReplayFormat} of a mod without its own: the identity of the recording mod,
- * the game setup ({@link GameSetupCodec}), the commands with their tick, player and payload (each command type's codec), and the state
- * hash checkpoints. A mod creates one format with its identity, its command types and its setup codec; {@link #createRecorder} records a
- * game, {@link #write} writes the replay, {@link #read} reads it back and refuses a replay of another identity
- * ({@link SessionIdentityException}) or a damaged one; {@link EngineReplay#createController} plays it back.
+ * Writes and reads the engine replay format, the default replay {@link GameFileFormat} of a mod without its own: the identity of the recording
+ * mod, the game setup ({@link GameSetupCodec}), the state snapshot the recording started from when it did not start at the first tick, the
+ * commands with their tick, player and payload (each command type's codec), and the state hash checkpoints. A mod creates one format with its
+ * identity, its command types and its setup codec; {@link #createRecorder} records a game, {@link #write} writes the replay, {@link #read}
+ * reads it back and refuses a replay of another identity ({@link SessionIdentityException}) or a damaged one; {@link EngineReplay#createInputs}
+ * plays it back.
  * <p>
  * File layout ({@link DataOutputStream}, big-endian), inside the frame of the engine file formats ({@link IdentityFileFrame}): the magic
  * {@code SC4R} (four bytes), the format version (two bytes), the session identity ({@link SessionIdentity#write}), the setup
- * ({@link GameSetupCodec#write}), the tick count (four bytes), then the records in tick order, each a kind byte and the ticks since
- * the previous record (four bytes; the first counts from tick {@code 0}): a command ({@value #COMMAND_RECORD}) adds the
- * player's slot index (one byte), the command id (two bytes), the payload length (two bytes) and the payload; a checkpoint
+ * ({@link GameSetupCodec#write}), the end tick (four bytes), a byte {@value #START_SNAPSHOT} and the start snapshot
+ * ({@link StateSnapshot#write}) for a recording from a later tick or a byte {@value #NO_START_SNAPSHOT}, then the records in tick order, each
+ * a kind byte and the ticks since the previous record (four bytes; the first counts from the start tick): a command
+ * ({@value #COMMAND_RECORD}) adds the player's slot index (one byte), the command id (two bytes), the payload length (two bytes) and the
+ * payload; a checkpoint
  * ({@value #CHECKPOINT_RECORD}) adds the state hash of its tick (eight bytes), between ticks before the tick's commands. The end
  * record ({@value #END_RECORD}, kind byte only) closes the records; the last four bytes are the CRC-32 of everything before them.
  */
-public final class EngineReplayFormat implements ReplayFormat {
+public final class EngineReplayFormat implements GameFileFormat<GameFileSummary> {
     /**
      * The name of the format for people.
      */
@@ -83,14 +91,43 @@ public final class EngineReplayFormat implements ReplayFormat {
      * The record kind of a state hash checkpoint.
      */
     private static final int CHECKPOINT_RECORD = 2;
-    private static int readTickCount(@NotNull DataInputStream input) throws IOException {
-        int tickCount = input.readInt();
+    /**
+     * The byte of a replay recorded from the first tick, without start snapshot.
+     */
+    private static final int NO_START_SNAPSHOT = 0;
+    /**
+     * The byte of a replay recorded from a later tick, before its start snapshot.
+     */
+    private static final int START_SNAPSHOT = 1;
 
-        if (tickCount < 0) {
-            throw Exceptions.newIOException("Invalid tick count of the engine replay: {0}", tickCount);
+    private static int readEndTick(@NotNull DataInputStream input) throws IOException {
+        int endTick = input.readInt();
+
+        if (endTick < 0) {
+            throw Exceptions.newIOException("Invalid end tick of the engine replay: {0}", endTick);
         }
 
-        return tickCount;
+        return endTick;
+    }
+
+    private static @Nullable StateSnapshot readStartSnapshot(@NotNull DataInputStream input, int endTick) throws IOException {
+        int start = input.readUnsignedByte();
+
+        if (start == NO_START_SNAPSHOT) {
+            return null;
+        }
+
+        if (start != START_SNAPSHOT) {
+            throw Exceptions.newIOException("Invalid start of the engine replay: {0}", start);
+        }
+
+        StateSnapshot snapshot = StateSnapshot.read(input);
+
+        if (snapshot.getTick() < 0 || snapshot.getTick() > endTick) {
+            throw Exceptions.newIOException("The engine replay starts at tick {0}, outside its end tick {1}.", snapshot.getTick(), endTick);
+        }
+
+        return snapshot;
     }
 
     private static void writeRecordStart(@NotNull DataOutputStream output, int kind, int tickDelta) throws IOException {
@@ -145,15 +182,19 @@ public final class EngineReplayFormat implements ReplayFormat {
     }
 
     /**
-     * Creates a recorder of a game created from a setup, set on the game's simulation before its first tick.
+     * Creates a recorder of a game from its tick on, set on the game's simulation before the next tick: a game before its first tick is
+     * recorded from its setup, a game at a later tick (resumed from a saved game) from a state snapshot of that tick.
      *
-     * @param setup              the setup the game was created from
+     * @param game               the game, between ticks
      * @param checkpointInterval the ticks between two state hash checkpoints, {@code 0} for none
      * @return the created {@link ReplayRecorder} instance
      * @throws IllegalArgumentException if the interval is negative
+     * @throws IllegalStateException    if a system of the game contributes to the state hash but writes no snapshot
      */
-    public @NotNull ReplayRecorder createRecorder(@NotNull GameSetup setup, int checkpointInterval) {
-        return new ReplayRecorder(this.identity, setup, checkpointInterval);
+    public @NotNull ReplayRecorder createRecorder(@NotNull Game game, int checkpointInterval) {
+        StateSnapshot start = game.getClock().getTick() == 0 ? null : StateSnapshot.capture(game);
+
+        return new ReplayRecorder(this.identity, game.getSetup(), start, checkpointInterval);
     }
 
     /**
@@ -163,7 +204,7 @@ public final class EngineReplayFormat implements ReplayFormat {
      * @return {@code true} if the contents start like a replay of this format, {@code false} otherwise
      */
     @Override
-    public boolean isReplay(byte @NotNull [] contents) {
+    public boolean matches(byte @NotNull [] contents) {
         return FRAME.matches(contents);
     }
 
@@ -172,7 +213,7 @@ public final class EngineReplayFormat implements ReplayFormat {
      *
      * @param replay the replay
      * @return the file contents
-     * @throws IllegalArgumentException if the replay's setup has no wire form ({@link GameSetupCodec#write})
+     * @throws IllegalArgumentException if the replay's setup names a faction or an option the setup codec cannot write ({@link GameSetupCodec#write})
      */
     public byte @NotNull [] write(@NotNull EngineReplay replay) {
         return FRAME.write(replay.getIdentity(), output -> this.writeBody(replay, output));
@@ -185,46 +226,48 @@ public final class EngineReplayFormat implements ReplayFormat {
      * @param contents the file contents
      * @return the created {@link EngineReplay} instance
      * @throws SessionIdentityException if the replay was recorded by another session identity
-     * @throws IOException          if the contents are no engine replay, have another format version, are truncated or damaged, or name an unknown command
+     * @throws IOException          if the contents are no engine replay, have another format version, are truncated or damaged, or name an
+     *                                  unknown command
      */
     public @NotNull EngineReplay read(byte @NotNull [] contents) throws IOException {
         DataInputStream input = FRAME.openBody(contents, this.identity);
 
         try {
             GameSetup setup = this.setupCodec.read(input);
-            int tickCount = readTickCount(input);
+            int endTick = readEndTick(input);
+            StateSnapshot startSnapshot = readStartSnapshot(input, endTick);
             List<RecordedCommand> recordedCommands = new ArrayList<>();
             List<StateCheckpoint> checkpoints = new ArrayList<>();
 
-            this.readRecords(input, tickCount, recordedCommands, checkpoints);
+            this.readRecords(input, startSnapshot != null ? startSnapshot.getTick() : 0, endTick, recordedCommands, checkpoints);
 
             if (input.available() != 0) {
                 throw Exceptions.newIOException("The engine replay has {0} bytes after its end record.", input.available());
             }
 
-            return new EngineReplay(this.identity, setup, tickCount, recordedCommands, checkpoints);
+            return new EngineReplay(this.identity, setup, startSnapshot, endTick, recordedCommands, checkpoints);
         } catch (EOFException exception) {
             throw Exceptions.newIOException(exception, "The engine replay ends inside its records.");
         }
     }
 
     /**
-     * Reads what a replay list shows of a replay: its map, its length and the slots of the players who played (not the neutral slot). The
+     * Reads what a replay list shows of a replay: its map, its end tick and the slots of the players who played (not the neutral slot). The
      * summary of a replay of another session identity is refused like the replay.
      *
      * @param contents the file contents
-     * @return the created {@link ReplaySummary} instance, whose tick count is the replay's tick count
+     * @return the created {@link GameFileSummary} instance, whose tick is the replay's end tick
      * @throws SessionIdentityException if the replay was recorded by another session identity
      * @throws IOException          if the contents are no engine replay, have another format version, or are truncated or damaged
      */
     @Override
-    public @NotNull ReplaySummary readSummary(byte @NotNull [] contents) throws IOException {
+    public @NotNull GameFileSummary readSummary(byte @NotNull [] contents) throws IOException {
         DataInputStream input = FRAME.openBody(contents, this.identity);
 
         try {
             GameSetup setup = this.setupCodec.read(input);
 
-            return new ReplaySummary(setup.getMap().getName(), readTickCount(input), ReplaySummary.findPlayingSlots(setup.getPlayers()));
+            return new GameFileSummary(setup.getMap().getName(), readEndTick(input), GameFileSummary.findPlayingSlots(setup.getPlayers()));
         } catch (EOFException exception) {
             throw Exceptions.newIOException(exception, "The engine replay ends inside its header.");
         }
@@ -233,12 +276,20 @@ public final class EngineReplayFormat implements ReplayFormat {
     private void writeBody(@NotNull EngineReplay replay, @NotNull DataOutputStream output) throws IOException {
         List<RecordedCommand> recorded = replay.getCommands();
         List<StateCheckpoint> checkpoints = replay.getCheckpoints();
+        StateSnapshot startSnapshot = replay.getStartSnapshot();
         int commandIndex = 0;
         int checkpointIndex = 0;
-        int tick = 0;
+        int tick = replay.getStartTick();
 
         this.setupCodec.write(replay.getSetup(), output);
-        output.writeInt(replay.getTickCount());
+        output.writeInt(replay.getEndTick());
+
+        if (startSnapshot != null) {
+            output.writeByte(START_SNAPSHOT);
+            startSnapshot.write(output);
+        } else {
+            output.writeByte(NO_START_SNAPSHOT);
+        }
 
         // A checkpoint goes before the commands of its tick: it was taken before them.
         while (commandIndex < recorded.size() || checkpointIndex < checkpoints.size()) {
@@ -264,10 +315,10 @@ public final class EngineReplayFormat implements ReplayFormat {
         output.writeByte(END_RECORD);
     }
 
-    private void readRecords(@NotNull DataInputStream input, int tickCount, @NotNull List<@NotNull RecordedCommand> recordedCommands,
+    private void readRecords(@NotNull DataInputStream input, int startTick, int endTick, @NotNull List<@NotNull RecordedCommand> recordedCommands,
                              @NotNull List<@NotNull StateCheckpoint> checkpoints) throws IOException {
         CommandInput payloadInput = new CommandInput();
-        int tick = 0;
+        int tick = startTick;
 
         while (true) {
             int kind = input.readUnsignedByte();
@@ -278,9 +329,9 @@ public final class EngineReplayFormat implements ReplayFormat {
 
             int tickDelta = input.readInt();
 
-            if (tickDelta < 0 || tickDelta >= tickCount - tick) {
-                throw Exceptions.newIOException("A record of the engine replay lies {0} ticks after tick {1}, past its {2} ticks.", tickDelta, tick,
-                                                tickCount);
+            if (tickDelta < 0 || tickDelta >= endTick - tick) {
+                throw Exceptions.newIOException("A record of the engine replay lies {0} ticks after tick {1}, past its end tick {2}.", tickDelta,
+                                                tick, endTick);
             }
 
             tick += tickDelta;

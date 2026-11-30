@@ -5,12 +5,11 @@ import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplay;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
-import org.fogofwarlabs.sc4j.engine.replay.ReplayController;
+import org.fogofwarlabs.sc4j.engine.replay.ReplayInputs;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
@@ -70,19 +69,19 @@ final class DemoReplayTest {
             DemoOrders orders = scenario.getContent().getOrders();
             EngineReplayFormat format = new EngineReplayFormat(DemoGameScenario.createIdentity(), orders.getCommands(),
                                                                new GameSetupCodec(scenario.getContent().getFactions(), List.of()));
-            GameSetup setup = scenario.createSetup(SEED);
-            ReplayRecorder recorder = format.createRecorder(setup, CHECKPOINT_INTERVAL);
-            DemoGameScenario.Outcome live = scenario.play(setup, List.of(new WorkerOrders(orders)), recorder);
+            Game game = scenario.getGames().createGame(scenario.createSetup(SEED));
+            ReplayRecorder recorder = format.createRecorder(game, CHECKPOINT_INTERVAL);
+            DemoGameScenario.Outcome live = scenario.play(game, List.of(new WorkerOrders(orders)), recorder);
             byte[] contents = format.write(recorder.createReplay());
             EngineReplay replay = format.read(contents);
-            ReplayController controller = replay.createController(null);
-            DemoGameScenario.Outcome playedBack = scenario.playBack(replay.getSetup(), controller);
+            ReplayInputs inputs = replay.createInputs(null);
+            DemoGameScenario.Outcome playedBack = scenario.playBack(replay, inputs);
 
             Assertions.assertEquals(ORDER_TICKS.length, replay.getCommandCount());
-            Assertions.assertEquals(live.getTicks(), replay.getTickCount());
+            Assertions.assertEquals(live.getTicks(), replay.getEndTick());
             Assertions.assertEquals((live.getTicks() - 1) / CHECKPOINT_INTERVAL, replay.getCheckpointCount());
             Assertions.assertArrayEquals(contents, format.write(replay));
-            Assertions.assertEquals(0, controller.getMismatchCount());
+            Assertions.assertEquals(0, inputs.getMismatchCount());
             DemoGameAssert.assertSameGame(live, playedBack);
         }
     }
@@ -93,18 +92,18 @@ final class DemoReplayTest {
             DemoOrders orders = scenario.getContent().getOrders();
             EngineReplayFormat format = new EngineReplayFormat(DemoGameScenario.createIdentity(), orders.getCommands(),
                                                                new GameSetupCodec(scenario.getContent().getFactions(), List.of()));
-            GameSetup setup = scenario.createSetup(SEED);
-            ReplayRecorder recorder = format.createRecorder(setup, CHECKPOINT_INTERVAL);
+            Game game = scenario.getGames().createGame(scenario.createSetup(SEED));
+            ReplayRecorder recorder = format.createRecorder(game, CHECKPOINT_INTERVAL);
             DemoGameScenario.QueueCommands commands = new DemoGameScenario.QueueCommands(scenario.getContent(), TRAIN_TICK, CANCEL_TICK);
-            DemoGameScenario.Outcome live = scenario.play(setup, List.of(commands), recorder);
+            DemoGameScenario.Outcome live = scenario.play(game, List.of(commands), recorder);
             EngineReplay replay = format.read(format.write(recorder.createReplay()));
-            ReplayController controller = replay.createController(null);
-            DemoGameScenario.Outcome playedBack = scenario.playBack(replay.getSetup(), controller);
+            ReplayInputs inputs = replay.createInputs(null);
+            DemoGameScenario.Outcome playedBack = scenario.playBack(replay, inputs);
 
             Assertions.assertTrue(commands.getCancelCount() > 0, "the queue held entries to cancel");
             Assertions.assertEquals(DemoRules.QUEUE_CAPACITY + 1 + commands.getCancelCount(), replay.getCommandCount(),
                                     "the training and cancel commands");
-            Assertions.assertEquals(0, controller.getMismatchCount());
+            Assertions.assertEquals(0, inputs.getMismatchCount());
             DemoGameAssert.assertSameGame(live, playedBack);
         }
     }

@@ -12,9 +12,9 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Creates the {@link GameSession}s of a created engine {@link Game}: a local game, a replay or a network game. The mod creates the game and
- * its inputs (a replay's, its own input stream) or its network session; the factory binds them to a simulation and its driver. A local game
- * and a simple replay run each tick when asked and confirm it at once; a network game runs as its session lets it; a replay player with its
- * own driver (a seek) runs as that driver says.
+ * its inputs (its own input stream), its {@link ReplayPlayer} or its network session; the factory binds them to a simulation and its driver.
+ * A local game runs each tick when asked and confirms it at once; a replay runs as its player says; a network game runs as its session lets
+ * it.
  */
 public final class SessionFactory {
     /**
@@ -80,25 +80,13 @@ public final class SessionFactory {
     }
 
     /**
-     * Creates a {@link GameSession} instance of a replay without local player that plays forward: the replay's inputs hand over the recorded
-     * commands, for an engine replay its {@link org.fogofwarlabs.sc4j.engine.replay.ReplayController}.
+     * Creates a {@link GameSession} instance of a replay without local player whose ticks a replay player runs: forward, paused or after a
+     * seek.
      *
-     * @param game   the game, created from the replay's setup
-     * @param replay the inputs of the replay
+     * @param player the player of the replay
      * @return the created {@link GameSession} instance
      */
-    public static @NotNull GameSession createReplay(@NotNull Game game, @NotNull TickInputs replay) {
-        return createReplay(new ConfirmingDriver(new Simulation(game, replay)));
-    }
-
-    /**
-     * Creates a {@link GameSession} instance of a replay without local player whose ticks a replay player runs, for example one that seeks
-     * through a {@link org.fogofwarlabs.sc4j.engine.timeline.Timeline}.
-     *
-     * @param player the driver of the replay's simulation
-     * @return the created {@link GameSession} instance
-     */
-    public static @NotNull GameSession createReplay(@NotNull SimulationDriver player) {
+    public static @NotNull GameSession createReplay(@NotNull ReplayPlayer player) {
         return new GameSession(GameSession.Kind.REPLAY, player, null, null, null);
     }
 

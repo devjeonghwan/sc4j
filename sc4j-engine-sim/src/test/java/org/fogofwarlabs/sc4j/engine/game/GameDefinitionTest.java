@@ -9,10 +9,12 @@ import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.random.PcgRandom;
-import org.fogofwarlabs.sc4j.engine.random.RandomState;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Tests the game definition and setup: engine defaults, closing on build, validation and what a game takes from each.
@@ -22,6 +24,7 @@ final class GameDefinitionTest {
     private static final @NotNull SystemKey<IdlePhaseSystem> IDLE = SystemKey.of("idle", IdlePhaseSystem.class);
     private static final @NotNull GameOption<Integer> START_RESOURCES = GameOption.of("startResources", Integer.class, 50);
     private static final int UNIT_LIMIT = 12;
+    private static final long SEED = 77L;
 
     /**
      * A system that is a tick phase and does nothing.
@@ -59,6 +62,8 @@ final class GameDefinitionTest {
         Assertions.assertThrows(IllegalStateException.class, () -> builder.setLimits(EngineLimits.EMPTY));
         Assertions.assertThrows(IllegalStateException.class, () -> builder.addColumn(EntityKind.UNIT, LEVEL));
         Assertions.assertThrows(IllegalStateException.class, () -> builder.useSystem(IDLE, context -> new IdlePhaseSystem()));
+        Assertions.assertThrows(IllegalStateException.class, () -> builder.addInitializer(game -> {
+        }));
     }
 
     @Test
@@ -74,7 +79,7 @@ final class GameDefinitionTest {
     }
 
     @Test
-    void game_should_take_the_setup_limits_options_and_random_state() {
+    void game_should_take_the_setup_limits_and_options() {
         EngineLimits definitionLimits = new EngineLimits.Builder().setUnits(4).build();
         EngineLimits setupLimits = new EngineLimits.Builder().setUnits(9).setSprites(2).setOrders(30).build();
         GameDefinition definition = new GameDefinition.Builder().setLimits(definitionLimits)
@@ -83,9 +88,7 @@ final class GameDefinitionTest {
                                                                 .useSystem(IDLE, context -> new IdlePhaseSystem())
                                                                 .addTickPhase(IDLE)
                                                                 .build();
-        RandomState saved = new PcgRandom(77L, PcgRandom.DEFAULT_STREAM).saveState();
         GameSetup setup = createSetup().setLimits(setupLimits)
-                                       .setInitialRandomState(saved)
                                        .setOptions(new GameOptions.Builder().set(START_RESOURCES, 75).build())
                                        .build();
         Game game = Game.create(definition, setup);
@@ -97,7 +100,6 @@ final class GameDefinitionTest {
         Assertions.assertSame(IDLE, definition.getSystemKey(0));
         Assertions.assertEquals(30, game.getLimits().getOrders());
         Assertions.assertEquals(1, game.getUnits().getColumn(LEVEL).get(9));
-        Assertions.assertEquals(saved, game.getRandom().saveState());
         Assertions.assertEquals(75, game.getSetup().getOptions().get(START_RESOURCES));
         Assertions.assertEquals(50, GameOptions.DEFAULTS.get(START_RESOURCES));
         Assertions.assertSame(game.getModSystem(IDLE), game.getTickRunner().getPhases().get(0));
@@ -105,16 +107,24 @@ final class GameDefinitionTest {
     }
 
     @Test
-    void game_should_adopt_the_setup_generator_and_leave_mod_pools_empty() {
+    void game_should_run_the_initializers_and_leave_mod_pools_empty() {
         EngineLimits limits = new EngineLimits.Builder().setUnits(UNIT_LIMIT).setSprites(UNIT_LIMIT).build();
+        List<String> log = new ArrayList<>();
         GameDefinition definition = new GameDefinition.Builder().setLimits(limits)
                                                                 .useModPool(EntityKind.UNIT)
+                                                                .addInitializer(game -> log.add("draw " + game.getRandom().next()))
+                                                                .addInitializer(game -> log.add("second " + game.getClock().getTick()))
                                                                 .build();
-        PcgRandom random = new PcgRandom(1L, PcgRandom.DEFAULT_STREAM);
-        Game game = Game.create(definition, createSetup().setRandom(random).build());
+        Game game = Game.create(definition, createSetup().setSeed(SEED).build());
+        PcgRandom expected = new PcgRandom(SEED, PcgRandom.DEFAULT_STREAM);
 
+        expected.setActive(true);
+
+        Assertions.assertEquals(List.of("draw " + expected.next(), "second 0"), log, "the initializers run in order inside a random range");
+        Assertions.assertFalse(game.getRandom().isActive(), "the random range closes after the initializers");
+        Assertions.assertEquals(expected.saveState(), game.getRandom().saveState());
+        Assertions.assertEquals(List.of(), new GameDefinition.Builder().build().getInitializers());
         Assertions.assertTrue(definition.isModPool(EntityKind.UNIT));
-        Assertions.assertSame(random, game.getRandom());
         Assertions.assertEquals(0, game.getUnits().getCapacity());
         Assertions.assertEquals(UNIT_LIMIT, game.getSprites().getCapacity());
         Assertions.assertEquals(UNIT_LIMIT, game.getLimits().getUnits());

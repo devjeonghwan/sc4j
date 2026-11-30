@@ -105,7 +105,7 @@ public final class DemoNetworkGame implements Closeable {
         this.game      = created;
         this.network   = createdNetwork;
         this.session   = createdSession;
-        this.recorder  = format.createRecorder(start.getSetup(), checkpointInterval);
+        this.recorder  = format.createRecorder(created, checkpointInterval);
 
         this.left = false;
 

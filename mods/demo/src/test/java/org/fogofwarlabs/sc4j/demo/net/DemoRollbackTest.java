@@ -128,7 +128,7 @@ final class DemoRollbackTest {
                                        @NotNull Machine second) throws IOException {
         byte[] firstReplay = format.write(first.network.getRecorder().createReplay());
         EngineReplay replay = format.read(firstReplay);
-        List<Long> playedBack = scenario.playBack(replay.getSetup(), replay.createController(null)).getTickHashes();
+        List<Long> playedBack = scenario.playBack(replay, replay.createInputs(null)).getTickHashes();
 
         Assertions.assertEquals(TICK_COUNT, first.tickHashes.size(), "a state hash after every tick");
         Assertions.assertEquals(first.tickHashes, second.tickHashes, "the same state hash after every tick");

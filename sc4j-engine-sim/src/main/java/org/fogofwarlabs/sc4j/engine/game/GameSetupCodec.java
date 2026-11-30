@@ -13,9 +13,8 @@ import java.util.List;
 /**
  * Writes and reads a {@link GameSetup} in the engine's wire form, for the network lobby's start and the engine replay: the map reference, the
  * player slots, the seed, the options and the pool sizes. Factions and options cross by their position in the codec's lists, which every machine
- * of a mod builds in the same order; option values are {@link Integer}, {@link Long}, {@link Boolean} or {@link String} objects. A setup
- * with a saved random state or its own random generator has no wire form: a saved game carries its random state itself. The map reference
- * and the faction have their own wire forms ({@link #writeMap}, {@link #writeFaction}), for a lobby that names them before the start.
+ * of a mod builds in the same order; option values are {@link Integer}, {@link Long}, {@link Boolean} or {@link String} objects. The map
+ * reference and the faction have their own wire forms ({@link #writeMap}, {@link #writeFaction}), for a lobby that names them before the start.
  * <p>
  * Wire format ({@link DataOutput}, big-endian): the map name (modified UTF-8), the map digest (its length in four bytes, then its bytes), the
  * player count (one byte) and per player its slot index, controller kind ({@link ControllerKind} position), team and color index (four bytes
@@ -132,13 +131,9 @@ public final class GameSetupCodec {
      * @param setup  the setup
      * @param output the output
      * @throws IOException              if the output cannot be written
-     * @throws IllegalArgumentException if the setup has no wire form or names a faction, an option or an option value the codec cannot write
+     * @throws IllegalArgumentException if the setup names a faction, an option or an option value the codec cannot write
      */
     public void write(@NotNull GameSetup setup, @NotNull DataOutput output) throws IOException {
-        if (setup.getInitialRandomState() != null || setup.getRandom() != null) {
-            throw Exceptions.newIllegalArgumentException("A setup with a saved random state or its own random generator has no wire form.");
-        }
-
         List<PlayerSlot> players = setup.getPlayers();
         GameOptions options = setup.getOptions();
         EngineLimits limits = setup.getLimits();

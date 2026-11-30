@@ -1784,6 +1784,39 @@ public abstract class org.fogofwarlabs.sc4j.engine.entity.pool.StandardSlotPolic
   public void initialize(org.fogofwarlabs.sc4j.engine.entity.pool.SlotList, int);
 }
 
+public interface org.fogofwarlabs.sc4j.engine.file.GameFileFormat<S extends org.fogofwarlabs.sc4j.engine.file.GameFileSummary> {
+  public abstract S readSummary(byte[]) throws java.io.IOException;
+  public abstract boolean matches(byte[]);
+  public abstract java.lang.String getFileExtension();
+  public abstract java.lang.String getName();
+  public static <F extends org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>> F find(java.util.List<? extends F>, byte[]);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory {
+  public abstract org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?> createFormat(org.fogofwarlabs.sc4j.engine.identity.SessionIdentity);
+}
+
+public class org.fogofwarlabs.sc4j.engine.file.GameFileSummary {
+  public int getPlayerCount();
+  public int getTick();
+  public java.lang.String getMapName();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot> getPlayers();
+  public org.fogofwarlabs.sc4j.engine.file.GameFileSummary(java.lang.String, int, int);
+  public org.fogofwarlabs.sc4j.engine.file.GameFileSummary(java.lang.String, int, java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot>);
+  public static java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot> findPlayingSlots(java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot>);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.file.IdentityFileFrame {
+  public boolean matches(byte[]);
+  public byte[] write(org.fogofwarlabs.sc4j.engine.identity.SessionIdentity, org.fogofwarlabs.sc4j.engine.file.IdentityFileFrame$BodyWriter);
+  public java.io.DataInputStream openBody(byte[], org.fogofwarlabs.sc4j.engine.identity.SessionIdentity) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.file.IdentityFileFrame(int, int, java.lang.String, java.lang.String);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.file.IdentityFileFrame$BodyWriter {
+  public abstract void write(java.io.DataOutputStream) throws java.io.IOException;
+}
+
 public final class org.fogofwarlabs.sc4j.engine.game.ControllerKind extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.game.ControllerKind> {
   public static final org.fogofwarlabs.sc4j.engine.game.ControllerKind COMPUTER;
   public static final org.fogofwarlabs.sc4j.engine.game.ControllerKind HUMAN;
@@ -1861,6 +1894,7 @@ public final class org.fogofwarlabs.sc4j.engine.game.GameDefinition {
   public int getSystemCount();
   public int getTickPhaseCount();
   public java.util.List<org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey<?>> getColumns(org.fogofwarlabs.sc4j.engine.entity.EntityKind);
+  public java.util.List<org.fogofwarlabs.sc4j.engine.game.GameInitializer> getInitializers();
   public org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition getContent();
   public org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy getSlotPolicy(org.fogofwarlabs.sc4j.engine.entity.EntityKind);
   public org.fogofwarlabs.sc4j.engine.game.EngineLimits getLimits();
@@ -1877,6 +1911,7 @@ public final class org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder {
   public org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry getContent();
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition build();
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addColumn(org.fogofwarlabs.sc4j.engine.entity.EntityKind, org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey<?>);
+  public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addInitializer(org.fogofwarlabs.sc4j.engine.game.GameInitializer);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addTickPhase(org.fogofwarlabs.sc4j.engine.game.tick.TickPhase);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setLimits(org.fogofwarlabs.sc4j.engine.game.EngineLimits);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setRandomFactory(org.fogofwarlabs.sc4j.engine.random.RandomFactory);
@@ -1884,6 +1919,10 @@ public final class org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder {
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setTickRate(org.fogofwarlabs.sc4j.engine.game.TickRate);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder useModPool(org.fogofwarlabs.sc4j.engine.entity.EntityKind);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.game.GameInitializer {
+  public abstract void initialize(org.fogofwarlabs.sc4j.engine.game.Game);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.game.GameOption<T> {
@@ -1915,17 +1954,13 @@ public final class org.fogofwarlabs.sc4j.engine.game.GameSetup {
   public org.fogofwarlabs.sc4j.engine.game.EngineLimits getLimits();
   public org.fogofwarlabs.sc4j.engine.game.GameOptions getOptions();
   public org.fogofwarlabs.sc4j.engine.game.MapReference getMap();
-  public org.fogofwarlabs.sc4j.engine.random.DeterministicRandom getRandom();
-  public org.fogofwarlabs.sc4j.engine.random.RandomState getInitialRandomState();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.game.GameSetup$Builder {
   public org.fogofwarlabs.sc4j.engine.game.GameSetup build();
   public org.fogofwarlabs.sc4j.engine.game.GameSetup$Builder addPlayer(org.fogofwarlabs.sc4j.engine.game.PlayerSlot);
-  public org.fogofwarlabs.sc4j.engine.game.GameSetup$Builder setInitialRandomState(org.fogofwarlabs.sc4j.engine.random.RandomState);
   public org.fogofwarlabs.sc4j.engine.game.GameSetup$Builder setLimits(org.fogofwarlabs.sc4j.engine.game.EngineLimits);
   public org.fogofwarlabs.sc4j.engine.game.GameSetup$Builder setOptions(org.fogofwarlabs.sc4j.engine.game.GameOptions);
-  public org.fogofwarlabs.sc4j.engine.game.GameSetup$Builder setRandom(org.fogofwarlabs.sc4j.engine.random.DeterministicRandom);
   public org.fogofwarlabs.sc4j.engine.game.GameSetup$Builder setSeed(long);
   public org.fogofwarlabs.sc4j.engine.game.GameSetup$Builder(org.fogofwarlabs.sc4j.engine.game.MapReference);
 }
@@ -2992,62 +3027,41 @@ public interface org.fogofwarlabs.sc4j.engine.replay.CheckpointMismatchListener 
 public final class org.fogofwarlabs.sc4j.engine.replay.EngineReplay {
   public int getCheckpointCount();
   public int getCommandCount();
-  public int getTickCount();
+  public int getEndTick();
+  public int getStartTick();
   public org.fogofwarlabs.sc4j.engine.game.GameSetup getSetup();
   public org.fogofwarlabs.sc4j.engine.identity.SessionIdentity getIdentity();
-  public org.fogofwarlabs.sc4j.engine.replay.ReplayController createController(org.fogofwarlabs.sc4j.engine.replay.CheckpointMismatchListener);
-  public org.fogofwarlabs.sc4j.engine.replay.ReplayController createController(org.fogofwarlabs.sc4j.engine.replay.CheckpointMismatchListener, int);
+  public org.fogofwarlabs.sc4j.engine.replay.ReplayInputs createInputs(org.fogofwarlabs.sc4j.engine.replay.CheckpointMismatchListener);
+  public org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot getStartSnapshot();
+  public void restoreStart(org.fogofwarlabs.sc4j.engine.game.Game) throws java.io.IOException;
 }
 
-public final class org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat implements org.fogofwarlabs.sc4j.engine.replay.ReplayFormat {
-  public boolean isReplay(byte[]);
+public final class org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat implements org.fogofwarlabs.sc4j.engine.file.GameFileFormat<org.fogofwarlabs.sc4j.engine.file.GameFileSummary> {
+  public boolean matches(byte[]);
   public byte[] write(org.fogofwarlabs.sc4j.engine.replay.EngineReplay);
   public java.lang.String getFileExtension();
   public java.lang.String getName();
+  public org.fogofwarlabs.sc4j.engine.file.GameFileSummary readSummary(byte[]) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.identity.SessionIdentity getIdentity();
   public org.fogofwarlabs.sc4j.engine.replay.EngineReplay read(byte[]) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat(org.fogofwarlabs.sc4j.engine.identity.SessionIdentity, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>, org.fogofwarlabs.sc4j.engine.game.GameSetupCodec);
-  public org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder createRecorder(org.fogofwarlabs.sc4j.engine.game.GameSetup, int);
-  public org.fogofwarlabs.sc4j.engine.replay.ReplaySummary readSummary(byte[]) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder createRecorder(org.fogofwarlabs.sc4j.engine.game.Game, int);
   public static final java.lang.String FILE_EXTENSION = "sc4r";
   public static final java.lang.String NAME = "SC4J engine replay";
 }
 
-public final class org.fogofwarlabs.sc4j.engine.replay.ReplayController implements org.fogofwarlabs.sc4j.engine.simulation.TickInputs {
-  public boolean isFinished();
+public final class org.fogofwarlabs.sc4j.engine.replay.ReplayInputs implements org.fogofwarlabs.sc4j.engine.simulation.TickInputs {
   public int getMismatchCount();
-  public int getTick();
   public void submitInputs(org.fogofwarlabs.sc4j.engine.game.Game, int, org.fogofwarlabs.sc4j.engine.command.CommandSink);
-}
-
-public interface org.fogofwarlabs.sc4j.engine.replay.ReplayFormat {
-  public abstract boolean isReplay(byte[]);
-  public abstract java.lang.String getFileExtension();
-  public abstract java.lang.String getName();
-  public abstract org.fogofwarlabs.sc4j.engine.replay.ReplaySummary readSummary(byte[]) throws java.io.IOException;
-  public static org.fogofwarlabs.sc4j.engine.replay.ReplayFormat find(java.util.List<? extends org.fogofwarlabs.sc4j.engine.replay.ReplayFormat>, byte[]);
-}
-
-public interface org.fogofwarlabs.sc4j.engine.replay.ReplayFormatFactory {
-  public abstract org.fogofwarlabs.sc4j.engine.replay.ReplayFormat createReplayFormat(org.fogofwarlabs.sc4j.engine.identity.SessionIdentity);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder implements org.fogofwarlabs.sc4j.engine.simulation.TickRecorder {
   public <C> void submit(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.command.CommandType<C>, C);
   public int getCheckpointInterval();
-  public int getTickCount();
+  public int getEndTick();
+  public int getStartTick();
   public org.fogofwarlabs.sc4j.engine.replay.EngineReplay createReplay();
   public void recordTick(int, java.util.function.LongSupplier);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.replay.ReplaySummary {
-  public int getPlayerCount();
-  public int getTickCount();
-  public java.lang.String getMapName();
-  public java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot> getPlayers();
-  public org.fogofwarlabs.sc4j.engine.replay.ReplaySummary(java.lang.String, int, int);
-  public org.fogofwarlabs.sc4j.engine.replay.ReplaySummary(java.lang.String, int, java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot>);
-  public static java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot> findPlayingSlots(java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot>);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.resource.ResourceKey {
@@ -3213,37 +3227,18 @@ public final class org.fogofwarlabs.sc4j.engine.save.EngineSave {
   public void restore(org.fogofwarlabs.sc4j.engine.game.Game) throws java.io.IOException;
 }
 
-public final class org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat implements org.fogofwarlabs.sc4j.engine.save.SaveFormat {
-  public boolean isSave(byte[]);
+public final class org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat implements org.fogofwarlabs.sc4j.engine.file.GameFileFormat<org.fogofwarlabs.sc4j.engine.file.GameFileSummary> {
+  public boolean matches(byte[]);
   public byte[] write(org.fogofwarlabs.sc4j.engine.save.EngineSave);
   public java.lang.String getFileExtension();
   public java.lang.String getName();
+  public org.fogofwarlabs.sc4j.engine.file.GameFileSummary readSummary(byte[]) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.identity.SessionIdentity getIdentity();
   public org.fogofwarlabs.sc4j.engine.save.EngineSave createSave(org.fogofwarlabs.sc4j.engine.game.Game);
   public org.fogofwarlabs.sc4j.engine.save.EngineSave read(byte[]) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat(org.fogofwarlabs.sc4j.engine.identity.SessionIdentity, org.fogofwarlabs.sc4j.engine.game.GameSetupCodec);
-  public org.fogofwarlabs.sc4j.engine.save.SaveSummary readSummary(byte[]) throws java.io.IOException;
   public static final java.lang.String FILE_EXTENSION = "sc4s";
   public static final java.lang.String NAME = "SC4J engine save";
-}
-
-public interface org.fogofwarlabs.sc4j.engine.save.SaveFormat {
-  public abstract boolean isSave(byte[]);
-  public abstract java.lang.String getFileExtension();
-  public abstract java.lang.String getName();
-  public abstract org.fogofwarlabs.sc4j.engine.save.SaveSummary readSummary(byte[]) throws java.io.IOException;
-  public static org.fogofwarlabs.sc4j.engine.save.SaveFormat find(java.util.List<? extends org.fogofwarlabs.sc4j.engine.save.SaveFormat>, byte[]);
-}
-
-public interface org.fogofwarlabs.sc4j.engine.save.SaveFormatFactory {
-  public abstract org.fogofwarlabs.sc4j.engine.save.SaveFormat createSaveFormat(org.fogofwarlabs.sc4j.engine.identity.SessionIdentity);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.save.SaveSummary {
-  public int getPlayerCount();
-  public int getTick();
-  public java.lang.String getMapName();
-  public org.fogofwarlabs.sc4j.engine.save.SaveSummary(java.lang.String, int, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.session.DepartureLog {
@@ -3324,12 +3319,29 @@ public interface org.fogofwarlabs.sc4j.engine.session.PeerTiming {
   public static final long UNKNOWN_ROUND_TRIP = -1l;
 }
 
+public final class org.fogofwarlabs.sc4j.engine.session.ReplayPlayer implements org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver {
+  public boolean isFinished();
+  public boolean runTick();
+  public int getEndTick();
+  public int getSnapshotInterval();
+  public int getStartTick();
+  public int getTick();
+  public int update(long);
+  public org.fogofwarlabs.sc4j.engine.session.ReplayPlayer(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.simulation.TickInputs, int);
+  public org.fogofwarlabs.sc4j.engine.session.ReplayPlayer(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.simulation.TickInputs, int, int);
+  public org.fogofwarlabs.sc4j.engine.session.SimulationPacer getPacer();
+  public org.fogofwarlabs.sc4j.engine.simulation.Simulation getSimulation();
+  public org.fogofwarlabs.sc4j.engine.simulation.TickInputs getInputs();
+  public org.fogofwarlabs.sc4j.engine.timeline.Timeline getTimeline();
+  public static final int DEFAULT_SNAPSHOT_INTERVAL = 1000;
+  public void seek(int) throws java.io.IOException;
+}
+
 public final class org.fogofwarlabs.sc4j.engine.session.SessionFactory {
   public static org.fogofwarlabs.sc4j.engine.session.GameSession createLocal(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player);
   public static org.fogofwarlabs.sc4j.engine.session.GameSession createLocal(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.command.CommandSink, org.fogofwarlabs.sc4j.engine.simulation.TickInputs);
   public static org.fogofwarlabs.sc4j.engine.session.GameSession createNetwork(org.fogofwarlabs.sc4j.engine.session.NetworkSession, org.fogofwarlabs.sc4j.engine.player.Player);
-  public static org.fogofwarlabs.sc4j.engine.session.GameSession createReplay(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.simulation.TickInputs);
-  public static org.fogofwarlabs.sc4j.engine.session.GameSession createReplay(org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver);
+  public static org.fogofwarlabs.sc4j.engine.session.GameSession createReplay(org.fogofwarlabs.sc4j.engine.session.ReplayPlayer);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.session.SessionKind extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.session.SessionKind> {

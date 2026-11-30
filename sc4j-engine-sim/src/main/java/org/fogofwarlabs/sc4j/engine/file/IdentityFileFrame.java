@@ -1,6 +1,9 @@
-package org.fogofwarlabs.sc4j.engine.identity;
+package org.fogofwarlabs.sc4j.engine.file;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentityException;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.*;

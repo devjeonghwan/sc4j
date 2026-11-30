@@ -5,8 +5,8 @@ import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.client.app.FirstSceneFactory;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory;
 import org.fogofwarlabs.sc4j.engine.mod.*;
-import org.fogofwarlabs.sc4j.engine.replay.ReplayFormatFactory;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
@@ -19,7 +19,6 @@ import org.fogofwarlabs.sc4j.engine.resource.graphics.TextureSheet;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.StringTable;
-import org.fogofwarlabs.sc4j.engine.save.SaveFormatFactory;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
 import org.jetbrains.annotations.NotNull;
@@ -120,9 +119,9 @@ final class HostModRegistrationTest {
     @Test
     void register_formats_should_keep_the_registration_order_while_open() {
         HostModRegistration registration = createRegistration();
-        ReplayFormatFactory replay = identity -> Assertions.fail("the registration creates no format");
-        SaveFormatFactory first = identity -> Assertions.fail("the registration creates no format");
-        SaveFormatFactory second = identity -> Assertions.fail("the registration creates no format");
+        GameFileFormatFactory replay = identity -> Assertions.fail("the registration creates no format");
+        GameFileFormatFactory first = identity -> Assertions.fail("the registration creates no format");
+        GameFileFormatFactory second = identity -> Assertions.fail("the registration creates no format");
 
         registration.registerReplayFormat(replay);
         registration.registerSaveFormat(first);

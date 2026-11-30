@@ -8,13 +8,13 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
+import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
-import org.fogofwarlabs.sc4j.engine.replay.ReplayFormat;
-import org.fogofwarlabs.sc4j.engine.replay.ReplaySummary;
 import org.fogofwarlabs.sc4j.engine.resource.dialog.TextAlignment;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.jetbrains.annotations.NotNull;
@@ -57,7 +57,7 @@ final class GameFileListSceneTest {
     /**
      * Reads test replays: the magic, then the map name; the length is the file size.
      */
-    private static final class TestReplayFormat implements ReplayFormat {
+    private static final class TestReplayFormat implements GameFileFormat<GameFileSummary> {
         @Override
         public @NotNull String getName() {
             return "test replay";
@@ -69,19 +69,19 @@ final class GameFileListSceneTest {
         }
 
         @Override
-        public boolean isReplay(byte @NotNull [] contents) {
+        public boolean matches(byte @NotNull [] contents) {
             return new String(contents, StandardCharsets.UTF_8).startsWith(MAGIC);
         }
 
         @Override
-        public @NotNull ReplaySummary readSummary(byte @NotNull [] contents) throws IOException {
+        public @NotNull GameFileSummary readSummary(byte @NotNull [] contents) throws IOException {
             String map = new String(contents, StandardCharsets.UTF_8).substring(MAGIC.length());
 
             if (map.isBlank()) {
                 throw Exceptions.newIOException("The test replay has no map.");
             }
 
-            return new ReplaySummary(map, contents.length, 2);
+            return new GameFileSummary(map, contents.length, 2);
         }
     }
 
@@ -97,7 +97,7 @@ final class GameFileListSceneTest {
 
         @Override
         public void onChosen(@NotNull GameFileEntry entry) {
-            this.choices.add(entry.getPath().getFileName() + " " + entry.getMapName());
+            this.choices.add(entry.getPath().getFileName() + " " + entry.getSummary().getMapName());
         }
 
         @Override
@@ -160,9 +160,9 @@ final class GameFileListSceneTest {
 
     @Test
     void describe_should_name_two_playing_slots_as_one_against_the_other_with_the_game_time() {
-        GameFileEntry entry = new GameFileEntry(Path.of("game-7.sc4r"), "test replay", Instant.ofEpochMilli(OLDER_TIME), "Ford", 5667, 2,
-                                                List.of(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null),
-                                                        new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null)));
+        GameFileSummary summary = new GameFileSummary("Ford", 5667, List.of(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null),
+                                                                          new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null)));
+        GameFileEntry entry = new GameFileEntry(Path.of("game-7.sc4r"), "test replay", Instant.ofEpochMilli(OLDER_TIME), summary);
 
         Assertions.assertEquals(List.of("Ford", "First vs Second", "4:43", formatDate(OLDER_TIME), "game-7.sc4r"),
                                 GameFileListScene.describe(entry, DESCRIBED_TICK_RATE, slot -> slot.getSlotIndex() == 0 ? "First" : "Second"));

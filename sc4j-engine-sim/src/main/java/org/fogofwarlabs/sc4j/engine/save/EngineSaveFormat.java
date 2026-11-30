@@ -1,10 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.save;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
+import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
+import org.fogofwarlabs.sc4j.engine.file.IdentityFileFrame;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
-import org.fogofwarlabs.sc4j.engine.identity.IdentityFileFrame;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentityException;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
@@ -16,18 +18,18 @@ import java.io.EOFException;
 import java.io.IOException;
 
 /**
- * Writes and reads the engine save format, the default {@link SaveFormat} of a mod without its own: the identity of the saving mod, the game
- * setup ({@link GameSetupCodec}) and the state snapshot of the game ({@link StateSnapshot}). A mod creates one format with its identity and
- * its setup codec; {@link #createSave} saves a running game, {@link #write} writes the file, {@link #read} reads it back and refuses a saved
- * game of another identity ({@link SessionIdentityException}) or a damaged one; the mod then creates a game from the saved setup and restores the
- * snapshot into it ({@link EngineSave#restore}).
+ * Writes and reads the engine save format, the default saved-game {@link GameFileFormat} of a mod without its own: the identity of the saving
+ * mod, the game setup ({@link GameSetupCodec}) and the state snapshot of the game ({@link StateSnapshot}). A mod creates one format with its
+ * identity and its setup codec; {@link #createSave} saves a running game, {@link #write} writes the file, {@link #read} reads it back and
+ * refuses a saved game of another identity ({@link SessionIdentityException}) or a damaged one; the mod then creates a game from the saved
+ * setup and restores the snapshot into it ({@link EngineSave#restore}).
  * <p>
  * File layout ({@link DataOutputStream}, big-endian), inside the frame of the engine file formats ({@link IdentityFileFrame}): the magic
  * {@code SC4S} (four bytes), the format version (two bytes), the session identity ({@link SessionIdentity#write}), the setup
  * ({@link GameSetupCodec#write}), the state snapshot ({@link StateSnapshot#write}: tick, state hash, values length, values); the last four
  * bytes are the CRC-32 of everything before them.
  */
-public final class EngineSaveFormat implements SaveFormat {
+public final class EngineSaveFormat implements GameFileFormat<GameFileSummary> {
     /**
      * The name of the format for people.
      */
@@ -114,7 +116,7 @@ public final class EngineSaveFormat implements SaveFormat {
      * @return {@code true} if the contents start like a saved game of this format, {@code false} otherwise
      */
     @Override
-    public boolean isSave(byte @NotNull [] contents) {
+    public boolean matches(byte @NotNull [] contents) {
         return FRAME.matches(contents);
     }
 
@@ -123,7 +125,8 @@ public final class EngineSaveFormat implements SaveFormat {
      *
      * @param save the saved game
      * @return the file contents
-     * @throws IllegalArgumentException if the saved game's setup has no wire form ({@link GameSetupCodec#write})
+     * @throws IllegalArgumentException if the saved game's setup names a faction or an option the setup codec cannot write
+     *                                  ({@link GameSetupCodec#write})
      */
     public byte @NotNull [] write(@NotNull EngineSave save) {
         return FRAME.write(save.getIdentity(), output -> {
@@ -158,22 +161,22 @@ public final class EngineSaveFormat implements SaveFormat {
     }
 
     /**
-     * Reads what a load list shows of a saved game: its map, the tick it was saved at and its players. The summary of a saved game of another
-     * session identity is refused like the saved game.
+     * Reads what a load list shows of a saved game: its map, the tick it was saved at and the slots of the players who played (not the
+     * neutral slot). The summary of a saved game of another session identity is refused like the saved game.
      *
      * @param contents the file contents
-     * @return the created {@link SaveSummary} instance
+     * @return the created {@link GameFileSummary} instance
      * @throws SessionIdentityException if the game was saved by another session identity
      * @throws IOException          if the contents are no engine saved game, have another format version, or are truncated or damaged
      */
     @Override
-    public @NotNull SaveSummary readSummary(byte @NotNull [] contents) throws IOException {
+    public @NotNull GameFileSummary readSummary(byte @NotNull [] contents) throws IOException {
         DataInputStream input = FRAME.openBody(contents, this.identity);
 
         try {
             GameSetup setup = this.setupCodec.read(input);
 
-            return new SaveSummary(setup.getMap().getName(), input.readInt(), setup.getPlayers().size());
+            return new GameFileSummary(setup.getMap().getName(), input.readInt(), GameFileSummary.findPlayingSlots(setup.getPlayers()));
         } catch (EOFException exception) {
             throw Exceptions.newIOException(exception, "The engine saved game ends inside its header.");
         }

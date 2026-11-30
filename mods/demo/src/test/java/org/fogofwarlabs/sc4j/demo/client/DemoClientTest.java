@@ -544,14 +544,14 @@ final class DemoClientTest {
             Assertions.assertNotNull(viewerScreen);
             viewerScreen.runCommand("/speed 16");
             viewerScreen.runCommand("/seek " + SEEK_TIME);
-            Assertions.assertEquals(SEEK_TICK, viewer.getTick());
+            Assertions.assertEquals(SEEK_TICK, viewer.getPlayer().getTick());
             viewerScreen.runCommand("/seek " + SEEK_BACK_TIME);
-            Assertions.assertEquals(SEEK_BACK_TICK, viewer.getTick(), "a seek back restores the snapshot before it and plays on");
+            Assertions.assertEquals(SEEK_BACK_TICK, viewer.getPlayer().getTick(), "a seek back restores the snapshot before it and plays on");
             viewerScreen.runCommand("/seek " + END_TIME);
-            Assertions.assertEquals(viewer.getTickCount(), viewer.getTick());
+            Assertions.assertEquals(viewer.getPlayer().getEndTick(), viewer.getPlayer().getTick());
 
-            String lateTime = GameTimeUtils.format(viewer.getTickCount() * LATE_PERCENT / PERCENT, DemoRules.TICK_RATE);
-            String endTime = GameTimeUtils.format(viewer.getTickCount(), DemoRules.TICK_RATE);
+            String lateTime = GameTimeUtils.format(viewer.getPlayer().getEndTick() * LATE_PERCENT / PERCENT, DemoRules.TICK_RATE);
+            String endTime = GameTimeUtils.format(viewer.getPlayer().getEndTick(), DemoRules.TICK_RATE);
 
             viewerScreen.runCommand("/seek " + lateTime);
             Assertions.assertTrue(viewerScreen.getConsole().getLines().contains("At " + lateTime + " of " + endTime + "."),
@@ -593,7 +593,7 @@ final class DemoClientTest {
 
             scenario.click(PointerButton.LEFT, barX, barY);
 
-            Assertions.assertEquals(viewer.getTickCount() / 2.0, viewer.getTick(), viewer.getTickCount() / (double) PERCENT,
+            Assertions.assertEquals(viewer.getPlayer().getEndTick() / 2.0, viewer.getPlayer().getTick(), viewer.getPlayer().getEndTick() / (double) PERCENT,
                                     "a press on the middle of the bar seeks to the middle of the replay");
 
             scenario.runFrame();

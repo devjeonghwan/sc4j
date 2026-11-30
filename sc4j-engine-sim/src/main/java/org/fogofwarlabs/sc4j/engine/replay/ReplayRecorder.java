@@ -8,7 +8,9 @@ import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.HashSchedule;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -19,44 +21,50 @@ import java.util.function.LongSupplier;
  * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#setRecorder}), so it hears every tick once and every command the game runs, of every
  * input (the local person, the network turns, a mod's own stream), at the tick it runs. Computer players act in their system's phase and send
  * no command; a replay runs them again. Every {@link #getCheckpointInterval() checkpoint interval} ticks it also keeps the tick's state hash,
- * which a replay viewer compares with its own. {@link #createReplay()} gives the replay recorded so far; {@link EngineReplayFormat#write}
+ * which a replay player compares with its own. {@link #createReplay()} gives the replay recorded so far; {@link EngineReplayFormat#write}
  * writes it.
  * <p>
- * The recorder is set on the simulation before the game's first tick and used on the game's thread. It encodes each command's payload when
- * the command runs, so a command object changed later does not change the recording.
+ * A recording starts at the game's tick when the recorder is created: a game before its first tick is recorded from its setup, a game resumed
+ * later (from a saved game) from a state snapshot of that tick. The recorder is set on the simulation before the next tick and used on the
+ * game's thread. It encodes each command's payload when the command runs, so a command object changed later does not change the recording.
  */
 public final class ReplayRecorder implements TickRecorder {
     private final @NotNull SessionIdentity identity;
     private final @NotNull GameSetup setup;
+    private final @Nullable StateSnapshot startSnapshot;
+    private final int startTick;
     private final @NotNull HashSchedule checkpointSchedule;
 
     private final @NotNull CommandOutput payload;
     private final @NotNull List<@NotNull RecordedCommand> commands;
     private final @NotNull List<@NotNull StateCheckpoint> checkpoints;
-    private int tickCount;
+    private int endTick;
 
     /**
-     * Creates a {@link ReplayRecorder} instance before the game's first tick. {@link EngineReplayFormat#createRecorder} creates it with the
-     * format's identity.
+     * Creates a {@link ReplayRecorder} instance at a game's tick. {@link EngineReplayFormat#createRecorder} creates it with the format's
+     * identity.
      *
      * @param identity           the identity of the mod that records the game
      * @param setup              the setup the game was created from
+     * @param startSnapshot      the state of the game at its tick, or {@code null} for a game before its first tick
      * @param checkpointInterval the ticks between two state hash checkpoints, {@code 0} for none
      * @throws IllegalArgumentException if the interval is negative
      */
-    ReplayRecorder(@NotNull SessionIdentity identity, @NotNull GameSetup setup, int checkpointInterval) {
+    ReplayRecorder(@NotNull SessionIdentity identity, @NotNull GameSetup setup, @Nullable StateSnapshot startSnapshot, int checkpointInterval) {
         if (checkpointInterval < 0) {
             throw Exceptions.newIllegalArgumentException("Invalid replay checkpoint interval: {0}", checkpointInterval);
         }
 
         this.identity           = identity;
         this.setup              = setup;
+        this.startSnapshot      = startSnapshot;
+        this.startTick          = startSnapshot != null ? startSnapshot.getTick() : 0;
         this.checkpointSchedule = checkpointInterval == 0 ? HashSchedule.NONE : HashSchedule.every(checkpointInterval);
 
         this.payload     = new CommandOutput();
         this.commands    = new ArrayList<>();
         this.checkpoints = new ArrayList<>();
-        this.tickCount   = 0;
+        this.endTick     = this.startTick;
     }
 
     /**
@@ -67,10 +75,17 @@ public final class ReplayRecorder implements TickRecorder {
     }
 
     /**
-     * @return the ticks recorded so far
+     * @return the first recorded tick: {@code 0}, or the tick of the resumed game the recorder was created at
      */
-    public int getTickCount() {
-        return this.tickCount;
+    public int getStartTick() {
+        return this.startTick;
+    }
+
+    /**
+     * @return the tick the recording reached: the next tick it records
+     */
+    public int getEndTick() {
+        return this.endTick;
     }
 
 
@@ -84,15 +99,15 @@ public final class ReplayRecorder implements TickRecorder {
      */
     @Override
     public void recordTick(int tick, @NotNull LongSupplier tickHash) {
-        if (tick != this.tickCount) {
-            throw Exceptions.newIllegalStateException("The replay recorder records tick {0} after {1} recorded ticks.", tick, this.tickCount);
+        if (tick != this.endTick) {
+            throw Exceptions.newIllegalStateException("The replay recorder records tick {0}, its next tick is {1}.", tick, this.endTick);
         }
 
         if (this.checkpointSchedule.isHashTick(tick)) {
             this.checkpoints.add(new StateCheckpoint(tick, tickHash.getAsLong()));
         }
 
-        this.tickCount++;
+        this.endTick++;
     }
 
     /**
@@ -102,13 +117,13 @@ public final class ReplayRecorder implements TickRecorder {
      * @param player  the issuing player
      * @param type    the command type
      * @param command the command
-     * @throws IllegalStateException    if no tick started yet
+     * @throws IllegalStateException    if no recorded tick started yet
      * @throws IllegalArgumentException if the player, the type id or the payload does not fit the replay format
      */
     @Override
     public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
-        if (this.tickCount == 0) {
-            throw Exceptions.newIllegalStateException("A command of {0} is recorded before the first tick.", player);
+        if (this.endTick == this.startTick) {
+            throw Exceptions.newIllegalStateException("A command of {0} is recorded before the first recorded tick.", player);
         }
 
         if (player.getIndex() > EngineReplayFormat.MAXIMUM_PLAYER_INDEX || type.getId() > EngineReplayFormat.MAXIMUM_FIELD_VALUE) {
@@ -123,15 +138,15 @@ public final class ReplayRecorder implements TickRecorder {
                                                          this.payload.getLength(), type.getId());
         }
 
-        this.commands.add(new RecordedCommand(this.tickCount - 1, player.getIndex(), type, this.payload.toByteArray()));
+        this.commands.add(new RecordedCommand(this.endTick - 1, player.getIndex(), type, this.payload.toByteArray()));
     }
 
     /**
-     * Creates the replay of the game recorded so far: the commands and checkpoints of the ticks recorded until now.
+     * Creates the replay of the game recorded so far: the start, and the commands and checkpoints of the ticks recorded until now.
      *
      * @return the created {@link EngineReplay} instance
      */
     public @NotNull EngineReplay createReplay() {
-        return new EngineReplay(this.identity, this.setup, this.tickCount, this.commands, this.checkpoints);
+        return new EngineReplay(this.identity, this.setup, this.startSnapshot, this.endTick, this.commands, this.checkpoints);
     }
 }

@@ -99,7 +99,7 @@ public final class RollbackGameScenario {
 
         @Override
         public void recordTick(int tick, @NotNull LongSupplier tickHash) {
-            this.recording = this.recorder.getTickCount() < this.tickLimit;
+            this.recording = this.recorder.getEndTick() < this.tickLimit;
 
             if (this.recording) {
                 this.recorder.recordTick(tick, tickHash);
@@ -364,7 +364,7 @@ public final class RollbackGameScenario {
      * @return the created recorder, set on the machine's simulation behind the limit
      */
     public @NotNull ReplayRecorder record(@NotNull Machine machine, int tickLimit) {
-        ReplayRecorder recorder = this.replayFormat.createRecorder(machine.getGame().getSetup(), CHECKPOINT_INTERVAL);
+        ReplayRecorder recorder = this.replayFormat.createRecorder(machine.getGame(), CHECKPOINT_INTERVAL);
 
         machine.setRecorder(new LimitedRecorder(recorder, tickLimit));
 

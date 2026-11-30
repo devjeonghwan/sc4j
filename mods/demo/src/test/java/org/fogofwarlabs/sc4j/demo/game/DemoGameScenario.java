@@ -16,7 +16,9 @@ import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
-import org.fogofwarlabs.sc4j.engine.replay.ReplayController;
+import org.fogofwarlabs.sc4j.engine.replay.EngineReplay;
+import org.fogofwarlabs.sc4j.engine.replay.ReplayInputs;
+import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.simulation.CompositeTickInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
@@ -294,7 +296,18 @@ public final class DemoGameScenario implements Closeable {
      * @return what the game ended with
      */
     public @NotNull Outcome play(@NotNull GameSetup setup, @NotNull List<@NotNull TickInputs> inputs, @Nullable TickRecorder recorder) {
-        Game game = this.games.createGame(setup);
+        return this.play(this.games.createGame(setup), inputs, recorder);
+    }
+
+    /**
+     * Plays a created game until it is decided or reaches the {@link #TICK_LIMIT}.
+     *
+     * @param game     the game, created from a setup of the scenario
+     * @param inputs   the inputs of the game's simulation, beside the computer players
+     * @param recorder the recorder of the simulation, or {@code null}
+     * @return what the game ended with
+     */
+    public @NotNull Outcome play(@NotNull Game game, @NotNull List<@NotNull TickInputs> inputs, @Nullable TickRecorder recorder) {
         Simulation simulation = new Simulation(game, new CompositeTickInputs(inputs));
         Set<String> startTypes = new TreeSet<>();
         Set<String> seenTypes = new TreeSet<>();
@@ -315,19 +328,23 @@ public final class DemoGameScenario implements Closeable {
     }
 
     /**
-     * Plays a replay back in a game of its setup until the replay's last tick.
+     * Plays a replay back with the engine replay player in a game of its setup, brought to its start, until the replay's end tick.
      *
-     * @param setup      the setup of the replay
-     * @param controller the replay's inputs
+     * @param replay the replay
+     * @param inputs the replay's inputs
      * @return what the replayed game ended with
+     * @throws IOException if the replay's start snapshot does not restore
      */
-    public @NotNull Outcome playBack(@NotNull GameSetup setup, @NotNull ReplayController controller) {
-        Game game = this.games.createGame(setup);
-        Simulation simulation = new Simulation(game, controller);
+    public @NotNull Outcome playBack(@NotNull EngineReplay replay, @NotNull ReplayInputs inputs) throws IOException {
+        Game game = this.games.createGame(replay.getSetup());
+
+        replay.restoreStart(game);
+
+        ReplayPlayer player = new ReplayPlayer(game, inputs, replay.getEndTick());
+        Simulation simulation = player.getSimulation();
         List<Long> tickHashes = new ArrayList<>();
 
-        while (!controller.isFinished()) {
-            simulation.tick();
+        while (player.runTick()) {
             tickHashes.add(simulation.computeTickHash());
         }
 

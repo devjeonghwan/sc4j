@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkGame;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
@@ -17,6 +18,7 @@ import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.*;
 import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
+import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.session.SessionKind;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
@@ -233,7 +235,7 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
         DemoGames games = new DemoGames(run.getGameDefinition(), this.content, this.maps);
         ReplayRequest replayRequest = request.getReplay();
         Path replay = replayRequest == null ? null : replayRequest.getFile();
-        ReplayFormat replayFormat = replayRequest == null ? run.getReplayFormats().getFirst() : replayRequest.getFormat();
+        GameFileFormat<?> replayFormat = replayRequest == null ? run.getReplayFormats().getFirst() : replayRequest.getFormat();
 
         if (!(replayFormat instanceof EngineReplayFormat format)) {
             throw ModException.create("The demo plays only replays of the engine format, not {0}.", replayFormat);
@@ -288,7 +290,7 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
                                            @NotNull List<@NotNull Long> tickHashes) throws IOException {
         GameSetup setup = games.createComputerSetup(map, seed);
         Game game = games.createGame(setup);
-        ReplayRecorder recorder = format.createRecorder(setup, CHECKPOINT_INTERVAL);
+        ReplayRecorder recorder = format.createRecorder(game, CHECKPOINT_INTERVAL);
         Simulation simulation = new Simulation(game);
 
         simulation.setRecorder(recorder);
@@ -581,17 +583,19 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
             throw ModException.create(exception, "The replay {0} is of a map the demo does not have: {1}", file, replay.getSetup().getMap().getName());
         }
 
-        ReplayController controller = replay.createController(null);
-        Simulation simulation = new Simulation(game, controller);
+        replay.restoreStart(game);
 
-        while (!controller.isFinished()) {
-            simulation.tick();
+        ReplayInputs inputs = replay.createInputs(null);
+        ReplayPlayer player = new ReplayPlayer(game, inputs, replay.getEndTick());
+        Simulation simulation = player.getSimulation();
+
+        while (player.runTick()) {
             tickHashes.add(simulation.computeTickHash());
         }
 
-        if (controller.getMismatchCount() > 0) {
+        if (inputs.getMismatchCount() > 0) {
             throw ModException.create("The replay {0} does not reproduce its game: {1} state hash checkpoints differ.", file,
-                                      controller.getMismatchCount());
+                                      inputs.getMismatchCount());
         }
 
         this.logOutcome(game, "replay " + file);

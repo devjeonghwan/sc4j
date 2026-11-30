@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.map.*;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -24,8 +25,8 @@ import java.util.List;
 
 /**
  * Records and replays engine-only skirmish games through the engine replay format: a local client session of the skirmish map whose person
- * orders the scout a few times while the two computer players play, recorded at the game's command source, and replay sessions that play the
- * recordings back.
+ * orders the scout a few times while the two computer players play, recorded by the game's simulation, and replay sessions whose replay
+ * player plays the recordings back.
  */
 public final class ReplayGameScenario {
     /**
@@ -167,8 +168,7 @@ public final class ReplayGameScenario {
     }
 
     /**
-     * Plays a local game of the skirmish setup with the {@link #SEED} and records it: the person orders the scout through the session's command
-     * sink at the {@link #ORDER_TICKS}, and the recorder at the game's command source records every command.
+     * Plays a local game of the skirmish setup with the {@link #SEED} and records it ({@link #record(EngineReplayFormat, Game, int, List)}).
      *
      * @param format     the replay format
      * @param tickCount  the ticks to play
@@ -176,11 +176,24 @@ public final class ReplayGameScenario {
      * @return the recorded replay
      */
     public @NotNull EngineReplay record(@NotNull EngineReplayFormat format, int tickCount, @NotNull List<@NotNull Long> tickHashes) {
-        GameSetup setup = this.createSetup(SEED);
-        Game game = this.createGame(setup);
+        return this.record(format, this.createGame(this.createSetup(SEED)), tickCount, tickHashes);
+    }
+
+    /**
+     * Plays a local game of the skirmish setup from its tick on and records it: the person orders the scout through the session's command
+     * sink at the {@link #ORDER_TICKS} from the game's tick on, and the recorder of the game's simulation records every command.
+     *
+     * @param format     the replay format
+     * @param game       the game, new or resumed from a saved game
+     * @param endTick    the tick to play to
+     * @param tickHashes receives the state hash after every tick
+     * @return the recorded replay
+     */
+    public @NotNull EngineReplay record(@NotNull EngineReplayFormat format, @NotNull Game game, int endTick,
+                                        @NotNull List<@NotNull Long> tickHashes) {
         Player person = game.getPlayer(SCOUT_SLOT);
         GameSession session = SessionFactory.createLocal(game, person);
-        ReplayRecorder recorder = format.createRecorder(setup, CHECKPOINT_INTERVAL);
+        ReplayRecorder recorder = format.createRecorder(game, CHECKPOINT_INTERVAL);
         CommandSink sink = session.getCommandSink();
         int order = 0;
 
@@ -188,7 +201,11 @@ public final class ReplayGameScenario {
 
         session.getSimulation().setRecorder(recorder);
 
-        for (int tick = 0; tick < tickCount; tick++) {
+        while (order < ORDER_TICKS.length && ORDER_TICKS[order] < game.getClock().getTick()) {
+            order++;
+        }
+
+        for (int tick = game.getClock().getTick(); tick < endTick; tick++) {
             Unit scout = findUnit(game, person);
 
             if (order < ORDER_TICKS.length && ORDER_TICKS[order] == tick && scout != null) {
@@ -205,35 +222,29 @@ public final class ReplayGameScenario {
     }
 
     /**
-     * Creates a {@link GameSession} instance: the replay session of a game played back by a replay controller.
-     *
-     * @param game       the game
-     * @param controller the controller that plays the replay back
-     * @return the created {@link GameSession} instance
-     */
-    public @NotNull GameSession createReplaySession(@NotNull Game game, @NotNull ReplayController controller) {
-        return SessionFactory.createReplay(game, controller);
-    }
-
-    /**
-     * Plays a replay back in a replay session of a game until the replay's last tick.
+     * Plays a replay back in the replay session of a game, brought to the replay's start, until the replay's end tick.
      *
      * @param replay     the replay
      * @param game       the game, created from the replay's setup or, to test a mismatch, from another one
      * @param listener   the receiver of the checkpoint mismatches, or {@code null}
      * @param tickHashes receives the state hash after every tick
-     * @return the controller that played the replay back
+     * @return the inputs that played the replay back
+     * @throws IOException if the replay's start snapshot does not restore
      */
-    public @NotNull ReplayController play(@NotNull EngineReplay replay, @NotNull Game game, @Nullable CheckpointMismatchListener listener,
-                                          @NotNull List<@NotNull Long> tickHashes) {
-        ReplayController controller = replay.createController(listener);
-        GameSession session = this.createReplaySession(game, controller);
+    public @NotNull ReplayInputs play(@NotNull EngineReplay replay, @NotNull Game game, @Nullable CheckpointMismatchListener listener,
+                                      @NotNull List<@NotNull Long> tickHashes) throws IOException {
+        replay.restoreStart(game);
 
-        while (!controller.isFinished()) {
-            Assertions.assertTrue(session.runTick());
+        ReplayInputs inputs = replay.createInputs(listener);
+        ReplayPlayer player = new ReplayPlayer(game, inputs, replay.getEndTick());
+        GameSession session = SessionFactory.createReplay(player);
+
+        while (session.runTick()) {
             tickHashes.add(game.computeStateHash());
         }
 
-        return controller;
+        Assertions.assertTrue(player.isFinished());
+
+        return inputs;
     }
 }

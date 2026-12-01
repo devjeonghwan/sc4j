@@ -87,10 +87,10 @@ public final class OutcomeScene extends DemoMenuScene {
      */
     @Override
     protected void onOpened() {
-        this.requireControl(TITLE_ID).setText(this.outcome == PlayerOutcome.VICTORY ? "Victory" : "Defeat");
-        this.requireControl(GAME_ID).setText(this.game);
-        this.requireControl(LENGTH_ID).setText("Game time " + GameTimeUtils.format(this.gameTime, DemoRules.TICK_RATE));
-        this.requireControl(REPLAY_ID).setText(this.replay.isEmpty() ? "No replay stored." : "Replay: " + this.replay);
+        this.requireWidget(TITLE_ID).setText(this.outcome == PlayerOutcome.VICTORY ? "Victory" : "Defeat");
+        this.requireWidget(GAME_ID).setText(this.game);
+        this.requireWidget(LENGTH_ID).setText("Game time " + GameTimeUtils.format(this.gameTime, DemoRules.TICK_RATE));
+        this.requireWidget(REPLAY_ID).setText(this.replay.isEmpty() ? "No replay stored." : "Replay: " + this.replay);
     }
 
     /**

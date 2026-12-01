@@ -4,11 +4,11 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
-import org.fogofwarlabs.sc4j.engine.client.dialog.Control;
-import org.fogofwarlabs.sc4j.engine.client.dialog.Dialog;
-import org.fogofwarlabs.sc4j.engine.client.dialog.DialogListener;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiListener;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -22,7 +22,7 @@ import java.io.IOException;
  * scene needs the dialog's size with a margin ({@link #getMinimumWidth}, {@link #getMinimumHeight}), so the client draws a smaller window at a lower
  * scale instead of cutting the dialog.
  */
-public abstract class DemoMenuScene implements ClientScene, DialogListener {
+public abstract class DemoMenuScene implements ClientScene, UiListener {
     /**
      * The largest side of an emblem drawn beside the dialog.
      */
@@ -38,7 +38,7 @@ public abstract class DemoMenuScene implements ClientScene, DialogListener {
     private final @NotNull DemoClient demo;
     private final @NotNull String dialogId;
 
-    private @Nullable Dialog dialog;
+    private @Nullable UiLayer dialog;
 
     /**
      * Creates a {@link DemoMenuScene} instance; it reads its dialog when it opens.
@@ -66,8 +66,8 @@ public abstract class DemoMenuScene implements ClientScene, DialogListener {
      * @return the dialog
      * @throws IllegalStateException if the scene is not open
      */
-    public final @NotNull Dialog requireDialog() {
-        Dialog current = this.dialog;
+    public final @NotNull UiLayer requireLayer() {
+        UiLayer current = this.dialog;
 
         if (current == null) {
             throw Exceptions.newIllegalStateException("The {0} screen is not open.", this.dialogId);
@@ -83,8 +83,8 @@ public abstract class DemoMenuScene implements ClientScene, DialogListener {
      * @return the control
      * @throws IllegalStateException if the scene is not open or its dialog has no such control
      */
-    public final @NotNull Control requireControl(int id) {
-        Control control = this.requireDialog().findControl(id);
+    public final @NotNull Widget requireWidget(int id) {
+        Widget control = this.requireLayer().findWidget(id);
 
         if (control == null) {
             throw Exceptions.newIllegalStateException("The {0} dialog has no control {1}.", this.dialogId, id);
@@ -100,9 +100,9 @@ public abstract class DemoMenuScene implements ClientScene, DialogListener {
      */
     @Override
     public int getMinimumWidth() {
-        Dialog current = this.dialog;
+        UiLayer current = this.dialog;
 
-        return current != null ? current.getDefinition().getWidth() + 2 * DIALOG_MARGIN : 0;
+        return current != null ? (int) current.getWidth() + 2 * DIALOG_MARGIN : 0;
     }
 
     /**
@@ -112,9 +112,9 @@ public abstract class DemoMenuScene implements ClientScene, DialogListener {
      */
     @Override
     public int getMinimumHeight() {
-        Dialog current = this.dialog;
+        UiLayer current = this.dialog;
 
-        return current != null ? current.getDefinition().getHeight() + 2 * DIALOG_MARGIN : 0;
+        return current != null ? (int) current.getHeight() + 2 * DIALOG_MARGIN : 0;
     }
 
     /**
@@ -156,15 +156,15 @@ public abstract class DemoMenuScene implements ClientScene, DialogListener {
      */
     @Override
     public final void draw(@NotNull Canvas surface) throws IOException {
-        Dialog current = this.requireDialog();
-        float width = current.getDefinition().getWidth();
-        float height = current.getDefinition().getHeight();
+        UiLayer current = this.requireLayer();
+        float width = current.getWidth();
+        float height = current.getHeight();
         float left = (surface.getWidth() - width) / HALF;
         float top = (surface.getHeight() - height) / HALF;
 
         this.demo.getSkin().drawScreen(surface, this.getScreenPicture());
         current.setPosition(left, top);
-        current.draw(surface, this.demo.getTheme());
+        current.draw(surface);
         this.drawOver(surface, left, top, width, height);
     }
 
@@ -220,20 +220,20 @@ public abstract class DemoMenuScene implements ClientScene, DialogListener {
      */
     @Override
     public final boolean handleInput(@NotNull InputEvent event) {
-        return this.requireDialog().handleInput(event);
+        return this.requireLayer().handleInput(event);
     }
 
     /**
-     * Called when a control is activated: a released press, Enter, Escape or a hotkey.
+     * Called when a widget is activated: a released press, Enter, Escape or a hotkey.
      * <p>
      * Hands the control's id to the subclass.
      *
-     * @param dialog  the dialog
-     * @param control the activated control
+     * @param layer  the layer
+     * @param widget the activated widget
      */
     @Override
-    public final void onActivated(@NotNull Dialog dialog, @NotNull Control control) {
-        this.onActivated(control.getDefinition().getId());
+    public final void onActivated(@NotNull UiLayer layer, @NotNull Widget widget) {
+        this.onActivated(widget.getId());
     }
 
     /**

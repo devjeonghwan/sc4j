@@ -8,9 +8,16 @@ import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
-import org.fogofwarlabs.sc4j.engine.client.dialog.*;
 import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
 import org.fogofwarlabs.sc4j.engine.client.text.TextColorHook;
+import org.fogofwarlabs.sc4j.engine.client.ui.Button;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiListener;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DefaultWidgetFactory;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogBuilder;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.StandardGameView;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
@@ -26,8 +33,6 @@ import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.resource.RawFile;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinitionReader;
 import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -38,10 +43,9 @@ import java.util.Locale;
 
 /**
  * Holds the shared services of the demo's scenes on one client: the client, the demo's content, maps and games, the pack font, the unit sprites, the
- * notification sounds, the demo's look made of the pack's pictures ({@link DemoSkin}: screens, emblems, dialog look, HUD skins and cursors), the
- * dialogs of the pack, the shown names of the content, the music of the menus and the games ({@link #playMusic}) and the options
- * ({@link DemoOptions}, over the run's settings and options). The main menu owns it and closes it when the
- * client ends.
+ * notification sounds, the demo's look made of the pack's pictures ({@link DemoSkin}: screens, emblems, the menu theme, the HUD themes and the
+ * cursors), the dialogs of the pack, the shown names of the content, the music of the menus and the games ({@link #playMusic}) and the options
+ * ({@link DemoOptions}, over the run's settings and options). The main menu owns it and closes it when the client ends.
  */
 public final class DemoClient implements AutoCloseable {
     /**
@@ -72,60 +76,60 @@ public final class DemoClient implements AutoCloseable {
     private static final @NotNull String DIALOG_FOLDER = "dialogs/";
 
     /**
-     * Plays the click sound of an activated button before it hands the activation to the dialog's listener, and the hover sound of an enabled
+     * Plays the click sound of an activated button before it hands the activation to the layer's listener, and the hover sound of an enabled
      * button the pointer moves onto.
      */
-    private static final class SoundingListener implements DialogListener {
+    private static final class SoundingListener implements UiListener {
         private final @NotNull DemoSounds sounds;
-        private final @NotNull DialogListener listener;
+        private final @NotNull UiListener listener;
 
-        private SoundingListener(@NotNull DemoSounds sounds, @NotNull DialogListener listener) {
+        private SoundingListener(@NotNull DemoSounds sounds, @NotNull UiListener listener) {
             this.sounds   = sounds;
             this.listener = listener;
         }
 
         /**
-         * Called when a control is activated: a released press, Enter, Escape or a hotkey.
+         * Called when a widget is activated: a released press, Enter, Escape or a hotkey.
          * <p>
          * A button plays the click sound first.
          *
-         * @param dialog  the dialog
-         * @param control the activated control
+         * @param layer  the layer
+         * @param widget the activated widget
          */
         @Override
-        public void onActivated(@NotNull Dialog dialog, @NotNull Control control) {
-            if (control instanceof Button) {
+        public void onActivated(@NotNull UiLayer layer, @NotNull Widget widget) {
+            if (widget instanceof Button) {
                 this.sounds.play(DemoSounds.CLICK);
             }
 
-            this.listener.onActivated(dialog, control);
+            this.listener.onActivated(layer, widget);
         }
 
         /**
-         * Called when the pointer moves onto a control that takes it, for example to play a hover sound. The default does nothing.
+         * Called when the pointer moves onto a widget that takes it, for example to play a hover sound. The default does nothing.
          * <p>
          * An enabled button that is not selected plays the hover sound.
          *
-         * @param dialog  the dialog
-         * @param control the hovered control
+         * @param layer  the layer
+         * @param widget the hovered widget
          */
         @Override
-        public void onHovered(@NotNull Dialog dialog, @NotNull Control control) {
-            if (control instanceof Button button && button.isEnabled() && !button.isSelected()) {
+        public void onHovered(@NotNull UiLayer layer, @NotNull Widget widget) {
+            if (widget instanceof Button button && button.isEnabled() && !button.isSelected()) {
                 this.sounds.play(DemoSounds.HOVER);
             }
 
-            this.listener.onHovered(dialog, control);
+            this.listener.onHovered(layer, widget);
         }
 
         /**
-         * Called when Escape reaches a dialog without a cancel control.
+         * Called when Escape reaches a layer without a cancel widget.
          *
-         * @param dialog the dialog
+         * @param layer the layer
          */
         @Override
-        public void onCancelled(@NotNull Dialog dialog) {
-            this.listener.onCancelled(dialog);
+        public void onCancelled(@NotNull UiLayer layer) {
+            this.listener.onCancelled(layer);
         }
     }
 
@@ -283,9 +287,9 @@ public final class DemoClient implements AutoCloseable {
     }
 
     /**
-     * @return the look of the demo's dialogs, the skin's dialog look
+     * @return the theme of the demo's menus and popups, the skin's menu theme
      */
-    public @NotNull DialogTheme getTheme() {
+    public @NotNull Theme getTheme() {
         return this.skin.getTheme();
     }
 
@@ -377,19 +381,36 @@ public final class DemoClient implements AutoCloseable {
     }
 
     /**
-     * Builds a dialog of the pack; an activated button plays the click sound before the listener hears it, and an enabled button the pointer
-     * moves onto plays the hover sound.
+     * Builds the layer of a dialog definition of the pack in the menus' theme, as {@link #fillDialog} fills it.
      *
      * @param id       the dialog's id, its file {@code dialogs/id} among the pack's files
      * @param listener the receiver of its activations
-     * @return the dialog
+     * @return the layer
      * @throws IOException if the dialog cannot be read
      */
-    public @NotNull Dialog createDialog(@NotNull String id, @NotNull DialogListener listener) throws IOException {
-        RawFile file = this.content.getPack().load(ResourceTypes.FILE, ResourceKey.of(DIALOG_FOLDER + id));
-        DialogDefinition definition = DialogDefinitionReader.read(file, id);
+    public @NotNull UiLayer createDialog(@NotNull String id, @NotNull UiListener listener) throws IOException {
+        UiLayer layer = new UiLayer(id, this.getTheme(), listener, false);
 
-        return new Dialog(definition, new DefaultControlFactory(this.font.getLineHeight()), new SoundingListener(this.sounds, listener), false);
+        this.fillDialog(layer, id, listener);
+
+        return layer;
+    }
+
+    /**
+     * Builds the widgets of a dialog definition of the pack into an empty layer and sets the layer's listener; an activated button plays the
+     * click sound before the listener hears it, and an enabled button the pointer moves onto plays the hover sound.
+     *
+     * @param layer    the empty layer
+     * @param id       the dialog's id, its file {@code dialogs/id} among the pack's files
+     * @param listener the receiver of its activations
+     * @throws IOException if the dialog cannot be read
+     */
+    public void fillDialog(@NotNull UiLayer layer, @NotNull String id, @NotNull UiListener listener) throws IOException {
+        RawFile file = this.content.getPack().load(ResourceTypes.FILE, ResourceKey.of(DIALOG_FOLDER + id));
+        DialogDefinition definition = DialogDefinition.read(file, id);
+
+        new DialogBuilder(new DefaultWidgetFactory(this.font.getLineHeight())).fill(layer, definition);
+        layer.setListener(new SoundingListener(this.sounds, listener));
     }
 
     /**

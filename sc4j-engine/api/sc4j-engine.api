@@ -37,16 +37,16 @@ public final class org.fogofwarlabs.sc4j.engine.client.app.GameFileEntry {
   public org.fogofwarlabs.sc4j.engine.file.GameFileSummary getSummary();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene implements org.fogofwarlabs.sc4j.engine.client.app.ClientScene,org.fogofwarlabs.sc4j.engine.client.dialog.DialogListener {
+public final class org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene implements org.fogofwarlabs.sc4j.engine.client.app.ClientScene {
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public int getMinimumHeight();
   public int getMinimumWidth();
   public java.util.List<org.fogofwarlabs.sc4j.engine.client.app.GameFileEntry> getEntries();
   public org.fogofwarlabs.sc4j.engine.client.app.GameFileEntry getSelectedEntry();
   public org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Backdrop getBackdrop();
-  public org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene(java.lang.String, org.fogofwarlabs.sc4j.engine.client.dialog.DialogTheme, org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Source, org.fogofwarlabs.sc4j.engine.game.TickRate, org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Listener);
+  public org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene(java.lang.String, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Source, org.fogofwarlabs.sc4j.engine.game.TickRate, org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Listener);
   public org.fogofwarlabs.sc4j.engine.client.community.TableBox getTable();
-  public org.fogofwarlabs.sc4j.engine.client.dialog.Dialog getDialog();
+  public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer getLayer();
   public static final int BACK_ID = 5;
   public static final int LIST_ID = 2;
   public static final int OPEN_ID = 4;
@@ -54,12 +54,11 @@ public final class org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene imp
   public static final int TITLE_ID = 1;
   public static final java.util.List<java.lang.String> HEADERS;
   public static java.util.List<java.lang.String> describe(org.fogofwarlabs.sc4j.engine.client.app.GameFileEntry, org.fogofwarlabs.sc4j.engine.game.TickRate, java.util.function.Function<org.fogofwarlabs.sc4j.engine.game.PlayerSlot, java.lang.String>);
-  public static org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene createReplayList(java.lang.String, org.fogofwarlabs.sc4j.engine.client.dialog.DialogTheme, java.lang.String, org.fogofwarlabs.sc4j.engine.game.TickRate, org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Listener);
-  public static org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene createSaveList(java.lang.String, org.fogofwarlabs.sc4j.engine.client.dialog.DialogTheme, java.lang.String, org.fogofwarlabs.sc4j.engine.game.TickRate, org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Listener);
+  public static org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene createReplayList(java.lang.String, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, java.lang.String, org.fogofwarlabs.sc4j.engine.game.TickRate, org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Listener);
+  public static org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene createSaveList(java.lang.String, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, java.lang.String, org.fogofwarlabs.sc4j.engine.game.TickRate, org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Listener);
   public void close();
   public void draw(java.lang.Object) throws java.io.IOException;
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas) throws java.io.IOException;
-  public void onActivated(org.fogofwarlabs.sc4j.engine.client.dialog.Dialog, org.fogofwarlabs.sc4j.engine.client.dialog.Control);
   public void open(java.lang.Object) throws java.io.IOException;
   public void open(org.fogofwarlabs.sc4j.engine.client.app.SceneClient) throws java.io.IOException;
   public void setBackdrop(org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Backdrop);
@@ -101,7 +100,8 @@ public final class org.fogofwarlabs.sc4j.engine.client.app.SceneClient implement
   public org.fogofwarlabs.sc4j.engine.client.host.FrameResult runFrame(long, int, int) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform getPlatform();
   public org.fogofwarlabs.sc4j.engine.client.render.Canvas getCanvas();
-  public org.fogofwarlabs.sc4j.engine.client.scene.SceneStack<org.fogofwarlabs.sc4j.engine.client.app.SceneClient, org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.app.ClientScene> getScenes();
+  public org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher<org.fogofwarlabs.sc4j.engine.client.app.SceneClient, org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.app.ClientScene> getScenes();
+  public org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack getLayers();
   public org.fogofwarlabs.sc4j.engine.mod.LaunchRequest getLaunchRequest();
   public org.fogofwarlabs.sc4j.engine.mod.ModRun getRun();
   public void close();
@@ -111,14 +111,15 @@ public final class org.fogofwarlabs.sc4j.engine.client.app.SceneClient implement
   public void start(org.fogofwarlabs.sc4j.engine.client.app.ClientFactory) throws org.fogofwarlabs.sc4j.engine.mod.ModException, java.io.IOException;
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.community.ChatLogBox extends org.fogofwarlabs.sc4j.engine.client.dialog.Control {
-  protected void drawControl(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.dialog.DialogTheme, float, float);
+public final class org.fogofwarlabs.sc4j.engine.client.community.ChatLogBox extends org.fogofwarlabs.sc4j.engine.client.ui.Widget {
+  protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   public boolean activate();
   public boolean handleWheel(int);
   public boolean isPressable();
   public int getScrolledRows();
   public java.util.List<java.lang.String> getTexts();
-  public org.fogofwarlabs.sc4j.engine.client.community.ChatLogBox(org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl, int);
+  public org.fogofwarlabs.sc4j.engine.client.community.ChatLogBox(int);
+  public org.fogofwarlabs.sc4j.engine.client.community.ChatLogBox(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition, int);
   public void addLine(java.lang.String, int);
   public void clear();
 }
@@ -145,19 +146,20 @@ public interface org.fogofwarlabs.sc4j.engine.client.community.RoomFilter$ModFil
   public default java.util.List<java.lang.String> getSearchTexts(org.fogofwarlabs.sc4j.net.discovery.FoundRoom<?>);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.community.TableBox extends org.fogofwarlabs.sc4j.engine.client.dialog.Control {
+public final class org.fogofwarlabs.sc4j.engine.client.community.TableBox extends org.fogofwarlabs.sc4j.engine.client.ui.Widget {
+  protected boolean onPressed(float, float);
   protected boolean onReleased(float, float);
-  protected void drawControl(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.dialog.DialogTheme, float, float);
-  protected void onPressed(float, float);
+  protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   public boolean activate();
-  public boolean handleKey(org.fogofwarlabs.sc4j.engine.client.dialog.DialogKey);
+  public boolean handleKey(org.fogofwarlabs.sc4j.engine.client.ui.UiKey);
   public boolean handleWheel(int);
   public boolean isFocusable();
   public boolean isPressable();
   public int getSelection();
   public int getVisibleRowCount();
   public java.util.List<org.fogofwarlabs.sc4j.engine.client.community.TableRow> getRows();
-  public org.fogofwarlabs.sc4j.engine.client.community.TableBox(org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl, int, float[], java.util.List<java.lang.String>, boolean);
+  public org.fogofwarlabs.sc4j.engine.client.community.TableBox(int, float[], java.util.List<java.lang.String>, boolean);
+  public org.fogofwarlabs.sc4j.engine.client.community.TableBox(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition, int, float[], java.util.List<java.lang.String>, boolean);
   public static final int NO_SELECTION = -1;
   public void setRows(java.util.List<org.fogofwarlabs.sc4j.engine.client.community.TableRow>);
   public void setSelection(int);

@@ -2,16 +2,20 @@ package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.demo.game.DemoGameScenario;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
+import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
+import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
-import org.fogofwarlabs.sc4j.engine.client.render.WorldView;
-import org.fogofwarlabs.sc4j.engine.client.render.WorldViewport;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.ProjectileView;
 import org.fogofwarlabs.sc4j.engine.client.view.StandardGameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
-import org.fogofwarlabs.sc4j.engine.client.world.*;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.ProjectileSpriteLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.TilesetLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.UnitSpriteLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView;
+import org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitSprite;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
@@ -70,7 +74,7 @@ final class DemoSpritesTest {
         return null;
     }
 
-    private static void draw(@NotNull ImageCanvas canvas, @NotNull WorldViewport viewport, @NotNull WorldView world) throws IOException {
+    private static void draw(@NotNull ImageCanvas canvas, @NotNull ViewTransform viewport, @NotNull WorldView world) throws IOException {
         canvas.begin(WIDTH, HEIGHT);
         canvas.fillRectangle(0, 0, WIDTH, HEIGHT, OPAQUE_BLACK);
         world.draw(viewport);
@@ -145,11 +149,10 @@ final class DemoSpritesTest {
 
             ProjectileView flying = view.getProjectiles().getFirst();
             Camera camera = new Camera(projection, view.getMapWidth(), view.getMapHeight());
-            WorldViewport viewport = new WorldViewport(projection);
+            ViewTransform viewport = camera.getTransform();
 
             camera.setScreenSize(WIDTH, HEIGHT);
             camera.centerOn(flying.getX(), flying.getY());
-            camera.applyTo(viewport);
 
             try (TilesetLayer terrain = DemoWorldUtils.createTerrainLayer(canvas, view, scenario.getContent(), map, tiles);
                  UnitSpriteLayer units = new UnitSpriteLayer(canvas, view, sprites::findSprite);

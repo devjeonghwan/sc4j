@@ -2,6 +2,10 @@ package org.fogofwarlabs.sc4j.engine.client.game;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
+import org.fogofwarlabs.sc4j.engine.client.camera.CameraCommands;
+import org.fogofwarlabs.sc4j.engine.client.camera.CameraScroll;
+import org.fogofwarlabs.sc4j.engine.client.camera.ContinuousScrollRate;
 import org.fogofwarlabs.sc4j.engine.client.command.*;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
@@ -14,16 +18,29 @@ import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.render.WorldLayer;
-import org.fogofwarlabs.sc4j.engine.client.render.WorldView;
-import org.fogofwarlabs.sc4j.engine.client.render.WorldViewport;
-import org.fogofwarlabs.sc4j.engine.client.skin.BoxStyle;
-import org.fogofwarlabs.sc4j.engine.client.skin.HudSkin;
-import org.fogofwarlabs.sc4j.engine.client.skin.HudSkinTable;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
+import org.fogofwarlabs.sc4j.engine.client.ui.Panel;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.ThemeTable;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
-import org.fogofwarlabs.sc4j.engine.client.world.*;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.FogLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.RallyLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.SelectionLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.TilesetLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.UnitLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.UnitSpriteLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView;
+import org.fogofwarlabs.sc4j.engine.client.world.pick.SelectionBox;
+import org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
@@ -50,30 +67,31 @@ import java.util.function.Function;
  * {@link Camera} in the mod's {@link WorldProjection} over the whole framebuffer, over the screen's backdrop where no map lies ({@link #setBackdrop},
  * by default black, so a mod can set the ground beyond the map's edge apart from unexplored ground), and the HUD over it: the {@link ResourceBar}
  * along the top, and along the bottom the console: its plate ({@link ConsolePlate}) and on it, in sections apart by a gap, the {@link Minimap}, the
- * {@link SelectionPanel}, a queue panel the mod hosts ({@link #setQueuePanel}, for example a {@link ProductionQueuePanel}) and the
- * {@link CommandCard}. The console spans the whole width at {@link #PANEL_HEIGHT}, or at {@link #CONSOLE_HEIGHT_SHARE} of a lower screen
- * ({@link #getConsoleHeight}); the minimap is as high as the console's inside and as wide as the map's projected aspect asks (a square from above),
- * at most {@link #MINIMAP_WIDTH_SHARE} of the width, so the map shows undistorted; the command card (none without local player, a replay) keeps its
- * width (a narrow screen gives the card at most a third of the room right of the minimap) and the selection panel and the queue panel share the room
- * between them while the queue panel shows something ({@link HudBlock#isShown}); otherwise the selection panel takes the whole room and no queue
- * region is drawn. The minimap's camera outline shows the world between the resource bar and the console. The terrain and unit layers are the mod's
- * choice (for example a {@link org.fogofwarlabs.sc4j.engine.client.world.TilesetLayer} and a
- * {@link org.fogofwarlabs.sc4j.engine.client.world.UnitSpriteLayer}), by default the colour {@link TerrainLayer} and the footprint {@link UnitLayer}.
- * The command card shows the buttons the mod sets, or those its {@link CommandCardSource} creates for the current selection; while a
- * {@link ConstructAction} waits for its site, the building's footprint follows the pointer with the building's ghost
- * ({@link PlacementLayer#setGhost}) and a press on buildable ground points at the snapped site. A replay or an observer without local player shows
- * the resources of the viewed player ({@link #setViewedPlayer}) in the resource bar. Input goes, in this order, to the running drag of the client's
- * {@link PointerCapture} (the minimap's or the selection box's, which takes the release wherever the pointer is), the command translator (hotkeys,
- * and pointer presses while an action waits for its target or the right button), the HUD blocks (the one drawn last first), and the
- * {@link SelectionBox}; the arrow keys and the pointer at a screen edge scroll the camera through its {@link CameraScroll} at a
- * {@link ContinuousScrollRate}. Camera extras are the slash commands of {@link CameraCommandUtils} ({@link #registerCommands}). The HUD blocks draw
- * in one {@link HudSkin} ({@link #setSkin}) or in the skin a {@link HudSkinTable} chooses by the local (or viewed) player's faction
- * ({@link #setSkins}), by default the engine default look. With a {@link CursorController} ({@link #setCursor}) the screen shows the cursor of its
- * {@link CursorContext} at every update ({@link #findCursorContext}). A {@link HudListener} ({@link #setListener}) hears each press that runs a
- * command card button or a queue slot, each change of the selection by the player's input, each refused action ({@link CommandRefusal}) with its
- * message line, and each producer of the local player whose front entry starts waiting for capacity ({@link UnitView#isWaitingForCapacity}), once per
- * wait. A network session ({@link GameSession#getNetworkSession()}) shows the {@link WaitingDialog} over the world's centre while the session waits
- * for overdue participants ({@link #getWaitingDialog}); it takes the input first.
+ * {@link SelectionPanel}, a queue panel the mod hosts ({@link #setQueuePanel}, for example a {@link ProductionQueuePanel}) and the {@link
+ * CommandCard}. The console spans the whole width at {@link #PANEL_HEIGHT}, or at {@link #CONSOLE_HEIGHT_SHARE} of a lower screen ({@link
+ * #getConsoleHeight}); the minimap is as high as the console's inside and as wide as the map's projected aspect asks (a square from above), at most
+ * {@link #MINIMAP_WIDTH_SHARE} of the width, so the map shows undistorted; the command card (none without local player, a replay) keeps its width (a
+ * narrow screen gives the card at most a third of the room right of the minimap) and the selection panel and the queue panel share the room between
+ * them while the queue panel is visible ({@link Widget#isVisible}); otherwise the selection panel takes the whole room and no queue region is drawn.
+ * The minimap's camera outline shows the world between the resource bar and the console. The terrain and unit layers are the mod's choice (for
+ * example a {@link org.fogofwarlabs.sc4j.engine.client.world.layer.TilesetLayer} and a {@link
+ * org.fogofwarlabs.sc4j.engine.client.world.layer.UnitSpriteLayer}), by default the colour {@link TerrainLayer} and the footprint {@link UnitLayer}.
+ * The command card shows the buttons the mod sets, or those its {@link CommandCardSource} creates for the current selection; while a {@link
+ * ConstructAction} waits for its site, the building's footprint follows the pointer with the building's ghost ({@link PlacementLayer#setGhost}) and a
+ * press on buildable ground points at the snapped site. A replay or an observer without local player shows the resources of the viewed player ({@link
+ * #setViewedPlayer}) in the resource bar. The HUD is one {@link UiLayer} of toolkit widgets that the screen draws over the world and routes input to.
+ * Input goes, in this order, to the running drag of the pointer capture of the client's {@link UiLayerStack} (the minimap's or the selection box's,
+ * which takes the release wherever the pointer is), the command translator (hotkeys, and pointer presses while an action waits for its target or the
+ * right button), the HUD layer (the widget drawn last first), and the {@link SelectionBox}; the arrow keys and the pointer at a screen edge scroll
+ * the camera through its {@link CameraScroll} at a {@link ContinuousScrollRate}. Camera extras are the slash commands of {@link CameraCommands}
+ * ({@link #registerCommands}). The HUD draws in one {@link Theme} ({@link #setTheme}) or in the theme a {@link ThemeTable} chooses by the local (or
+ * viewed) player's faction ({@link #setThemes}), by default the engine default look ({@link HudStyles}) in the screen's font, with the pictures of
+ * the theme's {@link HudStyles#ICONS}. With a {@link CursorController} ({@link #setCursor}) the screen shows the cursor of its {@link CursorContext}
+ * at every update ({@link #findCursorContext}). A {@link HudListener} ({@link #setListener}) hears each press that runs a command card button or a
+ * queue slot, each change of the selection by the player's input, each refused action ({@link CommandRefusal}) with its message line, and each
+ * producer of the local player whose front entry starts waiting for capacity ({@link UnitView#isWaitingForCapacity}), once per wait. A network
+ * session ({@link GameSession#getNetworkSession()}) puts the {@link WaitingDialog} on the client's layer stack, a modal layer over the world's
+ * centre, while the session waits for overdue participants ({@link #getWaitingDialog}).
  * <p>
  * A replay session has no local player: its screen shows everything and issues nothing.
  * <p>
@@ -159,7 +177,8 @@ public final class GameScreen implements AutoCloseable {
     private final @NotNull GameSession session;
     private final @NotNull GameView view;
     private final @NotNull Canvas canvas;
-    private final @NotNull PointerCapture capture;
+    private final @NotNull UiLayerStack layers;
+    private final @NotNull Font font;
     private final @NotNull Function<ResourceKind, String> resourceNames;
     private final @NotNull Function<CapacityKind, String> capacityNames;
     private final @NotNull Function<UnitType, String> typeNames;
@@ -167,7 +186,6 @@ public final class GameScreen implements AutoCloseable {
     private final @NotNull Camera camera;
     private final @NotNull ContinuousScrollRate scrollRate;
     private final @NotNull CameraScroll cameraScroll;
-    private final @NotNull WorldViewport viewport;
     private final @NotNull OrderedSelection selection;
     private final @NotNull WorldPicker picker;
     private final @NotNull SelectionBox selectionBox;
@@ -180,13 +198,14 @@ public final class GameScreen implements AutoCloseable {
     private final @NotNull SelectionPanel selectionPanel;
     private final @NotNull CommandTranslator translator;
     private final @NotNull CommandCard commandCard;
+    private final @NotNull Panel queueRegion;
     private final @Nullable WaitingDialog waitingDialog;
-    private final @NotNull List<@NotNull HudBlock> blocks;
+    private final @NotNull UiLayer hud;
 
-    private @Nullable HudBlock queuePanel;
+    private @Nullable Widget queuePanel;
     private float queuePanelWidth;
     private @Nullable BoxStyle backdrop;
-    private @Nullable HudSkinTable skins;
+    private @Nullable ThemeTable themes;
     private @Nullable Player viewedPlayer;
     private @Nullable CursorController cursor;
     private @Nullable HudListener listener;
@@ -213,7 +232,8 @@ public final class GameScreen implements AutoCloseable {
      * @param session       the session it shows
      * @param view          the read-only view of the session's game
      * @param canvas        the canvas it draws on
-     * @param capture       the client's pointer capture, which holds the drags of the minimap and the selection box
+     * @param layers        the client's layer stack, whose pointer capture holds the drags of the minimap and the selection box and which
+     *                      shows the waiting dialog
      * @param font          the font of the HUD texts
      * @param projection    the projection of the world view and the minimap
      * @param colors        the terrain colours of the world view and the minimap
@@ -224,14 +244,14 @@ public final class GameScreen implements AutoCloseable {
     public GameScreen(@NotNull GameSession session,
                       @NotNull GameView view,
                       @NotNull Canvas canvas,
-                      @NotNull PointerCapture capture,
+                      @NotNull UiLayerStack layers,
                       @NotNull Font font,
                       @NotNull WorldProjection projection,
                       @NotNull TerrainColors colors,
                       @NotNull Function<ResourceKind, String> resourceNames,
                       @NotNull Function<CapacityKind, String> capacityNames,
                       @NotNull Function<UnitType, String> typeNames) {
-        this(session, view, canvas, capture, font, projection, colors, new TerrainLayer(canvas, view, colors), new UnitLayer(canvas, view),
+        this(session, view, canvas, layers, font, projection, colors, new TerrainLayer(canvas, view, colors), new UnitLayer(canvas, view),
              resourceNames, capacityNames, typeNames);
     }
 
@@ -242,7 +262,8 @@ public final class GameScreen implements AutoCloseable {
      * @param session       the session it shows
      * @param view          the read-only view of the session's game
      * @param canvas        the canvas it draws on
-     * @param capture       the client's pointer capture, which holds the drags of the minimap and the selection box
+     * @param layers        the client's layer stack, whose pointer capture holds the drags of the minimap and the selection box and which
+     *                      shows the waiting dialog
      * @param font          the font of the HUD texts
      * @param projection    the projection of the world view and the minimap
      * @param colors        the terrain colours of the minimap
@@ -255,7 +276,7 @@ public final class GameScreen implements AutoCloseable {
     public GameScreen(@NotNull GameSession session,
                       @NotNull GameView view,
                       @NotNull Canvas canvas,
-                      @NotNull PointerCapture capture,
+                      @NotNull UiLayerStack layers,
                       @NotNull Font font,
                       @NotNull WorldProjection projection,
                       @NotNull TerrainColors colors,
@@ -267,11 +288,14 @@ public final class GameScreen implements AutoCloseable {
         Player player = session.getLocalPlayer();
         CommandSink sink = session.getCommandSink();
         NetworkSession network = session.getNetworkSession();
+        PointerCapture capture = layers.getPointerCapture();
+        Theme theme = Theme.builder().set(Widget.FONT, font).build();
 
         this.session       = session;
         this.view          = view;
         this.canvas        = canvas;
-        this.capture       = capture;
+        this.layers        = layers;
+        this.font          = font;
         this.resourceNames = resourceNames;
         this.capacityNames = capacityNames;
         this.typeNames     = typeNames;
@@ -279,7 +303,6 @@ public final class GameScreen implements AutoCloseable {
         this.camera       = new Camera(projection, view.getMapWidth(), view.getMapHeight());
         this.scrollRate   = new ContinuousScrollRate();
         this.cameraScroll = new CameraScroll(CameraScroll.DEFAULT_EDGE_WIDTH, this.scrollRate);
-        this.viewport     = new WorldViewport(projection);
         this.selection    = new OrderedSelection(SELECTION_CAPACITY);
         this.picker       = new WorldPicker(view, this.camera);
         this.selectionBox = new SelectionBox(view, this.picker, this.selection, capture);
@@ -301,13 +324,14 @@ public final class GameScreen implements AutoCloseable {
                                                     new KeyBindingTable<>(),
                                                     this::pickTarget);
         this.commandCard    = new CommandCard(this.translator, font, typeNames, resourceNames, capacityNames, COMMAND_COLUMNS, COMMAND_ROWS);
-        this.waitingDialog  = network != null ? new WaitingDialog(network, font) : null;
-        this.blocks         = new ArrayList<>(List.of(this.resourceBar, this.minimap, this.selectionPanel, this.commandCard));
+        this.queueRegion    = new Panel();
+        this.waitingDialog  = network != null ? new WaitingDialog(network, font, theme) : null;
+        this.hud            = new UiLayer("hud", theme, (layer, widget) -> this.reportPress(), false);
 
         this.queuePanel      = null;
         this.queuePanelWidth = 0;
         this.backdrop        = null;
-        this.skins           = null;
+        this.themes          = null;
         this.viewedPlayer    = null;
         this.cursor          = null;
         this.listener        = null;
@@ -330,8 +354,18 @@ public final class GameScreen implements AutoCloseable {
 
         this.translator.setRefusalListener(this::reportRefusal);
 
+        this.queueRegion.setStyleKey(HudStyles.QUEUE_PANEL);
+        this.queueRegion.setVisible(false);
+
+        this.hud.add(this.consolePlate);
+        this.hud.add(this.resourceBar);
+        this.hud.add(this.minimap);
+        this.hud.add(this.selectionPanel);
+        this.hud.add(this.queueRegion);
+        this.hud.add(this.commandCard);
+
         if (this.waitingDialog != null) {
-            this.blocks.add(this.waitingDialog);
+            this.waitingDialog.setListener((layer, widget) -> this.reportPress());
         }
     }
 
@@ -406,6 +440,13 @@ public final class GameScreen implements AutoCloseable {
     }
 
     /**
+     * @return the layer of the HUD widgets, which the screen draws over the world
+     */
+    public @NotNull UiLayer getHud() {
+        return this.hud;
+    }
+
+    /**
      * @return the network waiting dialog of a session over a lockstep session, or {@code null} for a local game or a replay
      */
     public @Nullable WaitingDialog getWaitingDialog() {
@@ -415,37 +456,32 @@ public final class GameScreen implements AutoCloseable {
     /**
      * @return the queue panel the console hosts, or {@code null} for none
      */
-    public @Nullable HudBlock getQueuePanel() {
+    public @Nullable Widget getQueuePanel() {
         return this.queuePanel;
     }
 
     /**
      * Hosts a queue panel in the console, for example the queue of the selected producer: the console lays out a region of the given width
-     * between the selection panel and the command card, at most half the room the minimap and the command card leave, and draws the skin's
-     * queue panel box under the panel, both only while the panel shows something ({@link HudBlock#isShown}); the panel is laid out in the
-     * region and draws, takes input and wears the skin like the other HUD blocks.
+     * between the selection panel and the command card, at most half the room the minimap and the command card leave, and draws the theme's
+     * queue panel box ({@link HudStyles#QUEUE_PANEL}) under the panel, both only while the panel is visible ({@link Widget#isVisible}); the
+     * panel is laid out in the region and draws, takes input and wears the theme like the other HUD widgets.
      *
      * @param panel the panel, or {@code null} to give its region back to the selection panel
      * @param width the width of the panel's region in logical units
      * @throws IllegalArgumentException if the width is not positive
      */
-    public void setQueuePanel(@Nullable HudBlock panel, float width) {
+    public void setQueuePanel(@Nullable Widget panel, float width) {
         if (!(width > 0)) {
             throw Exceptions.newIllegalArgumentException("Invalid queue panel width {0}", width);
         }
 
-        HudBlock hosted = this.queuePanel;
-
-        if (hosted != null) {
-            this.blocks.remove(hosted);
-        }
+        this.queueRegion.removeAll();
 
         this.queuePanel      = panel;
         this.queuePanelWidth = width;
 
         if (panel != null) {
-            panel.setSkin(this.consolePlate.getSkin());
-            this.blocks.add(this.waitingDialog != null ? this.blocks.size() - 1 : this.blocks.size(), panel);
+            this.queueRegion.add(panel);
         }
     }
 
@@ -474,20 +510,20 @@ public final class GameScreen implements AutoCloseable {
 
     /**
      * Sets the player whose resources and capacities the resource bar and whose forces the selection panel show while the session has no local
-     * player (a replay or an observer); with a skin table ({@link #setSkins}) the HUD wears the skin of the viewed player's faction.
+     * player (a replay or an observer); with a theme table ({@link #setThemes}) the HUD wears the theme of the viewed player's faction.
      *
      * @param player the player, or {@code null} for an empty resource bar
      * @param name   the player's shown name, drawn at the bar's left edge
      */
     public void setViewedPlayer(@Nullable Player player, @NotNull String name) {
-        HudSkinTable table = this.skins;
+        ThemeTable table = this.themes;
 
         this.viewedPlayer = player;
         this.resourceBar.setViewedPlayer(player, name);
         this.selectionPanel.setOverviewPlayer(player);
 
         if (table != null) {
-            this.applySkin(this.findSkin(table));
+            this.applyTheme(this.findTheme(table));
         }
     }
 
@@ -518,40 +554,52 @@ public final class GameScreen implements AutoCloseable {
     }
 
     /**
-     * Sets the skin of every HUD block, from then on regardless of the local player's faction.
+     * Sets the theme of the HUD and the waiting dialog, from then on regardless of the local player's faction. A theme without a font takes the
+     * screen's font.
      *
-     * @param skin the skin
+     * @param theme the theme
      */
-    public void setSkin(@NotNull HudSkin skin) {
-        this.skins = null;
-        this.applySkin(skin);
+    public void setTheme(@NotNull Theme theme) {
+        this.themes = null;
+        this.applyTheme(this.withFont(theme));
     }
 
     /**
-     * Sets the table that chooses the HUD skin by the local player's faction; the screen applies its choice now and at every update, so a replay
-     * or an observer without local player shows the skin of the viewed player's faction ({@link #setViewedPlayer}), or the table's default skin
-     * while no player is viewed.
+     * Sets the table that chooses the HUD theme by the local player's faction; the screen applies its choice now and at every update, so a replay
+     * or an observer without local player shows the theme of the viewed player's faction ({@link #setViewedPlayer}), or the table's default
+     * theme while no player is viewed. A theme without a font takes the screen's font.
      *
-     * @param skins the skin table
+     * @param themes the theme table
      */
-    public void setSkins(@NotNull HudSkinTable skins) {
-        this.skins = skins;
-        this.applySkin(this.findSkin(skins));
+    public void setThemes(@NotNull ThemeTable themes) {
+        this.themes = themes;
+        this.applyTheme(this.findTheme(themes));
     }
 
-    private @NotNull HudSkin findSkin(@NotNull HudSkinTable skins) {
-        GameView view = this.view;
-        Player local = view.getLocalPlayer();
+    private @NotNull Theme findTheme(@NotNull ThemeTable themes) {
+        GameView current = this.view;
+        Player local = current.getLocalPlayer();
         Player player = local != null ? local : this.viewedPlayer;
 
-        return skins.findSkin(player != null ? view.getFaction(player) : null);
+        return themes.findTheme(player != null ? current.getFaction(player) : null);
     }
 
-    private void applySkin(@NotNull HudSkin skin) {
-        this.consolePlate.setSkin(skin);
+    private @NotNull Theme withFont(@NotNull Theme theme) {
+        return theme.find(Widget.FONT) != null ? theme : theme.toBuilder().set(Widget.FONT, this.font).build();
+    }
 
-        for (int index = 0; index < this.blocks.size(); index++) {
-            this.blocks.get(index).setSkin(skin);
+    private void applyTheme(@NotNull Theme theme) {
+        Theme shown = theme.find(Widget.FONT) != null ? theme : this.withFont(theme);
+        WaitingDialog dialog = this.waitingDialog;
+
+        if (this.hud.getTheme() == shown) {
+            return;
+        }
+
+        this.hud.setTheme(shown);
+
+        if (dialog != null) {
+            dialog.setTheme(shown);
         }
     }
 
@@ -582,19 +630,19 @@ public final class GameScreen implements AutoCloseable {
 
 
     /**
-     * Registers the screen's slash commands: the camera and camera scroll commands of {@link CameraCommandUtils}.
+     * Registers the screen's slash commands: the camera and camera scroll commands of {@link CameraCommands}.
      *
      * @param registry the registry of the client's commands
      */
     public void registerCommands(@NotNull ConsoleCommandRegistry registry) {
-        CameraCommandUtils.register(registry, this.camera, this.cameraScroll, this.scrollRate);
+        new CameraCommands(this.camera, this.cameraScroll, this.scrollRate).register(registry);
     }
 
     /**
      * Updates the screen for the time since the last frame: drops selected units that left the game or are no longer seen, scrolls the
      * camera while arrow keys are held or the pointer rests at a screen edge, moves the minimap's pings on, refreshes the command card from its
      * source, tells the listener of a producer that starts waiting for capacity and shows the placement footprint while a construction waits for
-     * its site; then it applies the skin of its skin table and shows the cursor of the cursor context.
+     * its site; then it applies the theme of its theme table and shows the cursor of the cursor context.
      *
      * @param milliseconds the time since the last frame
      */
@@ -627,10 +675,10 @@ public final class GameScreen implements AutoCloseable {
         this.updateCommandCard(player);
         this.updateWaitingProducers(player);
 
-        HudSkinTable table = this.skins;
+        ThemeTable table = this.themes;
 
         if (table != null) {
-            this.applySkin(this.findSkin(table));
+            this.applyTheme(this.findTheme(table));
         }
 
         if (this.translator.getPendingAction() instanceof ConstructAction construct) {
@@ -725,7 +773,7 @@ public final class GameScreen implements AutoCloseable {
 
     /**
      * Finds the cursor context of the pointer: the scroll direction of the camera scroll's edge at the last update (not during a selection drag);
-     * over the minimap, the target cursor while an action waits, else the normal one; over the other HUD blocks the normal one; while a building
+     * over the minimap, the target cursor while an action waits, else the normal one; over the other HUD widgets the normal one; while a building
      * waits for its site, whether the pointed site is buildable; while another action waits, the target cursor; else the hovered unit seen by the
      * local player as friend (the player's team), enemy or neutral, or the normal cursor. A screen without pointer position or without local player
      * (a replay) hovers nothing.
@@ -749,7 +797,7 @@ public final class GameScreen implements AutoCloseable {
             }
         }
 
-        if (this.minimap.contains(x, y)) {
+        if (this.minimap.isAt(x, y)) {
             return pending != null ? CursorContext.TARGET : CursorContext.NORMAL;
         }
 
@@ -830,7 +878,6 @@ public final class GameScreen implements AutoCloseable {
      */
     public void drawContent(int width, int height) throws IOException {
         this.layout(width, height);
-        this.camera.applyTo(this.viewport);
 
         if (this.placement.isShown()) {
             this.placement.moveTo(this.pointerX, this.pointerY);
@@ -844,26 +891,15 @@ public final class GameScreen implements AutoCloseable {
             this.canvas.fillRectangle(0, 0, width, height, CLEAR_COLOR);
         }
 
-        this.worldView.draw(this.viewport);
-        this.consolePlate.draw(this.canvas);
-
-        HudBlock panel = this.queuePanel;
-
-        if (panel != null && panel.isShown()) {
-            this.consolePlate.getSkin().getQueuePanelBackground().draw(this.canvas, panel.getX(), panel.getY(), panel.getWidth(), panel.getHeight());
-        }
-
-        for (int index = 0; index < this.blocks.size(); index++) {
-            this.blocks.get(index).draw(this.canvas);
-        }
+        this.worldView.draw(this.camera.getTransform());
+        this.hud.draw(this.canvas);
     }
 
     /**
      * Handles an input event: the running drag of the pointer capture follows a pointer move and takes a button release first; the arrow keys
-     * scroll the camera, any other event goes to the translator first, then the HUD blocks from the one drawn last and the console plate, then
-     * the selection box. A left press that the command card or the queue panel takes and that runs no
-     * refused action tells the listener that a button was pressed; an event that changed the selection, while units are selected, tells it
-     * that units were selected.
+     * scroll the camera, any other event goes to the translator first, then the HUD layer, then the selection box. A press on a HUD button
+     * (command card, queue slot, a hosted panel's button) that runs no refused action tells the listener that a button was pressed; an event
+     * that changed the selection, while units are selected, tells it that units were selected.
      *
      * @param event the event
      * @return {@code true} if a part of the screen took the event, {@code false} otherwise
@@ -881,8 +917,9 @@ public final class GameScreen implements AutoCloseable {
     }
 
     /**
-     * Hands an input event to the first part that takes it: the running drag of the pointer capture, the command translator, the HUD blocks
-     * (the one drawn last first), the console plate, then the selection box. A translator action cancels a running selection box.
+     * Hands an input event to the first part that takes it: the running drag of the pointer capture, the command translator, the HUD layer, then
+     * the selection box; a pointer move updates the HUD's hover and goes on to the selection box. A translator action cancels a running
+     * selection box.
      *
      * @param event the event
      * @return {@code true} if a part of the screen took the event, {@code false} otherwise
@@ -893,7 +930,7 @@ public final class GameScreen implements AutoCloseable {
             this.pointerY = event.getY();
         }
 
-        if (this.capture.handleInput(event)) {
+        if (this.layers.getPointerCapture().handleInput(event)) {
             return true;
         }
 
@@ -911,41 +948,25 @@ public final class GameScreen implements AutoCloseable {
             return true;
         }
 
-        for (int index = this.blocks.size() - 1; index >= 0; index--) {
-            HudBlock block = this.blocks.get(index);
+        if (event.getType() == InputEvent.Type.POINTER_MOVED) {
+            this.hud.handleInput(event);
 
-            if (block.handleInput(event)) {
-                this.reportPress(event, block);
-
-                return true;
-            }
+            return this.selectionBox.handleInput(event);
         }
 
-        return this.consolePlate.handleInput(event) || this.selectionBox.handleInput(event);
+        // The HUD takes pointer input only: its keys are the translator's hotkeys.
+        boolean pointer = event.isPointerEvent() || event.getType() == InputEvent.Type.WHEEL_SCROLLED;
+
+        return pointer && this.hud.handleInput(event) || this.selectionBox.handleInput(event);
     }
 
     /**
-     * Tells the listener that a left press on a command card button, on a queue slot (any press the hosted queue panel takes, if it is no
-     * {@link ProductionQueuePanel}) or on the waiting dialog's drop button ran it, unless the button's action was refused.
-     *
-     * @param event the event a HUD block took
-     * @param block the HUD block that took it
+     * Tells the listener that a press on a HUD button ran it, unless the button's action was refused.
      */
-    private void reportPress(@NotNull InputEvent event, @NotNull HudBlock block) {
+    private void reportPress() {
         HudListener current = this.listener;
 
-        if (current == null || event.getType() != InputEvent.Type.BUTTON_PRESSED || event.getButton() != PointerButton.LEFT || this.refusedInEvent) {
-            return;
-        }
-
-        float x = event.getX();
-        float y = event.getY();
-        WaitingDialog dialog = this.waitingDialog;
-        boolean button = block == this.commandCard ? this.commandCard.findButtonAt(x, y) != null
-                                                   : block == dialog ? dialog.isDropButtonAt(x, y)
-                                                                     : block == this.queuePanel && (!(block instanceof ProductionQueuePanel queue) || queue.findSlotAt(x, y) >= 0);
-
-        if (button) {
+        if (current != null && !this.refusedInEvent) {
             current.onButtonPressed();
         }
     }
@@ -998,7 +1019,7 @@ public final class GameScreen implements AutoCloseable {
     }
 
     /**
-     * Finds the target of a pointer position for the translator: the minimap's map position, nothing on the other HUD blocks, the snapped
+     * Finds the target of a pointer position for the translator: the minimap's map position, nothing on the other HUD widgets, the snapped
      * site while the placement footprint is shown (nothing where it is not buildable), else the world view's target.
      *
      * @param x the logical column
@@ -1006,7 +1027,7 @@ public final class GameScreen implements AutoCloseable {
      * @return the target, or {@code null} if the position shows no map
      */
     private @Nullable CommandTarget pickTarget(float x, float y) {
-        if (this.minimap.contains(x, y)) {
+        if (this.minimap.isAt(x, y)) {
             return this.minimap.pick(x, y);
         }
 
@@ -1024,15 +1045,7 @@ public final class GameScreen implements AutoCloseable {
     }
 
     private boolean isOverHud(float x, float y) {
-        for (int index = 0; index < this.blocks.size(); index++) {
-            HudBlock block = this.blocks.get(index);
-
-            if (block.isShown() && block.contains(x, y)) {
-                return true;
-            }
-        }
-
-        return this.consolePlate.contains(x, y);
+        return this.hud.findSolidAt(x, y) != null || this.hud.findWidgetAt(x, y) != null;
     }
 
     /**
@@ -1041,7 +1054,7 @@ public final class GameScreen implements AutoCloseable {
      * projected aspect asks, at most {@link #MINIMAP_WIDTH_SHARE} of the inner width), the command card at the right (at most a third of the room
      * right of the minimap; none without local player, a replay), and between them the selection panel and the hosted queue panel while it shows
      * something, else the selection panel alone (the hidden panel's region has no width); the minimap's camera outline leaves out the rows of the
-     * resource bar and the console; the waiting dialog stands at the centre of the world between them.
+     * resource bar and the console; the waiting dialog stands at the centre of the world between them, on the layer stack while the session waits.
      *
      * @param width  the logical width of the screen
      * @param height the logical height of the screen
@@ -1062,10 +1075,11 @@ public final class GameScreen implements AutoCloseable {
                           : 0;
         float room = Math.max(width - minimapWidth - cardWidth - (commanding ? GAPS_WITH_CARD : GAPS_WITHOUT_CARD) * SECTION_GAP, 0);
         float selectionLeft = minimapWidth + 2 * SECTION_GAP;
-        HudBlock panel = this.queuePanel;
+        Widget panel = this.queuePanel;
         WaitingDialog dialog = this.waitingDialog;
 
         this.camera.setScreenSize(width, height);
+        this.hud.setBounds(0, 0, width, height);
         this.resourceBar.setBounds(0, 0, width, RESOURCE_BAR_HEIGHT);
         this.consolePlate.setBounds(0, consoleTop, width, consoleHeight);
         this.minimap.setBounds(SECTION_GAP, sectionTop, minimapWidth, minimapHeight);
@@ -1074,13 +1088,23 @@ public final class GameScreen implements AutoCloseable {
 
         if (dialog != null) {
             dialog.placeAt(width / HALF, (RESOURCE_BAR_HEIGHT + consoleTop) / HALF);
+
+            if (dialog.isWaiting() != this.layers.contains(dialog)) {
+                if (dialog.isWaiting()) {
+                    this.layers.push(dialog);
+                } else {
+                    this.layers.remove(dialog);
+                }
+            }
         }
 
-        if (panel == null || !panel.isShown()) {
+        if (panel == null || !panel.isVisible()) {
             this.selectionPanel.setBounds(selectionLeft, sectionTop, room, sectionHeight);
+            this.queueRegion.setBounds(selectionLeft + room, sectionTop, 0, sectionHeight);
+            this.queueRegion.setVisible(false);
 
             if (panel != null) {
-                panel.setBounds(selectionLeft + room, sectionTop, 0, sectionHeight);
+                panel.setBounds(0, 0, 0, sectionHeight);
             }
 
             return;
@@ -1090,15 +1114,24 @@ public final class GameScreen implements AutoCloseable {
         float selectionWidth = Math.max(room - SECTION_GAP - queueWidth, 0);
 
         this.selectionPanel.setBounds(selectionLeft, sectionTop, selectionWidth, sectionHeight);
-        panel.setBounds(selectionLeft + selectionWidth + SECTION_GAP, sectionTop, queueWidth, sectionHeight);
+        this.queueRegion.setBounds(selectionLeft + selectionWidth + SECTION_GAP, sectionTop, queueWidth, sectionHeight);
+        this.queueRegion.setVisible(true);
+        panel.setBounds(0, 0, queueWidth, sectionHeight);
     }
 
     /**
-     * Disposes resources: releases the minimap's uploaded image.
+     * Disposes resources: takes the waiting dialog off the layer stack and releases the minimap's uploaded image.
      */
     @Override
     public void close() {
+        WaitingDialog dialog = this.waitingDialog;
+
         IgnoreException.execute(
+                () -> {
+                    if (dialog != null) {
+                        this.layers.remove(dialog);
+                    }
+                },
                 this.minimap::close
         );
     }

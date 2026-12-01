@@ -43,7 +43,7 @@ SC4J(Simulation Core for Java)는 실시간 전략 게임 엔진입니다. 게�
 | `sc4j-net` | 시뮬레이션 없는 네트워크 계층: 데이터그램 링크와 포트, 로컬 네트워크, 방 키 태그, 신뢰 스트림, 페이로드 전송, 방 디렉터리 |
 | `sc4j-net-nat` | 포트 매핑(PCP, NAT-PMP, UPnP)과 읽기 전용 방화벽 확인 |
 | `sc4j-engine-net` | 네트워크 게임 계층: 락스텝 전송, 방과 로비, 헤드리스 네트워크 게임 |
-| `sc4j-engine-client` | 플랫폼 계약, 헤드리스 플랫폼, 호스트, 씬, 입력, 렌더 API, 투영, HUD, 콘솔, 오디오, 동영상 |
+| `sc4j-engine-client` | 플랫폼 계약, 헤드리스 플랫폼, 호스트, 씬, 입력, 렌더 API, 투영, UI 툴킷, HUD, 콘솔, 카메라, 월드 뷰, 오디오, 동영상 |
 | `sc4j-engine-client-lwjgl` | 데스크톱 플랫폼: GLFW, OpenGL, OpenAL, Ogg Vorbis |
 | `sc4j-engine-client-ffmpeg` | FFmpeg 동영상 디코더 |
 | `sc4j-engine` | 모드가 컴파일할 때 쓰는 모드 API와 클라이언트 애플리케이션 |

@@ -6,9 +6,9 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * One screen of a client: a menu, a lobby, a score screen, the game view or a modal dialog over another scene. A
- * {@link SceneStack} opens it once before its first update, updates and draws it every frame while it is current or modal,
- * and closes it when it is left.
+ * One screen of a client: a menu, a lobby, a score screen or the game view. A {@link SceneSwitcher} opens it once before its first
+ * update, updates and draws it every frame while it is current, and closes it when it is left. Popups and dialogs over it are layers of the
+ * client's {@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack}.
  *
  * @param <C> the type of the context a scene opens with: the client's shared services
  * @param <S> the type of the surface a scene draws on
@@ -38,8 +38,8 @@ public interface Scene<C, S> {
     void draw(@NotNull S surface) throws IOException;
 
     /**
-     * Handles an input event the scene's stack hands to it ({@link SceneStack#handleInput}): by default while it is the top scene. The
-     * default ignores it.
+     * Handles an input event the scene's switcher hands to it ({@link SceneSwitcher#handleInput}) while it is the current scene and no layer
+     * over it took the event. The default ignores it.
      *
      * @param event the event
      * @return {@code true} if the scene used the event, {@code false} otherwise

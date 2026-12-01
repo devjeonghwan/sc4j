@@ -8,14 +8,14 @@ import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
-import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
-import org.fogofwarlabs.sc4j.engine.client.world.TerrainColors;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
@@ -113,8 +113,8 @@ final class ProductionQueuePanelTest {
     private static float @NotNull [] findSlot(@NotNull ProductionQueuePanel panel, int slot) {
         float[] box = {Float.MAX_VALUE, Float.MAX_VALUE, -1, -1};
 
-        for (float y = panel.getY(); y < panel.getY() + panel.getHeight(); y++) {
-            for (float x = panel.getX(); x < panel.getX() + panel.getWidth(); x++) {
+        for (float y = panel.getTop(); y < panel.getTop() + panel.getHeight(); y++) {
+            for (float x = panel.getLeft(); x < panel.getLeft() + panel.getWidth(); x++) {
                 if (panel.findSlotAt(x, y) == slot) {
                     box[0] = Math.min(box[0], x);
                     box[1] = Math.min(box[1], y);
@@ -169,7 +169,7 @@ final class ProductionQueuePanelTest {
         production.enqueueUnit(keep, content.getKeeper());
         production.enqueueUnit(keep, content.getKeeper());
 
-        try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), new EmptyFont(), new SquareProjection(),
+        try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont(), new SquareProjection(),
                                                 new TerrainColors(), type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
             ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getTranslator(), new EmptyFont(),
                                                                   type -> type.getId().getName(), kind -> "supply");
@@ -198,8 +198,8 @@ final class ProductionQueuePanelTest {
 
             float[] firstSlot = findSlot(panel, 0);
             float[] secondSlot = findSlot(panel, 1);
-            float besideX = panel.getX() + panel.getWidth() - 1;
-            float besideY = panel.getY() + panel.getHeight() - 1;
+            float besideX = panel.getLeft() + panel.getWidth() - 1;
+            float besideY = panel.getTop() + panel.getHeight() - 1;
             float secondX = (secondSlot[0] + secondSlot[2]) / HALF_DIVISOR;
             float secondY = (secondSlot[1] + secondSlot[3]) / HALF_DIVISOR;
 
@@ -222,8 +222,8 @@ final class ProductionQueuePanelTest {
             screen.getSelection().clear();
 
             Assertions.assertNull(panel.findShownUnit());
-            Assertions.assertFalse(panel.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, secondX, secondY, false)),
-                                   "a hidden panel takes no press");
+            Assertions.assertFalse(panel.isVisible(), "a panel without a shown queue is hidden");
+            Assertions.assertEquals(-1, panel.findSlotAt(secondX, secondY), "a hidden panel has no slot to press");
         }
     }
 
@@ -253,7 +253,7 @@ final class ProductionQueuePanelTest {
 
         Unit building = placeBuilding(production, worker, content);
 
-        try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), new EmptyFont(), new SquareProjection(),
+        try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont(), new SquareProjection(),
                                                 new TerrainColors(), type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
             ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getTranslator(), new EmptyFont(),
                                                                   type -> type.getId().getName(), kind -> "supply");
@@ -301,7 +301,7 @@ final class ProductionQueuePanelTest {
 
         game.getEconomy().setAmount(player, content.getGold(), GOLD);
 
-        try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), new EmptyFont(), new SquareProjection(),
+        try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont(), new SquareProjection(),
                                                 new TerrainColors(), type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
             ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getTranslator(), new EmptyFont(),
                                                                   type -> type.getId().getName(), kind -> "supply");

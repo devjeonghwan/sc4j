@@ -8,6 +8,8 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
@@ -118,11 +120,26 @@ final class SelectionPanelTest {
         return panel;
     }
 
+    private static @NotNull UiLayer layerOf(@NotNull SelectionPanel panel) {
+        UiLayer layer = panel.getLayer();
+
+        if (layer != null) {
+            return layer;
+        }
+
+        UiLayer host = new UiLayer("hud", Theme.EMPTY, (owner, pressed) -> {
+        }, false);
+
+        host.add(panel);
+
+        return host;
+    }
+
     private static void draw(@NotNull SelectionPanel panel) {
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
         canvas.begin(WIDTH, HEIGHT);
-        panel.draw(canvas);
+        layerOf(panel).draw(canvas);
         canvas.end();
     }
 
@@ -361,7 +378,7 @@ final class SelectionPanelTest {
         Assertions.assertTrue(nameLine >= 0, "the overview names the player's unit types: " + font.lines);
         Assertions.assertEquals(Integer.toString(keepers), font.lines.get(nameLine + 1), "the type's number follows its name");
 
-        panel.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, font.positions.get(nameLine)[0] + 1,
+        layerOf(panel).handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, font.positions.get(nameLine)[0] + 1,
                                                          font.positions.get(nameLine)[1] + 1, false));
 
         Assertions.assertEquals(keepers, selection.getUnits().size(), "a press on the type selects the player's units of it");
@@ -504,7 +521,7 @@ final class SelectionPanelTest {
 
         int hitPoints = game.getContent().getTable(UnitType.KIND).get(UnitProperties.HIT_POINTS, content.getKeeper());
 
-        panel.handleInput(InputEvent.createPointerMoved(hovered[0], hovered[1]));
+        layerOf(panel).handleInput(InputEvent.createPointerMoved(hovered[0], hovered[1]));
         draw(panel);
 
         Assertions.assertEquals(List.of(content.getKeeper().getId().getName(), hitPoints + "/" + hitPoints),

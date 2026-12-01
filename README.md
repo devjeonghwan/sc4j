@@ -43,7 +43,7 @@ This repository holds the engine, the runtime, the launcher, Beacon.Link and the
 | `sc4j-net` | network layer without the simulation: datagram links and ports, local network, room key tag, reliable stream, payload transfer, room directory |
 | `sc4j-net-nat` | port mapping (PCP, NAT-PMP, UPnP) and the read-only firewall check |
 | `sc4j-engine-net` | network game layer: lockstep transport, room and lobby, headless network game |
-| `sc4j-engine-client` | platform contracts, headless platform, host, scenes, input, render API, projections, HUD, console, audio, video |
+| `sc4j-engine-client` | platform contracts, headless platform, host, scenes, input, render API, projections, UI toolkit, HUD, console, camera, world view, audio, video |
 | `sc4j-engine-client-lwjgl` | desktop platform: GLFW, OpenGL, OpenAL, Ogg Vorbis |
 | `sc4j-engine-client-ffmpeg` | FFmpeg video decoder |
 | `sc4j-engine` | the mod API and client application that mods compile against |

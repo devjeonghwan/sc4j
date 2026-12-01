@@ -400,14 +400,23 @@ for (String file : List.of("maps/first-field.json")) {
 
 ## 10. 클라이언트 화면
 
-엔진의 `ClientShell`은 엔진 설정의 크기와 디스플레이 모드로 클라이언트 플랫폼에서 창, 오디오, 입력을 열고, 모드의 `ClientFactory`로 첫 씬을 만들어 `SceneClient`(`getRun()`, `getLaunchRequest()`, `getPlatform()`, `getDisplay()`, `Canvas`, `AudioMixer`, 커서 표면) 위에서 프레임을 실행합니다. `ClientDisplay`는 창(`getWindow()`)을 주고 디스플레이 모드, 창 모드 크기, 수직 동기화, 프레임 제한을 바꿉니다(`setDisplayMode`, `setWindowSize`, `setVsync`, `setFrameLimit`). 이것들과 인터페이스 크기, 볼륨은 엔진 설정이며 바뀌는 즉시 적용됩니다. 화면은 `ClientScene`(`open`, `update`, `draw`, `handleInput`, `close`)이며, `client.getScenes().replace(...)`로 바꾸고 `pushModal`로 팝업을 열고 `client.requestQuit()`로 끝냅니다.
+엔진의 `ClientShell`은 엔진 설정의 크기와 디스플레이 모드로 클라이언트 플랫폼에서 창, 오디오, 입력을 열고, 모드의 `ClientFactory`로 첫 씬을 만들어 `SceneClient`(`getRun()`, `getLaunchRequest()`, `getPlatform()`, `getDisplay()`, `Canvas`, `AudioMixer`, 커서 표면) 위에서 프레임을 실행합니다. `ClientDisplay`는 창(`getWindow()`)을 주고 디스플레이 모드, 창 모드 크기, 수직 동기화, 프레임 제한을 바꿉니다(`setDisplayMode`, `setWindowSize`, `setVsync`, `setFrameLimit`). 이것들과 인터페이스 크기, 볼륨은 엔진 설정이며 바뀌는 즉시 적용됩니다. 화면은 `ClientScene`(`open`, `update`, `draw`, `handleInput`, `close`)이며, `client.getScenes().replace(...)`(`SceneSwitcher`)로 바꾸고, 팝업, 대화상자, 오버레이는 `client.getLayers()`(`UiLayerStack`)에 올리고, `client.requestQuit()`로 끝냅니다.
+
+**인터페이스(UI 툴킷)**:
+
+- 위젯 기반은 하나입니다: `Widget`(경계, 표시, 사용 가능, 호버, 누름, 포커스, 텍스트, 단축키, 기본과 취소 표시)과 `Layout`(`GridLayout`, `LinearLayout`, 또는 자체 경계)을 가진 `Container`. 컨트롤: `Panel`, `Label`, `Button`(리스너, 누를 때 실행, 선택, 고정, 사용 불가 표시, 아이콘), `CheckBox`, `ListBox`, `ComboBox`, `TextInput`, `ScrollBar`. `ui.model`의 모델 위에서 동작합니다.
+- `UiLayer`는 위젯 트리의 뿌리입니다(대화상자, 팝업, HUD): 포인터, 포커스, Tab, Enter, Escape, 단축키, `UiListener`. 배치는 `FIXED`, `CENTERED`, `FILL`. `UiLayerStack`은 겹침과 모달의 유일한 자리이고 드래그의 `PointerCapture`를 가집니다. 모달 레이어는 모든 입력을 받고, 클라이언트는 레이어를 씬 위에 그리고 입력을 먼저 레이어에 보냅니다.
+- 대화상자 파일: 팩이 원본 파일로 목록을 가집니다(`files`, 예를 들어 `dialogs/<id>`). `DialogDefinition.read(pack.load(ResourceTypes.FILE, key), id)`로 하나를 읽고, `DialogBuilder`가 `WidgetFactory`(`DefaultWidgetFactory`)로 레이어에 만듭니다. 위젯은 코드로도 만들 수 있습니다.
+- 모양은 데이터입니다: `Theme`은 `StyleKey`별 값(글꼴, 색, 크기, 상자, `ButtonStyle`, 위젯 클래스별 `WidgetSkin`)을 가집니다. 테마가 정하지 않은 키는 엔진의 기본 모양을 줍니다. 게임 고유의 모양은 테마와 스킨이며 위젯 하위 클래스가 아닙니다. `ThemeTable`이 진영별 테마를 고릅니다. 콘텐츠 그림은 `IconCatalog`(`IconKind`, `HudIcons`)에 있으며, 진영의 테마가 그 진영의 아이콘(예를 들어 수용량 아이콘)을 가집니다.
+- HUD 위젯(`ResourceBar`, `Minimap`, `SelectionPanel`, `CommandCard`, `ProductionQueuePanel`, `ReplayPanel`, `WaitingDialog`)은 `HudStyles` 키를 읽고, 버튼은 툴킷 버튼입니다. 커맨드 카드 단축키는 `CommandHotkeys`(게임의 키 바인딩)에서 오고, 미니맵 핑 개수는 생성자 값입니다.
 
 **게임 보여 주기**:
 
 - `SessionFactory.createLocal`, `createReplay`, `createNetwork`(헤드리스 `GameSession`, 게임 자신의 `SimulationDriver`로도 만듦. 속도는 `SimulationPacer`, 틱 속도는 실행 중 `setTickRate`로 바꿀 수 있음. 게임 자신의 일정은 `OwedTimePolicy`(기본 `ONE_TICK`, `withinLagLimit`는 밀린 시간을 유지), `setUnpaced`, `setMaximumTicksPerUpdate`, `reset`으로 정함). 게임의 `GameView`에서 그리고 세션의 `CommandSink`로 커맨드를 보냅니다.
-- `CameraScroll`이 `Camera`를 스크롤합니다(`ContinuousScrollRate`, `SteppedScrollRate`).
-- `WorldLayer`들의 `WorldView`: 그림 없이 `TerrainLayer`와 `UnitLayer`, 팩의 그림으로 `TilesetLayer`와 `UnitSpriteLayer`(배율 있는 화면에서는 고해상도 판 `<id>-2x`부터 `<id>-4x`까지, `DetailUtils`).
-- `GameScreen`: HUD 스킨 안의 기본 게임 화면(선택, 커맨드 카드, 미니맵, 자원 표시줄, 선택 패널, 안개). 팩 글꼴이 필요합니다.
+- `camera`: `Camera`는 뷰를 하나의 `ViewTransform`(`getTransform()`, 월드에서 화면으로, 화면에서 월드로)에 둡니다. `CameraScroll`이 스크롤합니다(`ContinuousScrollRate`, 단계식과 스크립트 이동은 `camera.scripted`), `ViewJumps`, `CameraCommands`.
+- `world.layer`: 카메라의 변환으로 그리는 `WorldLayer`들의 `WorldView`: 그림 없이 `TerrainLayer`와 `UnitLayer`, 팩의 그림으로 `TilesetLayer`와 `UnitSpriteLayer`(배율 있는 화면에서는 고해상도 판 `<id>-2x`부터 `<id>-4x`까지, `DetailUtils`).
+- `world.sprite`(`UnitSprite`, `ProjectileSprite`)와 `world.pick`(`WorldPicker`, `SelectionBox`). 팀 색은 모든 그리기에서 `TeamColorTextures`가 한 번만 합성합니다.
+- `GameScreen`: 테마(`setTheme`, `setThemes`) 안의 HUD 레이어를 가진 기본 게임 화면(선택, 커맨드 카드, 미니맵, 자원 표시줄, 선택 패널, 안개). 대기 대화상자는 클라이언트의 레이어 스택에 올라갑니다. 팩 글꼴이 필요합니다.
 - 슬래시 명령과 키 바인딩: `ConsoleCommandRegistry`, `KeyBindingTable`.
 
 데모: [클라이언트 패키지](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/)(`MainMenuScene`, `GameSetupScene`, `DemoGameScene`, `DemoGameScreen`, `GameFileListScene` 위의 `ReplayViewerScene`, `NetworkScene`, `BeaconLinkScene` 등).

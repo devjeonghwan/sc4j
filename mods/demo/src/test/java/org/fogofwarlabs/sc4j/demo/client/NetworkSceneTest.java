@@ -14,15 +14,16 @@ import org.fogofwarlabs.sc4j.engine.client.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.client.community.ChatLogBox;
 import org.fogofwarlabs.sc4j.engine.client.community.TableBox;
 import org.fogofwarlabs.sc4j.engine.client.community.TableRow;
-import org.fogofwarlabs.sc4j.engine.client.dialog.ComboBox;
-import org.fogofwarlabs.sc4j.engine.client.dialog.Control;
-import org.fogofwarlabs.sc4j.engine.client.dialog.Label;
-import org.fogofwarlabs.sc4j.engine.client.dialog.ListBox;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
+import org.fogofwarlabs.sc4j.engine.client.hud.HudStyles;
 import org.fogofwarlabs.sc4j.engine.client.hud.WaitingDialog;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.lobby.RecentMaps;
+import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.Label;
+import org.fogofwarlabs.sc4j.engine.client.ui.ListBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
@@ -233,10 +234,10 @@ final class NetworkSceneTest {
      * Types a line into the chat input and sends it with Enter.
      */
     private static void say(@NotNull DemoClientScenario scenario, @NotNull BeaconLinkScene tab, @NotNull String line) {
-        tab.requireDialog().setFocused(tab.requireControl(BeaconLinkScene.CHAT_INPUT_ID));
+        tab.requireLayer().setFocused(tab.requireWidget(BeaconLinkScene.CHAT_INPUT_ID));
         scenario.type(line);
         scenario.press(Key.ENTER);
-        tab.requireDialog().setFocused(null);
+        tab.requireLayer().setFocused(null);
     }
 
     @Test
@@ -253,9 +254,9 @@ final class NetworkSceneTest {
 
             NetworkScene hostNetwork = requireScene(host, NetworkScene.class);
 
-            Assertions.assertInstanceOf(Label.class, hostNetwork.requireControl(NetworkScene.NAME_ID), "the name is shown, not asked");
-            Assertions.assertEquals(BeaconLink.GUEST_NAME, hostNetwork.requireControl(NetworkScene.NAME_ID).getText());
-            Assertions.assertFalse(hostNetwork.requireControl(NetworkScene.BEACON_LINK_TAB_ID).isEnabled(), "a guest has no Beacon.Link");
+            Assertions.assertInstanceOf(Label.class, hostNetwork.requireWidget(NetworkScene.NAME_ID), "the name is shown, not asked");
+            Assertions.assertEquals(BeaconLink.GUEST_NAME, hostNetwork.requireWidget(NetworkScene.NAME_ID).getText());
+            Assertions.assertFalse(hostNetwork.requireWidget(NetworkScene.BEACON_LINK_TAB_ID).isEnabled(), "a guest has no Beacon.Link");
             host.type("h");
             host.runFrame();
 
@@ -271,7 +272,7 @@ final class NetworkSceneTest {
 
             runUntil("the room list shows the room", () -> joinerNetwork.getShownRooms().size() == 1, host, joiner);
             joiner.runFrame();
-            ((ListBox) joinerNetwork.requireControl(NetworkScene.ROOMS_ID)).setSelection(0);
+            ((ListBox) joinerNetwork.requireWidget(NetworkScene.ROOMS_ID)).setSelection(0);
             joiner.type("j");
             joiner.runFrame();
 
@@ -283,8 +284,8 @@ final class NetworkSceneTest {
                 return local != null && local.getMapState() == LobbyMapState.PRESENT &&
                        findMembers(hostRoom).size() == TWO_PLAYERS;
             }, host, joiner);
-            ((ComboBox) joinerRoom.requireControl(NetworkRoomScene.FACTION_ID)).setSelection(1);
-            ((ComboBox) hostRoom.requireControl(NetworkRoomScene.FACTION_ID)).setSelection(0);
+            ((ComboBox) joinerRoom.requireWidget(NetworkRoomScene.FACTION_ID)).setSelection(1);
+            ((ComboBox) hostRoom.requireWidget(NetworkRoomScene.FACTION_ID)).setSelection(0);
             runUntil("both factions are chosen",
                      () -> findSlots(hostRoom).stream().allMatch(slot -> slot.getFaction() != null), host, joiner);
             joiner.type("y");
@@ -292,14 +293,14 @@ final class NetworkSceneTest {
             runUntil("everyone is ready", () -> hostRoom.getLobby().isReadyToStart(), host, joiner);
             host.runFrame();
 
-            TableBox members = Assertions.assertInstanceOf(TableBox.class, hostRoom.requireControl(NetworkRoomScene.MEMBERS_ID),
+            TableBox members = Assertions.assertInstanceOf(TableBox.class, hostRoom.requireWidget(NetworkRoomScene.MEMBERS_ID),
                                                            "the room shows its members in a table");
 
             Assertions.assertEquals(List.of("Slot 1", "Dawnhold", "Ready"), members.getRows().getFirst().getCells().subList(1, 4));
 
             host.type("s");
             host.runUpdate(UPDATE_MILLISECONDS);
-            Assertions.assertInstanceOf(DemoGameScene.class, host.getScene(), () -> hostRoom.requireControl(NetworkRoomScene.STATUS_ID).getText());
+            Assertions.assertInstanceOf(DemoGameScene.class, host.getScene(), () -> hostRoom.requireWidget(NetworkRoomScene.STATUS_ID).getText());
             runUntil("both clients play the game", () -> host.getScene() instanceof DemoGameScene && joiner.getScene() instanceof DemoGameScene,
                      host, joiner);
 
@@ -370,7 +371,7 @@ final class NetworkSceneTest {
             NetworkScene joinerNetwork = requireScene(joiner, NetworkScene.class);
 
             runUntil("the room list shows the room", () -> joinerNetwork.getShownRooms().size() == 1, host, joiner);
-            ((ListBox) joinerNetwork.requireControl(NetworkScene.ROOMS_ID)).setSelection(0);
+            ((ListBox) joinerNetwork.requireWidget(NetworkScene.ROOMS_ID)).setSelection(0);
             joiner.type("j");
             joiner.runFrame();
 
@@ -382,8 +383,8 @@ final class NetworkSceneTest {
                 return local != null && local.getMapState() == LobbyMapState.PRESENT &&
                        findMembers(hostRoom).size() == TWO_PLAYERS;
             }, host, joiner);
-            ((ComboBox) joinerRoom.requireControl(NetworkRoomScene.FACTION_ID)).setSelection(1);
-            ((ComboBox) hostRoom.requireControl(NetworkRoomScene.FACTION_ID)).setSelection(0);
+            ((ComboBox) joinerRoom.requireWidget(NetworkRoomScene.FACTION_ID)).setSelection(1);
+            ((ComboBox) hostRoom.requireWidget(NetworkRoomScene.FACTION_ID)).setSelection(0);
             runUntil("both factions are chosen",
                      () -> findSlots(hostRoom).stream().allMatch(slot -> slot.getFaction() != null), host, joiner);
             joiner.type("y");
@@ -406,22 +407,22 @@ final class NetworkSceneTest {
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
 
             Assertions.assertNotNull(dialog, "a network game has a waiting dialog");
-            Assertions.assertFalse(dialog.isShown(), "nobody is overdue while both machines run");
+            Assertions.assertFalse(dialog.isWaiting(), "nobody is overdue while both machines run");
 
-            while (!dialog.isShown() && System.nanoTime() < deadline) {
+            while (!dialog.isWaiting() && System.nanoTime() < deadline) {
                 host.runUpdate(UPDATE_MILLISECONDS);
                 LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(UPDATE_MILLISECONDS));
             }
 
-            Assertions.assertTrue(dialog.isShown(), "the host waits for the stalled joiner");
+            Assertions.assertTrue(dialog.isWaiting(), "the host waits for the stalled joiner");
 
             int stalledTick = hostState.getClock().getGameTime();
 
             host.runFrame();
 
             float scale = host.getClient().getDisplayScale().getScale();
-            float buttonX = dialog.getX() + dialog.getWidth() - dialog.getSkin().getDialogPadding() - BUTTON_INSET;
-            float buttonY = dialog.getY() + dialog.getHeight() - dialog.getSkin().getDialogPadding() - BUTTON_INSET;
+            float buttonX = dialog.getX() + dialog.getWidth() - dialog.getTheme().getSize(HudStyles.DIALOG_PADDING) - BUTTON_INSET;
+            float buttonY = dialog.getY() + dialog.getHeight() - dialog.getTheme().getSize(HudStyles.DIALOG_PADDING) - BUTTON_INSET;
 
             Assertions.assertTrue(dialog.isDropButtonAt(buttonX, buttonY));
             host.click(PointerButton.LEFT, buttonX * scale, buttonY * scale);
@@ -433,7 +434,7 @@ final class NetworkSceneTest {
             }
 
             Assertions.assertTrue(hostState.getClock().getGameTime() > stalledTick + FIRST_TICKS, "the host's game goes on without the joiner");
-            Assertions.assertFalse(dialog.isShown());
+            Assertions.assertFalse(dialog.isWaiting());
             Assertions.assertNotNull(hostGame.getNetwork());
             Assertions.assertEquals(1, hostGame.getNetwork().getNetworkSession().getDepartures().size(), "the joiner is dropped");
         }
@@ -465,17 +466,17 @@ final class NetworkSceneTest {
 
                 NetworkScene hostNetwork = requireScene(host, NetworkScene.class);
 
-                Assertions.assertEquals(hostDemo.getTaggedPlayerName(), hostNetwork.requireControl(NetworkScene.NAME_ID).getText());
+                Assertions.assertEquals(hostDemo.getTaggedPlayerName(), hostNetwork.requireWidget(NetworkScene.NAME_ID).getText());
                 Assertions.assertTrue(hostDemo.getTaggedPlayerName().startsWith("Raynor#"), "the menus show Name#tag");
-                Assertions.assertTrue(hostNetwork.requireControl(NetworkScene.BEACON_LINK_TAB_ID).isEnabled());
+                Assertions.assertTrue(hostNetwork.requireWidget(NetworkScene.BEACON_LINK_TAB_ID).isEnabled());
                 host.type("b");
                 host.runFrame();
 
                 BeaconLinkScene hostTab = requireScene(host, BeaconLinkScene.class);
                 BeaconLinkSession hostSession = hostTab.getSession();
 
-                Assertions.assertInstanceOf(Label.class, hostTab.requireControl(BeaconLinkScene.NAME_ID), "the name is shown, not asked");
-                Assertions.assertEquals(hostDemo.getTaggedPlayerName(), hostTab.requireControl(BeaconLinkScene.NAME_ID).getText());
+                Assertions.assertInstanceOf(Label.class, hostTab.requireWidget(BeaconLinkScene.NAME_ID), "the name is shown, not asked");
+                Assertions.assertEquals(hostDemo.getTaggedPlayerName(), hostTab.requireWidget(BeaconLinkScene.NAME_ID).getText());
 
                 Assertions.assertNotNull(hostSession, "the tab opens a Beacon.Link session");
                 runUntil("the host registers at the node", () -> hostSession.getObservedAddress() != null, host, joiner, pollNode);
@@ -485,20 +486,20 @@ final class NetworkSceneTest {
                 DemoPopup create = hostTab.getPopup();
 
                 Assertions.assertNotNull(create, "Host asks for the room first");
-                Assertions.assertEquals("Raynor's game", create.requireControl(BeaconLinkScene.CREATE_NAME_ID).getText());
-                Assertions.assertFalse(create.requireControl(BeaconLinkScene.CREATE_PASSWORD_ID).isVisible(), "a public room has no password");
-                ((ComboBox) create.requireControl(BeaconLinkScene.CREATE_TURN_RATE_ID))
+                Assertions.assertEquals("Raynor's game", create.requireWidget(BeaconLinkScene.CREATE_NAME_ID).getText());
+                Assertions.assertFalse(create.requireWidget(BeaconLinkScene.CREATE_PASSWORD_ID).isVisible(), "a public room has no password");
+                ((ComboBox) create.requireWidget(BeaconLinkScene.CREATE_TURN_RATE_ID))
                         .setSelection(DemoNetworkSettings.TURN_RATES.indexOf(FAST_TURN_RATE));
-                ((ComboBox) create.requireControl(BeaconLinkScene.CREATE_PRIVACY_ID)).setSelection(1);
+                ((ComboBox) create.requireWidget(BeaconLinkScene.CREATE_PRIVACY_ID)).setSelection(1);
                 host.press(Key.ENTER);
 
                 Assertions.assertTrue(create.isOpen(), "a private room needs a password");
 
                 host.runFrame();
-                create.requireControl(BeaconLinkScene.CREATE_PASSWORD_ID).setText(PASSWORD);
+                create.requireWidget(BeaconLinkScene.CREATE_PASSWORD_ID).setText(PASSWORD);
                 host.runFrame();
 
-                Assertions.assertTrue(create.requireControl(BeaconLinkScene.CREATE_PASSWORD_ID).isVisible(), "a private room shows its password");
+                Assertions.assertTrue(create.requireWidget(BeaconLinkScene.CREATE_PASSWORD_ID).isVisible(), "a private room shows its password");
                 host.press(Key.ENTER);
                 host.runFrame();
 
@@ -509,7 +510,7 @@ final class NetworkSceneTest {
                 Assertions.assertEquals(List.of(DemoMaps.ASHEN_FORD),
                                         RecentMaps.read(directory.resolve("host").resolve(BeaconLinkScene.RECENT_MAPS_FILE)).getMaps(),
                                         "the hosted map is a recent map");
-                Assertions.assertEquals("Turn rate " + FAST_TURN_RATE, hostRoom.requireControl(NetworkRoomScene.TURN_RATE_ID).getText());
+                Assertions.assertEquals("Turn rate " + FAST_TURN_RATE, hostRoom.requireWidget(NetworkRoomScene.TURN_RATE_ID).getText());
                 joiner.getClient().getScenes().replace(new BeaconLinkScene(joinerDemo, joiner.getMenu(), DemoNetworkSettings.ANY_PORTS, ""));
                 joiner.runFrame();
 
@@ -519,8 +520,8 @@ final class NetworkSceneTest {
                 joiner.runFrame();
 
                 Assertions.assertEquals("Private",
-                                        ((TableBox) firstTab.requireControl(BeaconLinkScene.ROOMS_ID)).getRows().getFirst().getCells().getLast());
-                ((TableBox) firstTab.requireControl(BeaconLinkScene.ROOMS_ID)).setSelection(0);
+                                        ((TableBox) firstTab.requireWidget(BeaconLinkScene.ROOMS_ID)).getRows().getFirst().getCells().getLast());
+                ((TableBox) firstTab.requireWidget(BeaconLinkScene.ROOMS_ID)).setSelection(0);
                 joiner.type("j");
 
                 DemoPopup wrongPrompt = firstTab.getPopup();
@@ -535,9 +536,9 @@ final class NetworkSceneTest {
 
                 BeaconLinkScene secondTab = requireScene(joiner, BeaconLinkScene.class);
 
-                Assertions.assertEquals(DemoNetworkTexts.WRONG_PASSWORD_TEXT, secondTab.requireControl(BeaconLinkScene.STATUS_ID).getText());
+                Assertions.assertEquals(DemoNetworkTexts.WRONG_PASSWORD_TEXT, secondTab.requireWidget(BeaconLinkScene.STATUS_ID).getText());
                 listRoom(secondTab, host, joiner, pollNode);
-                ((TableBox) secondTab.requireControl(BeaconLinkScene.ROOMS_ID)).setSelection(0);
+                ((TableBox) secondTab.requireWidget(BeaconLinkScene.ROOMS_ID)).setSelection(0);
                 joiner.type("j");
                 Assertions.assertNotNull(secondTab.getPopup());
                 joiner.type(PASSWORD);
@@ -598,24 +599,24 @@ final class NetworkSceneTest {
         try (DemoClientScenario scenario = new DemoClientScenario(directory.resolve("tab"), link, DemoClientScenario.WIDTH,
                                                                   DemoClientScenario.HEIGHT)) {
             BeaconLinkScene tab = openRecordedTab(scenario);
-            ChatLogBox log = (ChatLogBox) tab.requireControl(BeaconLinkScene.CHAT_LOG_ID);
-            TableBox side = (TableBox) tab.requireControl(BeaconLinkScene.SIDE_ID);
+            ChatLogBox log = (ChatLogBox) tab.requireWidget(BeaconLinkScene.CHAT_LOG_ID);
+            TableBox side = (TableBox) tab.requireWidget(BeaconLinkScene.SIDE_ID);
             String channel = tab.getDemo().getClient().getRun().getIdentity().getModId() + "-1";
 
             Assertions.assertNotNull(tab.getChat(), "the tab enters the chat once the node registered the session");
             Assertions.assertEquals(List.of("Kira's game", "Open field", "Old rules"), getRoomNames(tab));
             Assertions.assertEquals(List.of("Open", "Private", "Closed"),
-                                    ((TableBox) tab.requireControl(BeaconLinkScene.ROOMS_ID)).getRows().stream().map(row -> row.getCells().getLast())
+                                    ((TableBox) tab.requireWidget(BeaconLinkScene.ROOMS_ID)).getRows().stream().map(row -> row.getCells().getLast())
                                                                                              .toList(), "the rooms show their states");
 
-            List<String> turnRates = ((TableBox) tab.requireControl(BeaconLinkScene.ROOMS_ID)).getRows().stream()
+            List<String> turnRates = ((TableBox) tab.requireWidget(BeaconLinkScene.ROOMS_ID)).getRows().stream()
                                                                                               .map(row -> row.getCells().get(TURN_RATE_COLUMN))
                                                                                               .toList();
 
             Assertions.assertEquals(List.of(Integer.toString(FAST_TURN_RATE), Integer.toString(DemoNetworkSettings.DEFAULT_TURN_RATE),
                                             Integer.toString(SLOW_TURN_RATE)), turnRates, "the rooms show their turn rates");
             Assertions.assertEquals(List.of("Channel: " + channel, kira.getTaggedName() + ": anyone for a duel?"), log.getTexts());
-            Assertions.assertEquals(channel + " (4)", tab.requireControl(BeaconLinkScene.CHANNEL_ID).getText());
+            Assertions.assertEquals(channel + " (4)", tab.requireWidget(BeaconLinkScene.CHANNEL_ID).getText());
             Assertions.assertEquals(List.of("Rowan", "Ari", "Kira", "Tamsin"),
                                     side.getRows().stream().map(row -> row.getCells().getFirst().split("#")[0]).toList());
             Assertions.assertEquals(LatencyClass.GOOD, side.getRows().get(2).getLatency());
@@ -639,35 +640,35 @@ final class NetworkSceneTest {
             Assertions.assertEquals(kira.getTaggedName(), side.getRows().get(1).getCells().getFirst(), "a friend comes right after this player");
             side.setSelection(1);
             scenario.type("w");
-            Assertions.assertEquals("/w " + kira.getTaggedName() + " ", tab.requireControl(BeaconLinkScene.CHAT_INPUT_ID).getText());
+            Assertions.assertEquals("/w " + kira.getTaggedName() + " ", tab.requireWidget(BeaconLinkScene.CHAT_INPUT_ID).getText());
             scenario.type("hi");
             scenario.press(Key.ENTER);
             Assertions.assertEquals(kira.getPlayer(), community.getWhispers().getFirst().getOther());
-            tab.requireDialog().setFocused(null);
+            tab.requireLayer().setFocused(null);
 
             scenario.type("f");
             scenario.runFrame();
             Assertions.assertSame(BeaconLinkScene.SidePanel.FRIENDS, tab.getSidePanel());
             Assertions.assertEquals(List.of(new TableRow(List.of(kira.getTaggedName(), "Online", "demo 0.1.0"), FRIEND_ROW_COLOR, null)),
-                                    ((TableBox) tab.requireControl(BeaconLinkScene.SIDE_ID)).getRows());
+                                    ((TableBox) tab.requireWidget(BeaconLinkScene.SIDE_ID)).getRows());
 
             scenario.type("n");
             scenario.runFrame();
 
-            TableBox channels = (TableBox) tab.requireControl(BeaconLinkScene.SIDE_ID);
+            TableBox channels = (TableBox) tab.requireWidget(BeaconLinkScene.SIDE_ID);
 
             Assertions.assertEquals(List.of("Trade", channel, "SC4J"), channels.getRows().stream().map(row -> row.getCells().getFirst()).toList());
             channels.setSelection(0);
             scenario.type("w");
             scenario.runFrame();
-            Assertions.assertEquals("Trade (4)", tab.requireControl(BeaconLinkScene.CHANNEL_ID).getText());
+            Assertions.assertEquals("Trade (4)", tab.requireWidget(BeaconLinkScene.CHANNEL_ID).getText());
 
-            ((ComboBox) tab.requireControl(BeaconLinkScene.LATENCY_ID)).setSelection(1);
-            ((ComboBox) tab.requireControl(BeaconLinkScene.VERSIONS_ID)).setSelection(1);
+            ((ComboBox) tab.requireWidget(BeaconLinkScene.LATENCY_ID)).setSelection(1);
+            ((ComboBox) tab.requireWidget(BeaconLinkScene.VERSIONS_ID)).setSelection(1);
             scenario.runFrame();
             Assertions.assertEquals(List.of("Kira's game"), getRoomNames(tab));
 
-            ComboBox presence = (ComboBox) tab.requireControl(BeaconLinkScene.PRESENCE_ID);
+            ComboBox presence = (ComboBox) tab.requireWidget(BeaconLinkScene.PRESENCE_ID);
 
             presence.setSelection(1);
             scenario.runFrame();
@@ -684,7 +685,7 @@ final class NetworkSceneTest {
             link.setFailure(LinkFailure.TOO_MANY_CONNECTIONS);
             scenario.runFrame();
             Assertions.assertNull(tab.getPopup(), "a refused session asks nothing");
-            Assertions.assertEquals(DemoNetworkTexts.describe(LinkFailure.TOO_MANY_CONNECTIONS), tab.requireControl(BeaconLinkScene.NODES_ID).getText());
+            Assertions.assertEquals(DemoNetworkTexts.describe(LinkFailure.TOO_MANY_CONNECTIONS), tab.requireWidget(BeaconLinkScene.NODES_ID).getText());
             link.setFailure(null);
         }
     }
@@ -706,11 +707,11 @@ final class NetworkSceneTest {
             scenario.getClient().setDisplayScale(DisplayScale.of(scale, 1));
 
             BeaconLinkScene tab = openRecordedTab(scenario);
-            TableBox rooms = (TableBox) tab.requireControl(BeaconLinkScene.ROOMS_ID);
+            TableBox rooms = (TableBox) tab.requireWidget(BeaconLinkScene.ROOMS_ID);
 
             rooms.setSelection(0);
             scenario.runFrame();
-            DemoDialogAssert.assertShownWhole(scenario.getClient(), tab.requireDialog(), "the Beacon.Link tab");
+            DemoDialogAssert.assertShownWhole(scenario.getClient(), tab.requireLayer(), "the Beacon.Link tab");
             scenario.type("h");
             scenario.runFrame();
 
@@ -719,17 +720,17 @@ final class NetworkSceneTest {
             Assertions.assertNotNull(create, "Host opens the create popup");
             Assertions.assertEquals(BeaconLinkScene.CREATE_DIALOG, create.getDialogId());
 
-            Control lastRow = create.requireControl(BeaconLinkScene.CREATE_PRIVACY_ID);
-            Control createButton = create.requireControl(BeaconLinkScene.CREATE_ID);
+            Widget lastRow = create.requireWidget(BeaconLinkScene.CREATE_PRIVACY_ID);
+            Widget createButton = create.requireWidget(BeaconLinkScene.CREATE_ID);
 
-            Assertions.assertTrue(createButton.getTop() - lastRow.getTop() - lastRow.getDefinition().getHeight() <= LARGEST_BUTTON_GAP,
+            Assertions.assertTrue(createButton.getTop() - lastRow.getTop() - lastRow.getHeight() <= LARGEST_BUTTON_GAP,
                                   "the buttons follow the last row without an empty band");
-            DemoDialogAssert.assertShownWhole(scenario.getClient(), create.requireDialog(), "the create popup");
-            DemoDialogAssert.assertShownWhole(scenario.getClient(), tab.requireDialog(), "the Beacon.Link tab under the popup");
+            DemoDialogAssert.assertShownWhole(scenario.getClient(), create.requireLayer(), "the create popup");
+            DemoDialogAssert.assertShownWhole(scenario.getClient(), tab.requireLayer(), "the Beacon.Link tab under the popup");
             scenario.press(Key.ESCAPE);
             Assertions.assertNull(tab.getPopup(), "Escape closes the popup");
 
-            ((TableBox) tab.requireControl(BeaconLinkScene.ROOMS_ID)).setSelection(getRoomNames(tab).indexOf("Open field"));
+            ((TableBox) tab.requireWidget(BeaconLinkScene.ROOMS_ID)).setSelection(getRoomNames(tab).indexOf("Open field"));
             scenario.type("j");
             scenario.runFrame();
 
@@ -737,7 +738,7 @@ final class NetworkSceneTest {
 
             Assertions.assertNotNull(prompt, "a private room asks for its password");
             Assertions.assertEquals(DemoPopup.PROMPT, prompt.getDialogId());
-            DemoDialogAssert.assertShownWhole(scenario.getClient(), prompt.requireDialog(), "the password prompt");
+            DemoDialogAssert.assertShownWhole(scenario.getClient(), prompt.requireLayer(), "the password prompt");
         }
     }
 }

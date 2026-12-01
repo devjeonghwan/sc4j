@@ -20,7 +20,7 @@
 | `sc4j-beaconlink-api` | Beacon.Link 인터페이스(세션, 방, 채널, 오버레이 네트워크와 방 디렉터리)와 커뮤니티 인터페이스 | `sc4j-beaconlink-api/api/sc4j-beaconlink-api.api` |
 | `sc4j-beaconlink-chat` | 채널 채팅 프레젠터와 번역 키로 된 커뮤니티 텍스트, 그 카탈로그 | `sc4j-beaconlink-chat/api/sc4j-beaconlink-chat.api` |
 | `sc4j-engine-net` | 네트워크 게임 계층: 락스텝 전송, 방 모델과 로비, 헤드리스 네트워크 게임 | `sc4j-engine-net/api/sc4j-engine-net.api` |
-| `sc4j-engine-client` | 클라이언트 플랫폼 계약과 헤드리스 플랫폼, 호스트, 씬, 입력, 렌더 API, 투영, 텍스트, HUD, 커맨드 카드, 콘솔, 대화 상자, 커서, 스킨, 월드 뷰, 오디오, 동영상 | `sc4j-engine-client/api/sc4j-engine-client.api` |
+| `sc4j-engine-client` | 클라이언트 플랫폼 계약과 헤드리스 플랫폼, 호스트, 씬, 입력, 렌더 API, 투영, 텍스트, UI 툴킷(위젯, 레이어, 테마, 대화 상자 정의), HUD, 커맨드 카드, 콘솔, 커서, 카메라, 월드 뷰, 오디오, 동영상 | `sc4j-engine-client/api/sc4j-engine-client.api` |
 | `sc4j-engine-client-lwjgl` | 데스크톱 클라이언트 플랫폼 `LwjglPlatform`(GLFW, OpenGL, OpenAL, Ogg Vorbis, Windows 부가 기능). 구현은 내부 요소입니다 | `sc4j-engine-client-lwjgl/api/sc4j-engine-client-lwjgl.api` |
 | `sc4j-engine-client-ffmpeg` | FFmpeg 동영상 디코더 `FfmpegVideoDecoder` | `sc4j-engine-client-ffmpeg/api/sc4j-engine-client-ffmpeg.api` |
 | `sc4j-engine` | 모드 API(`engine.mod`), 모드 호스트(`engine.mod.host`), 기본 헤드리스 태스크(`engine.mod.task`), 모드 정체성(`engine.mod.identity`), 클라이언트 셸과 씬(`engine.client.app`), 커뮤니티 화면 부품(`engine.client.community`), 로비 부품(`engine.client.lobby`) | `sc4j-engine/api/sc4j-engine.api` |

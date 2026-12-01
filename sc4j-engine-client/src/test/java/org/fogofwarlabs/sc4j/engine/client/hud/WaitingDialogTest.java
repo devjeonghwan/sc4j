@@ -1,19 +1,19 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
+import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
-import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
-import org.fogofwarlabs.sc4j.engine.client.world.Camera;
-import org.fogofwarlabs.sc4j.engine.client.world.TerrainColors;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -135,9 +135,17 @@ final class WaitingDialogTest {
         return SessionFactory.createNetwork(lockstep, localPlayer);
     }
 
-    private static void press(@NotNull GameScreen screen, float x, float y) {
-        screen.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, x, y, false));
-        screen.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, x, y));
+    private static void press(@NotNull UiLayerStack layers, @NotNull GameScreen screen, float x, float y) {
+        InputEvent press = InputEvent.createButtonPressed(PointerButton.LEFT, 0, x, y, false);
+        InputEvent release = InputEvent.createButtonReleased(PointerButton.LEFT, 0, x, y);
+
+        if (!layers.handleInput(press)) {
+            screen.handleInput(press);
+        }
+
+        if (!layers.handleInput(release)) {
+            screen.handleInput(release);
+        }
     }
 
     @Test
@@ -148,11 +156,12 @@ final class WaitingDialogTest {
         GameSession session = createNetworkSession(skirmish, transport, remote);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
         PressListener listener = new PressListener();
+        UiLayerStack layers = new UiLayerStack();
 
-        try (GameScreen localScreen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, new PointerCapture(), new FixedFont(),
+        try (GameScreen localScreen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), new FixedFont(),
                                                      new SquareProjection(), new TerrainColors(),
                                                      type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName());
-             GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), new FixedFont(), new SquareProjection(),
+             GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, layers, new FixedFont(), new SquareProjection(),
                                                 new TerrainColors(), type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
             WaitingDialog dialog = screen.getWaitingDialog();
 
@@ -164,35 +173,36 @@ final class WaitingDialogTest {
             transport.getWaitingPeers().update(List.of(remote), 0);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
-            Assertions.assertFalse(dialog.isShown(), "an awaited player is not overdue at once");
+            Assertions.assertFalse(dialog.isWaiting(), "an awaited player is not overdue at once");
+            Assertions.assertFalse(layers.contains(dialog));
             Assertions.assertEquals(0, dialog.getWidth());
 
             transport.getWaitingPeers().update(List.of(remote), LATER_MILLISECONDS);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
-            Assertions.assertTrue(dialog.isShown());
+            Assertions.assertTrue(dialog.isWaiting());
             Assertions.assertEquals(COUNTDOWN_SECONDS, dialog.getCountdownSeconds());
             Assertions.assertEquals(WIDTH / HALF_DIVISOR, dialog.getX() + dialog.getWidth() / HALF_DIVISOR,
                                     "the dialog stands at the world's centre");
             Assertions.assertEquals((GameScreen.RESOURCE_BAR_HEIGHT + HEIGHT - GameScreen.PANEL_HEIGHT) / HALF_DIVISOR,
                                     dialog.getY() + dialog.getHeight() / HALF_DIVISOR);
             Assertions.assertTrue(dialog.getWidth() >=
-                                  REMOTE_NAME.length() * CHARACTER_WIDTH + 2 * screen.getCommandCard().getSkin().getDialogPadding());
+                                  REMOTE_NAME.length() * CHARACTER_WIDTH + 2 * dialog.getTheme().getSize(HudStyles.DIALOG_PADDING));
 
-            float insideX = dialog.getX() + dialog.getSkin().getDialogPadding();
-            float insideY = dialog.getY() + dialog.getSkin().getDialogPadding();
+            float insideX = dialog.getX() + dialog.getTheme().getSize(HudStyles.DIALOG_PADDING);
+            float insideY = dialog.getY() + dialog.getTheme().getSize(HudStyles.DIALOG_PADDING);
 
-            press(screen, insideX, insideY);
+            press(layers, screen, insideX, insideY);
 
             Assertions.assertEquals(0, listener.pressCount, "a press beside the button presses nothing");
             Assertions.assertTrue(screen.getSelection().isEmpty(), "the press does not reach the world");
 
-            float buttonX = dialog.getX() + dialog.getWidth() - dialog.getSkin().getDialogPadding() - 2;
-            float buttonY = dialog.getY() + dialog.getHeight() - dialog.getSkin().getDialogPadding() - 2;
+            float buttonX = dialog.getX() + dialog.getWidth() - dialog.getTheme().getSize(HudStyles.DIALOG_PADDING) - 2;
+            float buttonY = dialog.getY() + dialog.getHeight() - dialog.getTheme().getSize(HudStyles.DIALOG_PADDING) - 2;
 
             Assertions.assertTrue(dialog.isDropButtonAt(buttonX, buttonY));
 
-            press(screen, buttonX, buttonY);
+            press(layers, screen, buttonX, buttonY);
 
             Assertions.assertEquals(1, listener.pressCount, "the drop button counts as a button press");
             Assertions.assertEquals(List.of(remote), transport.getWaitingPeers().takeDueDrops(), "the press requests the overdue player's drop");
@@ -200,7 +210,8 @@ final class WaitingDialogTest {
             transport.getWaitingPeers().clear();
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
-            Assertions.assertFalse(dialog.isShown(), "the dialog goes once nobody is awaited");
+            Assertions.assertFalse(dialog.isWaiting(), "the dialog goes once nobody is awaited");
+            Assertions.assertFalse(layers.contains(dialog));
         }
     }
 
@@ -212,7 +223,7 @@ final class WaitingDialogTest {
         GameSession session = createNetworkSession(skirmish, transport, remote);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
-        try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), new FixedFont(), new SquareProjection(),
+        try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new FixedFont(), new SquareProjection(),
                                                 new TerrainColors(), type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
             WaitingDialog dialog = screen.getWaitingDialog();
             Minimap minimap = screen.getMinimap();
@@ -224,10 +235,10 @@ final class WaitingDialogTest {
             transport.getWaitingPeers().update(List.of(remote), LATER_MILLISECONDS);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
-            Assertions.assertTrue(dialog.isShown());
+            Assertions.assertTrue(dialog.isWaiting());
 
-            float insideX = dialog.getX() + dialog.getSkin().getDialogPadding();
-            float insideY = dialog.getY() + dialog.getSkin().getDialogPadding();
+            float insideX = dialog.getX() + dialog.getTheme().getSize(HudStyles.DIALOG_PADDING);
+            float insideY = dialog.getY() + dialog.getTheme().getSize(HudStyles.DIALOG_PADDING);
 
             screen.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, minimap.getX() + minimap.getWidth() / HALF_DIVISOR,
                                                               minimap.getY() + minimap.getHeight() / HALF_DIVISOR, false));

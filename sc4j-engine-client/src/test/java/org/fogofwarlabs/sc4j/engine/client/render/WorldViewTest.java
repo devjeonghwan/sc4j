@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.client.render;
 
+import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -21,7 +23,7 @@ final class WorldViewTest {
     @Test
     void draw_should_run_the_layers_bottom_first_with_the_frame_viewport() throws IOException {
         List<String> drawn = new ArrayList<>();
-        WorldViewport viewport = new WorldViewport(new SquareProjection());
+        ViewTransform viewport = new ViewTransform(new SquareProjection());
         WorldView view = new WorldView(List.of(frame -> drawn.add("terrain " + frame.getWidth()),
                                                frame -> drawn.add("sprites " + frame.getZoom()),
                                                frame -> drawn.add("fog")));
@@ -35,7 +37,7 @@ final class WorldViewTest {
 
     @Test
     void viewport_maps_world_positions_through_the_camera_and_zoom() {
-        WorldViewport viewport = new WorldViewport(new SquareProjection());
+        ViewTransform viewport = new ViewTransform(new SquareProjection());
 
         viewport.set(WIDTH, HEIGHT, CAMERA_X, CAMERA_Y, ZOOM);
 

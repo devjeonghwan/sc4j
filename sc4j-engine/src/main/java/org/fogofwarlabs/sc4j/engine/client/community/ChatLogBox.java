@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.client.community;
 
-import org.fogofwarlabs.sc4j.engine.client.dialog.Control;
-import org.fogofwarlabs.sc4j.engine.client.dialog.DialogTheme;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextLayout;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -13,12 +13,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Shows a chat log in a dialog: lines of text, each in its own colour, wrapped to the control's width, the newest at the bottom. The wheel scrolls
- * back; a new line scrolls to the bottom again. It draws on the theme's field box ({@link DialogTheme#withFieldStyle}). The log keeps its newest
- * lines up to a limit. A screen puts it in the place of a built control of its dialog
- * ({@link org.fogofwarlabs.sc4j.engine.client.dialog.Dialog#replaceControl}).
+ * Shows a chat log in a dialog: lines of text, each in its own colour, wrapped to the widget's width, the newest at the bottom. The wheel scrolls
+ * back; a new line scrolls to the bottom again. It draws on the theme's field box ({@link Widget#FIELD}). The log keeps its newest
+ * lines up to a limit. A screen builds it in code or puts it in the place of a built widget of its layer
+ * ({@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayer#replaceWidget}).
  */
-public final class ChatLogBox extends Control {
+public final class ChatLogBox extends Widget {
     private static final float TEXT_INSET = 3;
     private static final int BOTH_SIDES = 2;
 
@@ -52,12 +52,29 @@ public final class ChatLogBox extends Control {
     private int scrolledRows;
 
     /**
-     * Creates an empty {@link ChatLogBox} instance.
+     * Creates an empty {@link ChatLogBox} instance built in code.
      *
-     * @param definition   the control's definition
      * @param maximumLines the most lines the log keeps, at least {@code 1}; the oldest go first
      */
-    public ChatLogBox(@NotNull DialogControl definition, int maximumLines) {
+    public ChatLogBox(int maximumLines) {
+        this.maximumLines = maximumLines;
+        this.lines        = new ArrayList<>();
+
+        this.rows         = new ArrayList<>();
+        this.wrappedFont  = null;
+        this.wrappedWidth = 0;
+        this.visibleRows  = 1;
+
+        this.scrolledRows = 0;
+    }
+
+    /**
+     * Creates an empty {@link ChatLogBox} instance.
+     *
+     * @param definition   the control definition
+     * @param maximumLines the most lines the log keeps, at least {@code 1}; the oldest go first
+     */
+    public ChatLogBox(@NotNull ControlDefinition definition, int maximumLines) {
         super(definition);
 
         this.maximumLines = maximumLines;
@@ -127,7 +144,7 @@ public final class ChatLogBox extends Control {
     }
 
     /**
-     * Activates the control: the log reports no activation, so Enter reaches the dialog's default control.
+     * Activates the widget: the log reports no activation, so Enter reaches the layer's default widget.
      *
      * @return {@code false} always
      */
@@ -137,7 +154,7 @@ public final class ChatLogBox extends Control {
     }
 
     /**
-     * Takes wheel steps while the control is hovered or focused: scrolls the rows back or toward the newest.
+     * Takes wheel steps while the widget is hovered or focused: scrolls the rows back or toward the newest.
      *
      * @param steps the steps, positive toward the end
      * @return {@code true} always
@@ -152,20 +169,19 @@ public final class ChatLogBox extends Control {
     }
 
     /**
-     * Draws the control itself, without its children.
+     * Draws the widget itself, without its children.
      *
      * @param canvas the canvas that draws
-     * @param theme  the look of the controls
-     * @param x      the control's left edge on the canvas
-     * @param y      the control's top edge on the canvas
+     * @param theme  the theme
+     * @param x      the widget's left edge on the canvas
+     * @param y      the widget's top edge on the canvas
      */
     @Override
-    protected void drawControl(@NotNull Canvas canvas, @NotNull DialogTheme theme, float x, float y) {
-        DialogControl definition = this.getDefinition();
-        float width = definition.getWidth();
-        float height = definition.getHeight();
-        Font font = theme.getFont();
-        float inset = Math.max(TEXT_INSET, theme.getFieldPadding());
+    protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
+        float width = this.getWidth();
+        float height = this.getHeight();
+        Font font = theme.get(FONT);
+        float inset = Math.max(TEXT_INSET, theme.getSize(FIELD_PADDING));
         float textWidth = width - inset * BOTH_SIDES;
 
         if (this.rows.isEmpty() || this.wrappedFont != font || this.wrappedWidth != textWidth) {
@@ -178,8 +194,8 @@ public final class ChatLogBox extends Control {
         int lastRow = this.rows.size() - this.scrolledRows;
         int firstRow = Math.max(0, lastRow - this.visibleRows);
 
-        theme.drawFieldBackground(canvas, x, y, width, height);
-        theme.drawFieldOutline(canvas, x, y, width, height, false);
+        drawFieldBackground(canvas, theme, x, y, width, height);
+        drawFieldOutline(canvas, theme, x, y, width, height, false);
         canvas.setClip((int) x, (int) y, (int) width, (int) height);
 
         for (int row = firstRow; row < lastRow; row++) {

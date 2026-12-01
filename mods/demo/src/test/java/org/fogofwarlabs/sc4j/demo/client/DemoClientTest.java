@@ -3,8 +3,8 @@ package org.fogofwarlabs.sc4j.demo.client;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
 import org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene;
+import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.command.ConstructAction;
-import org.fogofwarlabs.sc4j.engine.client.dialog.ComboBox;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
@@ -17,9 +17,9 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
-import org.fogofwarlabs.sc4j.engine.client.render.WorldViewport;
-import org.fogofwarlabs.sc4j.engine.client.skin.HudSkin;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
@@ -169,8 +169,8 @@ final class DemoClientTest {
         float right = -1;
         float bottom = -1;
 
-        for (float y = panel.getY(); y < panel.getY() + panel.getHeight(); y++) {
-            for (float x = panel.getX(); x < panel.getX() + panel.getWidth(); x++) {
+        for (float y = panel.getTop(); y < panel.getTop() + panel.getHeight(); y++) {
+            for (float x = panel.getLeft(); x < panel.getLeft() + panel.getWidth(); x++) {
                 if (panel.findSlotAt(x, y) == slot) {
                     left   = Math.min(left, x);
                     top    = Math.min(top, y);
@@ -274,11 +274,10 @@ final class DemoClientTest {
             GameScreen engineScreen = screen.getScreen();
             GameView view = screen.getView();
             UnitView townHall = view.getUnitView(findUnits(view, game.getPlayer(DemoGames.FIRST_SLOT), HEARTHSTEAD).getFirst());
-            WorldViewport viewport = new WorldViewport(engineScreen.getCamera().getProjection());
+            ViewTransform viewport = engineScreen.getCamera().getTransform();
 
             scenario.runUpdate(UPDATE_MILLISECONDS);
             scenario.runFrame();
-            engineScreen.getCamera().applyTo(viewport);
             scenario.click(PointerButton.LEFT, viewport.worldToScreenX(townHall.getX(), townHall.getY()) * scale,
                            viewport.worldToScreenY(townHall.getX(), townHall.getY()) * scale);
             scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
@@ -417,7 +416,7 @@ final class DemoClientTest {
 
             Unit townHall = findUnits(view, person, HEARTHSTEAD).getFirst();
             UnitView townHallView = view.getUnitView(townHall);
-            WorldViewport viewport = new WorldViewport(engineScreen.getCamera().getProjection());
+            ViewTransform viewport = engineScreen.getCamera().getTransform();
 
             scenario.runUpdate(UPDATE_MILLISECONDS);
             scenario.runFrame();
@@ -438,7 +437,6 @@ final class DemoClientTest {
             scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
             Assertions.assertEquals(scrolledX, engineScreen.getCamera().getX(), "the arrow key released in the console stops scrolling");
             Assertions.assertEquals(scrolledY, engineScreen.getCamera().getY());
-            engineScreen.getCamera().applyTo(viewport);
             scenario.click(PointerButton.LEFT, viewport.worldToScreenX(townHallView.getX(), townHallView.getY()),
                            viewport.worldToScreenY(townHallView.getX(), townHallView.getY()));
             Assertions.assertEquals(1, engineScreen.getSelection().getSize(), "a press on the town hall selects it");
@@ -461,7 +459,6 @@ final class DemoClientTest {
             Assertions.assertTrue(screen.getConsole().getLines().contains(NO_GOLD_MESSAGE), "the refusal shows a message");
 
             engineScreen.getSelection().select(tillers);
-            engineScreen.getCamera().applyTo(viewport);
 
             UnitView mine = view.getUnitView(findNearestMine(view, townHallView));
 
@@ -578,13 +575,13 @@ final class DemoClientTest {
             Player second = topBar.getViewedPlayer();
 
             Assertions.assertNotNull(second);
-            Assertions.assertSame(scenario.getMenu().getDemo().getSkin().getHudSkins().findSkin(viewerScreen.getView().getFaction(second)),
-                                  viewerScreen.getScreen().getResourceBar().getSkin(), "the HUD wears the followed player's skin");
+            Assertions.assertSame(scenario.getMenu().getDemo().getSkin().getHudThemes().findTheme(viewerScreen.getView().getFaction(second)),
+                                  viewerScreen.getScreen().getResourceBar().getTheme(), "the HUD wears the followed player's theme");
 
-            float barY = panel.getY() + panel.getHeight() / 2;
-            float barX = panel.getX() + panel.getWidth() / 2;
+            float barY = panel.getTop() + panel.getHeight() / 2;
+            float barX = panel.getLeft() + panel.getWidth() / 2;
 
-            for (float y = panel.getY(); y < panel.getY() + panel.getHeight(); y++) {
+            for (float y = panel.getTop(); y < panel.getTop() + panel.getHeight(); y++) {
                 if (panel.findTickAt(barX, y) >= 0) {
                     barY = y;
 
@@ -605,8 +602,8 @@ final class DemoClientTest {
      * Finds the centre of a button of the replay panel, in the frame's pixels at display scale one.
      */
     private static float @NotNull [] findReplayButton(@NotNull ReplayPanel panel, int button) {
-        for (float y = panel.getY(); y < panel.getY() + panel.getHeight(); y++) {
-            for (float x = panel.getX(); x < panel.getX() + panel.getWidth(); x++) {
+        for (float y = panel.getTop(); y < panel.getTop() + panel.getHeight(); y++) {
+            for (float x = panel.getLeft(); x < panel.getLeft() + panel.getWidth(); x++) {
                 if (panel.findButtonAt(x, y) == button) {
                     return new float[]{x + BUTTON_INSET, y + BUTTON_INSET};
                 }
@@ -627,8 +624,8 @@ final class DemoClientTest {
             DemoSkin skin = setup.getDemo().getSkin();
             Faction faction = setup.getDemo().getContent().getFactions().get(SECOND_FACTION);
 
-            ((ComboBox) setup.requireControl(GameSetupScene.FACTION_ID)).setSelection(SECOND_FACTION);
-            ((ComboBox) setup.requireControl(GameSetupScene.OPPONENT_FACTION_ID)).setSelection(0);
+            ((ComboBox) setup.requireWidget(GameSetupScene.FACTION_ID)).setSelection(SECOND_FACTION);
+            ((ComboBox) setup.requireWidget(GameSetupScene.OPPONENT_FACTION_ID)).setSelection(0);
             scenario.press(Key.ENTER);
             scenario.runFrame();
             scenario.runFrame();
@@ -642,11 +639,11 @@ final class DemoClientTest {
             Assertions.assertNotNull(game);
             Assertions.assertNotNull(screen);
 
-            HudSkin factionSkin = skin.getHudSkins().findSkin(faction);
+            Theme factionTheme = skin.getHudThemes().findTheme(faction);
             GameScreen engineScreen = screen.getScreen();
 
-            Assertions.assertNotSame(skin.getHudSkins().getDefaultSkin(), factionSkin, "each faction has its own HUD skin");
-            Assertions.assertSame(factionSkin, engineScreen.getCommandCard().getSkin(), "the HUD shows the skin of the person's faction");
+            Assertions.assertNotSame(skin.getHudThemes().getDefaultTheme(), factionTheme, "each faction has its own HUD theme");
+            Assertions.assertSame(factionTheme, engineScreen.getCommandCard().getTheme(), "the HUD shows the theme of the person's faction");
 
             engineScreen.getSelection().select(findUnits(screen.getView(), game.getPlayer(DemoGames.FIRST_SLOT), EMBER_LODGE).getFirst());
             scenario.runUpdate(UPDATE_MILLISECONDS);

@@ -3,17 +3,19 @@ package org.fogofwarlabs.sc4j.engine.client.app;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.community.TableBox;
 import org.fogofwarlabs.sc4j.engine.client.community.TableRow;
-import org.fogofwarlabs.sc4j.engine.client.dialog.*;
 import org.fogofwarlabs.sc4j.engine.client.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.ui.Button;
+import org.fogofwarlabs.sc4j.engine.client.ui.Label;
+import org.fogofwarlabs.sc4j.engine.client.ui.Panel;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.TextAlignment;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.TextAlignment;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -23,20 +25,19 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.function.Function;
 
 /**
  * Shows the stored games of a mod as a table to choose from: the engine default scene of the replay list and the load screen. It lists the
  * folder of the mod storage through the mod's registered formats when it opens ({@link GameFileListUtils}), newest first, centred on the
- * screen in a dialog of the engine controls: a centred title, the table ({@link TableBox}) with one row per stored game (its map, its
+ * screen in a layer of toolkit widgets built in code: a centred title, the table ({@link TableBox}) with one row per stored game (its map, its
  * players, its game time ({@link GameTimeUtils}), the date it was stored and its file name), a line with the number of entries, an open button
  * (Enter) and a back button (Escape). The players column names the playing slots by the mod's names ({@link #setPlayerNames}, by default
  * {@code Player 1}, {@code Player 2}), two of them as {@code A vs B}, or shows their number when the format reads only that. Opening the
  * selected entry or going back is the mod's {@link Listener}'s choice; what shows behind the dialog, for example the mod's menu picture, is
  * the mod's {@link Backdrop} ({@link #setBackdrop}).
  */
-public final class GameFileListScene implements ClientScene, DialogListener {
+public final class GameFileListScene implements ClientScene {
     /**
      * Receives the choice made in a {@link GameFileListScene}.
      */
@@ -108,7 +109,6 @@ public final class GameFileListScene implements ClientScene, DialogListener {
      */
     public static final @NotNull List<@NotNull String> HEADERS = List.of("Map", "Players", "Length", "Date", "File");
 
-    private static final int PANEL_ID = 0;
     private static final int WIDTH = 880;
     private static final int HEIGHT = 440;
     private static final int MARGIN = 16;
@@ -143,13 +143,13 @@ public final class GameFileListScene implements ClientScene, DialogListener {
      * Creates a {@link GameFileListScene} instance of the replays in a folder of the mod storage, read through the run's replay formats.
      *
      * @param title    the title
-     * @param theme    the look of the controls
+     * @param theme    the theme of the widgets
      * @param folder   the folder relative to the mod storage
      * @param tickRate the nominal duration of one tick of the mod's games, for the game time
      * @param listener the receiver of the choice
      * @return the created {@link GameFileListScene} instance
      */
-    public static @NotNull GameFileListScene createReplayList(@NotNull String title, @NotNull DialogTheme theme, @NotNull String folder,
+    public static @NotNull GameFileListScene createReplayList(@NotNull String title, @NotNull Theme theme, @NotNull String folder,
                                                               @NotNull TickRate tickRate, @NotNull Listener listener) {
         return new GameFileListScene(title, theme,
                                      client -> GameFileListUtils.list(client.getRun().getContext().getFiles().resolve(folder),
@@ -161,13 +161,13 @@ public final class GameFileListScene implements ClientScene, DialogListener {
      * Creates a {@link GameFileListScene} instance of the saved games in a folder of the mod storage, read through the run's save formats.
      *
      * @param title    the title
-     * @param theme    the look of the controls
+     * @param theme    the theme of the widgets
      * @param folder   the folder relative to the mod storage
      * @param tickRate the nominal duration of one tick of the mod's games, for the game time
      * @param listener the receiver of the choice
      * @return the created {@link GameFileListScene} instance
      */
-    public static @NotNull GameFileListScene createSaveList(@NotNull String title, @NotNull DialogTheme theme, @NotNull String folder,
+    public static @NotNull GameFileListScene createSaveList(@NotNull String title, @NotNull Theme theme, @NotNull String folder,
                                                             @NotNull TickRate tickRate, @NotNull Listener listener) {
         return new GameFileListScene(title, theme,
                                      client -> GameFileListUtils.list(client.getRun().getContext().getFiles().resolve(folder),
@@ -205,40 +205,19 @@ public final class GameFileListScene implements ClientScene, DialogListener {
                        DATE_FORMAT.format(entry.getModifiedTime().atZone(ZoneId.systemDefault())), entry.getPath().getFileName().toString());
     }
 
-    private static @NotNull DialogControl createControl(int id, @NotNull ControlKind kind, int x, int y, int width, int height, @Nullable String text,
-                                                        @NotNull TextAlignment alignment, @NotNull Map<@NotNull String, @NotNull String> attributes) {
-        return new DialogControl(id, kind, x, y, width, height, text, alignment, null, attributes, List.of());
-    }
+    private static @NotNull Widget place(@NotNull Widget widget, int id, int x, int y, int width, int height) {
+        widget.setId(id);
+        widget.setBounds(x, y, width, height);
 
-    private static @NotNull DialogDefinition createDefinition(@NotNull String title) {
-        int listTop = MARGIN + LINE_HEIGHT + MARGIN;
-        int buttonTop = HEIGHT - MARGIN - BUTTON_HEIGHT;
-        int statusTop = buttonTop - MARGIN - LINE_HEIGHT;
-        int innerWidth = WIDTH - MARGIN * HORIZONTAL_MARGIN_COUNT;
-        int openLeft = WIDTH - MARGIN * BUTTON_COUNT - BUTTON_WIDTH * BUTTON_COUNT;
-        int backLeft = WIDTH - MARGIN - BUTTON_WIDTH;
-        List<DialogControl> children = List.of(
-                createControl(TITLE_ID, ControlKind.LABEL, MARGIN, MARGIN, innerWidth, LINE_HEIGHT, title, TextAlignment.CENTER, Map.of()),
-                createControl(LIST_ID, ControlKind.LIST_BOX, MARGIN, listTop, innerWidth, statusTop - MARGIN - listTop, null, TextAlignment.LEFT,
-                              Map.of()),
-                createControl(STATUS_ID, ControlKind.LABEL, MARGIN, statusTop, innerWidth, LINE_HEIGHT, null, TextAlignment.LEFT, Map.of()),
-                createControl(OPEN_ID, ControlKind.BUTTON, openLeft, buttonTop, BUTTON_WIDTH, BUTTON_HEIGHT, "Open", TextAlignment.CENTER,
-                              Map.of(Control.DEFAULT_ATTRIBUTE, Control.TRUE_VALUE, Control.HOTKEY_ATTRIBUTE, "o")),
-                createControl(BACK_ID, ControlKind.BUTTON, backLeft, buttonTop, BUTTON_WIDTH, BUTTON_HEIGHT, "Back", TextAlignment.CENTER,
-                              Map.of(Control.CANCEL_ATTRIBUTE, Control.TRUE_VALUE, Control.HOTKEY_ATTRIBUTE, "b"))
-        );
-        DialogControl panel = new DialogControl(PANEL_ID, ControlKind.PANEL, 0, 0, WIDTH, HEIGHT, null, TextAlignment.LEFT, null, Map.of(), children);
-
-        return new DialogDefinition(title, 0, 0, WIDTH, HEIGHT, List.of(panel));
+        return widget;
     }
 
 
-    private final @NotNull DialogTheme theme;
     private final @NotNull Source source;
     private final @NotNull TickRate tickRate;
     private final @NotNull Listener listener;
 
-    private final @NotNull Dialog dialog;
+    private final @NotNull UiLayer layer;
     private final @NotNull TableBox table;
     private final @NotNull List<@NotNull GameFileEntry> entries;
     private @Nullable Backdrop backdrop;
@@ -248,31 +227,55 @@ public final class GameFileListScene implements ClientScene, DialogListener {
      * Creates a {@link GameFileListScene} instance; it lists nothing until it opens.
      *
      * @param title    the title
-     * @param theme    the look of the controls
+     * @param theme    the theme of the widgets
      * @param source   lists the entries when the scene opens
      * @param tickRate the nominal duration of one tick of the mod's games, for the game time
      * @param listener the receiver of the choice
      */
-    public GameFileListScene(@NotNull String title, @NotNull DialogTheme theme, @NotNull Source source, @NotNull TickRate tickRate,
+    public GameFileListScene(@NotNull String title, @NotNull Theme theme, @NotNull Source source, @NotNull TickRate tickRate,
                              @NotNull Listener listener) {
-        Dialog created = new Dialog(createDefinition(title), new DefaultControlFactory(theme.getFont().getLineHeight()), this, false);
-        Control list = created.findControl(LIST_ID);
+        int rowHeight = theme.get(Widget.FONT).getLineHeight();
+        int listTop = MARGIN + LINE_HEIGHT + MARGIN;
+        int buttonTop = HEIGHT - MARGIN - BUTTON_HEIGHT;
+        int statusTop = buttonTop - MARGIN - LINE_HEIGHT;
+        int innerWidth = WIDTH - MARGIN * HORIZONTAL_MARGIN_COUNT;
+        int openLeft = WIDTH - MARGIN * BUTTON_COUNT - BUTTON_WIDTH * BUTTON_COUNT;
+        int backLeft = WIDTH - MARGIN - BUTTON_WIDTH;
+        Panel panel = new Panel();
+        Label shownTitle = new Label(title);
+        Button open = new Button("Open");
+        Button back = new Button("Back");
 
-        if (list == null) {
-            throw Exceptions.newIllegalStateException("The list dialog has no control {0}.", LIST_ID);
-        }
-
-        this.theme    = theme;
         this.source   = source;
         this.tickRate = tickRate;
         this.listener = listener;
 
-        this.dialog      = created;
-        this.table       = created.replaceControl(list, new TableBox(list.getDefinition(), theme.getFont().getLineHeight(),
-                                                                     COLUMN_SHARES, HEADERS, false));
+        this.layer       = new UiLayer(title, theme, (owner, widget) -> {
+        }, false);
+        this.table       = new TableBox(rowHeight, COLUMN_SHARES, HEADERS, false);
         this.entries     = new ArrayList<>();
         this.backdrop    = null;
         this.playerNames = slot -> PLAYER_PREFIX + (slot.getSlotIndex() + 1);
+
+        shownTitle.setTextAlignment(TextAlignment.CENTER);
+
+        open.setTextAlignment(TextAlignment.CENTER);
+        open.setDefault(true);
+        open.setListener((button, modifiers) -> this.openSelected());
+
+        back.setTextAlignment(TextAlignment.CENTER);
+        back.setCancel(true);
+        back.setListener((button, modifiers) -> listener.onCancelled());
+
+        panel.setBounds(0, 0, WIDTH, HEIGHT);
+        panel.add(place(shownTitle, TITLE_ID, MARGIN, MARGIN, innerWidth, LINE_HEIGHT));
+        panel.add(place(this.table, LIST_ID, MARGIN, listTop, innerWidth, statusTop - MARGIN - listTop));
+        panel.add(place(new Label(""), STATUS_ID, MARGIN, statusTop, innerWidth, LINE_HEIGHT));
+        panel.add(place(open, OPEN_ID, openLeft, buttonTop, BUTTON_WIDTH, BUTTON_HEIGHT));
+        panel.add(place(back, BACK_ID, backLeft, buttonTop, BUTTON_WIDTH, BUTTON_HEIGHT));
+
+        this.layer.setBounds(0, 0, WIDTH, HEIGHT);
+        this.layer.add(panel);
     }
 
     /**
@@ -317,8 +320,8 @@ public final class GameFileListScene implements ClientScene, DialogListener {
     /**
      * @return the dialog of the scene
      */
-    public @NotNull Dialog getDialog() {
-        return this.dialog;
+    public @NotNull UiLayer getLayer() {
+        return this.layer;
     }
 
     /**
@@ -351,8 +354,8 @@ public final class GameFileListScene implements ClientScene, DialogListener {
 
         this.table.setRows(rows);
         this.table.setSelection(this.entries.isEmpty() ? TableBox.NO_SELECTION : 0);
-        this.requireControl(STATUS_ID).setText(this.entries.isEmpty() ? "Nothing stored yet." : this.entries.size() + " stored.");
-        this.requireControl(OPEN_ID).setEnabled(!this.entries.isEmpty());
+        this.requireWidget(STATUS_ID).setText(this.entries.isEmpty() ? "Nothing stored yet." : this.entries.size() + " stored.");
+        this.requireWidget(OPEN_ID).setEnabled(!this.entries.isEmpty());
     }
 
     /**
@@ -398,8 +401,8 @@ public final class GameFileListScene implements ClientScene, DialogListener {
             current.draw(surface);
         }
 
-        this.dialog.setPosition((surface.getWidth() - WIDTH) / (float) HALF, (surface.getHeight() - HEIGHT) / (float) HALF);
-        this.dialog.draw(surface, this.theme);
+        this.layer.setPosition((surface.getWidth() - WIDTH) / (float) HALF, (surface.getHeight() - HEIGHT) / (float) HALF);
+        this.layer.draw(surface);
     }
 
     /**
@@ -410,30 +413,7 @@ public final class GameFileListScene implements ClientScene, DialogListener {
      */
     @Override
     public boolean handleInput(@NotNull InputEvent event) {
-        return this.dialog.handleInput(event);
-    }
-
-    /**
-     * Called when a control is activated: a released press, Enter, Escape or a hotkey.
-     * <p>
-     * The open button reports the selected entry, the back button the cancellation.
-     *
-     * @param dialog  the dialog
-     * @param control the activated control
-     */
-    @Override
-    public void onActivated(@NotNull Dialog dialog, @NotNull Control control) {
-        int id = control.getDefinition().getId();
-
-        if (id == OPEN_ID) {
-            GameFileEntry entry = this.getSelectedEntry();
-
-            if (entry != null) {
-                this.listener.onChosen(entry);
-            }
-        } else if (id == BACK_ID) {
-            this.listener.onCancelled();
-        }
+        return this.layer.handleInput(event);
     }
 
     /**
@@ -443,13 +423,22 @@ public final class GameFileListScene implements ClientScene, DialogListener {
     public void close() {
     }
 
-    private @NotNull Control requireControl(int id) {
-        Control control = this.dialog.findControl(id);
+    private void openSelected() {
+        GameFileEntry entry = this.getSelectedEntry();
 
-        if (control == null) {
-            throw Exceptions.newIllegalStateException("The list dialog has no control {0}.", id);
+        if (entry != null) {
+            this.listener.onChosen(entry);
+        }
+    }
+
+    private @NotNull Widget requireWidget(int id) {
+        Widget widget = this.layer.findWidget(id);
+
+        if (widget == null) {
+            throw Exceptions.newIllegalStateException("The list layer has no widget {0}.", id);
         }
 
-        return control;
+        return widget;
     }
+
 }

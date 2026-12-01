@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.client.game;
 
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
+import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
+import org.fogofwarlabs.sc4j.engine.client.camera.ContinuousScrollRate;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal;
 import org.fogofwarlabs.sc4j.engine.client.command.ConstructAction;
 import org.fogofwarlabs.sc4j.engine.client.command.OrderAction;
@@ -9,26 +11,24 @@ import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.hud.CommandButton;
-import org.fogofwarlabs.sc4j.engine.client.hud.HudBlock;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudListener;
 import org.fogofwarlabs.sc4j.engine.client.hud.Minimap;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
-import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
-import org.fogofwarlabs.sc4j.engine.client.scene.Scene;
-import org.fogofwarlabs.sc4j.engine.client.scene.SceneStack;
 import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
 import org.fogofwarlabs.sc4j.engine.client.text.TextColorHook;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
-import org.fogofwarlabs.sc4j.engine.client.world.Camera;
-import org.fogofwarlabs.sc4j.engine.client.world.ContinuousScrollRate;
-import org.fogofwarlabs.sc4j.engine.client.world.PlacementLayer;
-import org.fogofwarlabs.sc4j.engine.client.world.TerrainColors;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -43,7 +43,6 @@ import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.simulation.LocalInputs;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -145,7 +144,7 @@ final class GameScreenTest {
     /**
      * Counts the drawings and the pointer presses of a hosted queue panel.
      */
-    private static final class CountingPanel extends HudBlock {
+    private static final class CountingPanel extends Widget {
         private int drawCount;
         private int pressCount;
 
@@ -155,70 +154,38 @@ final class GameScreenTest {
         }
 
         /**
-         * Draws the block: counts the drawing.
-         *
-         * @param canvas the canvas, between its begin and end
+         * @return {@code true} always: the panel takes presses
          */
         @Override
-        public void draw(@NotNull Canvas canvas) {
-            this.drawCount++;
+        public boolean isPressable() {
+            return true;
         }
 
         /**
-         * Handles an input event: counts and takes a pointer press inside the rectangle.
+         * Called when a left press goes to the widget: counts the press.
          *
-         * @param event the event
-         * @return {@code true} if the block took the event, {@code false} otherwise
+         * @param x the x relative to the widget
+         * @param y the y relative to the widget
+         * @return {@code false} always
          */
         @Override
-        public boolean handleInput(@NotNull InputEvent event) {
-            if (event.getType() == InputEvent.Type.BUTTON_PRESSED && this.contains(event.getX(), event.getY())) {
-                this.pressCount++;
-
-                return true;
-            }
+        protected boolean onPressed(float x, float y) {
+            this.pressCount++;
 
             return false;
         }
-    }
 
-    /**
-     * Opens, draws and closes nothing: a modal scene over the game.
-     */
-    private static final class EmptyScene implements Scene<Object, Object> {
+        /**
+         * Draws the widget itself: counts the drawing.
+         *
+         * @param canvas the canvas that draws
+         * @param theme  the theme
+         * @param x      the widget's left edge on the canvas
+         * @param y      the widget's top edge on the canvas
+         */
         @Override
-        public void open(@NotNull Object context) {
-            // The scene loads nothing.
-        }
-
-        @Override
-        public void update(long time) {
-            // The scene changes nothing.
-        }
-
-        @Override
-        public void draw(@NotNull Object surface) {
-            // The scene draws nothing.
-        }
-
-        @Override
-        public void close() {
-            // The scene holds nothing.
-        }
-    }
-
-    /**
-     * Ignores the switches of a scene stack.
-     */
-    private static final class IgnoringListener implements SceneStack.Listener<EmptyScene> {
-        @Override
-        public void onSwitched(@Nullable EmptyScene previous, @NotNull EmptyScene next) {
-            // The test keeps no switches.
-        }
-
-        @Override
-        public void onOpenFailed(@NotNull EmptyScene scene, @NotNull Exception exception) {
-            Assertions.fail("A scene failed to open.", exception);
+        protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
+            this.drawCount++;
         }
     }
 
@@ -274,7 +241,7 @@ final class GameScreenTest {
 
         try (ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
              BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
-             GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), font,
+             GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font,
                                                 new SquareProjection(), new TerrainColors(), type -> type.getId().getName(),
                                                 kind -> "supply", type -> type.getId().getName())) {
             ConsoleCommandRegistry registry = new ConsoleCommandRegistry(Integer.MAX_VALUE);
@@ -352,7 +319,7 @@ final class GameScreenTest {
         skirmish.runTicks(TICKS);
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
-             GameScreen screen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, new PointerCapture(), font,
+             GameScreen screen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), font,
                                                 new SquareProjection(), new TerrainColors(),
                                                 type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
             screen.draw(UiSurface.of(WIDTH * DISPLAY_SCALE, HEIGHT * DISPLAY_SCALE, DisplayScale.of(DISPLAY_SCALE, 1)));
@@ -379,10 +346,10 @@ final class GameScreenTest {
         CountingPanel panel = new CountingPanel();
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
-             GameScreen screen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, new PointerCapture(), font,
+             GameScreen screen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), font,
                                                 new SquareProjection(), new TerrainColors(),
                                                 type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
-            HudBlock[] sections = {screen.getMinimap(), screen.getSelectionPanel(), panel, screen.getCommandCard()};
+            Widget[] sections = {screen.getMinimap(), screen.getSelectionPanel(), panel, screen.getCommandCard()};
             float sectionTop = height - GameScreen.getConsoleHeight(height) + GameScreen.SECTION_GAP;
 
             screen.setQueuePanel(panel, QUEUE_PANEL_WIDTH);
@@ -390,21 +357,21 @@ final class GameScreenTest {
 
             Assertions.assertSame(panel, screen.getQueuePanel());
             Assertions.assertEquals(1, panel.drawCount, "the console draws the hosted panel");
-            Assertions.assertSame(screen.getCommandCard().getSkin(), panel.getSkin(), "the panel wears the HUD skin");
-            Assertions.assertEquals(0, screen.getConsolePlate().getX());
-            Assertions.assertEquals(height - GameScreen.getConsoleHeight(height), screen.getConsolePlate().getY());
+            Assertions.assertSame(screen.getHud().getTheme(), panel.getTheme(), "the panel wears the HUD theme");
+            Assertions.assertEquals(0, screen.getConsolePlate().getLeft());
+            Assertions.assertEquals(height - GameScreen.getConsoleHeight(height), screen.getConsolePlate().getTop());
             Assertions.assertEquals(width, screen.getConsolePlate().getWidth(), "the console spans the whole width");
-            Assertions.assertEquals(GameScreen.SECTION_GAP, sections[0].getX());
-            Assertions.assertEquals(width - GameScreen.SECTION_GAP, screen.getCommandCard().getX() + screen.getCommandCard().getWidth());
+            Assertions.assertEquals(GameScreen.SECTION_GAP, sections[0].getLeft());
+            Assertions.assertEquals(width - GameScreen.SECTION_GAP, screen.getCommandCard().getLeft() + screen.getCommandCard().getWidth());
 
             for (int index = 0; index < sections.length; index++) {
-                Assertions.assertEquals(sectionTop, sections[index].getY(), "section " + index + " stands a gap inside the console");
+                Assertions.assertEquals(sectionTop, sections[index].getTop(), "section " + index + " stands a gap inside the console");
                 Assertions.assertTrue(sections[index].getWidth() > 0, "section " + index + " has room");
 
                 if (index > 0) {
-                    float previousRight = sections[index - 1].getX() + sections[index - 1].getWidth();
+                    float previousRight = sections[index - 1].getLeft() + sections[index - 1].getWidth();
 
-                    Assertions.assertEquals(previousRight + GameScreen.SECTION_GAP, sections[index].getX(),
+                    Assertions.assertEquals(previousRight + GameScreen.SECTION_GAP, sections[index].getLeft(),
                                             "section " + index + " stands a gap right of the one before");
                 }
             }
@@ -417,7 +384,7 @@ final class GameScreenTest {
             Assertions.assertTrue(panel.getWidth() <= screen.getSelectionPanel().getWidth() + GameScreen.SECTION_GAP,
                                   "the panel takes at most half the room between the minimap and the command card");
 
-            click(screen, PointerButton.LEFT, panel.getX() + panel.getWidth() / 2, panel.getY() + panel.getHeight() / 2);
+            click(screen, PointerButton.LEFT, panel.getLeft() + panel.getWidth() / 2, panel.getTop() + panel.getHeight() / 2);
 
             Assertions.assertEquals(1, panel.pressCount, "a press on the panel goes to the panel");
             Assertions.assertTrue(screen.getSelection().isEmpty());
@@ -452,7 +419,7 @@ final class GameScreenTest {
         skirmish.runTicks(TICKS);
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
-             GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), font,
+             GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font,
                                                 new SquareProjection(), new TerrainColors(), type -> type.getId().getName(),
                                                 kind -> "supply", type -> type.getId().getName())) {
             screen.setListener(listener);
@@ -498,7 +465,7 @@ final class GameScreenTest {
         Assertions.assertNotNull(keep);
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
-             GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), font,
+             GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font,
                                                 new SquareProjection(), new TerrainColors(), type -> type.getId().getName(),
                                                 kind -> "supply", type -> type.getId().getName())) {
             screen.setListener(listener);
@@ -547,7 +514,7 @@ final class GameScreenTest {
         session.runTick();
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
-             GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), font,
+             GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font,
                                                 new SquareProjection(), new TerrainColors(), type -> type.getId().getName(),
                                                 kind -> "supply", type -> type.getId().getName())) {
             PlacementLayer placement = screen.getPlacement();
@@ -581,15 +548,13 @@ final class GameScreenTest {
     }
 
     @Test
-    void minimap_drag_ends_when_a_modal_scene_opens_and_later_moves_leave_the_camera_alone() throws IOException {
+    void minimap_drag_ends_when_a_modal_layer_opens_and_later_moves_leave_the_camera_alone() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
-        SceneStack<Object, Object, EmptyScene> stack = new SceneStack<>(new Object(), new IgnoringListener());
-
-        stack.start(new EmptyScene());
+        UiLayerStack stack = new UiLayerStack();
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
-             GameScreen screen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, stack.getPointerCapture(), font,
+             GameScreen screen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, stack, font,
                                                 new SquareProjection(), new TerrainColors(),
                                                 type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
             Minimap minimap = screen.getMinimap();
@@ -610,9 +575,10 @@ final class GameScreenTest {
             float cameraX = camera.getX();
             float cameraY = camera.getY();
 
-            stack.addModal(new EmptyScene());
+            stack.push(new UiLayer("modal", Theme.EMPTY, (layer, widget) -> {
+            }, true));
 
-            Assertions.assertFalse(minimap.isDragging(), "the modal scene ends the drag");
+            Assertions.assertFalse(minimap.isDragging(), "the modal layer ends the drag");
 
             screen.handleInput(InputEvent.createPointerMoved(minimap.getX() + minimap.getWidth() / 2, minimap.getY() + minimap.getHeight() / 2));
 
@@ -636,7 +602,7 @@ final class GameScreenTest {
         Assertions.assertNotNull(scout);
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
-             GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), font,
+             GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font,
                                                 new SquareProjection(), new TerrainColors(),
                                                 type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
             draw(screen);
@@ -646,7 +612,7 @@ final class GameScreenTest {
             float scoutY = scoutView.getY() - screen.getCamera().getY();
             float plateY = HEIGHT - GameScreen.SECTION_GAP / 2f;
 
-            Assertions.assertTrue(screen.getConsolePlate().contains(scoutX, plateY));
+            Assertions.assertTrue(screen.getConsolePlate().isAt(scoutX, plateY));
 
             screen.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, scoutX - BOX_MARGIN, scoutY - BOX_MARGIN, false));
             screen.handleInput(InputEvent.createPointerMoved(scoutX + BOX_MARGIN, plateY));

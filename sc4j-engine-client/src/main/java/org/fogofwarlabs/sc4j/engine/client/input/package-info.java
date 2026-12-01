@@ -8,8 +8,9 @@
  * {@link org.fogofwarlabs.sc4j.engine.client.input.PointerCapture} that holds the running
  * {@link org.fogofwarlabs.sc4j.engine.client.input.PointerDrag} of a client.
  * <p>
- * The GLFW host feeds the events ({@link org.fogofwarlabs.sc4j.engine.client.host.WindowInput}); a scene stack routes them to its top
- * scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneStack#handleInput}). An
+ * The GLFW host feeds the events ({@link org.fogofwarlabs.sc4j.engine.client.host.WindowInput}); the client's layer stack
+ * ({@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack#handleInput}) and then its current scene
+ * ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#handleInput}) take them. An
  * {@link org.fogofwarlabs.sc4j.engine.client.input.InputScript} feeds scripted window input to a hidden or offscreen client in tests.
  */
 package org.fogofwarlabs.sc4j.engine.client.input;

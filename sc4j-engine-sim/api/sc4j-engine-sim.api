@@ -3059,60 +3059,6 @@ public final class org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder implements
   public void recordTick(int, java.util.function.LongSupplier);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind> {
-  public static final org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind ANIMATION;
-  public static final org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind BUTTON;
-  public static final org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind CHECK_BOX;
-  public static final org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind COMBO_BOX;
-  public static final org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind CUSTOM;
-  public static final org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind LABEL;
-  public static final org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind LIST_BOX;
-  public static final org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind OPTION_BUTTON;
-  public static final org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind PANEL;
-  public static final org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind SCROLL_BAR;
-  public static final org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind TEXT_INPUT;
-  public static org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind[] values();
-}
-
-public final class org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl {
-  public int getHeight();
-  public int getId();
-  public int getWidth();
-  public int getX();
-  public int getY();
-  public java.lang.String getText();
-  public java.util.List<org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl> getChildren();
-  public java.util.Map<java.lang.String, java.lang.String> getAttributes();
-  public org.fogofwarlabs.sc4j.engine.resource.ResourceKey getImage();
-  public org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind getKind();
-  public org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl(int, org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind, int, int, int, int, java.lang.String, org.fogofwarlabs.sc4j.engine.resource.dialog.TextAlignment, org.fogofwarlabs.sc4j.engine.resource.ResourceKey, java.util.Map<java.lang.String, java.lang.String>, java.util.List<org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl>);
-  public org.fogofwarlabs.sc4j.engine.resource.dialog.TextAlignment getTextAlignment();
-}
-
-public final class org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition {
-  public int getHeight();
-  public int getWidth();
-  public int getX();
-  public int getY();
-  public java.lang.String getName();
-  public java.util.List<org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl> getControls();
-  public org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl findControl(int);
-  public org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition(java.lang.String, int, int, int, int, java.util.List<org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl>);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinitionReader {
-  public static org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition read(org.fogofwarlabs.sc4j.engine.resource.RawFile, java.lang.String) throws java.io.IOException;
-}
-
-public final class org.fogofwarlabs.sc4j.engine.resource.dialog.TextAlignment extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.resource.dialog.TextAlignment> {
-  public static final org.fogofwarlabs.sc4j.engine.resource.dialog.TextAlignment CENTER;
-  public static final org.fogofwarlabs.sc4j.engine.resource.dialog.TextAlignment LEFT;
-  public static final org.fogofwarlabs.sc4j.engine.resource.dialog.TextAlignment RIGHT;
-  public static org.fogofwarlabs.sc4j.engine.resource.dialog.TextAlignment valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.resource.dialog.TextAlignment[] values();
-}
-
 public final class org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy implements org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy {
   public org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy();
   public org.fogofwarlabs.sc4j.engine.rollback.DelayChoice choose(org.fogofwarlabs.sc4j.engine.rollback.DelayContext);

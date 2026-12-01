@@ -1,7 +1,14 @@
 package org.fogofwarlabs.sc4j.engine.map;
 
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
+import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerActionUtils;
 import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerConditionUtils;
@@ -24,16 +31,24 @@ final class JsonMapLoaderTest {
                                                         "height": 2, "neutralSlot": 2, "terrain": {"legend": {".": {}, "#": {"walkable": false}}, "rows": [".#", ".."]}%s}
                                                        """;
 
+    private static final int SCOUT_HIT_POINTS = 55;
+
     private final @NotNull UnitType scout;
     private final @NotNull ResourceKind gold;
+    private final @NotNull ContentRegistry content;
     private final @NotNull JsonMapLoader loader;
 
     JsonMapLoaderTest() {
-        UnitType mine = new UnitType("gold mine");
+        UnitType mine = new UnitType(ContentId.of("test", "gold-mine"));
 
-        this.scout  = new UnitType("scout");
-        this.gold   = new ResourceKind("gold");
-        this.loader = new JsonMapLoader(List.of(mine, this.scout), List.of(this.gold));
+        this.scout   = new UnitType(ContentId.of("test", "scout"));
+        this.gold    = new ResourceKind(ContentId.of("test", "gold"));
+        this.content = new ContentRegistry();
+        this.loader  = new JsonMapLoader(this.content);
+
+        this.content.register(mine);
+        this.content.register(this.scout);
+        this.content.register(this.gold);
     }
 
     @Test
@@ -100,16 +115,36 @@ final class JsonMapLoaderTest {
     }
 
     @Test
+    void read_should_apply_content_settings_through_the_schema() throws IOException {
+        String settings = ", \"content\": {\"units\": {\"test:scout\": {\"hitPoints\": 55, \"traits\": [\"flyer\"]}}},"
+                          + " \"playerContent\": [{\"slot\": 1, \"units\": {\"test:scout\": {\"available\": false}}}]";
+        StandardMapData data = this.read(settings).requireModData(StandardMapData.class);
+        GameContent content = GameContent.create(this.content.build(), 2);
+
+        data.getContentSettings().apply(content);
+
+        Assertions.assertEquals(SCOUT_HIT_POINTS, content.getTable(UnitType.KIND).get(UnitProperties.HIT_POINTS, this.scout));
+        Assertions.assertTrue(content.getTable(UnitType.KIND).has(UnitProperties.TRAITS, this.scout, UnitTrait.FLYER));
+        Assertions.assertTrue(content.getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_AVAILABLE, new Player(0), this.scout));
+        Assertions.assertFalse(content.getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_AVAILABLE, new Player(1), this.scout));
+        Assertions.assertTrue(this.read("").requireModData(StandardMapData.class).getContentSettings().isEmpty());
+
+        this.assertBroken(", \"content\": {\"castles\": {}}", "content.castles");
+        this.assertBroken(", \"content\": {\"units\": {\"test:scout\": {\"speed\": 1}}}", "content.units.test:scout.speed");
+        this.assertBroken(", \"playerContent\": [{\"slot\": 0, \"units\": {\"test:scout\": {\"hitPoints\": 1}}}]", "hitPoints");
+    }
+
+    @Test
     void read_should_name_the_broken_field_of_a_map() throws IOException {
         Assertions.assertEquals(2, this.read("").getTerrain().getHeight());
 
         this.assertBroken(", \"units\": [{\"type\": \"castle\", \"slot\": 0, \"x\": 1, \"y\": 1}]", "units[0].type");
-        this.assertBroken(", \"units\": [{\"type\": \"scout\", \"slot\": 0, \"x\": 64, \"y\": 1}]", "units[0].x");
+        this.assertBroken(", \"units\": [{\"type\": \"test:scout\", \"slot\": 0, \"x\": 64, \"y\": 1}]", "units[0].x");
         this.assertBroken(", \"extra\": 1", "extra");
         this.assertBroken(", \"triggers\": [{\"players\": \"all\", \"actions\": [{\"type\": \"explode\"}]}]", "triggers[0].actions[0].type");
         this.assertBroken(", \"triggers\": [{\"players\": [], \"actions\": []}]", "triggers[0].players");
         this.assertBroken(", \"victory\": \"conquest\"", "victory");
-        this.assertBroken(", \"resources\": [{\"type\": \"gold mine\", \"kind\": \"gold\", \"amount\": 0, \"x\": 1, \"y\": 1}]", "resources[0].amount");
+        this.assertBroken(", \"resources\": [{\"type\": \"test:gold-mine\", \"kind\": \"test:gold\", \"amount\": 0, \"x\": 1, \"y\": 1}]", "resources[0].amount");
 
         byte[] otherFormat = "{\"format\": \"other\", \"version\": 1}".getBytes(StandardCharsets.UTF_8);
         IOException format = Assertions.assertThrows(IOException.class, () -> this.loader.read(otherFormat, "other.json"));

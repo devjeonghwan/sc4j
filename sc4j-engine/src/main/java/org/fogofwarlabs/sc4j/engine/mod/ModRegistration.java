@@ -122,8 +122,8 @@ public interface ModRegistration {
     GameDefinition.@NotNull Builder getGameDefinition();
 
     /**
-     * Returns the content of the mod's games, part of the game definition: the mod registers its types with their definitions, the extension
-     * columns of the type tables and the stat modifiers, in a fixed order.
+     * Returns the content of the mod's games, part of the game definition: the mod registers its content kinds and properties, its types
+     * with their definitions and the stat modifiers, in a fixed order.
      *
      * @return the open content registry of the mod's games
      * @throws IllegalStateException if the registration is closed

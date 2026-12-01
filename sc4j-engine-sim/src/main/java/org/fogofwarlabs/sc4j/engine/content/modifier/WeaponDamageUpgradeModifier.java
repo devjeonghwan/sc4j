@@ -1,7 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.content.modifier;
 
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
-import org.fogofwarlabs.sc4j.engine.content.table.WeaponTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
@@ -38,13 +41,15 @@ public final class WeaponDamageUpgradeModifier implements StatModifier {
             return value;
         }
 
-        WeaponTypeTable weapons = content.getWeaponTypes();
-        UpgradeType upgrade = weapons.getUpgrade(weaponType);
+        TypeTable<WeaponType> weapons = content.getTable(WeaponType.KIND);
+        UpgradeType upgrade = weapons.get(WeaponProperties.UPGRADE, weaponType);
 
         if (upgrade == null) {
             return value;
         }
 
-        return value + content.getProgress().getUpgradeLevel(player, upgrade) * weapons.getDamageBonus(weaponType);
+        int level = content.getPlayerTable(UpgradeType.KIND).get(PlayerProperties.UPGRADE_LEVEL, player, upgrade);
+
+        return value + level * weapons.get(WeaponProperties.DAMAGE_BONUS, weaponType);
     }
 }

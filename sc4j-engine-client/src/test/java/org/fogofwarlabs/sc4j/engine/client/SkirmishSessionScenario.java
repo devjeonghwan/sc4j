@@ -43,7 +43,7 @@ public final class SkirmishSessionScenario {
         byte[] contents = MapTestResources.read(MapTestResources.TWIN_ROCKS);
 
         this.scenario = new SkirmishScenario();
-        this.map      = new JsonMapLoader(this.scenario.getUnitTypes(), this.scenario.getResourceKinds()).read(contents, MapTestResources.TWIN_ROCKS);
+        this.map      = new JsonMapLoader(this.scenario.createSchema()).read(contents, MapTestResources.TWIN_ROCKS);
 
         StandardMapData data = this.map.requireModData(StandardMapData.class);
         GameSetup setup = new GameSetup.Builder(new MapReference(data.getName(), contents))

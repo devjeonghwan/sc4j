@@ -1,33 +1,37 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRef;
+import org.jetbrains.annotations.NotNull;
+
 /**
- * Holds the decoded payload of one command of a {@link SetRallyPointCommandType}: the handle of the producing unit and the rally point. A
- * command carries the encoded identity of the producer, because it is read without a game; {@link SetRallyPointCommandType#create} encodes it
- * from the unit and {@link SetRallyPointCommandType#execute} decodes it against the game.
+ * Holds the decoded payload of one command of a {@link SetRallyPointCommandType}: a reference to the producing unit and the rally point. A
+ * command carries the reference, because it is read without a game; {@link SetRallyPointCommandType#create} makes it from the unit and
+ * {@link SetRallyPointCommandType#execute} resolves it against the game.
  */
 public final class SetRallyPointCommand {
-    private final int producerHandle;
+    private final @NotNull EntityRef<Unit> producer;
     private final int x;
     private final int y;
 
     /**
      * Creates a {@link SetRallyPointCommand} instance.
      *
-     * @param producerHandle the handle of the producing unit in the game's unit pool
-     * @param x              the x coordinate of the rally point in pixels
-     * @param y              the y coordinate of the rally point in pixels
+     * @param producer the reference to the producing unit in the game's unit pool
+     * @param x        the x coordinate of the rally point in pixels
+     * @param y        the y coordinate of the rally point in pixels
      */
-    public SetRallyPointCommand(int producerHandle, int x, int y) {
-        this.producerHandle = producerHandle;
-        this.x              = x;
-        this.y              = y;
+    public SetRallyPointCommand(@NotNull EntityRef<Unit> producer, int x, int y) {
+        this.producer = producer;
+        this.x        = x;
+        this.y        = y;
     }
 
     /**
-     * @return the handle of the producing unit in the game's unit pool
+     * @return the reference to the producing unit in the game's unit pool
      */
-    public int getProducerHandle() {
-        return this.producerHandle;
+    public @NotNull EntityRef<Unit> getProducer() {
+        return this.producer;
     }
 
     /**

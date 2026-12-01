@@ -13,8 +13,8 @@ Every `public` or `protected` class, interface, constructor, method and field (c
 | `sc4j-base` | exceptions, logging, binary, file, JSON and text helpers | `sc4j-base/api/sc4j-base.api` |
 | `sc4j-install` | install layout, files of a mod, of the launcher, of Beacon.Link and of translation, development install, installation records | `sc4j-install/api/sc4j-install.api` |
 | `sc4j-mod-manifest` | mod manifest `sc4j-mod.json`, validation, typed settings (`SettingDefinition<T>`, `SettingKey<T>`, `SettingsSchema`, `SettingValues`) and the engine settings, versions | `sc4j-mod-manifest/api/sc4j-mod-manifest.api` |
-| `sc4j-engine-core` | JSON, fixed-point math, map grid, terrain, players, state hash, content types, session identity, resource models | `sc4j-engine-core/api/sc4j-engine-core.api` |
-| `sc4j-engine-sim` | game, units, default systems, content, animation programs, orders, commands, computer players, triggers, data pack, maps, lockstep, replays, saves | `sc4j-engine-sim/api/sc4j-engine-sim.api` |
+| `sc4j-engine-core` | JSON, fixed-point math, map grid, terrain, players, state hash, session identity, resource models | `sc4j-engine-core/api/sc4j-engine-core.api` |
+| `sc4j-engine-sim` | game, units, entity pools and columns, default systems, content identities, ids and registries, content tables, animation programs, orders, commands, computer players, triggers, data pack, maps, lockstep, replays, saves | `sc4j-engine-sim/api/sc4j-engine-sim.api` |
 | `sc4j-net` | network layer without the simulation: datagram links and ports, game network contract, local network, room key tag, reliable stream, payload transfer, room directory | `sc4j-net/api/sc4j-net.api` |
 | `sc4j-beaconlink-api` | Beacon.Link interfaces (sessions, rooms, channels, overlay network and room directory) and community interfaces | `sc4j-beaconlink-api/api/sc4j-beaconlink-api.api` |
 | `sc4j-beaconlink-chat` | channel chat presenter and community texts by translation key with their catalog | `sc4j-beaconlink-chat/api/sc4j-beaconlink-chat.api` |

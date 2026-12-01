@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.entity.pool;
 
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnReset;
-import org.fogofwarlabs.sc4j.engine.entity.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.jetbrains.annotations.NotNull;
@@ -129,24 +129,31 @@ final class EntityPoolTest {
     }
 
     @Test
-    void free_should_advance_the_generation_and_invalidate_handles() {
+    void free_should_advance_the_generation_and_invalidate_references() {
         EntityPool<Unit> pool = createPool(2, StandardSlotPolicy.REUSE_RECENT);
         Unit unit = pool.allocate();
 
         Assertions.assertNotNull(unit);
 
-        int handle = pool.createHandle(unit);
+        EntityRef<Unit> reference = pool.createRef(unit);
+        int encoded = pool.encodeRef(unit);
 
-        Assertions.assertSame(unit, pool.resolveHandle(handle));
+        Assertions.assertSame(unit, pool.resolve(reference));
+        Assertions.assertSame(unit, pool.resolveEncoded(encoded));
+        Assertions.assertEquals(reference, EntityRef.decode(encoded));
+        Assertions.assertEquals(encoded, reference.encode());
 
         pool.free(unit);
 
         Assertions.assertEquals(1, pool.getGeneration(unit.getIndex()));
-        Assertions.assertNull(pool.resolveHandle(handle));
+        Assertions.assertNull(pool.resolve(reference));
+        Assertions.assertNull(pool.resolveEncoded(encoded));
         Assertions.assertThrows(IllegalStateException.class, () -> pool.free(unit));
         Assertions.assertSame(unit, pool.allocate());
-        Assertions.assertNull(pool.resolveHandle(handle));
-        Assertions.assertSame(unit, pool.resolveHandle(pool.createHandle(unit)));
+        Assertions.assertNull(pool.resolve(reference));
+        Assertions.assertSame(unit, pool.resolve(pool.createRef(unit)));
+        Assertions.assertNull(pool.resolveEncoded(EntityRef.NONE));
+        Assertions.assertNull(EntityRef.decode(EntityRef.NONE));
         Assertions.assertThrows(IllegalArgumentException.class, () -> pool.free(new Unit(1)));
     }
 
@@ -216,7 +223,7 @@ final class EntityPoolTest {
         pool.commit(first);
 
         Assertions.assertTrue(pool.isAllocated(first.getIndex()));
-        Assertions.assertEquals(SlotList.NONE, pool.getFreeSlots().getNext(first.getIndex()));
+        Assertions.assertNull(pool.getNextFree(first));
         Assertions.assertThrows(IllegalStateException.class, () -> pool.commit(first));
 
         pool.free(first);
@@ -251,11 +258,11 @@ final class EntityPoolTest {
         Assertions.assertEquals(0, pool.getAllocatedCount());
         Assertions.assertEquals(0, pool.getGeneration(1));
         Assertions.assertNull(pool.getFirstFree());
-        Assertions.assertTrue(pool.getUsedSlots().isEmpty());
+        Assertions.assertNull(pool.getFirstUsed());
 
         pool.restoreAllocated(3);
         pool.restoreAllocated(1);
-        pool.getFreeSlots().addLast(2);
+        pool.restoreFree(2);
 
         Assertions.assertThrows(IllegalStateException.class, () -> pool.restoreAllocated(3));
         Assertions.assertEquals(List.of(3, 1), readUsed(pool));
@@ -289,10 +296,9 @@ final class EntityPoolTest {
 
     private static @NotNull List<Integer> readUsed(@NotNull EntityPool<Unit> pool) {
         List<Integer> indices = new ArrayList<>();
-        SlotList used = pool.getUsedSlots();
 
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            indices.add(index);
+        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+            indices.add(unit.getIndex());
         }
 
         return indices;

@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRef;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
@@ -21,7 +21,7 @@ import java.io.IOException;
  * sink.submit(player, cancel, cancel.create(game, producer, slot));
  *}
  * <p>
- * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: the producer handle (four bytes, {@link EntityPool#createHandle}) and the queue
+ * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (four bytes, {@link EntityRef#encode()}) and the queue
  * slot (one byte). Executing a command resolves the handle against the game's unit pool: a unit whose slot was freed or reused since or a unit
  * the issuing player does not own does nothing. A building under construction cancels its construction, whatever the slot; any other unit
  * cancels the entry in the slot, and an empty slot does nothing. The refunds are the production system's.
@@ -82,7 +82,7 @@ public final class CancelProductionCommandType implements CommandType<CancelProd
             throw Exceptions.newIllegalArgumentException("Invalid queue slot: {0}", slot);
         }
 
-        return new CancelProductionCommand(game.getUnits().createHandle(producer), slot);
+        return new CancelProductionCommand(game.getUnits().createRef(producer), slot);
     }
 
     /**
@@ -94,10 +94,14 @@ public final class CancelProductionCommandType implements CommandType<CancelProd
      */
     @Override
     public @NotNull CancelProductionCommand read(@NotNull CommandInput input) throws IOException {
-        int producerHandle = input.readInt();
+        EntityRef<Unit> producer = EntityRef.decode(input.readInt());
         int slot = input.readUnsignedByte();
 
-        return new CancelProductionCommand(producerHandle, slot);
+        if (producer == null) {
+            throw Exceptions.newIOException("The command names no producer.");
+        }
+
+        return new CancelProductionCommand(producer, slot);
     }
 
     /**
@@ -108,7 +112,7 @@ public final class CancelProductionCommandType implements CommandType<CancelProd
      */
     @Override
     public void write(@NotNull CancelProductionCommand command, @NotNull CommandOutput output) {
-        output.writeInt(command.getProducerHandle())
+        output.writeInt(command.getProducer().encode())
               .writeByte(command.getSlot());
     }
 
@@ -121,7 +125,7 @@ public final class CancelProductionCommandType implements CommandType<CancelProd
      */
     @Override
     public void execute(@NotNull Game game, @NotNull Player player, @NotNull CancelProductionCommand command) {
-        Unit producer = game.getUnits().resolveHandle(command.getProducerHandle());
+        Unit producer = game.getUnits().resolve(command.getProducer());
 
         if (producer == null || producer.getOwner() != player || !game.hasSystem(ProductionSystem.KEY)) {
             return;

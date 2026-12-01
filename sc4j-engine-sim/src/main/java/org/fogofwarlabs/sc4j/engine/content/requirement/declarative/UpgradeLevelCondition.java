@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.content.requirement.declarative;
 
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementResult;
 import org.fogofwarlabs.sc4j.engine.content.requirement.StandardRequirementResult;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
@@ -37,7 +38,7 @@ public final class UpgradeLevelCondition implements RequirementCondition {
      */
     @Override
     public @NotNull RequirementResult test(@NotNull GameContent content, @NotNull Player player, @Nullable UnitType actorType) {
-        return content.getProgress().getUpgradeLevel(player, this.upgrade) >= this.level
+        return content.getPlayerTable(UpgradeType.KIND).get(PlayerProperties.UPGRADE_LEVEL, player, this.upgrade) >= this.level
                ? StandardRequirementResult.MET
                : StandardRequirementResult.MISSING_UPGRADE_LEVEL;
     }

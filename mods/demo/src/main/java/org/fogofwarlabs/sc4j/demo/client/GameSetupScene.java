@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.engine.client.dialog.ComboBox;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.jetbrains.annotations.NotNull;

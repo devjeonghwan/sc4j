@@ -1,7 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.spatial;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -12,8 +14,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Reads the bounds of a unit from the collision extents of its type in the game's unit type table: the engine default {@link UnitBounds}. The
- * rectangle reaches {@link UnitTypeTable#getCollisionLeft} pixels left of the position, {@link UnitTypeTable#getCollisionUp} up,
- * {@link UnitTypeTable#getCollisionRight} right and {@link UnitTypeTable#getCollisionDown} down, edges inclusive; a unit without type is the
+ * rectangle reaches {@link UnitProperties#COLLISION_LEFT} pixels left of the position, {@link UnitProperties#COLLISION_UP} up,
+ * {@link UnitProperties#COLLISION_RIGHT} right and {@link UnitProperties#COLLISION_DOWN} down, edges inclusive; a unit without type is the
  * single pixel of its position. A unit is placed while it has a type. A mod registers the bounds as a system before the systems that read them,
  * so that they are bound to the game's table when the game is created, and passes the game's instance to those systems.
  * {@snippet :
@@ -29,25 +31,44 @@ public final class TableUnitBounds implements UnitBounds<Unit>, GameSystem {
      */
     public static final @NotNull SystemKey<TableUnitBounds> KEY = SystemKey.of("unit-bounds", TableUnitBounds.class);
 
-    private @Nullable UnitTypeTable unitTypes;
+    /**
+     * Holds the collision extent columns of the unit type table of one game.
+     */
+    private static final class Extents {
+        private final @NotNull TypeTable<UnitType> unitTypes;
+        private final @NotNull IntColumn left;
+        private final @NotNull IntColumn up;
+        private final @NotNull IntColumn right;
+        private final @NotNull IntColumn down;
+
+        private Extents(@NotNull TypeTable<UnitType> unitTypes) {
+            this.unitTypes = unitTypes;
+            this.left      = unitTypes.getColumn(UnitProperties.COLLISION_LEFT);
+            this.up        = unitTypes.getColumn(UnitProperties.COLLISION_UP);
+            this.right     = unitTypes.getColumn(UnitProperties.COLLISION_RIGHT);
+            this.down      = unitTypes.getColumn(UnitProperties.COLLISION_DOWN);
+        }
+    }
+
+    private @Nullable Extents extents;
 
     /**
      * Creates a {@link TableUnitBounds} instance; it reads no table until it is attached.
      */
     public TableUnitBounds() {
-        this.unitTypes = null;
+        this.extents = null;
     }
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit type table of the game.
+     * Binds the collision extent columns of the unit type table of the game.
      *
      * @param game the game
      */
     @Override
     public void attach(@NotNull Game game) {
-        this.unitTypes = game.getContent().getUnitTypes();
+        this.extents = new Extents(game.getContent().getTable(UnitType.KIND));
     }
 
     /**
@@ -59,7 +80,13 @@ public final class TableUnitBounds implements UnitBounds<Unit>, GameSystem {
     public int getLeft(@NotNull Unit unit) {
         UnitType type = unit.getType();
 
-        return type != null ? unit.getPositionX() - this.getUnitTypes().getCollisionLeft(type) : unit.getPositionX();
+        if (type == null) {
+            return unit.getPositionX();
+        }
+
+        Extents attached = this.getExtents();
+
+        return unit.getPositionX() - attached.left.get(attached.unitTypes.indexOf(type));
     }
 
     /**
@@ -71,7 +98,13 @@ public final class TableUnitBounds implements UnitBounds<Unit>, GameSystem {
     public int getTop(@NotNull Unit unit) {
         UnitType type = unit.getType();
 
-        return type != null ? unit.getPositionY() - this.getUnitTypes().getCollisionUp(type) : unit.getPositionY();
+        if (type == null) {
+            return unit.getPositionY();
+        }
+
+        Extents attached = this.getExtents();
+
+        return unit.getPositionY() - attached.up.get(attached.unitTypes.indexOf(type));
     }
 
     /**
@@ -83,7 +116,13 @@ public final class TableUnitBounds implements UnitBounds<Unit>, GameSystem {
     public int getRight(@NotNull Unit unit) {
         UnitType type = unit.getType();
 
-        return type != null ? unit.getPositionX() + this.getUnitTypes().getCollisionRight(type) : unit.getPositionX();
+        if (type == null) {
+            return unit.getPositionX();
+        }
+
+        Extents attached = this.getExtents();
+
+        return unit.getPositionX() + attached.right.get(attached.unitTypes.indexOf(type));
     }
 
     /**
@@ -95,7 +134,13 @@ public final class TableUnitBounds implements UnitBounds<Unit>, GameSystem {
     public int getBottom(@NotNull Unit unit) {
         UnitType type = unit.getType();
 
-        return type != null ? unit.getPositionY() + this.getUnitTypes().getCollisionDown(type) : unit.getPositionY();
+        if (type == null) {
+            return unit.getPositionY();
+        }
+
+        Extents attached = this.getExtents();
+
+        return unit.getPositionY() + attached.down.get(attached.unitTypes.indexOf(type));
     }
 
     /**
@@ -147,13 +192,13 @@ public final class TableUnitBounds implements UnitBounds<Unit>, GameSystem {
         return unit.getType() != null;
     }
 
-    private @NotNull UnitTypeTable getUnitTypes() {
-        UnitTypeTable table = this.unitTypes;
+    private @NotNull Extents getExtents() {
+        Extents attached = this.extents;
 
-        if (table == null) {
+        if (attached == null) {
             throw Exceptions.newIllegalStateException("The table unit bounds are not attached.");
         }
 
-        return table;
+        return attached;
     }
 }

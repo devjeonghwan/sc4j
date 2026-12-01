@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.engine.trigger;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitAccountingUtils;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -165,14 +164,12 @@ public final class StandardTriggerActionUtils {
 
         Game game = context.getGame();
         EntityPool<Unit> units = game.getUnits();
-        SlotList used = units.getUsedSlots();
         int limit = action.getAmount();
         int changed = 0;
-        int index = used.getFirst();
+        Unit unit = units.getFirstUsed();
 
-        while (index != SlotList.NONE && (limit == ActionRecord.ALL_UNITS || changed < limit)) {
-            int next = used.getNext(index);
-            Unit unit = units.get(index);
+        while (unit != null && (limit == ActionRecord.ALL_UNITS || changed < limit)) {
+            Unit next = units.getNextUsed(unit);
 
             if (context.matches(unit, player, action.getUnitType(), null, action.getArea())) {
                 if (targetPlayer != null) {
@@ -184,7 +181,7 @@ public final class StandardTriggerActionUtils {
                 changed++;
             }
 
-            index = next;
+            unit = next;
         }
 
         return true;

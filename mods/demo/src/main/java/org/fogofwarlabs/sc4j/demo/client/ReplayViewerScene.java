@@ -10,7 +10,7 @@ import org.fogofwarlabs.sc4j.engine.client.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;

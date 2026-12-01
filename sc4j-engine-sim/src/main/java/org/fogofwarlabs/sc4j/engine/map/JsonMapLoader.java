@@ -3,9 +3,14 @@ package org.fogofwarlabs.sc4j.engine.map;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
+import org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext;
+import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema;
+import org.fogofwarlabs.sc4j.engine.content.table.ContentSettings;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.terrain.ArrayTerrainGrid;
 import org.fogofwarlabs.sc4j.engine.trigger.*;
@@ -22,8 +27,8 @@ import java.util.Set;
 
 /**
  * Reads maps of the engine map format, a JSON file, into the engine map model with {@link StandardMapData} as its map data: the engine default
- * {@link MapLoader}. A mod creates it over its content, or over the types it is about to register, whose unit types and resource kinds the map
- * names by their debug names.
+ * {@link MapLoader}. A mod creates it over a content schema, its built content or its open content registry with the types the map may name;
+ * the map names types by their content ids ({@code namespace:name}, for example {@code "demo:gold-mine"}) and properties by their names.
  * {@snippet :
  * MapModel map = new JsonMapLoader(definition.getContent()).load(file);
  *}
@@ -46,6 +51,11 @@ import java.util.Set;
  *     <li>{@code locations}: objects with {@code name}, {@code left}, {@code top}, {@code right}, {@code bottom} (pixels, inclusive).</li>
  *     <li>{@code victory}: {@code "annihilation"}, {@code "elimination"} or {@code "none"} (default): the triggers of
  *     {@link StandardTriggerUtils} that come before the map's own.</li>
+ *     <li>{@code content}: optional content settings, an object from kind names to objects from type ids to objects from property names to
+ *     values, like the content file of a pack ({@link org.fogofwarlabs.sc4j.engine.pack.StandardPack}): each value replaces the initial value of
+ *     the property of the type in every game of the map.</li>
+ *     <li>{@code playerContent}: optional per-player settings, objects with {@code slot} and, like {@code content}, kind names to type ids to
+ *     per-player property names to values, such as {@code "units": {"demo:pikeward": {"available": false}}}.</li>
  *     <li>{@code triggers}: objects with {@code players} ({@code "all"} or an array of slots), {@code repeating} (default {@code false}),
  *     {@code conditions} and {@code actions}. A condition or action names its {@code type} (the standard type names below) and its operands:
  *     {@code player} and {@code targetPlayer} ({@code "current"}, the default, or a slot), {@code unitType}, {@code unitTrait} (a
@@ -73,7 +83,12 @@ public final class JsonMapLoader implements MapLoader {
      */
     private static final @NotNull Set<@NotNull String> MAP_FIELDS = Set.of("format", "version", "name", "tileset", "tileSize", "walkCellSize",
                                                                            "width", "height", "terrain", "neutralSlot", "startLocations", "units",
-                                                                           "resources", "locations", "victory", "triggers");
+                                                                           "resources", "locations", "victory", "triggers", "content",
+                                                                           "playerContent");
+    /**
+     * The slot of a type setting, which holds for every player.
+     */
+    private static final int NO_SLOT = -1;
     /**
      * The value of {@code players} that names every player that is not neutral.
      */
@@ -97,28 +112,17 @@ public final class JsonMapLoader implements MapLoader {
      */
     private static final @NotNull List<@NotNull String> COMPARISON_NAMES = List.of("at-least", "at-most", "exactly");
 
-    private final @NotNull List<@NotNull UnitType> unitTypes;
-    private final @NotNull List<@NotNull ResourceKind> resourceKinds;
+    private final @NotNull ContentSchema schema;
 
     /**
-     * Creates a {@link JsonMapLoader} instance over the types of a content.
+     * Creates a {@link JsonMapLoader} instance over a content schema: the kinds and properties the content settings of a map may name, and the
+     * types the map may name. A map read before the game definition is built (for example because its terrain configures the systems) is read
+     * over the mod's open content registry once the types are registered in it.
      *
-     * @param content the content the map names unit types and resource kinds of
+     * @param schema the content schema, which also resolves the types
      */
-    public JsonMapLoader(@NotNull ContentDefinition content) {
-        this(content.getUnitTypes().getTypes().getTypes(), content.getResourceKinds().getTypes());
-    }
-
-    /**
-     * Creates a {@link JsonMapLoader} instance over the types a mod is about to register, for a map that is read before the game definition
-     * is built (for example because its terrain configures the systems).
-     *
-     * @param unitTypes     the unit types the map may name, copied
-     * @param resourceKinds the resource kinds the map may name, copied
-     */
-    public JsonMapLoader(@NotNull List<@NotNull UnitType> unitTypes, @NotNull List<@NotNull ResourceKind> resourceKinds) {
-        this.unitTypes     = List.copyOf(unitTypes);
-        this.resourceKinds = List.copyOf(resourceKinds);
+    public JsonMapLoader(@NotNull ContentSchema schema) {
+        this.schema = schema;
     }
 
     /**
@@ -169,7 +173,7 @@ public final class JsonMapLoader implements MapLoader {
 
         TileCodeGrid tileCodes = new TileCodeGrid(map.getObject("terrain").getTextList("rows"));
         StandardMapData data = new StandardMapData(map.getText("name"), tileCodes, neutralSlot, this.readResources(map, terrain), locations,
-                                                   triggers);
+                                                   triggers, this.readContentSettings(map));
 
         return new MapModel(terrain, map.getText("tileset"), this.readStartLocations(map, terrain), this.readUnits(map, terrain), data);
     }
@@ -400,22 +404,119 @@ public final class JsonMapLoader implements MapLoader {
     }
 
     private @NotNull UnitType findUnitType(@NotNull String name, @NotNull String location) throws IOException {
-        return findType(this.unitTypes, name, location, "unit type");
+        return this.findType(UnitType.KIND, name, location);
     }
 
     private @NotNull ResourceKind findResourceKind(@NotNull String name, @NotNull String location) throws IOException {
-        return findType(this.resourceKinds, name, location, "resource kind");
+        return this.findType(ResourceKind.KIND, name, location);
     }
 
-    private static <T extends ContentType> @NotNull T findType(@NotNull List<@NotNull T> types, @NotNull String name, @NotNull String location,
-                                                               @NotNull String kind) throws IOException {
-        for (T type : types) {
-            if (type.getDebugName().equals(name)) {
-                return type;
+    private <T extends ContentType> @NotNull T findType(@NotNull ContentKind<T> kind, @NotNull String name, @NotNull String location) throws IOException {
+        ContentId id;
+        T type;
+
+        try {
+            id = ContentId.parse(name);
+        } catch (IllegalArgumentException exception) {
+            throw Exceptions.newIOException(exception, "{0}: invalid {1} id {2}.", location, kind, name);
+        }
+
+        try {
+            type = this.schema.getTypes(kind).find(id);
+        } catch (IllegalArgumentException exception) {
+            throw Exceptions.newIOException(exception, "{0}: the content has no {1}.", location, kind);
+        }
+
+        if (type == null) {
+            throw Exceptions.newIOException("{0}: unknown {1} {2}.", location, kind, name);
+        }
+
+        return type;
+    }
+
+    private @NotNull ContentSettings readContentSettings(@NotNull JsonObjectReader map) throws IOException {
+        ContentSettings.Builder settings = new ContentSettings.Builder();
+        JsonObjectReader content = map.findObject("content");
+        List<?> players = map.findArray("playerContent");
+
+        if (content != null) {
+            this.readSettings(content, NO_SLOT, settings);
+        }
+
+        if (players != null) {
+            for (int index = 0; index < players.size(); index++) {
+                JsonObjectReader player = JsonObjectReader.of(players.get(index), JsonObjectReader.getElementLocation(map.getLocation("playerContent"),
+                                                                                                                      index));
+                int slot = requireSlot(player.getInt("slot"), player.getLocation("slot"));
+
+                this.readSettings(player, slot, settings);
             }
         }
 
-        throw Exceptions.newIOException("{0}: unknown {1} {2}.", location, kind, name);
+        return settings.build();
+    }
+
+    private void readSettings(@NotNull JsonObjectReader sections, int slot, ContentSettings.@NotNull Builder settings) throws IOException {
+        PropertyReadContext context = this::findType;
+
+        for (Object name : sections.getNames()) {
+            String field = String.valueOf(name);
+
+            if (slot != NO_SLOT && field.equals("slot")) {
+                continue;
+            }
+
+            ContentKind<?> kind = this.schema.findKind(field);
+
+            if (kind == null) {
+                throw Exceptions.newIOException("{0}: unknown content kind.", sections.getLocation(field));
+            }
+
+            this.readKindSettings(kind, sections.getObject(field), slot, context, settings);
+        }
+    }
+
+    private <T extends ContentType> void readKindSettings(@NotNull ContentKind<T> kind, @NotNull JsonObjectReader types, int slot,
+                                                          @NotNull PropertyReadContext context, ContentSettings.@NotNull Builder settings) throws IOException {
+        for (Object id : types.getNames()) {
+            String text = String.valueOf(id);
+            T type = this.findType(kind, text, types.getLocation(text));
+            JsonObjectReader values = types.getObject(text);
+
+            this.readTypeSettings(kind, type, values, slot, context, settings);
+        }
+    }
+
+    private <T extends ContentType> void readTypeSettings(@NotNull ContentKind<T> kind, @NotNull T type, @NotNull JsonObjectReader values, int slot,
+                                                          @NotNull PropertyReadContext context, ContentSettings.@NotNull Builder settings) throws IOException {
+        for (Object name : values.getNames()) {
+            String field = String.valueOf(name);
+            TypeProperty<?> property = slot == NO_SLOT ? this.schema.findProperty(kind, field) : this.schema.findPlayerProperty(kind, field);
+
+            if (property == null) {
+                throw Exceptions.newIOException("{0}: unknown property.", values.getLocation(field));
+            }
+
+            readSetting(type, property, values.get(field), values.getLocation(field), slot, context, settings);
+        }
+    }
+
+    private static <T extends ContentType, V> void readSetting(@NotNull T type, @NotNull TypeProperty<V> property, @Nullable Object value,
+                                                               @NotNull String location, int slot, @NotNull PropertyReadContext context,
+                                                               ContentSettings.@NotNull Builder settings) throws IOException {
+        V read = null;
+
+        if (value != null) {
+            read = property.readJson(value, location, context);
+        } else if (!property.isNullable()) {
+            throw Exceptions.newIOException("{0}: expected a value, found null.", location);
+        }
+
+        if (slot == NO_SLOT) {
+            settings.set(type, property, read);
+        } else {
+            settings.setPlayer(slot, type, property, read);
+        }
     }
 
     private static @NotNull UnitTrait findTrait(@NotNull String name, @NotNull String location) throws IOException {

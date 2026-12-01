@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.client.view.StandardGameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.client.world.*;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -60,7 +61,7 @@ final class DemoSpritesTest {
             UnitView unitView = view.getUnitView(unit);
             UnitType type = unitView.getType();
 
-            if (type != null && game.getContent().getUnitTypes().hasTrait(type, UnitTrait.BUILDING) &&
+            if (type != null && game.getContent().getTable(UnitType.KIND).has(UnitProperties.TRAITS, type, UnitTrait.BUILDING) &&
                 unitView.getConstructionProgress() < EARLY_PROGRESS) {
                 return unitView;
             }

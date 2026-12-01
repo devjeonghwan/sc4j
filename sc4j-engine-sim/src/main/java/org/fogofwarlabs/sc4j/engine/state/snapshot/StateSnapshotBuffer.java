@@ -69,7 +69,7 @@ public final class StateSnapshotBuffer {
      */
     public void capture(@NotNull Game game) {
         this.captured = false;
-        this.writer.reset();
+        this.writer.reset(game.getContent().getDefinition());
 
         game.writeSnapshot(this.writer);
 

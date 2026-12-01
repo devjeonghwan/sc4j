@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.demo.content;
 import org.fogofwarlabs.sc4j.engine.animation.*;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.PlaySound;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.ShowFrame;
+import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.pack.StandardPack;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
@@ -94,16 +96,15 @@ final class DemoContentTest {
             StandardPack pack = content.getPack();
             AnimationLibrary library = pack.loadAnimations();
 
-            Assertions.assertEquals(pack.getSpriteSheetIds().size(), library.getSets().size());
+            Assertions.assertEquals(pack.getSpriteSheetIds().size(), library.getSets().getCount());
 
-            for (int setIndex = 0; setIndex < library.getSets().size(); setIndex++) {
-                String id = pack.getSpriteSheetIds().get(setIndex);
-                AnimationSet set = library.getSet(setIndex);
+            for (String id : pack.getSpriteSheetIds()) {
+                AnimationSet set = library.getSets().get(ContentId.of(pack.getNamespace(), id));
                 SpriteSheet sheet = pack.loadSpriteSheet(ResourceKey.of(id));
                 String role = UNITS.contains(id) ? "unit" : BUILDINGS.contains(id) ? "building" : "other";
 
                 for (String kindName : KINDS.get(role)) {
-                    AnimationKind kind = library.findKind(kindName);
+                    AnimationKind kind = library.getKinds().find(ContentId.of(pack.getNamespace(), kindName));
 
                     Assertions.assertNotNull(kind, kindName);
 
@@ -123,7 +124,7 @@ final class DemoContentTest {
                         }
 
                         if (instruction instanceof PlaySound sound) {
-                            Assertions.assertTrue(pack.getSoundIds().contains(sound.getSound().getDebugName()), id + " " + kindName);
+                            Assertions.assertTrue(pack.getSoundIds().contains(sound.getSound().getId().getName()), id + " " + kindName);
                         }
                     }
 

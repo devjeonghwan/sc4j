@@ -12,6 +12,7 @@ import java.util.List;
  * and a setup the codec cannot write is refused.
  */
 final class GameSetupCodecTest {
+    private static final int PLAYER_COUNT = 8;
     private static final @NotNull GameOption<Integer> START_RESOURCES = GameOption.of("startResources", Integer.class, 50);
     private static final @NotNull GameOption<String> SCENARIO = GameOption.required("scenario", String.class);
     private static final @NotNull GameOption<Double> SPEED = GameOption.of("speed", Double.class, 1.0);
@@ -25,6 +26,7 @@ final class GameSetupCodecTest {
         GameSetup setup = new GameSetup.Builder(new MapReference("Twin Rocks", new byte[]{1, 2, 3}))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, scenario.getRaiders()))
                 .addPlayer(new PlayerSlot(2, ControllerKind.OBSERVER, 1, 4, null))
+                .setPlayerCount(PLAYER_COUNT)
                 .setSeed(SEED)
                 .setOptions(new GameOptions.Builder().set(SCENARIO, "duel").set(START_RESOURCES, 75).build())
                 .setLimits(new EngineLimits.Builder().setUnits(UNITS).build())
@@ -40,11 +42,23 @@ final class GameSetupCodecTest {
         Assertions.assertArrayEquals(new byte[]{1, 2, 3}, read.getMap().getDigest());
         Assertions.assertEquals(setup.getPlayers(), read.getPlayers());
         Assertions.assertSame(scenario.getRaiders(), read.getPlayers().getFirst().getFaction());
+        Assertions.assertEquals(PLAYER_COUNT, read.getPlayerCount());
         Assertions.assertEquals(SEED, read.getSeed());
         Assertions.assertEquals("duel", read.getOptions().get(SCENARIO));
         Assertions.assertEquals(75, read.getOptions().get(START_RESOURCES));
         Assertions.assertNotNull(limits);
         Assertions.assertEquals(UNITS, limits.getUnits());
+    }
+
+    @Test
+    void player_count_should_come_from_the_highest_slot_or_the_fixed_count_of_the_setup() {
+        GameSetup.Builder builder = new GameSetup.Builder(new MapReference("map", new byte[0]))
+                .addPlayer(new PlayerSlot(3, ControllerKind.HUMAN, 0, 0, null));
+
+        Assertions.assertEquals(4, builder.build().getPlayerCount());
+        Assertions.assertEquals(PLAYER_COUNT, builder.setPlayerCount(PLAYER_COUNT).build().getPlayerCount());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> builder.setPlayerCount(3).build());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> builder.setPlayerCount(0));
     }
 
     @Test

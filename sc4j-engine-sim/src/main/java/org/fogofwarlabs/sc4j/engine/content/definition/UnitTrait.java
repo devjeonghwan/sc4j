@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.engine.content.definition;
 /**
  * Names the traits of a unit type that engine systems read. A unit type table stores the traits of a type as a mask of
  * {@link #getMask()} bits; bit positions are the declaration order and part of the state hash, so new traits are only
- * appended. Traits that only a mod reads are an extension column of the mod.
+ * appended. Traits that only a mod reads are a property of the mod.
  */
 public enum UnitTrait {
     /**

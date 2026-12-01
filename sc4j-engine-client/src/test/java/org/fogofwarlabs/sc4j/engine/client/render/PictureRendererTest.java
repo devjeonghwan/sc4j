@@ -43,7 +43,7 @@ final class PictureRendererTest {
 
         icon.setRGB(0, 0, RED);
         ImageIO.write(icon, "png", folder.resolve("icon.png").toFile());
-        Files.writeString(folder.resolve("pack.json"), "{\"format\": 1, \"pictures\": {\"icons/red\": \"icon.png\"}}", StandardCharsets.UTF_8);
+        Files.writeString(folder.resolve("pack.json"), "{\"format\": 1, \"namespace\": \"test\", \"pictures\": {\"icons/red\": \"icon.png\"}}", StandardCharsets.UTF_8);
 
         return StandardPack.open(folder);
     }
@@ -104,7 +104,7 @@ final class PictureRendererTest {
         writePicture(folder, "icon-2x.png", DETAIL_MULTIPLE, GREEN);
         writePicture(folder, "wrong-2x.png", WRONG_DETAIL_SIZE, BLUE);
         Files.writeString(folder.resolve("pack.json"), """
-                                                       {"format": 1, "pictures": {"icon": "icon.png", "icon-2x": "icon-2x.png", "wrong": "icon.png", "wrong-2x": "wrong-2x.png"}}
+                                                       {"format": 1, "namespace": "test", "pictures": {"icon": "icon.png", "icon-2x": "icon-2x.png", "wrong": "icon.png", "wrong-2x": "wrong-2x.png"}}
                                                        """, StandardCharsets.UTF_8);
 
         try (StandardPack pack = StandardPack.open(folder);

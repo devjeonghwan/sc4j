@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRef;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
@@ -22,7 +23,7 @@ import java.io.IOException;
  * sink.submit(player, train, train.create(game, producer, type));
  *}
  * <p>
- * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: the producer handle (four bytes, {@link EntityPool#createHandle}) and the unit
+ * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (four bytes, {@link EntityRef#encode()}) and the unit
  * type index (two bytes). Executing a command resolves the handle against the game's unit pool: a unit whose slot was freed or reused since, a
  * unit the issuing player does not own or a unit type index outside the content does nothing. Otherwise the production system queues the type
  * ({@link ProductionSystem#enqueueUnit}), which refuses what the requirements do not allow, a full queue or a cost the player cannot pay.
@@ -70,7 +71,7 @@ public final class TrainUnitCommandType implements CommandType<TrainUnitCommand>
      * @return the created {@link TrainUnitCommand} instance
      */
     public @NotNull TrainUnitCommand create(@NotNull Game game, @NotNull Unit producer, @NotNull UnitType type) {
-        return new TrainUnitCommand(game.getUnits().createHandle(producer), type.getIndex());
+        return new TrainUnitCommand(game.getUnits().createRef(producer), game.getContent().getTable(UnitType.KIND).indexOf(type));
     }
 
     /**
@@ -82,10 +83,14 @@ public final class TrainUnitCommandType implements CommandType<TrainUnitCommand>
      */
     @Override
     public @NotNull TrainUnitCommand read(@NotNull CommandInput input) throws IOException {
-        int producerHandle = input.readInt();
+        EntityRef<Unit> producer = EntityRef.decode(input.readInt());
         int unitTypeIndex = input.readUnsignedShort();
 
-        return new TrainUnitCommand(producerHandle, unitTypeIndex);
+        if (producer == null) {
+            throw Exceptions.newIOException("The command names no producer.");
+        }
+
+        return new TrainUnitCommand(producer, unitTypeIndex);
     }
 
     /**
@@ -96,7 +101,7 @@ public final class TrainUnitCommandType implements CommandType<TrainUnitCommand>
      */
     @Override
     public void write(@NotNull TrainUnitCommand command, @NotNull CommandOutput output) {
-        output.writeInt(command.getProducerHandle())
+        output.writeInt(command.getProducer().encode())
               .writeShort(command.getUnitTypeIndex());
     }
 
@@ -110,8 +115,8 @@ public final class TrainUnitCommandType implements CommandType<TrainUnitCommand>
     @Override
     public void execute(@NotNull Game game, @NotNull Player player, @NotNull TrainUnitCommand command) {
         EntityPool<Unit> units = game.getUnits();
-        TypeRegistry<UnitType> unitTypes = game.getContent().getDefinition().getUnitTypes().getTypes();
-        Unit producer = units.resolveHandle(command.getProducerHandle());
+        TypeRegistry<UnitType> unitTypes = game.getContent().getDefinition().getTypes(UnitType.KIND);
+        Unit producer = units.resolve(command.getProducer());
 
         if (producer == null || producer.getOwner() != player || command.getUnitTypeIndex() >= unitTypes.getCount() ||
             !game.hasSystem(ProductionSystem.KEY)) {

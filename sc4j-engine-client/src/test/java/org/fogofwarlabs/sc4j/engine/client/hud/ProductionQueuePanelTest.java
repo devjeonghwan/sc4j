@@ -16,8 +16,9 @@ import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.client.world.TerrainColors;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
@@ -172,9 +173,9 @@ final class ProductionQueuePanelTest {
         production.enqueueUnit(keep, content.getKeeper());
 
         try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), new EmptyFont(), new SquareProjection(),
-                                                new TerrainColors(), ContentType::getDebugName, "supply", ContentType::getDebugName)) {
+                                                new TerrainColors(), type -> type.getId().getName(), "supply", type -> type.getId().getName())) {
             ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getTranslator(), new EmptyFont(),
-                                                                  ContentType::getDebugName, "supply");
+                                                                  type -> type.getId().getName(), "supply");
 
             CancelAction cancel = new CancelAction(game, new CancelProductionCommandType(CANCEL_ID, 0));
 
@@ -256,9 +257,9 @@ final class ProductionQueuePanelTest {
         Unit building = placeBuilding(production, worker, content);
 
         try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), new EmptyFont(), new SquareProjection(),
-                                                new TerrainColors(), ContentType::getDebugName, "supply", ContentType::getDebugName)) {
+                                                new TerrainColors(), type -> type.getId().getName(), "supply", type -> type.getId().getName())) {
             ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getTranslator(), new EmptyFont(),
-                                                                  ContentType::getDebugName, "supply");
+                                                                  type -> type.getId().getName(), "supply");
 
             screen.setQueuePanel(panel, NARROW_PANEL_WIDTH);
             screen.getSelection().select(keep);
@@ -293,7 +294,7 @@ final class ProductionQueuePanelTest {
 
         Assertions.assertNotNull(player);
 
-        Faction faction = game.getContent().getUnitTypes().getFaction(content.getKeeper());
+        Faction faction = game.getContent().getTable(UnitType.KIND).get(UnitProperties.FACTION, content.getKeeper());
         Unit keep = production.createUnit(player, content.getKeep(), KEEP_X, KEEP_Y, 0);
 
         Assertions.assertNotNull(faction);
@@ -306,9 +307,9 @@ final class ProductionQueuePanelTest {
         game.getEconomy().setAmount(player, content.getGold(), GOLD);
 
         try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), new EmptyFont(), new SquareProjection(),
-                                                new TerrainColors(), ContentType::getDebugName, "supply", ContentType::getDebugName)) {
+                                                new TerrainColors(), type -> type.getId().getName(), "supply", type -> type.getId().getName())) {
             ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getTranslator(), new EmptyFont(),
-                                                                  ContentType::getDebugName, "supply");
+                                                                  type -> type.getId().getName(), "supply");
 
             screen.setQueuePanel(panel, PANEL_WIDTH);
             screen.setListener(listener);

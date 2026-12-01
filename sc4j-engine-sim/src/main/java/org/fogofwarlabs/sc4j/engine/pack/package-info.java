@@ -7,6 +7,7 @@
  * {@snippet lang = "json":
  * {
  *   "format": 1,
+ *   "namespace": "knights",
  *   "animationKinds": ["idle", "walk", "attack", "death"],
  *   "spriteSheets": {"footman": "units/footman.json", "fx_smoke": "effects/fx_smoke.json"},
  *   "spriteSheetDetails": {"footman-2x": "units/footman-2x.json"},
@@ -20,9 +21,12 @@
  *   "content": "content.json"
  * }
  *}
- * Only {@code format} is required. Each map gives the id of a resource (its {@link org.fogofwarlabs.sc4j.engine.resource.ResourceKey})
- * and its pack path; the order of the maps is the index order: sprite sheet {@code n} has animation set {@code n} and
- * sound {@code n} is sound index {@code n} of the animations. A palette file is a JSON array of {@code "#RRGGBB"} or
+ * Only {@code format} and {@code namespace} are required. The namespace is the namespace of every content id of the pack
+ * ({@link org.fogofwarlabs.sc4j.engine.content.type.ContentId}, {@code namespace:name}), usually the id of the mod. Each map gives the id of a
+ * resource (its {@link org.fogofwarlabs.sc4j.engine.resource.ResourceKey}) and its pack path. Sprite sheet {@code id} has the animation set, the
+ * animation program and the image type {@code namespace:id}, sound {@code id} the sound type {@code namespace:id}, and animation kind {@code name}
+ * (or a qualified {@code other:name}) the kind {@code namespace:name}; sprite sheet and sound ids are therefore content names (lower case). Content
+ * refers to these by content id, never by position, so the order of the maps is free. A palette file is a JSON array of {@code "#RRGGBB"} or
  * {@code "#AARRGGBB"} strings, a string table file a JSON array of strings, a sound an uncompressed PCM WAV file.
  * <p>
  * A sprite sheet definition gives its PNG pictures relative to its own folder, the frame grid, the anchor and its
@@ -90,37 +94,39 @@
  * size (its tile codes are the tileset's). The client lays a resource out at its own size and draws it from the detail that matches the
  * display's pixels per unit; a resource without details is scaled.
  * <p>
- * The content definitions file ({@link org.fogofwarlabs.sc4j.engine.pack.StandardPack#readContent}, format {@code 1}) defines the
- * content types; each section maps the id of a type, also its debug name, to its definition, and the file order is the registration
- * order:
+ * The content definitions file ({@link org.fogofwarlabs.sc4j.engine.pack.StandardPack#readContent}, format {@code 1}) defines content types,
+ * read through the content schema of the mod ({@link org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema}): every registered kind
+ * that data files may declare is a section named by the kind name, and every registered property of the kind is a field named by the property
+ * name, the engine's and the mod's alike. A section maps the name of each type to an object of its property values, or is an array of names
+ * for types that keep every default; the file order is the registration order within a kind. A declared name is bare or qualified with the
+ * pack's namespace; a type is {@code namespace:name}. A reference to a type is its content id, a bare name in the pack's namespace; it names a
+ * type of the file or one registered in the schema before the file was read:
  * {@snippet lang = "json":
  * {
  *   "format": 1,
  *   "resourceKinds": ["gold"],
+ *   "orders": {"idle": {}, "move": {"interruptible": true, "queueable": true}},
  *   "motionProfiles": {"walker": {"topSpeed": 320, "acceleration": 64, "stoppingDistance": 1024, "turnRate": 40}},
  *   "weapons": {"spear": {"damage": 7, "cooldown": 22, "maximumRange": 20, "targets": ["ground"]}},
+ *   "upgrades": {"armor": {"baseCost": {"gold": 100}, "costFactor": {"gold": 50}, "baseTime": 600, "maximumLevel": 3}},
  *   "factions": {"valley": {"worker": "farmer", "townHall": "hall", "supplyProvider": "barn", "resourceKinds": ["gold"],
  *                           "startUnits": ["farmer", "farmer"]}},
  *   "units": {"farmer": {"faction": "valley", "motionProfile": "walker", "hitPoints": 40, "sightRange": 7, "cost": {"gold": 50},
- *                        "buildTime": 60, "supplyRequired": 1, "collision": 6, "traits": ["worker"],
- *                        "idleOrders": {"human": "idle", "computer": "idle"}}},
+ *                        "buildTime": 60, "supplyRequired": 1, "collisionLeft": 6, "collisionUp": 6, "collisionRight": 6,
+ *                        "collisionDown": 6, "traits": ["worker"], "idleOrders": {"human": "idle", "computer": "idle"}}},
  *   "requirements": {"farmer": [{"actor": "hall"}], "barracks": [{"actor": "farmer"}, {"completed": "hall"}]}
  * }
  *}
- * A motion profile has {@code topSpeed}, {@code acceleration}, {@code stoppingDistance}, {@code turnRate} and {@code acceleratingTurn}. A weapon has
- * {@code damage}, {@code damageBonus}, {@code damageFactor} (default {@code 1}), {@code cooldown}, {@code minimumRange},
- * {@code maximumRange}, {@code targets} ({@code ground}, {@code air}, {@code building}, {@code own-unit}), {@code projectile} (a
- * motion profile id), {@code homing} (default {@code true}) and {@code splashInnerRadius}, {@code splashMiddleRadius},
- * {@code splashOuterRadius}. A faction has {@code worker}, {@code townHall}, {@code supplyProvider}, {@code resourceKinds} and
- * {@code startUnits}. A unit has {@code faction}, {@code motionProfile}, {@code hitPoints}, {@code armor}, {@code sightRange},
- * {@code targetAcquisitionRange}, {@code groundWeapon}, {@code airWeapon}, {@code cost} (resource kind to amount), {@code buildTime},
- * {@code supplyProvided}, {@code supplyRequired}, {@code spaceRequired}, {@code spaceProvided}, {@code placementWidth},
- * {@code placementHeight}, {@code collision} (one extent or {@code left}, {@code up}, {@code right}, {@code down}), {@code traits}
- * (unit trait names in lower case with hyphens) and {@code idleOrders} ({@code human}, {@code computer}, {@code neutral} to an order
- * id of the mod's order types). Absent values are {@code 0}, {@code false}, none or no cost; every other field name is an error. A
- * requirement lists the conditions that must all hold to build or train a unit type, each one object: {@code actor} (a unit type id
- * or an array of them: the producing or building unit), {@code completed} (a unit type id, with an optional {@code count}, default
- * {@code 1}) or {@code anyOf} (an array of conditions).
+ * The engine sections are {@code units}, {@code weapons}, {@code motionProfiles}, {@code sprites}, {@code images}, {@code upgrades},
+ * {@code techs}, {@code orders}, {@code sounds}, {@code factions}, {@code resourceKinds}, {@code damageKinds} and {@code stats}; their fields are
+ * the engine properties ({@code UnitProperties} and the other property declarations of {@code content.definition}). A value is written by the
+ * family of its property: an integer, {@code true} or {@code false}, a content id, an object from resource kind ids to amounts (a cost), an array
+ * of tag names in lower case with hyphens ({@code traits}: {@code building}, {@code worker}, ..., {@code targets}: {@code ground}, {@code air},
+ * {@code building}, {@code own-unit}), an object from key names to content ids ({@code idleOrders}: {@code human}, {@code computer},
+ * {@code neutral}, {@code observer}) or an array of content ids ({@code resourceKinds}, {@code startUnits} of a faction). An absent value is the default
+ * of its property; a field or section name the schema does not have is an error. A requirement lists the conditions that must all hold to build
+ * or train a unit type, each one object: {@code actor} (a unit type id or an array of them: the producing or building unit),
+ * {@code completed} (a unit type id, with an optional {@code count}, default {@code 1}) or {@code anyOf} (an array of conditions).
  * <p>
  * Every failure is an {@link java.io.IOException} that names the file and the field; a resource id the pack does not
  * list is a {@link org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException}.

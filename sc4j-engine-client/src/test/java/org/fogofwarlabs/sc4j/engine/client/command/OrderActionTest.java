@@ -3,9 +3,10 @@ package org.fogofwarlabs.sc4j.engine.client.command;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
-import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -62,11 +63,11 @@ final class OrderActionTest {
     private final @NotNull IssueOrderCommandType commands;
 
     OrderActionTest() {
-        this.walker     = new MotionProfile("walker");
-        this.move       = new OrderType("move");
-        this.attack     = new OrderType("attack");
-        this.attackMove = new OrderType("attack-move");
-        this.soldier    = new UnitType("soldier");
+        this.walker     = new MotionProfile(ContentId.of("test", "walker"));
+        this.move       = new OrderType(ContentId.of("test", "move"));
+        this.attack     = new OrderType(ContentId.of("test", "attack"));
+        this.attackMove = new OrderType(ContentId.of("test", "attack-move"));
+        this.soldier    = new UnitType(ContentId.of("test", "soldier"));
         this.commands   = new IssueOrderCommandType(COMMAND_ID, 0);
     }
 
@@ -118,8 +119,8 @@ final class OrderActionTest {
         new OrderAction(game, this.commands, this.move, true).issue(translator, CommandTarget.of(target), true);
 
         Assertions.assertNotNull(submitted[0]);
-        Assertions.assertEquals(game.getUnits().createHandle(unit), submitted[0].getUnitHandle());
-        Assertions.assertEquals(game.getUnits().createHandle(target), submitted[0].getTargetUnitHandle());
+        Assertions.assertEquals(game.getUnits().createRef(unit), submitted[0].getUnit());
+        Assertions.assertEquals(game.getUnits().createRef(target), submitted[0].getTargetUnit());
         Assertions.assertEquals(target.getPositionX(), submitted[0].getTargetX());
         Assertions.assertTrue(submitted[0].isQueued());
     }
@@ -163,12 +164,12 @@ final class OrderActionTest {
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem((game, behaviors) -> behaviors.register(this.move, new MoveBehavior(0))));
 
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
-        builder.getContent().getOrderTypes().register(this.move, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.attack, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.attackMove, new OrderDefinition.Builder().build());
-        builder.getContent().getMotionProfiles().register(this.walker, new MotionProfileDefinition.Builder().setTopSpeed(512).build());
-        builder.getContent().getUnitTypes().register(this.soldier, new UnitDefinition.Builder().setMotionProfile(this.walker)
-                                                                                               .setHitPoints(10)
+        builder.getContent().register(this.move);
+        builder.getContent().register(this.attack);
+        builder.getContent().register(this.attackMove);
+        builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 512).build());
+        builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
+                                                                                               .set(UnitProperties.HIT_POINTS, 10)
                                                                                                .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))

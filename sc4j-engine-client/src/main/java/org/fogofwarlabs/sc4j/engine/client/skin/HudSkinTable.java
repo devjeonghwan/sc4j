@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.skin;
 
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

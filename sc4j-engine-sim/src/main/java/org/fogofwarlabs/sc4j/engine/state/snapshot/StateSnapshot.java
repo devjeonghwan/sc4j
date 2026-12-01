@@ -1,12 +1,21 @@
 package org.fogofwarlabs.sc4j.engine.state.snapshot;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.entity.Image;
+import org.fogofwarlabs.sc4j.engine.entity.Projectile;
+import org.fogofwarlabs.sc4j.engine.entity.Sprite;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Holds the complete simulation state of one game between two ticks: the values every {@link SnapshotContributor} of the game wrote, in the
@@ -28,6 +37,7 @@ public final class StateSnapshot {
     public static @NotNull StateSnapshot capture(@NotNull Game game) {
         StateSnapshotWriter writer = new StateSnapshotWriter();
 
+        writer.reset(game.getContent().getDefinition());
         game.writeSnapshot(writer);
 
         return new StateSnapshot(game.getClock().getTick(), game.computeStateHash(), writer.toByteArray());
@@ -66,7 +76,15 @@ public final class StateSnapshot {
      * @throws IOException if the values do not fit the game or the restored game does not reach the captured state hash
      */
     static void restore(@NotNull Game game, byte @NotNull [] values, int length, long stateHash) throws IOException {
-        StateSnapshotReader reader = new StateSnapshotReader(game, values, length);
+        List<Player> players = new ArrayList<>(game.getPlayerCount());
+        Map<Class<?>, EntityPool<?>> pools = Map.of(Unit.class, game.getUnits(), Sprite.class, game.getSprites(), Image.class, game.getImages(),
+                                                     Projectile.class, game.getProjectiles());
+
+        for (int index = 0; index < game.getPlayerCount(); index++) {
+            players.add(game.getPlayer(index));
+        }
+
+        StateSnapshotReader reader = new StateSnapshotReader(game.getContent().getDefinition(), players, pools, values, length);
 
         game.readSnapshot(reader);
 

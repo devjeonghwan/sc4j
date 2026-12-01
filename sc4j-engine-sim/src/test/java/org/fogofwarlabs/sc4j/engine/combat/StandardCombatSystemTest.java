@@ -1,12 +1,15 @@
 package org.fogofwarlabs.sc4j.engine.combat;
 
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.combat.DamageHit;
-import org.fogofwarlabs.sc4j.engine.content.combat.DamageKind;
 import org.fogofwarlabs.sc4j.engine.content.combat.DamageLayer;
 import org.fogofwarlabs.sc4j.engine.content.definition.*;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
-import org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition;
-import org.fogofwarlabs.sc4j.engine.content.table.PlayerProgressTable;
+import org.fogofwarlabs.sc4j.engine.content.table.PlayerTable;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.DamageKind;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -15,11 +18,7 @@ import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnReset;
-import org.fogofwarlabs.sc4j.engine.entity.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
@@ -27,6 +26,7 @@ import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.*;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -140,10 +140,8 @@ final class StandardCombatSystemTest {
 
     private static void updateOrders(@NotNull Game game) {
         EntityPool<Unit> units = game.getUnits();
-        SlotList used = units.getUsedSlots();
-
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            game.getOrders().update(units.get(index), INSTRUCTION_LIMIT);
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+            game.getOrders().update(unit, INSTRUCTION_LIMIT);
         }
     }
 
@@ -162,17 +160,17 @@ final class StandardCombatSystemTest {
     private final @NotNull List<@NotNull Unit> removedUnits;
 
     StandardCombatSystemTest() {
-        this.humans       = new Faction("humans");
-        this.explosive    = new DamageKind("explosive");
-        this.attack       = new OrderType("attack");
-        this.guard        = new OrderType("guard");
-        this.walker       = new MotionProfile("walker");
-        this.rifle        = new WeaponType("rifle");
-        this.needle       = new WeaponType("needle");
-        this.rocket       = new WeaponType("rocket");
-        this.soldier      = new UnitType("soldier");
-        this.flyer        = new UnitType("flyer");
-        this.launcher     = new UnitType("launcher");
+        this.humans       = new Faction(ContentId.of("test", "humans"));
+        this.explosive    = new DamageKind(ContentId.of("test", "explosive"));
+        this.attack       = new OrderType(ContentId.of("test", "attack"));
+        this.guard        = new OrderType(ContentId.of("test", "guard"));
+        this.walker       = new MotionProfile(ContentId.of("test", "walker"));
+        this.rifle        = new WeaponType(ContentId.of("test", "rifle"));
+        this.needle       = new WeaponType(ContentId.of("test", "needle"));
+        this.rocket       = new WeaponType(ContentId.of("test", "rocket"));
+        this.soldier      = new UnitType(ContentId.of("test", "soldier"));
+        this.flyer        = new UnitType(ContentId.of("test", "flyer"));
+        this.launcher     = new UnitType(ContentId.of("test", "launcher"));
         this.removedUnits = new ArrayList<>();
     }
 
@@ -222,7 +220,6 @@ final class StandardCombatSystemTest {
     void lethal_damage_kills_the_unit_and_frees_its_slot() {
         Game game = this.createGame();
         Unit target = this.createUnit(game, this.soldier, 1, 20, 10);
-        PlayerProgressTable progress = game.getContent().getProgress();
         EconomySystem economy = game.getEconomy();
 
         game.getCombat().dealDamage(target, target.getHitPoints() - 1, null, INSTRUCTION_LIMIT);
@@ -236,7 +233,7 @@ final class StandardCombatSystemTest {
         Assertions.assertFalse(game.getUnits().isAllocated(target.getIndex()));
         Assertions.assertNull(target.getOwner());
         Assertions.assertEquals(List.of(target), this.removedUnits);
-        Assertions.assertEquals(0, progress.getUnitCount(game.getPlayer(1), this.soldier));
+        Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, game.getPlayer(1), this.soldier));
         Assertions.assertEquals(0, economy.getSupplyUsed(game.getPlayer(1), this.humans));
     }
 
@@ -302,7 +299,6 @@ final class StandardCombatSystemTest {
 
     private @NotNull Unit createUnit(@NotNull Game game, @NotNull UnitType type, int ownerIndex, int x, int y) {
         Unit unit = game.getUnits().allocate();
-        PlayerProgressTable progress = game.getContent().getProgress();
 
         Assertions.assertNotNull(unit);
 
@@ -316,15 +312,18 @@ final class StandardCombatSystemTest {
         unit.setMovementWaypointY(y);
         unit.setDirectionTargetX(x);
         unit.setDirectionTargetY(y);
-        unit.setHitPoints(game.getContent().getUnitTypes().getHitPoints(type) * POINT);
+        unit.setHitPoints(game.getContent().getTable(UnitType.KIND).get(UnitProperties.HIT_POINTS, type) * POINT);
 
         for (DamageLayer layer : game.getContent().getDamageLayers(type)) {
             layer.setPoints(unit, layer.getMaximumPoints(unit));
         }
 
-        progress.setUnitCount(unit.getOwner(), type, progress.getUnitCount(unit.getOwner(), type) + 1);
-        progress.setCompletedUnitCount(unit.getOwner(), type, progress.getCompletedUnitCount(unit.getOwner(), type) + 1);
-        game.getEconomy().addSupplyUsed(game.getPlayer(ownerIndex), this.humans, game.getContent().getUnitTypes().getSupplyRequired(type));
+        PlayerTable<UnitType> progress = game.getContent().getPlayerTable(UnitType.KIND);
+        Player owner = unit.getOwner();
+
+        progress.set(PlayerProperties.UNIT_COUNT, owner, type, progress.get(PlayerProperties.UNIT_COUNT, owner, type) + 1);
+        progress.set(PlayerProperties.COMPLETED_UNIT_COUNT, owner, type, progress.get(PlayerProperties.COMPLETED_UNIT_COUNT, owner, type) + 1);
+        game.getEconomy().addSupplyUsed(game.getPlayer(ownerIndex), this.humans, game.getContent().getTable(UnitType.KIND).get(UnitProperties.SUPPLY_REQUIRED, type));
         game.getMovement().recalculateSpeed(unit, INSTRUCTION_LIMIT);
         game.getOrders().finishOrder(unit, INSTRUCTION_LIMIT);
 
@@ -346,21 +345,21 @@ final class StandardCombatSystemTest {
 
         StandardCombatSystem.addColumns(builder);
         builder.addColumn(EntityKind.UNIT, BARRIER_POINTS);
-        builder.getContent().getFactions().register(this.humans, new FactionDefinition.Builder().build());
-        builder.getContent().getDamageKinds().register(this.explosive);
-        builder.getContent().getOrderTypes().register(this.attack, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.guard, new OrderDefinition.Builder().build());
-        builder.getContent().getMotionProfiles().register(this.walker, new MotionProfileDefinition.Builder().setTopSpeed(TOP_SPEED)
-                                                                                                            .setAcceleration(ACCELERATION)
-                                                                                                            .setStoppingDistance(STOPPING_DISTANCE)
-                                                                                                            .setTurnRate(TURN_RATE)
-                                                                                                            .build());
-        builder.getContent().getWeaponTypes().register(this.rifle, this.createWeapon(RIFLE_DAMAGE, null, WeaponTarget.GROUND));
-        builder.getContent().getWeaponTypes().register(this.needle, this.createWeapon(1, null, WeaponTarget.GROUND));
-        builder.getContent().getWeaponTypes().register(this.rocket, this.createWeapon(RIFLE_DAMAGE, this.explosive, WeaponTarget.AIR));
-        builder.getContent().getUnitTypes().register(this.soldier, this.createUnitType(this.rifle, null).build());
-        builder.getContent().getUnitTypes().register(this.flyer, this.createUnitType(null, null).addTrait(UnitTrait.FLYER).build());
-        builder.getContent().getUnitTypes().register(this.launcher, this.createUnitType(this.rocket, this.rocket).build());
+        builder.getContent().register(this.humans);
+        builder.getContent().register(this.explosive);
+        builder.getContent().register(this.attack);
+        builder.getContent().register(this.guard);
+        builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, TOP_SPEED)
+                                                                                                   .set(MotionProperties.ACCELERATION, ACCELERATION)
+                                                                                                   .set(MotionProperties.STOPPING_DISTANCE, STOPPING_DISTANCE)
+                                                                                                   .set(MotionProperties.TURN_RATE, TURN_RATE)
+                                                                                                   .build());
+        builder.getContent().register(this.rifle, this.createWeapon(RIFLE_DAMAGE, null, WeaponTarget.GROUND));
+        builder.getContent().register(this.needle, this.createWeapon(1, null, WeaponTarget.GROUND));
+        builder.getContent().register(this.rocket, this.createWeapon(RIFLE_DAMAGE, this.explosive, WeaponTarget.AIR));
+        builder.getContent().register(this.soldier, this.createUnitType(this.rifle, null).build());
+        builder.getContent().register(this.flyer, this.createUnitType(null, null).add(UnitProperties.TRAITS, UnitTrait.FLYER).build());
+        builder.getContent().register(this.launcher, this.createUnitType(this.rocket, this.rocket).build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                                                                                        .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
@@ -370,24 +369,24 @@ final class StandardCombatSystemTest {
         return Game.create(builder.build(), setup);
     }
 
-    private @NotNull WeaponDefinition createWeapon(int damage, @Nullable DamageKind kind, @NotNull WeaponTarget target) {
-        return new WeaponDefinition.Builder().setDamage(damage)
-                                             .setDamageFactor(1)
-                                             .setDamageKind(kind)
-                                             .setCooldown(RIFLE_COOLDOWN)
-                                             .setMaximumRange(RIFLE_RANGE)
-                                             .addTarget(target)
-                                             .build();
+    private @NotNull TypeDefinition<WeaponType> createWeapon(int damage, @Nullable DamageKind kind, @NotNull WeaponTarget target) {
+        return new TypeDefinition.Builder<>(WeaponType.KIND).set(WeaponProperties.DAMAGE, damage)
+                                                            .set(WeaponProperties.DAMAGE_FACTOR, 1)
+                                                            .set(WeaponProperties.DAMAGE_KIND, kind)
+                                                            .set(WeaponProperties.COOLDOWN, RIFLE_COOLDOWN)
+                                                            .set(WeaponProperties.MAXIMUM_RANGE, RIFLE_RANGE)
+                                                            .add(WeaponProperties.TARGETS, target)
+                                                            .build();
     }
 
-    private @NotNull UnitDefinition.Builder createUnitType(@Nullable WeaponType groundWeapon, @Nullable WeaponType airWeapon) {
-        return new UnitDefinition.Builder().setFaction(this.humans)
-                                           .setHitPoints(SOLDIER_HIT_POINTS)
-                                           .setArmor(SOLDIER_ARMOR)
-                                           .setSupplyRequired(SOLDIER_SUPPLY)
-                                           .setGroundWeapon(groundWeapon)
-                                           .setAirWeapon(airWeapon)
-                                           .setIdleOrder(ControllerKind.HUMAN, this.guard);
+    private @NotNull TypeDefinition.Builder<UnitType> createUnitType(@Nullable WeaponType groundWeapon, @Nullable WeaponType airWeapon) {
+        return new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.FACTION, this.humans)
+                                                          .set(UnitProperties.HIT_POINTS, SOLDIER_HIT_POINTS)
+                                                          .set(UnitProperties.ARMOR, SOLDIER_ARMOR)
+                                                          .set(UnitProperties.SUPPLY_REQUIRED, SOLDIER_SUPPLY)
+                                                          .set(UnitProperties.GROUND_WEAPON, groundWeapon)
+                                                          .set(UnitProperties.AIR_WEAPON, airWeapon)
+                                                          .put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.guard);
     }
 
     private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext, Unit>> behaviors) {

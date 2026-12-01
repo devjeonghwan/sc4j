@@ -14,7 +14,6 @@ import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.client.world.StatusBarUtils;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -104,7 +103,7 @@ public final class ProductionQueuePanel extends HudBlock {
         this.translator  = translator;
         this.font        = font;
         this.typeNames   = typeNames;
-        this.waitingText = CommandRefusal.MISSING_SUPPLY.describe(typeNames, ResourceKind::getDebugName, supplyName);
+        this.waitingText = CommandRefusal.MISSING_SUPPLY.describe(typeNames, kind -> kind.getId().getName(), supplyName);
         this.tooltip     = new Tooltip(font);
 
         this.cancelAction = null;

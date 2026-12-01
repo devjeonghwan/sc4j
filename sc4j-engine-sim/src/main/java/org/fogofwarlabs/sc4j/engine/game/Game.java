@@ -5,17 +5,16 @@ import org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem;
-import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.*;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
-import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemSet;
+import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.fogofwarlabs.sc4j.engine.hook.HookTable;
@@ -118,30 +117,6 @@ public final class Game implements SnapshotContributor {
         return contributors.toArray(new StateHashContributor[0]);
     }
 
-    /**
-     * Returns the player count of the content tables: the content's fixed count, or the highest setup slot index plus one.
-     *
-     * @param contentPlayerCount the player count of the content, or {@link ContentRegistry#PLAYER_COUNT_FROM_SETUP}
-     * @param setup              the game setup
-     * @return the player count
-     * @throws IllegalArgumentException if a slot index is not below the fixed count
-     */
-    private static int resolvePlayerCount(int contentPlayerCount, @NotNull GameSetup setup) {
-        List<PlayerSlot> players = setup.getPlayers();
-        int setupPlayerCount = players.isEmpty() ? 0 : players.getLast().getSlotIndex() + 1;
-
-        if (contentPlayerCount == ContentRegistry.PLAYER_COUNT_FROM_SETUP) {
-            return setupPlayerCount;
-        }
-
-        if (setupPlayerCount > contentPlayerCount) {
-            throw Exceptions.newIllegalArgumentException("The player slot {0} is not below the content player count {1}.",
-                                                         setupPlayerCount - 1, contentPlayerCount);
-        }
-
-        return contentPlayerCount;
-    }
-
     private final @NotNull GameDefinition definition;
     private final @NotNull GameSetup setup;
     private final @NotNull EngineLimits limits;
@@ -188,8 +163,8 @@ public final class Game implements SnapshotContributor {
         this.random = definition.getRandomFactory().create(setup.getSeed());
         this.clock  = new GameClock();
 
-        this.content = GameContent.create(definition.getContent(), resolvePlayerCount(definition.getContent().getPlayerCount(), setup));
-        this.players = new Player[this.content.getProgress().getPlayerCount()];
+        this.content = GameContent.create(definition.getContent(), setup.getPlayerCount());
+        this.players = new Player[setup.getPlayerCount()];
 
         for (int index = 0; index < this.players.length; index++) {
             this.players[index] = new Player(index);

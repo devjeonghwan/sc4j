@@ -1,16 +1,17 @@
 package org.fogofwarlabs.sc4j.engine.movement;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
-import org.fogofwarlabs.sc4j.engine.content.modifier.Stat;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
-import org.fogofwarlabs.sc4j.engine.content.table.MotionProfileTable;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
+import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.MovingEntity;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
@@ -124,7 +125,7 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
     public void attach(@NotNull Game game) {
         this.units        = game.getUnits();
         this.content      = game.getContent();
-        this.properties   = new TableMotionProfileProperties(game.getContent().getMotionProfiles());
+        this.properties   = new TableMotionProfileProperties(game.getContent().getTable(MotionProfile.KIND));
         this.pickupHooks  = game.getHooks(MovementSystem.TRANSPORT_PICKUP);
         this.spatialIndex = game.hasSystem(SpatialIndex.KEY) ? game.getSpatialIndex() : null;
         this.pathfinding  = game.hasSystem(PathfindingSystem.KEY) ? game.getPathfinding() : null;
@@ -253,12 +254,12 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
         int turnRate = 0;
 
         if (motionProfile != null) {
-            MotionProfileTable motionProfiles = attachedContent.getMotionProfiles();
+            TypeTable<MotionProfile> motionProfiles = attachedContent.getTable(MotionProfile.KIND);
             Player owner = unit.getOwner();
 
-            topSpeed     = motionProfiles.getTopSpeed(motionProfile);
-            acceleration = motionProfiles.getAcceleration(motionProfile);
-            turnRate     = motionProfiles.getTurnRate(motionProfile);
+            topSpeed     = motionProfiles.get(MotionProperties.TOP_SPEED, motionProfile);
+            acceleration = motionProfiles.get(MotionProperties.ACCELERATION, motionProfile);
+            turnRate     = motionProfiles.get(MotionProperties.TURN_RATE, motionProfile);
 
             if (owner != null) {
                 topSpeed     = attachedContent.applyModifiers(Stat.TOP_SPEED, owner, unit.getType(), null, topSpeed);
@@ -283,10 +284,9 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
     public void run(@NotNull Game game) {
         EntityPool<Unit> pool = requireAttached(this.units);
         MotionProfileProperties<MovingEntity> attachedProperties = requireAttached(this.properties);
-        SlotList used = pool.getUsedSlots();
 
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            this.update(pool.get(index), attachedProperties);
+        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+            this.update(unit, attachedProperties);
         }
     }
 
@@ -324,10 +324,12 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        EntityPool<Unit> pool = requireAttached(this.units);
+
         reader.readLength(this.targetUnits.length);
 
         for (int slot = 0; slot < this.targetUnits.length; slot++) {
-            this.targetUnits[slot] = reader.readEntity(reader.getGame().getUnits());
+            this.targetUnits[slot] = reader.readEntity(pool);
         }
     }
 
@@ -416,6 +418,6 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
     private boolean isFlyer(@NotNull Unit unit) {
         UnitType type = unit.getType();
 
-        return type != null && requireAttached(this.content).getUnitTypes().hasTrait(type, UnitTrait.FLYER);
+        return type != null && requireAttached(this.content).getTable(UnitType.KIND).has(UnitProperties.TRAITS, type, UnitTrait.FLYER);
     }
 }

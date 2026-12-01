@@ -2,11 +2,11 @@ package org.fogofwarlabs.sc4j.engine.collision;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
-import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
@@ -148,7 +148,7 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
     private @Nullable SpatialIndex spatialIndex;
     private @Nullable MovementSystem movement;
     private @Nullable EntityPool<Unit> units;
-    private @Nullable UnitTypeTable unitTypes;
+    private @Nullable TypeTable<UnitType> unitTypes;
 
     private @Nullable Unit searchedUnit;
     private @Nullable Unit pushSource;
@@ -239,7 +239,7 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
         this.spatialIndex  = game.getSpatialIndex();
         this.movement      = game.getMovement();
         this.units         = game.getUnits();
-        this.unitTypes     = game.getContent().getUnitTypes();
+        this.unitTypes     = game.getContent().getTable(UnitType.KIND);
 
         this.slides  = new int[slotCount];
         this.originX = new int[slotCount];
@@ -339,10 +339,9 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
     public void run(@NotNull Game game) {
         EntityPool<Unit> pool = requireAttached(this.units);
         SpatialIndex index = requireAttached(this.spatialIndex);
-        SlotList used = pool.getUsedSlots();
 
-        for (int slot = used.getFirst(); slot != SlotList.NONE; slot = used.getNext(slot)) {
-            Unit unit = pool.get(slot);
+        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+            int slot = unit.getIndex();
             int reach = (Math.max(unit.getTopSpeed(), MINIMUM_PUSH_SPEED) >> SPEED_FRACTION_BITS) + RELOCATION_MARGIN;
 
             if (Math.abs(unit.getPositionX() - this.originX[slot]) > reach || Math.abs(unit.getPositionY() - this.originY[slot]) > reach) {
@@ -351,17 +350,15 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
             }
         }
 
-        for (int slot = used.getFirst(); slot != SlotList.NONE; slot = used.getNext(slot)) {
-            Unit unit = pool.get(slot);
-
+        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
             if (this.isPushable(unit)) {
                 this.leaveUnwalkableCell(unit);
                 this.separate(index, unit);
             }
         }
 
-        for (int slot = used.getFirst(); slot != SlotList.NONE; slot = used.getNext(slot)) {
-            Unit unit = pool.get(slot);
+        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+            int slot = unit.getIndex();
 
             this.originX[slot] = unit.getPositionX();
             this.originY[slot] = unit.getPositionY();
@@ -427,10 +424,10 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
             return true;
         }
 
-        UnitTypeTable table = requireAttached(this.unitTypes);
+        TypeTable<UnitType> table = requireAttached(this.unitTypes);
 
-        return !table.hasTrait(type, UnitTrait.BUILDING) && !table.hasTrait(type, UnitTrait.RESOURCE_CONTAINER) &&
-               !table.hasTrait(type, UnitTrait.FLYER);
+        return !table.has(UnitProperties.TRAITS, type, UnitTrait.BUILDING) && !table.has(UnitProperties.TRAITS, type, UnitTrait.RESOURCE_CONTAINER) &&
+               !table.has(UnitProperties.TRAITS, type, UnitTrait.FLYER);
     }
 
     private void separate(@NotNull SpatialIndex index, @NotNull Unit unit) {
@@ -840,6 +837,6 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
 
         UnitType type = otherUnit.getType();
 
-        return type == null || !requireAttached(this.unitTypes).hasTrait(type, UnitTrait.FLYER);
+        return type == null || !requireAttached(this.unitTypes).has(UnitProperties.TRAITS, type, UnitTrait.FLYER);
     }
 }

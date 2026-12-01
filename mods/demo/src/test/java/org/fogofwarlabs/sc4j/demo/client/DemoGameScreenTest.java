@@ -19,9 +19,10 @@ import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.client.world.Camera;
 import org.fogofwarlabs.sc4j.engine.client.world.PlacementLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.UnitSpriteLayer;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
-import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardHarvestSystem;
@@ -137,7 +138,7 @@ final class DemoGameScreenTest {
             UnitView unitView = view.getUnitView(unit);
             UnitType type = unitView.getType();
 
-            if (unitView.getOwner() == owner && type != null && game.getContent().getUnitTypes().hasTrait(type, trait)) {
+            if (unitView.getOwner() == owner && type != null && game.getContent().getTable(UnitType.KIND).has(UnitProperties.TRAITS, type, trait)) {
                 found.add(unit);
             }
         }
@@ -240,11 +241,11 @@ final class DemoGameScreenTest {
      * Finds a unit type of a faction that fights: no worker, no building, with a weapon.
      */
     private static @NotNull UnitType findFighterType(@NotNull Game game, @NotNull Faction faction) {
-        UnitTypeTable table = game.getContent().getUnitTypes();
+        TypeTable<UnitType> table = game.getContent().getTable(UnitType.KIND);
 
-        for (UnitType type : game.getContent().getDefinition().getUnitTypes().getTypes().getTypes()) {
-            if (table.getFaction(type) == faction && !table.hasTrait(type, UnitTrait.WORKER) && !table.hasTrait(type, UnitTrait.BUILDING) &&
-                table.getGroundWeapon(type) != null) {
+        for (UnitType type : game.getContent().getDefinition().getTypes(UnitType.KIND).getTypes()) {
+            if (table.get(UnitProperties.FACTION, type) == faction && !table.has(UnitProperties.TRAITS, type, UnitTrait.WORKER) &&
+                !table.has(UnitProperties.TRAITS, type, UnitTrait.BUILDING) && table.get(UnitProperties.GROUND_WEAPON, type) != null) {
                 return type;
             }
         }

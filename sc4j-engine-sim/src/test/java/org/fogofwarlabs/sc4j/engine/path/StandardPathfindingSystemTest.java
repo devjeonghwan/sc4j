@@ -1,7 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.path;
 
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
@@ -41,8 +43,8 @@ final class StandardPathfindingSystemTest {
     private final @NotNull TableUnitBounds bounds;
 
     StandardPathfindingSystemTest() {
-        this.soldier = new UnitType("soldier");
-        this.tower   = new UnitType("tower");
+        this.soldier = new UnitType(ContentId.of("test", "soldier"));
+        this.tower   = new UnitType(ContentId.of("test", "tower"));
         this.bounds  = new TableUnitBounds();
     }
 
@@ -302,16 +304,16 @@ final class StandardPathfindingSystemTest {
                 .useSystem(TableUnitBounds.KEY, context -> this.bounds)
                 .useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem(terrain, this.bounds));
 
-        builder.getContent().getUnitTypes().register(this.soldier, new UnitDefinition.Builder().setCollisionLeft(UNIT_EXTENT)
-                                                                                               .setCollisionUp(UNIT_EXTENT)
-                                                                                               .setCollisionRight(UNIT_EXTENT)
-                                                                                               .setCollisionDown(UNIT_EXTENT)
+        builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.COLLISION_LEFT, UNIT_EXTENT)
+                                                                                               .set(UnitProperties.COLLISION_UP, UNIT_EXTENT)
+                                                                                               .set(UnitProperties.COLLISION_RIGHT, UNIT_EXTENT)
+                                                                                               .set(UnitProperties.COLLISION_DOWN, UNIT_EXTENT)
                                                                                                .build());
-        builder.getContent().getUnitTypes().register(this.tower, new UnitDefinition.Builder().addTrait(UnitTrait.BUILDING)
-                                                                                             .setCollisionLeft(TOWER_EXTENT)
-                                                                                             .setCollisionUp(TOWER_EXTENT)
-                                                                                             .setCollisionRight(TOWER_EXTENT)
-                                                                                             .setCollisionDown(TOWER_EXTENT)
+        builder.getContent().register(this.tower, new TypeDefinition.Builder<>(UnitType.KIND).add(UnitProperties.TRAITS, UnitTrait.BUILDING)
+                                                                                             .set(UnitProperties.COLLISION_LEFT, TOWER_EXTENT)
+                                                                                             .set(UnitProperties.COLLISION_UP, TOWER_EXTENT)
+                                                                                             .set(UnitProperties.COLLISION_RIGHT, TOWER_EXTENT)
+                                                                                             .set(UnitProperties.COLLISION_DOWN, TOWER_EXTENT)
                                                                                              .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))

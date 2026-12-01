@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.computer;
 
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -15,8 +16,8 @@ final class ComputerSettingsTest {
     private final @NotNull OrderType attackMove;
 
     ComputerSettingsTest() {
-        this.gather     = new OrderType("gather");
-        this.attackMove = new OrderType("attack move");
+        this.gather     = new OrderType(ContentId.of("test", "gather"));
+        this.attackMove = new OrderType(ContentId.of("test", "attack-move"));
     }
 
     @Test

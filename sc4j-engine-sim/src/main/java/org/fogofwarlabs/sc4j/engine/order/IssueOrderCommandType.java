@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRef;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
@@ -23,19 +24,15 @@ import java.io.IOException;
  * sink.submit(player, orders, orders.create(game, unit, move, x, y, null, false));
  *}
  * <p>
- * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: the unit handle (four bytes, {@link EntityPool#createHandle}), the order type index
- * (two bytes), the target point (four bytes each), the target unit handle (four bytes, {@link #NO_UNIT} for none) and the queued flag (one byte,
- * {@code 0} or {@code 1}). Executing a command resolves the handles against the game's unit pool: a unit whose slot was freed or reused since,
- * a unit the issuing player does not own or an order type index outside the content does nothing; a stale target unit handle becomes no target
- * unit. A queued order is appended ({@link OrderSystem#queue}), any other replaces the unit's orders ({@link OrderSystem#issue}).
+ * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the unit (four bytes, {@link EntityRef#encode()}), the order type
+ * index (two bytes), the target point (four bytes each), a reference to the target unit (four bytes, {@link EntityRef#NONE} for none) and the queued
+ * flag (one byte, {@code 0} or {@code 1}). Executing a command resolves the references against the game's unit pool: a unit whose slot was freed or
+ * reused since, a unit the issuing player does not own or an order type index outside the content does nothing; a stale target unit reference
+ * becomes no target unit. A queued order is appended ({@link OrderSystem#queue}), any other replaces the unit's orders ({@link OrderSystem#issue}).
  * <p>
  * Determinism contract: executing a command changes only the ordered unit's orders, through the game's order system.
  */
 public final class IssueOrderCommandType implements CommandType<IssueOrderCommand> {
-    /**
-     * The target unit handle of a command without target unit.
-     */
-    public static final int NO_UNIT = 0;
     /**
      * The length of the encoded payload in bytes.
      */
@@ -85,8 +82,8 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
                                              @Nullable Unit targetUnit, boolean queued) {
         EntityPool<Unit> units = game.getUnits();
 
-        return new IssueOrderCommand(units.createHandle(unit), orderType.getIndex(), targetX, targetY,
-                                     targetUnit != null ? units.createHandle(targetUnit) : NO_UNIT, queued);
+        return new IssueOrderCommand(units.createRef(unit), game.getContent().getTable(OrderType.KIND).indexOf(orderType), targetX, targetY,
+                                     targetUnit != null ? units.createRef(targetUnit) : null, queued);
     }
 
     /**
@@ -98,18 +95,22 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
      */
     @Override
     public @NotNull IssueOrderCommand read(@NotNull CommandInput input) throws IOException {
-        int unitHandle = input.readInt();
+        EntityRef<Unit> unit = EntityRef.decode(input.readInt());
         int orderTypeIndex = input.readUnsignedShort();
         int targetX = input.readInt();
         int targetY = input.readInt();
-        int targetUnitHandle = input.readInt();
+        EntityRef<Unit> targetUnit = EntityRef.decode(input.readInt());
         int queued = input.readUnsignedByte();
 
         if (queued > 1) {
             throw Exceptions.newIOException("Invalid queued flag of an order command: {0}", queued);
         }
 
-        return new IssueOrderCommand(unitHandle, orderTypeIndex, targetX, targetY, targetUnitHandle, queued == 1);
+        if (unit == null) {
+            throw Exceptions.newIOException("The command names no unit.");
+        }
+
+        return new IssueOrderCommand(unit, orderTypeIndex, targetX, targetY, targetUnit, queued == 1);
     }
 
     /**
@@ -120,11 +121,11 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
      */
     @Override
     public void write(@NotNull IssueOrderCommand command, @NotNull CommandOutput output) {
-        output.writeInt(command.getUnitHandle())
+        output.writeInt(command.getUnit().encode())
               .writeShort(command.getOrderTypeIndex())
               .writeInt(command.getTargetX())
               .writeInt(command.getTargetY())
-              .writeInt(command.getTargetUnitHandle())
+              .writeInt(EntityRef.encode(command.getTargetUnit()))
               .writeByte(command.isQueued() ? 1 : 0);
     }
 
@@ -138,15 +139,15 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
     @Override
     public void execute(@NotNull Game game, @NotNull Player player, @NotNull IssueOrderCommand command) {
         EntityPool<Unit> units = game.getUnits();
-        TypeRegistry<OrderType> orderTypes = game.getContent().getDefinition().getOrderTypes().getTypes();
-        Unit unit = units.resolveHandle(command.getUnitHandle());
+        TypeRegistry<OrderType> orderTypes = game.getContent().getDefinition().getTypes(OrderType.KIND);
+        Unit unit = units.resolve(command.getUnit());
 
         if (unit == null || unit.getOwner() != player || command.getOrderTypeIndex() >= orderTypes.getCount()) {
             return;
         }
 
         OrderType orderType = orderTypes.get(command.getOrderTypeIndex());
-        Unit targetUnit = command.getTargetUnitHandle() != NO_UNIT ? units.resolveHandle(command.getTargetUnitHandle()) : null;
+        Unit targetUnit = units.resolve(command.getTargetUnit());
 
         if (command.isQueued()) {
             game.getOrders().queue(unit, orderType, command.getTargetX(), command.getTargetY(), targetUnit);

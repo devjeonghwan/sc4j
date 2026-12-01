@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.command;
 
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -161,6 +162,6 @@ public final class ConstructAction implements CommandAction {
     private boolean isWorker(@NotNull Unit unit) {
         UnitType type = unit.getType();
 
-        return type != null && this.game.getContent().getUnitTypes().hasTrait(type, UnitTrait.WORKER);
+        return type != null && this.game.getContent().getTable(UnitType.KIND).has(UnitProperties.TRAITS, type, UnitTrait.WORKER);
     }
 }

@@ -1,8 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.lifecycle;
 
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
-import org.fogofwarlabs.sc4j.engine.content.table.PlayerProgressTable;
-import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.table.PlayerTable;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -16,7 +18,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Removes units from the game and gives them to other players with the bookkeeping of the engine defaults: the owner's unit counts in the player
- * progress table and the supply of the unit's faction in the economy system, the spatial index, the orders and the movement. The engine combat
+ * table of the unit types and the supply of the unit's faction in the economy system, the spatial index, the orders and the movement. The engine combat
  * default removes its dead units here, the trigger and harvest defaults the units they remove or give away.
  * <p>
  * A unit counts towards its owner's unit count from its creation and towards the completed unit count and the supply it provides once it is
@@ -117,24 +119,24 @@ public final class UnitAccountingUtils {
             return;
         }
 
-        UnitTypeTable unitTypes = game.getContent().getUnitTypes();
-        PlayerProgressTable progress = game.getContent().getProgress();
+        TypeTable<UnitType> unitTypes = game.getContent().getTable(UnitType.KIND);
+        PlayerTable<UnitType> progress = game.getContent().getPlayerTable(UnitType.KIND);
         boolean completed = !game.hasSystem(ProductionSystem.KEY) || !game.getProduction().isUnderConstruction(unit);
-        Faction faction = unitTypes.getFaction(type);
+        Faction faction = unitTypes.get(UnitProperties.FACTION, type);
 
-        progress.setUnitCount(player, type, progress.getUnitCount(player, type) + sign);
+        progress.set(PlayerProperties.UNIT_COUNT, player, type, progress.get(PlayerProperties.UNIT_COUNT, player, type) + sign);
 
         if (completed) {
-            progress.setCompletedUnitCount(player, type, progress.getCompletedUnitCount(player, type) + sign);
+            progress.set(PlayerProperties.COMPLETED_UNIT_COUNT, player, type, progress.get(PlayerProperties.COMPLETED_UNIT_COUNT, player, type) + sign);
         }
 
         if (faction != null && game.hasSystem(EconomySystem.KEY)) {
             EconomySystem economy = game.getEconomy();
 
-            economy.addSupplyUsed(player, faction, sign * unitTypes.getSupplyRequired(type));
+            economy.addSupplyUsed(player, faction, sign * unitTypes.get(UnitProperties.SUPPLY_REQUIRED, type));
 
             if (completed) {
-                economy.addSupplyProvided(player, faction, sign * unitTypes.getSupplyProvided(type));
+                economy.addSupplyProvided(player, faction, sign * unitTypes.get(UnitProperties.SUPPLY_PROVIDED, type));
             }
         }
     }

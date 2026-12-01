@@ -1,7 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
-import org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -33,11 +34,11 @@ final class StandardOrderSystemTest {
     private int lastInstructionLimit;
 
     StandardOrderSystemTest() {
-        this.move    = new OrderType("move");
-        this.stop    = new OrderType("stop");
-        this.guard   = new OrderType("guard");
-        this.hunt    = new OrderType("hunt");
-        this.soldier = new UnitType("soldier");
+        this.move    = new OrderType(ContentId.of("test", "move"));
+        this.stop    = new OrderType(ContentId.of("test", "stop"));
+        this.guard   = new OrderType(ContentId.of("test", "guard"));
+        this.hunt    = new OrderType(ContentId.of("test", "hunt"));
+        this.soldier = new UnitType(ContentId.of("test", "soldier"));
 
         this.moveUpdates          = 0;
         this.lastInstructionLimit = 0;
@@ -151,12 +152,12 @@ final class StandardOrderSystemTest {
                 .setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).setOrders(ORDER_LIMIT).build())
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors));
 
-        builder.getContent().getOrderTypes().register(this.move, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.stop, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.guard, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.hunt, new OrderDefinition.Builder().build());
-        builder.getContent().getUnitTypes().register(this.soldier, new UnitDefinition.Builder().setIdleOrder(ControllerKind.HUMAN, this.guard)
-                                                                                               .setIdleOrder(ControllerKind.COMPUTER, this.hunt)
+        builder.getContent().register(this.move);
+        builder.getContent().register(this.stop);
+        builder.getContent().register(this.guard);
+        builder.getContent().register(this.hunt);
+        builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.guard)
+                                                                                               .put(UnitProperties.IDLE_ORDERS, ControllerKind.COMPUTER, this.hunt)
                                                                                                .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))

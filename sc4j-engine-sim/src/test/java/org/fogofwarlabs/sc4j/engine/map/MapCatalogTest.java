@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.map;
 
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.jetbrains.annotations.NotNull;
@@ -23,7 +24,7 @@ final class MapCatalogTest {
 
     @Test
     void require_should_return_the_map_of_the_same_name_and_digest() throws IOException {
-        JsonMapLoader loader = new JsonMapLoader(List.of(), List.of());
+        JsonMapLoader loader = new JsonMapLoader(new ContentRegistry());
         byte[] firstContents = MAP.formatted("first").getBytes(StandardCharsets.UTF_8);
         byte[] secondContents = MAP.formatted("second").getBytes(StandardCharsets.UTF_8);
         MapModel first = loader.read(firstContents, "first.json");

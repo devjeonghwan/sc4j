@@ -14,8 +14,8 @@ import org.fogofwarlabs.sc4j.engine.client.text.TextColorHook;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.StandardGameView;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
@@ -198,7 +198,7 @@ public final class DemoClient implements AutoCloseable {
     public static @NotNull String getName(@NotNull ContentType type) {
         StringBuilder name = new StringBuilder();
 
-        for (String word : type.getDebugName().split(String.valueOf(WORD_SEPARATOR))) {
+        for (String word : type.getId().getName().split(String.valueOf(WORD_SEPARATOR))) {
             if (word.isEmpty()) {
                 continue;
             }

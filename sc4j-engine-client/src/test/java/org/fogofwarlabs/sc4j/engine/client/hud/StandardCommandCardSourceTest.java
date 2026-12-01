@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.engine.client.hud;
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
 import org.fogofwarlabs.sc4j.engine.client.command.*;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
@@ -57,7 +56,7 @@ final class StandardCommandCardSourceTest {
     }
 
     private static @NotNull String describe(@NotNull CommandRefusal refusal) {
-        return refusal.describe(ContentType::getDebugName, ContentType::getDebugName, SUPPLY_NAME);
+        return refusal.describe(type -> type.getId().getName(), type -> type.getId().getName(), SUPPLY_NAME);
     }
 
     /**
@@ -93,7 +92,7 @@ final class StandardCommandCardSourceTest {
                                                                          new TrainUnitCommandType(TRAIN_ID),
                                                                          new ConstructBuildingCommandType(CONSTRUCT_ID, 0),
                                                                          new CancelProductionCommandType(CANCEL_ID, 0), null, List.of(),
-                                                                         ContentType::getDebugName, CARD_CELLS);
+                                                                         type -> type.getId().getName(), CARD_CELLS);
         OrderedSelection selection = new OrderedSelection(SELECTION_CAPACITY);
         CommandTranslator translator = new CommandTranslator(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
         List<CommandRefusal> refusals = new ArrayList<>();
@@ -162,7 +161,7 @@ final class StandardCommandCardSourceTest {
                                                                          new TrainUnitCommandType(TRAIN_ID),
                                                                          new ConstructBuildingCommandType(CONSTRUCT_ID, 0),
                                                                          new CancelProductionCommandType(CANCEL_ID, 0), null, List.of(),
-                                                                         ContentType::getDebugName, CARD_CELLS);
+                                                                         type -> type.getId().getName(), CARD_CELLS);
         OrderedSelection selection = new OrderedSelection(SELECTION_CAPACITY);
         CommandTranslator translator = new CommandTranslator(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
         Unit keep = production.createUnit(player, content.getKeep(), KEEP_X, KEEP_Y, 0);
@@ -224,7 +223,7 @@ final class StandardCommandCardSourceTest {
                                                                          new ConstructBuildingCommandType(CONSTRUCT_ID, 0),
                                                                          new CancelProductionCommandType(CANCEL_ID, 0),
                                                                          new SetRallyPointCommandType(RALLY_ID), List.of(),
-                                                                         ContentType::getDebugName, CARD_CELLS);
+                                                                         type -> type.getId().getName(), CARD_CELLS);
         OrderedSelection selection = new OrderedSelection(SELECTION_CAPACITY);
         CommandTranslator translator = new CommandTranslator(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
         Unit keep = production.createUnit(player, content.getKeep(), KEEP_X, KEEP_Y, 0);

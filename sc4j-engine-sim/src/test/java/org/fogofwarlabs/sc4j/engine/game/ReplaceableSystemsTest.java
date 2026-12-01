@@ -1,16 +1,17 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
-import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
@@ -43,7 +44,7 @@ final class ReplaceableSystemsTest {
     private static final int INCOME = 3;
     private static final int UNIT_COST = 50;
 
-    private static final @NotNull ResourceKind GOLD = new ResourceKind("gold");
+    private static final @NotNull ResourceKind GOLD = new ResourceKind(ContentId.of("test", "gold"));
     private static final @NotNull SystemKey<WorldSystem> WORLD = SystemKey.of("world", WorldSystem.class);
     private static final @NotNull HookPoint<ArrivalHook> ARRIVAL = HookPoint.of("test.arrival", ArrivalHook.class, HookComposition.EVERY_IN_ORDER);
     private static final @NotNull HookPoint<StepHook> STEP = HookPoint.of("test.step", StepHook.class, HookComposition.CHAINED);
@@ -130,10 +131,8 @@ final class ReplaceableSystemsTest {
         @Override
         public void run(@NotNull Game game) {
             EntityPool<Unit> pool = requireValue(this.units);
-            SlotList used = pool.getUsedSlots();
-
-            for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-                this.step(pool.get(index));
+            for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+                this.step(unit);
             }
         }
 
@@ -175,28 +174,31 @@ final class ReplaceableSystemsTest {
      * Holds one amount per player and resource kind; supply is not used by the test world and stays {@code 0}.
      */
     private static final class LedgerEconomySystem implements EconomySystem, StateHashContributor {
+        private @NotNull TypeRegistry<ResourceKind> resourceKinds;
         private int resourceKindCount;
         private int @NotNull [] amounts;
 
         private LedgerEconomySystem() {
+            this.resourceKinds     = new TypeRegistry<>("resource kind");
             this.resourceKindCount = 0;
             this.amounts           = new int[0];
         }
 
         @Override
         public void attach(@NotNull Game game) {
-            this.resourceKindCount = game.getContent().getDefinition().getResourceKinds().getCount();
+            this.resourceKinds     = game.getContent().getDefinition().getTypes(ResourceKind.KIND);
+            this.resourceKindCount = this.resourceKinds.getCount();
             this.amounts           = new int[game.getPlayerCount() * this.resourceKindCount];
         }
 
         @Override
         public int getAmount(@NotNull Player player, @NotNull ResourceKind resourceKind) {
-            return this.amounts[player.getIndex() * this.resourceKindCount + resourceKind.getIndex()];
+            return this.amounts[player.getIndex() * this.resourceKindCount + this.resourceKinds.indexOf(resourceKind)];
         }
 
         @Override
         public void setAmount(@NotNull Player player, @NotNull ResourceKind resourceKind, int amount) {
-            this.amounts[player.getIndex() * this.resourceKindCount + resourceKind.getIndex()] = amount;
+            this.amounts[player.getIndex() * this.resourceKindCount + this.resourceKinds.indexOf(resourceKind)] = amount;
         }
 
         @Override
@@ -269,7 +271,6 @@ final class ReplaceableSystemsTest {
      * arrived in an earlier movement phase a new random destination.
      */
     private static final class WorldSystem implements GameSystem, TickPhase {
-
         private final int playerCount;
         private final @NotNull ResourceCost unitCost;
 
@@ -319,11 +320,7 @@ final class ReplaceableSystemsTest {
                 }
             }
 
-            SlotList used = pool.getUsedSlots();
-
-            for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-                Unit unit = pool.get(index);
-
+            for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
                 if (moving.isAtDestination(unit)) {
                     this.giveDestination(unit);
                 }
@@ -443,7 +440,7 @@ final class ReplaceableSystemsTest {
                                                                      .addTickPhase(WORLD)
                                                                      .addTickPhase(MovementSystem.KEY, movement -> (GridMovementSystem) movement);
 
-        builder.getContent().getResourceKinds().register(GOLD);
+        builder.getContent().register(GOLD);
         hooks.accept(builder);
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))

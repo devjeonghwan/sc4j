@@ -25,7 +25,7 @@ final class PictureBoxStyleTest {
         Picture fill = new Picture(1, 1, PixelLayer.ofRgba(new int[1]));
         Picture picture = new Picture(1, 1, PixelLayer.ofRgba(new int[1]));
 
-        Files.writeString(folder.resolve("pack.json"), "{\"format\": 1}", StandardCharsets.UTF_8);
+        Files.writeString(folder.resolve("pack.json"), "{\"format\": 1, \"namespace\": \"test\"}", StandardCharsets.UTF_8);
 
         try (StandardPack pack = StandardPack.open(folder);
              PictureRenderer renderer = new PictureRenderer(new ImageCanvas(1, 1), pack)) {

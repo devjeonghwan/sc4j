@@ -6,10 +6,9 @@ import org.fogofwarlabs.sc4j.engine.client.display.DetailUtils;
 import org.fogofwarlabs.sc4j.engine.client.world.ProjectileSprite;
 import org.fogofwarlabs.sc4j.engine.client.world.UnitPose;
 import org.fogofwarlabs.sc4j.engine.client.world.UnitSprite;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
-import org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
@@ -21,6 +20,7 @@ import java.io.IOException;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Binds the demo's unit types to their sprite sheets in the pack (the sheet of a type has the type's id) and to the frame columns of the
@@ -80,24 +80,22 @@ public final class DemoSprites {
      */
     public static @NotNull DemoSprites load(@NotNull DemoContent content, @NotNull ContentDefinition definition) throws IOException {
         Map<UnitType, UnitSprite> sprites = new IdentityHashMap<>();
-        DefinitionRegistry<UnitType, UnitDefinition> unitTypes = definition.getUnitTypes();
-
         for (UnitType type : content.getUnitTypes()) {
-            String id = type.getDebugName();
+            String id = type.getId().getName();
 
             if (!content.getPack().getSpriteSheetIds().contains(id)) {
                 continue;
             }
 
             DetailSet<SpriteSheet> sheets = DetailUtils.loadSpriteSheets(content.getPack(), ResourceKey.of(id));
-            int traits = unitTypes.getDefinition(type).getTraits();
+            Set<UnitTrait> traits = definition.getDefinition(type).get(UnitProperties.TRAITS);
 
-            if ((traits & UnitTrait.BUILDING.getMask()) != 0) {
+            if (traits.contains(UnitTrait.BUILDING)) {
                 sprites.put(type, new UnitSprite.Builder(sheets, 1)
                         .setColumns(UnitPose.CONSTRUCTING, FOUNDATION_COLUMN, FRAME_COLUMN, HALF_COLUMN)
                         .setColumns(UnitPose.IDLE, DONE_COLUMN)
                         .build());
-            } else if ((traits & UnitTrait.RESOURCE_CONTAINER.getMask()) != 0) {
+            } else if (traits.contains(UnitTrait.RESOURCE_CONTAINER)) {
                 sprites.put(type, new UnitSprite.Builder(sheets, 1).setColumns(UnitPose.IDLE, IDLE_COLUMN).build());
             } else {
                 sprites.put(type, new UnitSprite.Builder(sheets, UNIT_FACINGS)
@@ -111,9 +109,9 @@ public final class DemoSprites {
 
         Map<MotionProfile, ProjectileSprite> projectiles = new IdentityHashMap<>();
 
-        for (MotionProfile type : definition.getMotionProfiles().getTypes().getTypes()) {
+        for (MotionProfile type : definition.getTypes(MotionProfile.KIND).getTypes()) {
             for (ProjectileArt art : PROJECTILES) {
-                if (art.id.equals(type.getDebugName())) {
+                if (art.id.equals(type.getId().getName())) {
                     DetailSet<SpriteSheet> flight = DetailUtils.loadSpriteSheets(content.getPack(), ResourceKey.of(art.id));
                     DetailSet<SpriteSheet> impact = DetailUtils.loadSpriteSheets(content.getPack(), ResourceKey.of(art.impactId));
 

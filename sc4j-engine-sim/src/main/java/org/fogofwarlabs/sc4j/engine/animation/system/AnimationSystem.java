@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.animation.system;
 
-import org.fogofwarlabs.sc4j.engine.animation.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
+import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.entity.Image;
-import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -13,8 +13,8 @@ import org.jetbrains.annotations.NotNull;
  * The engine default is {@link StandardAnimationSystem}; a mod replaces the whole system by registering another
  * implementation under {@link #KEY}.
  * <p>
- * The animation set of an image is the set of its image type: {@link AnimationLibrary#getSet} of the index of
- * {@link Image#getType()}.
+ * The animation set of an image is the set its image type ({@link Image#getType()}) names in the per-game image type table, a set of the
+ * content's animation library ({@link AnimationLibrary}).
  * <p>
  * Determinism contract: images are updated once per running tick, in pool order of the used image slots, after the
  * phases registered before the animation phase; random values come only from the game generator with the system's one

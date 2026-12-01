@@ -5,7 +5,8 @@ import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
@@ -160,7 +161,7 @@ final class OverlayLobbyTest {
 
         this.scenario = new ClientScenario();
         this.clock    = this.scenario.getClock()::getEpochMillis;
-        this.codec    = new GameSetupCodec(List.of(new Faction("north"), new Faction("south")), List.of());
+        this.codec    = new GameSetupCodec(List.of(new Faction(ContentId.of("test", "north")), new Faction(ContentId.of("test", "south"))), List.of());
         this.hostMaps = new MemoryMaps();
         this.map      = MapReference.create("Ford", mapContents);
         this.lobbies  = new ArrayList<>();

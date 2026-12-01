@@ -9,14 +9,14 @@ import org.fogofwarlabs.sc4j.engine.computer.StandardComputerController;
 import org.fogofwarlabs.sc4j.engine.computer.StandardComputerPlayerSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.*;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
-import org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.*;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.economy.*;
@@ -146,41 +146,41 @@ public final class SkirmishScenario {
      * Creates a {@link SkirmishScenario} instance with its content types.
      */
     public SkirmishScenario() {
-        this.gold            = new ResourceKind("gold");
-        this.wardens         = new Faction("wardens");
-        this.raiders         = new Faction("raiders");
-        this.walker          = new MotionProfile("walker");
-        this.runner          = new MotionProfile("runner");
-        this.arrow           = new MotionProfile("arrow");
-        this.spear           = new WeaponType("spear");
-        this.bow             = new WeaponType("bow");
-        this.club            = new WeaponType("club");
-        this.sling           = new WeaponType("sling");
-        this.idle            = new OrderType("idle");
-        this.guard           = new OrderType("guard");
-        this.move            = new OrderType("move");
-        this.stop            = new OrderType("stop");
-        this.attack          = new OrderType("attack");
-        this.attackMove      = new OrderType("attack move");
-        this.patrol          = new OrderType("patrol");
-        this.holdPosition    = new OrderType("hold position");
-        this.gather          = new OrderType("gather");
-        this.returnResources = new OrderType("return resources");
-        this.build           = new OrderType("build");
-        this.goldMine        = new UnitType("gold mine");
-        this.keeper          = new UnitType("keeper");
-        this.keep            = new UnitType("keep");
-        this.granary         = new UnitType("granary");
-        this.barracks        = new UnitType("barracks");
-        this.spearman        = new UnitType("spearman");
-        this.archer          = new UnitType("archer");
-        this.thrall          = new UnitType("thrall");
-        this.lodge           = new UnitType("lodge");
-        this.pen             = new UnitType("pen");
-        this.warcamp         = new UnitType("warcamp");
-        this.brute           = new UnitType("brute");
-        this.slinger         = new UnitType("slinger");
-        this.scout           = new UnitType("scout");
+        this.gold            = new ResourceKind(ContentId.of("test", "gold"));
+        this.wardens         = new Faction(ContentId.of("test", "wardens"));
+        this.raiders         = new Faction(ContentId.of("test", "raiders"));
+        this.walker          = new MotionProfile(ContentId.of("test", "walker"));
+        this.runner          = new MotionProfile(ContentId.of("test", "runner"));
+        this.arrow           = new MotionProfile(ContentId.of("test", "arrow"));
+        this.spear           = new WeaponType(ContentId.of("test", "spear"));
+        this.bow             = new WeaponType(ContentId.of("test", "bow"));
+        this.club            = new WeaponType(ContentId.of("test", "club"));
+        this.sling           = new WeaponType(ContentId.of("test", "sling"));
+        this.idle            = new OrderType(ContentId.of("test", "idle"));
+        this.guard           = new OrderType(ContentId.of("test", "guard"));
+        this.move            = new OrderType(ContentId.of("test", "move"));
+        this.stop            = new OrderType(ContentId.of("test", "stop"));
+        this.attack          = new OrderType(ContentId.of("test", "attack"));
+        this.attackMove      = new OrderType(ContentId.of("test", "attack-move"));
+        this.patrol          = new OrderType(ContentId.of("test", "patrol"));
+        this.holdPosition    = new OrderType(ContentId.of("test", "hold-position"));
+        this.gather          = new OrderType(ContentId.of("test", "gather"));
+        this.returnResources = new OrderType(ContentId.of("test", "return-resources"));
+        this.build           = new OrderType(ContentId.of("test", "build"));
+        this.goldMine        = new UnitType(ContentId.of("test", "gold-mine"));
+        this.keeper          = new UnitType(ContentId.of("test", "keeper"));
+        this.keep            = new UnitType(ContentId.of("test", "keep"));
+        this.granary         = new UnitType(ContentId.of("test", "granary"));
+        this.barracks        = new UnitType(ContentId.of("test", "barracks"));
+        this.spearman        = new UnitType(ContentId.of("test", "spearman"));
+        this.archer          = new UnitType(ContentId.of("test", "archer"));
+        this.thrall          = new UnitType(ContentId.of("test", "thrall"));
+        this.lodge           = new UnitType(ContentId.of("test", "lodge"));
+        this.pen             = new UnitType(ContentId.of("test", "pen"));
+        this.warcamp         = new UnitType(ContentId.of("test", "warcamp"));
+        this.brute           = new UnitType(ContentId.of("test", "brute"));
+        this.slinger         = new UnitType(ContentId.of("test", "slinger"));
+        this.scout           = new UnitType(ContentId.of("test", "scout"));
         this.bounds          = new TableUnitBounds();
     }
 
@@ -190,6 +190,20 @@ public final class SkirmishScenario {
     public @NotNull List<@NotNull UnitType> getUnitTypes() {
         return List.of(this.goldMine, this.keeper, this.keep, this.granary, this.barracks, this.spearman, this.archer, this.thrall, this.lodge,
                        this.pen, this.warcamp, this.brute, this.slinger, this.scout);
+    }
+
+    /**
+     * Creates a content registry with the content of the scenario registered: the schema and the types a map names, for reading a map before
+     * the game definition is built.
+     *
+     * @return the created content registry, open
+     */
+    public @NotNull ContentRegistry createSchema() {
+        ContentRegistry registry = new ContentRegistry();
+
+        this.registerContent(registry);
+
+        return registry;
     }
 
     /**
@@ -334,8 +348,8 @@ public final class SkirmishScenario {
      */
     public void prepare(@NotNull Game game) {
         for (int index = 0; index < game.getPlayerCount(); index++) {
-            for (UnitType type : game.getContent().getDefinition().getUnitTypes().getTypes().getTypes()) {
-                game.getContent().getProgress().setUnitAvailable(game.getPlayer(index), type, true);
+            for (UnitType type : game.getContent().getDefinition().getTypes(UnitType.KIND).getTypes()) {
+                game.getContent().getPlayerTable(UnitType.KIND).set(PlayerProperties.UNIT_AVAILABLE, game.getPlayer(index), type, true);
             }
 
             game.getEconomy().setAmount(game.getPlayer(index), this.gold, START_GOLD);
@@ -362,129 +376,132 @@ public final class SkirmishScenario {
     }
 
     private void registerContent(@NotNull ContentRegistry content) {
-        content.getResourceKinds().register(this.gold);
+        content.register(this.gold);
 
         for (OrderType order : List.of(this.idle, this.guard, this.move, this.stop, this.attack, this.attackMove, this.patrol, this.holdPosition,
                                        this.gather, this.returnResources, this.build)) {
-            content.getOrderTypes().register(order, new OrderDefinition.Builder().build());
+            content.register(order);
         }
 
-        content.getMotionProfiles().register(this.walker, new MotionProfileDefinition.Builder().setTopSpeed(320)
-                                                                                               .setAcceleration(64)
-                                                                                               .setStoppingDistance(1024)
-                                                                                               .setTurnRate(40)
-                                                                                               .build());
-        content.getMotionProfiles().register(this.runner, new MotionProfileDefinition.Builder().setTopSpeed(384)
-                                                                                               .setAcceleration(64)
-                                                                                               .setStoppingDistance(1280)
-                                                                                               .setTurnRate(40)
-                                                                                               .build());
-        content.getMotionProfiles().register(this.arrow, new MotionProfileDefinition.Builder().setTopSpeed(1536)
-                                                                                              .setAcceleration(1536)
-                                                                                              .setStoppingDistance(0)
-                                                                                              .setTurnRate(127)
-                                                                                              .build());
-        content.getWeaponTypes().register(this.spear, this.createWeapon(7, 22, 20).build());
-        content.getWeaponTypes().register(this.bow, this.createWeapon(5, 28, 96).setProjectile(this.arrow).build());
-        content.getWeaponTypes().register(this.club, this.createWeapon(9, 26, 20).build());
-        content.getWeaponTypes().register(this.sling, this.createWeapon(4, 30, 88).setProjectile(this.arrow)
-                                                          .setHoming(false)
-                                                          .setSplashInnerRadius(6)
-                                                          .setSplashMiddleRadius(12)
-                                                          .setSplashOuterRadius(18)
-                                                          .build());
-        content.getFactions().register(this.wardens, new FactionDefinition.Builder().setWorker(this.keeper)
-                                                                                    .setTownHall(this.keep)
-                                                                                    .setSupplyProvider(this.granary)
-                                                                                    .addResourceKind(this.gold)
-                                                                                    .addStartUnit(this.keeper)
-                                                                                    .addStartUnit(this.keeper)
-                                                                                    .addStartUnit(this.keeper)
-                                                                                    .addStartUnit(this.keeper)
-                                                                                    .build());
-        content.getFactions().register(this.raiders, new FactionDefinition.Builder().setWorker(this.thrall)
-                                                                                    .setTownHall(this.lodge)
-                                                                                    .setSupplyProvider(this.pen)
-                                                                                    .addResourceKind(this.gold)
-                                                                                    .addStartUnit(this.thrall)
-                                                                                    .addStartUnit(this.thrall)
-                                                                                    .addStartUnit(this.thrall)
-                                                                                    .addStartUnit(this.thrall)
-                                                                                    .build());
-        content.getUnitTypes().register(this.goldMine, this.createBox(TILE_SIZE - 1).addTrait(UnitTrait.RESOURCE_CONTAINER)
-                                                           .setPlacementWidth(2 * TILE_SIZE)
-                                                           .setPlacementHeight(2 * TILE_SIZE)
-                                                           .build());
+        content.register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 320)
+                                                                                      .set(MotionProperties.ACCELERATION, 64)
+                                                                                      .set(MotionProperties.STOPPING_DISTANCE, 1024)
+                                                                                      .set(MotionProperties.TURN_RATE, 40)
+                                                                                      .build());
+        content.register(this.runner, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 384)
+                                                                                      .set(MotionProperties.ACCELERATION, 64)
+                                                                                      .set(MotionProperties.STOPPING_DISTANCE, 1280)
+                                                                                      .set(MotionProperties.TURN_RATE, 40)
+                                                                                      .build());
+        content.register(this.arrow, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 1536)
+                                                                                     .set(MotionProperties.ACCELERATION, 1536)
+                                                                                     .set(MotionProperties.STOPPING_DISTANCE, 0)
+                                                                                     .set(MotionProperties.TURN_RATE, 127)
+                                                                                     .build());
+        content.register(this.spear, this.createWeapon(7, 22, 20).build());
+        content.register(this.bow, this.createWeapon(5, 28, 96).set(WeaponProperties.PROJECTILE, this.arrow).build());
+        content.register(this.club, this.createWeapon(9, 26, 20).build());
+        content.register(this.sling, this.createWeapon(4, 30, 88).set(WeaponProperties.PROJECTILE, this.arrow)
+                                                                 .set(WeaponProperties.HOMING, false)
+                                                                 .set(WeaponProperties.SPLASH_INNER_RADIUS, 6)
+                                                                 .set(WeaponProperties.SPLASH_MIDDLE_RADIUS, 12)
+                                                                 .set(WeaponProperties.SPLASH_OUTER_RADIUS, 18)
+                                                                 .build());
+        content.register(this.wardens, new TypeDefinition.Builder<>(Faction.KIND).set(FactionProperties.WORKER, this.keeper)
+                                                                                 .set(FactionProperties.TOWN_HALL, this.keep)
+                                                                                 .set(FactionProperties.SUPPLY_PROVIDER, this.granary)
+                                                                                 .add(FactionProperties.RESOURCE_KINDS, this.gold)
+                                                                                 .add(FactionProperties.START_UNITS, this.keeper)
+                                                                                 .add(FactionProperties.START_UNITS, this.keeper)
+                                                                                 .add(FactionProperties.START_UNITS, this.keeper)
+                                                                                 .add(FactionProperties.START_UNITS, this.keeper)
+                                                                                 .build());
+        content.register(this.raiders, new TypeDefinition.Builder<>(Faction.KIND).set(FactionProperties.WORKER, this.thrall)
+                                                                                 .set(FactionProperties.TOWN_HALL, this.lodge)
+                                                                                 .set(FactionProperties.SUPPLY_PROVIDER, this.pen)
+                                                                                 .add(FactionProperties.RESOURCE_KINDS, this.gold)
+                                                                                 .add(FactionProperties.START_UNITS, this.thrall)
+                                                                                 .add(FactionProperties.START_UNITS, this.thrall)
+                                                                                 .add(FactionProperties.START_UNITS, this.thrall)
+                                                                                 .add(FactionProperties.START_UNITS, this.thrall)
+                                                                                 .build());
+        content.register(this.goldMine, this.createBox(TILE_SIZE - 1).add(UnitProperties.TRAITS, UnitTrait.RESOURCE_CONTAINER)
+                                                                     .set(UnitProperties.PLACEMENT_WIDTH, 2 * TILE_SIZE)
+                                                                     .set(UnitProperties.PLACEMENT_HEIGHT, 2 * TILE_SIZE)
+                                                                     .build());
         this.registerFaction(content, this.wardens, this.keeper, this.keep, this.granary, this.barracks, this.spearman, this.archer, this.walker,
                              this.spear, this.bow);
         this.registerFaction(content, this.raiders, this.thrall, this.lodge, this.pen, this.warcamp, this.brute, this.slinger, this.runner, this.club,
                              this.sling);
-        content.getUnitTypes().register(this.scout, this.createBox(5).setMotionProfile(this.runner)
-                                                        .setHitPoints(30)
-                                                        .setSightRange(9)
-                                                        .setIdleOrder(ControllerKind.HUMAN, this.idle)
-                                                        .build());
+        content.register(this.scout, this.createBox(5).set(UnitProperties.MOTION_PROFILE, this.runner)
+                                                      .set(UnitProperties.HIT_POINTS, 30)
+                                                      .set(UnitProperties.SIGHT_RANGE, 9)
+                                                      .put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.idle)
+                                                      .build());
     }
 
     private void registerFaction(@NotNull ContentRegistry content, @NotNull Faction faction, @NotNull UnitType worker, @NotNull UnitType hall,
                                  @NotNull UnitType supply, @NotNull UnitType producer, @NotNull UnitType melee, @NotNull UnitType ranged,
                                  @NotNull MotionProfile motionProfile, @NotNull WeaponType meleeWeapon, @NotNull WeaponType rangedWeapon) {
-        content.getUnitTypes().register(worker, this.createUnit(faction, motionProfile, 6, 40, 50, 60).addTrait(UnitTrait.WORKER)
-                                                    .setIdleOrder(ControllerKind.HUMAN, this.idle)
-                                                    .setIdleOrder(ControllerKind.COMPUTER, this.idle)
-                                                    .build());
-        content.getUnitTypes().register(hall, this.createBuilding(faction, 3, 600, 400, 600).addTrait(UnitTrait.RESOURCE_DEPOT)
-                                                  .setSupplyProvided(10)
-                                                  .build());
-        content.getUnitTypes().register(supply, this.createBuilding(faction, 2, 200, 100, 240).setSupplyProvided(8).build());
-        content.getUnitTypes().register(producer, this.createBuilding(faction, 2, 400, 150, 360).build());
-        content.getUnitTypes().register(melee, this.createFighter(faction, motionProfile, 70, 50, 150).setGroundWeapon(meleeWeapon)
-                                                   .setArmor(1)
-                                                   .build());
-        content.getUnitTypes().register(ranged, this.createFighter(faction, motionProfile, 45, 60, 180).setGroundWeapon(rangedWeapon).build());
+        content.register(worker, this.createUnit(faction, motionProfile, 6, 40, 50, 60).add(UnitProperties.TRAITS, UnitTrait.WORKER)
+                                                                                       .put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.idle)
+                                                                                       .put(UnitProperties.IDLE_ORDERS, ControllerKind.COMPUTER, this.idle)
+                                                                                       .build());
+        content.register(hall, this.createBuilding(faction, 3, 600, 400, 600).add(UnitProperties.TRAITS, UnitTrait.RESOURCE_DEPOT)
+                                                                             .set(UnitProperties.SUPPLY_PROVIDED, 10)
+                                                                             .build());
+        content.register(supply, this.createBuilding(faction, 2, 200, 100, 240).set(UnitProperties.SUPPLY_PROVIDED, 8).build());
+        content.register(producer, this.createBuilding(faction, 2, 400, 150, 360).build());
+        content.register(melee, this.createFighter(faction, motionProfile, 70, 50, 150).set(UnitProperties.GROUND_WEAPON, meleeWeapon)
+                                                                                       .set(UnitProperties.ARMOR, 1)
+                                                                                       .build());
+        content.register(ranged, this.createFighter(faction, motionProfile, 45, 60, 180).set(UnitProperties.GROUND_WEAPON, rangedWeapon).build());
     }
 
-    private @NotNull UnitDefinition.Builder createBox(int extent) {
-        return new UnitDefinition.Builder().setCollisionLeft(extent).setCollisionUp(extent).setCollisionRight(extent).setCollisionDown(extent);
+    private @NotNull TypeDefinition.Builder<UnitType> createBox(int extent) {
+        return new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.COLLISION_LEFT, extent)
+                                                          .set(UnitProperties.COLLISION_UP, extent)
+                                                          .set(UnitProperties.COLLISION_RIGHT, extent)
+                                                          .set(UnitProperties.COLLISION_DOWN, extent);
     }
 
-    private @NotNull UnitDefinition.Builder createUnit(@NotNull Faction faction, @NotNull MotionProfile motionProfile, int extent, int hitPoints,
-                                                       int cost, int buildTime) {
-        return this.createBox(extent).setFaction(faction)
-                   .setMotionProfile(motionProfile)
-                   .setHitPoints(hitPoints)
-                   .setSightRange(7)
-                   .setCost(ResourceCost.of(this.gold, cost))
-                   .setBuildTime(buildTime)
-                   .setSupplyRequired(1);
+    private @NotNull TypeDefinition.Builder<UnitType> createUnit(@NotNull Faction faction, @NotNull MotionProfile motionProfile, int extent,
+                                                                 int hitPoints, int cost, int buildTime) {
+        return this.createBox(extent).set(UnitProperties.FACTION, faction)
+                   .set(UnitProperties.MOTION_PROFILE, motionProfile)
+                   .set(UnitProperties.HIT_POINTS, hitPoints)
+                   .set(UnitProperties.SIGHT_RANGE, 7)
+                   .set(UnitProperties.COST, ResourceCost.of(this.gold, cost))
+                   .set(UnitProperties.BUILD_TIME, buildTime)
+                   .set(UnitProperties.SUPPLY_REQUIRED, 1);
     }
 
-    private @NotNull UnitDefinition.Builder createFighter(@NotNull Faction faction, @NotNull MotionProfile motionProfile, int hitPoints,
-                                                          int cost, int buildTime) {
-        return this.createUnit(faction, motionProfile, 7, hitPoints, cost, buildTime).setSupplyRequired(2)
-                   .setTargetAcquisitionRange(160)
-                   .setIdleOrder(ControllerKind.HUMAN, this.guard)
-                   .setIdleOrder(ControllerKind.COMPUTER, this.guard);
+    private @NotNull TypeDefinition.Builder<UnitType> createFighter(@NotNull Faction faction, @NotNull MotionProfile motionProfile, int hitPoints,
+                                                                    int cost, int buildTime) {
+        return this.createUnit(faction, motionProfile, 7, hitPoints, cost, buildTime).set(UnitProperties.SUPPLY_REQUIRED, 2)
+                   .set(UnitProperties.TARGET_ACQUISITION_RANGE, 160)
+                   .put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.guard)
+                   .put(UnitProperties.IDLE_ORDERS, ControllerKind.COMPUTER, this.guard);
     }
 
-    private @NotNull UnitDefinition.Builder createBuilding(@NotNull Faction faction, int tiles, int hitPoints, int cost, int buildTime) {
-        return this.createBox(tiles * TILE_SIZE / 2 - 1).setFaction(faction)
-                   .addTrait(UnitTrait.BUILDING)
-                   .setHitPoints(hitPoints)
-                   .setArmor(1)
-                   .setSightRange(8)
-                   .setCost(ResourceCost.of(this.gold, cost))
-                   .setBuildTime(buildTime)
-                   .setPlacementWidth(tiles * TILE_SIZE)
-                   .setPlacementHeight(tiles * TILE_SIZE);
+    private @NotNull TypeDefinition.Builder<UnitType> createBuilding(@NotNull Faction faction, int tiles, int hitPoints, int cost, int buildTime) {
+        return this.createBox(tiles * TILE_SIZE / 2 - 1).set(UnitProperties.FACTION, faction)
+                   .add(UnitProperties.TRAITS, UnitTrait.BUILDING)
+                   .set(UnitProperties.HIT_POINTS, hitPoints)
+                   .set(UnitProperties.ARMOR, 1)
+                   .set(UnitProperties.SIGHT_RANGE, 8)
+                   .set(UnitProperties.COST, ResourceCost.of(this.gold, cost))
+                   .set(UnitProperties.BUILD_TIME, buildTime)
+                   .set(UnitProperties.PLACEMENT_WIDTH, tiles * TILE_SIZE)
+                   .set(UnitProperties.PLACEMENT_HEIGHT, tiles * TILE_SIZE);
     }
 
-    private @NotNull WeaponDefinition.Builder createWeapon(int damage, int cooldown, int range) {
-        return new WeaponDefinition.Builder().setDamage(damage)
-                                             .setDamageFactor(1)
-                                             .setCooldown(cooldown)
-                                             .setMaximumRange(range)
-                                             .addTarget(WeaponTarget.GROUND);
+    private @NotNull TypeDefinition.Builder<WeaponType> createWeapon(int damage, int cooldown, int range) {
+        return new TypeDefinition.Builder<>(WeaponType.KIND).set(WeaponProperties.DAMAGE, damage)
+                                                            .set(WeaponProperties.DAMAGE_FACTOR, 1)
+                                                            .set(WeaponProperties.COOLDOWN, cooldown)
+                                                            .set(WeaponProperties.MAXIMUM_RANGE, range)
+                                                            .add(WeaponProperties.TARGETS, WeaponTarget.GROUND);
     }
 
     private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext, Unit>> behaviors) {

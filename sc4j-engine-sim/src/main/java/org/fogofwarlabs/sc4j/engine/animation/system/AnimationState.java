@@ -4,6 +4,8 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationSet;
+import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -31,7 +33,7 @@ import java.util.Arrays;
  * hold.
  * <p>
  * Determinism contract: the state hash mixes every index in ascending order: the set index, the kind index and the
- * program index ({@code -1} for none), the position, the wait timer, the call depth, every call stack entry and the
+ * program index in the library of the state ({@code -1} for none), the position, the wait timer, the call depth, every call stack entry and the
  * running flag.
  */
 public final class AnimationState implements StateHashContributor {
@@ -43,8 +45,9 @@ public final class AnimationState implements StateHashContributor {
     /**
      * The index mixed into the state hash for a missing set or program.
      */
-    private static final int NO_INDEX = -1;
+    private static final int NO_INDEX = TypeRegistry.NO_INDEX;
 
+    private final @NotNull AnimationLibrary library;
     private final int callStackCapacity;
     private int length;
 
@@ -60,15 +63,17 @@ public final class AnimationState implements StateHashContributor {
     /**
      * Creates an {@link AnimationState} instance in which no object runs an animation.
      *
+     * @param library           the library whose sets, kinds and programs the objects run
      * @param length            the number of indices, at least {@code 0}
      * @param callStackCapacity the number of return positions each call stack holds, at least {@code 0}
      * @throws IllegalArgumentException if a value is negative
      */
-    public AnimationState(int length, int callStackCapacity) {
+    public AnimationState(@NotNull AnimationLibrary library, int length, int callStackCapacity) {
         if (length < 0 || callStackCapacity < 0) {
             throw Exceptions.newIllegalArgumentException("Invalid animation state of {0} indices and call stacks of {1}", length, callStackCapacity);
         }
 
+        this.library           = library;
         this.callStackCapacity = callStackCapacity;
         this.length            = length;
 
@@ -82,6 +87,13 @@ public final class AnimationState implements StateHashContributor {
         this.running     = new boolean[length];
 
         Arrays.fill(this.kindIndices, NO_KIND);
+    }
+
+    /**
+     * @return the library whose sets, kinds and programs the objects run
+     */
+    public @NotNull AnimationLibrary getLibrary() {
+        return this.library;
     }
 
     /**
@@ -300,15 +312,17 @@ public final class AnimationState implements StateHashContributor {
      *
      * @param index     the object index
      * @param set       the animation set
-     * @param kindIndex the kind index
+     * @param kind      the kind, registered in the library
      * @param program   the program
      * @param position  the start position in the program
-     * @throws IllegalArgumentException if the position lies outside the program
+     * @throws IllegalArgumentException if the position lies outside the program or the kind is not registered in the library
      */
-    public void start(int index, @NotNull AnimationSet set, int kindIndex, @NotNull AnimationProgram program, int position) {
+    public void start(int index, @NotNull AnimationSet set, @NotNull AnimationKind kind, @NotNull AnimationProgram program, int position) {
         if (!program.contains(position)) {
             throw Exceptions.newIllegalArgumentException("The position {0} lies outside the program {1}.", position, program);
         }
+
+        int kindIndex = this.library.getKinds().requireIndex(kind);
 
         this.sets[index]        = set;
         this.kindIndices[index] = kindIndex;
@@ -410,9 +424,9 @@ public final class AnimationState implements StateHashContributor {
         AnimationSet set = this.sets[index];
         AnimationProgram program = this.programs[index];
 
-        hash.mix(set != null ? set.getIndex() : NO_INDEX);
+        hash.mix(set != null ? this.library.getSets().indexOf(set) : NO_INDEX);
         hash.mix(this.kindIndices[index]);
-        hash.mix(program != null ? program.getIndex() : NO_INDEX);
+        hash.mix(program != null ? this.library.getPrograms().indexOf(program) : NO_INDEX);
         hash.mix(this.positions[index]);
         hash.mix(this.waits[index]);
         hash.mix(this.callDepths[index]);
@@ -437,9 +451,9 @@ public final class AnimationState implements StateHashContributor {
             AnimationSet set = this.sets[index];
             AnimationProgram program = this.programs[index];
 
-            writer.writeInt(set != null ? set.getIndex() : NO_INDEX);
+            writer.writeInt(set != null ? this.library.getSets().indexOf(set) : NO_INDEX);
             writer.writeInt(this.kindIndices[index]);
-            writer.writeInt(program != null ? program.getIndex() : NO_INDEX);
+            writer.writeInt(program != null ? this.library.getPrograms().indexOf(program) : NO_INDEX);
             writer.writeInt(this.positions[index]);
             writer.writeInt(this.waits[index]);
             writer.writeInt(this.callDepths[index]);
@@ -456,11 +470,12 @@ public final class AnimationState implements StateHashContributor {
      * Reads every index back in the order of {@link #writeSnapshot}, replacing the current values; the state grows to the written number of
      * indices first.
      *
-     * @param reader  the reader of the snapshot
-     * @param library the library whose sets and programs the indices name
+     * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early, holds fewer indices than this state or names no set or program of the library
      */
-    public void readSnapshot(@NotNull StateSnapshotReader reader, @NotNull AnimationLibrary library) throws IOException {
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        AnimationLibrary library = this.library;
+
         int writtenLength = reader.readInt();
 
         this.ensureLength(writtenLength);
@@ -474,13 +489,13 @@ public final class AnimationState implements StateHashContributor {
             int kindIndex = reader.readInt();
             int programIndex = reader.readInt();
 
-            if (setIndex < NO_INDEX || setIndex >= library.getSets().size() || programIndex < NO_INDEX ||
-                programIndex >= library.getPrograms().size() || kindIndex < NO_KIND) {
+            if (setIndex < NO_INDEX || setIndex >= library.getSets().getCount() || programIndex < NO_INDEX ||
+                programIndex >= library.getPrograms().getCount() || kindIndex < NO_KIND || kindIndex >= library.getKinds().getCount()) {
                 throw Exceptions.newIOException("The state snapshot names the animation set {0}, kind {1} and program {2}.",
                                                 setIndex, kindIndex, programIndex);
             }
 
-            this.sets[index]        = setIndex != NO_INDEX ? library.getSet(setIndex) : null;
+            this.sets[index]        = setIndex != NO_INDEX ? library.getSets().get(setIndex) : null;
             this.kindIndices[index] = kindIndex;
             this.programs[index]    = programIndex != NO_INDEX ? library.getPrograms().get(programIndex) : null;
             this.positions[index]   = reader.readInt();

@@ -2,9 +2,11 @@ package org.fogofwarlabs.sc4j.engine.production;
 
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
-import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -30,9 +32,9 @@ final class TrainUnitCommandTypeTest {
     private final @NotNull TrainUnitCommandType train;
 
     TrainUnitCommandTypeTest() {
-        this.walker   = new MotionProfile("walker");
-        this.soldier  = new UnitType("soldier");
-        this.barracks = new UnitType("barracks");
+        this.walker   = new MotionProfile(ContentId.of("test", "walker"));
+        this.soldier  = new UnitType(ContentId.of("test", "soldier"));
+        this.barracks = new UnitType(ContentId.of("test", "barracks"));
         this.train    = new TrainUnitCommandType(TRAIN_ID);
     }
 
@@ -49,8 +51,8 @@ final class TrainUnitCommandTypeTest {
 
         Assertions.assertEquals(TrainUnitCommandType.PAYLOAD_LENGTH, output.toByteArray().length);
         Assertions.assertEquals(TRAIN_ID, this.train.getId());
-        Assertions.assertEquals(training.getProducerHandle(), read.getProducerHandle());
-        Assertions.assertEquals(this.soldier.getIndex(), read.getUnitTypeIndex());
+        Assertions.assertEquals(training.getProducer(), read.getProducer());
+        Assertions.assertEquals(game.getContent().getTable(UnitType.KIND).indexOf(this.soldier), read.getUnitTypeIndex());
     }
 
     @Test
@@ -67,7 +69,7 @@ final class TrainUnitCommandTypeTest {
         Assertions.assertEquals(1, game.getProduction().getQueueLength(producer));
         Assertions.assertSame(this.soldier, game.getProduction().getQueuedType(producer, 0));
 
-        this.train.execute(game, game.getPlayer(0), new TrainUnitCommand(game.getUnits().createHandle(producer), 99));
+        this.train.execute(game, game.getPlayer(0), new TrainUnitCommand(game.getUnits().createRef(producer), 99));
 
         Assertions.assertEquals(1, game.getProduction().getQueueLength(producer));
     }
@@ -87,13 +89,13 @@ final class TrainUnitCommandTypeTest {
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build());
 
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
-        builder.getContent().getMotionProfiles().register(this.walker, new MotionProfileDefinition.Builder().setTopSpeed(512).build());
-        builder.getContent().getUnitTypes().register(this.soldier, new UnitDefinition.Builder().setMotionProfile(this.walker)
-                                                                                               .setHitPoints(10)
+        builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 512).build());
+        builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
+                                                                                               .set(UnitProperties.HIT_POINTS, 10)
                                                                                                .build());
-        builder.getContent().getUnitTypes().register(this.barracks, new UnitDefinition.Builder().setMotionProfile(this.walker)
-                                                                                                .setHitPoints(10)
-                                                                                                .addTrait(UnitTrait.BUILDING)
+        builder.getContent().register(this.barracks, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
+                                                                                                .set(UnitProperties.HIT_POINTS, 10)
+                                                                                                .add(UnitProperties.TRAITS, UnitTrait.BUILDING)
                                                                                                 .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))

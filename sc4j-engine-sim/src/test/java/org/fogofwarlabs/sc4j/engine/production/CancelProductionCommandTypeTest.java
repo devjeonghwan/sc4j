@@ -2,12 +2,15 @@ package org.fogofwarlabs.sc4j.engine.production;
 
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
-import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
@@ -46,12 +49,12 @@ final class CancelProductionCommandTypeTest {
     private final @NotNull CancelProductionCommandType cancel;
 
     CancelProductionCommandTypeTest() {
-        this.gold     = new ResourceKind("gold");
-        this.walker   = new MotionProfile("walker");
-        this.soldier  = new UnitType("soldier");
-        this.knight   = new UnitType("knight");
-        this.barracks = new UnitType("barracks");
-        this.tower    = new UnitType("tower");
+        this.gold     = new ResourceKind(ContentId.of("test", "gold"));
+        this.walker   = new MotionProfile(ContentId.of("test", "walker"));
+        this.soldier  = new UnitType(ContentId.of("test", "soldier"));
+        this.knight   = new UnitType(ContentId.of("test", "knight"));
+        this.barracks = new UnitType(ContentId.of("test", "barracks"));
+        this.tower    = new UnitType(ContentId.of("test", "tower"));
         this.cancel   = new CancelProductionCommandType(CANCEL_ID, 0);
     }
 
@@ -68,7 +71,7 @@ final class CancelProductionCommandTypeTest {
 
         Assertions.assertEquals(CancelProductionCommandType.PAYLOAD_LENGTH, output.toByteArray().length);
         Assertions.assertEquals(CANCEL_ID, this.cancel.getId());
-        Assertions.assertEquals(command.getProducerHandle(), read.getProducerHandle());
+        Assertions.assertEquals(command.getProducer(), read.getProducer());
         Assertions.assertEquals(CancelProductionCommandType.MAXIMUM_SLOT, read.getSlot());
         Assertions.assertThrows(IllegalArgumentException.class,
                                 () -> this.cancel.create(game, producer, CancelProductionCommandType.MAXIMUM_SLOT + 1));
@@ -121,7 +124,7 @@ final class CancelProductionCommandTypeTest {
 
         Assertions.assertFalse(game.getUnits().isAllocated(building.getIndex()));
         Assertions.assertEquals(GOLD, game.getEconomy().getAmount(owner, this.gold), "the full refund of the mod");
-        Assertions.assertEquals(0, game.getContent().getProgress().getUnitCount(owner, this.tower));
+        Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, owner, this.tower));
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int player, @NotNull UnitType type) {
@@ -142,19 +145,19 @@ final class CancelProductionCommandTypeTest {
                         .build());
 
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
-        builder.getContent().getResourceKinds().register(this.gold);
-        builder.getContent().getMotionProfiles().register(this.walker, new MotionProfileDefinition.Builder().setTopSpeed(512).build());
-        builder.getContent().getUnitTypes().register(this.soldier, this.createSoldier().build());
-        builder.getContent().getUnitTypes().register(this.knight, this.createSoldier().build());
-        builder.getContent().getUnitTypes().register(this.barracks, new UnitDefinition.Builder().setMotionProfile(this.walker)
-                                                                                                .setHitPoints(10)
-                                                                                                .addTrait(UnitTrait.BUILDING)
+        builder.getContent().register(this.gold);
+        builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 512).build());
+        builder.getContent().register(this.soldier, this.createSoldier().build());
+        builder.getContent().register(this.knight, this.createSoldier().build());
+        builder.getContent().register(this.barracks, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
+                                                                                                .set(UnitProperties.HIT_POINTS, 10)
+                                                                                                .add(UnitProperties.TRAITS, UnitTrait.BUILDING)
                                                                                                 .build());
-        builder.getContent().getUnitTypes().register(this.tower, new UnitDefinition.Builder().setMotionProfile(this.walker)
-                                                                                             .setHitPoints(10)
-                                                                                             .setCost(ResourceCost.of(this.gold, TOWER_COST))
-                                                                                             .setBuildTime(TOWER_TIME)
-                                                                                             .addTrait(UnitTrait.BUILDING)
+        builder.getContent().register(this.tower, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
+                                                                                             .set(UnitProperties.HIT_POINTS, 10)
+                                                                                             .set(UnitProperties.COST, ResourceCost.of(this.gold, TOWER_COST))
+                                                                                             .set(UnitProperties.BUILD_TIME, TOWER_TIME)
+                                                                                             .add(UnitProperties.TRAITS, UnitTrait.BUILDING)
                                                                                              .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
@@ -167,7 +170,9 @@ final class CancelProductionCommandTypeTest {
         return game;
     }
 
-    private @NotNull UnitDefinition.Builder createSoldier() {
-        return new UnitDefinition.Builder().setMotionProfile(this.walker).setHitPoints(10).setCost(ResourceCost.of(this.gold, SOLDIER_COST));
+    private @NotNull TypeDefinition.Builder<UnitType> createSoldier() {
+        return new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
+                                                          .set(UnitProperties.HIT_POINTS, 10)
+                                                          .set(UnitProperties.COST, ResourceCost.of(this.gold, SOLDIER_COST));
     }
 }

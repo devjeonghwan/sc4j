@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.engine.entity;
 
-import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -350,20 +349,20 @@ public class Unit extends MovingEntity {
 
 
     /**
-     * Mixes this part of the simulation state into the hash: the owner, the type index, the position, the motion fields, the immovable flag and
-     * the hit points in declaration order, then the order type index, the order target point, the slot index of the order
-     * target unit ({@code 0} for none) and each queued order in queue order (its type index, target point and target unit slot index).
+     * Mixes this part of the simulation state into the hash: the owner, the type ({@link ContentType#hashOf}), the position, the motion fields,
+     * the immovable flag and the hit points in declaration order, then the order type, the order target point, the slot index of the order
+     * target unit ({@code 0} for none) and each queued order in queue order (its type, target point and target unit slot index).
      *
      * @param hash the hash being computed
      */
     @Override
     public void contributeStateHash(@NotNull StateHash hash) {
         hash.mix(this.owner != null ? this.owner.getIndex() : -1);
-        hash.mix(ContentType.indexOf(this.type));
+        hash.mix(ContentType.hashOf(this.type));
         this.contributeMotionStateHash(hash);
         hash.mixBoolean(this.immovable);
         hash.mix(this.hitPoints);
-        hash.mix(ContentType.indexOf(this.orderType));
+        hash.mix(ContentType.hashOf(this.orderType));
         hash.mix(this.orderTargetX);
         hash.mix(this.orderTargetY);
         hash.mix(this.orderTargetUnit != null ? this.orderTargetUnit.getIndex() : 0);
@@ -371,7 +370,7 @@ public class Unit extends MovingEntity {
         for (QueuedOrder order = this.firstOrder; order != null; order = order.getNext()) {
             Unit targetUnit = order.getTargetUnit();
 
-            hash.mix(ContentType.indexOf(order.getType()));
+            hash.mix(ContentType.hashOf(order.getType()));
             hash.mix(order.getTargetX());
             hash.mix(order.getTargetY());
             hash.mix(targetUnit != null ? targetUnit.getIndex() : 0);
@@ -411,10 +410,9 @@ public class Unit extends MovingEntity {
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        ContentDefinition definition = reader.getGame().getContent().getDefinition();
 
         this.owner = reader.readPlayer();
-        this.type  = reader.readType(definition.getUnitTypes().getTypes());
+        this.type  = reader.readType(UnitType.KIND);
         this.readMotionSnapshot(reader);
 
         this.minimumHorizontalEdgeIndex = reader.readInt();
@@ -423,9 +421,9 @@ public class Unit extends MovingEntity {
         this.maximumVerticalEdgeIndex   = reader.readInt();
         this.immovable                  = reader.readBoolean();
         this.hitPoints                  = reader.readInt();
-        this.orderType                  = reader.readType(definition.getOrderTypes().getTypes());
+        this.orderType                  = reader.readType(OrderType.KIND);
         this.orderTargetX               = reader.readInt();
         this.orderTargetY               = reader.readInt();
-        this.orderTargetUnit            = reader.readEntity(reader.getGame().getUnits());
+        this.orderTargetUnit            = reader.readEntity(Unit.class);
     }
 }

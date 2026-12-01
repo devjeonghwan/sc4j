@@ -2,7 +2,7 @@
  * Defines the animation model: an {@link org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary} holds the
  * {@link org.fogofwarlabs.sc4j.engine.animation.AnimationSet} of each image type, which names the entry of an
  * {@link org.fogofwarlabs.sc4j.engine.animation.AnimationProgram} for each
- * {@link org.fogofwarlabs.sc4j.engine.animation.AnimationKind} (idle, walk, death, ...). A program is a flat array of
+ * {@link org.fogofwarlabs.sc4j.engine.content.type.AnimationKind} (idle, walk, death, ...). A program is a flat array of
  * {@link org.fogofwarlabs.sc4j.engine.animation.AnimationInstruction} objects with its labels resolved to positions.
  * <p>
  * The model is immutable and created once, when the resources are loaded; every game shares it. The running state of

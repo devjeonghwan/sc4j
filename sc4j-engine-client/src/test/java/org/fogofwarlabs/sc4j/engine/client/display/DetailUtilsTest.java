@@ -36,6 +36,7 @@ final class DetailUtilsTest {
     private static final @NotNull String MANIFEST = """
                                                     {
                                                       "format": 1,
+                                                      "namespace": "test",
                                                       "spriteSheets": {"walker": "walker.json", "plain": "walker.json", "skewed": "walker.json"},
                                                       "spriteSheetDetails": {"walker-2x": "walker-2x.json", "skewed-2x": "skewed-2x.json"},
                                                       "tilesets": {"meadow": "meadow.json", "meadow-2x": "meadow-2x.json"},

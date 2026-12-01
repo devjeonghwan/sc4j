@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.content.requirement.declarative;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.requirement.MissingUnitResult;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementResult;
 import org.fogofwarlabs.sc4j.engine.content.requirement.StandardRequirementResult;
@@ -11,8 +12,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Requires the player to own a number of completed units of a unit type, as the progress table counts them. A failed test returns the
- * condition's own {@link MissingUnitResult}, which names the unit type.
+ * Requires the player to own a number of completed units of a unit type, as the player table of the unit types counts them
+ * ({@code PlayerProperties.COMPLETED_UNIT_COUNT}). A failed test returns the condition's own {@link MissingUnitResult}, which names the unit type.
  */
 public final class CompletedUnitCondition implements RequirementCondition {
     private final @NotNull UnitType unitType;
@@ -55,6 +56,8 @@ public final class CompletedUnitCondition implements RequirementCondition {
      */
     @Override
     public @NotNull RequirementResult test(@NotNull GameContent content, @NotNull Player player, @Nullable UnitType actorType) {
-        return content.getProgress().getCompletedUnitCount(player, this.unitType) >= this.count ? StandardRequirementResult.MET : this.missing;
+        int completed = content.getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.unitType);
+
+        return completed >= this.count ? StandardRequirementResult.MET : this.missing;
     }
 }

@@ -9,7 +9,7 @@ import org.fogofwarlabs.sc4j.engine.client.dialog.Dialog;
 import org.fogofwarlabs.sc4j.engine.client.dialog.DialogListener;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

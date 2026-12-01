@@ -1,13 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.visibility;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
-import org.fogofwarlabs.sc4j.engine.content.modifier.Stat;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
+import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
@@ -254,7 +254,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
             return 0;
         }
 
-        int sightRange = attachedContent.getUnitTypes().getSightRange(type);
+        int sightRange = attachedContent.getTable(UnitType.KIND).get(UnitProperties.SIGHT_RANGE, type);
         Player owner = unit.getOwner();
 
         return owner != null ? attachedContent.applyModifiers(Stat.SIGHT_RANGE, owner, type, null, sightRange) : sightRange;
@@ -321,16 +321,16 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
     @Override
     public void run(@NotNull Game game) {
         EntityPool<Unit> pool = requireAttached(this.units);
-        SlotList used = pool.getUsedSlots();
-
         this.grid.hideAll();
 
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            this.updateSight(pool.get(index));
+        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+            this.updateSight(unit);
         }
 
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            this.detections[index] = this.cloaked[index] ? this.findDetectingPlayers(pool, pool.get(index)) : 0;
+        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+            int index = unit.getIndex();
+
+            this.detections[index] = this.cloaked[index] ? this.findDetectingPlayers(pool, unit) : 0;
         }
     }
 
@@ -342,16 +342,14 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
         GameContent attachedContent = requireAttached(this.content);
         Game attachedGame = requireAttached(this.game);
         ProductionSystem production = attachedGame.hasSystem(ProductionSystem.KEY) ? attachedGame.getProduction() : null;
-        SlotList used = pool.getUsedSlots();
         int mask = 0;
 
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            Unit detector = pool.get(index);
+        for (Unit detector = pool.getFirstUsed(); detector != null; detector = pool.getNextUsed(detector)) {
             UnitType type = detector.getType();
             Player owner = detector.getOwner();
 
             if (type == null || owner == null || owner.getIndex() >= this.allies.length ||
-                !attachedContent.getUnitTypes().hasTrait(type, UnitTrait.DETECTOR) ||
+                !attachedContent.getTable(UnitType.KIND).has(UnitProperties.TRAITS, type, UnitTrait.DETECTOR) ||
                 production != null && production.isUnderConstruction(detector)) {
                 continue;
             }

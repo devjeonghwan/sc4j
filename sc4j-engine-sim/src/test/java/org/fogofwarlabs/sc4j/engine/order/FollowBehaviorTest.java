@@ -1,14 +1,14 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
-import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
@@ -41,12 +41,12 @@ final class FollowBehaviorTest {
     private final @NotNull MotionProfile walker;
 
     FollowBehaviorTest() {
-        this.follow    = new OrderType("follow");
-        this.guard     = new OrderType("guard");
-        this.enter     = new OrderType("enter");
-        this.soldier   = new UnitType("soldier");
-        this.transport = new UnitType("transport");
-        this.walker    = new MotionProfile("walker");
+        this.follow    = new OrderType(ContentId.of("test", "follow"));
+        this.guard     = new OrderType(ContentId.of("test", "guard"));
+        this.enter     = new OrderType(ContentId.of("test", "enter"));
+        this.soldier   = new UnitType(ContentId.of("test", "soldier"));
+        this.transport = new UnitType(ContentId.of("test", "transport"));
+        this.walker    = new MotionProfile(ContentId.of("test", "walker"));
     }
 
     @Test
@@ -125,19 +125,20 @@ final class FollowBehaviorTest {
                 .addTickPhase(FollowBehaviorTest::updateOrders)
                 .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
 
-        builder.getContent().getOrderTypes().register(this.follow, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.guard, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.enter, new OrderDefinition.Builder().build());
+        builder.getContent().register(this.follow);
+        builder.getContent().register(this.guard);
+        builder.getContent().register(this.enter);
 
-        UnitDefinition idlesInGuard = new UnitDefinition.Builder().setIdleOrder(ControllerKind.HUMAN, this.guard).build();
+        TypeDefinition<UnitType> idlesInGuard = new TypeDefinition.Builder<>(UnitType.KIND).put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.guard)
+                                                                                           .build();
 
-        builder.getContent().getUnitTypes().register(this.soldier, idlesInGuard);
-        builder.getContent().getUnitTypes().register(this.transport, idlesInGuard);
-        builder.getContent().getMotionProfiles().register(this.walker, new MotionProfileDefinition.Builder().setTopSpeed(TOP_SPEED)
-                                                                                                            .setAcceleration(ACCELERATION)
-                                                                                                            .setStoppingDistance(STOPPING_DISTANCE)
-                                                                                                            .setTurnRate(TURN_RATE)
-                                                                                                            .build());
+        builder.getContent().register(this.soldier, idlesInGuard);
+        builder.getContent().register(this.transport, idlesInGuard);
+        builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, TOP_SPEED)
+                                                                                                   .set(MotionProperties.ACCELERATION, ACCELERATION)
+                                                                                                   .set(MotionProperties.STOPPING_DISTANCE, STOPPING_DISTANCE)
+                                                                                                   .set(MotionProperties.TURN_RATE, TURN_RATE)
+                                                                                                   .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                                                                                        .build();
@@ -161,10 +162,8 @@ final class FollowBehaviorTest {
 
     private static void updateOrders(@NotNull Game game) {
         EntityPool<Unit> units = game.getUnits();
-        SlotList used = units.getUsedSlots();
-
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            game.getOrders().update(units.get(index), INSTRUCTION_LIMIT);
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+            game.getOrders().update(unit, INSTRUCTION_LIMIT);
         }
     }
 }

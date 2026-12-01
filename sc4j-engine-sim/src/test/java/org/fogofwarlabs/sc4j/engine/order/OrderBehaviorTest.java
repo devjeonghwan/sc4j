@@ -1,13 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
-import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
@@ -40,11 +40,11 @@ final class OrderBehaviorTest {
     private final @NotNull List<@NotNull String> starts;
 
     OrderBehaviorTest() {
-        this.walker  = new MotionProfile("walker");
-        this.idle    = new OrderType("idle");
-        this.move    = new OrderType("move");
-        this.stop    = new OrderType("stop");
-        this.soldier = new UnitType("soldier");
+        this.walker  = new MotionProfile(ContentId.of("test", "walker"));
+        this.idle    = new OrderType(ContentId.of("test", "idle"));
+        this.move    = new OrderType(ContentId.of("test", "move"));
+        this.stop    = new OrderType(ContentId.of("test", "stop"));
+        this.soldier = new UnitType(ContentId.of("test", "soldier"));
         this.starts  = new ArrayList<>();
     }
 
@@ -128,17 +128,17 @@ final class OrderBehaviorTest {
                 .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
 
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
-        builder.getContent().getOrderTypes().register(this.idle, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.move, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.stop, new OrderDefinition.Builder().build());
-        builder.getContent().getMotionProfiles().register(this.walker, new MotionProfileDefinition.Builder().setTopSpeed(512)
-                                                                                                            .setAcceleration(64)
-                                                                                                            .setStoppingDistance(2048)
-                                                                                                            .setTurnRate(40)
-                                                                                                            .build());
-        builder.getContent().getUnitTypes().register(this.soldier, new UnitDefinition.Builder().setMotionProfile(this.walker)
-                                                                                               .setHitPoints(10)
-                                                                                               .setIdleOrder(ControllerKind.HUMAN, this.idle)
+        builder.getContent().register(this.idle);
+        builder.getContent().register(this.move);
+        builder.getContent().register(this.stop);
+        builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 512)
+                                                                                                   .set(MotionProperties.ACCELERATION, 64)
+                                                                                                   .set(MotionProperties.STOPPING_DISTANCE, 2048)
+                                                                                                   .set(MotionProperties.TURN_RATE, 40)
+                                                                                                   .build());
+        builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
+                                                                                               .set(UnitProperties.HIT_POINTS, 10)
+                                                                                               .put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.idle)
                                                                                                .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
@@ -163,10 +163,8 @@ final class OrderBehaviorTest {
     }
 
     private static void updateOrders(@NotNull Game game) {
-        SlotList used = game.getUnits().getUsedSlots();
-
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            game.getOrders().update(game.getUnits().get(index), 0);
+        for (Unit unit = game.getUnits().getFirstUsed(); unit != null; unit = game.getUnits().getNextUsed(unit)) {
+            game.getOrders().update(unit, 0);
         }
     }
 }

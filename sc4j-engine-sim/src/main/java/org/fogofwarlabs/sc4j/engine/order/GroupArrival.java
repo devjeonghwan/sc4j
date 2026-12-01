@@ -1,8 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
-import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -120,9 +121,10 @@ public final class GroupArrival {
         }
 
         UnitType type = otherUnit.getType();
-        UnitTypeTable table = game.getContent().getUnitTypes();
+        TypeTable<UnitType> table = game.getContent().getTable(UnitType.KIND);
 
-        if (type != null && (table.hasTrait(type, UnitTrait.BUILDING) || table.hasTrait(type, UnitTrait.RESOURCE_CONTAINER))) {
+        if (type != null &&
+            (table.has(UnitProperties.TRAITS, type, UnitTrait.BUILDING) || table.has(UnitProperties.TRAITS, type, UnitTrait.RESOURCE_CONTAINER))) {
             return this.bounds.getLeft(otherUnit) <= this.targetX && this.targetX <= this.bounds.getRight(otherUnit) &&
                    this.bounds.getTop(otherUnit) <= this.targetY && this.targetY <= this.bounds.getBottom(otherUnit);
         }

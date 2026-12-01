@@ -4,12 +4,13 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
-import org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.FactionProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapPlacementUtils;
@@ -205,8 +206,8 @@ public final class DemoGames {
             }
         }
 
-        FactionDefinition definition = faction == null ? null : this.definition.getContent().getFactions().getDefinition(faction);
-        UnitType worker = definition == null ? null : definition.getWorker();
+        TypeDefinition<Faction> definition = faction == null ? null : this.definition.getContent().getDefinition(faction);
+        UnitType worker = definition == null ? null : definition.get(FactionProperties.WORKER);
         StartLocation target = null;
 
         for (StartLocation location : this.maps.require(game.getSetup()).getStartLocations()) {
@@ -216,11 +217,8 @@ public final class DemoGames {
         }
 
         EntityPool<Unit> units = game.getUnits();
-        SlotList used = units.getUsedSlots();
 
-        for (int index = used.getFirst(); index != SlotList.NONE && worker != null && target != null; index = used.getNext(index)) {
-            Unit unit = units.get(index);
-
+        for (Unit unit = units.getFirstUsed(); unit != null && worker != null && target != null; unit = units.getNextUsed(unit)) {
             if (unit.getOwner() == player && unit.getType() == worker) {
                 DemoOrders orders = this.content.getOrders();
 
@@ -246,7 +244,7 @@ public final class DemoGames {
             Player player = game.getPlayer(index);
 
             for (UnitType type : this.content.getUnitTypes()) {
-                game.getContent().getProgress().setUnitAvailable(player, type, true);
+                game.getContent().getPlayerTable(UnitType.KIND).set(PlayerProperties.UNIT_AVAILABLE, player, type, true);
             }
 
             game.getEconomy().setAmount(player, this.content.getGold(), START_GOLD);

@@ -16,13 +16,12 @@ import org.fogofwarlabs.sc4j.engine.client.world.Camera;
 import org.fogofwarlabs.sc4j.engine.client.world.TerrainColors;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
-import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
+import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -152,9 +151,9 @@ final class WaitingDialogTest {
 
         try (GameScreen localScreen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, new PointerCapture(), new FixedFont(),
                                                      new SquareProjection(), new TerrainColors(),
-                                                     ContentType::getDebugName, "supply", ContentType::getDebugName);
+                                                     type -> type.getId().getName(), "supply", type -> type.getId().getName());
              GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), new FixedFont(), new SquareProjection(),
-                                                new TerrainColors(), ContentType::getDebugName, "supply", ContentType::getDebugName)) {
+                                                new TerrainColors(), type -> type.getId().getName(), "supply", type -> type.getId().getName())) {
             WaitingDialog dialog = screen.getWaitingDialog();
 
             Assertions.assertNull(localScreen.getWaitingDialog(), "a local game has no waiting dialog");
@@ -214,7 +213,7 @@ final class WaitingDialogTest {
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
         try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), new FixedFont(), new SquareProjection(),
-                                                new TerrainColors(), ContentType::getDebugName, "supply", ContentType::getDebugName)) {
+                                                new TerrainColors(), type -> type.getId().getName(), "supply", type -> type.getId().getName())) {
             WaitingDialog dialog = screen.getWaitingDialog();
             Minimap minimap = screen.getMinimap();
             Camera camera = screen.getCamera();

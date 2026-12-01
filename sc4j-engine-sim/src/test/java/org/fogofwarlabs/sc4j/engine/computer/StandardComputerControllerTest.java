@@ -1,12 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.computer;
 
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
-import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -94,26 +95,25 @@ final class StandardComputerControllerTest {
             simulation.tick();
         }
 
-        UnitTypeTable table = game.getContent().getUnitTypes();
+        TypeTable<UnitType> table = game.getContent().getTable(UnitType.KIND);
         StateHash nextWaveHash = new StateHash();
 
         controller.contributeStateHash(nextWaveHash);
 
         Assertions.assertTrue(controller.getWaveSize() > firstWave);
         Assertions.assertNotEquals(firstWaveHash.getValue(), nextWaveHash.getValue());
-        Assertions.assertTrue(game.getContent().getProgress().getCompletedUnitCount(player, this.scenario.getKeeper()) > 4);
+        Assertions.assertTrue(game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.scenario.getKeeper()) > 4);
         Assertions.assertTrue(this.countWithTrait(game, player, table, UnitTrait.BUILDING) >= 3);
     }
 
-    private int countWithTrait(@NotNull Game game, @NotNull Player player, @NotNull UnitTypeTable table, @NotNull UnitTrait trait) {
+    private int countWithTrait(@NotNull Game game, @NotNull Player player, @NotNull TypeTable<UnitType> table, @NotNull UnitTrait trait) {
         EntityPool<Unit> units = game.getUnits();
-        SlotList used = units.getUsedSlots();
         int count = 0;
 
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            UnitType type = units.get(index).getType();
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+            UnitType type = unit.getType();
 
-            if (units.get(index).getOwner() == player && type != null && table.hasTrait(type, trait)) {
+            if (unit.getOwner() == player && type != null && table.has(UnitProperties.TRAITS, type, trait)) {
                 count++;
             }
         }

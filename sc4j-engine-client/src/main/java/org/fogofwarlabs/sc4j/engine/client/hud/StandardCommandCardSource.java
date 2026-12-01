@@ -2,13 +2,14 @@ package org.fogofwarlabs.sc4j.engine.client.hud;
 
 import org.fogofwarlabs.sc4j.engine.client.command.*;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementAction;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementResult;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.content.requirement.StandardRequirementResult;
-import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -168,14 +169,14 @@ public final class StandardCommandCardSource implements CommandCardSource {
     }
 
     private boolean isShown(@NotNull OrderButton button, @NotNull Player player, @NotNull List<@NotNull Unit> selection) {
-        UnitTypeTable table = this.game.getContent().getUnitTypes();
+        TypeTable<UnitType> table = this.game.getContent().getTable(UnitType.KIND);
         UnitTrait trait = button.getRequiredTrait();
 
         for (Unit unit : selection) {
             UnitType type = unit.getType();
 
             if (unit.getOwner() == player && type != null &&
-                (trait != null ? table.hasTrait(type, trait) : !table.hasTrait(type, UnitTrait.BUILDING))) {
+                (trait != null ? table.has(UnitProperties.TRAITS, type, trait) : !table.has(UnitProperties.TRAITS, type, UnitTrait.BUILDING))) {
                 return true;
             }
         }
@@ -185,26 +186,26 @@ public final class StandardCommandCardSource implements CommandCardSource {
 
     private void addProductionButtons(@NotNull List<@NotNull CommandButton> buttons, @NotNull Set<@NotNull Key> usedKeys,
                                       @NotNull Player player, @NotNull Unit unit) {
-        UnitTypeTable table = this.game.getContent().getUnitTypes();
+        TypeTable<UnitType> table = this.game.getContent().getTable(UnitType.KIND);
         UnitType unitType = unit.getType();
 
         if (unitType == null) {
             return;
         }
 
-        boolean worker = table.hasTrait(unitType, UnitTrait.WORKER);
-        boolean building = table.hasTrait(unitType, UnitTrait.BUILDING);
+        boolean worker = table.has(UnitProperties.TRAITS, unitType, UnitTrait.WORKER);
+        boolean building = table.has(UnitProperties.TRAITS, unitType, UnitTrait.BUILDING);
         StandardProductionSystem production = this.game.getProduction() instanceof StandardProductionSystem standard ? standard : null;
-        Faction faction = table.getFaction(unitType);
+        Faction faction = table.get(UnitProperties.FACTION, unitType);
 
-        for (UnitType type : this.game.getContent().getDefinition().getUnitTypes().getTypes().getTypes()) {
-            if (faction == null || table.getFaction(type) != faction || !this.isOffered(type, player, unit)) {
+        for (UnitType type : this.game.getContent().getDefinition().getTypes(UnitType.KIND).getTypes()) {
+            if (faction == null || table.get(UnitProperties.FACTION, type) != faction || !this.isOffered(type, player, unit)) {
                 continue;
             }
 
             String name = this.typeNames.apply(type);
 
-            if (table.hasTrait(type, UnitTrait.BUILDING)) {
+            if (table.has(UnitProperties.TRAITS, type, UnitTrait.BUILDING)) {
                 if (worker && production != null) {
                     this.addButton(buttons, usedKeys, name, this.findHotkey(name, usedKeys),
                                    new ConstructAction(this.game, this.construction, type, production.getFootprintWidth(type),

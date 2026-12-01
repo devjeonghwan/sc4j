@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.engine.animation.system;
 
 import org.fogofwarlabs.sc4j.engine.animation.*;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.*;
+import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.ImageType;
 import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
 import org.fogofwarlabs.sc4j.engine.entity.Image;
@@ -24,7 +26,7 @@ final class AnimationRunnerTest {
     private static final long SEED = 42L;
     private static final int INSTRUCTION_LIMIT = 100;
     private static final int NO_FRAME = -1;
-    private static final @NotNull AnimationKind MAIN = AnimationKind.of(0, "main");
+    private static final @NotNull AnimationKind MAIN = new AnimationKind(ContentId.of("test", "main"));
     private static final @NotNull Image OBJECT_IMAGE = new Image(OBJECT);
     private static final @NotNull Image OTHER_IMAGE = new Image(OTHER_OBJECT);
 
@@ -213,7 +215,7 @@ final class AnimationRunnerTest {
     @Test
     void update_should_go_on_at_the_successor_table_positions() {
         FrameTarget target = new FrameTarget(STATE_LENGTH);
-        AnimationProgram program = new AnimationProgram(0, "native", List.of(new ShowFrame(1), new ShowFrame(9), new Wait(1), End.INSTANCE),
+        AnimationProgram program = new AnimationProgram(ContentId.of("test", "native"), List.of(new ShowFrame(1), new ShowFrame(9), new Wait(1), End.INSTANCE),
                                                         List.of(), new int[]{2, 3, 3, 4});
         AnimationRunner runner = createRunner(target, new PcgRandom(SEED, PcgRandom.DEFAULT_STREAM), program);
 
@@ -271,7 +273,7 @@ final class AnimationRunnerTest {
         Assertions.assertNotNull(program);
 
         holder[0] = runner;
-        runner.getState().start(OTHER_OBJECT, set, MAIN.getIndex(), program, 1);
+        runner.getState().start(OTHER_OBJECT, set, MAIN, program, 1);
         runner.update(OBJECT_IMAGE, budget);
 
         Assertions.assertEquals(3, target.frames[OBJECT]);
@@ -299,7 +301,7 @@ final class AnimationRunnerTest {
     @Test
     void start_should_report_a_kind_the_set_does_not_have() {
         AnimationRunner runner = createRunner(new FrameTarget(STATE_LENGTH), List.of(End.INSTANCE));
-        AnimationSet empty = new AnimationSet.Builder(1, "empty").build();
+        AnimationSet empty = new AnimationSet.Builder(ContentId.of("test", "empty")).build();
 
         Assertions.assertFalse(runner.start(OBJECT_IMAGE, empty, MAIN));
         Assertions.assertTrue(runner.getState().isRunning(OBJECT));
@@ -311,12 +313,13 @@ final class AnimationRunnerTest {
 
     private static @NotNull AnimationRunner createRunner(@NotNull FrameTarget target, @NotNull PcgRandom random,
                                                          @NotNull List<@NotNull AnimationInstruction> instructions) {
-        return createRunner(target, random, new AnimationProgram(0, "test", instructions, List.of(new AnimationLabel("main", 0))));
+        return createRunner(target, random, new AnimationProgram(ContentId.of("test", "test"), instructions, List.of(new AnimationLabel("main", 0))));
     }
 
     private static @NotNull AnimationRunner createRunner(@NotNull FrameTarget target, @NotNull PcgRandom random, @NotNull AnimationProgram program) {
-        AnimationSet set = new AnimationSet.Builder(0, "test").setAnimation(MAIN, program, 0).build();
-        AnimationRunner runner = new AnimationRunner(new AnimationState(STATE_LENGTH, 1), target, new NoEffects(),
+        AnimationSet set = new AnimationSet.Builder(ContentId.of("test", "test")).setAnimation(MAIN, program, 0).build();
+        AnimationLibrary library = new AnimationLibrary(List.of(MAIN), List.of(program), List.of(set));
+        AnimationRunner runner = new AnimationRunner(new AnimationState(library, STATE_LENGTH, 1), target, new NoEffects(),
                                                      random, INSTRUCTION_LIMIT);
 
         Assertions.assertTrue(runner.start(OBJECT_IMAGE, set, MAIN));

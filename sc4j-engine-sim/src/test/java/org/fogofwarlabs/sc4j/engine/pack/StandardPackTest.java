@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.engine.pack;
 
 import org.fogofwarlabs.sc4j.engine.animation.*;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.*;
+import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.map.TilesetLegend;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
@@ -44,7 +46,7 @@ import java.util.zip.ZipOutputStream;
  */
 final class StandardPackTest {
     private static final @NotNull String MANIFEST = """
-                                                    {"format": 1, "animationKinds": ["idle", "death"],
+                                                    {"format": 1, "namespace": "test", "animationKinds": ["idle", "death"],
                                                      "spriteSheets": {"knight": "units/knight.json", "smoke": "fx/smoke.json"},
                                                      "sounds": {"click": "sound/click.wav"}, "palettes": {"gray": "palette.json"}, "stringTables": {"en": "text/en.json"}}
                                                     """;
@@ -133,16 +135,19 @@ final class StandardPackTest {
 
         try (StandardPack pack = StandardPack.open(folder)) {
             AnimationLibrary library = pack.loadAnimations();
-            AnimationSet knight = library.getSet(0);
-            AnimationKind death = library.findKind("death");
-            AnimationProgram program = knight.getProgram(0);
+            AnimationSet knight = library.getSets().get(ContentId.of("test", "knight"));
+            AnimationKind idle = library.getKinds().get(ContentId.of("test", "idle"));
+            AnimationKind death = library.getKinds().find(ContentId.of("test", "death"));
+            AnimationProgram program = knight.getProgram(idle);
 
             Assertions.assertNotNull(death);
             Assertions.assertNotNull(program);
             Assertions.assertSame(library, pack.loadAnimations());
-            Assertions.assertEquals(List.of("knight", "smoke"), List.of(knight.getName(), library.getSet(1).getName()));
-            Assertions.assertNull(library.getSet(1).getProgram(0));
-            Assertions.assertEquals(0, knight.getStartPosition(0));
+            Assertions.assertEquals(List.of(ContentId.of("test", "knight"), ContentId.of("test", "smoke")),
+                                    List.of(knight.getId(), library.getSets().get(1).getId()));
+            Assertions.assertSame(program, library.getPrograms().get(ContentId.of("test", "knight")));
+            Assertions.assertNull(library.getSets().get(1).getProgram(idle));
+            Assertions.assertEquals(0, knight.getStartPosition(idle));
             Assertions.assertEquals(6, knight.getStartPosition(death));
             Assertions.assertEquals(0, ((Jump) program.get(5)).getTargetPosition());
             Assertions.assertInstanceOf(WaitRandom.class, program.get(1));
@@ -185,8 +190,8 @@ final class StandardPackTest {
             actual.getColor().copyValues(0, actualPixels, 0, actualPixels.length);
 
             Assertions.assertArrayEquals(expectedPixels, actualPixels);
-            Assertions.assertEquals(folderPack.loadAnimations().getPrograms().getFirst().getLength(),
-                                    zipPack.loadAnimations().getPrograms().getFirst().getLength());
+            Assertions.assertEquals(folderPack.loadAnimations().getPrograms().get(0).getLength(),
+                                    zipPack.loadAnimations().getPrograms().get(0).getLength());
         }
     }
 
@@ -283,7 +288,7 @@ final class StandardPackTest {
 
     @Test
     void load_dialog_should_read_controls_with_kinds_alignments_attributes_and_children(@TempDir @NotNull Path folder) throws IOException {
-        Files.writeString(folder.resolve(PackManifest.FILE_NAME), "{\"format\": 1, \"dialogs\": {\"menu\": \"dialogs/menu.json\"}}",
+        Files.writeString(folder.resolve(PackManifest.FILE_NAME), "{\"format\": 1, \"namespace\": \"test\", \"dialogs\": {\"menu\": \"dialogs/menu.json\"}}",
                           StandardCharsets.UTF_8);
         Files.createDirectories(folder.resolve("dialogs"));
         Files.writeString(folder.resolve("dialogs/menu.json"),
@@ -353,7 +358,7 @@ final class StandardPackTest {
     void load_picture_should_read_plain_pictures_and_definitions_with_mask_anchor_and_borders(@TempDir @NotNull Path folder) throws IOException {
         Files.createDirectories(folder.resolve("hud"));
         Files.writeString(folder.resolve(PackManifest.FILE_NAME), """
-                                                                  {"format": 1, "pictures": {"screens/menu": "menu.png", "hud/panel": "hud/panel.json", "hud/broken": "hud/broken.json",
+                                                                  {"format": 1, "namespace": "test", "pictures": {"screens/menu": "menu.png", "hud/panel": "hud/panel.json", "hud/broken": "hud/broken.json",
                                                                                              "hud/text": "hud/panel.txt"}}
                                                                   """, StandardCharsets.UTF_8);
         Files.writeString(folder.resolve("hud/panel.json"), """
@@ -395,10 +400,19 @@ final class StandardPackTest {
         Files.writeString(folder.resolve(PackManifest.FILE_NAME), "{\"format\": 2}", StandardCharsets.UTF_8);
         Assertions.assertThrows(IOException.class, () -> StandardPack.open(folder));
 
-        Files.writeString(folder.resolve(PackManifest.FILE_NAME), "{\"format\": 1, \"spriteSheets\": {\"a\": \"../a.json\"}}", StandardCharsets.UTF_8);
+        Files.writeString(folder.resolve(PackManifest.FILE_NAME), "{\"format\": 1}", StandardCharsets.UTF_8);
         Assertions.assertThrows(IOException.class, () -> StandardPack.open(folder));
 
-        Files.writeString(folder.resolve(PackManifest.FILE_NAME), "{\"format\": 1, \"animationKinds\": [\"idle\", \"idle\"]}", StandardCharsets.UTF_8);
+        Files.writeString(folder.resolve(PackManifest.FILE_NAME), "{\"format\": 1, \"namespace\": \"Test\"}", StandardCharsets.UTF_8);
+        Assertions.assertThrows(IOException.class, () -> StandardPack.open(folder));
+
+        Files.writeString(folder.resolve(PackManifest.FILE_NAME), "{\"format\": 1, \"namespace\": \"test\", \"sounds\": {\"Bang\": \"bang.wav\"}}", StandardCharsets.UTF_8);
+        Assertions.assertThrows(IOException.class, () -> StandardPack.open(folder));
+
+        Files.writeString(folder.resolve(PackManifest.FILE_NAME), "{\"format\": 1, \"namespace\": \"test\", \"spriteSheets\": {\"a\": \"../a.json\"}}", StandardCharsets.UTF_8);
+        Assertions.assertThrows(IOException.class, () -> StandardPack.open(folder));
+
+        Files.writeString(folder.resolve(PackManifest.FILE_NAME), "{\"format\": 1, \"namespace\": \"test\", \"animationKinds\": [\"idle\", \"idle\"]}", StandardCharsets.UTF_8);
         Assertions.assertThrows(IOException.class, () -> StandardPack.open(folder));
     }
 
@@ -441,7 +455,7 @@ final class StandardPackTest {
         writePack(folder, "\"idle\": [{\"frame\": 0}, {\"vanish\": true}]");
 
         try (StandardPack pack = StandardPack.open(folder, List.of(new VanishType("vanish")))) {
-            AnimationProgram program = pack.loadAnimations().getPrograms().getFirst();
+            AnimationProgram program = pack.loadAnimations().getPrograms().get(0);
 
             Assertions.assertInstanceOf(Vanish.class, program.get(1));
         }
@@ -479,7 +493,7 @@ final class StandardPackTest {
         Files.createDirectories(folder.resolve("tiles"));
         Files.createDirectories(folder.resolve("fonts"));
         Files.writeString(folder.resolve(PackManifest.FILE_NAME), """
-                                                                  {"format": 1, "tilesets": {"meadow": "tiles/meadow.json"}, "fonts": {"body": "fonts/body.json"}}
+                                                                  {"format": 1, "namespace": "test", "tilesets": {"meadow": "tiles/meadow.json"}, "fonts": {"body": "fonts/body.json"}}
                                                                   """, StandardCharsets.UTF_8);
         Files.writeString(folder.resolve("tiles/meadow.json"), """
                                                                {"image": "meadow.png", "tileWidth": %d, "tileHeight": %d, "shape": "%s", "tiles": {".": %s, "#": [3]}}

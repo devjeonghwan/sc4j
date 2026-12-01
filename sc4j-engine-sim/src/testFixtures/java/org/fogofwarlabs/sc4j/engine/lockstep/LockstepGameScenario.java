@@ -3,9 +3,9 @@ package org.fogofwarlabs.sc4j.engine.lockstep;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.map.*;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
@@ -188,7 +188,6 @@ public final class LockstepGameScenario {
             this.leaveReason = reason;
         }
 
-
         /**
          * Runs the next tick if its turns arrived; the person orders the scout once at this machine's order tick.
          *
@@ -251,11 +250,9 @@ public final class LockstepGameScenario {
 
     private static @Nullable Unit findUnit(@NotNull Game game, @NotNull Player owner) {
         EntityPool<Unit> units = game.getUnits();
-        SlotList used = units.getUsedSlots();
-
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            if (units.get(index).getOwner() == owner) {
-                return units.get(index);
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+            if (unit.getOwner() == owner) {
+                return unit;
             }
         }
 
@@ -414,6 +411,6 @@ public final class LockstepGameScenario {
     }
 
     private @NotNull MapModel readMap(byte @NotNull [] contents) throws IOException {
-        return new JsonMapLoader(this.scenario.getUnitTypes(), this.scenario.getResourceKinds()).read(contents, MapTestResources.TWIN_ROCKS);
+        return new JsonMapLoader(this.scenario.createSchema()).read(contents, MapTestResources.TWIN_ROCKS);
     }
 }

@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementAction;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementSystem;
@@ -11,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRef;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
@@ -26,7 +28,7 @@ import java.io.IOException;
  * sink.submit(player, construct, construct.create(game, worker, type, siteX, siteY));
  *}
  * <p>
- * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: the worker handle (four bytes, {@link EntityPool#createHandle}), the building
+ * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the worker (four bytes, {@link EntityRef#encode()}), the building
  * type index (two bytes) and the site's center (four bytes each). Executing a command resolves the handle against the game's unit pool: a unit
  * whose slot was freed or reused since, a unit the issuing player does not own, a type index outside the content, a type that is no building, or
  * a building the requirements do not allow this worker to build does nothing. Otherwise the production system orders the construction
@@ -79,7 +81,7 @@ public final class ConstructBuildingCommandType implements CommandType<Construct
      * @return the created {@link ConstructBuildingCommand} instance
      */
     public @NotNull ConstructBuildingCommand create(@NotNull Game game, @NotNull Unit worker, @NotNull UnitType type, int siteX, int siteY) {
-        return new ConstructBuildingCommand(game.getUnits().createHandle(worker), type.getIndex(), siteX, siteY);
+        return new ConstructBuildingCommand(game.getUnits().createRef(worker), game.getContent().getTable(UnitType.KIND).indexOf(type), siteX, siteY);
     }
 
     /**
@@ -91,12 +93,16 @@ public final class ConstructBuildingCommandType implements CommandType<Construct
      */
     @Override
     public @NotNull ConstructBuildingCommand read(@NotNull CommandInput input) throws IOException {
-        int workerHandle = input.readInt();
+        EntityRef<Unit> worker = EntityRef.decode(input.readInt());
         int buildingTypeIndex = input.readUnsignedShort();
         int siteX = input.readInt();
         int siteY = input.readInt();
 
-        return new ConstructBuildingCommand(workerHandle, buildingTypeIndex, siteX, siteY);
+        if (worker == null) {
+            throw Exceptions.newIOException("The command names no worker.");
+        }
+
+        return new ConstructBuildingCommand(worker, buildingTypeIndex, siteX, siteY);
     }
 
     /**
@@ -107,7 +113,7 @@ public final class ConstructBuildingCommandType implements CommandType<Construct
      */
     @Override
     public void write(@NotNull ConstructBuildingCommand command, @NotNull CommandOutput output) {
-        output.writeInt(command.getWorkerHandle())
+        output.writeInt(command.getWorker().encode())
               .writeShort(command.getBuildingTypeIndex())
               .writeInt(command.getSiteX())
               .writeInt(command.getSiteY());
@@ -123,8 +129,8 @@ public final class ConstructBuildingCommandType implements CommandType<Construct
     @Override
     public void execute(@NotNull Game game, @NotNull Player player, @NotNull ConstructBuildingCommand command) {
         EntityPool<Unit> units = game.getUnits();
-        TypeRegistry<UnitType> unitTypes = game.getContent().getDefinition().getUnitTypes().getTypes();
-        Unit worker = units.resolveHandle(command.getWorkerHandle());
+        TypeRegistry<UnitType> unitTypes = game.getContent().getDefinition().getTypes(UnitType.KIND);
+        Unit worker = units.resolve(command.getWorker());
 
         if (worker == null || worker.getOwner() != player || command.getBuildingTypeIndex() >= unitTypes.getCount() ||
             !game.hasSystem(ProductionSystem.KEY)) {
@@ -133,7 +139,7 @@ public final class ConstructBuildingCommandType implements CommandType<Construct
 
         UnitType type = unitTypes.get(command.getBuildingTypeIndex());
 
-        if (!game.getContent().getUnitTypes().hasTrait(type, UnitTrait.BUILDING) ||
+        if (!game.getContent().getTable(UnitType.KIND).has(UnitProperties.TRAITS, type, UnitTrait.BUILDING) ||
             game.hasSystem(RequirementSystem.KEY) && !game.getRequirements().check(RequirementAction.BUILD_UNIT, type, player, worker).isMet()) {
             return;
         }

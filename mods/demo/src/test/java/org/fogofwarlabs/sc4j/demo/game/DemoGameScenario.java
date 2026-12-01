@@ -8,7 +8,6 @@ import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
@@ -103,7 +102,7 @@ public final class DemoGameScenario implements Closeable {
         @Override
         public void submitInputs(@NotNull Game game, int tick, @NotNull CommandSink sink) {
             Player player = game.getPlayer(DemoGames.FIRST_SLOT);
-            Unit hall = findUnit(game, player, this.townHall.getDebugName());
+            Unit hall = findUnit(game, player, this.townHall.getId().getName());
 
             if (hall == null) {
                 return;
@@ -170,7 +169,7 @@ public final class DemoGameScenario implements Closeable {
         }
 
         /**
-         * @return the debug names of the unit types that came into the game after its start
+         * @return the content names of the unit types that came into the game after its start
          */
         public @NotNull Set<@NotNull String> getBuiltTypes() {
             return this.builtTypes;
@@ -206,13 +205,11 @@ public final class DemoGameScenario implements Closeable {
      */
     public static @Nullable Unit findUnit(@NotNull Game game, @NotNull Player owner, @NotNull String typeId) {
         EntityPool<Unit> units = game.getUnits();
-        SlotList used = units.getUsedSlots();
 
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            Unit unit = units.get(index);
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
             UnitType type = unit.getType();
 
-            if (unit.getOwner() == owner && type != null && type.getDebugName().equals(typeId)) {
+            if (unit.getOwner() == owner && type != null && type.getId().getName().equals(typeId)) {
                 return unit;
             }
         }
@@ -222,13 +219,12 @@ public final class DemoGameScenario implements Closeable {
 
     private static void collectTypes(@NotNull Game game, @NotNull Set<@NotNull String> seenTypes) {
         EntityPool<Unit> units = game.getUnits();
-        SlotList used = units.getUsedSlots();
 
-        for (int index = used.getFirst(); index != SlotList.NONE; index = used.getNext(index)) {
-            UnitType type = units.get(index).getType();
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+            UnitType type = unit.getType();
 
             if (type != null) {
-                seenTypes.add(type.getDebugName());
+                seenTypes.add(type.getId().getName());
             }
         }
     }

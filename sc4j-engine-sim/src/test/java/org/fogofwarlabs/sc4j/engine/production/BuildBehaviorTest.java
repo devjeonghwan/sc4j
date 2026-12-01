@@ -1,17 +1,17 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
-import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
-import org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition;
-import org.fogofwarlabs.sc4j.engine.content.table.PlayerProgressTable;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
@@ -62,14 +62,14 @@ final class BuildBehaviorTest {
     private final @NotNull ArrayTerrainGrid terrain;
 
     BuildBehaviorTest() {
-        this.gold    = new ResourceKind("gold");
-        this.humans  = new Faction("humans");
-        this.walker  = new MotionProfile("walker");
-        this.idle    = new OrderType("idle");
-        this.build   = new OrderType("build");
-        this.hall    = new UnitType("hall");
-        this.farm    = new UnitType("farm");
-        this.peasant = new UnitType("peasant");
+        this.gold    = new ResourceKind(ContentId.of("test", "gold"));
+        this.humans  = new Faction(ContentId.of("test", "humans"));
+        this.walker  = new MotionProfile(ContentId.of("test", "walker"));
+        this.idle    = new OrderType(ContentId.of("test", "idle"));
+        this.build   = new OrderType(ContentId.of("test", "build"));
+        this.hall    = new UnitType(ContentId.of("test", "hall"));
+        this.farm    = new UnitType(ContentId.of("test", "farm"));
+        this.peasant = new UnitType(ContentId.of("test", "peasant"));
         this.bounds  = new TableUnitBounds();
         this.terrain = new ArrayTerrainGrid(TILE_SIZE, WALK_CELL_SIZE, MAP_TILES, MAP_TILES);
 
@@ -107,7 +107,6 @@ final class BuildBehaviorTest {
         Simulation simulation = new Simulation(game);
         Player player = game.getPlayer(0);
         StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
-        PlayerProgressTable progress = game.getContent().getProgress();
         Unit worker = this.createUnit(game, this.peasant, 60, 60);
 
         game.getEconomy().setAmount(player, this.gold, FARM_COST);
@@ -126,8 +125,8 @@ final class BuildBehaviorTest {
         Assertions.assertNotNull(building);
         Assertions.assertTrue(production.isUnderConstruction(building));
         Assertions.assertEquals(0, game.getEconomy().getAmount(player, this.gold));
-        Assertions.assertEquals(1, progress.getUnitCount(player, this.farm));
-        Assertions.assertEquals(0, progress.getCompletedUnitCount(player, this.farm));
+        Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.farm));
+        Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.farm));
         Assertions.assertEquals(0, game.getEconomy().getSupplyProvided(player, this.humans));
         Assertions.assertTrue(building.getHitPoints() < FARM_HIT_POINTS << StandardCombatSystem.FRACTION_BITS);
         Assertions.assertEquals(-1, production.enqueueUnit(building, this.peasant));
@@ -139,7 +138,7 @@ final class BuildBehaviorTest {
 
         Assertions.assertFalse(production.isUnderConstruction(building));
         Assertions.assertTrue(building.getHitPoints() > hitPoints);
-        Assertions.assertEquals(1, progress.getCompletedUnitCount(player, this.farm));
+        Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.farm));
         Assertions.assertEquals(FARM_SUPPLY, game.getEconomy().getSupplyProvided(player, this.humans));
         Assertions.assertSame(this.idle, worker.getOrderType());
         Assertions.assertNull(production.getConstructionType(worker));
@@ -164,7 +163,7 @@ final class BuildBehaviorTest {
         Assertions.assertTrue(production.cancelConstruction(building, 0));
         Assertions.assertFalse(game.getUnits().isAllocated(building.getIndex()));
         Assertions.assertEquals(FARM_COST * REFUND_PERCENT / 100, game.getEconomy().getAmount(player, this.gold));
-        Assertions.assertEquals(0, game.getContent().getProgress().getUnitCount(player, this.farm));
+        Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.farm));
     }
 
     @Test
@@ -172,20 +171,19 @@ final class BuildBehaviorTest {
         Game game = this.createGame();
         Player first = game.getPlayer(0);
         Player second = game.getPlayer(1);
-        PlayerProgressTable progress = game.getContent().getProgress();
         Unit hallUnit = this.createUnit(game, this.hall, 100, 100);
 
         UnitAccountingUtils.transferUnit(game, hallUnit, second, 0);
 
         Assertions.assertSame(second, hallUnit.getOwner());
-        Assertions.assertEquals(0, progress.getUnitCount(first, this.hall));
-        Assertions.assertEquals(1, progress.getCompletedUnitCount(second, this.hall));
+        Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, first, this.hall));
+        Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, second, this.hall));
         Assertions.assertEquals(0, game.getEconomy().getSupplyProvided(first, this.humans));
         Assertions.assertEquals(FARM_SUPPLY, game.getEconomy().getSupplyProvided(second, this.humans));
 
         UnitAccountingUtils.removeUnit(game, hallUnit, false);
 
-        Assertions.assertEquals(0, progress.getUnitCount(second, this.hall));
+        Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, second, this.hall));
         Assertions.assertEquals(0, game.getEconomy().getSupplyProvided(second, this.humans));
     }
 
@@ -224,34 +222,34 @@ final class BuildBehaviorTest {
                 .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
 
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
-        builder.getContent().getResourceKinds().register(this.gold);
-        builder.getContent().getFactions().register(this.humans, new FactionDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.idle, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.build, new OrderDefinition.Builder().build());
-        builder.getContent().getMotionProfiles().register(this.walker, new MotionProfileDefinition.Builder().setTopSpeed(512)
-                                                                                                            .setAcceleration(64)
-                                                                                                            .setStoppingDistance(2048)
-                                                                                                            .setTurnRate(40)
-                                                                                                            .build());
-        builder.getContent().getUnitTypes().register(this.hall, this.createBox(16).setFaction(this.humans)
-                                                                    .addTrait(UnitTrait.BUILDING)
-                                                                    .setHitPoints(500)
-                                                                    .setSupplyProvided(FARM_SUPPLY)
+        builder.getContent().register(this.gold);
+        builder.getContent().register(this.humans);
+        builder.getContent().register(this.idle);
+        builder.getContent().register(this.build);
+        builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 512)
+                                                                                                   .set(MotionProperties.ACCELERATION, 64)
+                                                                                                   .set(MotionProperties.STOPPING_DISTANCE, 2048)
+                                                                                                   .set(MotionProperties.TURN_RATE, 40)
+                                                                                                   .build());
+        builder.getContent().register(this.hall, this.createBox(16).set(UnitProperties.FACTION, this.humans)
+                                                                    .add(UnitProperties.TRAITS, UnitTrait.BUILDING)
+                                                                    .set(UnitProperties.HIT_POINTS, 500)
+                                                                    .set(UnitProperties.SUPPLY_PROVIDED, FARM_SUPPLY)
                                                                     .build());
-        builder.getContent().getUnitTypes().register(this.farm, this.createBox(TILE_SIZE - 1).setFaction(this.humans)
-                                                                    .addTrait(UnitTrait.BUILDING)
-                                                                    .setHitPoints(FARM_HIT_POINTS)
-                                                                    .setCost(ResourceCost.of(this.gold, FARM_COST))
-                                                                    .setBuildTime(FARM_TIME)
-                                                                    .setSupplyProvided(FARM_SUPPLY)
-                                                                    .setPlacementWidth(2 * TILE_SIZE)
-                                                                    .setPlacementHeight(2 * TILE_SIZE)
+        builder.getContent().register(this.farm, this.createBox(TILE_SIZE - 1).set(UnitProperties.FACTION, this.humans)
+                                                                    .add(UnitProperties.TRAITS, UnitTrait.BUILDING)
+                                                                    .set(UnitProperties.HIT_POINTS, FARM_HIT_POINTS)
+                                                                    .set(UnitProperties.COST, ResourceCost.of(this.gold, FARM_COST))
+                                                                    .set(UnitProperties.BUILD_TIME, FARM_TIME)
+                                                                    .set(UnitProperties.SUPPLY_PROVIDED, FARM_SUPPLY)
+                                                                    .set(UnitProperties.PLACEMENT_WIDTH, 2 * TILE_SIZE)
+                                                                    .set(UnitProperties.PLACEMENT_HEIGHT, 2 * TILE_SIZE)
                                                                     .build());
-        builder.getContent().getUnitTypes().register(this.peasant, this.createBox(4).setFaction(this.humans)
-                                                                       .addTrait(UnitTrait.WORKER)
-                                                                       .setMotionProfile(this.walker)
-                                                                       .setHitPoints(10)
-                                                                       .setIdleOrder(ControllerKind.HUMAN, this.idle)
+        builder.getContent().register(this.peasant, this.createBox(4).set(UnitProperties.FACTION, this.humans)
+                                                                       .add(UnitProperties.TRAITS, UnitTrait.WORKER)
+                                                                       .set(UnitProperties.MOTION_PROFILE, this.walker)
+                                                                       .set(UnitProperties.HIT_POINTS, 10)
+                                                                       .put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.idle)
                                                                        .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
@@ -261,8 +259,11 @@ final class BuildBehaviorTest {
         return Game.create(builder.build(), setup);
     }
 
-    private @NotNull UnitDefinition.Builder createBox(int extent) {
-        return new UnitDefinition.Builder().setCollisionLeft(extent).setCollisionUp(extent).setCollisionRight(extent).setCollisionDown(extent);
+    private @NotNull TypeDefinition.Builder<UnitType> createBox(int extent) {
+        return new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.COLLISION_LEFT, extent)
+                                                          .set(UnitProperties.COLLISION_UP, extent)
+                                                          .set(UnitProperties.COLLISION_RIGHT, extent)
+                                                          .set(UnitProperties.COLLISION_DOWN, extent);
     }
 
     private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext, Unit>> behaviors) {

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.pack;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -9,6 +10,7 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Holds the parsed {@value #FILE_NAME} of a pack: the format, the animation kinds, per resource type the resource ids in file order with
@@ -29,6 +31,10 @@ final class PackManifest {
      * The field of the format number.
      */
     private static final @NotNull String FORMAT_FIELD = "format";
+    /**
+     * The field of the content namespace of the pack.
+     */
+    private static final @NotNull String NAMESPACE_FIELD = "namespace";
     /**
      * The field of the animation kinds.
      */
@@ -90,6 +96,12 @@ final class PackManifest {
             throw Exceptions.newIOException("{0}: unsupported pack format {1}; this engine reads format {2}.", location, format, FORMAT);
         }
 
+        String namespace = manifest.getText(NAMESPACE_FIELD);
+
+        if (!ContentId.isValidNamespace(namespace)) {
+            throw Exceptions.newIOException("{0}: invalid content namespace {1}.", location, namespace);
+        }
+
         List<String> kinds = manifest.getTextList(ANIMATION_KINDS_FIELD);
 
         for (int index = 0; index < kinds.size(); index++) {
@@ -113,9 +125,14 @@ final class PackManifest {
             }
         }
 
-        return new PackManifest(List.copyOf(kinds),
+        Map<String, String> sounds = checkEntries(manifest.getTextMap(SOUNDS_FIELD), location);
+
+        checkContentNames(namespace, spriteSheets.keySet(), location);
+        checkContentNames(namespace, sounds.keySet(), location);
+
+        return new PackManifest(namespace, List.copyOf(kinds),
                                 spriteSheets, spriteSheetDetails,
-                                checkEntries(manifest.getTextMap(SOUNDS_FIELD), location),
+                                sounds,
                                 checkEntries(manifest.getTextMap(PALETTES_FIELD), location),
                                 checkEntries(manifest.getTextMap(STRING_TABLES_FIELD), location),
                                 checkEntries(manifest.getTextMap(TILESETS_FIELD), location),
@@ -123,6 +140,16 @@ final class PackManifest {
                                 checkEntries(manifest.getTextMap(DIALOGS_FIELD), location),
                                 checkEntries(manifest.getTextMap(PICTURES_FIELD), location),
                                 content);
+    }
+
+    private static void checkContentNames(@NotNull String namespace, @NotNull Set<@NotNull String> ids, @NotNull String location) throws IOException {
+        for (String id : ids) {
+            try {
+                ContentId.of(namespace, id);
+            } catch (IllegalArgumentException exception) {
+                throw Exceptions.newIOException(exception, "{0}: the id {1} is not a valid content name.", location, id);
+            }
+        }
     }
 
     private static @NotNull Map<@NotNull String, @NotNull String> checkEntries(@NotNull Map<@NotNull String, @NotNull String> entries,
@@ -141,6 +168,7 @@ final class PackManifest {
     }
 
 
+    private final @NotNull String namespace;
     private final @NotNull List<@NotNull String> animationKinds;
 
     private final @NotNull Map<@NotNull String, @NotNull String> spriteSheets;
@@ -156,13 +184,14 @@ final class PackManifest {
     private final @NotNull Map<@NotNull String, @NotNull String> pictures;
     private final @Nullable String content;
 
-    private PackManifest(@NotNull List<@NotNull String> animationKinds,
+    private PackManifest(@NotNull String namespace, @NotNull List<@NotNull String> animationKinds,
                          @NotNull Map<@NotNull String, @NotNull String> spriteSheets, @NotNull Map<@NotNull String, @NotNull String> spriteSheetDetails,
                          @NotNull Map<@NotNull String, @NotNull String> sounds,
                          @NotNull Map<@NotNull String, @NotNull String> palettes, @NotNull Map<@NotNull String, @NotNull String> stringTables,
                          @NotNull Map<@NotNull String, @NotNull String> tilesets, @NotNull Map<@NotNull String, @NotNull String> fonts,
                          @NotNull Map<@NotNull String, @NotNull String> dialogs, @NotNull Map<@NotNull String, @NotNull String> pictures,
                          @Nullable String content) {
+        this.namespace      = namespace;
         this.animationKinds = animationKinds;
 
         this.spriteSheets       = spriteSheets;
@@ -180,21 +209,28 @@ final class PackManifest {
     }
 
     /**
-     * @return the animation kind names in index order
+     * @return the content namespace of the pack: the namespace of the ids of its content and animations
+     */
+    @NotNull String getNamespace() {
+        return this.namespace;
+    }
+
+    /**
+     * @return the animation kind names in the order the library registers them, bare or with a namespace
      */
     @NotNull List<@NotNull String> getAnimationKinds() {
         return this.animationKinds;
     }
 
     /**
-     * @return the sprite sheet ids in index order
+     * @return the sprite sheet ids in manifest order
      */
     @NotNull List<@NotNull String> getSpriteSheetIds() {
         return this.spriteSheetIds;
     }
 
     /**
-     * @return the sound ids in index order
+     * @return the sound ids in manifest order
      */
     @NotNull List<@NotNull String> getSoundIds() {
         return this.soundIds;

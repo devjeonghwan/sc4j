@@ -77,13 +77,13 @@ public final class Sprite extends Entity {
 
 
     /**
-     * Mixes this part of the simulation state into the hash: the type index and the position.
+     * Mixes this part of the simulation state into the hash: the type ({@link ContentType#hashOf}) and the position.
      *
      * @param hash the hash being computed
      */
     @Override
     public void contributeStateHash(@NotNull StateHash hash) {
-        hash.mix(ContentType.indexOf(this.type));
+        hash.mix(ContentType.hashOf(this.type));
         hash.mix(this.positionX);
         hash.mix(this.positionY);
     }
@@ -108,7 +108,7 @@ public final class Sprite extends Entity {
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        this.type      = reader.readType(reader.getGame().getContent().getDefinition().getSpriteTypes().getTypes());
+        this.type      = reader.readType(SpriteType.KIND);
         this.positionX = reader.readInt();
         this.positionY = reader.readInt();
     }

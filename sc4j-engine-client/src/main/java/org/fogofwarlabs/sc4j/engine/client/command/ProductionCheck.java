@@ -117,7 +117,7 @@ public final class ProductionCheck {
      */
     public boolean isAllowed(@NotNull Player player, @NotNull Unit actor) {
         return !this.game.hasSystem(RequirementSystem.KEY) ||
-               this.game.getRequirements().check(RequirementAction.BUILD_UNIT, this.unitType, player, actor).isMet();
+               this.game.getSystem(RequirementSystem.KEY).check(RequirementAction.BUILD_UNIT, this.unitType, player, actor).isMet();
     }
 
     /**
@@ -131,7 +131,7 @@ public final class ProductionCheck {
      */
     public @Nullable CommandRefusal findRefusal(@NotNull Player player, @NotNull Unit actor, boolean capacityTaken) {
         if (this.game.hasSystem(RequirementSystem.KEY)) {
-            RequirementResult result = this.game.getRequirements().check(RequirementAction.BUILD_UNIT, this.unitType, player, actor);
+            RequirementResult result = this.game.getSystem(RequirementSystem.KEY).check(RequirementAction.BUILD_UNIT, this.unitType, player, actor);
 
             if (!result.isMet()) {
                 return this.findRequirementRefusal(result);
@@ -142,7 +142,7 @@ public final class ProductionCheck {
             return null;
         }
 
-        EconomySystem economy = this.game.getEconomy();
+        EconomySystem economy = this.game.getSystem(EconomySystem.KEY);
 
         for (int index = 0; index < this.cost.getCount(); index++) {
             if (economy.getAmount(player, this.cost.getKind(index)) < this.cost.getAmount(index)) {

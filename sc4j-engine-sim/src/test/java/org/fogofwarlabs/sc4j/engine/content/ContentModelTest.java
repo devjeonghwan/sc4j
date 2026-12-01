@@ -89,7 +89,7 @@ final class ContentModelTest {
         Game game = this.createGame(FOOTMAN_SIGHT_RANGE);
         GameContent content = game.getContent();
         TypeTable<UnitType> units = content.getTable(UnitType.KIND);
-        RequirementSystem requirements = game.getModSystem(RequirementSystem.KEY);
+        RequirementSystem requirements = game.getSystem(RequirementSystem.KEY);
 
         Assertions.assertEquals(PLAYER_COUNT, content.getPlayerTable(UnitType.KIND).getPlayerCount());
         Assertions.assertEquals(MAP_FOOTMAN_HIT_POINTS, units.get(UnitProperties.HIT_POINTS, this.footman));
@@ -139,7 +139,7 @@ final class ContentModelTest {
     private @NotNull RequirementResult checkFootman(@NotNull Game game, @NotNull RequirementSystem requirements) {
         Unit barracks = new Unit(1);
 
-        barracks.setType(this.barracks);
+        game.getUnitLifecycle().setType(barracks, this.barracks);
 
         return requirements.check(RequirementAction.BUILD_UNIT, this.footman, game.getPlayer(HUMAN), barracks);
     }

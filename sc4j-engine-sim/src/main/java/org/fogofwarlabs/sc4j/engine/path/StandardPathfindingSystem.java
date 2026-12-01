@@ -1,19 +1,22 @@
 package org.fogofwarlabs.sc4j.engine.path;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.column.BooleanColumn;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.movement.UnitLayerRules;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
-import org.fogofwarlabs.sc4j.engine.state.StateHash;
-import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -22,6 +25,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.List;
 
 /**
  * Finds paths for the units of the game's unit pool over the walk cells of the terrain: the engine default {@link PathfindingSystem}. A mod
@@ -56,14 +60,32 @@ import java.io.IOException;
  * <p>
  * Determinism contract: a path update depends only on the terrain, the structures, the unit's position and size, the destination and the
  * searches run before it in the same tick, which run in unit slot order; nothing draws a random value or allocates after the system is
- * attached. The paths, in slot order, are mixed into the state hash; the clearance is derived from the units and read again after a snapshot
- * is read.
+ * attached. The paths are unit columns this system declares, part of the unit pool's hash and snapshot; the clearance is derived from the units
+ * and read again after a snapshot is read.
  */
-public final class StandardPathfindingSystem implements PathfindingSystem, StateHashContributor, SnapshotContributor {
+public final class StandardPathfindingSystem implements PathfindingSystem, SnapshotContributor {
     /**
      * The number of waypoints a unit's path holds at most.
      */
     public static final int WAYPOINT_CAPACITY = 24;
+
+    /**
+     * The unit column of whether a unit has a path.
+     */
+    private static final @NotNull ColumnKey<BooleanColumn> HAS_PATH = ColumnKey.ofBoolean("path.has-path", false, ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<IntColumn> PATH_FLAGS = ColumnKey.ofInt("path.flags", 0, ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<IntColumn> PATH_DESTINATION_X = ColumnKey.ofInt("path.destination-x", 0, ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<IntColumn> PATH_DESTINATION_Y = ColumnKey.ofInt("path.destination-y", 0, ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<IntColumn> WAYPOINT_COUNT = ColumnKey.ofInt("path.waypoint-count", 0, ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<IntColumn> WAYPOINT_INDEX = ColumnKey.ofInt("path.waypoint-index", 0, ColumnReset.ON_ALLOCATE);
+    /**
+     * The unit column of the horizontal positions of the waypoints of a unit's path, {@link #WAYPOINT_CAPACITY} values per unit.
+     */
+    private static final @NotNull ColumnKey<IntColumn> WAYPOINTS_X = ColumnKey.ofInts("path.waypoints-x", WAYPOINT_CAPACITY, 0, ColumnReset.ON_ALLOCATE);
+    /**
+     * The unit column of the vertical positions of the waypoints of a unit's path, {@link #WAYPOINT_CAPACITY} values per unit.
+     */
+    private static final @NotNull ColumnKey<IntColumn> WAYPOINTS_Y = ColumnKey.ofInts("path.waypoints-y", WAYPOINT_CAPACITY, 0, ColumnReset.ON_ALLOCATE);
 
     /**
      * The number of cells the search for the free cell nearest to a point visits at most.
@@ -103,7 +125,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
     }
 
     private final @NotNull TerrainGrid terrain;
-    private final @NotNull UnitBounds<Unit> bounds;
+    private final @NotNull UnitBounds bounds;
 
     private @Nullable WalkClearance clearance;
     private @Nullable GridPathSearch search;
@@ -133,14 +155,17 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
     private int @NotNull [] structureRight;
     private int @NotNull [] structureBottom;
 
-    private boolean @NotNull [] hasPath;
-    private int @NotNull [] pathFlags;
-    private int @NotNull [] destinationX;
-    private int @NotNull [] destinationY;
-    private int @NotNull [] waypointCounts;
-    private int @NotNull [] waypointIndexes;
-    private int @NotNull [] waypointX;
-    private int @NotNull [] waypointY;
+    private final int @NotNull [] pathX;
+    private final int @NotNull [] pathY;
+
+    private @NotNull BooleanColumn hasPath;
+    private @NotNull IntColumn pathFlags;
+    private @NotNull IntColumn destinationX;
+    private @NotNull IntColumn destinationY;
+    private @NotNull IntColumn waypointCounts;
+    private @NotNull IntColumn waypointIndexes;
+    private @NotNull IntColumn waypointX;
+    private @NotNull IntColumn waypointY;
 
     /**
      * Creates a {@link StandardPathfindingSystem} instance; it finds no path until it is attached.
@@ -148,7 +173,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
      * @param terrain the terrain of the game's map
      * @param bounds  reads the bounds of a unit, for its size and the footprints of the structures
      */
-    public StandardPathfindingSystem(@NotNull TerrainGrid terrain, @NotNull UnitBounds<Unit> bounds) {
+    public StandardPathfindingSystem(@NotNull TerrainGrid terrain, @NotNull UnitBounds bounds) {
         this.terrain = terrain;
         this.bounds  = bounds;
 
@@ -180,14 +205,34 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
         this.structureRight  = new int[0];
         this.structureBottom = new int[0];
 
-        this.hasPath         = new boolean[0];
-        this.pathFlags       = new int[0];
-        this.destinationX    = new int[0];
-        this.destinationY    = new int[0];
-        this.waypointCounts  = new int[0];
-        this.waypointIndexes = new int[0];
-        this.waypointX       = new int[0];
-        this.waypointY       = new int[0];
+        this.pathX = new int[WAYPOINT_CAPACITY];
+        this.pathY = new int[WAYPOINT_CAPACITY];
+
+        this.hasPath         = HAS_PATH.createColumn(1);
+        this.pathFlags       = PATH_FLAGS.createColumn(1);
+        this.destinationX    = PATH_DESTINATION_X.createColumn(1);
+        this.destinationY    = PATH_DESTINATION_Y.createColumn(1);
+        this.waypointCounts  = WAYPOINT_COUNT.createColumn(1);
+        this.waypointIndexes = WAYPOINT_INDEX.createColumn(1);
+        this.waypointX       = WAYPOINTS_X.createColumn(1);
+        this.waypointY       = WAYPOINTS_Y.createColumn(1);
+    }
+
+    /**
+     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
+     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
+     * default declares nothing.
+     * <p>
+     * Declares the unit columns of the path of each unit: whether it has one, its flags, destination, waypoint count, current waypoint and waypoints.
+     *
+     * @param registrar receives the columns
+     */
+    @Override
+    public void declareColumns(@NotNull ColumnRegistrar registrar) {
+        for (ColumnKey<?> key : List.of(HAS_PATH, PATH_FLAGS, PATH_DESTINATION_X, PATH_DESTINATION_Y, WAYPOINT_COUNT, WAYPOINT_INDEX, WAYPOINTS_X,
+                                        WAYPOINTS_Y)) {
+            registrar.addColumn(Unit.KIND, key);
+        }
     }
 
     /**
@@ -200,11 +245,12 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
     @Override
     public void attach(@NotNull Game game) {
         WalkClearance attachedClearance = new WalkClearance(this.terrain);
-        int slotCount = game.getUnits().getCapacity() + 1;
+        EntityPool<Unit> pool = game.getPool(Unit.KIND);
+        int slotCount = pool.getCapacity() + 1;
 
         this.clearance         = attachedClearance;
         this.search            = new GridPathSearch(attachedClearance);
-        this.units             = game.getUnits();
+        this.units             = game.getPool(Unit.KIND);
         this.layerRules        = new UnitLayerRules(game.getContent());
         this.clock             = game.getClock();
         this.arrivalDistance   = Math.max(1, attachedClearance.getCellSize() / ARRIVAL_DIVISOR);
@@ -219,14 +265,14 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
         this.structureRight  = new int[slotCount];
         this.structureBottom = new int[slotCount];
 
-        this.hasPath         = new boolean[slotCount];
-        this.pathFlags       = new int[slotCount];
-        this.destinationX    = new int[slotCount];
-        this.destinationY    = new int[slotCount];
-        this.waypointCounts  = new int[slotCount];
-        this.waypointIndexes = new int[slotCount];
-        this.waypointX       = new int[slotCount * WAYPOINT_CAPACITY];
-        this.waypointY       = new int[slotCount * WAYPOINT_CAPACITY];
+        this.hasPath         = pool.getColumn(HAS_PATH);
+        this.pathFlags       = pool.getColumn(PATH_FLAGS);
+        this.destinationX    = pool.getColumn(PATH_DESTINATION_X);
+        this.destinationY    = pool.getColumn(PATH_DESTINATION_Y);
+        this.waypointCounts  = pool.getColumn(WAYPOINT_COUNT);
+        this.waypointIndexes = pool.getColumn(WAYPOINT_INDEX);
+        this.waypointX       = pool.getColumn(WAYPOINTS_X);
+        this.waypointY       = pool.getColumn(WAYPOINTS_Y);
     }
 
     /**
@@ -267,20 +313,20 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
 
         this.updateStructures();
 
-        if (this.hasPath[slot] && (this.destinationX[slot] != targetX || this.destinationY[slot] != targetY)) {
+        if (this.hasPath.get(slot) && (this.destinationX.get(slot) != targetX || this.destinationY.get(slot) != targetY)) {
             this.retarget(attachedClearance, unit, slot, targetX, targetY);
         }
 
-        if (this.hasPath[slot] && this.destinationX[slot] == targetX && this.destinationY[slot] == targetY) {
+        if (this.hasPath.get(slot) && this.destinationX.get(slot) == targetX && this.destinationY.get(slot) == targetY) {
             int index = this.advance(attachedClearance, slot, unit.getPositionX(), unit.getPositionY());
-            int last = this.waypointCounts[slot] - 1;
-            int flags = this.pathFlags[slot];
+            int last = this.waypointCounts.get(slot) - 1;
+            int flags = this.pathFlags.get(slot);
             boolean arrived = index == last &&
                               IntegerMathUtils.isWithinDistance(unit.getPositionX(), unit.getPositionY(),
                                                                 this.getWaypointX(slot, index), this.getWaypointY(slot, index), this.arrivalDistance);
 
             if (arrived && (flags & SHORT_END) != 0) {
-                this.hasPath[slot] = false;
+                this.hasPath.set(slot, false);
 
                 return false;
             }
@@ -293,10 +339,14 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
                     return true;
                 }
 
-                int base = slot * WAYPOINT_CAPACITY;
+                int count = this.waypointCounts.get(slot);
 
-                if (this.join(attachedClearance, unit, slot, targetX, targetY, flags, this.waypointX, this.waypointY, base + index,
-                              base + this.waypointCounts[slot])) {
+                for (int position = 0; position < count; position++) {
+                    this.pathX[position] = this.waypointX.get(slot, position);
+                    this.pathY[position] = this.waypointY.get(slot, position);
+                }
+
+                if (this.join(attachedClearance, unit, slot, targetX, targetY, flags, this.pathX, this.pathY, index, count)) {
                     return true;
                 }
             }
@@ -342,11 +392,11 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
 
         int slot = unit.getIndex();
 
-        if (!this.hasPath[slot]) {
+        if (!this.hasPath.get(slot)) {
             return false;
         }
 
-        waypoint.set(this.getWaypointX(slot, this.waypointIndexes[slot]), this.getWaypointY(slot, this.waypointIndexes[slot]));
+        waypoint.set(this.getWaypointX(slot, this.waypointIndexes.get(slot)), this.getWaypointY(slot, this.waypointIndexes.get(slot)));
 
         return true;
     }
@@ -361,72 +411,27 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
     public void releasePath(@NotNull Unit unit) {
         requireAttached(this.clearance);
 
-        this.hasPath[unit.getIndex()] = false;
+        this.hasPath.set(unit.getIndex(), false);
     }
 
     /**
-     * Mixes this part of the simulation state into the hash: for every pool slot whether it has a path, then for a slot with a path its flags,
-     * destination, waypoint count, current waypoint and waypoints.
-     *
-     * @param hash the hash being computed
-     */
-    @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
-        for (int slot = 0; slot < this.hasPath.length; slot++) {
-            hash.mixBoolean(this.hasPath[slot]);
-
-            if (!this.hasPath[slot]) {
-                continue;
-            }
-
-            hash.mix(this.pathFlags[slot]);
-            hash.mix(this.destinationX[slot]);
-            hash.mix(this.destinationY[slot]);
-            hash.mix(this.waypointCounts[slot]);
-            hash.mix(this.waypointIndexes[slot]);
-
-            for (int index = 0; index < this.waypointCounts[slot]; index++) {
-                hash.mix(this.getWaypointX(slot, index));
-                hash.mix(this.getWaypointY(slot, index));
-            }
-        }
-    }
-
-    /**
-     * Writes this part of the simulation state: whether each unit slot has a path, then the flags, destinations, waypoint counts, current
-     * waypoints and waypoints of every unit slot.
+     * Writes this part of the simulation state: nothing, the paths are unit columns of the unit pool.
      *
      * @param writer the writer of the snapshot
      */
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-        writer.writeBooleans(this.hasPath);
-        writer.writeInts(this.pathFlags);
-        writer.writeInts(this.destinationX);
-        writer.writeInts(this.destinationY);
-        writer.writeInts(this.waypointCounts);
-        writer.writeInts(this.waypointIndexes);
-        writer.writeInts(this.waypointX);
-        writer.writeInts(this.waypointY);
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values; the structures are read again at the next path query.
+     * Reads this part of the simulation state back, replacing the current values: the paths come with the unit pool, so this forgets the shared
+     * path and the structures, which are read again at the next path query.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or holds another number of values
+     * @throws IOException never; the system reads no values
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        reader.readBooleans(this.hasPath);
-        reader.readInts(this.pathFlags);
-        reader.readInts(this.destinationX);
-        reader.readInts(this.destinationY);
-        reader.readInts(this.waypointCounts);
-        reader.readInts(this.waypointIndexes);
-        reader.readInts(this.waypointX);
-        reader.readInts(this.waypointY);
-
         this.sharedTick    = NO_TICK;
         this.structureTick = NO_TICK;
     }
@@ -443,7 +448,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
         int start = attachedClearance.findNearestFree(positionX, positionY, NEAREST_FREE_LIMIT);
         int goal = attachedClearance.findNearestFree(targetX, targetY, NEAREST_FREE_LIMIT);
 
-        this.hasPath[slot] = false;
+        this.hasPath.set(slot, false);
 
         if (start == WalkClearance.OUTSIDE || attachedClearance.getComponent(start) != attachedClearance.getComponent(goal)) {
             return false;
@@ -560,15 +565,17 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
      * Gives a unit's slot a path from its first waypoint on.
      */
     private void storePath(int slot, int targetX, int targetY, int flags, int count, int @NotNull [] pathX, int @NotNull [] pathY) {
-        System.arraycopy(pathX, 0, this.waypointX, slot * WAYPOINT_CAPACITY, count);
-        System.arraycopy(pathY, 0, this.waypointY, slot * WAYPOINT_CAPACITY, count);
+        for (int index = 0; index < count; index++) {
+            this.waypointX.set(slot, index, pathX[index]);
+            this.waypointY.set(slot, index, pathY[index]);
+        }
 
-        this.hasPath[slot]         = true;
-        this.pathFlags[slot]       = flags;
-        this.destinationX[slot]    = targetX;
-        this.destinationY[slot]    = targetY;
-        this.waypointCounts[slot]  = count;
-        this.waypointIndexes[slot] = 0;
+        this.hasPath.set(slot, true);
+        this.pathFlags.set(slot, flags);
+        this.destinationX.set(slot, targetX);
+        this.destinationY.set(slot, targetY);
+        this.waypointCounts.set(slot, count);
+        this.waypointIndexes.set(slot, 0);
     }
 
     /**
@@ -576,24 +583,24 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
      * last leg reaches it straight; otherwise the path stays for the old destination.
      */
     private void retarget(@NotNull WalkClearance attachedClearance, @NotNull Unit unit, int slot, int targetX, int targetY) {
-        if (this.pathFlags[slot] != 0 ||
-            !IntegerMathUtils.isWithinDistance(this.destinationX[slot], this.destinationY[slot], targetX, targetY, this.lookaheadDistance)) {
+        if (this.pathFlags.get(slot) != 0 ||
+            !IntegerMathUtils.isWithinDistance(this.destinationX.get(slot), this.destinationY.get(slot), targetX, targetY, this.lookaheadDistance)) {
             return;
         }
 
-        int last = this.waypointCounts[slot] - 1;
-        int legX = this.waypointIndexes[slot] < last ? this.getWaypointX(slot, last - 1) : unit.getPositionX();
-        int legY = this.waypointIndexes[slot] < last ? this.getWaypointY(slot, last - 1) : unit.getPositionY();
+        int last = this.waypointCounts.get(slot) - 1;
+        int legX = this.waypointIndexes.get(slot) < last ? this.getWaypointX(slot, last - 1) : unit.getPositionX();
+        int legY = this.waypointIndexes.get(slot) < last ? this.getWaypointY(slot, last - 1) : unit.getPositionY();
 
         if (attachedClearance.getClearance(attachedClearance.findCell(targetX, targetY)) == 0 ||
             !attachedClearance.isSegmentClear(legX, legY, targetX, targetY, 1, false)) {
             return;
         }
 
-        this.waypointX[slot * WAYPOINT_CAPACITY + last] = targetX;
-        this.waypointY[slot * WAYPOINT_CAPACITY + last] = targetY;
-        this.destinationX[slot]                         = targetX;
-        this.destinationY[slot]                         = targetY;
+        this.waypointX.set(slot, last, targetX);
+        this.waypointY.set(slot, last, targetY);
+        this.destinationX.set(slot, targetX);
+        this.destinationY.set(slot, targetY);
     }
 
     /**
@@ -603,8 +610,8 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
      * @return the current waypoint afterwards
      */
     private int advance(@NotNull WalkClearance attachedClearance, int slot, int positionX, int positionY) {
-        int index = this.waypointIndexes[slot];
-        int last = this.waypointCounts[slot] - 1;
+        int index = this.waypointIndexes.get(slot);
+        int last = this.waypointCounts.get(slot) - 1;
 
         while (index < last) {
             int currentX = this.getWaypointX(slot, index);
@@ -620,7 +627,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
             index++;
         }
 
-        this.waypointIndexes[slot] = index;
+        this.waypointIndexes.set(slot, index);
 
         return index;
     }
@@ -696,10 +703,10 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
     }
 
     private int getWaypointX(int slot, int index) {
-        return this.waypointX[slot * WAYPOINT_CAPACITY + index];
+        return this.waypointX.get(slot, index);
     }
 
     private int getWaypointY(int slot, int index) {
-        return this.waypointY[slot * WAYPOINT_CAPACITY + index];
+        return this.waypointY.get(slot, index);
     }
 }

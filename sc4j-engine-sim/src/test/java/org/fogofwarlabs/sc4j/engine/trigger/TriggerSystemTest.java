@@ -239,7 +239,7 @@ final class TriggerSystemTest {
 
         Assertions.assertEquals(List.of("never", "tick test 2", "player 1 action 4 tick 1",
                                         "never", "tick test 2", "player 0 action 3 tick 2"), log);
-        Assertions.assertSame(game.getModSystem(TriggerSystem.KEY), game.getTriggers());
+        Assertions.assertSame(game.getSystem(TriggerSystem.KEY), game.getSystem(TriggerSystem.KEY));
     }
 
     @Test
@@ -258,11 +258,11 @@ final class TriggerSystemTest {
     }
 
     @Test
-    void get_triggers_should_fail_without_a_registered_trigger_system() {
+    void get_system_should_fail_without_a_registered_trigger_system() {
         Game game = Game.create(new GameDefinition.Builder().build(), createSetup());
 
         Assertions.assertFalse(game.hasSystem(TriggerSystem.KEY));
-        Assertions.assertThrows(IllegalStateException.class, game::getTriggers);
+        Assertions.assertThrows(IllegalStateException.class, () -> game.getSystem(TriggerSystem.KEY));
     }
 
     private static @NotNull Game createGame(@NotNull List<@NotNull String> log, @NotNull List<@NotNull Script> scripts) {

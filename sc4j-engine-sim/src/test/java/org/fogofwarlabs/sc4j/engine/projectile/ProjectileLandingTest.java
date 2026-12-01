@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
+import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
@@ -55,7 +56,8 @@ final class ProjectileLandingTest {
     @Test
     void projectiles_that_do_not_home_land_where_the_target_stood() {
         Game game = this.createGame();
-        ProjectileSystem projectiles = game.getModSystem(ProjectileSystem.KEY);
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
+        ProjectileSystem projectiles = game.getSystem(ProjectileSystem.KEY);
         Unit attacker = this.createUnit(game, 0, 10, 40);
         Unit standing = this.createUnit(game, 1, 130, 40);
         Unit leaving = this.createUnit(game, 1, 130, 140);
@@ -69,9 +71,9 @@ final class ProjectileLandingTest {
         neighbor.setPosition(130, 140);
         this.runUntilLanded(game, projectiles);
 
-        Assertions.assertEquals((HIT_POINTS - DAMAGE) * POINT, standing.getHitPoints());
-        Assertions.assertEquals(HIT_POINTS * POINT, leaving.getHitPoints());
-        Assertions.assertEquals((HIT_POINTS - DAMAGE) * POINT, neighbor.getHitPoints());
+        Assertions.assertEquals((HIT_POINTS - DAMAGE) * POINT, combat.getHitPoints(standing));
+        Assertions.assertEquals(HIT_POINTS * POINT, combat.getHitPoints(leaving));
+        Assertions.assertEquals((HIT_POINTS - DAMAGE) * POINT, combat.getHitPoints(neighbor));
     }
 
     private void runUntilLanded(@NotNull Game game, @NotNull ProjectileSystem projectiles) {
@@ -86,7 +88,7 @@ final class ProjectileLandingTest {
 
     private @NotNull Unit createUnit(@NotNull Game game, int player, int x, int y) {
         UnitType type = player == 0 ? this.slinger : this.target;
-        Unit unit = ((StandardProductionSystem) game.getProduction()).createUnit(game.getPlayer(player), type, x, y, 0);
+        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(player), type, x, y, 0);
 
         Assertions.assertNotNull(unit);
 
@@ -95,14 +97,13 @@ final class ProjectileLandingTest {
 
     private @NotNull Game createGame() {
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setLimits(new EngineLimits.Builder().setUnits(8).setProjectiles(8).build())
+                .setPoolCapacity(Unit.KIND, 8)
+                .setPoolCapacity(Projectile.KIND, 8)
                 .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(FRAME_LIMIT, SkirmishScenario.MOTION_MODEL))
                 .addTickPhase(ProjectileSystem.KEY, projectiles -> (StandardProjectileSystem) projectiles);
 
-        StandardCombatSystem.addColumns(builder, MOUNT_COUNT);
-        StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
         builder.getContent().register(this.stone, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 1024)
                                                                                                   .set(MotionProperties.ACCELERATION, 1024)
                                                                                                   .set(MotionProperties.TURN_RATE, 127)

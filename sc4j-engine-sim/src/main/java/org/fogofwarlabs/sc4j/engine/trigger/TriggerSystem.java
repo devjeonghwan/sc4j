@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.trigger;
 
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
-import org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.jetbrains.annotations.NotNull;
 
 /**

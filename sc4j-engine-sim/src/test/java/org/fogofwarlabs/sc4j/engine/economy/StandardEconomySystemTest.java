@@ -36,7 +36,7 @@ final class StandardEconomySystemTest {
     @Test
     void spend_should_take_every_amount_or_nothing() {
         Game game = createGame();
-        EconomySystem economy = game.getEconomy();
+        EconomySystem economy = game.getSystem(EconomySystem.KEY);
         Player first = game.getPlayer(0);
         Player second = game.getPlayer(1);
         ResourceCost cost = new ResourceCost.Builder().add(ORE, 50).add(WOOD, 20).build();
@@ -66,7 +66,7 @@ final class StandardEconomySystemTest {
         Game game = createGame();
         long before = game.computeStateHash();
 
-        game.getEconomy().setAmount(game.getPlayer(1), WOOD, 1);
+        game.getSystem(EconomySystem.KEY).setAmount(game.getPlayer(1), WOOD, 1);
 
         Assertions.assertNotEquals(before, game.computeStateHash());
     }
@@ -74,7 +74,7 @@ final class StandardEconomySystemTest {
     @Test
     void get_amount_should_refuse_a_player_or_kind_the_game_does_not_have() {
         Game game = createGame();
-        EconomySystem economy = game.getEconomy();
+        EconomySystem economy = game.getSystem(EconomySystem.KEY);
         Player first = game.getPlayer(0);
 
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> economy.getAmount(new Player(2), ORE));
@@ -87,7 +87,7 @@ final class StandardEconomySystemTest {
     @Test
     void capacity_of_a_kind_per_faction_counts_per_faction_and_of_another_kind_per_player() {
         Game game = createGame();
-        EconomySystem economy = game.getEconomy();
+        EconomySystem economy = game.getSystem(EconomySystem.KEY);
         Player first = game.getPlayer(0);
 
         economy.addCapacityProvided(first, FARM, 1);

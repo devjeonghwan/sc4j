@@ -19,7 +19,9 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
@@ -263,7 +265,7 @@ public final class StandardComputerController implements ComputerController, Sta
         StandardProductionSystem production = this.requireProduction();
         TerrainGrid terrain = production.getTerrain();
         int step = terrain != null ? terrain.getTileSize() : production.getFootprintWidth(type);
-        Unit container = this.game.getModSystem(HarvestSystem.KEY).findResourceContainer(null, base.getPositionX(), base.getPositionY(),
+        Unit container = this.game.getSystem(HarvestSystem.KEY).findResourceContainer(null, base.getPositionX(), base.getPositionY(),
                                                                                          this.settings.getResourceSearchRange());
 
         for (int ring = FIRST_BUILD_RING; ring <= this.settings.getBuildRadius(); ring++) {
@@ -310,7 +312,7 @@ public final class StandardComputerController implements ComputerController, Sta
             return false;
         }
 
-        EntityPool<Unit> units = this.game.getUnits();
+        EntityPool<Unit> units = this.game.getPool(Unit.KIND);
         TypeTable<UnitType> table = this.game.getContent().getTable(UnitType.KIND);
         long clearance = this.settings.getResourceClearance();
 
@@ -345,7 +347,7 @@ public final class StandardComputerController implements ComputerController, Sta
      * @return the base, or {@code null} if the player has no completed town hall
      */
     private @Nullable Unit countUnits(@NotNull StandardProductionSystem production) {
-        EntityPool<Unit> units = this.game.getUnits();
+        EntityPool<Unit> units = this.game.getPool(Unit.KIND);
         Unit base = null;
 
         Arrays.fill(this.counts, 0);
@@ -374,8 +376,8 @@ public final class StandardComputerController implements ComputerController, Sta
     }
 
     private void gatherWithIdleWorkers(@NotNull Unit base) {
-        EntityPool<Unit> units = this.game.getUnits();
-        HarvestSystem harvest = this.game.getModSystem(HarvestSystem.KEY);
+        EntityPool<Unit> units = this.game.getPool(Unit.KIND);
+        HarvestSystem harvest = this.game.getSystem(HarvestSystem.KEY);
 
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
             if (unit.getOwner() != this.player || unit.getType() != this.worker || !this.isIdle(unit)) {
@@ -388,7 +390,7 @@ public final class StandardComputerController implements ComputerController, Sta
                 return;
             }
 
-            this.game.getOrders().issue(unit, this.settings.getGatherOrder(), container.getPositionX(), container.getPositionY(), container,
+            this.game.getSystem(OrderSystem.KEY).issue(unit, this.settings.getGatherOrder(), container.getPositionX(), container.getPositionY(), container,
                                         INSTRUCTION_LIMIT);
         }
     }
@@ -400,7 +402,7 @@ public final class StandardComputerController implements ComputerController, Sta
             return;
         }
 
-        EconomySystem economy = this.game.getEconomy();
+        EconomySystem economy = this.game.getSystem(EconomySystem.KEY);
 
         for (CapacityKind kind : this.capacityKinds) {
             if (this.unitTypes.get(UnitProperties.CAPACITY_PROVIDED, provider, kind) > 0 &&
@@ -441,7 +443,7 @@ public final class StandardComputerController implements ComputerController, Sta
     }
 
     private void trainFighters(@NotNull StandardProductionSystem production) {
-        EntityPool<Unit> units = this.game.getUnits();
+        EntityPool<Unit> units = this.game.getPool(Unit.KIND);
         TypeTable<UnitType> table = this.game.getContent().getTable(UnitType.KIND);
 
         for (Unit producer = units.getFirstUsed(); producer != null; producer = units.getNextUsed(producer)) {
@@ -468,7 +470,7 @@ public final class StandardComputerController implements ComputerController, Sta
     }
 
     private void launchWave(@Nullable Unit base) {
-        EntityPool<Unit> units = this.game.getUnits();
+        EntityPool<Unit> units = this.game.getPool(Unit.KIND);
         int idle = 0;
         Unit reference = base;
 
@@ -498,7 +500,7 @@ public final class StandardComputerController implements ComputerController, Sta
 
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
             if (unit.getOwner() == this.player && this.isFighter(unit) && this.isIdle(unit)) {
-                this.game.getOrders().issue(unit, this.settings.getAttackMoveOrder(), target.getPositionX(), target.getPositionY(), null,
+                this.game.getSystem(OrderSystem.KEY).issue(unit, this.settings.getAttackMoveOrder(), target.getPositionX(), target.getPositionY(), null,
                                             INSTRUCTION_LIMIT);
             }
         }
@@ -510,9 +512,9 @@ public final class StandardComputerController implements ComputerController, Sta
      * Finds the enemy building nearest to a unit of the player, or the nearest enemy unit when the enemies have no building.
      */
     private @Nullable Unit findEnemy(@NotNull Unit reference) {
-        EntityPool<Unit> units = this.game.getUnits();
+        EntityPool<Unit> units = this.game.getPool(Unit.KIND);
         TypeTable<UnitType> table = this.game.getContent().getTable(UnitType.KIND);
-        CombatSystem combat = this.game.getCombat();
+        CombatSystem combat = this.game.getSystem(CombatSystem.KEY);
         Unit nearestBuilding = null;
         Unit nearestUnit = null;
         long buildingDistance = Long.MAX_VALUE;
@@ -551,7 +553,7 @@ public final class StandardComputerController implements ComputerController, Sta
             return false;
         }
 
-        EntityPool<Unit> units = this.game.getUnits();
+        EntityPool<Unit> units = this.game.getPool(Unit.KIND);
         MutablePoint buildSite = this.site;
 
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
@@ -574,7 +576,7 @@ public final class StandardComputerController implements ComputerController, Sta
     }
 
     private boolean isPlanned(@NotNull StandardProductionSystem production, @NotNull UnitType type) {
-        EntityPool<Unit> units = this.game.getUnits();
+        EntityPool<Unit> units = this.game.getPool(Unit.KIND);
 
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
             if (unit.getOwner() != this.player) {
@@ -594,12 +596,12 @@ public final class StandardComputerController implements ComputerController, Sta
             return false;
         }
 
-        return !this.game.hasSystem(EconomySystem.KEY) || this.game.getEconomy().hasCapacityFor(this.player, type);
+        return !this.game.hasSystem(EconomySystem.KEY) || this.game.getSystem(EconomySystem.KEY).hasCapacityFor(this.player, type);
     }
 
     private boolean isAllowed(@NotNull UnitType type, @NotNull Unit actor) {
         return !this.game.hasSystem(RequirementSystem.KEY) ||
-               this.game.getRequirements().check(RequirementAction.BUILD_UNIT, type, this.player, actor).isMet();
+               this.game.getSystem(RequirementSystem.KEY).check(RequirementAction.BUILD_UNIT, type, this.player, actor).isMet();
     }
 
     private boolean canPay(@NotNull UnitType type) {
@@ -607,7 +609,7 @@ public final class StandardComputerController implements ComputerController, Sta
             return true;
         }
 
-        EconomySystem economy = this.game.getEconomy();
+        EconomySystem economy = this.game.getSystem(EconomySystem.KEY);
         TypeTable<UnitType> table = this.game.getContent().getTable(UnitType.KIND);
         List<ResourceKind> kinds = this.game.getContent().getDefinition().getTypes(ResourceKind.KIND).getTypes();
 
@@ -638,13 +640,13 @@ public final class StandardComputerController implements ComputerController, Sta
 
     private boolean isIdle(@NotNull Unit unit) {
         UnitType type = unit.getType();
-        OrderType order = unit.getOrderType();
+        OrderType order = this.game.getSystem(OrderSystem.KEY).getOrderType(unit);
 
         return type != null && (order == null || order == this.unitTypes.get(UnitProperties.IDLE_ORDER, type));
     }
 
     private @NotNull StandardProductionSystem requireProduction() {
-        if (!(this.game.getProduction() instanceof StandardProductionSystem production) || !this.game.hasSystem(HarvestSystem.KEY)) {
+        if (!(this.game.getSystem(ProductionSystem.KEY) instanceof StandardProductionSystem production) || !this.game.hasSystem(HarvestSystem.KEY)) {
             throw Exceptions.newIllegalStateException("The standard computer player needs the standard production system and a harvest system.");
         }
 

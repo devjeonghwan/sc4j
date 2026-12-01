@@ -23,9 +23,9 @@ import org.junit.jupiter.api.Test;
 final class OrderRegistryTest {
     private static final int PLAYER_COUNT = 1;
 
-    private static final @NotNull OrderBehavior<OrderContext, Unit> WALK = (context, unit) -> unit.setPosition(unit.getPositionX() + 1,
+    private static final @NotNull OrderBehavior<OrderContext> WALK = (context, unit) -> unit.setPosition(unit.getPositionX() + 1,
                                                                                                                unit.getPositionY());
-    private static final @NotNull OrderBehavior<OrderContext, Unit> HOLD = (context, unit) -> {
+    private static final @NotNull OrderBehavior<OrderContext> HOLD = (context, unit) -> {
     };
 
     private static @NotNull TypeRegistry<OrderType> registryOf(@NotNull OrderType @NotNull ... types) {
@@ -53,7 +53,7 @@ final class OrderRegistryTest {
 
     @Test
     void register_should_fill_the_slot_of_each_type_and_share_instances() {
-        OrderRegistry<OrderBehavior<OrderContext, Unit>> registry = new OrderRegistry<>(registryOf(this.move, this.stop, this.patrol));
+        OrderRegistry<OrderBehavior<OrderContext>> registry = new OrderRegistry<>(registryOf(this.move, this.stop, this.patrol));
 
         registry.register(this.move, WALK);
         registry.register(this.patrol, WALK);
@@ -71,7 +71,7 @@ final class OrderRegistryTest {
 
     @Test
     void register_should_reject_types_outside_the_list() {
-        OrderRegistry<OrderBehavior<OrderContext, Unit>> registry = new OrderRegistry<>(registryOf(this.move));
+        OrderRegistry<OrderBehavior<OrderContext>> registry = new OrderRegistry<>(registryOf(this.move));
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> registry.register(this.stop, HOLD));
         Assertions.assertNull(registry.find(this.stop));
@@ -80,11 +80,16 @@ final class OrderRegistryTest {
 
     @Test
     void behavior_should_run_on_the_unit_it_is_given() {
-        OrderRegistry<OrderBehavior<OrderContext, Unit>> registry = new OrderRegistry<>(registryOf(this.move));
+        OrderRegistry<OrderBehavior<OrderContext>> registry = new OrderRegistry<>(registryOf(this.move));
         OrderContext context = new OrderContext() {
             @Override
             public @NotNull Game getGame() {
                 return Assertions.fail("The behavior does not read the game.");
+            }
+
+            @Override
+            public @NotNull OrderSystem getOrders() {
+                return Assertions.fail("The behavior does not read the order system.");
             }
 
             @Override

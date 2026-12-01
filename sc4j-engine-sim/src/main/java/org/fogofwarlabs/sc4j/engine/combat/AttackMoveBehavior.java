@@ -3,10 +3,12 @@ package org.fogofwarlabs.sc4j.engine.combat;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
+import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.GroupArrival;
 import org.fogofwarlabs.sc4j.engine.order.OrderBehavior;
 import org.fogofwarlabs.sc4j.engine.order.OrderContext;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -16,7 +18,7 @@ import org.jetbrains.annotations.Nullable;
  * engine default behavior of an attack-move order. A mod registers it for its attack-move order type with the arrival distance and, for
  * groups, a {@link GroupArrival}.
  * {@snippet :
- * behaviors.register(attackMove, new AttackMoveBehavior((StandardCombatSystem) game.getCombat(), 16));
+ * behaviors.register(attackMove, new AttackMoveBehavior((StandardCombatSystem) game.getSystem(CombatSystem.KEY), 16));
  *}
  * <p>
  * When the order starts, the target point becomes the unit's destination and the order has no target unit. Each update keeps the engaged enemy
@@ -30,7 +32,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */
-public final class AttackMoveBehavior implements OrderBehavior<OrderContext, Unit> {
+public final class AttackMoveBehavior implements OrderBehavior<OrderContext> {
     private final @NotNull StandardCombatSystem combat;
     private final int arrivalDistance;
     private final @Nullable GroupArrival groupArrival;
@@ -71,8 +73,8 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext, Uni
      */
     @Override
     public void start(@NotNull OrderContext context, @NotNull Unit unit) {
-        unit.setOrderTargetUnit(null);
-        context.getGame().getMovement().setDestination(unit, unit.getOrderTargetX(), unit.getOrderTargetY());
+        context.getOrders().setOrderTargetUnit(unit, null);
+        context.getGame().getSystem(MovementSystem.KEY).setDestination(unit, context.getOrders().getOrderTargetX(unit), context.getOrders().getOrderTargetY(unit));
     }
 
     /**
@@ -88,8 +90,8 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext, Uni
         }
 
         if (this.hasArrived(context, unit)) {
-            context.getGame().getMovement().stop(unit);
-            context.getGame().getOrders().finishOrder(unit, context.getInstructionLimit());
+            context.getGame().getSystem(MovementSystem.KEY).stop(unit);
+            context.getOrders().finishOrder(unit, context.getInstructionLimit());
         }
     }
 
@@ -101,27 +103,29 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext, Uni
      * @return {@code true} if the unit fights an enemy in this tick, {@code false} if it moves to the target point
      */
     boolean engage(@NotNull OrderContext context, @NotNull Unit unit) {
-        MovementSystem movement = context.getGame().getMovement();
-        Unit target = unit.getOrderTargetUnit();
+        MovementSystem movement = context.getGame().getSystem(MovementSystem.KEY);
+        Unit target = context.getOrders().getOrderTargetUnit(unit);
 
         if (target != null && !this.combat.canAttack(unit, target)) {
             target = null;
 
-            this.resume(movement, unit);
+            this.resume(context, movement, unit);
         }
 
         if (target == null) {
             target = this.combat.findTarget(unit);
 
             if (target == null) {
+                this.resumeAfterFight(context, movement, unit);
+
                 return false;
             }
 
-            unit.setOrderTargetUnit(target);
+            context.getOrders().setOrderTargetUnit(unit, target);
         }
 
         if (!this.combat.pursueTarget(unit, target, context.getInstructionLimit())) {
-            this.resume(movement, unit);
+            this.resume(context, movement, unit);
 
             return false;
         }
@@ -141,9 +145,10 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext, Uni
      * @return {@code true} if the unit has arrived, {@code false} otherwise
      */
     boolean hasArrived(@NotNull OrderContext context, @NotNull Unit unit) {
-        MovementSystem movement = context.getGame().getMovement();
-        int targetX = unit.getOrderTargetX();
-        int targetY = unit.getOrderTargetY();
+        MovementSystem movement = context.getGame().getSystem(MovementSystem.KEY);
+        MotionState motion = movement.getMotionState();
+        int targetX = context.getOrders().getOrderTargetX(unit);
+        int targetY = context.getOrders().getOrderTargetY(unit);
 
         if (IntegerMathUtils.isWithinDistance(unit.getPositionX(), unit.getPositionY(), targetX, targetY, this.arrivalDistance)) {
             return true;
@@ -156,11 +161,11 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext, Uni
             return true;
         }
 
-        if (game.hasSystem(PathfindingSystem.KEY) && !game.getPathfinding().isReachable(unit, targetX, targetY)) {
+        if (game.hasSystem(PathfindingSystem.KEY) && !game.getSystem(PathfindingSystem.KEY).isReachable(unit, targetX, targetY)) {
             return true;
         }
 
-        if (unit.getMovementDestinationX() != targetX || unit.getMovementDestinationY() != targetY) {
+        if (motion.getMovementDestinationX(unit) != targetX || motion.getMovementDestinationY(unit) != targetY) {
             // A fight ends with the unit heading for the point again, so a unit that stands still here was stopped short of the point.
             if (movement.isAtDestination(unit)) {
                 return true;
@@ -174,8 +179,23 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext, Uni
         return movement.isAtDestination(unit);
     }
 
-    private void resume(@NotNull MovementSystem movement, @NotNull Unit unit) {
-        unit.setOrderTargetUnit(null);
-        movement.setDestination(unit, unit.getOrderTargetX(), unit.getOrderTargetY());
+    /**
+     * Heads a unit for the target point again when its last fight left it heading elsewhere: the engaged target is gone, and a reference to a
+     * freed unit reads as none.
+     */
+    private void resumeAfterFight(@NotNull OrderContext context, @NotNull MovementSystem movement, @NotNull Unit unit) {
+        OrderSystem orders = context.getOrders();
+        MotionState motion = movement.getMotionState();
+
+        if (motion.getMovementDestinationX(unit) != orders.getOrderTargetX(unit) || motion.getMovementDestinationY(unit) != orders.getOrderTargetY(unit)) {
+            this.resume(context, movement, unit);
+        }
+    }
+
+    private void resume(@NotNull OrderContext context, @NotNull MovementSystem movement, @NotNull Unit unit) {
+        OrderSystem orders = context.getOrders();
+
+        orders.setOrderTargetUnit(unit, null);
+        movement.setDestination(unit, orders.getOrderTargetX(unit), orders.getOrderTargetY(unit));
     }
 }

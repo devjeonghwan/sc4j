@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -32,7 +33,9 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplay;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
@@ -176,10 +179,10 @@ final class DemoLockstepTest {
 
             for (int slot = 0; slot < PERSON_COUNT; slot++) {
                 IssueOrderCommand command = this.scoutOrders[slot];
-                Unit scout = command == null ? null : this.game.getUnits().resolve(command.getUnit());
+                Unit scout = command == null ? null : this.game.getPool(Unit.KIND).resolve(command.getUnit());
 
-                if (this.scoutTicks[slot] == NOT_RUN && scout != null && scout.getOrderType() == orders.getMove() &&
-                    scout.getOrderTargetX() == command.getTargetX() && scout.getOrderTargetY() == command.getTargetY()) {
+                if (this.scoutTicks[slot] == NOT_RUN && scout != null && this.game.getSystem(OrderSystem.KEY).getOrderType(scout) == orders.getMove() &&
+                    this.game.getSystem(OrderSystem.KEY).getOrderTargetX(scout) == command.getTargetX() && this.game.getSystem(OrderSystem.KEY).getOrderTargetY(scout) == command.getTargetY()) {
                     this.scoutTicks[slot] = this.game.getClock().getGameTime();
                 }
             }
@@ -372,8 +375,8 @@ final class DemoLockstepTest {
                     int workers = machine.game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, content.requireUnitType(WORKERS[slot]));
 
                     Assertions.assertNotNull(hall);
-                    Assertions.assertEquals(0, machine.game.getProduction().getQueueLength(hall), "the queue is empty");
-                    Assertions.assertEquals(DemoGames.START_GOLD, machine.game.getEconomy().getAmount(player, content.getGold()), "the gold is back");
+                    Assertions.assertEquals(0, machine.game.getSystem(ProductionSystem.KEY).getQueueLength(hall), "the queue is empty");
+                    Assertions.assertEquals(DemoGames.START_GOLD, machine.game.getSystem(EconomySystem.KEY).getAmount(player, content.getGold()), "the gold is back");
                     Assertions.assertEquals(START_WORKERS, workers, "no worker is made");
                 }
             }

@@ -16,11 +16,13 @@ import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors;
+import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.CancelProductionCommandType;
+import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.simulation.LocalInputs;
@@ -153,7 +155,7 @@ final class ProductionQueuePanelTest {
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
         Player player = session.getLocalPlayer();
-        StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
+        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
         LocalInputs queue = (LocalInputs) session.getCommandSink();
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
@@ -164,7 +166,7 @@ final class ProductionQueuePanelTest {
 
         Assertions.assertNotNull(keep);
 
-        game.getEconomy().setAmount(player, content.getGold(), GOLD);
+        game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
         production.enqueueUnit(keep, content.getKeeper());
         production.enqueueUnit(keep, content.getKeeper());
         production.enqueueUnit(keep, content.getKeeper());
@@ -217,7 +219,7 @@ final class ProductionQueuePanelTest {
             session.runTick();
 
             Assertions.assertEquals(2, production.getQueueLength(keep));
-            Assertions.assertEquals(GOLD - 2 * KEEPER_COST, game.getEconomy().getAmount(player, content.getGold()), "the full cost comes back");
+            Assertions.assertEquals(GOLD - 2 * KEEPER_COST, game.getSystem(EconomySystem.KEY).getAmount(player, content.getGold()), "the full cost comes back");
 
             screen.getSelection().clear();
 
@@ -234,7 +236,7 @@ final class ProductionQueuePanelTest {
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
         Player player = session.getLocalPlayer();
-        StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
+        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
         Assertions.assertNotNull(player);
@@ -245,11 +247,11 @@ final class ProductionQueuePanelTest {
         Assertions.assertNotNull(keep);
         Assertions.assertNotNull(worker);
 
-        game.getEconomy().setAmount(player, content.getGold(), GOLD);
+        game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
         production.enqueueUnit(keep, content.getKeeper());
         production.enqueueUnit(keep, content.getKeeper());
         production.enqueueUnit(keep, content.getKeeper());
-        game.getEconomy().setAmount(player, content.getGold(), BUILDING_GOLD);
+        game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), BUILDING_GOLD);
 
         Unit building = placeBuilding(production, worker, content);
 
@@ -285,7 +287,7 @@ final class ProductionQueuePanelTest {
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
         Player player = session.getLocalPlayer();
-        StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
+        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
         WaitingListener listener = new WaitingListener();
 
@@ -295,11 +297,11 @@ final class ProductionQueuePanelTest {
 
         Assertions.assertNotNull(keep);
 
-        while (game.getEconomy().hasCapacityFor(player, content.getKeeper())) {
+        while (game.getSystem(EconomySystem.KEY).hasCapacityFor(player, content.getKeeper())) {
             Assertions.assertNotNull(production.createUnit(player, content.getKeeper(), KEEP_X, KEEP_Y, 0));
         }
 
-        game.getEconomy().setAmount(player, content.getGold(), GOLD);
+        game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
 
         try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont(), new SquareProjection(),
                                                 new TerrainColors(), type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
@@ -322,7 +324,7 @@ final class ProductionQueuePanelTest {
 
             Assertions.assertEquals(List.of(SUPPLY_MESSAGE), listener.messages, "the same wait is told once");
 
-            game.getEconomy().setAmount(player, content.getGold(), GOLD);
+            game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
             Assertions.assertNotNull(production.createUnit(player, content.getKeep(), KEEP_X, KEEP_Y, 0));
             session.runTick();
             screen.update(0);

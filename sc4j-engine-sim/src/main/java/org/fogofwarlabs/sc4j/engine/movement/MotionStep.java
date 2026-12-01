@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.movement;
 
+import org.jetbrains.annotations.NotNull;
+
 /**
  * Receives the prospective values of one movement step ({@link MotionModel#update}): the position the object would reach, its speed,
  * whether the step starts or stops its walking animation, and its movement flags before and after the step. The movement implementation
@@ -70,14 +72,14 @@ public interface MotionStep {
     /**
      * Sets the movement flags before the step.
      *
-     * @param movementFlags the flags ({@link MovementFlags})
+     * @param movementFlags the flags
      */
-    void setPreMovementFlags(int movementFlags);
+    void setPreMovementFlags(@NotNull MovementFlags movementFlags);
 
     /**
      * Sets the movement flags after the step, applied when the step is committed.
      *
-     * @param movementFlags the flags ({@link MovementFlags})
+     * @param movementFlags the flags
      */
-    void setPostMovementFlags(int movementFlags);
+    void setPostMovementFlags(@NotNull MovementFlags movementFlags);
 }

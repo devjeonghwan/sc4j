@@ -8,11 +8,9 @@ import org.jetbrains.annotations.NotNull;
  * candidate in edge order.
  * <p>
  * Determinism contract: a test reads the game state only, changes nothing and draws no random value.
- *
- * @param <U> the unit class
  */
 @FunctionalInterface
-public interface BlockingTest<U extends Unit> {
+public interface BlockingTest {
     /**
      * Checks whether another unit blocks a unit.
      *
@@ -20,5 +18,5 @@ public interface BlockingTest<U extends Unit> {
      * @param otherUnit the candidate unit
      * @return {@code true} if the other unit blocks the unit, {@code false} otherwise
      */
-    boolean blocks(@NotNull U unit, @NotNull U otherUnit);
+    boolean blocks(@NotNull Unit unit, @NotNull Unit otherUnit);
 }

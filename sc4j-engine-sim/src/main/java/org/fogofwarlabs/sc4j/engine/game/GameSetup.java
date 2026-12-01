@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.pool.PoolCapacities;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -32,11 +32,11 @@ public final class GameSetup {
         private long seed;
 
         private @NotNull GameOptions options;
-        private @Nullable EngineLimits limits;
+        private @NotNull PoolCapacities poolCapacities;
 
         /**
-         * Creates a {@link Builder} instance without players, with seed {@code 0}, the default options and the limits of
-         * the definition.
+         * Creates a {@link Builder} instance without players, with seed {@code 0}, the default options and the pool capacities
+         * of the definition.
          *
          * @param map the map
          */
@@ -47,8 +47,8 @@ public final class GameSetup {
 
             this.seed = 0L;
 
-            this.options = GameOptions.DEFAULTS;
-            this.limits  = null;
+            this.options        = GameOptions.DEFAULTS;
+            this.poolCapacities = PoolCapacities.EMPTY;
         }
 
         /**
@@ -112,13 +112,14 @@ public final class GameSetup {
         }
 
         /**
-         * Sets pool sizes that replace the limits of the definition, for example a map that needs larger pools.
+         * Sets pool capacities that replace those of the definition, for example for a map that needs larger pools; a pool capacity these
+         * do not set keeps the definition's value.
          *
-         * @param limits the limits, or {@code null} for the limits of the definition
+         * @param poolCapacities the pool capacities, {@link PoolCapacities#EMPTY} for those of the definition
          * @return this instance for chaining
          */
-        public @NotNull Builder setLimits(@Nullable EngineLimits limits) {
-            this.limits = limits;
+        public @NotNull Builder setPoolCapacities(@NotNull PoolCapacities poolCapacities) {
+            this.poolCapacities = poolCapacities;
 
             return this;
         }
@@ -139,7 +140,7 @@ public final class GameSetup {
 
             int resolvedPlayerCount = this.playerCount != PLAYER_COUNT_FROM_SLOTS ? this.playerCount : slotCount;
 
-            return new GameSetup(this.map, List.copyOf(this.players), resolvedPlayerCount, this.seed, this.options, this.limits);
+            return new GameSetup(this.map, List.copyOf(this.players), resolvedPlayerCount, this.seed, this.options, this.poolCapacities);
         }
     }
 
@@ -150,18 +151,18 @@ public final class GameSetup {
     private final long seed;
 
     private final @NotNull GameOptions options;
-    private final @Nullable EngineLimits limits;
+    private final @NotNull PoolCapacities poolCapacities;
 
     private GameSetup(@NotNull MapReference map, @NotNull List<@NotNull PlayerSlot> players, int playerCount, long seed, @NotNull GameOptions options,
-                      @Nullable EngineLimits limits) {
+                      @NotNull PoolCapacities poolCapacities) {
         this.map         = map;
         this.players     = players;
         this.playerCount = playerCount;
 
         this.seed = seed;
 
-        this.options = options;
-        this.limits  = limits;
+        this.options        = options;
+        this.poolCapacities = poolCapacities;
     }
 
     /**
@@ -200,9 +201,9 @@ public final class GameSetup {
     }
 
     /**
-     * @return the pool sizes that replace the limits of the definition, or {@code null} for the limits of the definition
+     * @return the pool capacities that replace those of the definition, {@link PoolCapacities#EMPTY} for none
      */
-    public @Nullable EngineLimits getLimits() {
-        return this.limits;
+    public @NotNull PoolCapacities getPoolCapacities() {
+        return this.poolCapacities;
     }
 }

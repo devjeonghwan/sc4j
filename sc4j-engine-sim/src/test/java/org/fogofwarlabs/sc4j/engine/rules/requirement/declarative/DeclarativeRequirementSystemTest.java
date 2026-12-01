@@ -42,10 +42,10 @@ final class DeclarativeRequirementSystemTest {
         return context.getActor() != null ? StandardRequirementResult.MET : StandardRequirementResult.WRONG_ACTOR;
     }
 
-    private static @NotNull Unit createUnit(@NotNull UnitType type) {
+    private static @NotNull Unit createUnit(@NotNull Game game, @NotNull UnitType type) {
         Unit unit = new Unit(1);
 
-        unit.setType(type);
+        game.getUnitLifecycle().setType(unit, type);
 
         return unit;
     }
@@ -87,10 +87,10 @@ final class DeclarativeRequirementSystemTest {
                                                                                 new UpgradeLevelCondition(this.armor, 1))))
                 .build();
         Game game = this.createGame(requirements);
-        RequirementSystem system = game.getModSystem(RequirementSystem.KEY);
+        RequirementSystem system = game.getSystem(RequirementSystem.KEY);
         Player player = game.getPlayer(PLAYER);
-        Unit worker = createUnit(this.worker);
-        Unit barracks = createUnit(this.barracks);
+        Unit worker = createUnit(game, this.worker);
+        Unit barracks = createUnit(game, this.barracks);
 
         Assertions.assertEquals(StandardRequirementResult.WRONG_ACTOR, system.check(RequirementAction.BUILD_UNIT, this.soldier, player, worker));
         Assertions.assertSame(this.barracks,
@@ -116,7 +116,7 @@ final class DeclarativeRequirementSystemTest {
                 .requireOrder(this.patrol, Requirement.allOf(new CompletedUnitCondition(this.barracks)))
                 .build();
         Game game = this.createGame(requirements);
-        RequirementSystem system = game.getModSystem(RequirementSystem.KEY);
+        RequirementSystem system = game.getSystem(RequirementSystem.KEY);
         Player player = game.getPlayer(PLAYER);
 
         Assertions.assertInstanceOf(MissingUnitResult.class, system.check(RequirementAction.RESEARCH_UPGRADE, this.armor, player, null));
@@ -143,7 +143,7 @@ final class DeclarativeRequirementSystemTest {
     @Test
     void check_should_run_the_built_in_checks_before_the_declared_ones() {
         Game game = this.createGame(new DeclarativeRequirements.Builder().build());
-        RequirementSystem system = game.getModSystem(RequirementSystem.KEY);
+        RequirementSystem system = game.getSystem(RequirementSystem.KEY);
         Player player = game.getPlayer(PLAYER);
 
         game.getContent().getPlayerTable(UnitType.KIND).set(PlayerProperties.UNIT_AVAILABLE, player, this.worker, false);
@@ -169,15 +169,15 @@ final class DeclarativeRequirementSystemTest {
                 .require(GARRISON, this.knight, Requirement.allOf(new SameTypeActorCondition()))
                 .build();
         Game game = this.createGame(requirements);
-        RequirementSystem system = game.getModSystem(RequirementSystem.KEY);
+        RequirementSystem system = game.getSystem(RequirementSystem.KEY);
         Player player = game.getPlayer(PLAYER);
-        Unit soldier = createUnit(this.soldier);
+        Unit soldier = createUnit(game, this.soldier);
 
         Assertions.assertEquals(StandardRequirementResult.WRONG_ACTOR, system.check(GARRISON, this.barracks, player, null));
         Assertions.assertSame(this.worker,
                               Assertions.assertInstanceOf(MissingUnitResult.class, system.check(GARRISON, this.barracks, player, soldier)).getUnitType());
         Assertions.assertEquals(StandardRequirementResult.WRONG_ACTOR, system.check(GARRISON, this.knight, player, soldier));
-        Assertions.assertEquals(StandardRequirementResult.MET, system.check(GARRISON, this.knight, player, createUnit(this.knight)));
+        Assertions.assertEquals(StandardRequirementResult.MET, system.check(GARRISON, this.knight, player, createUnit(game, this.knight)));
         Assertions.assertEquals(StandardRequirementResult.MET, system.check(GARRISON, this.soldier, player, soldier));
         Assertions.assertEquals(StandardRequirementResult.MET, system.check(RequirementAction.BUILD_UNIT, this.barracks, player, null));
 

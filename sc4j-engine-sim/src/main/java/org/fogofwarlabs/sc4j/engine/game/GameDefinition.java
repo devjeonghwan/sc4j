@@ -4,7 +4,12 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
+import org.fogofwarlabs.sc4j.engine.entity.Entity;
+import org.fogofwarlabs.sc4j.engine.entity.EntityFactory;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
+import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
+import org.fogofwarlabs.sc4j.engine.entity.Projectile;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
 import org.fogofwarlabs.sc4j.engine.entity.pool.StandardSlotPolicy;
 import org.fogofwarlabs.sc4j.engine.game.system.*;
@@ -15,6 +20,8 @@ import org.fogofwarlabs.sc4j.engine.hook.HookFactory;
 import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.fogofwarlabs.sc4j.engine.hook.HookRegistry;
 import org.fogofwarlabs.sc4j.engine.hook.HookTable;
+import org.fogofwarlabs.sc4j.engine.pool.PoolCapacities;
+import org.fogofwarlabs.sc4j.engine.pool.PoolCapacityKey;
 import org.fogofwarlabs.sc4j.engine.random.PcgRandom;
 import org.fogofwarlabs.sc4j.engine.random.RandomFactory;
 import org.jetbrains.annotations.NotNull;
@@ -24,26 +31,30 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds what a mod registered for its games: the tick rate, the random generator, the limits, the slot policy and the extension
- * columns of each entity kind, the systems, the hooks, the tick phases, the initializers and the content. Every game of a session is created
- * from the same definition; the definition is immutable.
+ * Holds what a mod registered for its games: the tick rate, the random generator, the pool capacities, the entity kinds with their factories,
+ * slot policies and columns, the systems, the hooks, the tick phases, the initializers and the content. Every game of a session is created from the
+ * same definition; the definition is immutable.
  */
 public final class GameDefinition {
     /**
-     * Builds the {@link GameDefinition} of a mod during its registration. Without registrations, a definition has
-     * {@link TickRate#DEFAULT}, the engine default generator ({@link PcgRandom}), {@link EngineLimits#EMPTY},
-     * {@link StandardSlotPolicy#REUSE_RECENT} for every kind, no column, system, hook, phase or initializer and an empty content.
+     * Builds the {@link GameDefinition} of a mod during its registration. Without registrations, a definition has {@link TickRate#DEFAULT},
+     * the engine default generator ({@link PcgRandom}), the engine entity kinds {@link Unit#KIND} and {@link Projectile#KIND} with their own
+     * factories, {@link StandardSlotPolicy#REUSE_RECENT} and no column, every pool capacity {@code 0}, no system, hook, phase or initializer and an
+     * empty content.
      * <p>
-     * {@link #build()} closes the builder and builds the content ({@link ContentRegistry#build()}): later registrations
-     * fail, and later calls of {@link #build()} return the same definition.
+     * {@link #build()} closes the builder and builds the content ({@link ContentRegistry#build()}): later registrations fail, and later calls
+     * of {@link #build()} return the same definition.
      */
     public static final class Builder {
         private @NotNull TickRate tickRate;
         private @NotNull RandomFactory randomFactory;
-        private @NotNull EngineLimits limits;
-        private final @NotNull SlotPolicy @NotNull [] slotPolicies;
-        private final boolean @NotNull [] modPools;
+        private final PoolCapacities.@NotNull Builder poolCapacities;
+
+        private final @NotNull List<@NotNull EntityKind<?>> kinds;
+        private final @NotNull List<@NotNull EntityFactory<?>> factories;
+        private final @NotNull List<@NotNull SlotPolicy> slotPolicies;
         private final @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns;
+
         private final @NotNull SystemRegistry systems;
         private final @NotNull HookRegistry hooks;
         private final TickPhaseList.@NotNull Builder phases;
@@ -56,26 +67,25 @@ public final class GameDefinition {
          * Creates an open {@link Builder} instance with the engine defaults.
          */
         public Builder() {
-            EntityKind[] kinds = EntityKind.values();
+            this.tickRate       = TickRate.DEFAULT;
+            this.randomFactory  = PcgRandom.factory();
+            this.poolCapacities = new PoolCapacities.Builder();
 
-            this.tickRate      = TickRate.DEFAULT;
-            this.randomFactory = PcgRandom.factory();
-            this.limits        = EngineLimits.EMPTY;
-            this.slotPolicies  = new SlotPolicy[kinds.length];
-            this.modPools      = new boolean[kinds.length];
-            this.columns       = new ArrayList<>(kinds.length);
-            this.systems       = new SystemRegistry();
-            this.hooks         = new HookRegistry();
-            this.phases        = new TickPhaseList.Builder();
-            this.initializers  = new ArrayList<>();
-            this.content       = new ContentRegistry();
+            this.kinds        = new ArrayList<>();
+            this.factories    = new ArrayList<>();
+            this.slotPolicies = new ArrayList<>();
+            this.columns      = new ArrayList<>();
+
+            this.systems      = new SystemRegistry();
+            this.hooks        = new HookRegistry();
+            this.phases       = new TickPhaseList.Builder();
+            this.initializers = new ArrayList<>();
+            this.content      = new ContentRegistry();
 
             this.definition = null;
 
-            for (EntityKind kind : kinds) {
-                this.slotPolicies[kind.ordinal()] = StandardSlotPolicy.REUSE_RECENT;
-                this.columns.add(new ArrayList<>());
-            }
+            this.addEntityKind(Unit.KIND);
+            this.addEntityKind(Projectile.KIND);
         }
 
         /**
@@ -107,15 +117,73 @@ public final class GameDefinition {
         }
 
         /**
-         * Sets the pool sizes of every game; a game setup may replace them.
+         * Sets a pool capacity of every game, such as the size of a system's own pool; a game setup may replace it.
          *
-         * @param limits the limits
+         * @param key      the pool capacity key
+         * @param capacity the pool capacity, {@code 0} up to the key's maximum
          * @return this instance for chaining
-         * @throws IllegalStateException if the builder is closed
+         * @throws IllegalArgumentException if the pool capacity is out of the key's range
+         * @throws IllegalStateException    if the builder is closed
          */
-        public @NotNull Builder setLimits(@NotNull EngineLimits limits) {
+        public @NotNull Builder setPoolCapacity(@NotNull PoolCapacityKey key, int capacity) {
             this.requireOpen();
-            this.limits = limits;
+            this.poolCapacities.set(key, capacity);
+
+            return this;
+        }
+
+        /**
+         * Sets the pool capacity of an entity kind ({@link EntityKind#getPoolCapacityKey()}) of every game; a game setup may replace it.
+         *
+         * @param kind     the entity kind
+         * @param capacity the pool capacity, {@code 0} up to {@link EntityRef#MAXIMUM_SLOT_INDEX}
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if the pool capacity is out of range
+         * @throws IllegalStateException    if the builder is closed
+         */
+        public @NotNull Builder setPoolCapacity(@NotNull EntityKind<?> kind, int capacity) {
+            return this.setPoolCapacity(kind.getPoolCapacityKey(), capacity);
+        }
+
+        /**
+         * Registers an entity kind: every game creates a pool of it, with the kind's own factory, {@link StandardSlotPolicy#REUSE_RECENT}, the
+         * kind's pool capacity and no column until they are set.
+         *
+         * @param kind the entity kind
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if the kind or another kind of its name is already registered
+         * @throws IllegalStateException    if the builder is closed
+         */
+        public @NotNull Builder addEntityKind(@NotNull EntityKind<?> kind) {
+            this.requireOpen();
+
+            for (EntityKind<?> registered : this.kinds) {
+                if (registered == kind || registered.getName().equals(kind.getName())) {
+                    throw Exceptions.newIllegalArgumentException("The entity kind {0} is already registered.", kind);
+                }
+            }
+
+            this.kinds.add(kind);
+            this.factories.add(kind.getFactory());
+            this.slotPolicies.add(StandardSlotPolicy.REUSE_RECENT);
+            this.columns.add(new ArrayList<>());
+
+            return this;
+        }
+
+        /**
+         * Sets the factory of the entities of a kind, for a mod whose entities of an engine kind are a subclass of its own.
+         *
+         * @param <E>     the entity type of the kind
+         * @param kind    the registered entity kind
+         * @param factory creates the entity of each slot
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if the kind is not registered
+         * @throws IllegalStateException    if the builder is closed
+         */
+        public <E extends Entity> @NotNull Builder setEntityFactory(@NotNull EntityKind<E> kind, @NotNull EntityFactory<? extends E> factory) {
+            this.requireOpen();
+            this.factories.set(this.requireKindIndex(kind), factory);
 
             return this;
         }
@@ -123,47 +191,33 @@ public final class GameDefinition {
         /**
          * Sets the slot policy of the pool of an entity kind.
          *
-         * @param kind   the entity kind
+         * @param kind   the registered entity kind
          * @param policy the policy
          * @return this instance for chaining
-         * @throws IllegalStateException if the builder is closed
-         */
-        public @NotNull Builder setSlotPolicy(@NotNull EntityKind kind, @NotNull SlotPolicy policy) {
-            this.requireOpen();
-            this.slotPolicies[kind.ordinal()] = policy;
-
-            return this;
-        }
-
-        /**
-         * Declares that the mod pools an entity kind itself, with its own entity type in its own pool sized by the game's
-         * limits: the engine pool of the kind is created empty, with capacity {@code 0}.
-         *
-         * @param kind the entity kind
-         * @return this instance for chaining
-         * @throws IllegalStateException if the builder is closed
-         */
-        public @NotNull Builder useModPool(@NotNull EntityKind kind) {
-            this.requireOpen();
-            this.modPools[kind.ordinal()] = true;
-
-            return this;
-        }
-
-
-        /**
-         * Adds an extension column to the pool of an entity kind; columns are created in the order they are added.
-         *
-         * @param kind the entity kind
-         * @param key  the column key
-         * @return this instance for chaining
-         * @throws IllegalArgumentException if the key is already added for the kind
+         * @throws IllegalArgumentException if the kind is not registered
          * @throws IllegalStateException    if the builder is closed
          */
-        public @NotNull Builder addColumn(@NotNull EntityKind kind, @NotNull ColumnKey<?> key) {
+        public @NotNull Builder setSlotPolicy(@NotNull EntityKind<?> kind, @NotNull SlotPolicy policy) {
+            this.requireOpen();
+            this.slotPolicies.set(this.requireKindIndex(kind), policy);
+
+            return this;
+        }
+
+        /**
+         * Adds a column of the mod to the pool of an entity kind, for state no system declares (such as the points of a damage layer); the
+         * pool creates these columns in the order they are added, before the columns the systems declare.
+         *
+         * @param kind the registered entity kind
+         * @param key  the column key
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if the kind is not registered or the key is already added for the kind
+         * @throws IllegalStateException    if the builder is closed
+         */
+        public @NotNull Builder addColumn(@NotNull EntityKind<?> kind, @NotNull ColumnKey<?> key) {
             this.requireOpen();
 
-            List<ColumnKey<?>> kindColumns = this.columns.get(kind.ordinal());
+            List<ColumnKey<?>> kindColumns = this.columns.get(this.requireKindIndex(kind));
 
             for (ColumnKey<?> added : kindColumns) {
                 if (added == key) {
@@ -302,9 +356,10 @@ public final class GameDefinition {
                 frozenColumns.add(List.copyOf(kindColumns));
             }
 
-            built = new GameDefinition(this.tickRate, this.randomFactory, this.limits, this.slotPolicies.clone(), this.modPools.clone(),
-                                       List.copyOf(frozenColumns), new SystemRegistry(this.systems), new HookRegistry(this.hooks),
-                                       new TickPhaseList.Builder(this.phases), List.copyOf(this.initializers), this.content.build());
+            built = new GameDefinition(this.tickRate, this.randomFactory, this.poolCapacities.build(),
+                                       List.copyOf(this.kinds), List.copyOf(this.factories), List.copyOf(this.slotPolicies), List.copyOf(frozenColumns),
+                                       new SystemRegistry(this.systems), new HookRegistry(this.hooks), new TickPhaseList.Builder(this.phases),
+                                       List.copyOf(this.initializers), this.content.build());
 
             this.definition = built;
 
@@ -316,36 +371,52 @@ public final class GameDefinition {
                 throw Exceptions.newIllegalStateException("The game definition is built; the registration is closed.");
             }
         }
+
+        private int requireKindIndex(@NotNull EntityKind<?> kind) {
+            int index = this.kinds.indexOf(kind);
+
+            if (index < 0) {
+                throw Exceptions.newIllegalArgumentException("The entity kind {0} is not registered.", kind);
+            }
+
+            return index;
+        }
     }
 
     private final @NotNull TickRate tickRate;
     private final @NotNull RandomFactory randomFactory;
-    private final @NotNull EngineLimits limits;
-    private final @NotNull SlotPolicy @NotNull [] slotPolicies;
-    private final boolean @NotNull [] modPools;
+    private final @NotNull PoolCapacities poolCapacities;
+
+    private final @NotNull List<@NotNull EntityKind<?>> kinds;
+    private final @NotNull List<@NotNull EntityFactory<?>> factories;
+    private final @NotNull List<@NotNull SlotPolicy> slotPolicies;
     private final @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns;
+
     private final @NotNull SystemRegistry systems;
     private final @NotNull HookRegistry hooks;
     private final TickPhaseList.@NotNull Builder phases;
     private final @NotNull List<@NotNull GameInitializer> initializers;
     private final @NotNull ContentDefinition content;
 
-    private GameDefinition(@NotNull TickRate tickRate, @NotNull RandomFactory randomFactory, @NotNull EngineLimits limits,
-                           @NotNull SlotPolicy @NotNull [] slotPolicies, boolean @NotNull [] modPools,
-                           @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns,
+    private GameDefinition(@NotNull TickRate tickRate, @NotNull RandomFactory randomFactory, @NotNull PoolCapacities poolCapacities,
+                           @NotNull List<@NotNull EntityKind<?>> kinds, @NotNull List<@NotNull EntityFactory<?>> factories,
+                           @NotNull List<@NotNull SlotPolicy> slotPolicies, @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns,
                            @NotNull SystemRegistry systems, @NotNull HookRegistry hooks, TickPhaseList.@NotNull Builder phases,
                            @NotNull List<@NotNull GameInitializer> initializers, @NotNull ContentDefinition content) {
-        this.tickRate      = tickRate;
-        this.randomFactory = randomFactory;
-        this.limits        = limits;
-        this.slotPolicies  = slotPolicies;
-        this.modPools      = modPools;
-        this.columns       = columns;
-        this.systems       = systems;
-        this.hooks         = hooks;
-        this.phases        = phases;
-        this.initializers  = initializers;
-        this.content       = content;
+        this.tickRate       = tickRate;
+        this.randomFactory  = randomFactory;
+        this.poolCapacities = poolCapacities;
+
+        this.kinds        = kinds;
+        this.factories    = factories;
+        this.slotPolicies = slotPolicies;
+        this.columns      = columns;
+
+        this.systems      = systems;
+        this.hooks        = hooks;
+        this.phases       = phases;
+        this.initializers = initializers;
+        this.content      = content;
     }
 
     /**
@@ -363,40 +434,76 @@ public final class GameDefinition {
     }
 
     /**
-     * @return the pool sizes of a game whose setup sets none
+     * @return the pool capacities of a game whose setup replaces none
      */
-    public @NotNull EngineLimits getLimits() {
-        return this.limits;
+    public @NotNull PoolCapacities getPoolCapacities() {
+        return this.poolCapacities;
+    }
+
+    /**
+     * @return the pool capacities a game setup may set: the pool capacity of every entity kind in registration order, then the other pool
+     *         capacities the definition sets, in the order they were first set
+     */
+    public @NotNull List<@NotNull PoolCapacityKey> getPoolCapacityKeys() {
+        List<PoolCapacityKey> keys = new ArrayList<>();
+
+        for (EntityKind<?> kind : this.kinds) {
+            keys.add(kind.getPoolCapacityKey());
+        }
+
+        for (int index = 0; index < this.poolCapacities.getCount(); index++) {
+            PoolCapacityKey key = this.poolCapacities.getKey(index);
+
+            if (!keys.contains(key)) {
+                keys.add(key);
+            }
+        }
+
+        return List.copyOf(keys);
+    }
+
+    /**
+     * @return the registered entity kinds, in registration order: the order of the pools of every game
+     */
+    public @NotNull List<@NotNull EntityKind<?>> getEntityKinds() {
+        return this.kinds;
+    }
+
+    /**
+     * Returns the factory of the entities of a kind.
+     *
+     * @param <E>  the entity type of the kind
+     * @param kind the registered entity kind
+     * @return the factory, the kind's own unless the mod set another one
+     * @throws IllegalArgumentException if the kind is not registered
+     */
+    @SuppressWarnings("unchecked")
+    public <E extends Entity> @NotNull EntityFactory<? extends E> getEntityFactory(@NotNull EntityKind<E> kind) {
+        // The builder stores only factories of the kind at the kind's position.
+        return (EntityFactory<? extends E>) this.factories.get(this.requireKindIndex(kind));
     }
 
     /**
      * Returns the slot policy of the pool of an entity kind.
      *
-     * @param kind the entity kind
+     * @param kind the registered entity kind
      * @return the policy
+     * @throws IllegalArgumentException if the kind is not registered
      */
-    public @NotNull SlotPolicy getSlotPolicy(@NotNull EntityKind kind) {
-        return this.slotPolicies[kind.ordinal()];
+    public @NotNull SlotPolicy getSlotPolicy(@NotNull EntityKind<?> kind) {
+        return this.slotPolicies.get(this.requireKindIndex(kind));
     }
 
     /**
-     * Checks whether the mod pools an entity kind itself ({@link Builder#useModPool}).
+     * Returns the columns the mod added to the pool of an entity kind ({@link Builder#addColumn}); the systems declare theirs when a game is
+     * created.
      *
-     * @param kind the entity kind
-     * @return {@code true} if the mod pools the kind and the engine pool of it is empty, {@code false} otherwise
-     */
-    public boolean isModPool(@NotNull EntityKind kind) {
-        return this.modPools[kind.ordinal()];
-    }
-
-    /**
-     * Returns the extension columns of the pool of an entity kind.
-     *
-     * @param kind the entity kind
+     * @param kind the registered entity kind
      * @return the column keys in the order they were added
+     * @throws IllegalArgumentException if the kind is not registered
      */
-    public @NotNull List<@NotNull ColumnKey<?>> getColumns(@NotNull EntityKind kind) {
-        return this.columns.get(kind.ordinal());
+    public @NotNull List<@NotNull ColumnKey<?>> getColumns(@NotNull EntityKind<?> kind) {
+        return this.columns.get(this.requireKindIndex(kind));
     }
 
     /**
@@ -474,5 +581,15 @@ public final class GameDefinition {
      */
     @NotNull TickPhaseList createTickPhases(@NotNull SystemSet systems) {
         return this.phases.build(systems);
+    }
+
+    private int requireKindIndex(@NotNull EntityKind<?> kind) {
+        int index = this.kinds.indexOf(kind);
+
+        if (index < 0) {
+            throw Exceptions.newIllegalArgumentException("The entity kind {0} is not registered.", kind);
+        }
+
+        return index;
     }
 }

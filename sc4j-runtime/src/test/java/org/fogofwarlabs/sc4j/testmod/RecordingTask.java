@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.testmod;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.jetbrains.annotations.NotNull;
 
@@ -46,7 +47,7 @@ public final class RecordingTask implements TestTask.Body {
         ReplayRequest replay = request.getReplay();
         String text = "headless=" + request.isHeadless() + "\nreplay=" + (replay == null ? null : replay.getFile()) + "\njoin=" + join +
                       "\narguments=" + run.getContext().getArguments() + "\nidentity=" + run.getIdentity().getModId() +
-                      "\nunits=" + run.getGameDefinition().getLimits().getUnits() +
+                      "\nunits=" + run.getGameDefinition().getPoolCapacities().get(Unit.KIND.getPoolCapacityKey()) +
                       "\nreplayFormat=" + (replay == null ? null : replay.getFormat().getName()) +
                       "\nsaveFormats=" + run.getSaveFormats().size() + "\nlocale=" + run.getContext().getLocale() + "\n";
 

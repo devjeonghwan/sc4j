@@ -26,7 +26,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * Determinism contract: the bounds read the unit and the table only, change nothing and allocate nothing.
  */
-public final class TableUnitBounds implements UnitBounds<Unit>, GameSystem {
+public final class TableUnitBounds implements UnitBounds, GameSystem {
     /**
      * The key of the table bounds.
      */

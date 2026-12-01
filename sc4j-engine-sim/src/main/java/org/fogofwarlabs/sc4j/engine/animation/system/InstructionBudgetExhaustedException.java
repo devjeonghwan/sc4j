@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.animation.system;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.animation.Image;
 import org.fogofwarlabs.sc4j.engine.animation.InstructionBudget;
-import org.fogofwarlabs.sc4j.engine.entity.Image;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.Serial;

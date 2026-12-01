@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.*;
+import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementResult;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
@@ -152,7 +153,7 @@ public final class StandardCommandCardSource implements CommandCardSource {
             return buttons;
         }
 
-        if (this.game.hasSystem(ProductionSystem.KEY) && this.game.getProduction().isUnderConstruction(first)) {
+        if (this.game.hasSystem(ProductionSystem.KEY) && this.game.getSystem(ProductionSystem.KEY).isUnderConstruction(first)) {
             this.addButton(buttons, usedKeys, CANCEL_LABEL, this.hotkeys.getCancelKey(), this.cancelAction);
 
             return buttons;
@@ -213,7 +214,7 @@ public final class StandardCommandCardSource implements CommandCardSource {
 
         boolean worker = table.has(UnitProperties.TAGS, unitType, UnitTag.WORKER);
         boolean building = table.has(UnitProperties.TAGS, unitType, UnitTag.STRUCTURE);
-        StandardProductionSystem production = this.game.getProduction() instanceof StandardProductionSystem standard ? standard : null;
+        StandardProductionSystem production = this.game.getSystem(ProductionSystem.KEY) instanceof StandardProductionSystem standard ? standard : null;
         Faction faction = table.get(UnitProperties.FACTION, unitType);
 
         for (UnitType type : this.game.getContent().getDefinition().getTypes(UnitType.KIND).getTypes()) {
@@ -245,7 +246,7 @@ public final class StandardCommandCardSource implements CommandCardSource {
             return true;
         }
 
-        RequirementResult result = this.game.getRequirements().check(RequirementAction.BUILD_UNIT, type, player, actor);
+        RequirementResult result = this.game.getSystem(RequirementSystem.KEY).check(RequirementAction.BUILD_UNIT, type, player, actor);
 
         return result.isMet() || result != StandardRequirementResult.WRONG_ACTOR && result != StandardRequirementResult.UNAVAILABLE;
     }

@@ -88,7 +88,7 @@ allprojects {
 
 // Engine simulation determinism check: the simulation packages of the engine core and simulation modules use no source of
 // nondeterminism. Comments, string and character literals are blanked first, so only code is checked. "check" (and so "build") runs it.
-def simulationPackages = ['random', 'math', 'game', 'entity', 'column', 'state', 'animation', 'content', 'hook', 'movement', 'path', 'collision',
+def simulationPackages = ['random', 'math', 'pool', 'game', 'entity', 'column', 'state', 'animation', 'content', 'hook', 'movement', 'path', 'collision',
                           'spatial', 'visibility', 'combat', 'economy', 'production', 'order', 'player', 'lifecycle', 'command', 'simulation',
                           'trigger', 'computer', 'terrain', 'map', 'projectile', 'lockstep', 'replay', 'save', 'rules']
 def commentsAndLiterals = java.util.regex.Pattern.compile($/(?s)""".*?"""|/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/$)

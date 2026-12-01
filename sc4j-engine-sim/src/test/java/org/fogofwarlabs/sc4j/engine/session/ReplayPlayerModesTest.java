@@ -110,7 +110,7 @@ final class ReplayPlayerModesTest {
 
         @Override
         public void run(@NotNull Game game) {
-            CounterSystem counter = game.getModSystem(KEY);
+            CounterSystem counter = game.getSystem(KEY);
 
             switch (this.schedule) {
                 case RUNNING -> counter.runningPhases++;
@@ -141,7 +141,7 @@ final class ReplayPlayerModesTest {
 
         @Override
         public void execute(@NotNull Game game, @NotNull Player player, @NotNull Integer command) {
-            CounterSystem counter = game.getModSystem(KEY);
+            CounterSystem counter = game.getSystem(KEY);
 
             if (command == HELD_COMMAND) {
                 counter.heldCommands++;
@@ -233,7 +233,7 @@ final class ReplayPlayerModesTest {
         player.seek(SEEK_TICK);
 
         Assertions.assertEquals(SEEK_TICK, player.getTick());
-        Assertions.assertEquals(SEEK_TICK, game.getModSystem(KEY).commands);
+        Assertions.assertEquals(SEEK_TICK, game.getSystem(KEY).commands);
         Assertions.assertThrows(UnsupportedOperationException.class, () -> player.seek(SEEK_TICK - 1), "no seek back");
 
         while (player.runTick()) {
@@ -242,7 +242,7 @@ final class ReplayPlayerModesTest {
 
         Assertions.assertTrue(player.isFinished());
         Assertions.assertEquals(END_TICK, player.getTick());
-        Assertions.assertEquals(LAST_GAME_TIME, game.getModSystem(KEY).commands);
+        Assertions.assertEquals(LAST_GAME_TIME, game.getSystem(KEY).commands);
     }
 
     @Test
@@ -251,7 +251,7 @@ final class ReplayPlayerModesTest {
         GameTimeInputs inputs = new GameTimeInputs();
         ReplayPlayer player = new ReplayPlayer(new Simulation(game), inputs, inputs::isEnded, ReplayPlayer.PauseMode.PAUSED_TICKS,
                                                SNAPSHOT_INTERVAL);
-        CounterSystem counter = game.getModSystem(KEY);
+        CounterSystem counter = game.getSystem(KEY);
         ListRecorder recorder = new ListRecorder();
 
         player.getSimulation().setRecorder(recorder);
@@ -292,7 +292,7 @@ final class ReplayPlayerModesTest {
 
         player.seek(SEEK_TICK - 1);
 
-        Assertions.assertEquals(SEEK_TICK - 1, game.getModSystem(KEY).commands, "a seek back restores the game");
+        Assertions.assertEquals(SEEK_TICK - 1, game.getSystem(KEY).commands, "a seek back restores the game");
         Assertions.assertThrows(IllegalArgumentException.class, () -> ReplayEnd.atTick(-1));
     }
 
@@ -314,7 +314,7 @@ final class ReplayPlayerModesTest {
         Game game = createGame(false);
         GameTimeInputs inputs = new GameTimeInputs();
         Simulation simulation = new Simulation(game);
-        CounterSystem counter = game.getModSystem(KEY);
+        CounterSystem counter = game.getSystem(KEY);
         int tickMilliseconds = game.getDefinition().getTickRate().getMilliseconds();
 
         simulation.setupTick();
@@ -351,7 +351,7 @@ final class ReplayPlayerModesTest {
         GameTimeInputs inputs = new GameTimeInputs();
         ReplayPlayer player = new ReplayPlayer(new Simulation(game), inputs, inputs::isEnded, ReplayPlayer.PauseMode.PAUSED_TICKS,
                                                SNAPSHOT_INTERVAL);
-        CounterSystem counter = game.getModSystem(KEY);
+        CounterSystem counter = game.getSystem(KEY);
         Timeline timeline = player.findTimeline();
 
         Assertions.assertNotNull(timeline);

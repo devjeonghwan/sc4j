@@ -34,8 +34,8 @@ final class DetectionTest {
     void detectors_reveal_cloaked_units_in_their_sight_range_to_their_team() {
         Game game = this.createGame();
         Simulation simulation = new Simulation(game);
-        VisibilitySystem visibility = game.getVisibility();
-        StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
+        VisibilitySystem visibility = game.getSystem(VisibilitySystem.KEY);
+        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
         Unit tower = production.createUnit(game.getPlayer(0), this.watchtower, 40, 40, 0);
         Unit hidden = production.createUnit(game.getPlayer(1), this.rogue, 100, 40, 0);
 
@@ -62,12 +62,11 @@ final class DetectionTest {
 
     private @NotNull Game createGame() {
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setLimits(new EngineLimits.Builder().setUnits(4).build())
+                .setPoolCapacity(Unit.KIND, 4)
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem(8, 8, TILE_SIZE, 4))
                 .addTickPhase(VisibilitySystem.KEY, visibility -> (StandardVisibilitySystem) visibility);
 
-        StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
         builder.getContent().register(this.watchtower, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 100)
                                                                                                   .set(UnitProperties.SIGHT_RANGE, SIGHT_RANGE)
                                                                                                   .add(UnitProperties.TAGS, UnitTag.DETECTOR)

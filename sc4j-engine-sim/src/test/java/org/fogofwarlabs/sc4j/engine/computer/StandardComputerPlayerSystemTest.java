@@ -125,7 +125,7 @@ final class StandardComputerPlayerSystemTest {
         List<String> log = new ArrayList<>();
         Game game = createGame(log, createSetup());
         Simulation simulation = new Simulation(game);
-        ComputerPlayerSystem system = game.getComputerPlayers();
+        ComputerPlayerSystem system = game.getSystem(ComputerPlayerSystem.KEY);
 
         simulation.setRecorder(new FailingRecorder());
 
@@ -135,7 +135,7 @@ final class StandardComputerPlayerSystemTest {
 
         Assertions.assertEquals(List.of("player 1 says 10 at tick 1", "player 3 says 30 at tick 1",
                                         "player 1 says 11 at tick 3", "player 3 says 31 at tick 3"), log);
-        Assertions.assertSame(game.getModSystem(ComputerPlayerSystem.KEY), system);
+        Assertions.assertSame(game.getSystem(ComputerPlayerSystem.KEY), system);
         Assertions.assertNull(system.getController(game.getPlayer(0)));
         Assertions.assertNull(system.getController(game.getPlayer(2)));
 
@@ -158,11 +158,11 @@ final class StandardComputerPlayerSystemTest {
     }
 
     @Test
-    void get_computer_players_should_fail_without_a_registered_computer_player_system() {
+    void get_system_should_fail_without_a_registered_computer_player_system() {
         Game game = Game.create(new GameDefinition.Builder().build(), createSetup());
 
         Assertions.assertFalse(game.hasSystem(ComputerPlayerSystem.KEY));
-        Assertions.assertThrows(IllegalStateException.class, game::getComputerPlayers);
+        Assertions.assertThrows(IllegalStateException.class, () -> game.getSystem(ComputerPlayerSystem.KEY));
     }
 
     private static @NotNull Game createGame(@NotNull List<@NotNull String> log, @NotNull GameSetup setup) {

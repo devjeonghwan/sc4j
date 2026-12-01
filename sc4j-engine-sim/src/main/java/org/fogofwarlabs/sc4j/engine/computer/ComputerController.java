@@ -9,7 +9,7 @@ import org.jetbrains.annotations.NotNull;
  * Controls one computer player: the controller of a slot that a computer plays. Its {@link ComputerPlayerSystem} creates one controller per
  * computer slot and runs it in the system's tick phase ({@link #update}).
  * <p>
- * A computer player acts in that phase, directly through the game's systems: it issues orders through {@link Game#getOrders()} (and uses
+ * A computer player acts in that phase, directly through the game's systems: it issues orders through the order system ({@link Game#getSystem}) (and uses
  * the production, economy and other systems the same way); it is no tick input and submits no commands. Every machine of a lockstep game runs
  * the same computer players on the same game state, so their actions need no command: the tick inputs, the network turns and the replays
  * carry the commands of people only, and a replay replays a computer player by running it again.

@@ -288,7 +288,7 @@ final class HostModRegistration implements ModRegistration {
 
     /**
      * Returns the definition of the mod's games, open while the registration is open: the mod sets its random generator,
-     * limits, slot policies, extension columns, systems and tick phases on it. The mod host builds the definition when
+     * entity kinds, capacities, slot policies, columns, systems and tick phases on it. The mod host builds the definition when
      * the registration is closed and hands it to the mod's run ({@link ModRun#getGameDefinition()}).
      *
      * @return the open definition builder of the mod's games

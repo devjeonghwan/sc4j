@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.lockstep;
 
+import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
@@ -248,7 +249,7 @@ public final class LockstepGameScenario {
     }
 
     private static @Nullable Unit findUnit(@NotNull Game game, @NotNull Player owner) {
-        EntityPool<Unit> units = game.getUnits();
+        EntityPool<Unit> units = game.getPool(Unit.KIND);
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
             if (unit.getOwner() == owner) {
                 return unit;
@@ -334,7 +335,9 @@ public final class LockstepGameScenario {
         Unit scout = findUnit(game, game.getPlayer(SCOUT_SLOT));
 
         if (scout != null) {
-            scout.setHitPoints(scout.getHitPoints() - 1);
+            CombatSystem combat = game.getSystem(CombatSystem.KEY);
+
+            combat.setHitPoints(scout, combat.getHitPoints(scout) - 1);
         }
     }
 

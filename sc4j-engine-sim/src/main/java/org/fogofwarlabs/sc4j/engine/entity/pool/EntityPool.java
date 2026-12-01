@@ -5,6 +5,8 @@ import org.fogofwarlabs.sc4j.engine.column.Column;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
+import org.fogofwarlabs.sc4j.engine.entity.EntityFactory;
+import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
@@ -18,7 +20,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Holds a fixed number of entity slots, {@code 1} up to the capacity, with their generations and extension columns.
+ * Holds a fixed number of entity slots, {@code 1} up to the capacity, with their generations and columns.
  * <p>
  * Lifecycle, in this fixed order:
  * <ul>
@@ -50,7 +52,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
     /**
      * The largest capacity: an index fits the {@code 16} index bits of an encoded reference.
      */
-    public static final int MAXIMUM_CAPACITY = 0xFFFF;
+    public static final int MAXIMUM_CAPACITY = EntityRef.MAXIMUM_SLOT_INDEX;
 
     /**
      * The mask of a generation: a stored generation keeps these bits, so it fits the generation bits of a reference.
@@ -74,11 +76,11 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
      * @param capacity the number of slots, {@code 0} up to {@link #MAXIMUM_CAPACITY}
      * @param factory  creates the entity object of each slot
      * @param policy   decides the order of the free slots and the generation rule
-     * @param columns  the extension column keys in registration order
+     * @param columns  the column keys in declaration order
      * @throws IllegalArgumentException if the capacity is out of range, a column is listed twice or the factory creates an entity with another index
      */
     @SuppressWarnings("unchecked")
-    public EntityPool(int capacity, @NotNull EntityFactory<E> factory, @NotNull SlotPolicy policy, @NotNull List<@NotNull ColumnKey<?>> columns) {
+    public EntityPool(int capacity, @NotNull EntityFactory<? extends E> factory, @NotNull SlotPolicy policy, @NotNull List<@NotNull ColumnKey<?>> columns) {
         if (capacity < 0 || capacity > MAXIMUM_CAPACITY) {
             throw Exceptions.newIllegalArgumentException("The pool capacity must be 0..{0}: {1}", MAXIMUM_CAPACITY, capacity);
         }
@@ -219,14 +221,14 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
     }
 
     /**
-     * @return the extension columns of this pool
+     * @return the columns of this pool
      */
     public @NotNull ColumnTable getColumns() {
         return this.columns;
     }
 
     /**
-     * Returns an extension column of this pool. A system calls this once, when it is attached, and keeps the column.
+     * Returns a column of this pool. A system calls this once, when it is attached, and keeps the column.
      *
      * @param <C> the column type
      * @param key the column key
@@ -408,7 +410,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
      * @return the entity if its slot is allocated and has the reference's generation, {@code null} otherwise
      */
     public @Nullable E resolveEncoded(int encoded) {
-        return encoded != EntityRef.NONE ? this.resolve(encoded & EntityRef.INDEX_MASK, encoded >>> EntityRef.INDEX_BITS) : null;
+        return encoded != EntityRef.NONE ? this.resolve(EntityRef.decodeSlotIndex(encoded), EntityRef.decodeGeneration(encoded)) : null;
     }
 
     private @Nullable E resolve(int index, int generation) {
@@ -449,7 +451,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
 
     /**
      * Writes the pool: its capacity, the allocation flags and generations, the free and the used slot lists, every entity in slot order, then
-     * the extension columns.
+     * the columns.
      *
      * @param writer the writer of the snapshot
      */
@@ -469,7 +471,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
     }
 
     /**
-     * Reads the pool back, replacing the slot state, every entity and the extension columns.
+     * Reads the pool back, replacing the slot state, every entity and the columns.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or holds another capacity, another column or an unknown reference

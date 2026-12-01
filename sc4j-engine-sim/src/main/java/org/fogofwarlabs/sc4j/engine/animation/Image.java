@@ -1,7 +1,9 @@
-package org.fogofwarlabs.sc4j.engine.entity;
+package org.fogofwarlabs.sc4j.engine.animation;
 
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.ImageType;
+import org.fogofwarlabs.sc4j.engine.entity.Entity;
+import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -11,13 +13,18 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Holds the engine fields of an image: its type, its current frame and its offset from the sprite in pixels.
+ * Holds the engine fields of an image: its type, its current frame and its offset in pixels from what shows it.
  * <p>
- * The animation program state comes with the animation system; a mod's own image data is an extension column of
- * the image pool, or the fields of its subclass when the mod pools its images itself (the index is then the mod pool's
- * own slot index).
+ * The images are the entity kind of the animation system ({@link #KIND}): a mod that uses the animation system registers the kind in its game
+ * definition with a capacity. The animation program state comes with the animation system; a mod's own image data is a column of the image
+ * kind, or the fields of its subclass, whose factory the mod sets for the kind.
  */
 public class Image extends Entity {
+    /**
+     * The entity kind of the animated images.
+     */
+    public static final @NotNull EntityKind<Image> KIND = new EntityKind<>("images", Image::new);
+
     private @Nullable ImageType type;
     private int frameIndex;
     private int offsetX;

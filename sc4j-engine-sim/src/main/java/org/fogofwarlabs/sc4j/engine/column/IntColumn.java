@@ -9,10 +9,12 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Holds one {@code int} per entity.
+ * Holds one {@code int} per entity, or a fixed number of them ({@link #getWidth()}, {@link ColumnKey#ofInts}).
  */
 public final class IntColumn extends Column {
     private final int defaultValue;
+    private final int width;
+
     private final int @NotNull [] values;
 
     /**
@@ -20,23 +22,33 @@ public final class IntColumn extends Column {
      *
      * @param key          the key the column is created for
      * @param defaultValue the default value
-     * @param length       the number of values, the pool capacity plus one, or the value count of a content table column
+     * @param width        the number of values per entry
+     * @param length       the number of entries, the pool capacity plus one, or the value count of a content table column
      */
-    IntColumn(@NotNull ColumnKey<IntColumn> key, int defaultValue, int length) {
+    IntColumn(@NotNull ColumnKey<IntColumn> key, int defaultValue, int width, int length) {
         super(key);
 
         this.defaultValue = defaultValue;
-        this.values       = new int[length];
+        this.width        = width;
+
+        this.values = new int[Math.multiplyExact(length, width)];
 
         Arrays.fill(this.values, defaultValue);
     }
 
     /**
-     * @return the number of values, the pool capacity plus one, or the value count of a content table column
+     * @return the number of values, the pool capacity plus one times the width, or the value count of a content table column
      */
     @Override
     public int getLength() {
         return this.values.length;
+    }
+
+    /**
+     * @return the number of values per entity
+     */
+    public int getWidth() {
+        return this.width;
     }
 
     /**
@@ -61,28 +73,58 @@ public final class IntColumn extends Column {
         this.recordWrite();
     }
 
+    /**
+     * Returns one value of an entity of a column with several values per entity.
+     *
+     * @param index    the entity index
+     * @param position the position of the value, {@code 0} up to the width less one
+     * @return the value
+     */
+    public int get(int index, int position) {
+        return this.values[index * this.width + position];
+    }
 
     /**
-     * Sets the value of one entity to the column default.
+     * Sets one value of an entity of a column with several values per entity.
+     *
+     * @param index    the entity index
+     * @param position the position of the value, {@code 0} up to the width less one
+     * @param value    the value
+     */
+    public void set(int index, int position, int value) {
+        this.values[index * this.width + position] = value;
+
+        this.recordWrite();
+    }
+
+
+    /**
+     * Sets the values of one entity to the column default.
      *
      * @param index the entity index
      */
     @Override
     public void reset(int index) {
-        this.values[index] = this.defaultValue;
+        int start = index * this.width;
+
+        Arrays.fill(this.values, start, start + this.width, this.defaultValue);
 
         this.recordWrite();
     }
 
     /**
-     * Mixes the value of one entity into the hash.
+     * Mixes the values of one entity into the hash.
      *
      * @param hash  the hash being computed
      * @param index the entity index
      */
     @Override
     public void contributeStateHash(@NotNull StateHash hash, int index) {
-        hash.mix(this.values[index]);
+        int start = index * this.width;
+
+        for (int position = start; position < start + this.width; position++) {
+            hash.mix(this.values[position]);
+        }
     }
 
     /**

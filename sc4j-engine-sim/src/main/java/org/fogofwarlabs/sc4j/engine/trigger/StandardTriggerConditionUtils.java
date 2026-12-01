@@ -92,7 +92,7 @@ public final class StandardTriggerConditionUtils {
         Game game = context.getGame();
 
         return player != null && kind != null && game.hasSystem(EconomySystem.KEY) &&
-               condition.getComparison().test(game.getEconomy().getAmount(player, kind), condition.getAmount());
+               condition.getComparison().test(game.getSystem(EconomySystem.KEY).getAmount(player, kind), condition.getAmount());
     }
 
     private StandardTriggerConditionUtils() {

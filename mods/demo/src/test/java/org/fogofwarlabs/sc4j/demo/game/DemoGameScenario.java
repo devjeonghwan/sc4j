@@ -114,7 +114,7 @@ public final class DemoGameScenario implements Closeable {
                 }
             }
 
-            ProductionSystem production = game.getProduction();
+            ProductionSystem production = game.getSystem(ProductionSystem.KEY);
             int length = production.getQueueLength(hall);
 
             if (tick < this.cancelTick || length == 0 || this.cancelCount > 0) {
@@ -204,7 +204,7 @@ public final class DemoGameScenario implements Closeable {
      * @return the unit, or {@code null} if the player has none
      */
     public static @Nullable Unit findUnit(@NotNull Game game, @NotNull Player owner, @NotNull String typeId) {
-        EntityPool<Unit> units = game.getUnits();
+        EntityPool<Unit> units = game.getPool(Unit.KIND);
 
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
             UnitType type = unit.getType();
@@ -218,7 +218,7 @@ public final class DemoGameScenario implements Closeable {
     }
 
     private static void collectTypes(@NotNull Game game, @NotNull Set<@NotNull String> seenTypes) {
-        EntityPool<Unit> units = game.getUnits();
+        EntityPool<Unit> units = game.getPool(Unit.KIND);
 
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
             UnitType type = unit.getType();

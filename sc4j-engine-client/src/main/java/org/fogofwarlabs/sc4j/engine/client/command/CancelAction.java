@@ -50,7 +50,7 @@ public final class CancelAction implements CommandAction {
             return false;
         }
 
-        ProductionSystem production = this.game.getProduction();
+        ProductionSystem production = this.game.getSystem(ProductionSystem.KEY);
 
         return production.isUnderConstruction(unit) || production.getQueueLength(unit) > 0;
     }
@@ -73,7 +73,7 @@ public final class CancelAction implements CommandAction {
 
         for (Unit unit : translator.getSelection().getUnits()) {
             if (this.canCancel(player, unit)) {
-                ProductionSystem production = this.game.getProduction();
+                ProductionSystem production = this.game.getSystem(ProductionSystem.KEY);
                 int slot = production.isUnderConstruction(unit) ? 0 : production.getQueueLength(unit) - 1;
 
                 this.cancelSlot(translator, unit, slot);

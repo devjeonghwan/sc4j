@@ -4,13 +4,14 @@ import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.order.OrderBehavior;
 import org.fogofwarlabs.sc4j.engine.order.OrderContext;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Watches for enemies and attacks the first one in acquisition range with the standard combat system: the engine default behavior of an idle
  * guard order. A mod registers it for the idle order of its fighting unit types, with the attack order the unit then gets.
  * {@snippet :
- * StandardCombatSystem combat = (StandardCombatSystem) game.getCombat();
+ * StandardCombatSystem combat = (StandardCombatSystem) game.getSystem(CombatSystem.KEY);
  * behaviors.register(guard, new GuardBehavior(combat, attack));
  * behaviors.register(attack, new AttackBehavior(combat));
  *}
@@ -20,7 +21,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */
-public final class GuardBehavior implements OrderBehavior<OrderContext, Unit> {
+public final class GuardBehavior implements OrderBehavior<OrderContext> {
     private final @NotNull StandardCombatSystem combat;
     private final @NotNull OrderType attackOrder;
 
@@ -46,7 +47,7 @@ public final class GuardBehavior implements OrderBehavior<OrderContext, Unit> {
         Unit target = this.combat.findTarget(unit);
 
         if (target != null) {
-            context.getGame().getOrders().issue(unit, this.attackOrder, target.getPositionX(), target.getPositionY(), target,
+            context.getOrders().issue(unit, this.attackOrder, target.getPositionX(), target.getPositionY(), target,
                                                 context.getInstructionLimit());
         }
     }

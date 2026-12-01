@@ -68,7 +68,7 @@ public final class ReplayGameScenario {
     }
 
     private static @Nullable Unit findUnit(@NotNull Game game, @NotNull Player owner) {
-        EntityPool<Unit> units = game.getUnits();
+        EntityPool<Unit> units = game.getPool(Unit.KIND);
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
             if (unit.getOwner() == owner) {
                 return unit;

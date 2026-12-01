@@ -30,11 +30,13 @@ import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ConstructBuildingCommandType;
+import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.TrainUnitCommandType;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
@@ -406,7 +408,7 @@ final class GameScreenTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameSession session = skirmish.getSession();
         Player player = session.getLocalPlayer();
-        StandardProductionSystem production = (StandardProductionSystem) session.getGame().getProduction();
+        StandardProductionSystem production = (StandardProductionSystem) session.getGame().getSystem(ProductionSystem.KEY);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
         RecordingListener listener = new RecordingListener();
 
@@ -453,7 +455,7 @@ final class GameScreenTest {
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
         Player player = session.getLocalPlayer();
-        StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
+        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
         RecordingListener listener = new RecordingListener();
 
@@ -471,7 +473,7 @@ final class GameScreenTest {
             screen.setListener(listener);
             screen.setCommands(List.of(new CommandButton("Keeper", Key.K, train)), null);
             screen.getSelection().select(keep);
-            game.getEconomy().setAmount(player, skirmish.getScenario().getGold(), 0);
+            game.getSystem(EconomySystem.KEY).setAmount(player, skirmish.getScenario().getGold(), 0);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
             click(screen, PointerButton.LEFT, WIDTH - COMMAND_BUTTON_RIGHT_OFFSET, HEIGHT - GameScreen.PANEL_HEIGHT + COMMAND_BUTTON_TOP_OFFSET);
             screen.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.K, 0));
@@ -480,7 +482,7 @@ final class GameScreenTest {
             Assertions.assertEquals(0, listener.pressCount, "a refused press is no button press");
             Assertions.assertEquals(0, production.getQueueLength(keep));
 
-            game.getEconomy().setAmount(player, skirmish.getScenario().getGold(), GOLD);
+            game.getSystem(EconomySystem.KEY).setAmount(player, skirmish.getScenario().getGold(), GOLD);
             click(screen, PointerButton.LEFT, WIDTH - COMMAND_BUTTON_RIGHT_OFFSET, HEIGHT - GameScreen.PANEL_HEIGHT + COMMAND_BUTTON_TOP_OFFSET);
 
             Assertions.assertEquals(1, listener.pressCount, "the press runs the button");
@@ -494,7 +496,7 @@ final class GameScreenTest {
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
         Player player = session.getLocalPlayer();
-        StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
+        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
         UnitType keepType = skirmish.getScenario().getKeep();
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
         List<String> ghosts = new ArrayList<>();
@@ -509,7 +511,7 @@ final class GameScreenTest {
         Assertions.assertNotNull(keep);
         Assertions.assertNotNull(worker);
 
-        game.getEconomy().setAmount(player, skirmish.getScenario().getGold(), GOLD);
+        game.getSystem(EconomySystem.KEY).setAmount(player, skirmish.getScenario().getGold(), GOLD);
         // A frame lets the player see the new units.
         session.runTick();
 

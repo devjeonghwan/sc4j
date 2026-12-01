@@ -2,8 +2,8 @@ package org.fogofwarlabs.sc4j.engine.spatial;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -26,11 +26,11 @@ import java.io.IOException;
  * history, so the state snapshot holds it ({@link SortedEdgeIndex#writeSnapshot}).
  */
 public final class StandardSpatialIndex implements SpatialIndex, SnapshotContributor {
-    private final @NotNull UnitBounds<Unit> bounds;
+    private final @NotNull UnitBounds bounds;
     private final int largestUnitWidth;
     private final int largestUnitHeight;
 
-    private @Nullable SortedEdgeIndex<Unit> index;
+    private @Nullable SortedEdgeIndex index;
 
     /**
      * Creates a {@link StandardSpatialIndex} instance; it indexes nothing until it is attached.
@@ -39,7 +39,7 @@ public final class StandardSpatialIndex implements SpatialIndex, SnapshotContrib
      * @param largestUnitWidth  the largest width of a unit the game creates
      * @param largestUnitHeight the largest height of a unit the game creates
      */
-    public StandardSpatialIndex(@NotNull UnitBounds<Unit> bounds, int largestUnitWidth, int largestUnitHeight) {
+    public StandardSpatialIndex(@NotNull UnitBounds bounds, int largestUnitWidth, int largestUnitHeight) {
         this.bounds            = bounds;
         this.largestUnitWidth  = largestUnitWidth;
         this.largestUnitHeight = largestUnitHeight;
@@ -51,8 +51,8 @@ public final class StandardSpatialIndex implements SpatialIndex, SnapshotContrib
      * @return the sorted-edge index over the game's unit pool, for the queries beyond the {@link SpatialIndex} operations
      * @throws IllegalStateException if the system is not attached
      */
-    public @NotNull SortedEdgeIndex<Unit> getIndex() {
-        SortedEdgeIndex<Unit> attached = this.index;
+    public @NotNull SortedEdgeIndex getIndex() {
+        SortedEdgeIndex attached = this.index;
 
         if (attached == null) {
             throw Exceptions.newIllegalStateException("The spatial index is not attached.");
@@ -63,6 +63,20 @@ public final class StandardSpatialIndex implements SpatialIndex, SnapshotContrib
 
 
     /**
+     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
+     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
+     * default declares nothing.
+     * <p>
+     * Declares the column of the edge indices of the units ({@link SortedEdgeIndex#declareColumns}).
+     *
+     * @param registrar receives the columns
+     */
+    @Override
+    public void declareColumns(@NotNull ColumnRegistrar registrar) {
+        SortedEdgeIndex.declareColumns(registrar);
+    }
+
+    /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
      * Creates the sorted-edge index over the game's unit pool.
@@ -71,8 +85,7 @@ public final class StandardSpatialIndex implements SpatialIndex, SnapshotContrib
      */
     @Override
     public void attach(@NotNull Game game) {
-        EntityPool<Unit> units = game.getUnits();
-        SortedEdgeIndex<Unit> created = new SortedEdgeIndex<>(units.getCapacity(), units::get, this.bounds, new SearchCounter());
+        SortedEdgeIndex created = new SortedEdgeIndex(game.getPool(Unit.KIND), this.bounds, new SearchCounter());
 
         created.setMinimumQueryDimensions(this.largestUnitWidth, this.largestUnitHeight);
 

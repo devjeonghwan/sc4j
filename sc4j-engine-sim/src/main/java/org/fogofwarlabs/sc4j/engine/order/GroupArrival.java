@@ -8,6 +8,8 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
+import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
+import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitList;
@@ -33,7 +35,7 @@ import org.jetbrains.annotations.Nullable;
  * spatial index order.
  */
 public final class GroupArrival {
-    private final @NotNull UnitBounds<Unit> bounds;
+    private final @NotNull UnitBounds bounds;
     private final int distance;
 
     private final @NotNull UnitFilter standingFilter;
@@ -52,7 +54,7 @@ public final class GroupArrival {
      * @param distance the group distance in pixels from the point within which a touching unit counts, at least {@code 0}
      * @throws IllegalArgumentException if the distance is negative
      */
-    public GroupArrival(@NotNull UnitBounds<Unit> bounds, int distance) {
+    public GroupArrival(@NotNull UnitBounds bounds, int distance) {
         if (distance < 0) {
             throw Exceptions.newIllegalArgumentException("The group arrival distance {0} is negative.", distance);
         }
@@ -102,7 +104,7 @@ public final class GroupArrival {
         this.unitDistanceSquared = horizontal * horizontal + vertical * vertical;
 
         try {
-            game.getSpatialIndex().findInRectangle(this.bounds.getLeft(unit) - 1, this.bounds.getTop(unit) - 1, this.bounds.getRight(unit) + 1,
+            game.getSystem(SpatialIndex.KEY).findInRectangle(this.bounds.getLeft(unit) - 1, this.bounds.getTop(unit) - 1, this.bounds.getRight(unit) + 1,
                                                    this.bounds.getBottom(unit) + 1, this.standingFilter, this.touching);
         } finally {
             this.searchedGame = null;
@@ -131,6 +133,6 @@ public final class GroupArrival {
         long vertical = (long) this.targetY - otherUnit.getPositionY();
 
         return otherUnit.getOwner() == unit.getOwner() && horizontal * horizontal + vertical * vertical < this.unitDistanceSquared &&
-               game.getMovement().isAtDestination(otherUnit);
+               game.getSystem(MovementSystem.KEY).isAtDestination(otherUnit);
     }
 }

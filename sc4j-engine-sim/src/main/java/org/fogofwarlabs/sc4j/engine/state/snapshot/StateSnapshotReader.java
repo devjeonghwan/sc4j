@@ -5,8 +5,6 @@ import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
-import org.fogofwarlabs.sc4j.engine.entity.Entity;
-import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -16,7 +14,6 @@ import java.io.DataInputStream;
 import java.io.EOFException;
 import java.io.IOException;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Reads the values of a state snapshot back into one game ({@link StateSnapshot#restore}), for its {@link SnapshotContributor}s, in the
@@ -30,7 +27,6 @@ import java.util.Map;
 public final class StateSnapshotReader {
     private final @NotNull TypeResolver types;
     private final @NotNull List<@NotNull Player> players;
-    private final @NotNull Map<@NotNull Class<?>, @NotNull EntityPool<?>> pools;
 
     private final @NotNull DataInputStream input;
 
@@ -39,15 +35,12 @@ public final class StateSnapshotReader {
      *
      * @param types   the content of the game the snapshot is read into
      * @param players the players of the game, by slot index
-     * @param pools   the entity pools of the game by the entity class they hold, for references to entities of another pool
      * @param values  the array that holds the values of the snapshot from index {@code 0}
      * @param length  the number of bytes of the values
      */
-    StateSnapshotReader(@NotNull TypeResolver types, @NotNull List<@NotNull Player> players, @NotNull Map<@NotNull Class<?>, @NotNull EntityPool<?>> pools,
-                        byte @NotNull [] values, int length) {
+    StateSnapshotReader(@NotNull TypeResolver types, @NotNull List<@NotNull Player> players, byte @NotNull [] values, int length) {
         this.types   = types;
         this.players = players;
-        this.pools   = pools;
 
         this.input = new DataInputStream(new ByteArrayInputStream(values, 0, length));
     }
@@ -190,49 +183,6 @@ public final class StateSnapshotReader {
         } catch (EOFException exception) {
             throw Exceptions.newIOException(exception, "The state snapshot ends early.");
         }
-    }
-
-    /**
-     * Reads a reference to an entity of a pool.
-     *
-     * @param <E>  the entity class of the pool
-     * @param pool the pool the reference names an entity of
-     * @return the entity, or {@code null} if the reference names none
-     * @throws IOException if the snapshot ends or the slot index is outside the pool
-     */
-    public <E extends Entity> @Nullable E readEntity(@NotNull EntityPool<E> pool) throws IOException {
-        int index = this.readInt();
-
-        if (index == StateSnapshotWriter.NO_ENTITY) {
-            return null;
-        }
-
-        if (index < 1 || index > pool.getCapacity()) {
-            throw Exceptions.newIOException("The state snapshot names the slot {0} of a pool of {1}.", index, pool.getCapacity());
-        }
-
-        return pool.get(index);
-    }
-
-    /**
-     * Reads a reference to an entity of the game's pool of an entity class.
-     *
-     * @param <E>         the entity class
-     * @param entityClass the entity class of the pool, such as {@code Unit.class}
-     * @return the entity, or {@code null} if the reference names none
-     * @throws IOException              if the snapshot ends or the slot index is outside the pool
-     * @throws IllegalArgumentException if the game has no pool of the class
-     */
-    @SuppressWarnings("unchecked")
-    public <E extends Entity> @Nullable E readEntity(@NotNull Class<E> entityClass) throws IOException {
-        EntityPool<?> pool = this.pools.get(entityClass);
-
-        if (pool == null) {
-            throw Exceptions.newIllegalArgumentException("The game has no pool of {0}.", entityClass.getSimpleName());
-        }
-
-        // The game lists each pool under the class of the entities it creates.
-        return this.readEntity((EntityPool<E>) pool);
     }
 
     /**

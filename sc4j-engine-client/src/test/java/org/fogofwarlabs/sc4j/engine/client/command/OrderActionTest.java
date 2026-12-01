@@ -15,6 +15,8 @@ import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.*;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
@@ -86,18 +88,18 @@ final class OrderActionTest {
         moveAction.issue(translator, CommandTarget.at(TARGET_X, TARGET_Y), false);
 
         Assertions.assertEquals(2, sink.count);
-        Assertions.assertSame(this.move, first.getOrderType());
-        Assertions.assertSame(this.move, second.getOrderType());
-        Assertions.assertEquals(TARGET_X, second.getOrderTargetX());
-        Assertions.assertEquals(TARGET_Y, second.getOrderTargetY());
+        Assertions.assertSame(this.move, game.getSystem(OrderSystem.KEY).getOrderType(first));
+        Assertions.assertSame(this.move, game.getSystem(OrderSystem.KEY).getOrderType(second));
+        Assertions.assertEquals(TARGET_X, game.getSystem(OrderSystem.KEY).getOrderTargetX(second));
+        Assertions.assertEquals(TARGET_Y, game.getSystem(OrderSystem.KEY).getOrderTargetY(second));
         Assertions.assertTrue(moveAction.isTargeted());
         Assertions.assertSame(this.move, moveAction.getOrderType());
 
         selection.select(first);
         new OrderAction(game, this.commands, this.move, false).issue(translator, null, false);
 
-        Assertions.assertEquals(first.getPositionX(), first.getOrderTargetX(), "an order without a target goes to the unit's position");
-        Assertions.assertEquals(TARGET_X, second.getOrderTargetX());
+        Assertions.assertEquals(first.getPositionX(), game.getSystem(OrderSystem.KEY).getOrderTargetX(first), "an order without a target goes to the unit's position");
+        Assertions.assertEquals(TARGET_X, game.getSystem(OrderSystem.KEY).getOrderTargetX(second));
     }
 
     @Test
@@ -119,8 +121,8 @@ final class OrderActionTest {
         new OrderAction(game, this.commands, this.move, true).issue(translator, CommandTarget.of(target), true);
 
         Assertions.assertNotNull(submitted[0]);
-        Assertions.assertEquals(game.getUnits().createRef(unit), submitted[0].getUnit());
-        Assertions.assertEquals(game.getUnits().createRef(target), submitted[0].getTargetUnit());
+        Assertions.assertEquals(game.getPool(Unit.KIND).createRef(unit), submitted[0].getUnit());
+        Assertions.assertEquals(game.getPool(Unit.KIND).createRef(target), submitted[0].getTargetUnit());
         Assertions.assertEquals(target.getPositionX(), submitted[0].getTargetX());
         Assertions.assertTrue(submitted[0].isQueued());
     }
@@ -138,18 +140,18 @@ final class OrderActionTest {
         selection.select(unit);
         attackAction.issue(translator, CommandTarget.at(TARGET_X, TARGET_Y), false);
 
-        Assertions.assertSame(this.attackMove, unit.getOrderType(), "an attack on the ground is an attack-move");
-        Assertions.assertEquals(TARGET_X, unit.getOrderTargetX());
+        Assertions.assertSame(this.attackMove, game.getSystem(OrderSystem.KEY).getOrderType(unit), "an attack on the ground is an attack-move");
+        Assertions.assertEquals(TARGET_X, game.getSystem(OrderSystem.KEY).getOrderTargetX(unit));
 
         attackAction.issue(translator, CommandTarget.of(target), false);
 
-        Assertions.assertSame(this.attack, unit.getOrderType(), "an attack on a unit attacks it");
-        Assertions.assertSame(target, unit.getOrderTargetUnit());
+        Assertions.assertSame(this.attack, game.getSystem(OrderSystem.KEY).getOrderType(unit), "an attack on a unit attacks it");
+        Assertions.assertSame(target, game.getSystem(OrderSystem.KEY).getOrderTargetUnit(unit));
         Assertions.assertSame(this.attackMove, attackAction.getPointOrderType());
     }
 
     private @NotNull Unit createUnit(@NotNull Game game) {
-        Unit unit = ((StandardProductionSystem) game.getProduction()).createUnit(game.getPlayer(0), this.soldier, START_X, START_Y, 0);
+        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(0), this.soldier, START_X, START_Y, 0);
 
         Assertions.assertNotNull(unit);
 
@@ -158,12 +160,12 @@ final class OrderActionTest {
 
     private @NotNull Game createGame() {
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setLimits(new EngineLimits.Builder().setUnits(4).setOrders(4).build())
+                .setPoolCapacity(Unit.KIND, 4)
+                .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, 4)
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem((game, behaviors) -> behaviors.register(this.move, new MoveBehavior(0))));
 
-        StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
         builder.getContent().register(this.move);
         builder.getContent().register(this.attack);
         builder.getContent().register(this.attackMove);

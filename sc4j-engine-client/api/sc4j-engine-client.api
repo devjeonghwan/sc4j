@@ -2992,7 +2992,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.view.StandardGameView imp
   public java.util.List<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind> getResourceKinds();
   public java.util.List<org.fogofwarlabs.sc4j.engine.entity.Unit> getUnits();
   public java.util.List<org.fogofwarlabs.sc4j.engine.player.Player> getPlayers();
-  public org.fogofwarlabs.sc4j.engine.client.view.StandardGameView(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid, org.fogofwarlabs.sc4j.engine.spatial.UnitBounds<org.fogofwarlabs.sc4j.engine.entity.Unit>, int, java.util.List<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind>, int[]);
+  public org.fogofwarlabs.sc4j.engine.client.view.StandardGameView(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid, org.fogofwarlabs.sc4j.engine.spatial.UnitBounds, int, java.util.List<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind>, int[]);
   public org.fogofwarlabs.sc4j.engine.client.view.UnitView getUnitView(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.content.type.CapacityKind findMissingCapacity(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public org.fogofwarlabs.sc4j.engine.content.type.Faction getFaction(org.fogofwarlabs.sc4j.engine.player.Player);
@@ -3007,7 +3007,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.view.StandardProjectileVi
   public int getHeading();
   public int getX();
   public int getY();
-  public org.fogofwarlabs.sc4j.engine.client.view.StandardProjectileView(org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool<org.fogofwarlabs.sc4j.engine.entity.Projectile>, org.fogofwarlabs.sc4j.engine.entity.Projectile, int);
+  public org.fogofwarlabs.sc4j.engine.client.view.StandardProjectileView(org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool<org.fogofwarlabs.sc4j.engine.entity.Projectile>, org.fogofwarlabs.sc4j.engine.movement.MotionState, org.fogofwarlabs.sc4j.engine.entity.Projectile);
   public org.fogofwarlabs.sc4j.engine.content.type.MotionProfile getMotionProfile();
   public org.fogofwarlabs.sc4j.engine.entity.Projectile getProjectile();
 }
@@ -3043,7 +3043,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.view.StandardUnitView imp
   public int getX();
   public int getY();
   public java.lang.String getDamageLayerName(int);
-  public org.fogofwarlabs.sc4j.engine.client.view.StandardUnitView(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.spatial.UnitBounds<org.fogofwarlabs.sc4j.engine.entity.Unit>, int);
+  public org.fogofwarlabs.sc4j.engine.client.view.StandardUnitView(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.spatial.UnitBounds, int);
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType getOrderType();
   public org.fogofwarlabs.sc4j.engine.content.type.ResourceKind getCarriedKind();
   public org.fogofwarlabs.sc4j.engine.content.type.ResourceKind getResourceKind();

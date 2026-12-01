@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.testmod;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
-import org.fogofwarlabs.sc4j.engine.game.EngineLimits;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.mod.Mod;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
@@ -23,9 +23,10 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * A test mod that registers a {@link RecordingApplication}, a unit limit of {@value #UNIT_LIMIT} and the engine replay and save formats
- * (no command types, no factions or options) and the tool {@value #ECHO_TOOL}, and writes {@value #CLOSED_FILE} into its storage when it is closed. Its package is outside
- * the protected engine packages, so the runtime loads it from the test jar.
+ * A test mod that registers a unit capacity of {@value #UNIT_LIMIT}, the {@link RecordingTask} as a headless task when its setting
+ * {@value #HEADLESS_SETTING} is on, the engine replay and save formats (no command types, no factions or options) and the tool
+ * {@value #ECHO_TOOL}, and writes {@value #CLOSED_FILE} into its storage when it is closed. Its package is outside the protected engine
+ * packages, so the runtime loads it from the test jar.
  */
 public final class RecordingMod implements Mod {
     /**
@@ -39,7 +40,7 @@ public final class RecordingMod implements Mod {
     public static final @NotNull String HEADLESS_SETTING = "headlessCapable";
 
     /**
-     * The unit limit the mod registers for its games.
+     * The unit capacity the mod registers for its games.
      */
     public static final int UNIT_LIMIT = 12;
 
@@ -73,7 +74,8 @@ public final class RecordingMod implements Mod {
         this.closedFile = context.getFiles().resolve(CLOSED_FILE);
 
         registration.addIdentityData(context.getManifest().getId().getBytes(StandardCharsets.UTF_8));
-        registration.getGameDefinition().setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).build());
+        registration.getGameDefinition().setPoolCapacity(Unit.KIND, UNIT_LIMIT);
+
         if (context.getSettings().get(SettingKey.of(HEADLESS_SETTING, Boolean.class))) {
             registration.registerHeadlessTask(new TestTask(new RecordingTask()));
         }

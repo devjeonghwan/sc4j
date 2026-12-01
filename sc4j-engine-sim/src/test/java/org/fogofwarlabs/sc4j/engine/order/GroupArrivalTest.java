@@ -63,6 +63,7 @@ final class GroupArrivalTest {
     @Test
     void a_group_sent_to_one_point_stops_around_it() {
         Game game = this.createGame();
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
         Simulation simulation = new Simulation(game);
         List<Unit> group = new ArrayList<>();
 
@@ -71,12 +72,12 @@ final class GroupArrivalTest {
         }
 
         for (Unit unit : group) {
-            game.getOrders().issue(unit, this.move, TARGET_X, TARGET_Y, null, 0);
+            orders.issue(unit, this.move, TARGET_X, TARGET_Y, null, 0);
         }
 
         int tick = 0;
 
-        while (tick < FRAME_LIMIT && group.stream().anyMatch(unit -> unit.getOrderType() != this.idle)) {
+        while (tick < FRAME_LIMIT && group.stream().anyMatch(unit -> orders.getOrderType(unit) != this.idle)) {
             simulation.tick();
             tick++;
         }
@@ -106,7 +107,7 @@ final class GroupArrivalTest {
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int x, int y) {
-        Unit unit = ((StandardProductionSystem) game.getProduction()).createUnit(game.getPlayer(0), this.soldier, x, y, 0);
+        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(0), this.soldier, x, y, 0);
 
         Assertions.assertNotNull(unit);
 
@@ -116,7 +117,8 @@ final class GroupArrivalTest {
     private @NotNull Game createGame() {
         int largestSize = 2 * UNIT_EXTENT + 1;
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).setOrders(ORDER_LIMIT).build())
+                .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
+                .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, ORDER_LIMIT)
                 .useSystem(TableUnitBounds.KEY, context -> this.bounds)
                 .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(this.bounds, largestSize, largestSize))
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
@@ -127,7 +129,6 @@ final class GroupArrivalTest {
                 .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement)
                 .addTickPhase(CollisionSystem.KEY, collision -> (StandardCollisionSystem) collision);
 
-        StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
         builder.getContent().register(this.idle);
         builder.getContent().register(this.move);
         builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 320)
@@ -147,13 +148,13 @@ final class GroupArrivalTest {
         return Game.create(builder.build(), setup);
     }
 
-    private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext, Unit>> behaviors) {
+    private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext>> behaviors) {
         behaviors.register(this.move, new MoveBehavior(ARRIVAL_DISTANCE, new GroupArrival(this.bounds, GROUP_DISTANCE)));
     }
 
     private static void updateOrders(@NotNull Game game) {
-        for (Unit unit = game.getUnits().getFirstUsed(); unit != null; unit = game.getUnits().getNextUsed(unit)) {
-            game.getOrders().update(unit, 0);
+        for (Unit unit = game.getPool(Unit.KIND).getFirstUsed(); unit != null; unit = game.getPool(Unit.KIND).getNextUsed(unit)) {
+            game.getSystem(OrderSystem.KEY).update(unit, 0);
         }
     }
 }

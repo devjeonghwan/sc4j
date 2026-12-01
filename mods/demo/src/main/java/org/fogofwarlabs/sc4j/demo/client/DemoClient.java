@@ -184,7 +184,7 @@ public final class DemoClient implements AutoCloseable {
      */
     public static @NotNull GameView createView(@NotNull DemoContent content, @NotNull Game game, @NotNull MapModel map,
                                                @Nullable Player localPlayer) {
-        return new StandardGameView(game, localPlayer, map.getTerrain(), game.getModSystem(TableUnitBounds.KEY), StandardCombatSystem.FRACTION_BITS,
+        return new StandardGameView(game, localPlayer, map.getTerrain(), game.getSystem(TableUnitBounds.KEY), StandardCombatSystem.FRACTION_BITS,
                                     content.getResourceKinds(), TEAM_COLORS);
     }
 

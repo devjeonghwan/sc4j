@@ -46,7 +46,7 @@ final class StandardTriggerSystemTest {
     @Test
     void annihilated_players_lose_and_the_last_player_wins() {
         Game game = this.createGame(StandardTriggerUtils.createAnnihilation());
-        StandardTriggerSystem triggers = (StandardTriggerSystem) game.getTriggers();
+        StandardTriggerSystem triggers = (StandardTriggerSystem) game.getSystem(TriggerSystem.KEY);
         Unit soldier = this.createUnit(game, 1, this.soldier, 50, 50);
 
         this.createUnit(game, 0, this.tower, 10, 10);
@@ -56,7 +56,7 @@ final class StandardTriggerSystemTest {
         Assertions.assertFalse(triggers.isGameOver());
         Assertions.assertEquals(4, triggers.getRunningTriggers().size());
 
-        game.getCombat().dealDamage(soldier, Integer.MAX_VALUE, null, 0);
+        game.getSystem(CombatSystem.KEY).dealDamage(soldier, Integer.MAX_VALUE, null, 0);
         this.runTicks(game, 2);
 
         Assertions.assertEquals(PlayerOutcome.DEFEAT, triggers.getOutcome(game.getPlayer(1)));
@@ -69,7 +69,7 @@ final class StandardTriggerSystemTest {
     @Test
     void eliminated_players_lose_without_buildings() {
         Game game = this.createGame(StandardTriggerUtils.createElimination());
-        StandardTriggerSystem triggers = (StandardTriggerSystem) game.getTriggers();
+        StandardTriggerSystem triggers = (StandardTriggerSystem) game.getSystem(TriggerSystem.KEY);
 
         this.createUnit(game, 0, this.tower, 10, 10);
         this.createUnit(game, 1, this.soldier, 50, 50);
@@ -96,7 +96,7 @@ final class StandardTriggerSystemTest {
                 .addAction(new ActionRecord.Builder(StandardTriggerActionUtils.DISPLAY_MESSAGE).setText("timer").build())
                 .build();
         Game game = this.createGame(List.of(timed, onTimer));
-        StandardTriggerSystem triggers = (StandardTriggerSystem) game.getTriggers();
+        StandardTriggerSystem triggers = (StandardTriggerSystem) game.getSystem(TriggerSystem.KEY);
 
         this.runTicks(game, 2);
 
@@ -128,7 +128,7 @@ final class StandardTriggerSystemTest {
                 .addAction(new ActionRecord.Builder(StandardTriggerActionUtils.DISPLAY_MESSAGE).setText("again").build())
                 .build();
         Game game = this.createGame(List.of(once, repeated));
-        StandardTriggerSystem triggers = (StandardTriggerSystem) game.getTriggers();
+        StandardTriggerSystem triggers = (StandardTriggerSystem) game.getSystem(TriggerSystem.KEY);
 
         this.runTicks(game, 3);
 
@@ -208,7 +208,7 @@ final class StandardTriggerSystemTest {
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int player, @NotNull UnitType type, int x, int y) {
-        Unit unit = ((StandardProductionSystem) game.getProduction()).createUnit(game.getPlayer(player), type, x, y, 0);
+        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(player), type, x, y, 0);
 
         Assertions.assertNotNull(unit);
 
@@ -221,7 +221,7 @@ final class StandardTriggerSystemTest {
 
     private @NotNull Game createGame(StandardTriggerSystem.@NotNull Builder triggers) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).build())
+                .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                 .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(TriggerSystem.KEY, context -> triggers.build())
@@ -229,8 +229,6 @@ final class StandardTriggerSystemTest {
                 .addHook(StandardTriggerSystem.OUTCOME, context -> (player, outcome) -> this.events.add("outcome " + player.getIndex() + " " + outcome))
                 .addTickPhase(TriggerSystem.KEY);
 
-        StandardCombatSystem.addColumns(builder, MOUNT_COUNT);
-        StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
         builder.getContent().register(this.tower, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 100)
                                                                                              .add(UnitProperties.TAGS, UnitTag.STRUCTURE)
                                                                                              .build());

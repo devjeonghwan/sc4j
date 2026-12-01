@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.state.snapshot;
 
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayGameScenario;
@@ -78,7 +79,7 @@ final class StateSnapshotTest {
         Assertions.assertEquals(SNAPSHOT_TICK, restored.getClock().getGameTime());
         Assertions.assertEquals(snapshot.getStateHash(), restored.computeStateHash());
         Assertions.assertArrayEquals(expected, runTicks(restored, LATER_TICK_COUNT));
-        Assertions.assertTrue(captured.getUnits().getAllocatedCount() > 0);
+        Assertions.assertTrue(captured.getPool(Unit.KIND).getAllocatedCount() > 0);
     }
 
     @Test

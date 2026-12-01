@@ -39,7 +39,7 @@ final class SystemRegistryTest {
 
         @Override
         public void attach(@NotNull Game game) {
-            this.first = game.getModSystem(FIRST);
+            this.first = game.getSystem(FIRST);
             this.log.add("attach " + this.name);
         }
     }
@@ -54,7 +54,7 @@ final class SystemRegistryTest {
         Game game = Game.create(definition, createSetup());
 
         Assertions.assertEquals(List.of("create first", "create second", "attach first", "attach second"), log);
-        Assertions.assertSame(game.getModSystem(FIRST), game.getModSystem(SECOND).first);
+        Assertions.assertSame(game.getSystem(FIRST), game.getSystem(SECOND).first);
         Assertions.assertTrue(game.getSystems().isAttached());
         Assertions.assertThrows(IllegalStateException.class, () -> game.getSystems().attach(game));
     }

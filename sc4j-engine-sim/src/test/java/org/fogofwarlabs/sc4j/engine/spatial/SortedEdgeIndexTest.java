@@ -1,6 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.spatial;
 
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.engine.game.GameSetup;
+import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -16,7 +20,7 @@ final class SortedEdgeIndexTest {
     /**
      * Reads square bounds of {@link #UNIT_SIZE} pixels around the engine unit position.
      */
-    private static final @NotNull UnitBounds<Unit> SQUARE_BOUNDS = new UnitBounds<>() {
+    private static final @NotNull UnitBounds SQUARE_BOUNDS = new UnitBounds() {
         @Override
         public int getLeft(@NotNull Unit unit) {
             return unit.getPositionX() - HALF_SIZE;
@@ -65,8 +69,8 @@ final class SortedEdgeIndexTest {
 
     @Test
     void insert_should_keep_both_axes_sorted_with_reciprocal_edge_indices() {
-        Unit[] units = createUnits();
-        SortedEdgeIndex<Unit> index = createIndex(units);
+        SortedEdgeIndex index = createIndex();
+        Unit[] units = getUnits(index);
 
         place(index, units[0], 50, 10);
         place(index, units[1], 10, 30);
@@ -82,17 +86,17 @@ final class SortedEdgeIndexTest {
         for (int slot = 1; slot <= UNIT_CAPACITY; slot++) {
             Unit unit = units[slot - 1];
 
-            Assertions.assertEquals(slot, index.getUnitIndex(true, unit.getMinimumHorizontalEdgeIndex()));
-            Assertions.assertEquals(slot, index.getUnitIndex(true, unit.getMaximumHorizontalEdgeIndex()));
-            Assertions.assertEquals(slot, index.getUnitIndex(false, unit.getMinimumVerticalEdgeIndex()));
-            Assertions.assertEquals(slot, index.getUnitIndex(false, unit.getMaximumVerticalEdgeIndex()));
+            Assertions.assertEquals(slot, index.getUnitIndex(true, index.getEdgeIndex(unit, true, false)));
+            Assertions.assertEquals(slot, index.getUnitIndex(true, index.getEdgeIndex(unit, true, true)));
+            Assertions.assertEquals(slot, index.getUnitIndex(false, index.getEdgeIndex(unit, false, false)));
+            Assertions.assertEquals(slot, index.getUnitIndex(false, index.getEdgeIndex(unit, false, true)));
         }
     }
 
     @Test
     void rectangle_query_returns_overlapping_units_in_left_edge_order() {
-        Unit[] units = createUnits();
-        SortedEdgeIndex<Unit> index = createIndex(units);
+        SortedEdgeIndex index = createIndex();
+        Unit[] units = getUnits(index);
         UnitList result = new UnitList(UNIT_CAPACITY);
 
         place(index, units[0], 50, 10);
@@ -113,8 +117,8 @@ final class SortedEdgeIndexTest {
 
     @Test
     void relocate_and_remove_should_keep_queries_consistent() {
-        Unit[] units = createUnits();
-        SortedEdgeIndex<Unit> index = createIndex(units);
+        SortedEdgeIndex index = createIndex();
+        Unit[] units = getUnits(index);
         UnitList result = new UnitList(UNIT_CAPACITY);
 
         place(index, units[0], 10, 10);
@@ -131,30 +135,36 @@ final class SortedEdgeIndexTest {
         index.remove(units[1]);
 
         Assertions.assertEquals(2, index.getCount());
-        Assertions.assertEquals(-1, units[1].getMinimumHorizontalEdgeIndex());
+        Assertions.assertEquals(-1, index.getEdgeIndex(units[1], true, false));
         Assertions.assertSame(units[0], index.findNearestAccepted(0, 10, 100, UnitFilter.ANY));
         Assertions.assertNull(index.findNearestAccepted(0, 10, 20, UnitFilter.ANY));
     }
 
-    private static @NotNull Unit @NotNull [] createUnits() {
+    /**
+     * Returns the sorted-edge index of a game whose spatial index system indexes its unit pool.
+     */
+    private static @NotNull SortedEdgeIndex createIndex() {
+        StandardSpatialIndex spatial = new StandardSpatialIndex(SQUARE_BOUNDS, UNIT_SIZE, UNIT_SIZE);
+        GameDefinition definition = new GameDefinition.Builder().setPoolCapacity(Unit.KIND, UNIT_CAPACITY)
+                                                                .useSystem(SpatialIndex.KEY, context -> spatial)
+                                                                .build();
+
+        Game.create(definition, new GameSetup.Builder(new MapReference("empty", new byte[0])).build());
+
+        return spatial.getIndex();
+    }
+
+    private static @NotNull Unit @NotNull [] getUnits(@NotNull SortedEdgeIndex index) {
         Unit[] units = new Unit[UNIT_CAPACITY];
 
         for (int slot = 1; slot <= UNIT_CAPACITY; slot++) {
-            units[slot - 1] = new Unit(slot);
+            units[slot - 1] = index.getUnit(slot);
         }
 
         return units;
     }
 
-    private static @NotNull SortedEdgeIndex<Unit> createIndex(@NotNull Unit @NotNull [] units) {
-        SortedEdgeIndex<Unit> index = new SortedEdgeIndex<>(UNIT_CAPACITY, slot -> units[slot - 1], SQUARE_BOUNDS, new SearchCounter());
-
-        index.setMinimumQueryDimensions(UNIT_SIZE, UNIT_SIZE);
-
-        return index;
-    }
-
-    private static void place(@NotNull SortedEdgeIndex<Unit> index, @NotNull Unit unit, int x, int y) {
+    private static void place(@NotNull SortedEdgeIndex index, @NotNull Unit unit, int x, int y) {
         unit.setPosition(x, y);
         index.insert(unit);
     }

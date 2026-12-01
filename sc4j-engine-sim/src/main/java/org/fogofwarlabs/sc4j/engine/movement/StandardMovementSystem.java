@@ -1,16 +1,19 @@
 package org.fogofwarlabs.sc4j.engine.movement;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.entity.MovingEntity;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
@@ -19,15 +22,8 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.RuleSet;
 import org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
-import org.fogofwarlabs.sc4j.engine.state.StateHash;
-import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
-import java.io.IOException;
 
 /**
  * Moves the units of the game's unit pool by a motion model ({@link MotionModel}) the mod declares: the engine default {@link MovementSystem}. A
@@ -40,24 +36,32 @@ import java.io.IOException;
  *        .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
  *}
  * <p>
+ * The system declares the motion columns of the units ({@link MotionState}) and the column of the unit each unit follows.
+ * <p>
  * Without a path finding system a unit moves straight to its destination: the waypoint and the direction target are the destination. With a path
  * finding system ({@link PathfindingSystem#KEY}) a unit on a movement layer with pathing ({@link UnitLayerRules#hasPathing}) follows its path: before
  * each motion step away from its destination the unit's path is brought up to date ({@link PathfindingSystem#updatePath}) and its waypoint and
  * direction target become the path's current waypoint ({@link PathfindingSystem#getWaypoint}); the unit heads through a waypoint short of its
- * destination without braking ({@link MovementFlags#MOVING}) and brakes for its destination. A ground unit whose destination cannot be reached stops
+ * destination without braking ({@link MovementFlag#MOVING}) and brakes for its destination. A ground unit whose destination cannot be reached stops
  * where it is ({@link #stop}). Units on a layer without pathing move straight.
  * <p>
- * The motion step of a tick follows a followed unit's position, follows the path, resynchronizes the exact position of a unit that was put
- * elsewhere since its last step, calculates the prospective step and commits it: the target heading becomes the movement direction, the movement
- * flags and the position those of the step, the speed it accelerates from its current speed; then the unit turns, and a moved unit is relocated
- * in the game's spatial index, if it has one (moving units must be indexed there). A unit stops at its destination by the motion model's rules.
+ * The motion step of a tick follows a followed unit's position while it lives, follows the path, resynchronizes the exact position of a unit that
+ * was put elsewhere since its last step, calculates the prospective step and commits it: the target heading becomes the movement direction, the
+ * movement flags and the position those of the step, the speed it accelerates from its current speed; then the unit turns, and a moved unit is
+ * relocated in the game's spatial index, if it has one (moving units must be indexed there). A unit stops at its destination by the motion
+ * model's rules.
  * <p>
  * Determinism contract: the motion step runs once per running tick for every unit of the pool in slot order, draws no random value and
  * allocates nothing; the path updates run in that order too. The operations change only the given unit and its path, run the
- * {@link MovementSystem#TRANSPORT_PICKUP} hooks in registration order until one answers, and allocate nothing. The followed units are mixed into
- * the state hash in slot order; the motion fields are part of the unit hash and the paths part of the path finding system's hash.
+ * {@link MovementSystem#TRANSPORT_PICKUP} hooks in registration order until one answers, and allocate nothing. The motion state and the followed
+ * units are columns of the unit pool, part of its hash and snapshot; the paths are part of the path finding system's.
  */
-public final class StandardMovementSystem implements MovementSystem, TickPhase, StateHashContributor, SnapshotContributor {
+public final class StandardMovementSystem implements MovementSystem, TickPhase {
+    /**
+     * The unit column of the unit each unit follows, none for a unit that does not follow.
+     */
+    private static final @NotNull ColumnKey<EntityRefColumn<Unit>> TARGET_UNIT = EntityRefColumn.key("movement.target-unit", Unit.KIND,
+                                                                                                    ColumnReset.ON_ALLOCATE);
     /**
      * The distance in pixels of the direction target {@link #turnTo} sets ahead of a unit.
      */
@@ -76,16 +80,18 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
     private final @NotNull MutablePoint waypoint;
 
     private @Nullable EntityPool<Unit> units;
+    private @Nullable MotionState motion;
+    private @Nullable EntityRefColumn<Unit> targetUnits;
+
     private @Nullable GameContent content;
     private @Nullable RuleSet rules;
     private @Nullable StatQuery<UnitType> statQuery;
     private @Nullable UnitLayerRules layerRules;
-    private @Nullable MotionProfileProperties<MovingEntity> properties;
+    private @Nullable MotionProfileProperties properties;
+
     private @Nullable HookList<TransportPickupHook> pickupHooks;
     private @Nullable SpatialIndex spatialIndex;
     private @Nullable PathfindingSystem pathfinding;
-
-    private @Nullable Unit @NotNull [] targetUnits;
 
     /**
      * Creates a {@link StandardMovementSystem} instance; it moves nothing until it is attached.
@@ -97,49 +103,71 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
         this.step        = new StandardMotionStep();
         this.waypoint    = new MutablePoint();
 
-        this.units        = null;
-        this.content      = null;
-        this.rules        = null;
-        this.statQuery    = null;
-        this.layerRules   = null;
-        this.properties   = null;
+        this.units       = null;
+        this.motion      = null;
+        this.targetUnits = null;
+
+        this.content    = null;
+        this.rules      = null;
+        this.statQuery  = null;
+        this.layerRules = null;
+        this.properties = null;
+
         this.pickupHooks  = null;
         this.spatialIndex = null;
         this.pathfinding  = null;
-
-        this.targetUnits = new Unit[0];
     }
 
     /**
-     * @return the number of direction steps of a full turn of the directions and headings of this system's units, clockwise from up
+     * @return the motion state of the units
+     * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public int getDirectionCount() {
-        return this.motionModel.getDirectionCount();
+    public @NotNull MotionState getMotionState() {
+        return requireAttached(this.motion);
     }
 
+
+    /**
+     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
+     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
+     * default declares nothing.
+     * <p>
+     * Declares the motion columns of the units and the column of the followed unit.
+     *
+     * @param registrar receives the columns
+     */
+    @Override
+    public void declareColumns(@NotNull ColumnRegistrar registrar) {
+        MotionState.declareColumns(registrar, Unit.KIND);
+        registrar.addColumn(Unit.KIND, TARGET_UNIT);
+    }
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit pool, the motion profile table, the {@link MovementSystem#TRANSPORT_PICKUP} hooks, the spatial index and the path finding
-     * system if the game has them, and one followed-unit slot per pool slot.
+     * Binds the unit pool with its motion state and followed-unit column, the motion profile table, the {@link MovementSystem#TRANSPORT_PICKUP}
+     * hooks, and the spatial index and the path finding system if the game has them.
      *
      * @param game the game
      */
     @Override
     public void attach(@NotNull Game game) {
-        this.units        = game.getUnits();
-        this.content      = game.getContent();
-        this.rules        = game.getContent().getDefinition().getRules();
-        this.statQuery    = new StatQuery<>(game.getContent());
-        this.layerRules   = new UnitLayerRules(game.getContent());
-        this.properties   = new TableMotionProfileProperties(game.getContent().getTable(MotionProfile.KIND));
-        this.pickupHooks  = game.getHooks(MovementSystem.TRANSPORT_PICKUP);
-        this.spatialIndex = game.hasSystem(SpatialIndex.KEY) ? game.getSpatialIndex() : null;
-        this.pathfinding  = game.hasSystem(PathfindingSystem.KEY) ? game.getPathfinding() : null;
+        GameContent gameContent = game.getContent();
 
-        this.targetUnits = new Unit[game.getUnits().getCapacity() + 1];
+        this.units       = game.getPool(Unit.KIND);
+        this.motion      = new MotionState(this.units, gameContent.getDefinition().getTypes(MotionProfile.KIND), this.motionModel.getDirectionResolution());
+        this.targetUnits = this.units.getColumn(TARGET_UNIT);
+
+        this.content    = gameContent;
+        this.rules      = gameContent.getDefinition().getRules();
+        this.statQuery  = new StatQuery<>(gameContent);
+        this.layerRules = new UnitLayerRules(gameContent);
+        this.properties = new TableMotionProfileProperties(gameContent.getTable(MotionProfile.KIND));
+
+        this.pickupHooks  = game.getHooks(MovementSystem.TRANSPORT_PICKUP);
+        this.spatialIndex = game.findSystem(SpatialIndex.KEY);
+        this.pathfinding  = game.findSystem(PathfindingSystem.KEY);
     }
 
     /**
@@ -163,7 +191,7 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
             }
         }
 
-        this.targetUnits[unit.getIndex()] = null;
+        requireAttached(this.targetUnits).set(unit.getIndex(), null);
 
         this.moveTo(unit, x, y);
     }
@@ -177,9 +205,7 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
      */
     @Override
     public void setTargetUnit(@NotNull Unit unit, @NotNull Unit targetUnit) {
-        requireAttached(this.units);
-
-        this.targetUnits[unit.getIndex()] = targetUnit;
+        requireAttached(this.targetUnits).set(unit.getIndex(), targetUnit);
 
         this.moveTo(unit, targetUnit.getPositionX(), targetUnit.getPositionY());
     }
@@ -195,17 +221,18 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
      */
     @Override
     public void stop(@NotNull Unit unit) {
-        requireAttached(this.units);
+        MotionState state = requireAttached(this.motion);
+        MovementFlags flags = state.getMovementFlags(unit);
 
-        this.targetUnits[unit.getIndex()] = null;
+        requireAttached(this.targetUnits).set(unit.getIndex(), null);
 
-        unit.setMovementDestinationX(unit.getPositionX());
-        unit.setMovementDestinationY(unit.getPositionY());
-        unit.setMovementWaypointX(unit.getPositionX());
-        unit.setMovementWaypointY(unit.getPositionY());
-        unit.setMovementFlags(unit.getMovementFlags() & ~(MovementFlags.ACCELERATING | MovementFlags.BRAKING | MovementFlags.MOVING));
-        unit.setNextSpeed(0);
-        this.motionModel.setSpeed(unit, 0);
+        state.setMovementDestinationX(unit, unit.getPositionX());
+        state.setMovementDestinationY(unit, unit.getPositionY());
+        state.setMovementWaypointX(unit, unit.getPositionX());
+        state.setMovementWaypointY(unit, unit.getPositionY());
+        state.setMovementFlags(unit, flags.without(MovementFlag.ACCELERATING).without(MovementFlag.BRAKING).without(MovementFlag.MOVING));
+        state.setNextSpeed(unit, 0);
+        this.motionModel.setSpeed(state, unit, 0);
 
         PathfindingSystem attachedPathfinding = this.pathfinding;
 
@@ -221,14 +248,18 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
      * rate while it stands on its waypoint.
      *
      * @param unit      the unit
-     * @param direction the direction, {@code 0} up to the direction count less one ({@link #getDirectionCount})
+     * @param direction the direction, of the resolution of the motion state ({@link MotionState#getDirectionResolution()})
+     * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public void turnTo(@NotNull Unit unit, int direction) {
-        unit.setTargetHeading(this.motionModel.normalizeDirection(direction));
-        unit.setDirectionTargetX(unit.getPositionX() + this.motionModel.getVectorX(direction, TURN_TARGET_DISTANCE));
-        unit.setDirectionTargetY(unit.getPositionY() + this.motionModel.getVectorY(direction, TURN_TARGET_DISTANCE));
-        unit.setMovementFlags(unit.getMovementFlags() | MovementFlags.ORDERED);
+    public void turnTo(@NotNull Unit unit, @NotNull Direction direction) {
+        MotionState state = requireAttached(this.motion);
+        int step = direction.getStep();
+
+        state.setTargetHeading(unit, direction);
+        state.setDirectionTargetX(unit, unit.getPositionX() + this.motionModel.getVectorX(step, TURN_TARGET_DISTANCE));
+        state.setDirectionTargetY(unit, unit.getPositionY() + this.motionModel.getVectorY(step, TURN_TARGET_DISTANCE));
+        state.setMovementFlags(unit, state.getMovementFlags(unit).with(MovementFlag.ORDERED));
     }
 
     /**
@@ -236,10 +267,13 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
      *
      * @param unit the unit
      * @return {@code true} if the unit reached its destination and does not move, {@code false} otherwise
+     * @throws IllegalStateException if the system is not attached
      */
     @Override
     public boolean isAtDestination(@NotNull Unit unit) {
-        return this.motionModel.isAtMovementDestination(unit) && unit.getCurrentSpeed() == 0;
+        MotionState state = requireAttached(this.motion);
+
+        return this.motionModel.isAtMovementDestination(state, unit) && state.getCurrentSpeed(unit) == 0;
     }
 
     /**
@@ -256,14 +290,14 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
      */
     @Override
     public void recalculateSpeed(@NotNull Unit unit, int instructionLimit) {
-        GameContent attachedContent = requireAttached(this.content);
-        MotionProfile motionProfile = unit.getMotionProfile();
+        MotionState state = requireAttached(this.motion);
+        MotionProfile motionProfile = state.getMotionProfile(unit);
         int topSpeed = 0;
         int acceleration = 0;
         int turnRate = 0;
 
         if (motionProfile != null) {
-            TypeTable<MotionProfile> motionProfiles = attachedContent.getTable(MotionProfile.KIND);
+            TypeTable<MotionProfile> motionProfiles = requireAttached(this.content).getTable(MotionProfile.KIND);
             Player owner = unit.getOwner();
 
             topSpeed     = motionProfiles.get(MotionProperties.TOP_SPEED, motionProfile);
@@ -281,9 +315,9 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
             }
         }
 
-        unit.setTopSpeed(topSpeed);
-        unit.setAcceleration(acceleration);
-        unit.setTurnRate(turnRate);
+        state.setTopSpeed(unit, topSpeed);
+        state.setAcceleration(unit, acceleration);
+        state.setTurnRate(unit, turnRate);
     }
 
     /**
@@ -297,97 +331,60 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
     @Override
     public void run(@NotNull Game game) {
         EntityPool<Unit> pool = requireAttached(this.units);
-        MotionProfileProperties<MovingEntity> attachedProperties = requireAttached(this.properties);
+        MotionState state = requireAttached(this.motion);
+        MotionProfileProperties attachedProperties = requireAttached(this.properties);
+        EntityRefColumn<Unit> attachedTargets = requireAttached(this.targetUnits);
 
         for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
-            this.update(unit, attachedProperties);
-        }
-    }
-
-    /**
-     * Mixes this part of the simulation state into the hash: the slot index of each unit's followed unit, {@code 0} for none, in slot order.
-     *
-     * @param hash the hash being computed
-     */
-    @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
-        for (Unit targetUnit : this.targetUnits) {
-            hash.mix(targetUnit != null ? targetUnit.getIndex() : 0);
-        }
-    }
-
-    /**
-     * Writes this part of the simulation state: the number of unit slots and the followed unit of every slot.
-     *
-     * @param writer the writer of the snapshot
-     */
-    @Override
-    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-        writer.writeInt(this.targetUnits.length);
-
-        for (Unit targetUnit : this.targetUnits) {
-            writer.writeEntity(targetUnit);
-        }
-    }
-
-    /**
-     * Reads this part of the simulation state back, replacing the current values.
-     *
-     * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, holds another number of slots or names no unit of the game
-     */
-    @Override
-    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        EntityPool<Unit> pool = requireAttached(this.units);
-
-        reader.readLength(this.targetUnits.length);
-
-        for (int slot = 0; slot < this.targetUnits.length; slot++) {
-            this.targetUnits[slot] = reader.readEntity(pool);
+            this.update(state, attachedProperties, attachedTargets, unit);
         }
     }
 
     private void moveTo(@NotNull Unit unit, int x, int y) {
-        unit.setMovementDestinationX(x);
-        unit.setMovementDestinationY(y);
-        unit.setMovementWaypointX(x);
-        unit.setMovementWaypointY(y);
-        unit.setDirectionTargetX(x);
-        unit.setDirectionTargetY(y);
-        unit.setMovementFlags((unit.getMovementFlags() | MovementFlags.ORDERED) & ~MovementFlags.BRAKING);
-        unit.setImmovable(false);
+        MotionState state = requireAttached(this.motion);
+        MovementFlags flags = state.getMovementFlags(unit);
+
+        state.setMovementDestinationX(unit, x);
+        state.setMovementDestinationY(unit, y);
+        state.setMovementWaypointX(unit, x);
+        state.setMovementWaypointY(unit, y);
+        state.setDirectionTargetX(unit, x);
+        state.setDirectionTargetY(unit, y);
+        state.setMovementFlags(unit, flags.with(MovementFlag.ORDERED).without(MovementFlag.BRAKING));
+        state.setImmovable(unit, false);
     }
 
-    private void update(@NotNull Unit unit, @NotNull MotionProfileProperties<MovingEntity> attachedProperties) {
-        Unit targetUnit = this.targetUnits[unit.getIndex()];
+    private void update(@NotNull MotionState state, @NotNull MotionProfileProperties attachedProperties, @NotNull EntityRefColumn<Unit> targets,
+                        @NotNull Unit unit) {
+        Unit targetUnit = targets.get(unit.getIndex());
 
         if (targetUnit != null) {
-            unit.setMovementDestinationX(targetUnit.getPositionX());
-            unit.setMovementDestinationY(targetUnit.getPositionY());
-            unit.setMovementWaypointX(targetUnit.getPositionX());
-            unit.setMovementWaypointY(targetUnit.getPositionY());
-            unit.setDirectionTargetX(targetUnit.getPositionX());
-            unit.setDirectionTargetY(targetUnit.getPositionY());
+            state.setMovementDestinationX(unit, targetUnit.getPositionX());
+            state.setMovementDestinationY(unit, targetUnit.getPositionY());
+            state.setMovementWaypointX(unit, targetUnit.getPositionX());
+            state.setMovementWaypointY(unit, targetUnit.getPositionY());
+            state.setDirectionTargetX(unit, targetUnit.getPositionX());
+            state.setDirectionTargetY(unit, targetUnit.getPositionY());
         }
 
         PathfindingSystem attachedPathfinding = this.pathfinding;
 
         if (attachedPathfinding != null && requireAttached(this.layerRules).hasPathing(unit.getType())) {
-            this.followPath(unit, attachedPathfinding);
+            this.followPath(state, unit, attachedPathfinding);
         }
 
-        if (unit.getFixedPositionX() >> MotionModel.FRACTION_BITS != unit.getPositionX() ||
-            unit.getFixedPositionY() >> MotionModel.FRACTION_BITS != unit.getPositionY()) {
-            unit.setFixedPositionX(unit.getPositionX() << MotionModel.FRACTION_BITS);
-            unit.setFixedPositionY(unit.getPositionY() << MotionModel.FRACTION_BITS);
+        if (state.getFixedPositionX(unit) >> MotionModel.FRACTION_BITS != unit.getPositionX() ||
+            state.getFixedPositionY(unit) >> MotionModel.FRACTION_BITS != unit.getPositionY()) {
+            state.setFixedPositionX(unit, unit.getPositionX() << MotionModel.FRACTION_BITS);
+            state.setFixedPositionY(unit, unit.getPositionY() << MotionModel.FRACTION_BITS);
         }
 
         int previousX = unit.getPositionX();
         int previousY = unit.getPositionY();
 
-        this.motionModel.update(this.step, unit, attachedProperties);
-        this.step.commit(unit);
-        this.motionModel.updateFacing(unit, attachedProperties);
+        this.motionModel.update(this.step, state, unit, attachedProperties);
+        this.step.commit(state, unit);
+        this.motionModel.updateFacing(state, unit, attachedProperties);
 
         SpatialIndex index = this.spatialIndex;
 
@@ -400,13 +397,13 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
      * Brings the path of a ground unit that is away from its destination up to date and heads the unit to the path's current waypoint; a unit
      * whose destination cannot be reached stops.
      */
-    private void followPath(@NotNull Unit unit, @NotNull PathfindingSystem attachedPathfinding) {
-        if (this.motionModel.isAtMovementDestination(unit)) {
+    private void followPath(@NotNull MotionState state, @NotNull Unit unit, @NotNull PathfindingSystem attachedPathfinding) {
+        if (this.motionModel.isAtMovementDestination(state, unit)) {
             return;
         }
 
-        int destinationX = unit.getMovementDestinationX();
-        int destinationY = unit.getMovementDestinationY();
+        int destinationX = state.getMovementDestinationX(unit);
+        int destinationY = state.getMovementDestinationY(unit);
 
         if (!attachedPathfinding.updatePath(unit, destinationX, destinationY)) {
             this.stop(unit);
@@ -420,12 +417,12 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
 
         int waypointX = this.waypoint.getX();
         int waypointY = this.waypoint.getY();
-        int flags = unit.getMovementFlags();
+        boolean shortOfDestination = waypointX != destinationX || waypointY != destinationY;
 
-        unit.setMovementWaypointX(waypointX);
-        unit.setMovementWaypointY(waypointY);
-        unit.setDirectionTargetX(waypointX);
-        unit.setDirectionTargetY(waypointY);
-        unit.setMovementFlags(waypointX != destinationX || waypointY != destinationY ? flags | MovementFlags.MOVING : flags & ~MovementFlags.MOVING);
+        state.setMovementWaypointX(unit, waypointX);
+        state.setMovementWaypointY(unit, waypointY);
+        state.setDirectionTargetX(unit, waypointX);
+        state.setDirectionTargetY(unit, waypointY);
+        state.setMovementFlags(unit, state.getMovementFlags(unit).with(MovementFlag.MOVING, shortOfDestination));
     }
 }

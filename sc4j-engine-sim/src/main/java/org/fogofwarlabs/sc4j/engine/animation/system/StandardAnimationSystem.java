@@ -5,11 +5,11 @@ import org.fogofwarlabs.sc4j.engine.animation.AnimationEffects;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationSet;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationTarget;
+import org.fogofwarlabs.sc4j.engine.animation.Image;
 import org.fogofwarlabs.sc4j.engine.content.definition.ImageProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ImageType;
-import org.fogofwarlabs.sc4j.engine.entity.Image;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
@@ -93,7 +93,7 @@ public final class StandardAnimationSystem implements AnimationSystem, StateHash
      */
     @Override
     public void attach(@NotNull Game game) {
-        EntityPool<Image> pool = game.getImages();
+        EntityPool<Image> pool = game.getPool(Image.KIND);
         AnimationState state = new AnimationState(game.getContent().getDefinition().getAnimations(), pool.getCapacity() + 1, this.callStackCapacity);
 
         this.images     = pool;

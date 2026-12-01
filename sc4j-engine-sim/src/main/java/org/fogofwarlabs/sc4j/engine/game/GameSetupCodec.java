@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.engine.game;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.pool.PoolCapacities;
+import org.fogofwarlabs.sc4j.engine.pool.PoolCapacityKey;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -12,7 +14,7 @@ import java.util.List;
 
 /**
  * Writes and reads a {@link GameSetup} in the engine's wire form, for the network lobby's start and the engine replay: the map reference, the
- * player slots and the player count, the seed, the options and the pool sizes. Factions cross by their content id, options by their position
+ * player slots and the player count, the seed, the options and the pool capacities. Factions cross by their content id, options by their position
  * in the codec's options, which every machine of a mod builds in the same order; option values are {@link Integer}, {@link Long},
  * {@link Boolean} or {@link String} objects. The map reference and the faction have their own wire forms ({@link #writeMap},
  * {@link #writeFaction}), for a lobby that names them before the start.
@@ -20,9 +22,9 @@ import java.util.List;
  * Wire format ({@link DataOutput}, big-endian): the map name (modified UTF-8), the map digest (its length in four bytes, then its bytes), the number
  * of slots (one byte) and per player its slot index, controller kind ({@link ControllerKind} position), team and color index (four bytes each) and
  * its faction ({@link #writeFaction}); the player count (four bytes); the seed (eight bytes); the option count (two bytes) and per option its
- * position (two bytes), its value kind (one byte: {@code 1} integer, {@code 2} long, {@code 3} boolean, {@code 4} string) and its value; then a byte
- * {@code 1} and the six pool sizes (units, sprites, images, orders, paths, projectiles, four bytes each) if the setup sets them, a byte
- * {@code 0} otherwise.
+ * position (two bytes), its value kind (one byte: {@code 1} integer, {@code 2} long, {@code 3} boolean, {@code 4} string) and its value; then the
+ * number of pool capacities the setup sets (two bytes) and per pool capacity its position in the codec's pool capacity keys (two bytes) and its
+ * value (four bytes).
  */
 public final class GameSetupCodec {
     private static final int MAXIMUM_DIGEST_LENGTH = 1 << 24;
@@ -39,16 +41,30 @@ public final class GameSetupCodec {
 
     private final @NotNull List<@NotNull Faction> factions;
     private final @NotNull List<@NotNull GameOption<?>> options;
+    private final @NotNull List<@NotNull PoolCapacityKey> poolCapacityKeys;
 
     /**
-     * Creates a {@link GameSetupCodec} instance.
+     * Creates a {@link GameSetupCodec} instance for setups that replace no pool capacity.
      *
      * @param factions the factions a player slot may name; copied
      * @param options  the options a setup may set, in the mod's order; copied
      */
     public GameSetupCodec(@NotNull List<@NotNull Faction> factions, @NotNull List<@NotNull GameOption<?>> options) {
-        this.factions = List.copyOf(factions);
-        this.options  = List.copyOf(options);
+        this(factions, options, List.of());
+    }
+
+    /**
+     * Creates a {@link GameSetupCodec} instance.
+     *
+     * @param factions         the factions a player slot may name; copied
+     * @param options          the options a setup may set, in the mod's order; copied
+     * @param poolCapacityKeys the pool capacities a setup may set, in the mod's order ({@link GameDefinition#getPoolCapacityKeys()}); copied
+     */
+    public GameSetupCodec(@NotNull List<@NotNull Faction> factions, @NotNull List<@NotNull GameOption<?>> options,
+                          @NotNull List<@NotNull PoolCapacityKey> poolCapacityKeys) {
+        this.factions         = List.copyOf(factions);
+        this.options          = List.copyOf(options);
+        this.poolCapacityKeys = List.copyOf(poolCapacityKeys);
     }
 
 
@@ -139,12 +155,12 @@ public final class GameSetupCodec {
      * @param setup  the setup
      * @param output the output
      * @throws IOException              if the output cannot be written
-     * @throws IllegalArgumentException if the setup names a faction, an option or an option value the codec cannot write
+     * @throws IllegalArgumentException if the setup names a faction, an option, an option value or a pool capacity the codec cannot write
      */
     public void write(@NotNull GameSetup setup, @NotNull DataOutput output) throws IOException {
         List<PlayerSlot> players = setup.getPlayers();
         GameOptions options = setup.getOptions();
-        EngineLimits limits = setup.getLimits();
+        PoolCapacities poolCapacities = setup.getPoolCapacities();
 
         if (players.size() > MAXIMUM_PLAYERS) {
             throw Exceptions.newIllegalArgumentException("The setup has {0} players.", players.size());
@@ -155,6 +171,12 @@ public final class GameSetupCodec {
 
             if (faction != null && !this.factions.contains(faction)) {
                 throw Exceptions.newIllegalArgumentException("The setup codec does not know the faction {0}.", faction);
+            }
+        }
+
+        for (int index = 0; index < poolCapacities.getCount(); index++) {
+            if (!this.poolCapacityKeys.contains(poolCapacities.getKey(index))) {
+                throw Exceptions.newIllegalArgumentException("The setup codec does not know the pool capacity {0}.", poolCapacities.getKey(index));
             }
         }
 
@@ -172,15 +194,11 @@ public final class GameSetupCodec {
         output.writeInt(setup.getPlayerCount());
         output.writeLong(setup.getSeed());
         this.writeOptions(options, output);
-        output.writeBoolean(limits != null);
+        output.writeShort(poolCapacities.getCount());
 
-        if (limits != null) {
-            output.writeInt(limits.getUnits());
-            output.writeInt(limits.getSprites());
-            output.writeInt(limits.getImages());
-            output.writeInt(limits.getOrders());
-            output.writeInt(limits.getPaths());
-            output.writeInt(limits.getProjectiles());
+        for (int index = 0; index < poolCapacities.getCount(); index++) {
+            output.writeShort(this.poolCapacityKeys.indexOf(poolCapacities.getKey(index)));
+            output.writeInt(poolCapacities.getValue(index));
         }
     }
 
@@ -221,12 +239,7 @@ public final class GameSetupCodec {
 
             builder.setSeed(input.readLong());
             builder.setOptions(this.readOptions(input));
-
-            if (input.readBoolean()) {
-                builder.setLimits(new EngineLimits.Builder().setUnits(input.readInt()).setSprites(input.readInt()).setImages(input.readInt())
-                                                            .setOrders(input.readInt()).setPaths(input.readInt())
-                                                            .setProjectiles(input.readInt()).build());
-            }
+            builder.setPoolCapacities(this.readPoolCapacities(input));
         } catch (IllegalArgumentException exception) {
             throw Exceptions.newIOException(exception, "Invalid setup of the map {0}", mapName);
         }
@@ -311,6 +324,24 @@ public final class GameSetupCodec {
             };
 
             this.setOption(builder, option, value);
+        }
+
+        return builder.build();
+    }
+
+    private @NotNull PoolCapacities readPoolCapacities(@NotNull DataInput input) throws IOException {
+        PoolCapacities.Builder builder = new PoolCapacities.Builder();
+        int count = input.readUnsignedShort();
+
+        for (int index = 0; index < count; index++) {
+            int position = input.readUnsignedShort();
+            int value = input.readInt();
+
+            if (position >= this.poolCapacityKeys.size()) {
+                throw Exceptions.newIOException("Invalid pool capacity position of the setup: {0}", position);
+            }
+
+            builder.set(this.poolCapacityKeys.get(position), value);
         }
 
         return builder.build();

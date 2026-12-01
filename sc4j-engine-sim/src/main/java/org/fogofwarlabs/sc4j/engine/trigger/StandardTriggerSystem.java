@@ -302,7 +302,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
      */
     @Override
     public void attach(@NotNull Game game) {
-        ProductionSystem production = game.hasSystem(ProductionSystem.KEY) ? game.getProduction() : null;
+        ProductionSystem production = game.findSystem(ProductionSystem.KEY);
         List<RunningTrigger> triggers = new ArrayList<>();
 
         this.context      = new StandardTriggerContext(game, this, production instanceof StandardProductionSystem standard ? standard : null);

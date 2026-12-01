@@ -6,9 +6,9 @@ import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
+import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRef;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
@@ -80,7 +80,7 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
      */
     public @NotNull IssueOrderCommand create(@NotNull Game game, @NotNull Unit unit, @NotNull OrderType orderType, int targetX, int targetY,
                                              @Nullable Unit targetUnit, boolean queued) {
-        EntityPool<Unit> units = game.getUnits();
+        EntityPool<Unit> units = game.getPool(Unit.KIND);
 
         return new IssueOrderCommand(units.createRef(unit), game.getContent().getTable(OrderType.KIND).indexOf(orderType), targetX, targetY,
                                      targetUnit != null ? units.createRef(targetUnit) : null, queued);
@@ -138,7 +138,7 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
      */
     @Override
     public void execute(@NotNull Game game, @NotNull Player player, @NotNull IssueOrderCommand command) {
-        EntityPool<Unit> units = game.getUnits();
+        EntityPool<Unit> units = game.getPool(Unit.KIND);
         TypeRegistry<OrderType> orderTypes = game.getContent().getDefinition().getTypes(OrderType.KIND);
         Unit unit = units.resolve(command.getUnit());
 
@@ -150,9 +150,9 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
         Unit targetUnit = units.resolve(command.getTargetUnit());
 
         if (command.isQueued()) {
-            game.getOrders().queue(unit, orderType, command.getTargetX(), command.getTargetY(), targetUnit);
+            game.getSystem(OrderSystem.KEY).queue(unit, orderType, command.getTargetX(), command.getTargetY(), targetUnit);
         } else {
-            game.getOrders().issue(unit, orderType, command.getTargetX(), command.getTargetY(), targetUnit, this.instructionLimit);
+            game.getSystem(OrderSystem.KEY).issue(unit, orderType, command.getTargetX(), command.getTargetY(), targetUnit, this.instructionLimit);
         }
     }
 }

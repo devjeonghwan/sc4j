@@ -9,17 +9,16 @@ import org.jetbrains.annotations.NotNull;
  * types that share their behavior.
  * <p>
  * A behavior is stateless: everything that changes lives in the unit, the game and its systems. It runs inside the tick,
- * so it allocates nothing per call. The context and unit types are the ones of the order system that runs the behavior; a
- * mod whose units extend the engine {@link Unit} names its own unit type here and receives it without a cast.
+ * so it allocates nothing per call. The context type is the one of the order system that runs the behavior; the order state of the unit is
+ * read and retargeted through the order system of the context ({@link OrderContext#getOrders()}).
  * <p>
  * Determinism contract: a behavior changes the game only through its unit, the game's systems and the random generator,
  * in the order its code states; it never depends on the identity hash or on iteration over hash-ordered collections.
  *
  * @param <C> the context type of the order system
- * @param <U> the unit type of the order system
  */
 @FunctionalInterface
-public interface OrderBehavior<C extends OrderContext, U extends Unit> {
+public interface OrderBehavior<C extends OrderContext> {
     /**
      * Starts the order of a unit when it becomes the unit's current order: the engine {@link StandardOrderSystem} calls it right after an
      * {@link OrderSystem#issue} or {@link OrderSystem#finishOrder} made the order current, with the order's target already on the unit. An order
@@ -28,7 +27,7 @@ public interface OrderBehavior<C extends OrderContext, U extends Unit> {
      * @param context the context of the dispatch
      * @param unit    the unit whose order starts
      */
-    default void start(@NotNull C context, @NotNull U unit) {
+    default void start(@NotNull C context, @NotNull Unit unit) {
     }
 
     /**
@@ -37,5 +36,5 @@ public interface OrderBehavior<C extends OrderContext, U extends Unit> {
      * @param context the context of the dispatch
      * @param unit    the unit whose order runs
      */
-    void update(@NotNull C context, @NotNull U unit);
+    void update(@NotNull C context, @NotNull Unit unit);
 }

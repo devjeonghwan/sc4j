@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
@@ -51,53 +52,58 @@ final class OrderBehaviorTest {
     @Test
     void moved_units_end_their_order_within_the_arrival_distance_and_idle() {
         Game game = this.createGame();
+        MotionState motion = game.getSystem(MovementSystem.KEY).getMotionState();
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
         Unit unit = this.createUnit(game, 20, 20);
 
         Assertions.assertEquals(List.of("idle"), this.starts);
 
-        game.getOrders().issue(unit, this.move, 150, 60, null, 0);
-        game.getOrders().queue(unit, this.move, 150, 140, null);
+        orders.issue(unit, this.move, 150, 60, null, 0);
+        orders.queue(unit, this.move, 150, 140, null);
 
         Assertions.assertEquals(List.of("idle"), this.starts);
-        Assertions.assertEquals(150, unit.getMovementDestinationX());
-        Assertions.assertEquals(60, unit.getMovementDestinationY());
+        Assertions.assertEquals(150, motion.getMovementDestinationX(unit));
+        Assertions.assertEquals(60, motion.getMovementDestinationY(unit));
 
         this.runUntilIdle(game, unit);
 
-        Assertions.assertSame(this.idle, unit.getOrderType());
+        Assertions.assertSame(this.idle, orders.getOrderType(unit));
         Assertions.assertEquals(List.of("idle", "idle"), this.starts);
         Assertions.assertTrue(Math.abs(unit.getPositionX() - 150) <= ARRIVAL_DISTANCE);
         Assertions.assertTrue(Math.abs(unit.getPositionY() - 140) <= ARRIVAL_DISTANCE);
-        Assertions.assertTrue(game.getMovement().isAtDestination(unit));
+        Assertions.assertTrue(game.getSystem(MovementSystem.KEY).isAtDestination(unit));
     }
 
     @Test
     void stop_orders_stop_moving_units() {
         Game game = this.createGame();
+        MotionState motion = game.getSystem(MovementSystem.KEY).getMotionState();
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
         Simulation simulation = new Simulation(game);
         Unit unit = this.createUnit(game, 20, 20);
 
-        game.getOrders().issue(unit, this.move, 300, 20, null, 0);
+        orders.issue(unit, this.move, 300, 20, null, 0);
         this.runTicks(game, 20);
 
-        Assertions.assertTrue(unit.getCurrentSpeed() > 0);
+        Assertions.assertTrue(motion.getCurrentSpeed(unit) > 0);
 
-        game.getOrders().issue(unit, this.stop, 0, 0, null, 0);
+        orders.issue(unit, this.stop, 0, 0, null, 0);
         simulation.tick();
 
         int stoppedX = unit.getPositionX();
 
         this.runTicks(game, 20);
 
-        Assertions.assertSame(this.idle, unit.getOrderType());
+        Assertions.assertSame(this.idle, orders.getOrderType(unit));
         Assertions.assertEquals(stoppedX, unit.getPositionX());
         Assertions.assertTrue(unit.getPositionX() < 300);
     }
 
     private void runUntilIdle(@NotNull Game game, @NotNull Unit unit) {
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
         Simulation simulation = new Simulation(game);
 
-        for (int tick = 0; tick < FRAME_LIMIT && unit.getOrderType() != this.idle; tick++) {
+        for (int tick = 0; tick < FRAME_LIMIT && orders.getOrderType(unit) != this.idle; tick++) {
             simulation.tick();
         }
     }
@@ -111,7 +117,7 @@ final class OrderBehaviorTest {
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int x, int y) {
-        Unit unit = ((StandardProductionSystem) game.getProduction()).createUnit(game.getPlayer(0), this.soldier, x, y, 0);
+        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(0), this.soldier, x, y, 0);
 
         Assertions.assertNotNull(unit);
 
@@ -120,14 +126,14 @@ final class OrderBehaviorTest {
 
     private @NotNull Game createGame() {
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).setOrders(ORDER_LIMIT).build())
+                .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
+                .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, ORDER_LIMIT)
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
                 .addTickPhase(OrderBehaviorTest::updateOrders)
                 .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
 
-        StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
         builder.getContent().register(this.idle);
         builder.getContent().register(this.move);
         builder.getContent().register(this.stop);
@@ -147,7 +153,7 @@ final class OrderBehaviorTest {
         return Game.create(builder.build(), setup);
     }
 
-    private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext, Unit>> behaviors) {
+    private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext>> behaviors) {
         behaviors.register(this.idle, new OrderBehavior<>() {
             @Override
             public void start(@NotNull OrderContext context, @NotNull Unit unit) {
@@ -163,8 +169,8 @@ final class OrderBehaviorTest {
     }
 
     private static void updateOrders(@NotNull Game game) {
-        for (Unit unit = game.getUnits().getFirstUsed(); unit != null; unit = game.getUnits().getNextUsed(unit)) {
-            game.getOrders().update(unit, 0);
+        for (Unit unit = game.getPool(Unit.KIND).getFirstUsed(); unit != null; unit = game.getPool(Unit.KIND).getNextUsed(unit)) {
+            game.getSystem(OrderSystem.KEY).update(unit, 0);
         }
     }
 }

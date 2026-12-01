@@ -69,7 +69,7 @@ final class DemoWorldUtilsTest {
             Game game = scenario.getGames().createGame(setup);
             MapModel map = scenario.getMaps().require(setup);
             DetailSet<TileGraphics> tiles = DemoWorldUtils.loadTileGraphics(scenario.getContent(), map);
-            GameView view = new StandardGameView(game, null, map.getTerrain(), game.getModSystem(TableUnitBounds.KEY),
+            GameView view = new StandardGameView(game, null, map.getTerrain(), game.getSystem(TableUnitBounds.KEY),
                                                  StandardCombatSystem.FRACTION_BITS, scenario.getContent().getResourceKinds(), TEAM_COLORS);
             DemoSprites sprites = DemoSprites.load(scenario.getContent(), game.getDefinition().getContent());
             UnitType townHallType = view.getUnitView(findTownHall(game)).getType();

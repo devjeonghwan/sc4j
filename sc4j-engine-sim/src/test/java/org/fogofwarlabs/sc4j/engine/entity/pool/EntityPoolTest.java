@@ -3,8 +3,8 @@ package org.fogofwarlabs.sc4j.engine.entity.pool;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -15,7 +15,7 @@ import java.util.List;
 
 /**
  * Tests the entity pool lifecycle: slot order of both standard policies and of a mod policy, two-step allocation, both
- * generation rules, used-slot order, handles, clearing for a restore and the reset of extension columns.
+ * generation rules, used-slot order, handles, clearing for a restore and the reset of columns.
  */
 final class EntityPoolTest {
     private static final @NotNull ColumnKey<IntColumn> RESET_COLUMN = ColumnKey.ofInt("energy", 50, ColumnReset.ON_ALLOCATE);
@@ -171,15 +171,14 @@ final class EntityPoolTest {
         energy.set(unit.getIndex(), 7);
         history.set(unit.getIndex(), 9);
 
-        Player owner = new Player(2);
-
-        unit.setOwner(owner);
+        unit.setPosition(30, 40);
         pool.free(unit);
 
         Assertions.assertSame(unit, pool.allocate());
         Assertions.assertEquals(50, energy.get(unit.getIndex()));
         Assertions.assertEquals(9, history.get(unit.getIndex()));
-        Assertions.assertSame(owner, unit.getOwner());
+        Assertions.assertEquals(30, unit.getPositionX());
+        Assertions.assertEquals(40, unit.getPositionY());
     }
 
     @Test

@@ -113,8 +113,8 @@ public final class DemoSmartAction implements CommandAction {
             return this.orders.getGather();
         }
 
-        if (this.game.hasSystem(CombatSystem.KEY) && this.game.getCombat().isEnemy(unit, targetUnit) &&
-            this.game.getCombat().canAttack(unit, targetUnit)) {
+        if (this.game.hasSystem(CombatSystem.KEY) && this.game.getSystem(CombatSystem.KEY).isEnemy(unit, targetUnit) &&
+            this.game.getSystem(CombatSystem.KEY).canAttack(unit, targetUnit)) {
             return this.orders.getAttack();
         }
 

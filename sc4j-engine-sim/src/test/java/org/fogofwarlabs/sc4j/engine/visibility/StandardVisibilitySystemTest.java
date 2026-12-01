@@ -30,7 +30,7 @@ final class StandardVisibilitySystemTest {
         Game game = createGame();
         Simulation simulation = new Simulation(game);
         Unit unit = createUnit(game, 0, 160, 160);
-        VisibilitySystem visibility = game.getVisibility();
+        VisibilitySystem visibility = game.getSystem(VisibilitySystem.KEY);
         Player owner = game.getPlayer(0);
         Player other = game.getPlayer(1);
 
@@ -58,7 +58,7 @@ final class StandardVisibilitySystemTest {
         Simulation simulation = new Simulation(game);
         Unit unit = createUnit(game, 0, 160, 160);
         Unit observer = createUnit(game, 1, 192, 160);
-        VisibilitySystem visibility = game.getVisibility();
+        VisibilitySystem visibility = game.getSystem(VisibilitySystem.KEY);
 
         simulation.tick();
 
@@ -72,12 +72,12 @@ final class StandardVisibilitySystemTest {
     }
 
     private static @NotNull Unit createUnit(@NotNull Game game, int playerIndex, int x, int y) {
-        Unit unit = game.getUnits().allocate();
+        Unit unit = game.getPool(Unit.KIND).allocate();
 
         Assertions.assertNotNull(unit);
 
-        unit.setOwner(game.getPlayer(playerIndex));
-        unit.setType(SCOUT);
+        game.getUnitLifecycle().setOwner(unit, game.getPlayer(playerIndex));
+        game.getUnitLifecycle().setType(unit, SCOUT);
         unit.setPosition(x, y);
 
         return unit;
@@ -85,7 +85,7 @@ final class StandardVisibilitySystemTest {
 
     private static @NotNull Game createGame() {
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).build())
+                .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                 .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem(MAP_SIZE, MAP_SIZE, TILE_SIZE, MAXIMUM_SIGHT_RANGE))
                 .addTickPhase(VisibilitySystem.KEY, visibility -> (StandardVisibilitySystem) visibility);
 

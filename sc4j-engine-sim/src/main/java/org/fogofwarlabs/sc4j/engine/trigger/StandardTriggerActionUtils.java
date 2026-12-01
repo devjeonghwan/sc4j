@@ -163,7 +163,7 @@ public final class StandardTriggerActionUtils {
         }
 
         Game game = context.getGame();
-        EntityPool<Unit> units = game.getUnits();
+        EntityPool<Unit> units = game.getPool(Unit.KIND);
         int limit = action.getAmount();
         int changed = 0;
         Unit unit = units.getFirstUsed();

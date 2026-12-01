@@ -124,7 +124,7 @@ public final class TrainAction implements CommandAction {
         }
 
         StandardProductionSystem production = this.game.hasSystem(ProductionSystem.KEY) &&
-                                              this.game.getProduction() instanceof StandardProductionSystem standard ? standard : null;
+                                              this.game.getSystem(ProductionSystem.KEY) instanceof StandardProductionSystem standard ? standard : null;
 
         if (production != null && production.getQueueLength(producer) >= production.getQueueCapacity()) {
             return CommandRefusal.QUEUE_FULL;
@@ -147,7 +147,7 @@ public final class TrainAction implements CommandAction {
         Unit producer = this.findProducer(translator);
 
         if (producer == null || !this.game.hasSystem(ProductionSystem.KEY) ||
-            !(this.game.getProduction() instanceof StandardProductionSystem production) || production.isCapacityHeldWhenQueued() ||
+            !(this.game.getSystem(ProductionSystem.KEY) instanceof StandardProductionSystem production) || production.isCapacityHeldWhenQueued() ||
             this.findRefusal(translator) != null) {
             return null;
         }

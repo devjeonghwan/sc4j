@@ -77,7 +77,7 @@ public final class RallyAction implements CommandAction {
                 return true;
             }
 
-            RequirementResult result = this.game.getRequirements().check(RequirementAction.BUILD_UNIT, type, owner, unit);
+            RequirementResult result = this.game.getSystem(RequirementSystem.KEY).check(RequirementAction.BUILD_UNIT, type, owner, unit);
 
             if (result.isMet() || result != StandardRequirementResult.WRONG_ACTOR && result != StandardRequirementResult.UNAVAILABLE) {
                 return true;

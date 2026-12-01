@@ -1,10 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.movement;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Moves units: destinations, target following, stopping, turning and the speed of a unit. Orders and other systems ask it to move a unit; it
@@ -19,17 +21,38 @@ import org.jetbrains.annotations.NotNull;
  * generator with the sources the implementation documents. The operations of the interface change only the moved unit's movement state and
  * allocate nothing; only {@link #recalculateSpeed} may run an animation program, within the run budget of the animation system, and draw what
  * that program draws.
+ * <p>
+ * The interface does not force a tick phase: the standard implementation is also a {@link TickPhase} that the mod lists by the system's key
+ * (the default), and a game that runs this step inside its own sequence of another system implements the interface alone and calls its own
+ * implementation where its sequence needs it.
  */
-public interface MovementSystem extends GameSystem, TickPhase {
+public interface MovementSystem extends GameSystem {
     /**
      * The key of the movement system.
      */
     @NotNull SystemKey<MovementSystem> KEY = SystemKey.of("movement", MovementSystem.class);
 
     /**
-     * @return the motion state of the units, with the direction resolution of this system
+     * @return the motion state of the units, with the direction resolution of this system, or {@code null} for a system that keeps its own
+     *         motion model and gives no engine motion state
      */
-    @NotNull MotionState getMotionState();
+    @Nullable MotionState getMotionState();
+
+    /**
+     * Returns the engine motion state of the units, for a part that works only with it, such as the standard behaviors.
+     *
+     * @return the motion state of the units
+     * @throws IllegalStateException if the system keeps its own motion model
+     */
+    default @NotNull MotionState requireMotionState() {
+        MotionState motion = this.getMotionState();
+
+        if (motion == null) {
+            throw Exceptions.newIllegalStateException("The movement system {0} keeps its own motion model.", this);
+        }
+
+        return motion;
+    }
 
 
     /**

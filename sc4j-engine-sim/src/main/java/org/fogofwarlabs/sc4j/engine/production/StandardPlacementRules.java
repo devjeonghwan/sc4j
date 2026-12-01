@@ -68,7 +68,7 @@ public final class StandardPlacementRules implements PlacementRules {
 
         this.unitTypes    = game.getContent().getTable(UnitType.KIND);
         this.layerRules   = new UnitLayerRules(game.getContent());
-        this.motion       = game.getSystem(MovementSystem.KEY).getMotionState();
+        this.motion       = game.getSystem(MovementSystem.KEY).requireMotionState();
         this.spatialIndex = game.getSystem(SpatialIndex.KEY);
         this.visibility   = game.getSystem(VisibilitySystem.KEY);
 

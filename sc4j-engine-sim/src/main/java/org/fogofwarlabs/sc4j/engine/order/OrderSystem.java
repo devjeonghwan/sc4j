@@ -32,8 +32,12 @@ import org.jetbrains.annotations.Nullable;
  * Determinism contract: the unit phase calls {@link #update} once per unit and running tick, in pool order; issuing
  * and queuing change only the named unit's queue, in call order, draw no random value and take queue nodes from the
  * implementation's pool without allocating.
+ * <p>
+ * The interface does not force a tick phase: the standard implementation is also a {@link TickPhase} that the mod lists by the system's key
+ * (the default), and a game that runs this step inside its own sequence of another system implements the interface alone and calls its own
+ * implementation where its sequence needs it.
  */
-public interface OrderSystem extends GameSystem, TickPhase {
+public interface OrderSystem extends GameSystem {
     /**
      * The key of the order system.
      */

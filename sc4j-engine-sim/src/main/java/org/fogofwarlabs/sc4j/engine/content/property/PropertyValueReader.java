@@ -6,7 +6,7 @@ import java.io.IOException;
 
 /**
  * Reads the value of a property from a data file: the reader of a value object, such as a splash profile, that a {@link ConstantProperty}
- * declares.
+ * or a {@link ValueProperty} declares.
  *
  * @param <V> the value type
  */

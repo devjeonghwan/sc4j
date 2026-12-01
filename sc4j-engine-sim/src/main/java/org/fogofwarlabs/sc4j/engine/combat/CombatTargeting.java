@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.rules.combat.TargetRelation;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
@@ -62,8 +63,8 @@ final class CombatTargeting implements Targeting {
     /**
      * Checks whether a unit can attack a target at all: it has a weapon for the target and the target can be attacked.
      * <p>
-     * The standard rule needs another living enemy unit the owner detects ({@link VisibilitySystem#isDetected}) and a mount of the unit whose
-     * filters select the target.
+     * The standard rule needs another living unit of an owner the owner detects ({@link VisibilitySystem#isDetected}) and a mount of the unit whose
+     * filters select the target and its owner's relation (an enemy unless a filter lists the relations).
      *
      * @param unit       the attacking unit
      * @param targetUnit the target unit, or {@code null} for none
@@ -71,7 +72,7 @@ final class CombatTargeting implements Targeting {
      */
     @Override
     public boolean canAttack(@NotNull Unit unit, @Nullable Unit targetUnit) {
-        if (targetUnit == null || targetUnit == unit || this.health.getHitPoints(targetUnit) <= 0 || !this.isEnemy(unit, targetUnit)) {
+        if (targetUnit == null || targetUnit == unit || this.health.getHitPoints(targetUnit) <= 0 || this.getRelation(unit, targetUnit) == null) {
             return false;
         }
 
@@ -143,12 +144,13 @@ final class CombatTargeting implements Targeting {
     public int getTargetMount(@NotNull Unit unit, @NotNull Unit targetUnit) {
         int typeIndex = this.tables.getTypeIndex(unit);
         int targetTypeIndex = this.tables.getTypeIndex(targetUnit);
+        TargetRelation relation = this.getRelation(unit, targetUnit);
 
-        if (typeIndex == TypeRegistry.NO_INDEX || targetTypeIndex == TypeRegistry.NO_INDEX) {
+        if (typeIndex == TypeRegistry.NO_INDEX || targetTypeIndex == TypeRegistry.NO_INDEX || relation == null) {
             return CombatTables.NO_MOUNT;
         }
 
-        return this.tables.findTargetMount(typeIndex, targetTypeIndex);
+        return this.tables.findTargetMount(typeIndex, targetTypeIndex, relation);
     }
 
     /**
@@ -194,6 +196,17 @@ final class CombatTargeting implements Targeting {
         Player otherOwner = otherUnit.getOwner();
 
         return owner != null && otherOwner != null && this.relations.isEnemy(owner, otherOwner);
+    }
+
+    /**
+     * Returns how the owner of a target stands to the owner of a unit.
+     *
+     * @param unit       the unit
+     * @param targetUnit the target unit
+     * @return the relation, or {@code null} if either unit has no owner
+     */
+    @Nullable TargetRelation getRelation(@NotNull Unit unit, @NotNull Unit targetUnit) {
+        return TargetRelation.of(this.relations, unit.getOwner(), targetUnit.getOwner());
     }
 
     private boolean isTargetCandidate(@NotNull Unit candidate) {

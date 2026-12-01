@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -48,7 +49,7 @@ import org.jetbrains.annotations.Nullable;
  * Determinism contract: the phase visits the producers that are not under construction in unit slot order; the system draws no random value and
  * allocates nothing after it is attached. Its state is in its unit columns, which the unit pool mixes into the state hash.
  */
-public final class StandardResearchSystem implements ResearchSystem, UnitLifecycleListener {
+public final class StandardResearchSystem implements ResearchSystem, UnitLifecycleListener, TickPhase {
     /**
      * The unit column holding the tech index of a producer's research plus one, {@code 0} for none.
      */

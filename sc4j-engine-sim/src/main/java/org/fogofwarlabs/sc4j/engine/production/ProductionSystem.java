@@ -26,8 +26,12 @@ import org.jetbrains.annotations.NotNull;
  * Determinism contract: an enqueue checks the entry and spends its cost in that order and changes nothing when the check fails; {@link #cancel}
  * refunds in the implementation's documented share; the operations draw no random value and allocate nothing. The queries and checks change
  * nothing.
+ * <p>
+ * The interface does not force a tick phase: the standard implementation is also a {@link TickPhase} that the mod lists by the system's key
+ * (the default), and a game that runs this step inside its own sequence of another system implements the interface alone and calls its own
+ * implementation where its sequence needs it.
  */
-public interface ProductionSystem extends GameSystem, TickPhase {
+public interface ProductionSystem extends GameSystem {
     /**
      * The key of the production system.
      */

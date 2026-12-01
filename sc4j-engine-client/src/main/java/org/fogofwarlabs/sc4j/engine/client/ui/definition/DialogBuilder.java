@@ -15,30 +15,83 @@ import java.io.IOException;
 
 /**
  * Builds the widgets of a {@link DialogDefinition} into a {@link UiLayer}: the definition layer over the code-first toolkit. Each control
- * becomes the widget its kind's {@link WidgetFactory} creates; the builder then applies the rest of the definition through the widget's code
- * API: id, name, bounds, text and alignment when the definition has them, the common properties ({@link ControlProperties#COMMON}: hotkey,
- * default and cancel flags, hidden, disabled) and the children, in a container. Factories read the pictures of the builder; lists take their
- * row height from their theme.
+ * becomes the widget of its kind's {@link WidgetFactory}, the one its client binds in the builder's {@link WidgetFactoryRegistry} or else the
+ * one the kind declares; the builder then applies the rest of the definition through the widget's code API: id, name, bounds, text and
+ * alignment when the definition has them, the common properties ({@link ControlProperties#COMMON}: hotkey, default and cancel flags, hidden,
+ * disabled) and the children, in a container. Factories read the context of the builder (for example the client or the game whose dialogs it
+ * builds, {@link #requireContext}) and its pictures; lists take their row height from their theme.
  */
 public final class DialogBuilder {
+    private final @Nullable Object context;
+    private final @NotNull WidgetFactoryRegistry factories;
     private final @Nullable PictureRenderer pictures;
 
     /**
-     * Creates a {@link DialogBuilder} instance without pictures: a control with a picture fails to build.
+     * Creates a {@link DialogBuilder} instance without context, bindings and pictures: every kind uses the factory it declares, and a control
+     * with a picture fails to build.
      */
     public DialogBuilder() {
         this(null);
     }
 
     /**
-     * Creates a {@link DialogBuilder} instance.
+     * Creates a {@link DialogBuilder} instance without context and bindings: every kind uses the factory it declares.
      *
      * @param pictures the renderer whose provider holds the pictures of controls, or {@code null} for none
      */
     public DialogBuilder(@Nullable PictureRenderer pictures) {
-        this.pictures = pictures;
+        this(null, new WidgetFactoryRegistry(), pictures);
     }
 
+    /**
+     * Creates a {@link DialogBuilder} instance.
+     *
+     * @param context   the object the factories read, for example the client or the game whose dialogs it builds, or {@code null} for none
+     * @param factories the widget factories the client binds to kinds
+     * @param pictures  the renderer whose provider holds the pictures of controls, or {@code null} for none
+     */
+    public DialogBuilder(@Nullable Object context, @NotNull WidgetFactoryRegistry factories, @Nullable PictureRenderer pictures) {
+        this.context   = context;
+        this.factories = factories;
+        this.pictures  = pictures;
+    }
+
+    /**
+     * @return the widget factories the client binds to kinds
+     */
+    public @NotNull WidgetFactoryRegistry getFactories() {
+        return this.factories;
+    }
+
+
+    /**
+     * Finds the context of the builder as a type.
+     *
+     * @param <C>  the context type
+     * @param type the type a factory reads the context as
+     * @return the context, or {@code null} if the builder has none or it is not of the type
+     */
+    public <C> @Nullable C findContext(@NotNull Class<C> type) {
+        return type.isInstance(this.context) ? type.cast(this.context) : null;
+    }
+
+    /**
+     * Returns the context of the builder as a type.
+     *
+     * @param <C>  the context type
+     * @param type the type a factory reads the context as
+     * @return the context
+     * @throws IllegalStateException if the builder has no context of the type
+     */
+    public <C> @NotNull C requireContext(@NotNull Class<C> type) {
+        C found = this.findContext(type);
+
+        if (found == null) {
+            throw Exceptions.newIllegalStateException("The dialog builder has no context of the type {0}.", type.getName());
+        }
+
+        return found;
+    }
 
     /**
      * Loads the picture of a control as a texture of the builder's picture renderer, which keeps it.
@@ -66,6 +119,7 @@ public final class DialogBuilder {
      * @return the built layer
      * @throws IOException              if a picture of a control cannot be read
      * @throws IllegalArgumentException if a control with children is not built as a container
+     * @throws IllegalStateException    if the kind of a control has no widget factory
      */
     public @NotNull UiLayer build(@NotNull DialogDefinition definition, @NotNull Theme theme, boolean modal) throws IOException {
         UiLayer layer = new UiLayer(definition.getName(), theme, modal);
@@ -83,6 +137,7 @@ public final class DialogBuilder {
      * @param definition the dialog definition
      * @throws IOException              if a picture of a control cannot be read
      * @throws IllegalArgumentException if the layer has widgets, or a control with children is not built as a container
+     * @throws IllegalStateException    if the kind of a control has no widget factory
      */
     public void fill(@NotNull UiLayer layer, @NotNull DialogDefinition definition) throws IOException {
         if (!layer.getChildren().isEmpty()) {
@@ -103,9 +158,10 @@ public final class DialogBuilder {
      * @return the built widget
      * @throws IOException              if a picture of the control or a child cannot be read
      * @throws IllegalArgumentException if a control with children is not built as a container
+     * @throws IllegalStateException    if the kind of the control or a child has no widget factory
      */
     public @NotNull Widget buildWidget(@NotNull ControlDefinition definition) throws IOException {
-        Widget widget = definition.getKind().getFactory().createWidget(definition, this);
+        Widget widget = this.factories.require(definition.getKind()).createWidget(definition, this);
         String text = definition.getText();
         Integer hotkey = definition.find(ControlProperties.HOTKEY);
 

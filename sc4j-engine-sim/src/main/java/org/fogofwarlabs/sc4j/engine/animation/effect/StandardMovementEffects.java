@@ -67,7 +67,7 @@ public final class StandardMovementEffects implements MovementEffects {
         ProjectileSystem attachedProjectiles = this.projectiles;
 
         if (entity instanceof Unit unit && unit.isInGame() && attachedMovement != null) {
-            MotionState motion = attachedMovement.getMotionState();
+            MotionState motion = attachedMovement.requireMotionState();
             int direction = this.findDirection(motion, unit);
 
             attachedMovement.place(unit, unit.getPositionX() + this.motionModel.getVectorX(direction, distance),

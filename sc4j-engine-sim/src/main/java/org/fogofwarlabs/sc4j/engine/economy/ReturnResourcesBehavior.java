@@ -82,7 +82,7 @@ public final class ReturnResourcesBehavior implements OrderBehavior<OrderContext
         }
 
         MovementSystem movement = game.getSystem(MovementSystem.KEY);
-        MotionState motion = movement.getMotionState();
+        MotionState motion = movement.requireMotionState();
 
         if (!this.harvest.isInReach(unit, dropOff)) {
             if (motion.getMovementDestinationX(unit) != dropOff.getPositionX() || motion.getMovementDestinationY(unit) != dropOff.getPositionY()) {

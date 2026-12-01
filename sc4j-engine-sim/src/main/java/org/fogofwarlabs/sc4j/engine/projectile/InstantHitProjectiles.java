@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -14,7 +15,7 @@ import org.jetbrains.annotations.Nullable;
  * ({@link org.fogofwarlabs.sc4j.engine.combat.CombatSystem#dealWeaponDamage}) and no projectile ends ({@link ProjectileSystem#PROJECTILE_ENDED}).
  * It keeps no state, and its phase does nothing.
  */
-public final class InstantHitProjectiles implements ProjectileSystem {
+public final class InstantHitProjectiles implements ProjectileSystem, TickPhase {
     /**
      * Creates an {@link InstantHitProjectiles} instance.
      */

@@ -36,7 +36,6 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemContext;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
-import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.movement.MotionModel;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
@@ -114,7 +113,7 @@ public final class StandardRuleset {
     /**
      * The keys of the tick phases in their canonical order.
      */
-    private static final @NotNull List<@NotNull SystemKey<? extends TickPhase>> TICK_PHASES = List.of(
+    private static final @NotNull List<@NotNull SystemKey<?>> TICK_PHASES = List.of(
             ComputerPlayerSystem.KEY, OrderSystem.KEY, ConstructionSystem.KEY, ProductionSystem.KEY, ResearchSystem.KEY, MovementSystem.KEY,
             CollisionSystem.KEY, ProjectileSystem.KEY, VisibilitySystem.KEY, TriggerSystem.KEY, AnimationSystem.KEY
     );
@@ -122,7 +121,7 @@ public final class StandardRuleset {
     /**
      * @return the keys of the tick phases the ruleset lists, in their canonical order
      */
-    public static @NotNull List<@NotNull SystemKey<? extends TickPhase>> getTickPhases() {
+    public static @NotNull List<@NotNull SystemKey<?>> getTickPhases() {
         return TICK_PHASES;
     }
 
@@ -191,7 +190,7 @@ public final class StandardRuleset {
 
         builder.addHook(CollisionSystem.BLOCKING, HarvestSystem.KEY);
 
-        for (SystemKey<? extends TickPhase> key : TICK_PHASES) {
+        for (SystemKey<?> key : TICK_PHASES) {
             builder.addTickPhase(key);
         }
 

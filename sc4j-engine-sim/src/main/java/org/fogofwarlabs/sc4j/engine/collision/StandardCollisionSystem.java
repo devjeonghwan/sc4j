@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.grid.CellRange;
@@ -61,7 +62,7 @@ import org.jetbrains.annotations.Nullable;
  * pushed units in slot order. The remembered slides and the positions of the previous phase end are unit columns this system declares, part of
  * the unit pool's hash and snapshot.
  */
-public final class StandardCollisionSystem implements CollisionSystem {
+public final class StandardCollisionSystem implements CollisionSystem, TickPhase {
     /**
      * The unit column of the remembered slide of each unit ({@link #NO_SLIDE} for none).
      */
@@ -843,6 +844,6 @@ public final class StandardCollisionSystem implements CollisionSystem {
     }
 
     private @NotNull MotionState getMotion() {
-        return requireAttached(this.movement).getMotionState();
+        return requireAttached(this.movement).requireMotionState();
     }
 }

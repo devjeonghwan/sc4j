@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.collision;
 
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.jetbrains.annotations.NotNull;
 
@@ -10,7 +11,7 @@ import org.jetbrains.annotations.NotNull;
  * registers none. No unit blocks another, a new unit stands exactly where it is put down, and no unit is pushed, so making one immovable changes
  * nothing. It keeps no state, and its phase does nothing.
  */
-public final class NoCollision implements CollisionSystem {
+public final class NoCollision implements CollisionSystem, TickPhase {
     /**
      * Creates a {@link NoCollision} instance.
      */

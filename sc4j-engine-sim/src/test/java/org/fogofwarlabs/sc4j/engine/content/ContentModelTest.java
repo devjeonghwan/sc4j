@@ -104,8 +104,8 @@ final class ContentModelTest {
         int footmanArmor = units.getColumn(UnitProperties.ARMOR).get(footmanIndex);
 
         Assertions.assertEquals(TRIGGER_FOOTMAN_HIT_POINTS, units.getColumn(UnitProperties.HIT_POINTS).get(footmanIndex));
-        Assertions.assertEquals(FOOTMAN_ARMOR + 1, this.applyArmor(content, game.getPlayer(HUMAN), footmanArmor));
-        Assertions.assertEquals(FOOTMAN_ARMOR, this.applyArmor(content, game.getPlayer(ORC), footmanArmor));
+        Assertions.assertEquals(FOOTMAN_ARMOR + 1, this.applyArmor(game, game.getPlayer(HUMAN), footmanArmor));
+        Assertions.assertEquals(FOOTMAN_ARMOR, this.applyArmor(game, game.getPlayer(ORC), footmanArmor));
         Assertions.assertEquals(StandardRequirementResult.MET, this.checkFootman(game, requirements));
         Assertions.assertEquals(StandardRequirementResult.MAXIMUM_LEVEL_REACHED,
                                 requirements.check(RequirementAction.RESEARCH_UPGRADE, this.shields, game.getPlayer(HUMAN), null));
@@ -129,10 +129,10 @@ final class ContentModelTest {
         Assertions.assertNotEquals(first.computeStateHash(), other.computeStateHash());
     }
 
-    private int applyArmor(@NotNull GameContent content, @NotNull Player player, int armor) {
-        StatQuery<UnitType> query = new StatQuery<UnitType>(content).set(player, this.footman, this.footman, null);
+    private int applyArmor(@NotNull Game game, @NotNull Player player, int armor) {
+        StatQuery<UnitType> query = new StatQuery<UnitType>(game).set(player, this.footman, this.footman, null);
 
-        return content.getDefinition().getRules().apply(Stat.ARMOR, query, armor);
+        return game.getContentDefinition().getRules().apply(Stat.ARMOR, query, armor);
     }
 
     private @NotNull RequirementResult checkFootman(@NotNull Game game, @NotNull RequirementSystem requirements) {

@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemContext;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemSet;
 import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
@@ -37,6 +38,7 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotSubject;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainChangeListener;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -51,9 +53,10 @@ import java.util.List;
  * {@link #create} builds a game in this fixed order: the pool capacities (the definition's, with those of the setup replacing them), the random
  * generator from the setup seed, the game clock, the content tables, one {@link Player} per player slot of the setup, the player relations from the
  * teams of the setup ({@link #getRelations}), the map the setup names from the definition's maps ({@link #findMap}) with the game's copy of its
- * terrain ({@link #getTerrain}), the unit bounds over the content tables ({@link #getUnitBounds}), the systems in registration order, the column
+ * terrain and the definition's terrain layers ({@link #getTerrain}), the systems in registration order with every system that is a
+ * {@link TerrainChangeListener} subscribed to the terrain in registration order, the unit bounds ({@link #getUnitBounds}), the column
  * declarations of the systems in registration order ({@link GameSystem#declareColumns}), one pool per entity kind in kind registration order with the
- * definition's columns of the kind and then the declared ones, the binding of every reference column to the pool of its target kind, the hooks in
+ * definition's columns of the kind and then the declared ones (through the kind's {@link PoolLayout} when the definition sets one), the binding of every reference column to the pool of its target kind, the hooks in
  * registration order, the game outcome ({@link #getOutcome}), the unit lifecycle with every system that is a {@link UnitLifecycleListener} subscribed
  * in registration order, the player actions ({@link #getPlayerActions}), the tick phases, the tick runner, then the attach of every system in
  * registration order, the attach of every hook that is a system in registration order, the definition's initializers in registration order, and last,
@@ -275,11 +278,16 @@ public final class Game implements SnapshotSubject {
         this.setRelations(setup.getPlayers());
 
         this.map        = definition.findMap(setup);
-        this.terrain    = this.map != null ? new GameTerrain(this.map.getTerrain()) : null;
-        this.unitBounds = definition.getUnitBounds().create(this.content);
+        this.terrain    = this.map != null ? new GameTerrain(this.map.getTerrain(), definition.getTerrainLayers()) : null;
 
         this.systems            = definition.createSystems(setup, this.map);
         this.systemContributors = collectContributors(this.systems);
+
+        if (this.terrain != null) {
+            this.subscribeTerrainListeners(this.terrain);
+        }
+
+        this.unitBounds = definition.getUnitBounds().create(this);
 
         PoolColumns columns = new PoolColumns(definition);
 
@@ -291,8 +299,10 @@ public final class Game implements SnapshotSubject {
         this.allocators = new EntityAllocator<?>[this.kinds.length];
         this.claimed    = new boolean[this.kinds.length];
 
+        SystemContext layoutContext = this.systems.createContext(setup, this.map);
+
         for (int index = 0; index < this.kinds.length; index++) {
-            this.allocators[index] = this.createAllocator(this.kinds[index], columns.getColumns(index));
+            this.allocators[index] = this.createAllocator(this.kinds[index], columns.getColumns(index), layoutContext);
         }
 
         this.bindReferences();
@@ -327,6 +337,17 @@ public final class Game implements SnapshotSubject {
         }
     }
 
+    /**
+     * Subscribes every system that hears the terrain changes, in registration order.
+     */
+    private void subscribeTerrainListeners(@NotNull GameTerrain gameTerrain) {
+        for (int index = 0; index < this.systems.getCount(); index++) {
+            if (this.systems.get(index) instanceof TerrainChangeListener listener) {
+                gameTerrain.addListener(listener);
+            }
+        }
+    }
+
     private @NotNull PlayerSet findParticipants(@NotNull List<@NotNull PlayerSlot> slots) {
         PlayerSet participants = PlayerSet.none(this.players.size());
 
@@ -346,10 +367,24 @@ public final class Game implements SnapshotSubject {
         return slot.getControllerKind() != ControllerKind.NEUTRAL && slot.getSlotIndex() < this.players.size();
     }
 
-    private <E extends Entity> @NotNull EntityAllocator<E> createAllocator(@NotNull EntityKind<E> kind,
-                                                                           @NotNull List<@NotNull ColumnKey<?>> columns) {
-        return new EntityAllocator<>(this.poolCapacities.get(kind.getPoolCapacityKey()), this.definition.getEntityFactory(kind),
-                                     this.definition.getSlotPolicy(kind), columns);
+    /**
+     * Creates the allocator of the pool of one kind: with the factory and the slot policy of the definition, or those the kind's pool layout
+     * creates for this game, which then hears of the created pool.
+     */
+    private <E extends Entity> @NotNull EntityAllocator<E> createAllocator(@NotNull EntityKind<E> kind, @NotNull List<@NotNull ColumnKey<?>> columns,
+                                                                           @NotNull SystemContext layoutContext) {
+        int capacity = this.poolCapacities.get(kind.getPoolCapacityKey());
+        PoolLayout<E> layout = this.definition.findPoolLayout(kind);
+
+        if (layout == null) {
+            return new EntityAllocator<>(capacity, this.definition.getEntityFactory(kind), this.definition.getSlotPolicy(kind), columns);
+        }
+
+        EntityAllocator<E> allocator = new EntityAllocator<>(capacity, layout.createFactory(layoutContext), layout.createPolicy(layoutContext), columns);
+
+        layout.onPoolCreated(layoutContext, allocator);
+
+        return allocator;
     }
 
     /**

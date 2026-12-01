@@ -9,9 +9,12 @@ import java.util.regex.Pattern;
 
 /**
  * Declares one kind of dialog control: its name in dialog files, the properties its widgets read beside the common ones
- * ({@link ControlProperties#COMMON}) and the {@link WidgetFactory} that creates its widget. Kinds are open: the engine declares its own
+ * ({@link ControlProperties#COMMON}) and optionally the {@link WidgetFactory} that creates its widget. Kinds are open: the engine declares its own
  * ({@link ControlKinds}) and a game declares its kinds, for example an animation control, and registers them in a {@link ControlKindRegistry}.
  * Kinds compare by identity.
+ * <p>
+ * A kind without a factory is data only, for example a constant of a game's data module that reads dialog files without building widgets; the
+ * client binds its factory later in a {@link WidgetFactoryRegistry}, which also replaces the factory of a kind that declares one.
  */
 public final class ControlKind {
     /**
@@ -32,17 +35,28 @@ public final class ControlKind {
 
     private final @NotNull String name;
     private final @NotNull List<@NotNull ControlProperty<?>> properties;
-    private final @NotNull WidgetFactory factory;
+    private final @Nullable WidgetFactory factory;
+
+    /**
+     * Creates a {@link ControlKind} instance without a widget factory: the client binds one in a {@link WidgetFactoryRegistry}.
+     *
+     * @param name       the name in dialog files and in diagnostics
+     * @param properties the properties its widgets read beside the common ones, copied
+     * @throws IllegalArgumentException if the name is not a valid kind name, or two properties, or a property and a common one, share a name
+     */
+    public ControlKind(@NotNull String name, @NotNull List<@NotNull ControlProperty<?>> properties) {
+        this(name, properties, null);
+    }
 
     /**
      * Creates a {@link ControlKind} instance.
      *
      * @param name       the name in dialog files and in diagnostics
      * @param properties the properties its widgets read beside the common ones, copied
-     * @param factory    the factory of its widgets
+     * @param factory    the factory of its widgets, or {@code null} for a kind whose client binds the factory in a {@link WidgetFactoryRegistry}
      * @throws IllegalArgumentException if the name is not a valid kind name, or two properties, or a property and a common one, share a name
      */
-    public ControlKind(@NotNull String name, @NotNull List<@NotNull ControlProperty<?>> properties, @NotNull WidgetFactory factory) {
+    public ControlKind(@NotNull String name, @NotNull List<@NotNull ControlProperty<?>> properties, @Nullable WidgetFactory factory) {
         if (!NAME_PATTERN.matcher(name).matches()) {
             throw Exceptions.newIllegalArgumentException("Invalid control kind name: {0}", name);
         }
@@ -75,9 +89,9 @@ public final class ControlKind {
     }
 
     /**
-     * @return the factory of its widgets
+     * @return the factory of its widgets the kind declares, or {@code null} for a kind whose client binds the factory
      */
-    public @NotNull WidgetFactory getFactory() {
+    public @Nullable WidgetFactory getFactory() {
         return this.factory;
     }
 

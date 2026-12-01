@@ -11,10 +11,11 @@ import java.util.List;
 
 /**
  * Holds the terrain of a map as layers over two grids of the same world plane: the tile grid, the map's topology, whose cells take buildings,
- * and the finer walk grid, whose cells units stand on. The layers are the buildability of every tile ({@link #getBuildability()}), the elevation
- * of every walk cell ({@link #getElevations()}, {@code 0} for the lowest ground; a higher level hides the lower ones from sight) and, for every
- * movement layer the map names, the passability of every walk cell for the units of that layer ({@link #findPassability}): ground units pass
- * over land, naval units over water. A movement layer the terrain has no passability for passes no walk cell; a movement layer without pathing
+ * and the finer walk grid, whose cells units stand on. Every layer has a key ({@link TerrainLayerKey}). The engine layers are the buildability of
+ * every tile ({@link #getBuildability()}), the elevation of every walk cell ({@link #getElevations()}, {@code 0} for the lowest ground; a higher
+ * level hides the lower ones from sight), the tile every tile cell shows ({@link TerrainLayerKey#TILE}) and, for every movement layer the map names,
+ * the passability of every walk cell for the units of that layer ({@link #findPassability}): ground units pass over land, naval units over water.
+ * A game's own layers ({@link #addLayer}) follow, such as the creep a map starts with. A movement layer the terrain has no passability for passes no walk cell; a movement layer without pathing
  * ({@code MovementLayerProperties.PATHING}), such as the air, ignores the terrain.
  * <p>
  * A new terrain passes no cell, takes no building and is at elevation {@code 0} everywhere until the map loader fills it. The systems find a cell
@@ -34,7 +35,10 @@ public final class TerrainGrid {
     private final @NotNull TerrainLayer buildability;
     private final @NotNull TerrainLayer elevations;
     private final @NotNull List<@NotNull MovementLayer> movementLayers;
-    private final @NotNull List<@NotNull TerrainLayer> passabilities;
+    private final @NotNull List<@NotNull TerrainLayerKey> passabilityKeys;
+
+    private final @NotNull List<@NotNull TerrainLayerKey> layerKeys;
+    private final @NotNull List<@NotNull TerrainLayer> layers;
 
     private boolean sealed;
 
@@ -55,12 +59,17 @@ public final class TerrainGrid {
         this.tileGrid = tileGrid;
         this.walkGrid = walkGrid;
 
-        this.buildability   = new TerrainLayer(tileGrid);
-        this.elevations     = new TerrainLayer(walkGrid);
-        this.movementLayers = new ArrayList<>();
-        this.passabilities  = new ArrayList<>();
+        this.buildability    = new TerrainLayer(tileGrid, TerrainLayerKey.BUILDABILITY.getMaximumValue());
+        this.elevations      = new TerrainLayer(walkGrid, TerrainLayerKey.ELEVATION.getMaximumValue());
+        this.movementLayers  = new ArrayList<>();
+        this.passabilityKeys = new ArrayList<>();
+
+        this.layerKeys = new ArrayList<>(List.of(TerrainLayerKey.BUILDABILITY, TerrainLayerKey.ELEVATION));
+        this.layers    = new ArrayList<>(List.of(this.buildability, this.elevations));
 
         this.sealed = false;
+
+        this.addLayer(TerrainLayerKey.TILE);
     }
 
     /**
@@ -99,12 +108,71 @@ public final class TerrainGrid {
     }
 
     /**
+     * @return the keys of every layer in the order they were added: the buildability, the elevations, the tiles, then the passabilities and the
+     *         game's layers in the order they were first set or added
+     */
+    public @NotNull List<@NotNull TerrainLayerKey> getLayerKeys() {
+        return List.copyOf(this.layerKeys);
+    }
+
+    /**
      * @return {@code true} if the terrain is sealed and every set fails, {@code false} otherwise
      */
     public boolean isSealed() {
         return this.sealed;
     }
 
+
+    /**
+     * Finds the layer of a key.
+     *
+     * @param key the layer key
+     * @return the layer, or {@code null} if the terrain has no layer of the key
+     */
+    public @Nullable TerrainLayer findLayer(@NotNull TerrainLayerKey key) {
+        int index = this.layerKeys.indexOf(key);
+
+        return index >= 0 ? this.layers.get(index) : null;
+    }
+
+    /**
+     * Adds a layer of a game's own, {@code 0} in every cell until the map loader sets its cells; adding a layer the terrain has returns it.
+     *
+     * @param key the layer key
+     * @return the layer of the key
+     * @throws IllegalStateException if the terrain is sealed and has no layer of the key
+     */
+    public @NotNull TerrainLayer addLayer(@NotNull TerrainLayerKey key) {
+        TerrainLayer existing = this.findLayer(key);
+
+        if (existing != null) {
+            return existing;
+        }
+
+        if (this.sealed) {
+            throw Exceptions.newIllegalStateException("The terrain is sealed; the layer {0} cannot be added.", key);
+        }
+
+        GridTopology grid = key.getGrid() == TerrainLayerKey.Grid.TILES ? this.tileGrid : this.walkGrid;
+        TerrainLayer layer = new TerrainLayer(grid, key.getMaximumValue());
+
+        this.layerKeys.add(key);
+        this.layers.add(layer);
+
+        return layer;
+    }
+
+    /**
+     * Finds the key of the passability of a movement layer.
+     *
+     * @param layer the movement layer
+     * @return the key of the passability layer, or {@code null} if the terrain has no passability for the movement layer
+     */
+    public @Nullable TerrainLayerKey findPassabilityKey(@NotNull MovementLayer layer) {
+        int index = this.movementLayers.indexOf(layer);
+
+        return index >= 0 ? this.passabilityKeys.get(index) : null;
+    }
 
     /**
      * Finds the passability of a movement layer.
@@ -114,9 +182,9 @@ public final class TerrainGrid {
      *         passability for it and they pass nowhere
      */
     public @Nullable TerrainLayer findPassability(@NotNull MovementLayer layer) {
-        int index = this.movementLayers.indexOf(layer);
+        TerrainLayerKey key = this.findPassabilityKey(layer);
 
-        return index >= 0 ? this.passabilities.get(index) : null;
+        return key != null ? this.findLayer(key) : null;
     }
 
     /**
@@ -151,10 +219,12 @@ public final class TerrainGrid {
         TerrainLayer passability = this.findPassability(layer);
 
         if (passability == null) {
-            passability = new TerrainLayer(this.walkGrid);
+            TerrainLayerKey key = new TerrainLayerKey("sc4j.passability." + this.movementLayers.size(), TerrainLayerKey.Grid.WALK_CELLS, 1);
 
             this.movementLayers.add(layer);
-            this.passabilities.add(passability);
+            this.passabilityKeys.add(key);
+
+            passability = this.addLayer(key);
         }
 
         passability.set(column, row, passable ? 1 : 0);
@@ -215,11 +285,8 @@ public final class TerrainGrid {
     public void seal() {
         this.sealed = true;
 
-        this.buildability.seal();
-        this.elevations.seal();
-
-        for (TerrainLayer passability : this.passabilities) {
-            passability.seal();
+        for (TerrainLayer layer : this.layers) {
+            layer.seal();
         }
     }
 }

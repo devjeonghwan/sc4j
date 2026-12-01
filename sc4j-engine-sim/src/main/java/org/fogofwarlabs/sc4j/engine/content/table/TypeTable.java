@@ -274,6 +274,32 @@ public final class TypeTable<T extends ContentType> extends PropertyTable<T> {
     }
 
     /**
+     * Returns the per-game value of a value property of a type. Allocates nothing.
+     *
+     * @param <V>      the value type
+     * @param property the property
+     * @param type     the type
+     * @return the value of the type in this game
+     * @throws IllegalArgumentException if the property is not a stored property of the table or the type is not registered in the content
+     */
+    public <V> @NotNull V get(@NotNull ValueProperty<V> property, @NotNull T type) {
+        return this.getColumn(property).get(this.requireIndex(type));
+    }
+
+    /**
+     * Sets the per-game value of a value property of a type; the definitions and other games keep their values.
+     *
+     * @param <V>      the value type
+     * @param property the property
+     * @param type     the type
+     * @param value    the value, immutable
+     * @throws IllegalArgumentException if the property is not a stored property of the table or the type is not registered in the content
+     */
+    public <V> void set(@NotNull ValueProperty<V> property, @NotNull T type, @NotNull V value) {
+        this.getColumn(property).set(this.requireIndex(type), value);
+    }
+
+    /**
      * Returns the value of a constant property of a type, from its definition.
      *
      * @param <V>      the value type

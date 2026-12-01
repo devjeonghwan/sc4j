@@ -96,6 +96,25 @@ public final class ColumnKey<C extends Column> {
         return new ColumnKey<>(name, BooleanColumn.class, reset, (key, length) -> new BooleanColumn(key, defaultValue, length));
     }
 
+    /**
+     * Creates a {@link ColumnKey} instance of a column of immutable value objects.
+     *
+     * @param <V>          the value type, immutable
+     * @param name         the column name, for diagnostics
+     * @param defaultValue the default value of every entity
+     * @param codec        mixes the values into the state hash and writes them to the state snapshot and back
+     * @param reset        what happens to the value when the slot is allocated again
+     * @return the created {@link ColumnKey} instance
+     */
+    @SuppressWarnings("unchecked")
+    public static <V> @NotNull ColumnKey<ValueColumn<V>> ofValue(@NotNull String name, @NotNull V defaultValue, @NotNull ValueCodec<V> codec,
+                                                                 @NotNull ColumnReset reset) {
+        // Every value column is a ValueColumn; the class object has no value type.
+        Class<ValueColumn<V>> columnType = (Class<ValueColumn<V>>) (Class<?>) ValueColumn.class;
+
+        return new ColumnKey<>(name, columnType, reset, (key, length) -> new ValueColumn<>(key, defaultValue, codec, length));
+    }
+
     private final @NotNull String name;
     private final @NotNull Class<C> columnType;
     private final @NotNull ColumnReset reset;

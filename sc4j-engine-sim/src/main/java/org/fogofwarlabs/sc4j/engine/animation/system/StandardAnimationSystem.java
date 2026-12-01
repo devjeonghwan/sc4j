@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -53,7 +54,7 @@ import java.util.List;
  * Determinism contract: the bindings read game state only; the programs draw from the game generator and change the game only through the
  * effect services; the visual state is columns of the pools, hashed and snapshotted with them.
  */
-public final class StandardAnimationSystem implements AnimationSystem {
+public final class StandardAnimationSystem implements AnimationSystem, TickPhase {
     /**
      * The number of return positions each call stack holds unless the builder sets another capacity.
      */

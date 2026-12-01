@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.content.definition;
 
 import org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty;
-import org.fogofwarlabs.sc4j.engine.content.property.ConstantProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
+import org.fogofwarlabs.sc4j.engine.content.property.ValueProperty;
 import org.fogofwarlabs.sc4j.engine.content.type.DamageKind;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
@@ -45,10 +45,10 @@ public final class WeaponProperties {
      */
     public static final @NotNull IntProperty MAXIMUM_RANGE = new IntProperty("maximumRange");
     /**
-     * The units the weapon may hit, a constant filter; every unit by default.
+     * The units the weapon may hit, a filter the game may change; every unit by default.
      */
-    public static final @NotNull ConstantProperty<TargetFilter> TARGETS = new ConstantProperty<>("targets", TargetFilter.ANY,
-                                                                                                TargetFilter::readJson);
+    public static final @NotNull ValueProperty<TargetFilter> TARGETS = new ValueProperty<>("targets", TargetFilter.ANY, TargetFilter::readJson,
+                                                                                          TargetFilter.CODEC);
     /**
      * The motion profile of the projectile; none for a weapon that hits at once.
      */
@@ -58,10 +58,10 @@ public final class WeaponProperties {
      */
     public static final @NotNull BooleanProperty HOMING = new BooleanProperty("homing", true);
     /**
-     * The splash around the point of a hit, a constant profile; none by default.
+     * The splash around the point of a hit, a profile the game may change; none by default.
      */
-    public static final @NotNull ConstantProperty<SplashProfile> SPLASH = new ConstantProperty<>("splash", SplashProfile.NONE,
-                                                                                               SplashProfile::readJson);
+    public static final @NotNull ValueProperty<SplashProfile> SPLASH = new ValueProperty<>("splash", SplashProfile.NONE, SplashProfile::readJson,
+                                                                                         SplashProfile.CODEC);
 
     private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(DAMAGE, DAMAGE_FACTOR, DAMAGE_KIND, COOLDOWN, MINIMUM_RANGE,
                                                                                       MAXIMUM_RANGE, TARGETS, PROJECTILE, HOMING, SPLASH);

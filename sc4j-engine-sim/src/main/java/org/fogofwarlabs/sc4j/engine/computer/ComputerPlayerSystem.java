@@ -19,11 +19,15 @@ import org.jetbrains.annotations.Nullable;
  * the hook points of the other systems ({@link HookPoint}). What a computer player decides, how its decisions are scheduled within the phase and
  * whether it runs scripts are the mod's. A mod without computer players registers no computer player system.
  * <p>
- * Determinism contract: {@link #run} runs at the system's position in the tick phase list, in every tick its schedule names. It runs the
+ * Determinism contract: its phase runs at the system's position in the tick phase list, in every tick its schedule names. It runs the
  * controllers in an order that depends only on the game state (the engine default: slot order), draws random values only from the game's
  * generator and allocates nothing per tick.
+ * <p>
+ * The interface does not force a tick phase: the standard implementation is also a {@link TickPhase} that the mod lists by the system's key
+ * (the default), and a game that runs this step inside its own sequence of another system implements the interface alone and calls its own
+ * implementation where its sequence needs it.
  */
-public interface ComputerPlayerSystem extends GameSystem, TickPhase {
+public interface ComputerPlayerSystem extends GameSystem {
     /**
      * The key of the computer player system.
      */
@@ -36,12 +40,4 @@ public interface ComputerPlayerSystem extends GameSystem, TickPhase {
      * @return the controller that plays the player, or {@code null} if no computer plays it
      */
     @Nullable ComputerController getController(@NotNull Player player);
-
-    /**
-     * Runs the computer players of the current tick.
-     *
-     * @param game the game
-     */
-    @Override
-    void run(@NotNull Game game);
 }

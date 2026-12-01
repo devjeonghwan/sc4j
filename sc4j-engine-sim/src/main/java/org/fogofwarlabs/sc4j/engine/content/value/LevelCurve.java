@@ -2,7 +2,11 @@ package org.fogofwarlabs.sc4j.engine.content.value;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
+import org.fogofwarlabs.sc4j.engine.column.ValueCodec;
 import org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -11,8 +15,8 @@ import java.util.List;
 /**
  * Gives a value per level, such as the cost or the research time of each level of an upgrade. Level {@code 1} is the first level; a curve is
  * immutable and allocates nothing when it is read. The engine has a linear curve ({@link #linear}: a first value and an increment per further
- * level) and a table ({@link #table}: one value per level, the last one for every higher level); a mod may extend this class for its own
- * curves.
+ * level) and a table ({@link #table}: one value per level, the last one for every higher level). A curve is one of these two forms,
+ * so that a per-game value of it is hashed and snapshotted ({@link #CODEC}).
  * <p>
  * A data file writes a number (the same value for every level), {@code {"first": 100, "increment": 50}} (linear) or an array of values (table).
  */
@@ -21,6 +25,58 @@ public abstract class LevelCurve {
      * The curve of {@code 0} at every level.
      */
     public static final @NotNull LevelCurve ZERO = new LinearCurve(0, 0);
+
+    /**
+     * Mixes a curve into the state hash and writes it to the state snapshot: a linear curve as its first value and increment, a table as its
+     * values.
+     */
+    public static final @NotNull ValueCodec<LevelCurve> CODEC = new ValueCodec<>() {
+        @Override
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull LevelCurve value) {
+            if (value instanceof LinearCurve linear) {
+                hash.mix(LINEAR_FORM);
+                hash.mix(linear.first);
+                hash.mix(linear.increment);
+            } else if (value instanceof TableCurve table) {
+                hash.mix(TABLE_FORM);
+                hash.mixArray(table.values);
+            }
+        }
+
+        @Override
+        public void writeValue(@NotNull StateSnapshotWriter writer, @NotNull LevelCurve value) {
+            if (value instanceof LinearCurve linear) {
+                writer.writeInt(LINEAR_FORM);
+                writer.writeInt(linear.first);
+                writer.writeInt(linear.increment);
+            } else if (value instanceof TableCurve table) {
+                writer.writeInt(TABLE_FORM);
+                writer.writeInt(table.values.length);
+                writer.writeInts(table.values);
+            }
+        }
+
+        @Override
+        public @NotNull LevelCurve readValue(@NotNull StateSnapshotReader reader) throws IOException {
+            int form = reader.readInt();
+
+            if (form == LINEAR_FORM) {
+                return new LinearCurve(reader.readInt(), reader.readInt());
+            }
+
+            if (form != TABLE_FORM) {
+                throw Exceptions.newIOException("The snapshot holds the level curve form {0}.", form);
+            }
+
+            int[] values = reader.readIntArray();
+
+            if (values.length == 0) {
+                throw Exceptions.newIOException("The snapshot holds an empty level table.");
+            }
+
+            return new TableCurve(values);
+        }
+    };
 
     private static final @NotNull String FIRST_FIELD = "first";
     private static final @NotNull String INCREMENT_FIELD = "increment";
@@ -32,6 +88,12 @@ public abstract class LevelCurve {
      * The first level.
      */
     private static final int FIRST_LEVEL = 1;
+
+    /**
+     * The form numbers of a curve in the state hash and the snapshot.
+     */
+    private static final int LINEAR_FORM = 0;
+    private static final int TABLE_FORM = 1;
 
     /**
      * The curve of a first value and the same increment for every further level: {@code first + (level - 1) * increment}.
@@ -149,10 +211,9 @@ public abstract class LevelCurve {
     }
 
     /**
-     * Creates a {@link LevelCurve} instance.
+     * Creates a {@link LevelCurve} instance of one of the two forms.
      */
-    protected LevelCurve() {
-        // A curve holds only the values of its subclass.
+    private LevelCurve() {
     }
 
     /**

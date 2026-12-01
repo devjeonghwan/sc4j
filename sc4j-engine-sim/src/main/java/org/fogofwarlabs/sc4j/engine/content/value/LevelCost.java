@@ -2,8 +2,13 @@ package org.fogofwarlabs.sc4j.engine.content.value;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
+import org.fogofwarlabs.sc4j.engine.column.ValueCodec;
 import org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -20,6 +25,52 @@ public final class LevelCost {
      * The cost of nothing at every level.
      */
     public static final @NotNull LevelCost NONE = new LevelCost(List.of(), List.of());
+
+    /**
+     * Mixes a level cost into the state hash and writes it to the state snapshot: the entry count, then each resource kind with its curve
+     * ({@link LevelCurve#CODEC}).
+     */
+    public static final @NotNull ValueCodec<LevelCost> CODEC = new ValueCodec<>() {
+        @Override
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull LevelCost value) {
+            hash.mix(value.kinds.size());
+
+            for (int index = 0; index < value.kinds.size(); index++) {
+                hash.mix(ContentType.hashOf(value.kinds.get(index)));
+                LevelCurve.CODEC.contributeStateHash(hash, value.curves.get(index));
+            }
+        }
+
+        @Override
+        public void writeValue(@NotNull StateSnapshotWriter writer, @NotNull LevelCost value) {
+            writer.writeInt(value.kinds.size());
+
+            for (int index = 0; index < value.kinds.size(); index++) {
+                writer.writeType(value.kinds.get(index));
+                LevelCurve.CODEC.writeValue(writer, value.curves.get(index));
+            }
+        }
+
+        @Override
+        public @NotNull LevelCost readValue(@NotNull StateSnapshotReader reader) throws IOException {
+            int count = reader.readInt();
+            List<ResourceKind> kinds = new ArrayList<>(Math.max(0, count));
+            List<LevelCurve> curves = new ArrayList<>(Math.max(0, count));
+
+            for (int index = 0; index < count; index++) {
+                ResourceKind kind = reader.readType(ResourceKind.KIND);
+
+                if (kind == null) {
+                    throw Exceptions.newIOException("The snapshot holds a level cost without resource kind.");
+                }
+
+                kinds.add(kind);
+                curves.add(LevelCurve.CODEC.readValue(reader));
+            }
+
+            return new LevelCost(List.copyOf(kinds), List.copyOf(curves));
+        }
+    };
 
     /**
      * Builds {@link LevelCost} instances.

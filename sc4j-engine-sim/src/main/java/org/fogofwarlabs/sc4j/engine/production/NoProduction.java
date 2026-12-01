@@ -8,13 +8,14 @@ import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Trains nothing: the {@link ProductionSystem} of a game without training, which the game definition registers when the mod registers none. Every
  * queue is empty and holds nothing, and every training is {@link ActionVerdict#UNSUPPORTED}. It keeps no state, and its phase does nothing.
  */
-public final class NoProduction implements ProductionSystem {
+public final class NoProduction implements ProductionSystem, TickPhase {
     /**
      * Creates a {@link NoProduction} instance.
      */

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.column.ValueColumn;
 import org.fogofwarlabs.sc4j.engine.content.definition.TechProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UpgradeProperties;
@@ -63,6 +64,8 @@ public final class ProductionRules {
     private final @NotNull List<@NotNull TypeAmounts<CapacityKind>> capacityCosts;
     private final @NotNull ResourceCost @NotNull [] techCosts;
     private final @NotNull ResourceCost @NotNull [] @NotNull [] upgradeCosts;
+    private final @NotNull ValueColumn<LevelCost> upgradeCostColumn;
+    private long upgradeCostWriteCount;
 
     private final @NotNull ActionVerdict @NotNull [] missingResources;
     private final @NotNull ActionVerdict @NotNull [] missingCapacities;
@@ -97,6 +100,9 @@ public final class ProductionRules {
         this.capacityCosts = new ArrayList<>(unitRegistry.getCount());
         this.techCosts     = new ResourceCost[this.techRegistry.getCount()];
         this.upgradeCosts  = new ResourceCost[this.upgradeRegistry.getCount()][];
+
+        this.upgradeCostColumn     = this.upgrades.getColumn(UpgradeProperties.COST);
+        this.upgradeCostWriteCount = -1L;
 
         this.missingResources  = new ActionVerdict[resourceKinds.size()];
         this.missingCapacities = new ActionVerdict[capacityKinds.size()];
@@ -137,16 +143,7 @@ public final class ProductionRules {
             this.techCosts[index] = cost.build();
         }
 
-        for (int index = 0; index < this.upgradeCosts.length; index++) {
-            UpgradeType upgrade = this.upgradeRegistry.get(index);
-            ResourceCost[] levels = new ResourceCost[Math.max(0, this.upgrades.get(UpgradeProperties.MAXIMUM_LEVEL, upgrade))];
-
-            for (int level = 1; level <= levels.length; level++) {
-                levels[level - 1] = this.createUpgradeCost(upgrade, level);
-            }
-
-            this.upgradeCosts[index] = levels;
-        }
+        this.resolveUpgradeCosts();
 
         for (int index = 0; index < this.missingResources.length; index++) {
             this.missingResources[index] = ActionVerdict.ofMissingResource(resourceKinds.get(index));
@@ -191,6 +188,10 @@ public final class ProductionRules {
      * @return the cost, of the resource kinds the level costs anything of
      */
     public @NotNull ResourceCost getCost(@NotNull UpgradeType upgrade, int level) {
+        if (this.upgradeCostColumn.getWriteCount() != this.upgradeCostWriteCount) {
+            this.resolveUpgradeCosts();
+        }
+
         ResourceCost[] levels = this.upgradeCosts[this.upgradeRegistry.indexOf(upgrade)];
 
         return level <= levels.length ? levels[level - 1] : this.createUpgradeCost(upgrade, level);
@@ -318,6 +319,24 @@ public final class ProductionRules {
      */
     public void addCapacityUsed(@NotNull Player owner, @NotNull UnitType type, int count) {
         this.economy.addCapacityUsed(owner, type, count);
+    }
+
+    /**
+     * Resolves the cost of every level of every upgrade from the game's upgrade table, which a game may change during the game.
+     */
+    private void resolveUpgradeCosts() {
+        for (int index = 0; index < this.upgradeCosts.length; index++) {
+            UpgradeType upgrade = this.upgradeRegistry.get(index);
+            ResourceCost[] levels = new ResourceCost[Math.max(0, this.upgrades.get(UpgradeProperties.MAXIMUM_LEVEL, upgrade))];
+
+            for (int level = 1; level <= levels.length; level++) {
+                levels[level - 1] = this.createUpgradeCost(upgrade, level);
+            }
+
+            this.upgradeCosts[index] = levels;
+        }
+
+        this.upgradeCostWriteCount = this.upgradeCostColumn.getWriteCount();
     }
 
     private @NotNull ResourceCost createUpgradeCost(@NotNull UpgradeType upgrade, int level) {

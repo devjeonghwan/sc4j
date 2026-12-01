@@ -85,14 +85,28 @@ public final class TickPhaseList {
         }
 
         /**
-         * Appends a game system that is also a phase; each game runs its own instance of the system.
+         * Appends a game system that is also a phase; each game runs its own instance of the system. The game checks when it is created that the
+         * system registered under the key is a {@link TickPhase}.
          *
          * @param <S> the system type
          * @param key the key of the system
          * @return this instance for chaining
          */
-        public <S extends GameSystem & TickPhase> @NotNull Builder add(@NotNull SystemKey<S> key) {
-            return this.add(key, system -> system);
+        public <S extends GameSystem> @NotNull Builder add(@NotNull SystemKey<S> key) {
+            return this.add(key, Builder::requirePhase);
+        }
+
+        /**
+         * Returns a system as its own phase.
+         *
+         * @throws IllegalStateException if the system is no tick phase
+         */
+        private static @NotNull TickPhase requirePhase(@NotNull GameSystem system) {
+            if (!(system instanceof TickPhase phase)) {
+                throw Exceptions.newIllegalStateException("The system {0} is listed as a tick phase but is none.", system);
+            }
+
+            return phase;
         }
 
         /**

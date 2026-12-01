@@ -148,7 +148,7 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext> {
      */
     boolean hasArrived(@NotNull OrderContext context, @NotNull Unit unit) {
         MovementSystem movement = context.getGame().getSystem(MovementSystem.KEY);
-        MotionState motion = movement.getMotionState();
+        MotionState motion = movement.requireMotionState();
         int targetX = context.getOrders().getOrderTargetX(unit);
         int targetY = context.getOrders().getOrderTargetY(unit);
 
@@ -187,7 +187,7 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext> {
      */
     private void resumeAfterFight(@NotNull OrderContext context, @NotNull MovementSystem movement, @NotNull Unit unit) {
         OrderSystem orders = context.getOrders();
-        MotionState motion = movement.getMotionState();
+        MotionState motion = movement.requireMotionState();
 
         if (motion.getMovementDestinationX(unit) != orders.getOrderTargetX(unit) || motion.getMovementDestinationY(unit) != orders.getOrderTargetY(unit)) {
             this.resume(context, movement, unit);

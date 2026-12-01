@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.rules.combat.SplashProfile;
+import org.fogofwarlabs.sc4j.engine.rules.combat.TargetRelation;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
@@ -172,8 +173,10 @@ final class CombatWeapons implements WeaponFire {
         }
 
         WeaponType weapon = this.tables.getWeapon(typeIndex, mountIndex);
+        TargetRelation relation = this.targeting.getRelation(unit, targetUnit);
 
-        if (!this.tables.isMountTarget(typeIndex, mountIndex, targetTypeIndex) || !this.targeting.canAttack(unit, targetUnit) ||
+        if (relation == null || !this.tables.isMountTarget(typeIndex, mountIndex, targetTypeIndex, relation) ||
+            !this.targeting.canAttack(unit, targetUnit) ||
             !this.targeting.isInRange(unit, targetUnit, weapon) || this.getRemainingCooldown(unit, mountIndex) != 0) {
             return false;
         }

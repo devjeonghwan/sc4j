@@ -230,7 +230,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
     @Override
     public void attach(@NotNull Game game) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
-        CombatTables tables = new CombatTables(game.getContent());
+        CombatTables tables = new CombatTables(game);
         CombatHealth unitHealth = new CombatHealth(game, tables, this.minimumDamage, units.getColumn(HIT_POINTS), units.getColumn(KILL_COUNT));
         CombatTargeting unitTargeting = new CombatTargeting(game, tables, unitHealth);
 
@@ -431,7 +431,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
             return true;
         }
 
-        if (movement.getMotionState().getTopSpeed(unit) == 0) {
+        if (movement.requireMotionState().getTopSpeed(unit) == 0) {
             return false;
         }
 

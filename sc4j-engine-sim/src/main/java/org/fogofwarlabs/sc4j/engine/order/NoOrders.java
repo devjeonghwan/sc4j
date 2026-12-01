@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -12,7 +13,7 @@ import org.jetbrains.annotations.Nullable;
  * Every order is refused ({@link ActionVerdict#UNSUPPORTED}) and assigned orders are ignored, so every unit stays without order and its target is
  * its own position. It keeps no state, and its phase does nothing.
  */
-public final class NoOrders implements OrderSystem {
+public final class NoOrders implements OrderSystem, TickPhase {
     /**
      * Creates a {@link NoOrders} instance.
      */

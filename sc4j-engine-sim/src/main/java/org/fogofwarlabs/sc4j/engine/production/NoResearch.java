@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.TechType;
 import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -13,7 +14,7 @@ import org.jetbrains.annotations.Nullable;
  * Researches nothing: the {@link ResearchSystem} of a game without research, which the game definition registers when the mod registers none. No
  * producer researches, and every research is {@link ActionVerdict#UNSUPPORTED}. It keeps no state, and its phase does nothing.
  */
-public final class NoResearch implements ResearchSystem {
+public final class NoResearch implements ResearchSystem, TickPhase {
     /**
      * Creates a {@link NoResearch} instance.
      */

@@ -15,6 +15,12 @@ import org.fogofwarlabs.sc4j.engine.content.type.TechType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
+import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.engine.game.GameSetup;
+import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.jetbrains.annotations.NotNull;
@@ -39,14 +45,19 @@ final class StatModifierTest {
     private static final int SPEED_BONUS = 5;
     private static final int HIT_POINT_BONUS = 10;
 
-    private static int applyUnitStat(@NotNull GameContent content, @NotNull Stat<UnitType> stat, @NotNull Player player, @NotNull UnitType type,
-                                     int value) {
-        return applyStat(content, stat, player, type, type, value);
+    private static int applyUnitStat(@NotNull Game game, @NotNull Stat<UnitType> stat, @NotNull Player player, @NotNull UnitType type, int value) {
+        return applyStat(game, stat, player, type, type, value);
     }
 
-    private static <S extends ContentType> int applyStat(@NotNull GameContent content, @NotNull Stat<S> stat, @NotNull Player player,
-                                                         @NotNull S subject, @NotNull UnitType unitType, int value) {
-        return content.getDefinition().getRules().apply(stat, new StatQuery<S>(content).set(player, subject, unitType, null), value);
+    private static <S extends ContentType> int applyStat(@NotNull Game game, @NotNull Stat<S> stat, @NotNull Player player, @NotNull S subject,
+                                                         @NotNull UnitType unitType, int value) {
+        return game.getContentDefinition().getRules().apply(stat, new StatQuery<S>(game).set(player, subject, unitType, null), value);
+    }
+
+    private static @NotNull GameSetup createSetup() {
+        return new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                                                                            .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+                                                                            .build();
     }
 
 
@@ -56,6 +67,7 @@ final class StatModifierTest {
     private final @NotNull UnitType soldier;
     private final @NotNull UnitType scout;
     private final @NotNull WeaponType sword;
+    private final GameDefinition.@NotNull Builder definition;
     private final @NotNull ContentRegistry registry;
 
     StatModifierTest() {
@@ -65,7 +77,8 @@ final class StatModifierTest {
         this.soldier  = new UnitType(ContentId.of("test", "soldier"));
         this.scout    = new UnitType(ContentId.of("test", "scout"));
         this.sword    = new WeaponType(ContentId.of("test", "sword"));
-        this.registry = new ContentRegistry();
+        this.definition = new GameDefinition.Builder();
+        this.registry   = this.definition.getContent();
 
         this.registry.register(this.plating, new TypeDefinition.Builder<>(UpgradeType.KIND).set(UpgradeProperties.MAXIMUM_LEVEL, MAXIMUM_LEVEL)
                                                                                            .build());
@@ -84,16 +97,17 @@ final class StatModifierTest {
         this.registry.addModifier(Stat.ARMOR, new UpgradeLevelModifier<>(this.plating, 1, this.soldier));
         this.registry.addModifier(Stat.WEAPON_DAMAGE, new UpgradeLevelModifier<>(this.blades, DAMAGE_BONUS, this.sword));
 
-        GameContent content = GameContent.create(this.registry.build(), 2);
+        Game game = Game.create(this.definition.build(), createSetup());
+        GameContent content = game.getContent();
 
         content.getPlayerTable(UpgradeType.KIND).set(PlayerProperties.UPGRADE_LEVEL, OWNER, this.plating, 2);
         content.getPlayerTable(UpgradeType.KIND).set(PlayerProperties.UPGRADE_LEVEL, OWNER, this.blades, BLADES_LEVEL);
 
-        Assertions.assertEquals(BASE_ARMOR + 2, applyUnitStat(content, Stat.ARMOR, OWNER, this.soldier, BASE_ARMOR));
-        Assertions.assertEquals(BASE_ARMOR, applyUnitStat(content, Stat.ARMOR, OTHER, this.soldier, BASE_ARMOR));
+        Assertions.assertEquals(BASE_ARMOR + 2, applyUnitStat(game, Stat.ARMOR, OWNER, this.soldier, BASE_ARMOR));
+        Assertions.assertEquals(BASE_ARMOR, applyUnitStat(game, Stat.ARMOR, OTHER, this.soldier, BASE_ARMOR));
         Assertions.assertEquals(BASE_DAMAGE + BLADES_LEVEL * DAMAGE_BONUS,
-                                applyStat(content, Stat.WEAPON_DAMAGE, OWNER, this.sword, this.soldier, BASE_DAMAGE));
-        Assertions.assertEquals(0, applyUnitStat(content, Stat.ARMOR, OWNER, this.scout, 0));
+                                applyStat(game, Stat.WEAPON_DAMAGE, OWNER, this.sword, this.soldier, BASE_DAMAGE));
+        Assertions.assertEquals(0, applyUnitStat(game, Stat.ARMOR, OWNER, this.scout, 0));
     }
 
     @Test
@@ -101,14 +115,15 @@ final class StatModifierTest {
         this.registry.addModifier(Stat.SIGHT_RANGE, new TechResearchedModifier<>(this.optics, SIGHT_BONUS, this.scout));
         this.registry.addModifier(Stat.SIGHT_RANGE, (query, value) -> value * DOUBLING);
 
-        GameContent content = GameContent.create(this.registry.build(), 2);
+        Game game = Game.create(this.definition.build(), createSetup());
+        GameContent content = game.getContent();
 
-        Assertions.assertEquals(2 * DOUBLING, applyUnitStat(content, Stat.SIGHT_RANGE, OWNER, this.scout, 2));
+        Assertions.assertEquals(2 * DOUBLING, applyUnitStat(game, Stat.SIGHT_RANGE, OWNER, this.scout, 2));
 
         content.getPlayerTable(TechType.KIND).set(PlayerProperties.TECH_RESEARCHED, OWNER, this.optics, true);
 
-        Assertions.assertEquals((2 + SIGHT_BONUS) * DOUBLING, applyUnitStat(content, Stat.SIGHT_RANGE, OWNER, this.scout, 2));
-        Assertions.assertEquals(2 * DOUBLING, applyUnitStat(content, Stat.SIGHT_RANGE, OWNER, this.soldier, 2));
+        Assertions.assertEquals((2 + SIGHT_BONUS) * DOUBLING, applyUnitStat(game, Stat.SIGHT_RANGE, OWNER, this.scout, 2));
+        Assertions.assertEquals(2 * DOUBLING, applyUnitStat(game, Stat.SIGHT_RANGE, OWNER, this.soldier, 2));
     }
 
     @Test
@@ -117,13 +132,23 @@ final class StatModifierTest {
 
         this.registry.addModifier(Stat.SIGHT_RANGE, bonus);
 
-        ContentDefinition definition = this.registry.build();
+        GameDefinition built = this.definition.build();
+        ContentDefinition content = built.getContentDefinition();
 
-        Assertions.assertEquals(List.of(bonus), definition.getRules().getModifiers(Stat.SIGHT_RANGE));
-        Assertions.assertEquals(List.of(), definition.getRules().getModifiers(Stat.ARMOR));
-        Assertions.assertEquals(2 + SIGHT_BONUS, applyUnitStat(GameContent.create(definition, 2), Stat.SIGHT_RANGE, OWNER, this.scout, 2));
-        Assertions.assertEquals(2 + SIGHT_BONUS, applyUnitStat(GameContent.create(definition, 2), Stat.SIGHT_RANGE, OTHER, this.scout, 2));
+        Assertions.assertEquals(List.of(bonus), content.getRules().getModifiers(Stat.SIGHT_RANGE));
+        Assertions.assertEquals(List.of(), content.getRules().getModifiers(Stat.ARMOR));
+        Assertions.assertEquals(2 + SIGHT_BONUS, applyUnitStat(Game.create(built, createSetup()), Stat.SIGHT_RANGE, OWNER, this.scout, 2));
+        Assertions.assertEquals(2 + SIGHT_BONUS, applyUnitStat(Game.create(built, createSetup()), Stat.SIGHT_RANGE, OTHER, this.scout, 2));
         Assertions.assertThrows(IllegalStateException.class, () -> this.registry.addModifier(Stat.SIGHT_RANGE, (query, value) -> value));
+    }
+
+    @Test
+    void a_modifier_reads_the_state_of_the_game_of_the_query() {
+        this.registry.addModifier(Stat.SIGHT_RANGE, (query, value) -> value + query.getGame().getPlayerCount() * SIGHT_BONUS);
+
+        Game game = Game.create(this.definition.build(), createSetup());
+
+        Assertions.assertEquals(2 + game.getPlayerCount() * SIGHT_BONUS, applyUnitStat(game, Stat.SIGHT_RANGE, OWNER, this.scout, 2));
     }
 
     @Test
@@ -131,12 +156,13 @@ final class StatModifierTest {
         this.registry.addModifier(Stat.TOP_SPEED, new UpgradeLevelModifier<>(this.plating, SPEED_BONUS, this.scout));
         this.registry.addModifier(Stat.HIT_POINTS, new UpgradeLevelModifier<>(this.plating, HIT_POINT_BONUS));
 
-        GameContent content = GameContent.create(this.registry.build(), 2);
+        Game game = Game.create(this.definition.build(), createSetup());
+        GameContent content = game.getContent();
 
         content.getPlayerTable(UpgradeType.KIND).set(PlayerProperties.UPGRADE_LEVEL, OWNER, this.plating, 1);
 
-        Assertions.assertEquals(SPEED_BONUS, applyUnitStat(content, Stat.TOP_SPEED, OWNER, this.scout, 0));
-        Assertions.assertEquals(0, applyUnitStat(content, Stat.TOP_SPEED, OWNER, this.soldier, 0));
-        Assertions.assertEquals(HIT_POINT_BONUS, applyUnitStat(content, Stat.HIT_POINTS, OWNER, this.soldier, 0));
+        Assertions.assertEquals(SPEED_BONUS, applyUnitStat(game, Stat.TOP_SPEED, OWNER, this.scout, 0));
+        Assertions.assertEquals(0, applyUnitStat(game, Stat.TOP_SPEED, OWNER, this.soldier, 0));
+        Assertions.assertEquals(HIT_POINT_BONUS, applyUnitStat(game, Stat.HIT_POINTS, OWNER, this.soldier, 0));
     }
 }

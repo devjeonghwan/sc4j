@@ -2743,6 +2743,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind
   public java.lang.String getName();
   public java.lang.String toString();
   public java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<?>> getProperties();
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind(java.lang.String, java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<?>>);
   public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind(java.lang.String, java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<?>>, org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactory);
   public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<?> findProperty(java.lang.String);
   public org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactory getFactory();
@@ -2799,11 +2800,15 @@ public interface org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProper
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogBuilder {
+  public <C> C findContext(java.lang.Class<C>);
+  public <C> C requireContext(java.lang.Class<C>);
   public org.fogofwarlabs.sc4j.engine.client.render.Texture loadImage(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer build(org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, boolean) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.client.ui.Widget buildWidget(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogBuilder();
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogBuilder(java.lang.Object, org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactoryRegistry, org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer);
   public org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogBuilder(org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer);
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactoryRegistry getFactories();
   public void fill(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer, org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition) throws java.io.IOException;
 }
 
@@ -2846,6 +2851,13 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.JsonDialogF
 
 public interface org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactory {
   public abstract org.fogofwarlabs.sc4j.engine.client.ui.Widget createWidget(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition, org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogBuilder) throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactoryRegistry {
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactory find(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind);
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactory require(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind);
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactoryRegistry();
+  public void bind(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind, org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactory);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.ui.model.CheckModel {

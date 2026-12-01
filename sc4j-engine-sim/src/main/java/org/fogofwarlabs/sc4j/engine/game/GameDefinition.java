@@ -45,6 +45,7 @@ import org.fogofwarlabs.sc4j.engine.production.ResearchSystem;
 import org.fogofwarlabs.sc4j.engine.projectile.InstantHitProjectiles;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.random.PcgRandom;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
 import org.fogofwarlabs.sc4j.engine.random.RandomFactory;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirementSystem;
@@ -59,6 +60,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -90,11 +92,13 @@ public final class GameDefinition {
         private final @NotNull List<@NotNull EntityKind<?>> kinds;
         private final @NotNull List<@NotNull EntityFactory<?>> factories;
         private final @NotNull List<@NotNull SlotPolicy> slotPolicies;
+        private final @NotNull List<@Nullable PoolLayout<?>> layouts;
         private final @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns;
 
         private @Nullable MapSource maps;
         private @NotNull MapPopulator mapPopulator;
         private @NotNull UnitBoundsFactory unitBounds;
+        private final @NotNull List<@NotNull TerrainLayerKey> terrainLayers;
 
         private final @NotNull SystemRegistry systems;
         private final @NotNull HookRegistry hooks;
@@ -115,11 +119,13 @@ public final class GameDefinition {
             this.kinds        = new ArrayList<>();
             this.factories    = new ArrayList<>();
             this.slotPolicies = new ArrayList<>();
+            this.layouts      = new ArrayList<>();
             this.columns      = new ArrayList<>();
 
-            this.maps         = null;
-            this.mapPopulator = new StandardMapPopulator();
-            this.unitBounds   = TableUnitBounds::new;
+            this.maps          = null;
+            this.mapPopulator  = new StandardMapPopulator();
+            this.unitBounds    = game -> new TableUnitBounds(game.getContent());
+            this.terrainLayers = new ArrayList<>();
 
             this.systems      = new SystemRegistry();
             this.hooks        = new HookRegistry();
@@ -254,6 +260,7 @@ public final class GameDefinition {
             this.kinds.add(kind);
             this.factories.add(kind.getFactory());
             this.slotPolicies.add(StandardSlotPolicy.REUSE_RECENT);
+            this.layouts.add(null);
             this.columns.add(new ArrayList<>());
 
             return this;
@@ -288,6 +295,24 @@ public final class GameDefinition {
         public @NotNull Builder setSlotPolicy(@NotNull EntityKind<?> kind, @NotNull SlotPolicy policy) {
             this.requireOpen();
             this.slotPolicies.set(this.requireKindIndex(kind), policy);
+
+            return this;
+        }
+
+        /**
+         * Sets the per-game layout of the pool of an entity kind: every game creates the factory and the slot policy of its pool through the
+         * layout, in place of the factory and the policy of the definition.
+         *
+         * @param <E>    the entity type of the kind
+         * @param kind   the registered entity kind
+         * @param layout creates the factory and the slot policy of each game's pool
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if the kind is not registered
+         * @throws IllegalStateException    if the builder is closed
+         */
+        public <E extends Entity> @NotNull Builder setPoolLayout(@NotNull EntityKind<E> kind, @NotNull PoolLayout<E> layout) {
+            this.requireOpen();
+            this.layouts.set(this.requireKindIndex(kind), layout);
 
             return this;
         }
@@ -383,14 +408,15 @@ public final class GameDefinition {
         }
 
         /**
-         * Appends a registered system that is also a tick phase to the tick phases.
+         * Appends a registered system that is also a tick phase to the tick phases. The system interfaces do not force a phase, so the game checks
+         * when it is created that the system of the key is a {@link TickPhase}; a game that runs a system inside its own sequence does not list it.
          *
          * @param <S> the system type
          * @param key the key of the system
          * @return this instance for chaining
          * @throws IllegalStateException if the builder is closed
          */
-        public <S extends GameSystem & TickPhase> @NotNull Builder addTickPhase(@NotNull SystemKey<S> key) {
+        public <S extends GameSystem> @NotNull Builder addTickPhase(@NotNull SystemKey<S> key) {
             this.requireOpen();
             this.phases.add(key);
 
@@ -410,6 +436,25 @@ public final class GameDefinition {
         public <S extends GameSystem> @NotNull Builder addTickPhase(@NotNull SystemKey<S> key, @NotNull TickPhaseSelector<? super S> selector) {
             this.requireOpen();
             this.phases.add(key, selector);
+
+            return this;
+        }
+
+        /**
+         * Adds a terrain layer of the mod's own, such as creep or the amount left in a resource field: every game with a map has the layer in its
+         * terrain ({@link org.fogofwarlabs.sc4j.engine.terrain.GameTerrain}), with the map's values when the map's terrain has the layer and
+         * {@code 0} in every cell otherwise. Adding a layer again has no effect.
+         *
+         * @param key the layer key
+         * @return this instance for chaining
+         * @throws IllegalStateException if the builder is closed
+         */
+        public @NotNull Builder addTerrainLayer(@NotNull TerrainLayerKey key) {
+            this.requireOpen();
+
+            if (!this.terrainLayers.contains(key)) {
+                this.terrainLayers.add(key);
+            }
 
             return this;
         }
@@ -463,8 +508,9 @@ public final class GameDefinition {
             }
 
             built = new GameDefinition(this.tickRate, this.randomFactory, this.poolCapacities.build(),
-                                       List.copyOf(this.kinds), List.copyOf(this.factories), List.copyOf(this.slotPolicies), List.copyOf(frozenColumns),
-                                       this.maps, this.mapPopulator, this.unitBounds,
+                                       List.copyOf(this.kinds), List.copyOf(this.factories), List.copyOf(this.slotPolicies),
+                                       Collections.unmodifiableList(new ArrayList<>(this.layouts)), List.copyOf(frozenColumns),
+                                       this.maps, this.mapPopulator, this.unitBounds, List.copyOf(this.terrainLayers),
                                        new SystemRegistry(this.systems), new HookRegistry(this.hooks), new TickPhaseList.Builder(this.phases),
                                        List.copyOf(this.initializers), this.content.build());
 
@@ -515,11 +561,13 @@ public final class GameDefinition {
     private final @NotNull List<@NotNull EntityKind<?>> kinds;
     private final @NotNull List<@NotNull EntityFactory<?>> factories;
     private final @NotNull List<@NotNull SlotPolicy> slotPolicies;
+    private final @NotNull List<@Nullable PoolLayout<?>> layouts;
     private final @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns;
 
     private final @Nullable MapSource maps;
     private final @NotNull MapPopulator mapPopulator;
     private final @NotNull UnitBoundsFactory unitBounds;
+    private final @NotNull List<@NotNull TerrainLayerKey> terrainLayers;
 
     private final @NotNull SystemRegistry systems;
     private final @NotNull HookRegistry hooks;
@@ -529,8 +577,10 @@ public final class GameDefinition {
 
     private GameDefinition(@NotNull TickRate tickRate, @NotNull RandomFactory randomFactory, @NotNull PoolCapacities poolCapacities,
                            @NotNull List<@NotNull EntityKind<?>> kinds, @NotNull List<@NotNull EntityFactory<?>> factories,
-                           @NotNull List<@NotNull SlotPolicy> slotPolicies, @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns,
+                           @NotNull List<@NotNull SlotPolicy> slotPolicies, @NotNull List<@Nullable PoolLayout<?>> layouts,
+                           @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns,
                            @Nullable MapSource maps, @NotNull MapPopulator mapPopulator, @NotNull UnitBoundsFactory unitBounds,
+                           @NotNull List<@NotNull TerrainLayerKey> terrainLayers,
                            @NotNull SystemRegistry systems, @NotNull HookRegistry hooks, TickPhaseList.@NotNull Builder phases,
                            @NotNull List<@NotNull GameInitializer> initializers, @NotNull ContentDefinition content) {
         this.tickRate       = tickRate;
@@ -540,11 +590,13 @@ public final class GameDefinition {
         this.kinds        = kinds;
         this.factories    = factories;
         this.slotPolicies = slotPolicies;
+        this.layouts      = layouts;
         this.columns      = columns;
 
-        this.maps         = maps;
-        this.mapPopulator = mapPopulator;
-        this.unitBounds   = unitBounds;
+        this.maps          = maps;
+        this.mapPopulator  = mapPopulator;
+        this.unitBounds    = unitBounds;
+        this.terrainLayers = terrainLayers;
 
         this.systems      = systems;
         this.hooks        = hooks;
@@ -629,6 +681,20 @@ public final class GameDefinition {
     }
 
     /**
+     * Finds the per-game layout of the pool of an entity kind.
+     *
+     * @param <E>  the entity type of the kind
+     * @param kind the registered entity kind
+     * @return the layout, or {@code null} if every game uses the factory and the slot policy of the definition
+     * @throws IllegalArgumentException if the kind is not registered
+     */
+    @SuppressWarnings("unchecked")
+    public <E extends Entity> @Nullable PoolLayout<E> findPoolLayout(@NotNull EntityKind<E> kind) {
+        // The builder stores only layouts of the kind at the kind's position.
+        return (PoolLayout<E>) this.layouts.get(this.requireKindIndex(kind));
+    }
+
+    /**
      * Returns the columns the mod added to the pool of an entity kind ({@link Builder#addColumn}); the systems declare theirs when a game is
      * created.
      *
@@ -697,6 +763,13 @@ public final class GameDefinition {
      */
     public @NotNull List<@NotNull GameInitializer> getInitializers() {
         return this.initializers;
+    }
+
+    /**
+     * @return the terrain layers of the mod's own, in the order they were added
+     */
+    public @NotNull List<@NotNull TerrainLayerKey> getTerrainLayers() {
+        return this.terrainLayers;
     }
 
     /**

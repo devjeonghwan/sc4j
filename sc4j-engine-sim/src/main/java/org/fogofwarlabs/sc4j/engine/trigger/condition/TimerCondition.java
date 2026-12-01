@@ -7,8 +7,8 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds when the ticks a timer of the trigger system still counts down ({@link TriggerTimers#get}) compare with a number of ticks. It does not
- * hold for a timer the trigger system does not have.
+ * Holds when the ticks a timer of the trigger system still counts down ({@link TriggerTimers#get}) compare with a number of ticks, through the
+ * timers of the context ({@link TriggerContext#requireTimers}). It does not hold for a timer the trigger system does not have.
  */
 public final class TimerCondition implements TriggerCondition {
     private final int timer;
@@ -57,10 +57,11 @@ public final class TimerCondition implements TriggerCondition {
      *
      * @param context the context of the evaluation
      * @return {@code true} if the condition holds, {@code false} otherwise
+     * @throws IllegalStateException if the context has no timers
      */
     @Override
     public boolean test(@NotNull TriggerContext context) {
-        TriggerTimers timers = context.getTimers();
+        TriggerTimers timers = context.requireTimers();
 
         return this.timer >= 0 && this.timer < timers.getCount() && this.comparison.test(timers.get(this.timer), this.ticks);
     }

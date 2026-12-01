@@ -56,8 +56,7 @@ final class DemoMenuSceneTest {
 
             DemoDialogAssert.assertShownWhole(scenario.getClient(), setup.requireLayer(), "the game setup");
 
-            GameFileListScene replays = show(scenario, GameFileListScene.createReplayList("Replays", demo.getTheme(), DemoClient.REPLAY_FOLDER,
-                                                                                          DemoRules.TICK_RATE, menu));
+            GameFileListScene replays = show(scenario, GameFileListScene.createReplayList("Replays", demo.getTheme(), DemoRules.TICK_RATE, menu));
 
             DemoDialogAssert.assertShownWhole(scenario.getClient(), replays.getLayer(), "the replay list");
 

@@ -15,7 +15,7 @@ public final class ModServices {
     public static final @NotNull ModServices NONE = new Builder().build();
 
     /**
-     * Collects the services of a run.
+     * Builds {@link ModServices} instances.
      */
     public static final class Builder {
         private @Nullable BeaconLink beaconLink;
@@ -31,7 +31,7 @@ public final class ModServices {
          * Sets the run's Beacon.Link.
          *
          * @param beaconLink the Beacon.Link, or {@code null} for none
-         * @return this builder
+         * @return this instance for chaining
          */
         public @NotNull Builder setBeaconLink(@Nullable BeaconLink beaconLink) {
             this.beaconLink = beaconLink;
@@ -40,6 +40,8 @@ public final class ModServices {
         }
 
         /**
+         * Builds a {@link ModServices} instance with the services set.
+         *
          * @return the created {@link ModServices} instance
          */
         public @NotNull ModServices build() {

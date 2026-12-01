@@ -1,21 +1,25 @@
 package org.fogofwarlabs.sc4j.demo;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
-import org.fogofwarlabs.sc4j.demo.net.DemoNetworkGame;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
-import org.fogofwarlabs.sc4j.demo.net.DemoNetworkTexts;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.mod.*;
+import org.fogofwarlabs.sc4j.engine.mod.task.TaskArguments;
+import org.fogofwarlabs.sc4j.engine.mod.task.TaskOutputUtils;
+import org.fogofwarlabs.sc4j.engine.mod.task.TickHashLog;
+import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.*;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionKind;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
@@ -32,8 +36,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
@@ -46,20 +50,21 @@ import java.util.concurrent.locks.LockSupport;
  *     host opens a room on any free port and writes its lobby port to the given file, the joiner joins the room at the address
  *     {@code --join} names; each machine's slot is a computer player every machine runs, and the person at each machine sends its first worker
  *     to scout the other start location at tick {@value #NETWORK_ORDER_TICK}, a command that travels with the turns and runs on both
- *     machines at the same tick. Each machine writes the replay to
- *     {@value #NETWORK_REPLAY_PATH};</li>
+ *     machines at the same tick. Each machine writes the replay to {@value #NETWORK_REPLAY_NAME} in the mod's replay folder
+ *     ({@link ModFiles#getReplaysDirectory()});</li>
  *     <li>with {@value #BEACON_LINK_HOST_ARGUMENT} or {@value #BEACON_LINK_JOIN_ARGUMENT}, it plays the same network game over Beacon.Link:
  *     both machines open a Beacon.Link session with the nodes of the runtime's command line ({@code --seed host:port}; a node on the loopback
  *     address keeps every socket on it), the host publishes a room, the joiner searches the rooms of the demo until it finds one and joins it;
  *     the lobby and the game go over the overlay's channels.</li>
  * </ul>
- * Its arguments (after {@code --}): {@code --map <name>} (default {@value DemoMaps#ASHEN_FORD}), {@code --seed <number>},
- * {@value #HOST_ARGUMENT} {@code <file>}, {@code --tick-hashes <file>}, which writes the state hash after every tick as one
- * hexadecimal number per line, so that two runs can be compared, and {@value #OUTCOME_ARGUMENT} {@code <file>}, which writes the ticks
- * and every player's outcome. For trying the tick-stamped session: {@value #ROLLBACK_ARGUMENT} makes a host start a tick-stamped game that
- * allows rollback ({@link SessionRules#TICK_STAMPED_DEFAULTS}), which every machine plays for {@value #ROLLBACK_TICK_COUNT} ticks (the per-tick
- * hashes are those of the confirmed ticks), and {@value #JITTER_ARGUMENT} {@code <milliseconds>} adds that much jitter, half of it as
- * latency, and {@value #JITTER_LOSS_PERCENT}% loss to the game link of a network game on the loopback address.
+ * Its arguments (after {@code --}, read by the engine's {@link TaskArguments}): {@code --map <name>} (default {@value DemoMaps#ASHEN_FORD}),
+ * {@code --seed <number>}, {@value #HOST_ARGUMENT} {@code <file>}, {@code --tick-hashes <file>}, which writes the state hash after every tick
+ * as one hexadecimal number per line, so that two runs can be compared, and {@value #OUTCOME_ARGUMENT} {@code <file>}, which writes the ticks
+ * and every player's outcome ({@link TaskOutputUtils}). For trying the tick-stamped session: {@value #ROLLBACK_ARGUMENT} makes a host start a
+ * tick-stamped game that allows rollback ({@link SessionRules#TICK_STAMPED_DEFAULTS}), which every machine plays for
+ * {@value #ROLLBACK_TICK_COUNT} ticks (the per-tick hashes are those of the confirmed ticks), and {@value #JITTER_ARGUMENT}
+ * {@code <milliseconds>} adds that much jitter, half of it as latency, and {@value #JITTER_LOSS_PERCENT}% loss to the game link of a network
+ * game on the loopback address.
  */
 public final class DemoNetworkTask implements HeadlessTask {
     /**
@@ -67,9 +72,9 @@ public final class DemoNetworkTask implements HeadlessTask {
      */
     public static final @NotNull String NAME = "network-game";
     /**
-     * The storage path of the replay of the last played network game.
+     * The file name of the replay of the last played network game in the mod's replay folder.
      */
-    public static final @NotNull String NETWORK_REPLAY_PATH = "replays/last-network-game." + EngineReplayFormat.FILE_EXTENSION;
+    public static final @NotNull String NETWORK_REPLAY_NAME = "last-network-game." + EngineReplayFormat.FILE_EXTENSION;
     /**
      * The argument that names the map.
      */
@@ -123,10 +128,6 @@ public final class DemoNetworkTask implements HeadlessTask {
      */
     public static final int TICK_LIMIT = 100000;
     /**
-     * The ticks between two state hash checkpoints of a recorded replay.
-     */
-    public static final int CHECKPOINT_INTERVAL = 100;
-    /**
      * The tick at which the person at each machine of a network game sends a worker to scout.
      */
     public static final int NETWORK_ORDER_TICK = 240;
@@ -135,60 +136,16 @@ public final class DemoNetworkTask implements HeadlessTask {
      */
     public static final long NETWORK_TIMEOUT_MILLIS = 60000L;
 
+    private static final @NotNull Set<@NotNull String> VALUE_OPTIONS = Set.of(MAP_ARGUMENT, SEED_ARGUMENT, TICK_HASHES_ARGUMENT, OUTCOME_ARGUMENT,
+                                                                              HOST_ARGUMENT, JITTER_ARGUMENT);
+    private static final @NotNull Set<@NotNull String> FLAGS = Set.of(BEACON_LINK_HOST_ARGUMENT, BEACON_LINK_JOIN_ARGUMENT, ROLLBACK_ARGUMENT);
     private static final @NotNull String HOST_NAME = "host";
     private static final @NotNull String JOINER_NAME = "joiner";
     private static final @NotNull String PORT_FILE_SUFFIX = ".part";
     private static final long WAIT_NANOS = TimeUnit.MICROSECONDS.toNanos(200L);
     private static final long SEARCH_PAUSE_NANOS = TimeUnit.MILLISECONDS.toNanos(200L);
     private static final long JITTER_LATENCY_DIVISOR = 2L;
-
-    private static long parseSeed(@Nullable String seedText) throws ModException {
-        if (seedText == null) {
-            return DEFAULT_SEED;
-        }
-
-        try {
-            return Long.parseLong(seedText);
-        } catch (NumberFormatException exception) {
-            throw ModException.create(exception, "The seed {0} is not a number.", seedText);
-        }
-    }
-
-    private static long parseMillis(@NotNull String text) throws ModException {
-        long millis;
-
-        try {
-            millis = Long.parseLong(text.trim());
-        } catch (NumberFormatException exception) {
-            throw ModException.create(exception, "The demo argument {0} needs a time in milliseconds, not {1}.", JITTER_ARGUMENT, text);
-        }
-
-        if (millis < 0L) {
-            throw ModException.create("The demo argument {0} needs a time of 0 or more milliseconds, not {1}.", JITTER_ARGUMENT, text);
-        }
-
-        return millis;
-    }
-
-    private static void writeTickHashes(@NotNull Path file, @NotNull List<@NotNull Long> tickHashes) throws IOException {
-        StringBuilder text = new StringBuilder();
-
-        for (long hash : tickHashes) {
-            text.append(Long.toHexString(hash)).append('\n');
-        }
-
-        Files.writeString(file, text, StandardCharsets.UTF_8);
-    }
-
-    private static @NotNull String describeOutcome(@NotNull Game game) {
-        StringBuilder outcomes = new StringBuilder();
-
-        for (int index = 0; index < game.getPlayerCount(); index++) {
-            outcomes.append(' ').append(index).append('=').append(game.getOutcome().getOutcome(game.getPlayer(index)));
-        }
-
-        return outcomes.toString();
-    }
+    private static final int NO_JITTER = 0;
 
     private static void waitBriefly() {
         LockSupport.parkNanos(WAIT_NANOS);
@@ -198,25 +155,21 @@ public final class DemoNetworkTask implements HeadlessTask {
     private final @NotNull DemoContent content;
     private final @NotNull DemoMaps maps;
     private final @NotNull ModFiles files;
-    private final @NotNull List<@NotNull String> arguments;
     private final @NotNull Logger logger;
 
     /**
      * Creates a {@link DemoNetworkTask} instance.
      *
-     * @param content   the demo's content
-     * @param maps      the demo's maps
-     * @param files     the mod's files
-     * @param arguments the demo's own command line arguments, copied
-     * @param logger    the logger of the mod
+     * @param content the demo's content
+     * @param maps    the demo's maps
+     * @param files   the mod's files
+     * @param logger  the logger of the mod
      */
-    public DemoNetworkTask(@NotNull DemoContent content, @NotNull DemoMaps maps, @NotNull ModFiles files,
-                           @NotNull List<@NotNull String> arguments, @NotNull Logger logger) {
-        this.content   = content;
-        this.maps      = maps;
-        this.files     = files;
-        this.arguments = List.copyOf(arguments);
-        this.logger    = logger;
+    public DemoNetworkTask(@NotNull DemoContent content, @NotNull DemoMaps maps, @NotNull ModFiles files, @NotNull Logger logger) {
+        this.content = content;
+        this.maps    = maps;
+        this.files   = files;
+        this.logger  = logger;
     }
 
     /**
@@ -238,20 +191,17 @@ public final class DemoNetworkTask implements HeadlessTask {
      */
     @Override
     public void run(@NotNull ModRun run, @NotNull LaunchRequest request) throws ModException {
+        TaskArguments arguments = TaskArguments.parse(NAME, run.getContext().getArguments(), VALUE_OPTIONS, FLAGS);
         DemoGames games = new DemoGames(run.getGameDefinition(), this.content, this.maps);
 
         if (!(run.getReplayFormats().getFirst() instanceof EngineReplayFormat format)) {
             throw ModException.create("The demo records replays of the engine format only.");
         }
 
-        String mapName = this.findArgument(MAP_ARGUMENT);
-        String seedText = this.findArgument(SEED_ARGUMENT);
-        String hashesFile = this.findArgument(TICK_HASHES_ARGUMENT);
-        String outcomeFile = this.findArgument(OUTCOME_ARGUMENT);
-        String hostFile = this.findArgument(HOST_ARGUMENT);
-        boolean linkHost = this.arguments.contains(BEACON_LINK_HOST_ARGUMENT);
-        boolean linkJoin = this.arguments.contains(BEACON_LINK_JOIN_ARGUMENT);
-        List<Long> tickHashes = new ArrayList<>();
+        Path hostFile = arguments.findPath(HOST_ARGUMENT);
+        boolean linkHost = arguments.has(BEACON_LINK_HOST_ARGUMENT);
+        boolean linkJoin = arguments.has(BEACON_LINK_JOIN_ARGUMENT);
+        TickHashLog tickHashes = new TickHashLog();
         Game game;
 
         if (!linkHost && !linkJoin && hostFile == null && request.getJoin() == null) {
@@ -259,22 +209,21 @@ public final class DemoNetworkTask implements HeadlessTask {
                                       BEACON_LINK_HOST_ARGUMENT, BEACON_LINK_JOIN_ARGUMENT);
         }
 
+        MapReference map = this.requireMap(arguments.find(MAP_ARGUMENT));
+        long seed = arguments.readLong(SEED_ARGUMENT, DEFAULT_SEED);
+        boolean rollback = arguments.has(ROLLBACK_ARGUMENT);
+
         try {
             if (linkHost || linkJoin) {
-                game = this.playLinkGame(games, format, run, this.requireMap(mapName), parseSeed(seedText), linkHost, tickHashes);
+                game = this.playLinkGame(games, format, run, map, seed, linkHost, rollback, tickHashes);
             } else {
-                game = this.playNetworkGame(games, format, run, request.getJoin(), this.requireMap(mapName), parseSeed(seedText), hostFile,
-                                            tickHashes);
+                int jitterMillis = arguments.readInt(JITTER_ARGUMENT, NO_JITTER, NO_JITTER, Integer.MAX_VALUE);
+
+                game = this.playNetworkGame(games, format, run, request.getJoin(), map, seed, hostFile, rollback, jitterMillis, tickHashes);
             }
 
-            if (hashesFile != null) {
-                writeTickHashes(Path.of(hashesFile), tickHashes);
-            }
-
-            if (outcomeFile != null) {
-                Files.writeString(Path.of(outcomeFile), "ticks " + game.getClock().getTick() + '\n' + describeOutcome(game).trim() + '\n',
-                                  StandardCharsets.UTF_8);
-            }
+            TaskOutputUtils.writeTickHashes(arguments.findPath(TICK_HASHES_ARGUMENT), tickHashes.getHashes());
+            TaskOutputUtils.writeOutcome(arguments.findPath(OUTCOME_ARGUMENT), game);
         } catch (IOException exception) {
             throw ModException.create(exception, "The demo game failed: {0}", exception.getMessage());
         }
@@ -296,15 +245,12 @@ public final class DemoNetworkTask implements HeadlessTask {
      */
     private @NotNull Game playNetworkGame(@NotNull DemoGames games, @NotNull EngineReplayFormat format,
                                           @NotNull ModRun run, @Nullable JoinTarget join,
-                                          @NotNull MapReference map, long seed, @Nullable String hostFile,
-                                          @NotNull List<@NotNull Long> tickHashes) throws ModException, IOException {
-        String jitterText = this.findArgument(JITTER_ARGUMENT);
+                                          @NotNull MapReference map, long seed, @Nullable Path hostFile, boolean rollback, int jitterMillis,
+                                          @NotNull TickHashLog tickHashes) throws ModException, IOException {
         DemoNetworkSettings settings = DemoNetworkSettings.ANY_PORTS;
         InetSocketAddress address = join == null ? null : join.findAddress();
 
-        if (jitterText != null) {
-            long jitterMillis = parseMillis(jitterText);
-
+        if (jitterMillis > NO_JITTER) {
             settings = settings.withLink(jitterMillis / JITTER_LATENCY_DIVISOR, jitterMillis, JITTER_LOSS_PERCENT);
         }
 
@@ -316,9 +262,9 @@ public final class DemoNetworkTask implements HeadlessTask {
         }
 
         try {
-            lobby = hostFile != null ? DemoLobby.host(settings, run.getIdentity(), games, HOST_NAME, DemoLobby.createRoomName(HOST_NAME), map,
+            lobby = hostFile != null ? DemoLobby.host(settings, run.getIdentity(), games, HOST_NAME, DemoLobby.createRoomName(HOST_NAME), map, format,
                                                       NetworkClock.SYSTEM)
-                                     : DemoLobby.join(settings, run.getIdentity(), games, JOINER_NAME, address, NetworkClock.SYSTEM);
+                                     : DemoLobby.join(settings, run.getIdentity(), games, JOINER_NAME, address, format, NetworkClock.SYSTEM);
         } catch (IllegalArgumentException exception) {
             throw ModException.create(exception, "The demo cannot join {0}.", join);
         }
@@ -327,14 +273,13 @@ public final class DemoNetworkTask implements HeadlessTask {
 
         try {
             if (hostFile != null) {
-                Path portFile = Path.of(hostFile);
                 Path partFile = Path.of(hostFile + PORT_FILE_SUFFIX);
 
                 Files.writeString(partFile, Integer.toString(lobby.getNetwork().getLocalAddress().getPort()), StandardCharsets.UTF_8);
-                Files.move(partFile, portFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                Files.move(partFile, hostFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             }
 
-            start = this.waitForStart(lobby, seed, deadline);
+            start = this.waitForStart(lobby, seed, rollback, deadline);
         } catch (IOException | ModException | RuntimeException exception) {
             lobby.close();
 
@@ -350,8 +295,8 @@ public final class DemoNetworkTask implements HeadlessTask {
      * to its end, leaves it and writes the replay.
      */
     private @NotNull Game playLinkGame(@NotNull DemoGames games, @NotNull EngineReplayFormat format, @NotNull ModRun run,
-                                       @NotNull MapReference map, long seed, boolean host,
-                                       @NotNull List<@NotNull Long> tickHashes) throws ModException, IOException {
+                                       @NotNull MapReference map, long seed, boolean host, boolean rollback,
+                                       @NotNull TickHashLog tickHashes) throws ModException, IOException {
         BeaconLink beaconLink = run.getServices().findBeaconLink();
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(NETWORK_TIMEOUT_MILLIS);
 
@@ -373,8 +318,9 @@ public final class DemoNetworkTask implements HeadlessTask {
         try {
             this.waitForRegistration(session, deadline);
             lobby = host ? DemoLobby.host(session, run.getIdentity(), games, HOST_NAME, DemoLobby.createRoomName(HOST_NAME), map,
-                                          DemoNetworkSettings.ROOM_CAPACITY, DemoNetworkSettings.DEFAULT_TURN_RATE, "", NetworkClock.SYSTEM)
-                         : DemoLobby.join(session, this.findRoom(session, deadline), run.getIdentity(), games, JOINER_NAME, "", NetworkClock.SYSTEM);
+                                          DemoNetworkSettings.ROOM_CAPACITY, DemoNetworkSettings.DEFAULT_TURN_RATE, "", format, NetworkClock.SYSTEM)
+                         : DemoLobby.join(session, this.findRoom(session, deadline), run.getIdentity(), games, JOINER_NAME, "", format,
+                                          NetworkClock.SYSTEM);
         } catch (IOException | ModException | RuntimeException exception) {
             session.close();
 
@@ -382,7 +328,7 @@ public final class DemoNetworkTask implements HeadlessTask {
         }
 
         try {
-            start = this.waitForStart(lobby, seed, deadline);
+            start = this.waitForStart(lobby, seed, rollback, deadline);
         } catch (IOException | ModException | RuntimeException exception) {
             lobby.close();
 
@@ -399,7 +345,7 @@ public final class DemoNetworkTask implements HeadlessTask {
             LinkFailure failure = session.getFailure();
 
             if (failure != null) {
-                throw ModException.create("Beacon.Link is not available: {0}", DemoNetworkTexts.describe(failure));
+                throw ModException.create("Beacon.Link is not available: {0}", failure.get(Locale.ROOT));
             }
 
             if (System.nanoTime() > deadline) {
@@ -434,16 +380,30 @@ public final class DemoNetworkTask implements HeadlessTask {
         }
     }
 
+    /**
+     * Plays the room's started game to its end, leaves it, writes the replay and closes the room.
+     */
     private <A> @NotNull Game playStartedGame(@NotNull DemoGames games, @NotNull EngineReplayFormat format, @NotNull MapReference map,
                                               @NotNull DemoLobby<A> lobby, @NotNull NetworkGameStart<A> start,
-                                              @NotNull List<@NotNull Long> tickHashes) throws ModException, IOException {
-        try (DemoNetworkGame network = new DemoNetworkGame(lobby, format, CHECKPOINT_INTERVAL)) {
-            this.playNetworkTicks(network, games, tickHashes);
-            network.finishDeparture();
-            this.writeReplay(NETWORK_REPLAY_PATH, format.write(network.getRecorder().createReplay()));
-            this.logOutcome(network.getGame(), "network game on " + map.getName() + " with seed " + start.getSetup().getSeed());
+                                              @NotNull TickHashLog tickHashes) throws ModException, IOException {
+        try (lobby) {
+            NetworkGame<A> network = lobby.getNetworkGame();
+            Game game = network.getGame();
+            GameSession session = network.getSession();
+            NetworkSession networkSession = network.getNetworkSession();
+            ReplayRecorder recorder = lobby.getRecorder();
 
-            return network.getGame();
+            if (game == null || session == null || networkSession == null || recorder == null) {
+                throw Exceptions.newIllegalStateException("The room's game has not started.");
+            }
+
+            this.playNetworkTicks(network, game, session, networkSession, games, tickHashes);
+            network.finish();
+            TaskOutputUtils.writeFile(this.files.getReplaysDirectory().resolve(NETWORK_REPLAY_NAME), format.write(recorder.createReplay()));
+            this.logger.info("DEMO: network game on {0} with seed {1} ended after {2} ticks: {3}", map.getName(), start.getSetup().getSeed(),
+                             game.getClock().getTick(), TaskOutputUtils.describeOutcome(game));
+
+            return game;
         }
     }
 
@@ -451,11 +411,12 @@ public final class DemoNetworkTask implements HeadlessTask {
      * Polls the room until it started: every member says it is ready once it has the map (a joiner once the room is full), and the host starts
      * the game once the room is full and ready, tick-stamped with {@value #ROLLBACK_ARGUMENT}.
      */
-    private <A> @NotNull NetworkGameStart<A> waitForStart(@NotNull DemoLobby<A> room, long seed, long deadline) throws ModException, IOException {
+    private <A> @NotNull NetworkGameStart<A> waitForStart(@NotNull DemoLobby<A> room, long seed, boolean rollback,
+                                                          long deadline) throws ModException, IOException {
         GameLobby<A> lobby = room.getLobby();
         boolean readySent = false;
 
-        if (lobby.isHost() && this.arguments.contains(ROLLBACK_ARGUMENT)) {
+        if (lobby.isHost() && rollback) {
             room.setSessionRules(SessionRules.TICK_STAMPED_DEFAULTS);
         }
 
@@ -475,7 +436,7 @@ public final class DemoNetworkTask implements HeadlessTask {
                 LobbyFailure failure = lobby.getFailure();
 
                 throw ModException.create("The network room ended before the start: {0} {1}", lobby.getLobbyState(),
-                                          failure == null ? "" : DemoNetworkTexts.describe(failure));
+                                          failure == null ? "" : failure.describe(Locale.ROOT));
             }
 
             if (!readySent && local != null && local.getMapState() == LobbyMapState.PRESENT &&
@@ -501,27 +462,20 @@ public final class DemoNetworkTask implements HeadlessTask {
      * {@value #ROLLBACK_TICK_COUNT} ticks, then waits until every tick that ran is final. The hashes are those after each tick's latest run, its
      * final run once the session settled. The person's order goes out once the game reached {@value #NETWORK_ORDER_TICK}.
      */
-    private void playNetworkTicks(@NotNull DemoNetworkGame network, @NotNull DemoGames games, @NotNull List<@NotNull Long> tickHashes) throws ModException {
-        NetworkSession session = network.getNetworkSession();
-        Simulation simulation = session.getSimulation();
-        boolean tickStamped = session.getRules().getKind() == SessionKind.TICK_STAMPED;
+    private void playNetworkTicks(@NotNull NetworkGame<?> network, @NotNull Game game, @NotNull GameSession session,
+                                  @NotNull NetworkSession networkSession, @NotNull DemoGames games,
+                                  @NotNull TickHashLog tickHashes) throws ModException {
+        Simulation simulation = networkSession.getSimulation();
+        boolean tickStamped = networkSession.getRules().getKind() == SessionKind.TICK_STAMPED;
         int tickLimit = tickStamped ? ROLLBACK_TICK_COUNT : TICK_LIMIT;
         long waitStart = System.nanoTime();
         boolean ordered = false;
 
-        simulation.addTickListener((game, tick) -> {
-            long hash = game.computeStateHash();
+        simulation.addTickListener(tickHashes);
 
-            if (tick < tickHashes.size()) {
-                tickHashes.set(tick, hash);
-            } else {
-                tickHashes.add(hash);
-            }
-        });
-
-        while (simulation.getTick() < tickLimit && (tickStamped || !network.isOver())) {
+        while (simulation.getTick() < tickLimit && (tickStamped || !game.getOutcome().isGameOver())) {
             if (!ordered && simulation.getTick() >= NETWORK_ORDER_TICK) {
-                this.sendScout(network, games);
+                this.sendScout(game, session, games);
                 ordered = true;
             }
 
@@ -536,7 +490,7 @@ public final class DemoNetworkTask implements HeadlessTask {
             waitStart = this.waitForNetwork(waitStart, simulation.getTick());
         }
 
-        this.logger.info("DEMO: network game: {0}.", session.getStatistics());
+        this.logger.info("DEMO: network game: {0}.", networkSession.getStatistics());
     }
 
     private long waitForNetwork(long waitStart, int tick) throws ModException {
@@ -552,38 +506,13 @@ public final class DemoNetworkTask implements HeadlessTask {
     /**
      * Submits the person's order to send its first worker to the other start location, a command of the next turn.
      */
-    private void sendScout(@NotNull DemoNetworkGame network, @NotNull DemoGames games) {
-        Player player = network.getLocalPlayer();
-        CommandSink sink = network.getSession().getCommandSink();
-        IssueOrderCommand command = player == null ? null : games.createScoutOrder(network.getGame(), player);
+    private void sendScout(@NotNull Game game, @NotNull GameSession session, @NotNull DemoGames games) {
+        Player player = session.getLocalPlayer();
+        CommandSink sink = session.getCommandSink();
+        IssueOrderCommand command = player == null ? null : games.createScoutOrder(game, player);
 
         if (player != null && sink != null && command != null) {
             sink.submit(player, this.content.getOrders().getOrderCommand(), command);
         }
-    }
-
-    private void writeReplay(@NotNull String storagePath, byte @NotNull [] contents) throws IOException {
-        Path replay = this.files.resolve(storagePath);
-
-        Files.createDirectories(replay.getParent());
-        Files.write(replay, contents);
-    }
-
-    private void logOutcome(@NotNull Game game, @NotNull String description) {
-        this.logger.info("DEMO: {0} ended after {1} ticks:{2}", description, game.getClock().getTick(), describeOutcome(game));
-    }
-
-    private @Nullable String findArgument(@NotNull String name) throws ModException {
-        int index = this.arguments.indexOf(name);
-
-        if (index < 0) {
-            return null;
-        }
-
-        if (index + 1 >= this.arguments.size()) {
-            throw ModException.create("The demo argument {0} needs a value.", name);
-        }
-
-        return this.arguments.get(index + 1);
     }
 }

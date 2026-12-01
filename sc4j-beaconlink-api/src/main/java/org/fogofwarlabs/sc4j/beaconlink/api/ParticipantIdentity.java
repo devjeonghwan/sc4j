@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.beaconlink.api;
 
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
-import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -123,9 +123,7 @@ public final class ParticipantIdentity {
     }
 
     /**
-     * {@return a string representation of the object}
-     *
-     * @implSpec Returns {@link #describe()}.
+     * @return the description of the identity ({@link #describe()}), for logs
      */
     @Override
     public @NotNull String toString() {

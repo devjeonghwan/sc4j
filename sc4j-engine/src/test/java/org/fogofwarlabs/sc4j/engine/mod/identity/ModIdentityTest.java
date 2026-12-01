@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.mod.identity;
 
-import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
-import org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch;
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;

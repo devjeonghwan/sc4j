@@ -2,9 +2,9 @@ package org.fogofwarlabs.sc4j.engine.net.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
-import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute;
 import org.fogofwarlabs.sc4j.net.*;

@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.replay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
-import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.mod;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
@@ -77,6 +78,17 @@ public final class ModContext {
      */
     public @NotNull ModFiles getFiles() {
         return this.files;
+    }
+
+    /**
+     * Creates the map folders of the mod, the folders of the engine's default lobby maps
+     * ({@link org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps}): the mod's map folder ({@link ModFiles#getMapsDirectory()}), searched
+     * with its subfolders, and its subfolder {@value MapFolders#DOWNLOAD_FOLDER} that received maps are saved to.
+     *
+     * @return the created {@link MapFolders} instance
+     */
+    public @NotNull MapFolders createMapFolders() {
+        return MapFolders.of(List.of(this.files.getMapsDirectory()), MapFolders.DOWNLOAD_FOLDER);
     }
 
     /**

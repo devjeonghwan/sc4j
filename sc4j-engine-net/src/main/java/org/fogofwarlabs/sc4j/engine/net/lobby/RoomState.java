@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -30,7 +31,7 @@ public final class RoomState {
      *
      * @param map      the room's map
      * @param slots    the player slots in ascending index order, none held by a member; copied
-     * @param capacity the members the room takes at most, the host included, {@code 1} to {@value LobbyCodec#MAXIMUM_MEMBERS}
+     * @param capacity the members the room takes at most, the host included, {@code 1} to {@value RoomDescription#MAXIMUM_MEMBERS}
      * @param options  the game options
      * @param rules    the rules of the game's session
      * @return the created {@link RoomState} instance
@@ -110,7 +111,7 @@ public final class RoomState {
      * @param map      the room's map
      * @param slots    the player slots in ascending index order; copied
      * @param members  the members in the order they joined, the host first; copied
-     * @param capacity the members the room takes at most, the host included, {@code 1} to {@value LobbyCodec#MAXIMUM_MEMBERS}
+     * @param capacity the members the room takes at most, the host included, {@code 1} to {@value RoomDescription#MAXIMUM_MEMBERS}
      * @param options  the game options
      * @param rules    the rules of the game's session
      * @throws IllegalArgumentException if the slots are not in ascending index order, a slot is held by no member of the room or a member holds
@@ -118,7 +119,7 @@ public final class RoomState {
      */
     public RoomState(@NotNull MapReference map, @NotNull List<@NotNull RoomSlot> slots, @NotNull List<@NotNull RoomMember> members, int capacity,
                      @NotNull GameOptions options, @NotNull SessionRules rules) {
-        if (capacity < 1 || capacity > LobbyCodec.MAXIMUM_MEMBERS || members.size() > capacity) {
+        if (capacity < 1 || capacity > RoomDescription.MAXIMUM_MEMBERS || members.size() > capacity) {
             throw Exceptions.newIllegalArgumentException("The room has {0} members and takes {1}.", members.size(), capacity);
         }
 

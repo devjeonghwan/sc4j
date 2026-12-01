@@ -36,9 +36,9 @@ import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkException;
 import org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments;
 import org.fogofwarlabs.sc4j.runtime.link.RuntimeExitCode;
 import org.fogofwarlabs.sc4j.translate.Translator;
+import org.fogofwarlabs.sc4j.translate.link.LinkTranslator;
 import org.fogofwarlabs.sc4j.translate.service.TranslationPresetUtils;
 import org.fogofwarlabs.sc4j.translate.service.TranslationService;
-import org.fogofwarlabs.sc4j.translate.service.link.LinkTranslator;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationDevice;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationModelOptions;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationPreset;
@@ -146,6 +146,66 @@ public final class RuntimeSession {
         return commandLine;
     }
 
+    private static @NotNull JarModSource readSource(@NotNull Path modJar) throws SessionFailure {
+        try {
+            return JarModSource.read(modJar);
+        } catch (ModException exception) {
+            throw SessionFailure.create(RuntimeExitCode.MOD_FAILURE, exception.getCause(), "{0}", exception.getMessage());
+        }
+    }
+
+    private static @NotNull ModHost openHost(@NotNull JarModSource source, @NotNull ModHostOptions options) throws SessionFailure {
+        try {
+            return ModHost.open(source, options);
+        } catch (ModException exception) {
+            throw SessionFailure.create(RuntimeExitCode.MOD_FAILURE, exception.getCause(), "{0}", exception.getMessage());
+        } catch (IOException exception) {
+            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception, "The settings files or the storage folder cannot be used: {0}",
+                                        exception.getMessage());
+        } catch (SettingValuesException exception) {
+            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null, "The saved settings of {0} are missing or invalid.",
+                                        source.getManifest().getId());
+        }
+    }
+
+    private static void launch(@NotNull ModHost host, @NotNull LaunchRequest request) throws SessionFailure {
+        try {
+            host.launch(request);
+        } catch (ModException exception) {
+            throw SessionFailure.create(RuntimeExitCode.MOD_FAILURE, exception.getCause(), "The mod refused the launch: {0}", exception.getMessage());
+        } catch (IOException | RuntimeException | Error exception) {
+            throw SessionFailure.create(RuntimeExitCode.RUN_FAILURE, exception, "The mod failed while running: {0}", exception.toString());
+        }
+    }
+
+    private static @NotNull ReplayRequest findReplay(@NotNull Path replay, @NotNull ModHost host) throws SessionFailure {
+        List<GameFileFormat<?>> replayFormats = host.getRun().getReplayFormats();
+        ReplayRequest request;
+
+        try {
+            request = ReplayRequest.find(replay, replayFormats);
+        } catch (IOException exception) {
+            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception, "The replay cannot be read: {0} ({1})", replay,
+                                        exception.getMessage());
+        }
+
+        if (request == null) {
+            List<String> names = new ArrayList<>(replayFormats.size());
+
+            for (GameFileFormat<?> known : replayFormats) {
+                names.add(known.getName());
+            }
+
+            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null,
+                                        "The file {0} is no replay of the mod {1}, whose replay formats are {2}.", replay,
+                                        host.getManifest().getId(), names);
+        }
+
+        LOGGER.info("REPLAY: {0} ({1})", replay, request.getFormat().getName());
+
+        return request;
+    }
+
 
     private final @NotNull RuntimeArguments commandLine;
     private final @NotNull ClassLoader modParent;
@@ -172,7 +232,8 @@ public final class RuntimeSession {
     }
 
     /**
-     * @return the link to the launcher that started the run, or {@code null} while the session has no link: before it connects, when the command line names none or when it cannot be connected
+     * @return the link to the launcher that started the run, or {@code null} while the session has no link: before it connects, when the
+     *         command line names none or when it cannot be connected
      */
     public @Nullable LauncherLinkClient getLauncherLink() {
         return this.launcherLink;
@@ -270,38 +331,6 @@ public final class RuntimeSession {
         }
     }
 
-    private static @NotNull JarModSource readSource(@NotNull Path modJar) throws SessionFailure {
-        try {
-            return JarModSource.read(modJar);
-        } catch (ModException exception) {
-            throw SessionFailure.create(RuntimeExitCode.MOD_FAILURE, exception.getCause(), "{0}", exception.getMessage());
-        }
-    }
-
-    private static @NotNull ModHost openHost(@NotNull JarModSource source, @NotNull ModHostOptions options) throws SessionFailure {
-        try {
-            return ModHost.open(source, options);
-        } catch (ModException exception) {
-            throw SessionFailure.create(RuntimeExitCode.MOD_FAILURE, exception.getCause(), "{0}", exception.getMessage());
-        } catch (IOException exception) {
-            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception, "The settings files or the storage folder cannot be used: {0}",
-                                        exception.getMessage());
-        } catch (SettingValuesException exception) {
-            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null, "The saved settings of {0} are missing or invalid.",
-                                        source.getManifest().getId());
-        }
-    }
-
-    private static void launch(@NotNull ModHost host, @NotNull LaunchRequest request) throws SessionFailure {
-        try {
-            host.launch(request);
-        } catch (ModException exception) {
-            throw SessionFailure.create(RuntimeExitCode.MOD_FAILURE, exception.getCause(), "The mod refused the launch: {0}", exception.getMessage());
-        } catch (IOException | RuntimeException | Error exception) {
-            throw SessionFailure.create(RuntimeExitCode.RUN_FAILURE, exception, "The mod failed while running: {0}", exception.toString());
-        }
-    }
-
     private void runTool(@NotNull ModHost host, @NotNull String toolId) throws SessionFailure {
         try {
             this.toolStatus = host.runTool(toolId, this.commandLine.getModArguments());
@@ -333,33 +362,6 @@ public final class RuntimeSession {
                                           .setReplay(replayRequest)
                                           .setJoin(join)
                                           .build();
-    }
-
-    private static @NotNull ReplayRequest findReplay(@NotNull Path replay, @NotNull ModHost host) throws SessionFailure {
-        List<GameFileFormat<?>> replayFormats = host.getRun().getReplayFormats();
-        ReplayRequest request;
-
-        try {
-            request = ReplayRequest.find(replay, replayFormats);
-        } catch (IOException exception) {
-            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception, "The replay cannot be read: {0} ({1})", replay,
-                                        exception.getMessage());
-        }
-
-        if (request == null) {
-            List<String> names = new ArrayList<>(replayFormats.size());
-
-            for (GameFileFormat<?> known : replayFormats) {
-                names.add(known.getName());
-            }
-
-            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null, "The file {0} is no replay of the mod {1}, whose replay formats are {2}.",
-                                        replay, host.getManifest().getId(), names);
-        }
-
-        LOGGER.info("REPLAY: {0} ({1})", replay, request.getFormat().getName());
-
-        return request;
     }
 
     /**
@@ -581,6 +583,7 @@ public final class RuntimeSession {
                 throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null, "The seed {0} is invalid: {1}", seed, exception.getMessage());
             }
         }
+
         LOGGER.info("BEACON.LINK: {0} seeds, peers file {1}", seeds.size(), this.commandLine.getPeersFile());
 
         return ClientSetup.of(account, seeds, this.commandLine.getPeersFile());

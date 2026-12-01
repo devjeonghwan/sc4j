@@ -19,9 +19,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Translates with the models of one preset on one worker thread of low priority. Requests wait in a queue, {@link
- * org.fogofwarlabs.sc4j.translate.TranslationPriority#CHAT} before {@link org.fogofwarlabs.sc4j.translate.TranslationPriority#BATCH}, each
- * priority in arrival order. The models are loaded when a request first needs them and closed after the idle time without requests; a
+ * Translates with the models of one preset on one worker thread of low priority. Requests wait in a queue,
+ * {@link org.fogofwarlabs.sc4j.translate.TranslationPriority#INTERACTIVE} before
+ * {@link org.fogofwarlabs.sc4j.translate.TranslationPriority#BACKGROUND}, each priority in arrival order. The models are loaded when a request first needs them and closed after the idle time without requests; a
  * model that fails to load is tried again after the idle time.
  * <p>
  * A request is decided in this order: the text runs between the protected spans are what is translated, and a text longer than the

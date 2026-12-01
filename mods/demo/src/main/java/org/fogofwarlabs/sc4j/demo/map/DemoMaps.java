@@ -8,9 +8,9 @@ import org.fogofwarlabs.sc4j.engine.map.MapCatalog;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapSource;
 import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
+import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps;
-import org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

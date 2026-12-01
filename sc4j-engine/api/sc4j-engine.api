@@ -45,7 +45,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene imp
   public org.fogofwarlabs.sc4j.engine.client.app.GameFileEntry getSelectedEntry();
   public org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Backdrop getBackdrop();
   public org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene(java.lang.String, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Source, org.fogofwarlabs.sc4j.engine.game.TickRate, org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Listener);
-  public org.fogofwarlabs.sc4j.engine.client.community.TableBox getTable();
+  public org.fogofwarlabs.sc4j.engine.client.ui.TableBox getTable();
   public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer getLayer();
   public static final int BACK_ID = 5;
   public static final int LIST_ID = 2;
@@ -54,8 +54,8 @@ public final class org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene imp
   public static final int TITLE_ID = 1;
   public static final java.util.List<java.lang.String> HEADERS;
   public static java.util.List<java.lang.String> describe(org.fogofwarlabs.sc4j.engine.client.app.GameFileEntry, org.fogofwarlabs.sc4j.engine.game.TickRate, java.util.function.Function<org.fogofwarlabs.sc4j.engine.game.PlayerSlot, java.lang.String>);
-  public static org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene createReplayList(java.lang.String, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, java.lang.String, org.fogofwarlabs.sc4j.engine.game.TickRate, org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Listener);
-  public static org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene createSaveList(java.lang.String, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, java.lang.String, org.fogofwarlabs.sc4j.engine.game.TickRate, org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Listener);
+  public static org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene createReplayList(java.lang.String, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, org.fogofwarlabs.sc4j.engine.game.TickRate, org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Listener);
+  public static org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene createSaveList(java.lang.String, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, org.fogofwarlabs.sc4j.engine.game.TickRate, org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene$Listener);
   public void close();
   public void draw(java.lang.Object) throws java.io.IOException;
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas) throws java.io.IOException;
@@ -111,18 +111,6 @@ public final class org.fogofwarlabs.sc4j.engine.client.app.SceneClient implement
   public void start(org.fogofwarlabs.sc4j.engine.client.app.ClientFactory) throws org.fogofwarlabs.sc4j.engine.mod.ModException, java.io.IOException;
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.community.ChatLogBox extends org.fogofwarlabs.sc4j.engine.client.ui.Widget {
-  protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
-  public boolean activate();
-  public boolean handleWheel(int);
-  public boolean isPressable();
-  public int getScrolledRows();
-  public java.util.List<java.lang.String> getTexts();
-  public org.fogofwarlabs.sc4j.engine.client.community.ChatLogBox(int);
-  public void addLine(java.lang.String, int);
-  public void clear();
-}
-
 public final class org.fogofwarlabs.sc4j.engine.client.community.RoomFilter {
   public <A> java.util.List<org.fogofwarlabs.sc4j.net.discovery.FoundRoom<A>> select(java.util.List<org.fogofwarlabs.sc4j.net.discovery.FoundRoom<A>>);
   public <A> java.util.List<org.fogofwarlabs.sc4j.net.discovery.FoundRoom<A>> select(java.util.List<org.fogofwarlabs.sc4j.net.discovery.FoundRoom<A>>, org.fogofwarlabs.sc4j.engine.client.community.RoomFilter$ModFilter);
@@ -143,41 +131,6 @@ public final class org.fogofwarlabs.sc4j.engine.client.community.RoomFilter {
 public interface org.fogofwarlabs.sc4j.engine.client.community.RoomFilter$ModFilter {
   public default boolean accepts(org.fogofwarlabs.sc4j.net.discovery.FoundRoom<?>);
   public default java.util.List<java.lang.String> getSearchTexts(org.fogofwarlabs.sc4j.net.discovery.FoundRoom<?>);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.client.community.TableBox extends org.fogofwarlabs.sc4j.engine.client.ui.Widget {
-  protected boolean onPressed(float, float);
-  protected boolean onReleased(float, float);
-  protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
-  public boolean activate();
-  public boolean handleKey(org.fogofwarlabs.sc4j.engine.client.ui.UiKey);
-  public boolean handleWheel(int);
-  public boolean isFocusable();
-  public boolean isPressable();
-  public int getSelection();
-  public int getVisibleRowCount();
-  public java.util.List<org.fogofwarlabs.sc4j.engine.client.community.TableRow> getRows();
-  public org.fogofwarlabs.sc4j.engine.client.community.TableBox(int, float[], java.util.List<java.lang.String>, boolean);
-  public static final int NO_SELECTION = -1;
-  public void setRows(java.util.List<org.fogofwarlabs.sc4j.engine.client.community.TableRow>);
-  public void setSelection(int);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.client.community.TableRow {
-  public boolean equals(java.lang.Object);
-  public int getColor();
-  public int hashCode();
-  public java.lang.String toString();
-  public java.util.List<java.lang.String> getCells();
-  public org.fogofwarlabs.sc4j.engine.client.community.TableRow(java.util.List<java.lang.String>, int, org.fogofwarlabs.sc4j.net.LatencyClass);
-  public org.fogofwarlabs.sc4j.net.LatencyClass getLatency();
-}
-
-public final class org.fogofwarlabs.sc4j.engine.client.lobby.RecentMaps {
-  public java.util.List<java.lang.String> getMaps();
-  public static final int MAXIMUM_COUNT = 10;
-  public static org.fogofwarlabs.sc4j.engine.client.lobby.RecentMaps read(java.nio.file.Path);
-  public void add(java.lang.String);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.mod.HeadlessTask {
@@ -221,6 +174,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.ModContext {
   public java.util.List<java.lang.String> getArguments();
   public java.util.Locale getLocale();
   public org.fogofwarlabs.sc4j.base.log.Logger getLogger();
+  public org.fogofwarlabs.sc4j.engine.map.storage.MapFolders createMapFolders();
   public org.fogofwarlabs.sc4j.engine.mod.ModContext(org.fogofwarlabs.sc4j.manifest.ModManifest, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues, org.fogofwarlabs.sc4j.install.ModFiles, java.util.Locale, java.util.List<java.lang.String>, org.fogofwarlabs.sc4j.base.log.Logger, org.fogofwarlabs.sc4j.translate.Translator);
   public org.fogofwarlabs.sc4j.install.ModFiles getFiles();
   public org.fogofwarlabs.sc4j.manifest.ModManifest getManifest();
@@ -233,10 +187,8 @@ public final class org.fogofwarlabs.sc4j.engine.mod.ModException extends java.la
   public static org.fogofwarlabs.sc4j.engine.mod.ModException create(java.lang.Throwable, java.lang.String, java.lang.Object...);
 }
 
-public interface org.fogofwarlabs.sc4j.engine.mod.ModGames {
+public interface org.fogofwarlabs.sc4j.engine.mod.ModGames extends org.fogofwarlabs.sc4j.engine.game.GameSource {
   public abstract java.util.List<org.fogofwarlabs.sc4j.engine.game.MapReference> getMaps();
-  public abstract org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>> getCommands();
-  public abstract org.fogofwarlabs.sc4j.engine.game.Game createGame(org.fogofwarlabs.sc4j.engine.game.GameSetup);
   public abstract org.fogofwarlabs.sc4j.engine.game.GameSetup createSetup(org.fogofwarlabs.sc4j.engine.game.MapReference, long);
   public abstract org.fogofwarlabs.sc4j.engine.game.GameSetupCodec getSetupCodec();
   public abstract org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps getLobbyMaps();
@@ -359,7 +311,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.identity.ModContentDigestUti
   public static byte[] compute(java.nio.file.Path) throws java.io.IOException;
 }
 
-public final class org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity implements org.fogofwarlabs.sc4j.engine.identity.SessionIdentity {
+public final class org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity implements org.fogofwarlabs.sc4j.base.identity.SessionIdentity {
   public boolean equals(java.lang.Object);
   public byte[] getContentDigest();
   public byte[] getDataDigest();
@@ -374,7 +326,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity impleme
 public final class org.fogofwarlabs.sc4j.engine.mod.task.NetworkTestTask implements org.fogofwarlabs.sc4j.engine.mod.HeadlessTask {
   public java.lang.String getName();
   public org.fogofwarlabs.sc4j.engine.mod.task.NetworkTestTask();
-  public static <A> java.util.List<java.lang.Long> play(org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.net.GameNetwork<A>, org.fogofwarlabs.sc4j.net.GameNetwork<A>, A, org.fogofwarlabs.sc4j.engine.game.MapReference, long, int, org.fogofwarlabs.sc4j.engine.session.SessionRules) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
+  public static <A> java.util.List<java.lang.Long> play(org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.net.GameNetwork<A>, org.fogofwarlabs.sc4j.net.GameNetwork<A>, A, org.fogofwarlabs.sc4j.engine.game.MapReference, long, int, org.fogofwarlabs.sc4j.engine.session.SessionRules, org.fogofwarlabs.sc4j.net.NetworkClock) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
   public static final int DEFAULT_TICKS = 1000;
   public static final int LATENCY_TURNS = 2;
   public static final int TICKS_PER_TURN = 2;
@@ -421,4 +373,18 @@ public final class org.fogofwarlabs.sc4j.engine.mod.task.TaskArguments {
   public java.nio.file.Path findPath(java.lang.String) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
   public long readLong(java.lang.String, long) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
   public static org.fogofwarlabs.sc4j.engine.mod.task.TaskArguments parse(java.lang.String, java.util.List<java.lang.String>, java.util.Set<java.lang.String>, java.util.Set<java.lang.String>) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.mod.task.TaskOutputUtils {
+  public static java.lang.String describeOutcome(org.fogofwarlabs.sc4j.engine.game.Game);
+  public static org.fogofwarlabs.sc4j.engine.game.MapReference requireMap(java.lang.String, org.fogofwarlabs.sc4j.engine.mod.ModGames, java.lang.String) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
+  public static void writeFile(java.nio.file.Path, byte[]) throws java.io.IOException;
+  public static void writeOutcome(java.nio.file.Path, org.fogofwarlabs.sc4j.engine.game.Game) throws java.io.IOException;
+  public static void writeTickHashes(java.nio.file.Path, java.util.List<java.lang.Long>) throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.mod.task.TickHashLog implements org.fogofwarlabs.sc4j.engine.simulation.TickListener {
+  public java.util.List<java.lang.Long> getHashes();
+  public org.fogofwarlabs.sc4j.engine.mod.task.TickHashLog();
+  public void onTick(org.fogofwarlabs.sc4j.engine.game.Game, int);
 }

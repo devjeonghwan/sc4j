@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
-import org.fogofwarlabs.sc4j.demo.net.DemoNetworkGame;
+import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
 import org.fogofwarlabs.sc4j.engine.client.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
@@ -27,6 +27,8 @@ import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
+import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
@@ -44,7 +46,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Plays a demo game: the person against the computer in a local session, or a network game ({@link DemoNetworkGame}) of the people at two machines,
+ * Plays a demo game: the person against the computer in a local session, or the started network game of a room ({@link DemoLobby}) of the
+ * people at two machines,
  * shown on the {@link DemoGameScreen} with the engine command card of the selection ({@link StandardCommandCardSource}: move, stop, attack
  * (attack-move on the ground or the minimap), patrol, hold position, gather, what the requirements let the selected worker build or building train,
  * rally for a producer, and cancel) with the queue panel, whose slots cancel on a press, and the demo's right press ({@link DemoSmartAction}). The
@@ -134,11 +137,43 @@ public final class DemoGameScene implements ClientScene {
         return hotkeys;
     }
 
+    /**
+     * Gives the started game of a room.
+     *
+     * @param room the room
+     * @return the started game
+     * @throws IllegalStateException if the room's game has not started
+     */
+    private static @NotNull NetworkGameStart<?> requireStart(@NotNull DemoLobby<?> room) {
+        NetworkGameStart<?> start = room.getNetworkGame().getStart();
+
+        if (start == null) {
+            throw Exceptions.newIllegalStateException("The room's game has not started.");
+        }
+
+        return start;
+    }
+
+    /**
+     * Answers the other machines of a network game between ticks.
+     *
+     * @param network the network game
+     * @throws java.io.UncheckedIOException if the network fails
+     */
+    private static void pollNetwork(@NotNull NetworkGame<?> network) {
+        try {
+            network.poll();
+        } catch (IOException exception) {
+            throw Exceptions.newUncheckedIOException(exception);
+        }
+    }
+
 
     private final @NotNull DemoClient demo;
     private final @NotNull MainMenuScene menu;
     private final @NotNull GameSetup setup;
-    private final @Nullable DemoNetworkGame network;
+    private final @Nullable DemoLobby<?> room;
+    private final @Nullable NetworkGame<?> network;
     private final @NotNull SimulationPacer pacer;
 
     private @Nullable Game game;
@@ -162,22 +197,24 @@ public final class DemoGameScene implements ClientScene {
     }
 
     /**
-     * Creates a {@link DemoGameScene} instance of a network game; the game's first tick runs when the scene opens. The scene closes the
-     * network game.
+     * Creates a {@link DemoGameScene} instance of a room's started network game; the game's first tick runs when the scene opens. The scene
+     * closes the room.
      *
-     * @param demo    the demo's shared services
-     * @param menu    the main menu the game returns to
-     * @param network the network game of this machine
+     * @param demo the demo's shared services
+     * @param menu the main menu the game returns to
+     * @param room the room of this machine, whose network game started
+     * @throws IllegalStateException if the room's game has not started
      */
-    public DemoGameScene(@NotNull DemoClient demo, @NotNull MainMenuScene menu, @NotNull DemoNetworkGame network) {
-        this(demo, menu, network.getStart().getSetup(), network);
+    public DemoGameScene(@NotNull DemoClient demo, @NotNull MainMenuScene menu, @NotNull DemoLobby<?> room) {
+        this(demo, menu, requireStart(room).getSetup(), room);
     }
 
-    private DemoGameScene(@NotNull DemoClient demo, @NotNull MainMenuScene menu, @NotNull GameSetup setup, @Nullable DemoNetworkGame network) {
+    private DemoGameScene(@NotNull DemoClient demo, @NotNull MainMenuScene menu, @NotNull GameSetup setup, @Nullable DemoLobby<?> room) {
         this.demo    = demo;
         this.menu    = menu;
         this.setup   = setup;
-        this.network = network;
+        this.room    = room;
+        this.network = room == null ? null : room.getNetworkGame();
         this.pacer   = new SimulationPacer(demo.getGames().getDefinition().getTickRate());
 
         this.game          = null;
@@ -214,7 +251,7 @@ public final class DemoGameScene implements ClientScene {
     /**
      * @return the network game, or {@code null} for a local game
      */
-    public @Nullable DemoNetworkGame getNetwork() {
+    public @Nullable NetworkGame<?> getNetwork() {
         return this.network;
     }
 
@@ -237,18 +274,27 @@ public final class DemoGameScene implements ClientScene {
     @Override
     public void open(@NotNull SceneClient context) throws IOException {
         DemoOrders orders = this.demo.getContent().getOrders();
-        DemoNetworkGame networkGame = this.network;
+        DemoLobby<?> networkRoom = this.room;
+        NetworkGame<?> networkGame = this.network;
         MapModel map = this.demo.getMaps().require(this.setup);
         Game created;
         Player person;
         GameSession session;
         ReplayRecorder startedRecorder;
 
-        if (networkGame != null) {
-            created         = networkGame.getGame();
+        if (networkRoom != null && networkGame != null) {
+            Game startedGame = networkGame.getGame();
+            GameSession startedSession = networkGame.getSession();
+            ReplayRecorder roomRecorder = networkRoom.getRecorder();
+
+            if (startedGame == null || startedSession == null || roomRecorder == null) {
+                throw Exceptions.newIllegalStateException("The room's game has not started.");
+            }
+
+            created         = startedGame;
             person          = networkGame.getLocalPlayer();
-            session         = networkGame.getSession();
-            startedRecorder = networkGame.getRecorder();
+            session         = startedSession;
+            startedRecorder = roomRecorder;
         } else {
             created         = this.demo.getGames().createGame(this.setup);
             person          = created.getPlayer(DemoGames.FIRST_SLOT);
@@ -285,8 +331,8 @@ public final class DemoGameScene implements ClientScene {
 
         WaitingDialog waitingDialog = startedScreen.getScreen().getWaitingDialog();
 
-        if (networkGame != null && waitingDialog != null) {
-            List<RoomMember> members = networkGame.getStart().getRoom().getMembers();
+        if (networkRoom != null && waitingDialog != null) {
+            List<RoomMember> members = requireStart(networkRoom).getRoom().getMembers();
 
             waitingDialog.setPeerNames(peer -> findMemberName(members, peer));
         }
@@ -329,11 +375,11 @@ public final class DemoGameScene implements ClientScene {
         this.lastTime = time;
 
         if (this.ended) {
-            DemoNetworkGame networkGame = this.network;
+            NetworkGame<?> networkGame = this.network;
 
             // A network game keeps answering the other machine until this machine's departure is complete.
             if (networkGame != null && !networkGame.isDepartureComplete()) {
-                networkGame.poll();
+                pollNetwork(networkGame);
             }
 
             return;
@@ -344,7 +390,7 @@ public final class DemoGameScene implements ClientScene {
         this.pacer.update(elapsed, () -> !current.getOutcome().isGameOver() && this.runTick(playing));
         shown.update(elapsed);
 
-        DemoNetworkGame networkGame = this.network;
+        NetworkGame<?> networkGame = this.network;
 
         // A tick-stamped game ends only once the ticks that decided it are confirmed.
         if (current.getOutcome().isGameOver() && (networkGame == null || networkGame.update()) && current.getOutcome().isGameOver()) {
@@ -441,7 +487,7 @@ public final class DemoGameScene implements ClientScene {
     }
 
     private boolean runTick(@NotNull GameSession playing) {
-        DemoNetworkGame networkGame = this.network;
+        NetworkGame<?> networkGame = this.network;
 
         return networkGame != null ? networkGame.runTick() : playing.runTick();
     }
@@ -525,7 +571,7 @@ public final class DemoGameScene implements ClientScene {
         }
 
         String name = REPLAY_PREFIX + this.setup.getSeed() + "." + EngineReplayFormat.FILE_EXTENSION;
-        Path file = this.demo.getClient().getRun().getContext().getFiles().resolve(DemoClient.REPLAY_FOLDER + "/" + name);
+        Path file = this.demo.getClient().getRun().getContext().getFiles().getReplaysDirectory().resolve(name);
 
         try {
             Files.createDirectories(file.getParent());
@@ -571,18 +617,18 @@ public final class DemoGameScene implements ClientScene {
 
     /**
      * Closes the scene: releases what it holds, the screen's pictures and a network game, which this machine leaves; it answers the other
-     * machine until the departure is complete ({@link DemoNetworkGame#finishDeparture()}) before it closes the game's endpoint.
+     * machine until the departure is complete ({@link NetworkGame#finish()}) before it closes the room.
      */
     @Override
     public void close() {
         DemoGameScreen shown = this.screen;
-        DemoNetworkGame networkGame = this.network;
+        DemoLobby<?> networkRoom = this.room;
 
         this.screen = null;
 
-        if (networkGame != null) {
-            networkGame.finishDeparture();
-            networkGame.close();
+        if (networkRoom != null) {
+            networkRoom.getNetworkGame().finish();
+            networkRoom.close();
         }
 
         if (shown != null) {

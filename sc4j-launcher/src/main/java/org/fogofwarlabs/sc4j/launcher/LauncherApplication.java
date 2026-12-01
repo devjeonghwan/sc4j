@@ -13,7 +13,7 @@ import org.fogofwarlabs.sc4j.launcher.session.LauncherSession;
 import org.fogofwarlabs.sc4j.launcher.translation.LauncherTranslation;
 import org.fogofwarlabs.sc4j.launcher.ui.LauncherWindow;
 import org.fogofwarlabs.sc4j.launcher.ui.session.ChatTone;
-import org.fogofwarlabs.sc4j.translate.service.link.TranslationLinkService;
+import org.fogofwarlabs.sc4j.translate.link.TranslationLinkService;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

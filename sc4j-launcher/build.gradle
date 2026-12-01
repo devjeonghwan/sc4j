@@ -25,6 +25,7 @@ dependencies {
     implementation project(':sc4j-catalog')
     implementation project(':sc4j-runtime-link')
     implementation project(':sc4j-translate-service')
+    implementation project(':sc4j-translate-link')
 
     // The native libraries of the translation service (CTranslate2 and JavaCPP) for lib/natives of the distribution.
     nativeLibraries project(path: ':sc4j-translate-service', configuration: 'nativeLibraries')

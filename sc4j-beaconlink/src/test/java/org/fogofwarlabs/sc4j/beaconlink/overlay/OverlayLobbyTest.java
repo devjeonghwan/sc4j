@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.beaconlink.overlay;
 
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
@@ -8,7 +9,6 @@ import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.game.*;
-import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;

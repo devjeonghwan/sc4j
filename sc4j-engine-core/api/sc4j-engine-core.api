@@ -1,36 +1,3 @@
-public interface org.fogofwarlabs.sc4j.engine.identity.SessionIdentity {
-  public abstract byte[] getContentDigest();
-  public abstract byte[] getDataDigest();
-  public abstract java.lang.String getEngineVersion();
-  public abstract java.lang.String getModId();
-  public abstract org.fogofwarlabs.sc4j.base.version.SemanticVersion getModVersion();
-  public default java.lang.String describe();
-  public default org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch findMismatch(org.fogofwarlabs.sc4j.engine.identity.SessionIdentity);
-  public default void write(java.io.DataOutput) throws java.io.IOException;
-  public static final int MAXIMUM_DIGEST_LENGTH = 255;
-  public static final int SHORT_DIGEST_LENGTH = 8;
-  public static int hashCode(org.fogofwarlabs.sc4j.engine.identity.SessionIdentity);
-  public static org.fogofwarlabs.sc4j.engine.identity.SessionIdentity of(java.lang.String, java.lang.String, org.fogofwarlabs.sc4j.base.version.SemanticVersion, byte[], byte[]);
-  public static org.fogofwarlabs.sc4j.engine.identity.SessionIdentity read(java.io.DataInput) throws java.io.IOException;
-}
-
-public final class org.fogofwarlabs.sc4j.engine.identity.SessionIdentityException extends java.io.IOException {
-  public org.fogofwarlabs.sc4j.engine.identity.SessionIdentity getRecordedIdentity();
-  public org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch getMismatch();
-  public static org.fogofwarlabs.sc4j.engine.identity.SessionIdentityException create(java.lang.String, org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch, org.fogofwarlabs.sc4j.engine.identity.SessionIdentity, org.fogofwarlabs.sc4j.engine.identity.SessionIdentity);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch> {
-  public java.lang.String getDescription();
-  public static final org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch ENGINE_VERSION;
-  public static final org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch IDENTITY_DATA;
-  public static final org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch MOD_CONTENT;
-  public static final org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch MOD_ID;
-  public static final org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch MOD_VERSION;
-  public static org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch[] values();
-}
-
 public final class org.fogofwarlabs.sc4j.engine.math.FixedPointUtils {
   public static final int FRACTION_BITS = 8;
   public static final int ONE = 256;

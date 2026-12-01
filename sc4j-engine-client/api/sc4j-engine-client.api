@@ -1178,7 +1178,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.HudStyles {
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.world.layer.StatusBar> STATUS_BAR;
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.hud.HudText extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.hud.HudText> {
+public final class org.fogofwarlabs.sc4j.engine.client.hud.HudText extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.hud.HudText> implements org.fogofwarlabs.sc4j.base.text.TranslatedText {
   public java.lang.String format(java.util.Locale, java.lang.Object...);
   public java.lang.String get(java.util.Locale);
   public java.lang.String getTranslationKey();
@@ -2386,6 +2386,18 @@ public interface org.fogofwarlabs.sc4j.engine.client.ui.Button$Listener {
   public abstract void onActivated(org.fogofwarlabs.sc4j.engine.client.ui.Button, int);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.client.ui.ChatLogBox extends org.fogofwarlabs.sc4j.engine.client.ui.Widget {
+  protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
+  public boolean activate();
+  public boolean handleWheel(int);
+  public boolean isPressable();
+  public int getScrolledRows();
+  public java.util.List<java.lang.String> getTexts();
+  public org.fogofwarlabs.sc4j.engine.client.ui.ChatLogBox(int);
+  public void addLine(java.lang.String, int);
+  public void clear();
+}
+
 public class org.fogofwarlabs.sc4j.engine.client.ui.CheckBox extends org.fogofwarlabs.sc4j.engine.client.ui.Widget {
   protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   public boolean activate();
@@ -2540,6 +2552,34 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.ScrollBar extends org.fogofw
   public final void setValue(int);
   public org.fogofwarlabs.sc4j.engine.client.ui.ScrollBar();
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin<org.fogofwarlabs.sc4j.engine.client.ui.ScrollBar>> SKIN;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.ui.TableBox extends org.fogofwarlabs.sc4j.engine.client.ui.Widget {
+  protected boolean onPressed(float, float);
+  protected boolean onReleased(float, float);
+  protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
+  public boolean activate();
+  public boolean handleKey(org.fogofwarlabs.sc4j.engine.client.ui.UiKey);
+  public boolean handleWheel(int);
+  public boolean isFocusable();
+  public boolean isPressable();
+  public int getSelection();
+  public int getVisibleRowCount();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.TableRow> getRows();
+  public org.fogofwarlabs.sc4j.engine.client.ui.TableBox(int, float[], java.util.List<java.lang.String>, boolean);
+  public static final int NO_SELECTION = -1;
+  public void setRows(java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.TableRow>);
+  public void setSelection(int);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.ui.TableRow {
+  public boolean equals(java.lang.Object);
+  public int getColor();
+  public int hashCode();
+  public java.lang.String toString();
+  public java.util.List<java.lang.String> getCells();
+  public org.fogofwarlabs.sc4j.engine.client.ui.TableRow(java.util.List<java.lang.String>, int, org.fogofwarlabs.sc4j.net.LatencyClass);
+  public org.fogofwarlabs.sc4j.net.LatencyClass getLatency();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment> {

@@ -1,11 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.mod;
 
-import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
-import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
+import org.fogofwarlabs.sc4j.engine.game.GameSource;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps;
 import org.jetbrains.annotations.NotNull;
@@ -15,11 +14,11 @@ import java.util.List;
 /**
  * Creates a mod's games for the parts of the engine that run games without the mod's own code, such as the default headless tasks
  * ({@link org.fogofwarlabs.sc4j.engine.mod.task}): the maps the mod offers, a setup of a game of computer players on one of them, a game of
- * a setup in its start state, and what a network game needs (the wire form of a setup, the command types, the maps of a lobby). How a game ends
- * is the game's own outcome ({@link Game#getOutcome()}).
+ * a setup in its start state with its command types ({@link GameSource}, which a network game takes as it is), and what a network lobby needs
+ * (the wire form of a setup, the maps of a lobby). How a game ends is the game's own outcome ({@link Game#getOutcome()}).
  * A mod registers a {@link Factory} ({@link ModRegistration#registerGames}); the mod host creates the games once the game definition is built.
  */
-public interface ModGames {
+public interface ModGames extends GameSource {
     /**
      * Creates the games of a mod from its built game definition.
      */
@@ -50,11 +49,6 @@ public interface ModGames {
     @NotNull GameSetupCodec getSetupCodec();
 
     /**
-     * @return the command types of the mod's games by id
-     */
-    @NotNull CommandRegistry<? extends CommandType<?>> getCommands();
-
-    /**
      * Creates the setup of a game of computer players on a map, every playing slot of the map taken.
      *
      * @param map  the map, one of {@link #getMaps()}
@@ -63,13 +57,4 @@ public interface ModGames {
      * @throws IllegalArgumentException if the mod has no such map
      */
     @NotNull GameSetup createSetup(@NotNull MapReference map, long seed);
-
-    /**
-     * Creates a game of a setup in its start state, ready for its first tick.
-     *
-     * @param setup the setup, whose map is one of the mod's
-     * @return the created game
-     * @throws IllegalArgumentException if the mod has no map of the setup
-     */
-    @NotNull Game createGame(@NotNull GameSetup setup);
 }

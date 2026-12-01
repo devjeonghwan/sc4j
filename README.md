@@ -34,10 +34,10 @@ This repository holds the engine, the runtime, the launcher, Beacon.Link and the
 
 | Path | Contents |
 |---|---|
-| `sc4j-base` | exceptions, logging, binary, file, JSON and text helpers |
+| `sc4j-base` | exceptions, logging, binary, file, JSON and text helpers, session identity |
 | `sc4j-install` | install layout, files of each owner (mod, launcher, Beacon.Link, translation), installation records |
 | `sc4j-mod-manifest` | mod manifest `sc4j-mod.json`, settings, versions |
-| `sc4j-engine-core` | fixed-point math, players, session identity |
+| `sc4j-engine-core` | fixed-point math, players |
 | `sc4j-engine-asset` | resource models, typed resource provider, standard data pack resources |
 | `sc4j-engine-sim` | game, units, state hash, terrain, map grid, content, default systems, orders, commands, pack content, maps, replays, saves |
 | `sc4j-net` | network layer without the simulation: datagram links and ports, local network, room key tag, reliable stream, payload transfer, room directory |
@@ -51,7 +51,8 @@ This repository holds the engine, the runtime, the launcher, Beacon.Link and the
 | `sc4j-launcher` | the launcher (JavaFX) |
 | `sc4j-runtime-link` | the runtime process contract (`RuntimeArguments`, `RuntimeExitCode`) and the local channel between the launcher and the runtimes it starts: token, frames, named services |
 | `sc4j-translate` | the translation contract that mods see: translator, request with its context (text kind, description, glossary), translation, status |
-| `sc4j-translate-service` | chat translation: model presets and their download, the Index-Translate-2B preset (llama.cpp through llama-java, GPU or CPU), the NLLB presets (SentencePiece, CTranslate2), the fastText language identifier, the service and its cache, the service on the launcher link |
+| `sc4j-translate-service` | chat translation: model presets and their download, the Index-Translate-2B preset (llama.cpp through llama-java, GPU or CPU), the NLLB presets (SentencePiece, CTranslate2), the fastText language identifier, the service and its cache |
+| `sc4j-translate-link` | the translation service on the launcher link: the launcher's service for its runtimes, the runtime's translator that sends to it |
 | `sc4j-catalog` | what is published: GitHub releases, the check for a newer release, the mod catalog; used by the launcher, shipped by the runtime for mods |
 | `sc4j-beaconlink-protocol`, `-peer`, `-node`, `sc4j-beaconlink` | Beacon.Link wire protocol, peer library, headless node, client |
 | `sc4j-beaconlink-api`, `sc4j-beaconlink-chat` | Beacon.Link and community interfaces; channel chat and community texts (no simulation) |

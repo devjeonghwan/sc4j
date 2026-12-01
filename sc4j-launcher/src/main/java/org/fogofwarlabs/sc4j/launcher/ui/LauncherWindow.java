@@ -9,9 +9,7 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
-import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
-import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
@@ -19,39 +17,26 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountBackup;
-import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
-import org.fogofwarlabs.sc4j.catalog.github.ReleaseProblem;
-import org.fogofwarlabs.sc4j.catalog.mods.ModRelease;
 import org.fogofwarlabs.sc4j.launcher.app.LauncherController;
 import org.fogofwarlabs.sc4j.launcher.app.LauncherServices;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModCatalog;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModStatus;
-import org.fogofwarlabs.sc4j.launcher.form.SettingsForm;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
-import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.fogofwarlabs.sc4j.launcher.install.ModReleaseState;
-import org.fogofwarlabs.sc4j.launcher.install.ModSource;
 import org.fogofwarlabs.sc4j.launcher.launch.RuntimeRun;
-import org.fogofwarlabs.sc4j.launcher.nodes.NodePingResult;
-import org.fogofwarlabs.sc4j.launcher.session.FriendCode;
 import org.fogofwarlabs.sc4j.launcher.session.LauncherSessionView;
-import org.fogofwarlabs.sc4j.launcher.settings.LauncherSettings;
 import org.fogofwarlabs.sc4j.launcher.settings.WindowState;
 import org.fogofwarlabs.sc4j.launcher.translation.LauncherTranslation;
 import org.fogofwarlabs.sc4j.launcher.ui.accounts.LoginScreen;
-import org.fogofwarlabs.sc4j.launcher.ui.mods.ModArt;
 import org.fogofwarlabs.sc4j.launcher.ui.mods.ModReleaseDialogs;
-import org.fogofwarlabs.sc4j.launcher.ui.mods.ModsScreen;
-import org.fogofwarlabs.sc4j.launcher.ui.options.OptionsScreen;
-import org.fogofwarlabs.sc4j.launcher.ui.options.UpdateView;
 import org.fogofwarlabs.sc4j.launcher.ui.run.RunScreen;
-import org.fogofwarlabs.sc4j.launcher.ui.session.*;
+import org.fogofwarlabs.sc4j.launcher.ui.session.ChatAlerts;
+import org.fogofwarlabs.sc4j.launcher.ui.session.ChatTranslations;
+import org.fogofwarlabs.sc4j.launcher.ui.session.Conversations;
 import org.fogofwarlabs.sc4j.launcher.update.LauncherRelease;
-import org.fogofwarlabs.sc4j.manifest.ModFolder;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
-import org.fogofwarlabs.sc4j.translate.service.model.TranslationDevice;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -60,12 +45,12 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
 
 /**
  * Shows the launcher window for a {@link LauncherController}: the login step and, once logged in, the screens in the shell, the launcher's
- * notices above every screen and the dialogs of the window; the controller holds the state and runs the actions.
+ * notices above every screen ({@link LauncherNotices}) and the dialogs of the window; the controller holds the state and runs the actions.
+ * The Mods screen ({@link ModsPresenter}), the Settings screen ({@link SettingsPresenter}) and the views of the logged-in session
+ * ({@link SessionPresenter}) are shown by parts of the window.
  * <p>
  * The launcher starts on the login step, with the most recently used account selected; without any account it opens the New account dialog
  * there. Logging in opens the account's session ({@link LauncherSessionView}), whose chat runs from then on whichever screen is shown, and
@@ -119,7 +104,13 @@ public final class LauncherWindow {
          */
         @Override
         public void onSessionChanged() {
-            LauncherWindow.this.showSessionChange();
+            SessionPresenter shown = LauncherWindow.this.session;
+
+            if (shown != null) {
+                shown.showChange();
+            } else {
+                LauncherWindow.this.updateChatDot();
+            }
         }
 
         /**
@@ -144,7 +135,7 @@ public final class LauncherWindow {
          */
         @Override
         public void onModUpdatesChanged() {
-            LauncherWindow.this.modsScreen.setUpdates(LauncherWindow.this.controller.getModUpdateTags());
+            LauncherWindow.this.mods.showUpdates();
         }
 
         /**
@@ -152,7 +143,7 @@ public final class LauncherWindow {
          */
         @Override
         public void onUpdateStatusChanged() {
-            LauncherWindow.this.showUpdateStatus();
+            LauncherWindow.this.settings.showUpdateStatus();
         }
 
         /**
@@ -162,7 +153,7 @@ public final class LauncherWindow {
          */
         @Override
         public void onLauncherUpdateOpened(@NotNull LauncherRelease release) {
-            LauncherWindow.this.openLauncherUpdate(release);
+            LauncherWindow.this.settings.openLauncherUpdate(release);
         }
 
         /**
@@ -170,7 +161,7 @@ public final class LauncherWindow {
          */
         @Override
         public void onRunningChanged() {
-            LauncherWindow.this.running.set(LauncherWindow.this.controller.isRunning());
+            LauncherWindow.this.running.set(LauncherWindow.this.controller.getRuns().isRunning());
         }
 
         /**
@@ -183,7 +174,7 @@ public final class LauncherWindow {
         public void onRunOutput(@NotNull RuntimeRun run, @NotNull String line) {
             RunScreen shown = LauncherWindow.this.runScreen;
 
-            if (shown != null && LauncherWindow.this.controller.getRun() == run) {
+            if (shown != null && LauncherWindow.this.controller.getRuns().getRun() == run) {
                 shown.appendOutput(line);
             }
         }
@@ -239,25 +230,21 @@ public final class LauncherWindow {
     private final @NotNull LauncherController controller;
     private final @NotNull LauncherServices services;
     private final @NotNull Scene scene;
-    private final @NotNull VBox notices;
     private final @NotNull SimpleBooleanProperty running;
 
     private double imageScale;
 
-    private @Nullable Conversations conversations;
-    private @Nullable ChatAlerts chatAlerts;
-    private @Nullable ChatTranslations chatTranslations;
-
     private @NotNull LauncherTexts texts;
     private @NotNull LauncherShell shell;
-    private @NotNull ModsScreen modsScreen;
     private @NotNull LoginScreen loginScreen;
-    private @Nullable AccountMenu accountMenu;
     private @NotNull LauncherShell.Section section;
-    private @Nullable UpdateView updateView;
     private @Nullable RunScreen runScreen;
-    private @Nullable ChatScreen chatScreen;
     private @Nullable ModalDialog closeDialog;
+
+    private final @NotNull LauncherNotices notices;
+    private final @NotNull ModsPresenter mods;
+    private final @NotNull SettingsPresenter settings;
+    private @Nullable SessionPresenter session;
 
     /**
      * Creates a {@link LauncherWindow} instance, follows the controller's changes and lays out the login step in the window's scene.
@@ -270,25 +257,21 @@ public final class LauncherWindow {
         this.controller = controller;
         this.services   = controller.getServices();
         this.scene      = new Scene(new StackPane(), DEFAULT_WIDTH, DEFAULT_HEIGHT);
-        this.notices    = LayoutUtils.createColumn(Spacing.M);
-        this.running    = new SimpleBooleanProperty(controller.isRunning());
+        this.running    = new SimpleBooleanProperty(controller.getRuns().isRunning());
 
         this.imageScale = ThemeUtils.getImageScale();
 
-        this.conversations    = null;
-        this.chatAlerts       = null;
-        this.chatTranslations = null;
-
         this.texts       = controller.getTexts();
         this.shell       = this.createShell();
-        this.modsScreen  = this.createModsScreen();
         this.loginScreen = this.createLoginScreen();
-        this.accountMenu = null;
         this.section     = LauncherShell.Section.MODS;
-        this.updateView  = null;
         this.runScreen   = null;
-        this.chatScreen  = null;
         this.closeDialog = null;
+
+        this.notices  = new LauncherNotices(controller);
+        this.mods     = new ModsPresenter(this, controller);
+        this.settings = new SettingsPresenter(this, controller);
+        this.session  = null;
 
         this.controller.setListener(new ControllerEvents());
         this.stage.setScene(this.scene);
@@ -298,6 +281,49 @@ public final class LauncherWindow {
         });
         this.installViews();
     }
+
+    /**
+     * @return the primary stage
+     */
+    @NotNull Stage getStage() {
+        return this.stage;
+    }
+
+    /**
+     * @return whether a game runs, which the views that start or update follow
+     */
+    @NotNull SimpleBooleanProperty getRunning() {
+        return this.running;
+    }
+
+    /**
+     * @return the screen pixels per logical unit the images are decoded for
+     */
+    double getImageScale() {
+        return this.imageScale;
+    }
+
+    /**
+     * @return the texts of the shown views
+     */
+    @NotNull LauncherTexts getTexts() {
+        return this.texts;
+    }
+
+    /**
+     * @return the shell of the shown views
+     */
+    @NotNull LauncherShell getShell() {
+        return this.shell;
+    }
+
+    /**
+     * @return the section shown last
+     */
+    @NotNull LauncherShell.Section getSection() {
+        return this.section;
+    }
+
 
     /**
      * Shows the window with the saved window state.
@@ -448,299 +474,49 @@ public final class LauncherWindow {
      * screen with the mod selected last on the Mods screen.
      */
     private void logIn(@NotNull Account loggedIn) {
-        LauncherTranslation translation = this.services.getTranslation();
-
         this.controller.logIn(loggedIn, opened -> {
-            Conversations openedConversations = new Conversations(opened);
-            ChatTranslations openedTranslations = new ChatTranslations(translation, translation::getActivePresetId, Platform::runLater);
-
-            this.conversations    = openedConversations;
-            this.chatAlerts       = new ChatAlerts(opened);
-            this.chatTranslations = openedTranslations;
-            this.accountMenu      = this.createAccountMenu(loggedIn, opened);
-            this.section          = FIRST_SECTION;
-
-            openedConversations.setOnRead(this::updateChatDot);
-            openedTranslations.setOnChanged(this::updateChatScreen);
+            this.session = new SessionPresenter(this, this.controller, loggedIn, opened);
+            this.section = FIRST_SECTION;
         });
         this.showSection(FIRST_SECTION);
-        this.selectLastMod();
-        this.controller.offerLauncherUpdate();
-    }
-
-    /**
-     * Shows the session's new views in the account menu, on the Chat screen and in the dot of the Chat entry, and plays the chat sound for
-     * what arrived where the user is not looking ({@link ChatAlerts}).
-     */
-    private void showSessionChange() {
-        AccountMenu shownMenu = this.accountMenu;
-        ChatScreen shownChat = this.chatScreen;
-        ChatAlerts alerts = this.chatAlerts;
-        boolean looking = shownChat != null && this.section == LauncherShell.Section.CHAT && this.stage.isFocused();
-
-        if (alerts != null && alerts.decide(looking ? shownChat.getShownChannel() : null, looking ? shownChat.getShownPlayer() : null,
-                                            this.controller.getSettings().isChatSoundMuted(), TimeUnit.NANOSECONDS.toMillis(System.nanoTime()))) {
-            this.services.getPlayChatSound().run();
-        }
-
-        if (shownMenu != null) {
-            shownMenu.update();
-        }
-
-        if (shownChat != null) {
-            shownChat.update();
-        }
-
-        this.updateChatDot();
-    }
-
-    /**
-     * Shows the chat lines again on the Chat screen, when it is shown, after a translation came in or a line switched its text.
-     */
-    private void updateChatScreen() {
-        ChatScreen shownChat = this.chatScreen;
-
-        if (shownChat != null) {
-            shownChat.update();
-        }
+        this.mods.selectLastMod();
+        this.controller.getUpdates().offer();
     }
 
     /**
      * Shows the dot of the Chat entry while a line or a whisper is unread.
      */
-    private void updateChatDot() {
-        Conversations openedConversations = this.conversations;
+    void updateChatDot() {
+        SessionPresenter shown = this.session;
 
-        this.shell.setNavigationDotShown(LauncherShell.Section.CHAT, openedConversations != null && openedConversations.hasUnread());
+        this.shell.setNavigationDotShown(LauncherShell.Section.CHAT, shown != null && shown.hasUnread());
     }
 
     /**
      * Logs out: closes the account's session and returns to the login step.
      */
-    private void logOut() {
+    void logOut() {
         this.closeSession();
         this.showLogin();
     }
 
     private void closeSession() {
-        ChatTranslations closedTranslations = this.chatTranslations;
+        SessionPresenter closed = this.session;
 
-        this.accountMenu      = null;
-        this.chatScreen       = null;
-        this.conversations    = null;
-        this.chatAlerts       = null;
-        this.chatTranslations = null;
+        this.session = null;
 
-        if (closedTranslations != null) {
-            closedTranslations.setOnChanged(null);
+        if (closed != null) {
+            closed.close();
         }
 
         this.controller.closeSession();
     }
 
-    private @NotNull AccountMenu createAccountMenu(@NotNull Account loggedIn, @NotNull LauncherSessionView opened) {
-        AccountMenu.Actions actions = new AccountMenu.Actions() {
-            /**
-             * Called when the user logs out.
-             */
-            @Override
-            public void onLogOut() {
-                LauncherWindow.this.logOut();
-            }
-
-            /**
-             * Called when the user copies text, the own friend code.
-             *
-             * @param text the text for the clipboard
-             */
-            @Override
-            public void onCopy(@NotNull String text) {
-                LauncherWindow.this.copy(text);
-            }
-
-            /**
-             * Called when the user whispers to a friend.
-             *
-             * @param player     the friend's friend code
-             * @param taggedName the friend's name and tag
-             */
-            @Override
-            public void onWhisper(@NotNull FriendCode player, @NotNull String taggedName) {
-                LauncherWindow.this.showWhispers(player, taggedName);
-            }
-        };
-        AccountMenu created = new AccountMenu(this.shell, this.texts, loggedIn.getTaggedName(), opened, this.controller::findModName, actions);
-
-        created.update();
-
-        return created;
-    }
-
-    /**
-     * Shows a player's whisper conversation on the Chat screen, which it shows first if another screen is shown.
-     */
-    private void showWhispers(@NotNull FriendCode player, @NotNull String taggedName) {
-        if (this.section != LauncherShell.Section.CHAT || this.chatScreen == null) {
-            this.showSection(LauncherShell.Section.CHAT);
-        }
-
-        ChatScreen shown = this.chatScreen;
-
-        if (shown != null) {
-            shown.showWhispers(player, taggedName);
-        }
-    }
-
     private void openAccountMenu() {
-        AccountMenu shown = this.accountMenu;
+        SessionPresenter shown = this.session;
 
         if (shown != null) {
-            shown.open();
-        }
-    }
-
-    private @NotNull ModsScreen createModsScreen() {
-        ModCatalog catalog = this.controller.getCatalog();
-        ModsScreen created = new ModsScreen(this.services.getInstall(), catalog, this.texts, this.imageScale, this.running, new ModsScreen.Actions() {
-            /**
-             * Called when the user selects a mod.
-             *
-             * @param entry the mod
-             */
-            @Override
-            public void onSelect(@NotNull ModEntry entry) {
-                LauncherWindow.this.controller.setSelectedJar(entry.getJarName());
-            }
-
-            /**
-             * Called when the user opens the mods folder.
-             */
-            @Override
-            public void onOpenModsFolder() {
-                LauncherWindow.this.services.getOpenFolder().accept(catalog.getModsDirectory());
-            }
-
-            /**
-             * Called when the user asks to scan the mods folder again.
-             */
-            @Override
-            public void onRefresh() {
-                LauncherWindow.this.controller.refreshCatalog();
-                LauncherWindow.this.controller.checkModUpdates();
-            }
-
-            /**
-             * Called when the user installs a mod.
-             */
-            @Override
-            public void onInstall() {
-                LauncherWindow.this.createModReleaseDialogs().openInstall();
-            }
-
-            /**
-             * Called when the user updates the mod to its newer release.
-             *
-             * @param entry the mod
-             */
-            @Override
-            public void onUpdate(@NotNull ModEntry entry) {
-                ModRelease release = LauncherWindow.this.controller.getModUpdate(entry.getJarName());
-
-                if (release != null) {
-                    LauncherWindow.this.createModReleaseDialogs().openUpdate(entry, release);
-                }
-            }
-
-            /**
-             * Called when the user installs another release of the mod, or the installed one again.
-             *
-             * @param entry the mod
-             */
-            @Override
-            public void onChangeVersion(@NotNull ModEntry entry) {
-                LauncherWindow.this.changeVersion(entry);
-            }
-
-            /**
-             * Called when the user removes the mod.
-             *
-             * @param entry the mod
-             */
-            @Override
-            public void onRemove(@NotNull ModEntry entry) {
-                LauncherWindow.this.createModReleaseDialogs().openRemove(entry);
-            }
-
-            /**
-             * Called when the user presses Run with a valid form.
-             *
-             * @param entry the mod
-             * @param form  the mod's settings form, to be saved before the start
-             */
-            @Override
-            public void onRun(@NotNull ModEntry entry, @NotNull SettingsForm form) {
-                LauncherWindow.this.confirmRun(entry, form);
-            }
-
-            /**
-             * Called when the user copies text, such as the problems of a mod.
-             *
-             * @param text the text for the clipboard
-             */
-            @Override
-            public void onCopy(@NotNull String text) {
-                LauncherWindow.this.copy(text);
-            }
-
-            /**
-             * Called when the user opens the mod's website.
-             *
-             * @param address the website address of the manifest
-             */
-            @Override
-            public void onOpenWebsite(@NotNull String address) {
-                LauncherWindow.this.services.getShowDocument().accept(address);
-            }
-
-            /**
-             * Called when the user opens a folder of the mod's storage that its manifest declares.
-             *
-             * @param entry  the mod
-             * @param folder the folder, an entry of the manifest's folders
-             */
-            @Override
-            public void onOpenFolder(@NotNull ModEntry entry, @NotNull ModFolder folder) {
-                ModManifest manifest = entry.getManifest();
-
-                if (manifest != null) {
-                    Path storage = LauncherWindow.this.services.getInstall().getModFiles(manifest.getId()).resolveFolder(folder.getPath());
-
-                    LauncherWindow.this.services.getOpenFolder().accept(storage);
-                }
-            }
-        });
-
-        created.setUpdates(this.controller.getModUpdateTags());
-
-        return created;
-    }
-
-    private @NotNull ModReleaseDialogs createModReleaseDialogs() {
-        return new ModReleaseDialogs(this.shell, this.texts, this.services.getModInstaller(), this.services.getModIndex(), this.controller::getCatalog,
-                                     this.controller::onModChanged);
-    }
-
-    /**
-     * Opens Change version for a mod installed from a release, or Install mod for another mod, whose release then replaces it.
-     */
-    private void changeVersion(@NotNull ModEntry entry) {
-        ModReleaseDialogs dialogs = this.createModReleaseDialogs();
-        ModSource source = this.controller.findModSource(entry);
-
-        if (source != null) {
-            dialogs.openVersions(entry, source);
-        } else {
-            dialogs.openInstall();
+            shown.openAccountMenu();
         }
     }
 
@@ -748,7 +524,7 @@ public final class LauncherWindow {
      * Shows the mods scanned again: the Mods screen is built again, with the mod selected last, and the status bar counts them.
      */
     private void showCatalog() {
-        this.modsScreen = this.createModsScreen();
+        this.mods.rebuild();
 
         this.updateStatus();
 
@@ -756,40 +532,13 @@ public final class LauncherWindow {
             this.showSection(LauncherShell.Section.MODS);
         }
 
-        this.selectLastMod();
-    }
-
-    private void showUpdateStatus() {
-        UpdateView shown = this.updateView;
-        LauncherRelease available = this.controller.getLauncherUpdate();
-        ReleaseProblem problem = this.controller.getUpdateProblem();
-
-        if (shown == null) {
-            return;
-        }
-
-        if (this.controller.isUpdateChecking()) {
-            shown.showChecking();
-        } else if (available != null) {
-            shown.showStatus(this.texts.format("update.available", available.getVersion()), Tone.ACCENT, true);
-        } else if (problem != null) {
-            shown.showStatus(this.texts.format("update.failed", this.texts.describeReleaseProblem(problem)), Tone.DANGER, false);
-        } else if (this.controller.isUpdateCurrent()) {
-            shown.showStatus(this.texts.get("update.current"), Tone.SUCCESS, false);
-        } else {
-            shown.showStatus(null, Tone.NEUTRAL, false);
-        }
-    }
-
-    private void openLauncherUpdate(@NotNull LauncherRelease available) {
-        new LauncherUpdateDialog(this.shell, this.texts, this.imageScale, this.services.getLauncherUpdater(), available, this.services.getVersion(),
-                                 this.running, () -> this.controller.skipLauncherUpdate(available), this::closeForUpdate).open();
+        this.mods.selectLastMod();
     }
 
     /**
      * Closes the launcher for the updater: quits ({@link #quit}) and ends the application.
      */
-    private void closeForUpdate() {
+    void closeForUpdate() {
         this.quit();
         Platform.exit();
     }
@@ -841,15 +590,21 @@ public final class LauncherWindow {
         minimize.requestFocus();
     }
 
-    private void rebuildViews() {
-        Account loggedIn = this.controller.getAccount();
-        LauncherSessionView opened = this.controller.getSession();
+    /**
+     * Builds the views again in the current texts and image scale and shows the current view.
+     */
+    void rebuildViews() {
+        SessionPresenter shown = this.session;
 
         this.texts       = this.controller.getTexts();
         this.shell       = this.createShell();
-        this.modsScreen  = this.createModsScreen();
         this.loginScreen = this.createLoginScreen();
-        this.accountMenu = loggedIn == null || opened == null ? null : this.createAccountMenu(loggedIn, opened);
+
+        this.mods.rebuild();
+
+        if (shown != null) {
+            shown.rebuildAccountMenu();
+        }
 
         this.installViews();
     }
@@ -867,12 +622,15 @@ public final class LauncherWindow {
             this.showLogin();
         } else {
             this.showSection(this.section);
-            this.selectLastMod();
+            this.mods.selectLastMod();
         }
     }
 
-    private void updateStatus() {
-        ModCatalog catalog = this.controller.getCatalog();
+    /**
+     * Shows the number of mods, mods with errors and nodes in the status bar.
+     */
+    void updateStatus() {
+        ModCatalog catalog = this.controller.getMods().getCatalog();
         String catalogText = this.texts.formatCount("status.mods", catalog.getEntries().size());
         int errors = catalog.countStatus(ModStatus.ERROR);
 
@@ -889,20 +647,26 @@ public final class LauncherWindow {
     private void showLogin() {
         this.runScreen = null;
         this.loginScreen.refresh();
-        this.shell.showLogin(this.addNotices(this.loginScreen.getRoot()));
+        this.shell.showLogin(this.notices.addTo(this.loginScreen.getRoot(), this.texts, this.section == LauncherShell.Section.MODS));
 
         if (this.listAccounts().isEmpty()) {
             this.loginScreen.openNewAccount();
         }
     }
 
-    private void showSection(@NotNull LauncherShell.Section shown) {
+    /**
+     * Shows a section of the shell with the launcher's notices above it.
+     *
+     * @param shown the section
+     */
+    void showSection(@NotNull LauncherShell.Section shown) {
         Node content = switch (shown) {
-            case MODS -> this.modsScreen.getRoot();
+            case MODS -> this.mods.getScreen().getRoot();
             case RUN -> this.createRunScreen().getRoot();
-            case CHAT -> this.createChatScreen().getRoot();
-            case SETTINGS -> this.createOptionsScreen().getRoot();
+            case CHAT -> this.requireSession().createChatScreen().getRoot();
+            case SETTINGS -> this.settings.createScreen().getRoot();
         };
+        SessionPresenter openedSession = this.session;
 
         this.section = shown;
 
@@ -910,84 +674,34 @@ public final class LauncherWindow {
             this.runScreen = null;
         }
 
-        if (shown != LauncherShell.Section.CHAT) {
-            this.chatScreen = null;
+        if (shown != LauncherShell.Section.CHAT && openedSession != null) {
+            openedSession.hideChatScreen();
         }
 
         if (shown != LauncherShell.Section.SETTINGS) {
-            this.updateView = null;
+            this.settings.hideScreen();
         }
 
-        this.shell.show(shown, this.addNotices(content));
+        this.shell.show(shown, this.notices.addTo(content, this.texts, shown == LauncherShell.Section.MODS));
         this.updateChatDot();
     }
 
-    /**
-     * Puts the launcher's notices above a view's content ({@link #updateNotices}).
-     */
-    private @NotNull Node addNotices(@NotNull Node content) {
-        VBox column = LayoutUtils.createColumn(Spacing.M, this.notices, content);
+    private @NotNull SessionPresenter requireSession() {
+        SessionPresenter shown = this.session;
 
-        VBox.setVgrow(content, Priority.ALWAYS);
-        this.updateNotices();
+        if (shown == null) {
+            throw Exceptions.newIllegalStateException("The Chat screen needs a logged-in account.");
+        }
 
-        return column;
+        return shown;
     }
 
-    /**
-     * Shows the launcher's notices: a settings file problem, why the last update failed and, once logged in, a newer launcher version that
-     * the player did not skip with its Update button, the network warning with its Close button, the firewall warning with its Allow and
-     * Close buttons and, on the Mods screen, a mods folder problem.
-     */
     private void updateNotices() {
-        List<Node> shown = new ArrayList<>();
-        String settingsProblem = this.controller.getSettingsProblem();
-        String updateFailure = this.controller.getUpdateFailure();
-        LauncherRelease available = this.controller.getNotifiedUpdate();
-        String catalogProblem = this.controller.getCatalogProblem();
-
-        if (settingsProblem != null) {
-            shown.add(new Notice(Tone.WARNING, this.texts.format("notice.settings", settingsProblem)));
-        }
-
-        if (updateFailure != null) {
-            shown.add(new Notice(Tone.DANGER, this.texts.format("notice.update.failed", updateFailure)));
-        }
-
-        if (available != null) {
-            Button update = ButtonUtils.createSmallButton(this.texts.get("update.start"), ButtonRole.PRIMARY);
-
-            update.setOnAction(event -> this.controller.openLauncherUpdate());
-            shown.add(new Notice(Tone.ACCENT, this.texts.format("update.available", available.getVersion()), update));
-        }
-
-        if (this.controller.isNetworkWarningShown()) {
-            Button close = ButtonUtils.createSmallButton(this.texts.get("notice.network.close"), ButtonRole.SECONDARY);
-
-            close.setOnAction(event -> this.controller.closeNetworkWarning());
-            shown.add(new Notice(Tone.WARNING, this.texts.get("notice.network"), close));
-        }
-
-        if (this.controller.isFirewallWarningShown()) {
-            Button allow = ButtonUtils.createSmallButton(this.texts.get("notice.firewall.allow"), ButtonRole.PRIMARY);
-            Button close = ButtonUtils.createSmallButton(this.texts.get("notice.firewall.close"), ButtonRole.SECONDARY);
-
-            allow.setOnAction(event -> this.controller.requestFirewallAllow());
-            close.setOnAction(event -> this.controller.closeFirewallWarning());
-            shown.add(new Notice(Tone.WARNING, this.texts.get("notice.firewall"), allow, close));
-        }
-
-        if (catalogProblem != null && this.controller.getAccount() != null && this.section == LauncherShell.Section.MODS) {
-            shown.add(new Notice(Tone.DANGER, this.texts.format("notice.catalog", catalogProblem)));
-        }
-
-        this.notices.getChildren().setAll(shown);
-        this.notices.setVisible(!shown.isEmpty());
-        this.notices.setManaged(!shown.isEmpty());
+        this.notices.update(this.texts, this.section == LauncherShell.Section.MODS);
     }
 
     private @NotNull RunScreen createRunScreen() {
-        RunScreen screen = new RunScreen(this.controller.getRun(), this.texts, new RunScreen.Actions() {
+        RunScreen screen = new RunScreen(this.controller.getRuns().getRun(), this.texts, new RunScreen.Actions() {
             /**
              * Called when the user opens the run's log folder.
              *
@@ -1015,7 +729,7 @@ public final class LauncherWindow {
              */
             @Override
             public void onStop(@NotNull RuntimeRun shown) {
-                LauncherWindow.this.controller.stopRun(shown);
+                LauncherWindow.this.controller.getRuns().stop(shown);
             }
 
             /**
@@ -1034,256 +748,18 @@ public final class LauncherWindow {
         return screen;
     }
 
-    /**
-     * Creates the Chat screen of the logged-in account and opens its chat.
-     */
-    private @NotNull ChatScreen createChatScreen() {
-        Account loggedIn = this.controller.getAccount();
-        LauncherSessionView opened = this.controller.getSession();
-        Conversations openedConversations = this.conversations;
-        ChatTranslations openedTranslations = this.chatTranslations;
-
-        if (loggedIn == null || opened == null || openedConversations == null || openedTranslations == null) {
-            throw Exceptions.newIllegalStateException("The Chat screen needs a logged-in account.");
-        }
-
-        ChatScreen.Actions actions = new ChatScreen.Actions() {
-            /**
-             * Called when the user copies text: a player's name or the selected text of the log.
-             *
-             * @param text the text for the clipboard
-             */
-            @Override
-            public void onCopy(@NotNull String text) {
-                LauncherWindow.this.copy(text);
-            }
-
-            /**
-             * Called when the user opens a link of the log after confirming it.
-             *
-             * @param address the {@code http} or {@code https} address
-             */
-            @Override
-            public void onOpenWebsite(@NotNull String address) {
-                LauncherWindow.this.services.getShowDocument().accept(address);
-            }
-        };
-        ChatScreen screen = new ChatScreen(this.shell, this.texts, loggedIn.getTaggedName(), opened, openedConversations, openedTranslations,
-                                           this.controller::findModName, actions);
-
-        this.chatScreen = screen;
-        screen.update();
-
-        return screen;
-    }
-
-    private @NotNull OptionsScreen createOptionsScreen() {
-        OptionsScreen.Actions actions = new OptionsScreen.Actions() {
-            /**
-             * Called when the user chooses another UI language.
-             *
-             * @param language the chosen language, or {@code null} to follow the operating system
-             */
-            @Override
-            public void onLanguageChanged(@Nullable UiLanguage language) {
-                LauncherWindow.this.controller.changeLanguage(language);
-                LauncherWindow.this.rebuildViews();
-            }
-
-            /**
-             * Called when the user mutes the chat notification sound or turns it on again.
-             *
-             * @param muted whether the chat notification sound is muted
-             */
-            @Override
-            public void onChatSoundMutedChanged(boolean muted) {
-                LauncherWindow.this.controller.setChatSoundMuted(muted);
-            }
-
-            /**
-             * Called when the user turns the high-performance GPU of games on or off; turning it off removes the graphics preference that
-             * the runs wrote.
-             *
-             * @param highPerformanceGpu whether games run on the high-performance GPU
-             */
-            @Override
-            public void onHighPerformanceGpuChanged(boolean highPerformanceGpu) {
-                LauncherWindow.this.controller.setHighPerformanceGpu(highPerformanceGpu);
-            }
-
-            /**
-             * Called when the user changes the node list; the launcher saves it.
-             *
-             * @param changed the new node list
-             * @return the reason the list could not be saved, or {@code null} when it was saved
-             */
-            @Override
-            public @Nullable String onNodesChanged(@NotNull List<@NotNull ConfiguredNode> changed) {
-                String problem = LauncherWindow.this.controller.saveNodes(changed);
-
-                if (problem == null) {
-                    LauncherWindow.this.updateStatus();
-                }
-
-                return problem;
-            }
-
-            /**
-             * Called when the user pings the listed nodes; the launcher pings them away from the user interface thread and delivers
-             * the results on it.
-             *
-             * @param pinged  the nodes to ping
-             * @param results receives one result per node, in the order of the nodes, on the user interface thread
-             */
-            @Override
-            public void onPingNodes(@NotNull List<@NotNull ConfiguredNode> pinged,
-                                    @NotNull Consumer<@NotNull List<@NotNull NodePingResult>> results) {
-                LauncherWindow.this.controller.pingNodes(pinged, results);
-            }
-
-            /**
-             * Called when the user chooses the model the chat is translated with, and when the chosen model is deleted.
-             *
-             * @param presetId the id of the chosen preset, or {@code null} for Off
-             */
-            @Override
-            public void onTranslationPresetChanged(@Nullable String presetId) {
-                LauncherWindow.this.controller.setTranslationPreset(presetId);
-            }
-
-            /**
-             * Called when the user chooses the device the translation model runs on.
-             *
-             * @param device the chosen device
-             */
-            @Override
-            public void onTranslationDeviceChanged(@NotNull TranslationDevice device) {
-                LauncherWindow.this.controller.setTranslationDevice(device);
-            }
-
-            /**
-             * Called when the user opens a web address, such as the licence of a translation preset.
-             *
-             * @param address the {@code http} or {@code https} address
-             */
-            @Override
-            public void onOpenWebsite(@NotNull String address) {
-                LauncherWindow.this.services.getShowDocument().accept(address);
-            }
-        };
-        UpdateView.Actions updateActions = new UpdateView.Actions() {
-            /**
-             * Called when the user checks for a newer version.
-             *
-             * @param source the update source as typed
-             */
-            @Override
-            public void onCheck(@NotNull String source) {
-                LauncherWindow.this.controller.checkLauncherUpdate(source);
-            }
-
-            /**
-             * Called when the user updates to the newer version.
-             */
-            @Override
-            public void onUpdate() {
-                LauncherWindow.this.controller.openLauncherUpdate();
-            }
-        };
-        LauncherSettings settings = this.controller.getSettings();
-        UpdateView shownUpdate = new UpdateView(this.texts, this.services.getVersion(), settings.getUpdateRepository(), updateActions);
-
-        this.updateView = shownUpdate;
-        this.showUpdateStatus();
-
-        return new OptionsScreen(this.shell, this.texts, settings.getLanguage(), settings.isChatSoundMuted(),
-                                 settings.isHighPerformanceGpu(), this.services.getGraphicsPreference().isSupported(), shownUpdate,
-                                 this.controller.getNodes(), this.controller.getNodesProblem(), this.services.getNodeRunner(),
-                                 this.services.getTranslation(), actions);
-    }
-
     private void showAbout() {
-        List<ModManifest> mods = new ArrayList<>();
+        List<ModManifest> manifests = new ArrayList<>();
 
-        for (ModEntry entry : this.controller.getCatalog().getEntries()) {
+        for (ModEntry entry : this.controller.getMods().getCatalog().getEntries()) {
             ModManifest manifest = entry.getManifest();
 
             if (manifest != null) {
-                mods.add(manifest);
+                manifests.add(manifest);
             }
         }
 
-        new AboutDialog(this.shell, this.texts, this.services.getVersion(), this.imageScale, mods, this.services.getShowDocument()).open();
-    }
-
-    private void selectLastMod() {
-        ModCatalog catalog = this.controller.getCatalog();
-        String selectedJar = this.controller.getSelectedJar();
-        ModEntry entry = selectedJar == null ? null : catalog.findByJarName(selectedJar);
-
-        if (entry == null && !catalog.getEntries().isEmpty()) {
-            entry = catalog.getEntries().getFirst();
-        }
-
-        if (entry != null) {
-            this.modsScreen.select(entry);
-        }
-    }
-
-    /**
-     * Starts a run, after a notice when the mod is not known to be its latest release ({@link LauncherController#findUnconfirmedState}):
-     * players whose versions differ may not play together. The notice lets the user start anyway.
-     */
-    private void confirmRun(@NotNull ModEntry entry, @NotNull SettingsForm form) {
-        ModManifest manifest = entry.getManifest();
-
-        if (manifest == null || !this.controller.canStartRun(entry)) {
-            return;
-        }
-
-        ModReleaseState state = this.controller.findUnconfirmedState(entry);
-
-        if (state == null) {
-            this.startRun(entry, form);
-
-            return;
-        }
-
-        ModRelease newer = this.controller.getModUpdate(entry.getJarName());
-        boolean older = state == ModReleaseState.OLDER && newer != null;
-        ModalDialog dialog = new ModalDialog(this.texts.get(older ? "run.version.older.title" : "run.version.unreleased.title"));
-        Button cancel = ButtonUtils.createButton(this.texts.get("mods.cancel"), ButtonRole.SECONDARY);
-        Button start = ButtonUtils.createButton(this.texts.get("run.version.start"), ButtonRole.PRIMARY);
-        String name = ModArt.getName(entry, this.texts);
-        String text = older ? this.texts.format("run.version.older", name, manifest.getVersion(), newer.getTag())
-                            : this.texts.format("run.version.unreleased", name, manifest.getVersion());
-
-        dialog.addContent(LabelUtils.createParagraph(text, "text-body"));
-        dialog.setButtons(cancel, start);
-        cancel.setOnAction(event -> this.shell.closeDialog(dialog));
-        start.setOnAction(event -> {
-            this.controller.confirmVersion(entry);
-            this.shell.closeDialog(dialog);
-            this.startRun(entry, form);
-        });
-
-        this.shell.showDialog(dialog);
-        cancel.requestFocus();
-    }
-
-    /**
-     * Starts a run and shows the Run screen; the window is minimized while the runtime runs.
-     */
-    private void startRun(@NotNull ModEntry entry, @NotNull SettingsForm form) {
-        if (this.controller.startRun(entry, form) == null) {
-            return;
-        }
-
-        this.showSection(LauncherShell.Section.RUN);
-
-        if (this.controller.isRunning()) {
-            this.stage.setIconified(true);
-        }
+        new AboutDialog(this.shell, this.texts, this.services.getVersion(), this.imageScale, manifests, this.services.getShowDocument()).open();
     }
 
     /**
@@ -1295,12 +771,17 @@ public final class LauncherWindow {
 
         if (this.controller.getAccount() == null) {
             this.loginScreen.refresh();
-        } else if (this.controller.getRun() == target) {
+        } else if (this.controller.getRuns().getRun() == target) {
             this.showSection(LauncherShell.Section.RUN);
         }
     }
 
-    private void copy(@NotNull String text) {
+    /**
+     * Puts a text on the clipboard.
+     *
+     * @param text the text for the clipboard
+     */
+    void copy(@NotNull String text) {
         ClipboardContent content = new ClipboardContent();
 
         content.putString(text);

@@ -72,8 +72,9 @@ public final class ModHost implements AutoCloseable {
      * @throws IOException            if the settings files cannot be read or written, or the storage folder cannot be created
      * @throws SettingValuesException if the saved settings are missing or invalid; every problem is logged
      */
-    public static @NotNull ModHost open(@NotNull ModSource source, @NotNull ModHostOptions options) throws ModException, IOException,
-                                                                                                         SettingValuesException {
+    public static @NotNull ModHost open(@NotNull ModSource source, @NotNull ModHostOptions options) throws ModException,
+                                                                                                           IOException,
+                                                                                                           SettingValuesException {
         Deque<IgnoreException.Callback> shutdownSteps = new ArrayDeque<>();
 
         try {
@@ -86,7 +87,8 @@ public final class ModHost implements AutoCloseable {
     }
 
     private static @NotNull ModHost boot(@NotNull ModSource source, @NotNull ModHostOptions options,
-                                         @NotNull Deque<IgnoreException.@NotNull Callback> shutdownSteps) throws ModException, IOException,
+                                         @NotNull Deque<IgnoreException.@NotNull Callback> shutdownSteps) throws ModException,
+                                                                                                                 IOException,
                                                                                                                  SettingValuesException {
         ModManifest manifest = source.getManifest();
         ValidationResult engine = manifest.checkEngine(EngineVersion.CURRENT);
@@ -181,7 +183,7 @@ public final class ModHost implements AutoCloseable {
     }
 
     private static @NotNull SettingValues readSettings(@NotNull ModHostOptions options, @NotNull SettingValueStore store) throws IOException,
-                                                                                                                                SettingValuesException {
+                                                                                                                                 SettingValuesException {
         LOGGER.info("SETTINGS: {0}, shared {1}", store.getModFile().getPath(), store.getSharedFile().getPath());
 
         try {

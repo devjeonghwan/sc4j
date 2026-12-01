@@ -13,13 +13,13 @@ public final class org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario i
   public static final java.net.InetAddress LOOPBACK;
   public static final long RANDOM_SEED = 20261108l;
   public static final long STEP_MILLIS = 1000l;
+  public static org.fogofwarlabs.sc4j.base.identity.SessionIdentity createIdentity(java.lang.String);
+  public static org.fogofwarlabs.sc4j.base.identity.SessionIdentity createIdentity(java.lang.String, java.lang.String);
+  public static org.fogofwarlabs.sc4j.base.identity.SessionIdentity createIdentity(java.lang.String, java.lang.String, java.lang.String);
   public static org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity createParticipant(java.lang.String);
   public static org.fogofwarlabs.sc4j.beaconlink.peer.configuration.PeerConfiguration createNodeConfiguration();
   public static org.fogofwarlabs.sc4j.beaconlink.peer.configuration.PeerConfiguration$Builder createNodeBuilder();
   public static org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode listed(org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket) throws java.io.IOException;
-  public static org.fogofwarlabs.sc4j.engine.identity.SessionIdentity createIdentity(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.identity.SessionIdentity createIdentity(java.lang.String, java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.identity.SessionIdentity createIdentity(java.lang.String, java.lang.String, java.lang.String);
   public void addPollAction(org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario$PollAction);
   public void advance(long) throws java.io.IOException;
   public void advanceUntil(java.util.function.BooleanSupplier, long, java.lang.String) throws java.io.IOException;

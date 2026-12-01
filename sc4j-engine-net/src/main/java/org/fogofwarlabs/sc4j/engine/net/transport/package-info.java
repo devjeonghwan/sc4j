@@ -7,6 +7,6 @@
  * of long turns, the departure protocol and the wire codec, timed by its
  * {@link org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts}. The transport runs the same way on every network; the network supplies
  * the link and the reachability of the participants ({@link org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute}: a participant and its
- * address). A network whose dialog counts its own wait uses a {@link org.fogofwarlabs.sc4j.engine.net.transport.WaitCountdown}.
+ * address).
  */
 package org.fogofwarlabs.sc4j.engine.net.transport;

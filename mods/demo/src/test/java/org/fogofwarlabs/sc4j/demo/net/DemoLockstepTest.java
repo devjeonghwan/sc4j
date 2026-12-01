@@ -32,6 +32,7 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyState;
 import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
+import org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
@@ -41,6 +42,7 @@ import org.fogofwarlabs.sc4j.engine.replay.EngineReplay;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
@@ -122,18 +124,33 @@ final class DemoLockstepTest {
         }
 
         /**
+         * Creates the machine of a room's started network game.
+         */
+        private static @NotNull Machine of(@NotNull DemoLobby<?> room) {
+            Game game = room.getNetworkGame().getGame();
+            GameSession session = room.getNetworkGame().getSession();
+            ReplayRecorder recorder = room.getRecorder();
+
+            Assertions.assertNotNull(game, "the room's game started");
+            Assertions.assertNotNull(session, "the room's game started");
+            Assertions.assertNotNull(recorder, "the room's game started");
+
+            return new Machine(game, session, recorder);
+        }
+
+        /**
          * Runs the next tick if its turns arrived; the person sends a worker to scout once at the order tick.
          */
-        private void step(@NotNull DemoGames games, @NotNull DemoOrders orders, @NotNull DemoNetworkGame network) {
+        private void step(@NotNull DemoGames games, @NotNull DemoOrders orders, @NotNull DemoLobby<?> room) {
             if (this.isDone()) {
-                network.poll();
+                pollRoom(room);
 
                 return;
             }
 
             this.order(games, orders);
 
-            if (network.runTick()) {
+            if (room.getNetworkGame().runTick()) {
                 this.recordTick(orders);
             }
         }
@@ -396,9 +413,9 @@ final class DemoLockstepTest {
                                                                scenario.getContent().createSetupCodec());
 
             try (DemoLobby<InetSocketAddress> host = DemoLobby.host(settings, identity, games, "host", DemoLobby.createRoomName("host"), map,
-                                                                    NetworkClock.SYSTEM);
+                                                                    format, NetworkClock.SYSTEM);
                  DemoLobby<InetSocketAddress> joiner = DemoLobby.join(settings, identity, games, "joiner",
-                                                                      host.getNetwork().getLocalAddress(), NetworkClock.SYSTEM)) {
+                                                                      host.getNetwork().getLocalAddress(), format, NetworkClock.SYSTEM)) {
                 Runnable poll = () -> {
                     try {
                         host.poll();
@@ -413,9 +430,9 @@ final class DemoLockstepTest {
 
                     return local != null && local.getMapState() == LobbyMapState.PRESENT;
                 }, poll);
-                joiner.getLobby().request(RoomChange.faction(DemoGames.SECOND_SLOT, scenario.getContent().getCindermaw()));
+                joiner.getLobby().request(RoomChange.faction(requireSlot(joiner, DemoGames.SECOND_SLOT), scenario.getContent().getCindermaw()));
                 joiner.getLobby().request(RoomChange.ready(true));
-                host.getLobby().request(RoomChange.faction(DemoGames.FIRST_SLOT, scenario.getContent().getDawnhold()));
+                host.getLobby().request(RoomChange.faction(requireSlot(host, DemoGames.FIRST_SLOT), scenario.getContent().getDawnhold()));
                 host.getLobby().request(RoomChange.ready(true));
                 waitUntil(host::isReadyToStart, poll);
 
@@ -429,27 +446,24 @@ final class DemoLockstepTest {
                 Assertions.assertSame(scenario.getContent().getCindermaw(),
                                       joinerStart.getSetup().getPlayers().get(DemoGames.SECOND_SLOT).getFaction(), "the joiner's faction choice");
 
-                try (DemoNetworkGame hostGame = new DemoNetworkGame(host, format, CHECKPOINT_INTERVAL);
-                     DemoNetworkGame joinerGame = new DemoNetworkGame(joiner, format, CHECKPOINT_INTERVAL)) {
-                    Machine first = new Machine(hostGame.getGame(), hostGame.getSession(), hostGame.getRecorder());
-                    Machine second = new Machine(joinerGame.getGame(), joinerGame.getSession(), joinerGame.getRecorder());
+                Machine first = Machine.of(host);
+                Machine second = Machine.of(joiner);
 
-                    waitUntil(() -> first.isDone() && second.isDone(), () -> {
-                        first.step(games, orders, hostGame);
-                        second.step(games, orders, joinerGame);
-                    });
+                waitUntil(() -> first.isDone() && second.isDone(), () -> {
+                    first.step(games, orders, host);
+                    second.step(games, orders, joiner);
+                });
 
-                    hostGame.leave();
-                    joinerGame.leave();
-                    waitUntil(() -> hostGame.isDepartureComplete() && joinerGame.isDepartureComplete(), () -> {
-                        hostGame.poll();
-                        joinerGame.poll();
-                    });
+                host.getNetworkGame().leave();
+                joiner.getNetworkGame().leave();
+                waitUntil(() -> host.getNetworkGame().isDepartureComplete() && joiner.getNetworkGame().isDepartureComplete(), () -> {
+                    pollRoom(host);
+                    pollRoom(joiner);
+                });
 
-                    Assertions.assertEquals(0, hostGame.getNetworkSession().getHashExchange().getDesyncMonitor().getMismatchCount());
-                    Assertions.assertEquals(0, joinerGame.getNetworkSession().getHashExchange().getDesyncMonitor().getMismatchCount());
-                    assertSameGame(scenario, format, hostStart.getSetup(), first, second);
-                }
+                Assertions.assertEquals(0, getMismatchCount(host));
+                Assertions.assertEquals(0, getMismatchCount(joiner));
+                assertSameGame(scenario, format, hostStart.getSetup(), first, second);
             }
         }
     }
@@ -507,7 +521,7 @@ final class DemoLockstepTest {
             List<DemoLobby<LinkParticipant>> rooms = new ArrayList<>();
 
             rooms.add(DemoLobby.host(hostClient, identity, games, "host", DemoLobby.createRoomName("host"), map,
-                                     joinerTypes.length + 1, DemoNetworkSettings.DEFAULT_TURN_RATE, "", lobbyClock));
+                                     joinerTypes.length + 1, DemoNetworkSettings.DEFAULT_TURN_RATE, "", format, lobbyClock));
 
             ClientScenario.PollAction pollRooms = () -> {
                 for (DemoLobby<LinkParticipant> room : rooms) {
@@ -520,7 +534,7 @@ final class DemoLockstepTest {
             for (NatType joinerType : joinerTypes) {
                 BeaconLinkClient joinerClient = openLinkClient(link, node, joinerType, identity);
                 DemoLobby<LinkParticipant> joiner = DemoLobby.join(joinerClient, findLinkRoom(link, joinerClient), identity, games,
-                                                                   "joiner " + rooms.size(), "", lobbyClock);
+                                                                   "joiner " + rooms.size(), "", format, lobbyClock);
 
                 rooms.add(joiner);
                 link.advanceUntil(() -> {
@@ -531,9 +545,10 @@ final class DemoLockstepTest {
             }
 
             DemoLobby<LinkParticipant> host = rooms.getFirst();
+            DemoLobby<LinkParticipant> firstJoiner = rooms.get(1);
 
-            rooms.get(1).getLobby().request(RoomChange.faction(DemoGames.SECOND_SLOT, scenario.getContent().getCindermaw()));
-            host.getLobby().request(RoomChange.faction(DemoGames.FIRST_SLOT, scenario.getContent().getDawnhold()));
+            firstJoiner.getLobby().request(RoomChange.faction(requireSlot(firstJoiner, DemoGames.SECOND_SLOT), scenario.getContent().getCindermaw()));
+            host.getLobby().request(RoomChange.faction(requireSlot(host, DemoGames.FIRST_SLOT), scenario.getContent().getDawnhold()));
 
             for (DemoLobby<LinkParticipant> room : rooms) {
                 room.getLobby().request(RoomChange.ready(true));
@@ -555,17 +570,11 @@ final class DemoLockstepTest {
                 starts.add(start);
             }
 
-            List<DemoNetworkGame> networks = new ArrayList<>();
-
             try {
-                for (int index = 0; index < rooms.size(); index++) {
-                    networks.add(new DemoNetworkGame(rooms.get(index), format, CHECKPOINT_INTERVAL));
-                }
-
                 List<Machine> machines = new ArrayList<>();
 
-                for (DemoNetworkGame network : networks) {
-                    machines.add(new Machine(network.getGame(), network.getSession(), network.getRecorder()));
+                for (DemoLobby<LinkParticipant> room : rooms) {
+                    machines.add(Machine.of(room));
                 }
 
                 long gameStart = System.nanoTime();
@@ -573,7 +582,7 @@ final class DemoLockstepTest {
 
                 waitUntil(() -> machines.stream().allMatch(Machine::isDone), () -> {
                     for (int index = 0; index < machines.size(); index++) {
-                        machines.get(index).step(games, orders, networks.get(index));
+                        machines.get(index).step(games, orders, rooms.get(index));
                     }
 
                     // The protocol clock follows real time while the game runs, so that the relay's budget refills as it would.
@@ -583,24 +592,24 @@ final class DemoLockstepTest {
                     pollLink(link);
                 });
 
-                for (DemoNetworkGame network : networks) {
-                    network.leave();
+                for (DemoLobby<LinkParticipant> room : rooms) {
+                    room.getNetworkGame().leave();
                 }
 
-                waitUntil(() -> networks.stream().allMatch(DemoNetworkGame::isDepartureComplete), () -> {
+                waitUntil(() -> rooms.stream().allMatch(room -> room.getNetworkGame().isDepartureComplete()), () -> {
                     long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - gameStart);
 
                     link.getClock().advance(Math.max(0L, protocolStart + elapsed - link.getClock().getEpochMillis()));
 
-                    for (DemoNetworkGame network : networks) {
-                        network.poll();
+                    for (DemoLobby<LinkParticipant> room : rooms) {
+                        pollRoom(room);
                     }
 
                     pollLink(link);
                 });
 
-                for (DemoNetworkGame network : networks) {
-                    Assertions.assertEquals(0, network.getNetworkSession().getHashExchange().getDesyncMonitor().getMismatchCount());
+                for (DemoLobby<LinkParticipant> room : rooms) {
+                    Assertions.assertEquals(0, getMismatchCount(room));
                 }
 
                 assertSameGame(scenario, format, starts.getFirst().getSetup(), machines.get(0), machines.get(1));
@@ -614,15 +623,39 @@ final class DemoLockstepTest {
 
                 Assertions.assertEquals(relayExpected, hostClient.getRelayedCount() > 0, "the host relays for a pair without a direct path");
             } finally {
-                for (DemoNetworkGame network : networks) {
-                    network.close();
-                }
-
-                for (DemoLobby<LinkParticipant> room : rooms.subList(networks.size(), rooms.size())) {
+                for (DemoLobby<LinkParticipant> room : rooms) {
                     room.close();
                 }
             }
         }
+    }
+
+    /**
+     * Answers the other machines of a room's network game between ticks, for example after leaving.
+     */
+    private static void pollRoom(@NotNull DemoLobby<?> room) {
+        try {
+            room.getNetworkGame().poll();
+        } catch (IOException exception) {
+            Assertions.fail(exception);
+        }
+    }
+
+    private static @NotNull RoomSlot requireSlot(@NotNull DemoLobby<?> room, int index) {
+        RoomState state = room.getLobby().getRoom();
+        RoomSlot slot = state == null ? null : state.findSlot(index);
+
+        Assertions.assertNotNull(slot, "the room has the slot");
+
+        return slot;
+    }
+
+    private static int getMismatchCount(@NotNull DemoLobby<?> room) {
+        NetworkSession session = room.getNetworkGame().getNetworkSession();
+
+        Assertions.assertNotNull(session, "the room's game started");
+
+        return session.getHashExchange().getDesyncMonitor().getMismatchCount();
     }
 
     private static void pollLink(@NotNull ClientScenario link) {

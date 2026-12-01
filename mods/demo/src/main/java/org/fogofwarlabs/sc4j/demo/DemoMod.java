@@ -14,7 +14,6 @@ import org.fogofwarlabs.sc4j.engine.mod.Mod;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
-import org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
 import org.jetbrains.annotations.NotNull;
@@ -68,7 +67,7 @@ public final class DemoMod implements Mod {
         }
 
         try {
-            maps = DemoMaps.load(loader, content, MapFolders.of(context.getFiles()));
+            maps = DemoMaps.load(loader, content, context.createMapFolders());
         } catch (IOException exception) {
             IgnoreException.execute(
                     content::close
@@ -87,7 +86,7 @@ public final class DemoMod implements Mod {
         registration.registerSaveFormat(identity -> new EngineSaveFormat(identity, setupCodec));
         registration.registerGames(definition -> new DemoModGames(new DemoGames(definition, content, maps), content, maps));
         registration.registerOptions(DemoOptions.SCHEMA);
-        registration.registerHeadlessTask(new DemoNetworkTask(content, maps, context.getFiles(), context.getArguments(), context.getLogger()));
+        registration.registerHeadlessTask(new DemoNetworkTask(content, maps, context.getFiles(), context.getLogger()));
         registration.registerClient(client -> MainMenuScene.createFirstScene(client, content, maps));
         registration.registerTool(MAPS_TOOL, (run, arguments) -> printMaps(maps));
     }

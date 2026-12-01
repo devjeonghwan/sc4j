@@ -194,14 +194,15 @@ final class BeaconLinkClientTest {
             BeaconLinkClient client = this.openConfiguredClient(createMappedConfiguration(gateway), List.of(node.getListed()), endpoint);
             int port = endpoint.getLocalAddress().getPort();
 
-            this.scenario.await(() -> isRegistered(client) && client.getMappedAddress() != null, "the client registers and maps its port");
+            this.scenario.await(() -> isRegistered(client) && client.getReachability().getMappedAddress() != null,
+                                "the client registers and maps its port");
 
             Assertions.assertEquals(List.of(new InetSocketAddress(MAPPED_ADDRESS, port), observed, endpoint.getLocalAddress()),
-                                    client.getCandidates());
+                                    client.getReachability().getCandidates());
 
             client.close();
 
-            Assertions.assertNull(client.getMappedAddress());
+            Assertions.assertNull(client.getReachability().getMappedAddress());
             Assertions.assertEquals(List.of(MAPPING_LEASE_SECONDS, 0), gateway.getRequestedLifetimes(MappingProtocol.PCP),
                                     "the close releases the mapping");
         }
@@ -218,8 +219,8 @@ final class BeaconLinkClientTest {
             this.scenario.await(() -> isRegistered(client) && !gateway.getRequestedLifetimes(MappingProtocol.PCP).isEmpty(),
                                 "the client registers and the router maps its port");
 
-            Assertions.assertNull(client.getMappedAddress(), "the loopback address the node observed chooses no mapping");
-            Assertions.assertEquals(List.of(endpoint.getLocalAddress()), client.getCandidates());
+            Assertions.assertNull(client.getReachability().getMappedAddress(), "the loopback address the node observed chooses no mapping");
+            Assertions.assertEquals(List.of(endpoint.getLocalAddress()), client.getReachability().getCandidates());
 
             client.close();
 
@@ -245,11 +246,11 @@ final class BeaconLinkClientTest {
             int port = endpoint.getLocalAddress().getPort();
 
             try {
-                this.scenario.await(() -> client.getMappedAddress() != null &&
+                this.scenario.await(() -> client.getReachability().getMappedAddress() != null &&
                                           client.getNodes().stream().allMatch(linked -> linked.getState() == LinkNodeState.REGISTERED),
                                     "the client registers at every node and maps its port");
 
-                List<InetSocketAddress> candidates = client.getCandidates();
+                List<InetSocketAddress> candidates = client.getReachability().getCandidates();
 
                 Assertions.assertEquals(ChannelSignal.MAXIMUM_CANDIDATES, candidates.size());
                 Assertions.assertEquals(new InetSocketAddress(MAPPED_ADDRESS, port), candidates.getFirst());

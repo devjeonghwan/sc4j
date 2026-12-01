@@ -2,10 +2,7 @@ package org.fogofwarlabs.sc4j.engine.mod.task;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
-import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
-import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
-import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameOptions;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
@@ -13,7 +10,6 @@ import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
-import org.fogofwarlabs.sc4j.engine.net.game.NetworkGameFactory;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
@@ -103,38 +99,6 @@ public final class NetworkTestTask implements HeadlessTask {
     private static final long WAIT_NANOS = TimeUnit.MICROSECONDS.toNanos(200L);
 
     /**
-     * Gives the network games of the test the mod's game of a setup and its commands.
-     *
-     * @param <A> the type of the network's addresses
-     */
-    private static final class TaskGameFactory<A> implements NetworkGameFactory<A> {
-        private final @NotNull ModGames games;
-
-        private TaskGameFactory(@NotNull ModGames games) {
-            this.games = games;
-        }
-
-        /**
-         * Creates the game of a setup in its start state, ready for its first tick; every machine creates the same game from the same setup.
-         *
-         * @param setup the setup of the start
-         * @return the created {@link Game} instance
-         */
-        @Override
-        public @NotNull Game createGame(@NotNull GameSetup setup) {
-            return this.games.createGame(setup);
-        }
-
-        /**
-         * @return the command types of the game by id
-         */
-        @Override
-        public @NotNull CommandRegistry<? extends CommandType<?>> getCommands() {
-            return this.games.getCommands();
-        }
-    }
-
-    /**
      * Holds the room rules of the test at the host: the engine's default checks, and the mod's game of computer players on the room's map as
      * the setup ({@link ModGames#createSetup}).
      */
@@ -167,7 +131,7 @@ public final class NetworkTestTask implements HeadlessTask {
         private final @NotNull NetworkGame<A> game;
         private final @NotNull NetworkSession session;
 
-        private final @NotNull List<@NotNull Long> tickHashes;
+        private final @NotNull TickHashLog tickHashes;
 
         private Machine(@NotNull NetworkGame<A> game) {
             NetworkSession started = game.getNetworkSession();
@@ -179,17 +143,9 @@ public final class NetworkTestTask implements HeadlessTask {
             this.game    = game;
             this.session = started;
 
-            this.tickHashes = new ArrayList<>();
+            this.tickHashes = new TickHashLog();
 
-            this.session.getSimulation().addTickListener((ranGame, tick) -> {
-                long hash = ranGame.computeStateHash();
-
-                if (tick < this.tickHashes.size()) {
-                    this.tickHashes.set(tick, hash);
-                } else {
-                    this.tickHashes.add(hash);
-                }
-            });
+            this.session.getSimulation().addTickListener(this.tickHashes);
         }
 
         private int getTick() {
@@ -222,17 +178,16 @@ public final class NetworkTestTask implements HeadlessTask {
      * @param seed         the seed of the game's random generator
      * @param ticks        the ticks to run
      * @param rules        the rules of the network session
+     * @param clock        the clock of the lobbies, the transports' resends and timeouts and the departures
      * @return the host's state hash after every tick, equal to the guest's
      * @throws ModException if the mod registered no games, the map has fewer than two playing slots, the room does not start, a tick waits
      *                      too long, the network fails, or the machines' state hashes differ
      */
     public static <A> @NotNull List<@NotNull Long> play(@NotNull ModRun run, @NotNull GameNetwork<A> hostNetwork, @NotNull GameNetwork<A> guestNetwork,
                                                        @NotNull A hostAddress, @NotNull MapReference map, long seed, int ticks,
-                                                       @NotNull SessionRules rules) throws ModException {
+                                                       @NotNull SessionRules rules, @NotNull NetworkClock clock) throws ModException {
         ModGames games = run.requireGames();
         List<RoomSlot> slots = createRoomSlots(games.createSetup(map, seed));
-        NetworkClock clock = NetworkClock.SYSTEM;
-        TaskGameFactory<A> factory = new TaskGameFactory<>(games);
         NetworkGame<A> host = null;
         NetworkGame<A> guest = null;
 
@@ -245,12 +200,12 @@ public final class NetworkTestTask implements HeadlessTask {
             LobbyHost<A> hostLobby = new LobbyHost<>(hostNetwork, clock, run.getIdentity(), games.getSetupCodec(), games.getLobbyMaps(),
                                                      new TaskRoomRules(games), room, HOST_NAME, NO_PASSWORD);
 
-            host = new NetworkGame<>(hostLobby, clock, factory);
+            host = new NetworkGame<>(hostLobby, clock, games);
 
             LobbyGuest<A> guestLobby = new LobbyGuest<>(guestNetwork, RoomJoin.direct(hostAddress, NO_PASSWORD), clock, run.getIdentity(),
                                                         games.getSetupCodec(), games.getLobbyMaps(), GUEST_NAME);
 
-            guest = new NetworkGame<>(guestLobby, clock, factory);
+            guest = new NetworkGame<>(guestLobby, clock, games);
 
             startGame(host, hostLobby, guest, seed);
             waitForStart(host, guest);
@@ -262,7 +217,7 @@ public final class NetworkTestTask implements HeadlessTask {
             leave(hostMachine, guestMachine);
             compareHashes(hostMachine, guestMachine);
 
-            return List.copyOf(hostMachine.tickHashes);
+            return List.copyOf(hostMachine.tickHashes.getHashes());
         } catch (IOException exception) {
             throw ModException.create(exception, "The network of the task {0} failed: {1}", NAME, exception.getMessage());
         } finally {
@@ -400,8 +355,8 @@ public final class NetworkTestTask implements HeadlessTask {
     }
 
     private static <A> void compareHashes(@NotNull Machine<A> host, @NotNull Machine<A> guest) throws ModException {
-        List<Long> hostHashes = host.tickHashes;
-        List<Long> guestHashes = guest.tickHashes;
+        List<Long> hostHashes = host.tickHashes.getHashes();
+        List<Long> guestHashes = guest.tickHashes.getHashes();
         int count = Math.min(hostHashes.size(), guestHashes.size());
 
         for (int tick = 0; tick < count; tick++) {
@@ -466,7 +421,7 @@ public final class NetworkTestTask implements HeadlessTask {
 
         try (LanNetwork host = LanNetwork.open(loopback);
              LanNetwork guest = LanNetwork.open(loopback)) {
-            tickHashes = play(run, host, guest, host.getLocalAddress(), map, seed, ticks, rules);
+            tickHashes = play(run, host, guest, host.getLocalAddress(), map, seed, ticks, rules, NetworkClock.SYSTEM);
             TaskOutputUtils.writeTickHashes(arguments.findPath(TICK_HASHES_OPTION), tickHashes);
         } catch (IOException exception) {
             throw ModException.create(exception, "The task {0} failed: {1}", NAME, exception.getMessage());

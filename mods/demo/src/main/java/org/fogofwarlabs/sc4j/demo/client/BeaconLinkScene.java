@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.ChannelSummary;
@@ -10,23 +11,21 @@ import org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntry;
 import org.fogofwarlabs.sc4j.beaconlink.chat.CommunityText;
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
-import org.fogofwarlabs.sc4j.demo.net.DemoNetworkTexts;
 import org.fogofwarlabs.sc4j.demo.net.DemoRoomRules;
-import org.fogofwarlabs.sc4j.engine.client.community.ChatLogBox;
 import org.fogofwarlabs.sc4j.engine.client.community.RoomFilter;
-import org.fogofwarlabs.sc4j.engine.client.community.TableBox;
-import org.fogofwarlabs.sc4j.engine.client.community.TableRow;
-import org.fogofwarlabs.sc4j.engine.client.lobby.RecentMaps;
 import org.fogofwarlabs.sc4j.engine.client.ui.Button;
+import org.fogofwarlabs.sc4j.engine.client.ui.ChatLogBox;
 import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
 import org.fogofwarlabs.sc4j.engine.client.ui.DialogController;
 import org.fogofwarlabs.sc4j.engine.client.ui.Label;
 import org.fogofwarlabs.sc4j.engine.client.ui.ListBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.TableBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.TableRow;
 import org.fogofwarlabs.sc4j.engine.client.ui.TextInput;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
-import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
+import org.fogofwarlabs.sc4j.engine.map.storage.RecentMaps;
 import org.fogofwarlabs.sc4j.net.LatencyClass;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
@@ -622,7 +621,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
         try {
             DemoLobby<LinkParticipant> lobby = DemoLobby.host(current, demo.getClient().getRun().getIdentity(), demo.getGames(),
                                                               demo.getTaggedPlayerName(), roomName, map, DemoNetworkSettings.ROOM_CAPACITY, turnRate,
-                                                              password, NetworkClock.SYSTEM);
+                                                              password, demo.getReplayFormat(), NetworkClock.SYSTEM);
 
             RecentMaps.read(this.getRecentMapsFile()).add(map.getName());
             this.leaveChat();
@@ -678,7 +677,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
         try {
             DemoLobby<LinkParticipant> lobby = DemoLobby.join(current, room, demo.getClient().getRun().getIdentity(), demo.getGames(),
-                                                              demo.getTaggedPlayerName(), password, NetworkClock.SYSTEM);
+                                                              demo.getTaggedPlayerName(), password, demo.getReplayFormat(), NetworkClock.SYSTEM);
 
             this.leaveChat();
             this.session = null;
@@ -934,7 +933,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
         String text;
 
         if (failure != null) {
-            text = DemoNetworkTexts.describe(failure);
+            text = failure.get(this.getDemo().getLocale());
         } else if (observed == null) {
             text = "Connecting";
         } else {

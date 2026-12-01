@@ -14,7 +14,7 @@ public final class LaunchRequest {
     public static final @NotNull LaunchRequest CLIENT = new Builder().build();
 
     /**
-     * Collects the parts of a launch request.
+     * Builds {@link LaunchRequest} instances.
      */
     public static final class Builder {
         private @Nullable String task;
@@ -34,7 +34,7 @@ public final class LaunchRequest {
          * Sets the headless task to run instead of the client.
          *
          * @param task the name of the task ({@link HeadlessTask#getName()}), or {@code null} to run the client
-         * @return this builder
+         * @return this instance for chaining
          */
         public @NotNull Builder setTask(@Nullable String task) {
             this.task = task;
@@ -46,7 +46,7 @@ public final class LaunchRequest {
          * Sets the replay to play.
          *
          * @param replay the replay, or {@code null} for none
-         * @return this builder
+         * @return this instance for chaining
          */
         public @NotNull Builder setReplay(@Nullable ReplayRequest replay) {
             this.replay = replay;
@@ -58,7 +58,7 @@ public final class LaunchRequest {
          * Sets the game to join.
          *
          * @param join the game, or {@code null} for none
-         * @return this builder
+         * @return this instance for chaining
          */
         public @NotNull Builder setJoin(@Nullable JoinTarget join) {
             this.join = join;
@@ -67,6 +67,8 @@ public final class LaunchRequest {
         }
 
         /**
+         * Builds a {@link LaunchRequest} instance with the parts set.
+         *
          * @return the created {@link LaunchRequest} instance
          */
         public @NotNull LaunchRequest build() {

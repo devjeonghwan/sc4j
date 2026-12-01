@@ -253,23 +253,26 @@ public final class NetworkGameStart<A> {
 
     /**
      * Creates this machine's session of the game as the rules name it: a tick-stamped {@link RollbackSession} at the game's tick rate with the
-     * engine default policy ({@link AdaptiveDelayPolicy}) and prediction ({@link InputPrediction#NO_COMMANDS}), or a turn-based
-     * {@link LockstepSession}.
+     * given policy and prediction, or a turn-based {@link LockstepSession}, which takes neither.
      *
      * @param game              this machine's game, created from the setup
      * @param transport         this machine's transport ({@link #createTransport})
      * @param commands          the command types of the game by id
+     * @param policy            the choice of the local delay and mode of a tick-stamped session, such as an {@link AdaptiveDelayPolicy}
+     * @param prediction        the prediction of the missing remote inputs of a tick-stamped session, such as
+     *                          {@link InputPrediction#NO_COMMANDS}
      * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
      * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them
      * @return the created session
      */
     public @NotNull NetworkSession createNetworkSession(@NotNull Game game, @NotNull TickInputTransport transport,
                                                         @NotNull CommandRegistry<? extends CommandType<?>> commands,
+                                                        @NotNull DelayPolicy policy, @NotNull InputPrediction prediction,
                                                         @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
         return switch (this.rules.getKind()) {
             case TURN_BASED -> this.createSession(game, transport, commands, desyncListener, departureListener);
-            case TICK_STAMPED -> this.createRollbackSession(game, transport, commands, game.getDefinition().getTickRate(), new AdaptiveDelayPolicy(),
-                                                            InputPrediction.NO_COMMANDS, desyncListener, departureListener);
+            case TICK_STAMPED -> this.createRollbackSession(game, transport, commands, game.getDefinition().getTickRate(), policy, prediction,
+                                                            desyncListener, departureListener);
         };
     }
 }

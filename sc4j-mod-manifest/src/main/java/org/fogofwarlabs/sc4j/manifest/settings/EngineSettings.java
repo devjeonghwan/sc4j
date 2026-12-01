@@ -14,23 +14,57 @@ import java.util.Map;
  * options screen may change them like its own options. A mod may not declare a setting of the same key.
  */
 public final class EngineSettings {
-    private static final @NotNull IntegerSetting UI_SCALE_SETTING = new IntegerSetting("uiScale", texts("Interface size (%)", "인터페이스 크기(%)"),
-                                                                                      null, false, 100, null, 100, 200);
-    private static final @NotNull ChoiceSetting VSYNC_SETTING = new ChoiceSetting("vsync", texts("Vertical sync", "수직 동기화"),
-                                                                                 null, false, "on", null, List.of("off", "on", "adaptive"), false);
-    private static final @NotNull ChoiceSetting WINDOW_MODE_SETTING = new ChoiceSetting("windowMode", texts("Window mode", "창 모드"),
-                                                                                       null, false, "windowed", null,
-                                                                                       List.of("windowed", "borderless", "fullscreen"), false);
-    private static final @NotNull IntegerSetting WINDOW_WIDTH_SETTING = new IntegerSetting("windowWidth", texts("Window width", "창 너비"),
-                                                                                          null, false, 1280, null, 640, 16384);
-    private static final @NotNull IntegerSetting WINDOW_HEIGHT_SETTING = new IntegerSetting("windowHeight", texts("Window height", "창 높이"),
-                                                                                           null, false, 720, null, 360, 16384);
-    private static final @NotNull IntegerSetting FRAME_LIMIT_SETTING = new IntegerSetting("frameLimit", texts("Frame limit (0: none)", "프레임 제한(0: 없음)"),
-                                                                                         null, false, 0, null, 0, 1000);
-    private static final @NotNull IntegerSetting SOUND_VOLUME_SETTING = new IntegerSetting("soundVolume", texts("Sound volume (%)", "소리 크기(%)"),
-                                                                                          null, false, 100, null, 0, 100);
-    private static final @NotNull IntegerSetting MUSIC_VOLUME_SETTING = new IntegerSetting("musicVolume", texts("Music volume (%)", "음악 크기(%)"),
-                                                                                          null, false, 50, null, 0, 100);
+    private static final @NotNull String ENGLISH = "en";
+    private static final @NotNull String KOREAN = "ko";
+    private static final @NotNull String CHINESE = "zh";
+
+    private static final int DEFAULT_UI_SCALE = 100;
+    private static final int MINIMUM_UI_SCALE = 100;
+    private static final int MAXIMUM_UI_SCALE = 200;
+    private static final @NotNull String VSYNC_OFF = "off";
+    private static final @NotNull String VSYNC_ON = "on";
+    private static final @NotNull String VSYNC_ADAPTIVE = "adaptive";
+    private static final @NotNull String WINDOWED = "windowed";
+    private static final @NotNull String BORDERLESS = "borderless";
+    private static final @NotNull String FULLSCREEN = "fullscreen";
+    private static final int DEFAULT_WINDOW_WIDTH = 1280;
+    private static final int MINIMUM_WINDOW_WIDTH = 640;
+    private static final int DEFAULT_WINDOW_HEIGHT = 720;
+    private static final int MINIMUM_WINDOW_HEIGHT = 360;
+    private static final int MAXIMUM_WINDOW_LENGTH = 16384;
+    private static final int NO_FRAME_LIMIT = 0;
+    private static final int MAXIMUM_FRAME_LIMIT = 1000;
+    private static final int SILENT_VOLUME = 0;
+    private static final int FULL_VOLUME = 100;
+    private static final int DEFAULT_MUSIC_VOLUME = 50;
+
+    private static final @NotNull LocalizedText UI_SCALE_TEXT = texts("Interface size (%)", "인터페이스 크기(%)", "界面大小(%)");
+    private static final @NotNull LocalizedText VSYNC_TEXT = texts("Vertical sync", "수직 동기화", "垂直同步");
+    private static final @NotNull LocalizedText WINDOW_MODE_TEXT = texts("Window mode", "창 모드", "窗口模式");
+    private static final @NotNull LocalizedText WINDOW_WIDTH_TEXT = texts("Window width", "창 너비", "窗口宽度");
+    private static final @NotNull LocalizedText WINDOW_HEIGHT_TEXT = texts("Window height", "창 높이", "窗口高度");
+    private static final @NotNull LocalizedText FRAME_LIMIT_TEXT = texts("Frame limit (0: none)", "프레임 제한(0: 없음)", "帧数限制(0: 无)");
+    private static final @NotNull LocalizedText SOUND_VOLUME_TEXT = texts("Sound volume (%)", "소리 크기(%)", "音效音量(%)");
+    private static final @NotNull LocalizedText MUSIC_VOLUME_TEXT = texts("Music volume (%)", "음악 크기(%)", "音乐音量(%)");
+
+    private static final @NotNull IntegerSetting UI_SCALE_SETTING = new IntegerSetting("uiScale", UI_SCALE_TEXT, null, false, DEFAULT_UI_SCALE, null,
+                                                                                      MINIMUM_UI_SCALE, MAXIMUM_UI_SCALE);
+    private static final @NotNull ChoiceSetting VSYNC_SETTING = new ChoiceSetting("vsync", VSYNC_TEXT, null, false, VSYNC_ON, null,
+                                                                                 List.of(VSYNC_OFF, VSYNC_ON, VSYNC_ADAPTIVE), false);
+    private static final @NotNull ChoiceSetting WINDOW_MODE_SETTING = new ChoiceSetting("windowMode", WINDOW_MODE_TEXT, null, false, WINDOWED,
+                                                                                       null, List.of(WINDOWED, BORDERLESS, FULLSCREEN), false);
+    private static final @NotNull IntegerSetting WINDOW_WIDTH_SETTING = new IntegerSetting("windowWidth", WINDOW_WIDTH_TEXT, null, false,
+                                                                                          DEFAULT_WINDOW_WIDTH, null, MINIMUM_WINDOW_WIDTH,
+                                                                                          MAXIMUM_WINDOW_LENGTH);
+    private static final @NotNull IntegerSetting WINDOW_HEIGHT_SETTING = new IntegerSetting("windowHeight", WINDOW_HEIGHT_TEXT, null, false,
+                                                                                           DEFAULT_WINDOW_HEIGHT, null, MINIMUM_WINDOW_HEIGHT,
+                                                                                           MAXIMUM_WINDOW_LENGTH);
+    private static final @NotNull IntegerSetting FRAME_LIMIT_SETTING = new IntegerSetting("frameLimit", FRAME_LIMIT_TEXT, null, false, NO_FRAME_LIMIT,
+                                                                                         null, NO_FRAME_LIMIT, MAXIMUM_FRAME_LIMIT);
+    private static final @NotNull IntegerSetting SOUND_VOLUME_SETTING = new IntegerSetting("soundVolume", SOUND_VOLUME_TEXT, null, false, FULL_VOLUME,
+                                                                                          null, SILENT_VOLUME, FULL_VOLUME);
+    private static final @NotNull IntegerSetting MUSIC_VOLUME_SETTING = new IntegerSetting("musicVolume", MUSIC_VOLUME_TEXT, null, false,
+                                                                                          DEFAULT_MUSIC_VOLUME, null, SILENT_VOLUME, FULL_VOLUME);
 
     /**
      * The key of the interface scale in percent of the operating system's scale.
@@ -79,9 +113,6 @@ public final class EngineSettings {
                                                                                    WINDOW_WIDTH_SETTING, WINDOW_HEIGHT_SETTING, FRAME_LIMIT_SETTING,
                                                                                    SOUND_VOLUME_SETTING, MUSIC_VOLUME_SETTING));
 
-    private static final @NotNull String ENGLISH = "en";
-    private static final @NotNull String KOREAN = "ko";
-
     /**
      * Checks whether a setting name is the name of an engine setting.
      *
@@ -92,8 +123,8 @@ public final class EngineSettings {
         return SCHEMA.findDefinition(name) != null;
     }
 
-    private static @NotNull LocalizedText texts(@NotNull String english, @NotNull String korean) {
-        return LocalizedText.of(Map.of(ENGLISH, english, KOREAN, korean));
+    private static @NotNull LocalizedText texts(@NotNull String english, @NotNull String korean, @NotNull String chinese) {
+        return LocalizedText.of(Map.of(ENGLISH, english, KOREAN, korean, CHINESE, chinese));
     }
 
 

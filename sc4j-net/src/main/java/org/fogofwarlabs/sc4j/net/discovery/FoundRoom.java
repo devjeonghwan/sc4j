@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.net.discovery;
 
-import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.net.LatencyEstimate;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

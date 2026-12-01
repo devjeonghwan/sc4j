@@ -335,7 +335,7 @@ final class ClientCommunityTest {
         target.getClient().getCommunity().addListener(targetRecorder);
         joinAll(scenario, members);
 
-        for (NodeEndpoint homeNode : target.getClient().getHomeEndpoints()) {
+        for (NodeEndpoint homeNode : target.getClient().getNodeSessions().getHomeEndpoints()) {
             targetNodes.add(homeNode.getAddress());
         }
 
@@ -440,7 +440,7 @@ final class ClientCommunityTest {
             Assertions.assertEquals("to both", launcherRecorder.whispers.getFirst().getText());
             Assertions.assertEquals("to both", gameRecorder.whispers.getFirst().getText());
 
-            for (NodeSession gameNode : game.getNodeSessions()) {
+            for (NodeSession gameNode : game.getNodeSessions().getAll()) {
                 gameNode.unregister();
             }
 

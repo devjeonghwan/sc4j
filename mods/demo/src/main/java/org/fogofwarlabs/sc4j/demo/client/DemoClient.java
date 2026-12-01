@@ -50,10 +50,6 @@ public final class DemoClient implements AutoCloseable {
      */
     public static final @NotNull String FONT = "body";
     /**
-     * The storage folder of the demo's replays.
-     */
-    public static final @NotNull String REPLAY_FOLDER = "replays";
-    /**
      * The music of the menus: the pack ids of its pieces.
      */
     public static final @NotNull List<@NotNull ResourceKey> MENU_MUSIC = List.of(ResourceKey.of("music-hearth"));

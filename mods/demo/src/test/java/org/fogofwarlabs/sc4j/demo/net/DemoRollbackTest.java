@@ -13,8 +13,10 @@ import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
+import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyState;
 import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart;
@@ -24,6 +26,8 @@ import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplay;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
+import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionKind;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
@@ -48,7 +52,6 @@ import java.util.function.BooleanSupplier;
  */
 final class DemoRollbackTest {
     private static final long SEED = 20261201L;
-    private static final int CHECKPOINT_INTERVAL = 100;
     private static final int ORDER_TICK = 120;
     private static final int TICK_COUNT = 600;
     private static final int COMMAND_COUNT = 2;
@@ -60,23 +63,41 @@ final class DemoRollbackTest {
     private static final int LOSS_PERCENT = 5;
 
     /**
-     * Holds one machine of a game in this JVM: its network game and the state hash after the latest run of every tick.
+     * Holds one machine of a game in this JVM: its room's started network game, its replay recorder and the state hash after the latest run of
+     * every tick.
      */
     private static final class Machine {
-        private final @NotNull DemoNetworkGame network;
+        private final @NotNull NetworkGame<?> network;
+        private final @NotNull Game game;
+        private final @NotNull GameSession gameSession;
         private final @NotNull NetworkSession session;
+        private final @NotNull ReplayRecorder recorder;
 
         private final @NotNull List<@NotNull Long> tickHashes;
         private boolean ordered;
 
-        private Machine(@NotNull DemoNetworkGame network) {
-            this.network = network;
-            this.session = network.getNetworkSession();
+        private Machine(@NotNull DemoLobby<?> room) {
+            NetworkGame<?> started = room.getNetworkGame();
+            Game startedGame = started.getGame();
+            GameSession startedSession = started.getSession();
+            NetworkSession startedNetwork = started.getNetworkSession();
+            ReplayRecorder startedRecorder = room.getRecorder();
+
+            Assertions.assertNotNull(startedGame, "the room's game started");
+            Assertions.assertNotNull(startedSession, "the room's game started");
+            Assertions.assertNotNull(startedNetwork, "the room's game started");
+            Assertions.assertNotNull(startedRecorder, "the room's game started");
+
+            this.network     = started;
+            this.game        = startedGame;
+            this.gameSession = startedSession;
+            this.session     = startedNetwork;
+            this.recorder    = startedRecorder;
 
             this.tickHashes = new ArrayList<>();
             this.ordered    = false;
 
-            network.getSession().getSimulation().addTickListener((game, tick) -> {
+            this.session.getSimulation().addTickListener((game, tick) -> {
                 long hash = game.computeStateHash();
 
                 if (tick < this.tickHashes.size()) {
@@ -98,11 +119,11 @@ final class DemoRollbackTest {
                 return;
             }
 
-            Player person = this.network.getLocalPlayer();
-            CommandSink sink = this.network.getSession().getCommandSink();
+            Player person = this.gameSession.getLocalPlayer();
+            CommandSink sink = this.gameSession.getCommandSink();
 
             if (!this.ordered && this.session.getSimulation().getTick() >= ORDER_TICK && person != null && sink != null) {
-                IssueOrderCommand command = games.createScoutOrder(this.network.getGame(), person);
+                IssueOrderCommand command = games.createScoutOrder(this.game, person);
 
                 Assertions.assertNotNull(command, "the person has a worker and the map another start location");
                 sink.submit(person, orders.getOrderCommand(), command);
@@ -114,6 +135,17 @@ final class DemoRollbackTest {
 
         private boolean isDone() {
             return this.session.getSimulation().getTick() >= TICK_COUNT && this.session.isSettled();
+        }
+
+        /**
+         * Answers the other machine between ticks, for example after leaving.
+         */
+        private void poll() {
+            try {
+                this.network.poll();
+            } catch (IOException exception) {
+                Assertions.fail(exception);
+            }
         }
     }
 
@@ -129,13 +161,13 @@ final class DemoRollbackTest {
 
     private static void assertSameGame(@NotNull DemoGameScenario scenario, @NotNull EngineReplayFormat format, @NotNull Machine first,
                                        @NotNull Machine second) throws IOException {
-        byte[] firstReplay = format.write(first.network.getRecorder().createReplay());
+        byte[] firstReplay = format.write(first.recorder.createReplay());
         EngineReplay replay = format.read(firstReplay);
         List<Long> playedBack = scenario.playBack(replay, replay.createInputs(null)).getTickHashes();
 
         Assertions.assertEquals(TICK_COUNT, first.tickHashes.size(), "a state hash after every tick");
         Assertions.assertEquals(first.tickHashes, second.tickHashes, "the same state hash after every tick");
-        Assertions.assertArrayEquals(firstReplay, format.write(second.network.getRecorder().createReplay()), "both machines record the same replay");
+        Assertions.assertArrayEquals(firstReplay, format.write(second.recorder.createReplay()), "both machines record the same replay");
         Assertions.assertEquals(COMMAND_COUNT, replay.getCommandCount(), "the scout orders of both people");
         Assertions.assertEquals(first.tickHashes, playedBack.subList(0, TICK_COUNT), "the replay plays the game back");
         Assertions.assertEquals(0, first.session.getHashExchange().getDesyncMonitor().getMismatchCount());
@@ -153,9 +185,9 @@ final class DemoRollbackTest {
             EngineReplayFormat format = new EngineReplayFormat(identity, orders.getCommands(), scenario.getContent().createSetupCodec());
 
             try (DemoLobby<InetSocketAddress> host = DemoLobby.host(settings, identity, games, "host", DemoLobby.createRoomName("host"), map,
-                                                                    NetworkClock.SYSTEM);
+                                                                    format, NetworkClock.SYSTEM);
                  DemoLobby<InetSocketAddress> joiner = DemoLobby.join(settings, identity, games, "joiner",
-                                                                      host.getNetwork().getLocalAddress(), NetworkClock.SYSTEM)) {
+                                                                      host.getNetwork().getLocalAddress(), format, NetworkClock.SYSTEM)) {
                 Runnable poll = () -> {
                     try {
                         host.poll();
@@ -184,25 +216,22 @@ final class DemoRollbackTest {
                 Assertions.assertNotNull(joinerStart);
                 Assertions.assertEquals(SessionKind.TICK_STAMPED, joinerStart.getRules().getKind(), "the joiner takes the host's tick-stamped game");
 
-                try (DemoNetworkGame hostGame = new DemoNetworkGame(host, format, CHECKPOINT_INTERVAL);
-                     DemoNetworkGame joinerGame = new DemoNetworkGame(joiner, format, CHECKPOINT_INTERVAL)) {
-                    Machine first = new Machine(hostGame);
-                    Machine second = new Machine(joinerGame);
+                Machine first = new Machine(host);
+                Machine second = new Machine(joiner);
 
-                    waitUntil(() -> first.isDone() && second.isDone(), () -> {
-                        first.step(games, orders);
-                        second.step(games, orders);
-                    });
+                waitUntil(() -> first.isDone() && second.isDone(), () -> {
+                    first.step(games, orders);
+                    second.step(games, orders);
+                });
 
-                    hostGame.leave();
-                    joinerGame.leave();
-                    waitUntil(() -> hostGame.isDepartureComplete() && joinerGame.isDepartureComplete(), () -> {
-                        hostGame.poll();
-                        joinerGame.poll();
-                    });
+                first.network.leave();
+                second.network.leave();
+                waitUntil(() -> first.network.isDepartureComplete() && second.network.isDepartureComplete(), () -> {
+                    first.poll();
+                    second.poll();
+                });
 
-                    assertSameGame(scenario, format, first, second);
-                }
+                assertSameGame(scenario, format, first, second);
             }
         }
     }
@@ -222,9 +251,10 @@ final class DemoRollbackTest {
             BeaconLinkClient hostClient = openLinkClient(link, node, NatType.PORT_RESTRICTED, identity);
             BeaconLinkClient joinerClient = openLinkClient(link, node, NatType.ADDRESS_RESTRICTED, identity);
             DemoLobby<LinkParticipant> host = DemoLobby.host(hostClient, identity, games, "host", DemoLobby.createRoomName("host"), map,
-                                                             DemoNetworkSettings.ROOM_CAPACITY, DemoNetworkSettings.DEFAULT_TURN_RATE, "", lobbyClock);
+                                                             DemoNetworkSettings.ROOM_CAPACITY, DemoNetworkSettings.DEFAULT_TURN_RATE, "", format,
+                                                             lobbyClock);
             DemoLobby<LinkParticipant> joiner = DemoLobby.join(joinerClient, findLinkRoom(link, joinerClient), identity, games, "joiner", "",
-                                                               lobbyClock);
+                                                               format, lobbyClock);
             ClientScenario.PollAction pollRooms = () -> {
                 host.poll();
                 joiner.poll();
@@ -251,10 +281,9 @@ final class DemoRollbackTest {
             Assertions.assertNotNull(joinerStart);
             Assertions.assertEquals(SessionKind.TICK_STAMPED, joinerStart.getRules().getKind(), "the joiner takes the host's tick-stamped game");
 
-            try (DemoNetworkGame hostGame = new DemoNetworkGame(host, format, CHECKPOINT_INTERVAL);
-                 DemoNetworkGame joinerGame = new DemoNetworkGame(joiner, format, CHECKPOINT_INTERVAL)) {
-                Machine first = new Machine(hostGame);
-                Machine second = new Machine(joinerGame);
+            try (host; joiner) {
+                Machine first = new Machine(host);
+                Machine second = new Machine(joiner);
                 long gameStart = System.nanoTime();
                 long protocolStart = link.getClock().getEpochMillis();
 
@@ -269,14 +298,14 @@ final class DemoRollbackTest {
                     pollLink(link);
                 });
 
-                hostGame.leave();
-                joinerGame.leave();
-                waitUntil(() -> hostGame.isDepartureComplete() && joinerGame.isDepartureComplete(), () -> {
+                first.network.leave();
+                second.network.leave();
+                waitUntil(() -> first.network.isDepartureComplete() && second.network.isDepartureComplete(), () -> {
                     long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - gameStart);
 
                     link.getClock().advance(Math.max(0L, protocolStart + elapsed - link.getClock().getEpochMillis()));
-                    hostGame.poll();
-                    joinerGame.poll();
+                    first.poll();
+                    second.poll();
                     pollLink(link);
                 });
 

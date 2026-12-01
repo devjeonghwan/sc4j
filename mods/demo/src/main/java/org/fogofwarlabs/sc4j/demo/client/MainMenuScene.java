@@ -90,7 +90,8 @@ public final class MainMenuScene extends DemoMenuScene implements GameFileListSc
         if (join != null) {
             try {
                 DemoLobby<InetSocketAddress> lobby = DemoLobby.join(DemoNetworkSettings.DEFAULTS, client.getRun().getIdentity(), demo.getGames(),
-                                                                    demo.getTaggedPlayerName(), requireAddress(join), NetworkClock.SYSTEM);
+                                                                    demo.getTaggedPlayerName(), requireAddress(join), demo.getReplayFormat(),
+                                                                    NetworkClock.SYSTEM);
 
                 return new NetworkRoomScene(demo, menu, DemoNetworkSettings.DEFAULTS, lobby);
             } catch (IOException | IllegalArgumentException exception) {
@@ -193,8 +194,7 @@ public final class MainMenuScene extends DemoMenuScene implements GameFileListSc
 
     private void showReplays() {
         DemoClient demo = this.getDemo();
-        GameFileListScene replays = GameFileListScene.createReplayList("Replays", demo.getTheme(), DemoClient.REPLAY_FOLDER, DemoRules.TICK_RATE,
-                                                                       this);
+        GameFileListScene replays = GameFileListScene.createReplayList("Replays", demo.getTheme(), DemoRules.TICK_RATE, this);
 
         replays.setBackdrop(surface -> demo.getSkin().drawScreen(surface, DemoSkin.MENU_BACKGROUND));
         replays.setPlayerNames(DemoClient::getSlotName);

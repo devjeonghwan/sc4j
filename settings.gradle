@@ -47,9 +47,10 @@ include 'sc4j-beaconlink-chat'
 include 'sc4j-beaconlink'
 // Chat translation: the contract that every side sees (no implementation), and the service behind it: model presets and their
 // installation, the SentencePiece tokenizer, the CTranslate2 sequence model, the llama.cpp text generator and the fastText language
-// identifier, the worker with its batches and cache (no engine).
+// identifier, the worker with its batches and cache (no engine), and the service on the launcher link (no engine).
 include 'sc4j-translate'
 include 'sc4j-translate-service'
+include 'sc4j-translate-link'
 
 // The demo, a mod made only of the engine: one module in mods/demo/ (project :mods:demo).
 include ':mods:demo'

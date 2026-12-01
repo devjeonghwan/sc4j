@@ -9,23 +9,22 @@ import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
-import org.fogofwarlabs.sc4j.demo.net.DemoNetworkTexts;
 import org.fogofwarlabs.sc4j.engine.client.app.ClientScene;
-import org.fogofwarlabs.sc4j.engine.client.community.ChatLogBox;
-import org.fogofwarlabs.sc4j.engine.client.community.TableBox;
-import org.fogofwarlabs.sc4j.engine.client.community.TableRow;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudStyles;
 import org.fogofwarlabs.sc4j.engine.client.hud.WaitingDialog;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
-import org.fogofwarlabs.sc4j.engine.client.lobby.RecentMaps;
+import org.fogofwarlabs.sc4j.engine.client.ui.ChatLogBox;
 import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
 import org.fogofwarlabs.sc4j.engine.client.ui.Label;
 import org.fogofwarlabs.sc4j.engine.client.ui.ListBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.TableBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.TableRow;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
+import org.fogofwarlabs.sc4j.engine.map.storage.RecentMaps;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
@@ -33,6 +32,7 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
 import org.fogofwarlabs.sc4j.engine.net.lobby.SlotState;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
+import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.net.LatencyClass;
 import org.fogofwarlabs.sc4j.net.LatencyEstimate;
@@ -334,10 +334,10 @@ final class NetworkSceneTest {
             joiner.runFrame();
 
             String replayName = "game-" + hostState.getSetup().getSeed() + "." + EngineReplayFormat.FILE_EXTENSION;
-            Path hostReplay = directory.resolve("host").resolve(DemoClient.REPLAY_FOLDER).resolve(replayName);
+            Path hostReplay = directory.resolve("host").resolve(ModFiles.REPLAYS_FOLDER).resolve(replayName);
 
             Assertions.assertTrue(Files.isRegularFile(hostReplay), "the host stored the network game's replay");
-            Assertions.assertTrue(Files.isRegularFile(directory.resolve("joiner").resolve(DemoClient.REPLAY_FOLDER).resolve(replayName)),
+            Assertions.assertTrue(Files.isRegularFile(directory.resolve("joiner").resolve(ModFiles.REPLAYS_FOLDER).resolve(replayName)),
                                   "the joiner stored the network game's replay");
             host.getClient().getScenes().replace(new ReplayViewerScene(hostDemo, host.getMenu(), hostReplay));
             host.runFrame();
@@ -543,7 +543,7 @@ final class NetworkSceneTest {
 
                 BeaconLinkScene secondTab = requireScene(joiner, BeaconLinkScene.class);
 
-                Assertions.assertEquals(DemoNetworkTexts.WRONG_PASSWORD_TEXT,
+                Assertions.assertEquals(JoinRefusal.WRONG_PASSWORD.get(secondTab.getDemo().getLocale()),
                                         secondTab.getController().get(BeaconLinkScene.STATUS_ID, Widget.class).getText());
                 listRoom(secondTab, host, joiner, pollNode);
                 secondTab.getController().get(BeaconLinkScene.ROOMS_ID, TableBox.class).setSelection(0);
@@ -693,7 +693,7 @@ final class NetworkSceneTest {
             link.setFailure(LinkFailure.TOO_MANY_CONNECTIONS);
             scenario.runFrame();
             Assertions.assertNull(tab.getPopup(), "a refused session asks nothing");
-            Assertions.assertEquals(DemoNetworkTexts.describe(LinkFailure.TOO_MANY_CONNECTIONS), tab.getController().get(BeaconLinkScene.NODES_ID, Widget.class).getText());
+            Assertions.assertEquals(LinkFailure.TOO_MANY_CONNECTIONS.get(tab.getDemo().getLocale()), tab.getController().get(BeaconLinkScene.NODES_ID, Widget.class).getText());
             link.setFailure(null);
         }
     }

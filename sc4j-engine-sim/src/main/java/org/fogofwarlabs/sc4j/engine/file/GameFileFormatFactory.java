@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.file;
 
-import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.jetbrains.annotations.NotNull;
 
 /**

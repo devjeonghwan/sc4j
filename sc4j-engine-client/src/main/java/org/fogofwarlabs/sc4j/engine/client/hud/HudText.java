@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.text.TextCatalog;
+import org.fogofwarlabs.sc4j.base.text.TranslatedText;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
@@ -10,7 +11,6 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.Locale;
 import java.util.MissingResourceException;
-import java.util.ResourceBundle;
 
 /**
  * Names the texts of the engine HUD by their translation key: refusals, command card labels and costs, the selection panel's stats, the replay
@@ -18,7 +18,7 @@ import java.util.ResourceBundle;
  * language); a text with {@code {0}}, {@code {1}}, ... takes its values through {@link #format}. The HUD widgets read the locale of their theme
  * ({@link HudStyles#LOCALE}); content names come from the game's {@link org.fogofwarlabs.sc4j.engine.client.view.ContentNames}.
  */
-public enum HudText {
+public enum HudText implements TranslatedText {
     /**
      * The end of a message line, around the line: {@code {0}.}.
      */
@@ -136,7 +136,8 @@ public enum HudText {
      */
     WAITING_OBSERVER;
 
-    private static final @NotNull String BUNDLE_NAME = "org.fogofwarlabs.sc4j.engine.client.hud.hud";
+    private static final @NotNull TextCatalog CATALOG = new TextCatalog("org.fogofwarlabs.sc4j.engine.client.hud.hud",
+                                                                        HudText.class.getClassLoader());
     private static final @NotNull String KEY_PREFIX = "hud.";
 
     /**
@@ -185,6 +186,7 @@ public enum HudText {
     /**
      * @return the key of the text in the HUD catalog, {@code hud.} and the lowercase name
      */
+    @Override
     public @NotNull String getTranslationKey() {
         return this.translationKey;
     }
@@ -198,10 +200,7 @@ public enum HudText {
      * @throws MissingResourceException if the catalog lacks the text
      */
     public @NotNull String get(@NotNull Locale locale) {
-        ResourceBundle.Control control = ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_PROPERTIES);
-        ResourceBundle bundle = ResourceBundle.getBundle(BUNDLE_NAME, locale, HudText.class.getClassLoader(), control);
-
-        return bundle.getString(this.translationKey);
+        return CATALOG.get(this, locale);
     }
 
     /**
@@ -213,6 +212,6 @@ public enum HudText {
      * @throws MissingResourceException if the catalog lacks the text
      */
     public @NotNull String format(@NotNull Locale locale, @NotNull Object @NotNull ... values) {
-        return Exceptions.format(this.get(locale), values);
+        return CATALOG.format(this, locale, values);
     }
 }

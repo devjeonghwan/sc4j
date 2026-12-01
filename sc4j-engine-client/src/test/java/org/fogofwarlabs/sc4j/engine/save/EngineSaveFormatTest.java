@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.save;
 
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentityException;
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
-import org.fogofwarlabs.sc4j.engine.identity.SessionIdentityException;
-import org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayGameScenario;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;

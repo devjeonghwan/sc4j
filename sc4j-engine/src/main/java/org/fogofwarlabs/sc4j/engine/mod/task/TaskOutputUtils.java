@@ -15,10 +15,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Writes what the engine's default tasks report: the per-tick state hashes, one hexadecimal number per line, and the outcome of a game,
- * {@code ticks <n>} and a line of {@code <player index>=<outcome>}, so that two runs can be compared file by file.
+ * Writes what the engine's default tasks and a mod's own headless tasks report: the per-tick state hashes, one hexadecimal number per line,
+ * and the outcome of a game, {@code ticks <n>} and a line of {@code <player index>=<outcome>}, so that two runs can be compared file by file.
  */
-final class TaskOutputUtils {
+public final class TaskOutputUtils {
     private static final @NotNull String TICKS_PREFIX = "ticks ";
     private static final char LINE_END = '\n';
     private static final char OUTCOME_SEPARATOR = ' ';
@@ -33,7 +33,7 @@ final class TaskOutputUtils {
      * @return the map
      * @throws ModException if the mod has no map, or none of the name
      */
-    static @NotNull MapReference requireMap(@NotNull String task, @NotNull ModGames games, @Nullable String name) throws ModException {
+    public static @NotNull MapReference requireMap(@NotNull String task, @NotNull ModGames games, @Nullable String name) throws ModException {
         List<MapReference> maps = games.getMaps();
         List<String> names = new ArrayList<>(maps.size());
 
@@ -54,7 +54,7 @@ final class TaskOutputUtils {
      * @param game the game
      * @return the outcomes, such as {@code 0=VICTORY 1=DEFEAT}
      */
-    static @NotNull String describeOutcome(@NotNull Game game) {
+    public static @NotNull String describeOutcome(@NotNull Game game) {
         StringBuilder outcomes = new StringBuilder();
 
         for (int index = 0; index < game.getPlayerCount(); index++) {
@@ -75,7 +75,7 @@ final class TaskOutputUtils {
      * @param tickHashes the hash after each tick, in tick order
      * @throws IOException if the file cannot be written
      */
-    static void writeTickHashes(@Nullable Path file, @NotNull List<@NotNull Long> tickHashes) throws IOException {
+    public static void writeTickHashes(@Nullable Path file, @NotNull List<@NotNull Long> tickHashes) throws IOException {
         if (file == null) {
             return;
         }
@@ -96,7 +96,7 @@ final class TaskOutputUtils {
      * @param game the game
      * @throws IOException if the file cannot be written
      */
-    static void writeOutcome(@Nullable Path file, @NotNull Game game) throws IOException {
+    public static void writeOutcome(@Nullable Path file, @NotNull Game game) throws IOException {
         if (file == null) {
             return;
         }
@@ -112,7 +112,7 @@ final class TaskOutputUtils {
      * @param contents the contents
      * @throws IOException if the file cannot be written
      */
-    static void writeFile(@NotNull Path file, byte @NotNull [] contents) throws IOException {
+    public static void writeFile(@NotNull Path file, byte @NotNull [] contents) throws IOException {
         Path folder = file.toAbsolutePath().getParent();
 
         if (folder != null) {

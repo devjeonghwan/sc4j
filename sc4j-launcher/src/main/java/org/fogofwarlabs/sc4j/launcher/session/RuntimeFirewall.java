@@ -18,13 +18,13 @@ import java.util.concurrent.atomic.AtomicReference;
  * The checks and the allow request run on threads of their own; {@link #getState()} tells the last result.
  */
 public final class RuntimeFirewall {
-    private static final @NotNull Logger LOGGER = Logger.of(RuntimeFirewall.class);
-    private static final @NotNull String THREAD_NAME = "sc4j-launcher-firewall";
-
     /**
      * A {@link RuntimeFirewall} that checks nothing: its state is {@link FirewallState#NOT_NEEDED}.
      */
     public static final @NotNull RuntimeFirewall UNCHECKED = new RuntimeFirewall(null, null);
+
+    private static final @NotNull Logger LOGGER = Logger.of(RuntimeFirewall.class);
+    private static final @NotNull String THREAD_NAME = "sc4j-launcher-firewall";
 
     /**
      * Creates the {@link RuntimeFirewall} of a Java program with the firewall of the operating system ({@link InboundFirewall#createDefault()}).

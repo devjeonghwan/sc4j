@@ -1,16 +1,14 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
-import org.fogofwarlabs.sc4j.demo.net.DemoNetworkGame;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
-import org.fogofwarlabs.sc4j.demo.net.DemoNetworkTexts;
-import org.fogofwarlabs.sc4j.engine.client.community.TableBox;
-import org.fogofwarlabs.sc4j.engine.client.community.TableRow;
 import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
 import org.fogofwarlabs.sc4j.engine.client.ui.DialogController;
 import org.fogofwarlabs.sc4j.engine.client.ui.Label;
 import org.fogofwarlabs.sc4j.engine.client.ui.ListBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.TableBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.TableRow;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
@@ -24,8 +22,9 @@ import java.util.List;
 /**
  * Shows a room of a demo network game before the start: the room's map, its turn rate and a table of its members (player, slot, faction, and whether
  * they are ready or still wait for the map); the faction of this machine's slot, Ready (toggles this machine's ready flag), Start (the host, once
- * every member is ready) and Leave (back to the network screen). When the game starts, every machine opens its game scene over its
- * {@link DemoNetworkGame}; a refused or closed room goes back to the network screen with the reason ({@link DemoNetworkTexts}).
+ * every member is ready) and Leave (back to the network screen). When the game starts, every machine opens its game scene over its room's
+ * started network game ({@link DemoLobby#getNetworkGame()}); a refused or closed room goes back to the network screen with the reason
+ * ({@link LobbyFailure#describe}).
  */
 public final class NetworkRoomScene extends DemoMenuScene {
     /**
@@ -166,7 +165,7 @@ public final class NetworkRoomScene extends DemoMenuScene {
 
             if (faction != this.shownFaction && room.getLobbyState() == LobbyState.OPEN && slot != null) {
                 this.shownFaction = faction;
-                room.request(RoomChange.faction(slot.getIndex(), faction < 0 ? null : this.getDemo().getContent().getFactions().get(faction)));
+                room.request(RoomChange.faction(slot, faction < 0 ? null : this.getDemo().getContent().getFactions().get(faction)));
             }
         } catch (IOException exception) {
             this.showStatus("The room failed: " + exception.getMessage());
@@ -179,7 +178,7 @@ public final class NetworkRoomScene extends DemoMenuScene {
         if (room.getStart() != null) {
             this.openGame(this.lobby);
         } else if (room.getLobbyState() == LobbyState.REFUSED || room.getLobbyState() == LobbyState.CLOSED) {
-            this.leave(failure == null ? "" : DemoNetworkTexts.describe(failure));
+            this.leave(failure == null ? "" : failure.describe(this.getDemo().getLocale()));
         } else {
             this.showRoom();
         }
@@ -233,10 +232,9 @@ public final class NetworkRoomScene extends DemoMenuScene {
         }
 
         DemoClient demo = this.getDemo();
-        DemoNetworkGame network = new DemoNetworkGame(room, demo.getReplayFormat(), DemoGameScene.CHECKPOINT_INTERVAL);
 
         this.started = true;
-        demo.getClient().getScenes().replace(new DemoGameScene(demo, this.menu, network));
+        demo.getClient().getScenes().replace(new DemoGameScene(demo, this.menu, room));
     }
 
     private void showRoom() {

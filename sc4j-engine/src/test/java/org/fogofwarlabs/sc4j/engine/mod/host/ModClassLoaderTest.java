@@ -36,6 +36,7 @@ final class ModClassLoaderTest {
             "org.fogofwarlabs.sc4j.install.",
             "org.fogofwarlabs.sc4j.manifest.",
             "org.fogofwarlabs.sc4j.net.",
+            "org.fogofwarlabs.sc4j.runtime.",
             "org.fogofwarlabs.sc4j.translate."
     );
     /**

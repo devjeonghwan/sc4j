@@ -1,13 +1,17 @@
 package org.fogofwarlabs.sc4j.beaconlink.api;
 
+import org.fogofwarlabs.sc4j.base.text.TextCatalog;
+import org.fogofwarlabs.sc4j.base.text.TranslatedText;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Locale;
+import java.util.MissingResourceException;
 
 /**
- * Lists why Beacon.Link, a room publication or a room search failed. The client shows it by its translation key ({@link #getTranslationKey()}).
+ * Lists why Beacon.Link, a room publication or a room search failed. The client shows its text ({@link #get}) or its translation key
+ * ({@link #getTranslationKey()}).
  */
-public enum LinkFailure {
+public enum LinkFailure implements TranslatedText {
     /**
      * The run names no seed and no node was learned earlier.
      */
@@ -38,6 +42,8 @@ public enum LinkFailure {
      * The prefix of the translation keys.
      */
     private static final @NotNull String KEY_PREFIX = "net.link_failure.";
+    private static final @NotNull TextCatalog CATALOG = new TextCatalog("org.fogofwarlabs.sc4j.beaconlink.api.beaconlink",
+                                                                        LinkFailure.class.getClassLoader());
 
 
     private final @NotNull String translationKey;
@@ -47,9 +53,22 @@ public enum LinkFailure {
     }
 
     /**
-     * @return the key of the failure's text in a client's translations, {@code net.link_failure.} and the lowercase name
+     * @return the key of the failure's text in the Beacon.Link catalog of this package, {@code net.link_failure.} and the lowercase name
      */
+    @Override
     public @NotNull String getTranslationKey() {
         return this.translationKey;
+    }
+
+
+    /**
+     * Returns the failure's text in a locale from the Beacon.Link catalog of this package ({@code beaconlink.properties}).
+     *
+     * @param locale the locale of the text
+     * @return the text of the locale's language, the English text for a language the catalog does not have
+     * @throws MissingResourceException if the catalog lacks the text
+     */
+    public @NotNull String get(@NotNull Locale locale) {
+        return CATALOG.get(this, locale);
     }
 }

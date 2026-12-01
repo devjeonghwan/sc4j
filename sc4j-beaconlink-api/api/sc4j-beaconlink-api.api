@@ -23,7 +23,8 @@ public interface org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession extends 
   public default org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel joinRoom(org.fogofwarlabs.sc4j.net.discovery.FoundRoom<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant>);
 }
 
-public final class org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure extends java.lang.Enum<org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure> {
+public final class org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure extends java.lang.Enum<org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure> implements org.fogofwarlabs.sc4j.base.text.TranslatedText {
+  public java.lang.String get(java.util.Locale);
   public java.lang.String getTranslationKey();
   public static final org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure CLOSED_BY_PEER;
   public static final org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure CONNECTION_LOST;
@@ -78,7 +79,8 @@ public final class org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity extends
   public static org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity[] values();
 }
 
-public final class org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure extends java.lang.Enum<org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure> {
+public final class org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure extends java.lang.Enum<org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure> implements org.fogofwarlabs.sc4j.base.text.TranslatedText {
+  public java.lang.String get(java.util.Locale);
   public java.lang.String getTranslationKey();
   public static final org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure ALL_NODES_REFUSED;
   public static final org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure NO_NODES_CONFIGURED;
@@ -198,10 +200,10 @@ public final class org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity {
   public java.lang.String describe();
   public java.lang.String getId();
   public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.base.identity.SessionIdentity getSession();
   public org.fogofwarlabs.sc4j.base.version.SemanticVersion getVersion();
-  public org.fogofwarlabs.sc4j.engine.identity.SessionIdentity getSession();
   public static boolean isLauncherId(java.lang.String);
-  public static org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity of(org.fogofwarlabs.sc4j.engine.identity.SessionIdentity);
+  public static org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity of(org.fogofwarlabs.sc4j.base.identity.SessionIdentity);
   public static org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity ofLauncher(org.fogofwarlabs.sc4j.base.version.SemanticVersion);
   public void write(java.io.DataOutput) throws java.io.IOException;
 }

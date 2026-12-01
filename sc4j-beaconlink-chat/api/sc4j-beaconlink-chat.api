@@ -96,7 +96,7 @@ public final class org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntryKind extends j
   public static org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntryKind[] values();
 }
 
-public final class org.fogofwarlabs.sc4j.beaconlink.chat.CommunityText extends java.lang.Enum<org.fogofwarlabs.sc4j.beaconlink.chat.CommunityText> {
+public final class org.fogofwarlabs.sc4j.beaconlink.chat.CommunityText extends java.lang.Enum<org.fogofwarlabs.sc4j.beaconlink.chat.CommunityText> implements org.fogofwarlabs.sc4j.base.text.TranslatedText {
   public java.lang.String format(java.util.Locale, java.lang.Object...);
   public java.lang.String get(java.util.Locale);
   public java.lang.String getTranslationKey();

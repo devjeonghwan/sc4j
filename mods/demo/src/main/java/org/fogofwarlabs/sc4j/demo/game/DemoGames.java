@@ -4,6 +4,8 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
+import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.content.definition.FactionProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
@@ -24,12 +26,12 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Creates the demo's games from the demo's game definition: the setups of the menu's game kinds and new games of a setup in their start
- * state, and reads how a game ends.
+ * state with the demo's command types (the {@link GameSource} of a network game), and reads how a game ends.
  * <p>
  * A game starts in the start state of {@link org.fogofwarlabs.sc4j.demo.rules.DemoRules}, then the engine default populator puts the map into it:
  * its gold mines for the neutral slot, then the town hall and the start workers of each player's faction at the player's start location.
  */
-public final class DemoGames {
+public final class DemoGames implements GameSource {
     /**
      * The slot of the first player, at the first start location.
      */
@@ -75,6 +77,14 @@ public final class DemoGames {
      */
     public @NotNull DemoMaps getMaps() {
         return this.maps;
+    }
+
+    /**
+     * @return the demo's command types by id
+     */
+    @Override
+    public @NotNull CommandRegistry<? extends CommandType<?>> getCommands() {
+        return this.content.getOrders().getCommands();
     }
 
     /**
@@ -204,6 +214,7 @@ public final class DemoGames {
      * @return the created {@link Game} instance
      * @throws IllegalArgumentException if the demo has no map of the setup's name and digest
      */
+    @Override
     public @NotNull Game createGame(@NotNull GameSetup setup) {
         return Game.create(this.definition, setup);
     }

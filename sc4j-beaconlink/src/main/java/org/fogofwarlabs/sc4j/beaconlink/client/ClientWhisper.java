@@ -174,7 +174,7 @@ final class ClientWhisper {
 
             for (NodeEndpoint homePeer : copy.homePeers) {
                 if (!copy.refusals.contains(homePeer)) {
-                    long number = client.sendDirect(copy.message, homePeer.getAddress());
+                    long number = client.getRequests().sendDirect(copy.message, homePeer.getAddress());
 
                     this.requests.put(number, new Request(copy, homePeer));
                 }

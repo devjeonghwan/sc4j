@@ -64,11 +64,13 @@ public final class AuthenticatedDatagramLink<A> implements DatagramLink<A> {
         }
     }
 
+
     private final @NotNull DatagramLink<A> link;
     private final @NotNull Mac mac;
 
     private final @NotNull ByteBuffer sendBuffer;
     private final byte @NotNull [] macBytes;
+
     private int droppedCount;
 
     /**
@@ -90,8 +92,9 @@ public final class AuthenticatedDatagramLink<A> implements DatagramLink<A> {
         this.link = link;
         this.mac  = createMac(key);
 
-        this.sendBuffer   = ByteBuffer.allocate(link.getMaximumDatagramLength());
-        this.macBytes     = new byte[MAC_LENGTH];
+        this.sendBuffer = ByteBuffer.allocate(link.getMaximumDatagramLength());
+        this.macBytes   = new byte[MAC_LENGTH];
+
         this.droppedCount = 0;
     }
 

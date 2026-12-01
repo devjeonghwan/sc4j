@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.client.ui.Label;
 import org.fogofwarlabs.sc4j.engine.client.ui.ListBox;
 import org.fogofwarlabs.sc4j.engine.client.ui.TextInput;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.mod.JoinTarget;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.LanRoomDirectory;
@@ -209,7 +210,7 @@ public final class NetworkScene extends DemoMenuScene {
         try {
             DemoLobby<InetSocketAddress> lobby = DemoLobby.host(this.settings, demo.getClient().getRun().getIdentity(), demo.getGames(),
                                                                 demo.getTaggedPlayerName(), DemoLobby.createRoomName(demo.getPlayerName()), map,
-                                                                NetworkClock.SYSTEM);
+                                                                demo.getReplayFormat(), NetworkClock.SYSTEM);
 
             demo.getClient().getScenes().replace(new NetworkRoomScene(demo, this.menu, this.settings, lobby));
         } catch (IOException | IllegalArgumentException exception) {
@@ -225,16 +226,22 @@ public final class NetworkScene extends DemoMenuScene {
 
         try {
             address = selection >= 0 && selection < this.shownRooms.size() ? this.shownRooms.get(selection).getHost()
-                                                                           : DemoLobby.parseAddress(typedAddress);
+                                                                           : JoinTarget.parse(typedAddress).findAddress();
         } catch (IllegalArgumentException exception) {
             this.showStatus(exception.getMessage());
 
             return;
         }
 
+        if (address == null) {
+            this.showStatus("Join Beacon.Link rooms on the Beacon.Link tab.");
+
+            return;
+        }
+
         try {
             DemoLobby<InetSocketAddress> lobby = DemoLobby.join(this.settings, demo.getClient().getRun().getIdentity(), demo.getGames(),
-                                                                demo.getTaggedPlayerName(), address, NetworkClock.SYSTEM);
+                                                                demo.getTaggedPlayerName(), address, demo.getReplayFormat(), NetworkClock.SYSTEM);
 
             demo.getClient().getScenes().replace(new NetworkRoomScene(demo, this.menu, this.settings, lobby));
         } catch (IOException exception) {

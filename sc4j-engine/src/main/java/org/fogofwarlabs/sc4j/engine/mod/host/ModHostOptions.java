@@ -36,7 +36,7 @@ public final class ModHostOptions {
     }
 
     /**
-     * Collects the options of a host.
+     * Builds {@link ModHostOptions} instances.
      */
     public static final class Builder {
         private final @NotNull InstallLayout install;
@@ -78,7 +78,7 @@ public final class ModHostOptions {
          * Sets the mod's files, for a run that names its own settings file, storage or log folder.
          *
          * @param files the files of the mod the host runs
-         * @return this builder
+         * @return this instance for chaining
          */
         public @NotNull Builder setFiles(@NotNull ModFiles files) {
             this.files = files;
@@ -90,7 +90,7 @@ public final class ModHostOptions {
          * Sets the run's settings instead of the values saved in the mod's settings files.
          *
          * @param settings the validated values of the manifest's run settings ({@link org.fogofwarlabs.sc4j.manifest.ModManifest#getRunSettings()})
-         * @return this builder
+         * @return this instance for chaining
          */
         public @NotNull Builder setSettings(@NotNull SettingValues settings) {
             this.settings = settings;
@@ -102,7 +102,7 @@ public final class ModHostOptions {
          * Sets the installation records that fill an empty directory setting that declares {@code detect}.
          *
          * @param installationRecords the records
-         * @return this builder
+         * @return this instance for chaining
          */
         public @NotNull Builder setInstallationRecords(@NotNull InstallationRecords installationRecords) {
             this.installationRecords = installationRecords;
@@ -114,7 +114,7 @@ public final class ModHostOptions {
          * Sets the player's locale.
          *
          * @param locale the locale
-         * @return this builder
+         * @return this instance for chaining
          */
         public @NotNull Builder setLocale(@NotNull Locale locale) {
             this.locale = locale;
@@ -126,7 +126,7 @@ public final class ModHostOptions {
          * Sets the mod's own arguments.
          *
          * @param arguments the arguments, copied
-         * @return this builder
+         * @return this instance for chaining
          */
         public @NotNull Builder setArguments(@NotNull List<@NotNull String> arguments) {
             this.arguments = List.copyOf(arguments);
@@ -138,7 +138,7 @@ public final class ModHostOptions {
          * Sets the translator of the run; the caller closes it after the host is closed.
          *
          * @param translator the translator
-         * @return this builder
+         * @return this instance for chaining
          */
         public @NotNull Builder setTranslator(@NotNull Translator translator) {
             this.translator = translator;
@@ -150,7 +150,7 @@ public final class ModHostOptions {
          * Sets the parent of the class loaders of mod jars, which provides the engine and the process's libraries.
          *
          * @param parentClassLoader the class loader
-         * @return this builder
+         * @return this instance for chaining
          */
         public @NotNull Builder setParentClassLoader(@NotNull ClassLoader parentClassLoader) {
             this.parentClassLoader = parentClassLoader;
@@ -162,7 +162,7 @@ public final class ModHostOptions {
          * Sets the factory of the run's Beacon.Link.
          *
          * @param beaconLinkFactory the factory, or {@code null} for a run without Beacon.Link
-         * @return this builder
+         * @return this instance for chaining
          */
         public @NotNull Builder setBeaconLinkFactory(@Nullable BeaconLinkFactory beaconLinkFactory) {
             this.beaconLinkFactory = beaconLinkFactory;
@@ -174,7 +174,7 @@ public final class ModHostOptions {
          * Sets the client platform a windowed launch runs on, for example the headless platform of a test.
          *
          * @param clientPlatform the platform, or {@code null} for the desktop platform of the engine
-         * @return this builder
+         * @return this instance for chaining
          */
         public @NotNull Builder setClientPlatform(@Nullable ClientPlatform clientPlatform) {
             this.clientPlatform = clientPlatform;
@@ -183,6 +183,8 @@ public final class ModHostOptions {
         }
 
         /**
+         * Builds a {@link ModHostOptions} instance with the options set.
+         *
          * @return the created {@link ModHostOptions} instance
          */
         public @NotNull ModHostOptions build() {

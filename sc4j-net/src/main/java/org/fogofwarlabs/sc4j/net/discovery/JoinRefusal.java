@@ -1,18 +1,21 @@
 package org.fogofwarlabs.sc4j.net.discovery;
 
-import org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch;
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch;
+import org.fogofwarlabs.sc4j.base.text.TextCatalog;
+import org.fogofwarlabs.sc4j.base.text.TranslatedText;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
+import java.util.MissingResourceException;
 
 /**
  * Names why the host of a room refused a joiner (the join check of the engine's lobby, or the room check of a Beacon.Link host): another lobby
  * protocol, a session identity that differs (by its first differing part, {@link SessionIdentityMismatch}), a full room, a started game or a
- * wrong password of a private room. The code is the reason's byte on the wire; the client shows the reason by its translation key
- * ({@link #getTranslationKey()}).
+ * wrong password of a private room. The code is the reason's byte on the wire; the client shows the reason's text ({@link #get}) or its
+ * translation key ({@link #getTranslationKey()}).
  */
-public enum JoinRefusal {
+public enum JoinRefusal implements TranslatedText {
     /**
      * The joiner speaks another lobby protocol version or sent an unreadable greeting.
      */
@@ -54,6 +57,8 @@ public enum JoinRefusal {
      * The prefix of the translation keys.
      */
     private static final @NotNull String KEY_PREFIX = "net.join_refusal.";
+    private static final @NotNull TextCatalog CATALOG = new TextCatalog("org.fogofwarlabs.sc4j.net.discovery.net",
+                                                                        JoinRefusal.class.getClassLoader());
 
     /**
      * Returns the refusal of a session identity mismatch.
@@ -104,9 +109,22 @@ public enum JoinRefusal {
     }
 
     /**
-     * @return the key of the reason's text in a client's translations, {@code net.join_refusal.} and the lowercase name
+     * @return the key of the reason's text in the network catalog of this package, {@code net.join_refusal.} and the lowercase name
      */
+    @Override
     public @NotNull String getTranslationKey() {
         return this.translationKey;
+    }
+
+
+    /**
+     * Returns the reason's text in a locale from the network catalog of this package ({@code net.properties}).
+     *
+     * @param locale the locale of the text
+     * @return the text of the locale's language, the English text for a language the catalog does not have
+     * @throws MissingResourceException if the catalog lacks the text
+     */
+    public @NotNull String get(@NotNull Locale locale) {
+        return CATALOG.get(this, locale);
     }
 }

@@ -75,8 +75,10 @@ final class ModHostTest {
     }
 
     @Test
-    void open_should_load_the_mod_and_close_it_after_its_launch(@TempDir @NotNull Path directory) throws ManifestException, ModException,
-                                                                                                         IOException, SettingValuesException {
+    void open_should_load_the_mod_and_close_it_after_its_launch(@TempDir @NotNull Path directory) throws ManifestException,
+                                                                                                         ModException,
+                                                                                                         IOException,
+                                                                                                         SettingValuesException {
         List<String> events = new ArrayList<>();
         LaunchRequest request = new LaunchRequest.Builder().setTask("record").setJoin(JoinTarget.parse("localhost:6112")).build();
 
@@ -101,8 +103,10 @@ final class ModHostTest {
     }
 
     @Test
-    void run_tool_should_run_the_registered_tool_of_the_manifest(@TempDir @NotNull Path directory) throws ManifestException, ModException,
-                                                                                                           IOException, SettingValuesException {
+    void run_tool_should_run_the_registered_tool_of_the_manifest(@TempDir @NotNull Path directory) throws ManifestException,
+                                                                                                          ModException,
+                                                                                                          IOException,
+                                                                                                          SettingValuesException {
         try (ModHost host = TestModHost.open(parseManifest(MANIFEST), new RecordingMod(new ArrayList<>()), directory)) {
             Assertions.assertEquals(2, host.runTool("count", List.of("a", "b")));
 
@@ -138,7 +142,8 @@ final class ModHostTest {
     }
 
     @Test
-    void a_jar_mod_should_use_the_classes_of_the_mod_jar_it_requires(@TempDir @NotNull Path directory) throws IOException, ModException,
+    void a_jar_mod_should_use_the_classes_of_the_mod_jar_it_requires(@TempDir @NotNull Path directory) throws IOException,
+                                                                                                              ModException,
                                                                                                               SettingValuesException {
         InstallLayout install = InstallLayout.of(directory);
         Path layeredJar = install.getModsDirectory().resolve("layered.jar");

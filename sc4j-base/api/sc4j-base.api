@@ -56,12 +56,41 @@ public interface org.fogofwarlabs.sc4j.base.exception.IgnoreException$Callback {
   public abstract void run() throws java.lang.Exception;
 }
 
-public final class org.fogofwarlabs.sc4j.base.io.AtomicFileUtils {
-  public static void write(java.nio.file.Path, byte[]) throws java.io.IOException;
+public interface org.fogofwarlabs.sc4j.base.identity.SessionIdentity {
+  public abstract byte[] getContentDigest();
+  public abstract byte[] getDataDigest();
+  public abstract java.lang.String getEngineVersion();
+  public abstract java.lang.String getModId();
+  public abstract org.fogofwarlabs.sc4j.base.version.SemanticVersion getModVersion();
+  public default java.lang.String describe();
+  public default org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch findMismatch(org.fogofwarlabs.sc4j.base.identity.SessionIdentity);
+  public default void write(java.io.DataOutput) throws java.io.IOException;
+  public static final int MAXIMUM_DIGEST_LENGTH = 255;
+  public static final int SHORT_DIGEST_LENGTH = 8;
+  public static int hashCode(org.fogofwarlabs.sc4j.base.identity.SessionIdentity);
+  public static org.fogofwarlabs.sc4j.base.identity.SessionIdentity of(java.lang.String, java.lang.String, org.fogofwarlabs.sc4j.base.version.SemanticVersion, byte[], byte[]);
+  public static org.fogofwarlabs.sc4j.base.identity.SessionIdentity read(java.io.DataInput) throws java.io.IOException;
 }
 
-public final class org.fogofwarlabs.sc4j.base.io.AuditedResourceUtils {
-  public static byte[] require(byte[], java.lang.String, java.lang.String);
+public final class org.fogofwarlabs.sc4j.base.identity.SessionIdentityException extends java.io.IOException {
+  public org.fogofwarlabs.sc4j.base.identity.SessionIdentity getRecordedIdentity();
+  public org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch getMismatch();
+  public static org.fogofwarlabs.sc4j.base.identity.SessionIdentityException create(java.lang.String, org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch, org.fogofwarlabs.sc4j.base.identity.SessionIdentity, org.fogofwarlabs.sc4j.base.identity.SessionIdentity);
+}
+
+public final class org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch extends java.lang.Enum<org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch> {
+  public java.lang.String getDescription();
+  public static final org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch ENGINE_VERSION;
+  public static final org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch IDENTITY_DATA;
+  public static final org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch MOD_CONTENT;
+  public static final org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch MOD_ID;
+  public static final org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch MOD_VERSION;
+  public static org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.base.io.AtomicFileUtils {
+  public static void write(java.nio.file.Path, byte[]) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.base.io.DigestUtils {
@@ -204,6 +233,18 @@ public final class org.fogofwarlabs.sc4j.base.text.TextBoundaryUtils {
   public static int findIndexAt(java.lang.String, float, java.util.function.ToDoubleFunction<java.lang.String>);
   public static int findWordEnd(java.lang.String, int);
   public static int findWordStart(java.lang.String, int);
+}
+
+public final class org.fogofwarlabs.sc4j.base.text.TextCatalog {
+  public java.lang.String format(java.lang.String, java.util.Locale, java.lang.Object...);
+  public java.lang.String format(org.fogofwarlabs.sc4j.base.text.TranslatedText, java.util.Locale, java.lang.Object...);
+  public java.lang.String get(java.lang.String, java.util.Locale);
+  public java.lang.String get(org.fogofwarlabs.sc4j.base.text.TranslatedText, java.util.Locale);
+  public org.fogofwarlabs.sc4j.base.text.TextCatalog(java.lang.String, java.lang.ClassLoader);
+}
+
+public interface org.fogofwarlabs.sc4j.base.text.TranslatedText {
+  public abstract java.lang.String getTranslationKey();
 }
 
 public final class org.fogofwarlabs.sc4j.base.version.Sc4jVersion {

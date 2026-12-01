@@ -8,7 +8,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -41,6 +45,13 @@ public final class ChannelChat implements CommunityListener {
     public static final int HISTORY = 100;
 
     /**
+     * The separators of the words, the listed names and a name before its text in the log entries.
+     */
+    static final @NotNull String WORD_SEPARATOR = " ";
+    static final @NotNull String LIST_SEPARATOR = ", ";
+    static final @NotNull String NAME_SEPARATOR = ": ";
+
+    /**
      * The first number of the default channels ({@code <base>-1}, {@code <base>-2}, ...).
      */
     private static final int FIRST_CHANNEL_NUMBER = 1;
@@ -49,12 +60,6 @@ public final class ChannelChat implements CommunityListener {
      */
     private static final int MAXIMUM_CHANNEL_NUMBER = 99;
     private static final @NotNull String CHANNEL_NUMBER_SEPARATOR = "-";
-    private static final @NotNull String WORD_SEPARATOR = " ";
-    private static final @NotNull String LIST_SEPARATOR = ", ";
-    private static final @NotNull String NAME_SEPARATOR = ": ";
-    private static final @NotNull String FRIENDS_ADD = "add";
-    private static final @NotNull String FRIENDS_REMOVE = "remove";
-    private static final @NotNull String FRIENDS_LIST = "list";
 
     /**
      * Returns the default channel of a channel base name: the first numbered channel ({@code <base>-1}, {@code <base>-2}, ...) with fewer
@@ -105,7 +110,11 @@ public final class ChannelChat implements CommunityListener {
         return text.getBytes(StandardCharsets.UTF_8).length;
     }
 
-    private static boolean isTextTooLong(@NotNull String text) {
+    /**
+     * @param text a line or whisper text
+     * @return {@code true} if the text is longer than {@link ChatChannel#MAXIMUM_TEXT_LENGTH}, {@code false} otherwise
+     */
+    static boolean isTextTooLong(@NotNull String text) {
         return getTextLength(text) > ChatChannel.MAXIMUM_TEXT_LENGTH;
     }
 
@@ -114,33 +123,12 @@ public final class ChannelChat implements CommunityListener {
     private final @NotNull String channelBase;
     private final boolean keepChannels;
 
-    private @Nullable ChatChannel channel;
-    /**
-     * The channels the chat is in, in the order it entered them; the current channel is one of them.
-     */
-    private final @NotNull List<@NotNull ChatChannel> channels;
-    /**
-     * The tagged names of the members of each channel the chat is in, by player, for the join and departure notices.
-     */
-    private final @NotNull Map<@NotNull ChatChannel, @NotNull Map<@NotNull LinkPlayer, @NotNull String>> members;
-    /**
-     * The last tagged name seen of each player, for the friends whose presence the session does not hold.
-     */
-    private final @NotNull Map<@NotNull LinkPlayer, @NotNull String> knownNames;
-    /**
-     * The player of the last incoming whisper, for {@code /r}.
-     */
-    private @Nullable LinkPlayer replyTarget;
-    /**
-     * The player the input whispers to, or {@code null} while it says lines in the channel.
-     */
-    private @Nullable LinkPlayer whisperTarget;
-
-    /**
-     * The recent log entries, oldest first, and the logs that take the new ones.
-     */
-    private final @NotNull List<@NotNull ChatEntry> history;
-    private final @NotNull List<@NotNull Consumer<@NotNull ChatEntry>> logs;
+    private final @NotNull ChatPlayers players;
+    private final @NotNull ChatChannels channels;
+    private final @NotNull ChatHistory history;
+    private final @NotNull ChatWhispers whispers;
+    private final @NotNull FriendList friends;
+    private final @NotNull BlockList blocks;
 
     /**
      * Creates a {@link ChannelChat} instance that keeps the player in one channel: joining another channel leaves the current one;
@@ -168,29 +156,26 @@ public final class ChannelChat implements CommunityListener {
         this.channelBase  = channelBase;
         this.keepChannels = keepChannels;
 
-        this.channel       = null;
-        this.channels      = new ArrayList<>();
-        this.members       = new HashMap<>();
-        this.knownNames    = new HashMap<>();
-        this.replyTarget   = null;
-        this.whisperTarget = null;
-
-        this.history = new ArrayList<>();
-        this.logs    = new ArrayList<>();
+        this.players  = new ChatPlayers(community, locale);
+        this.channels = new ChatChannels();
+        this.history  = new ChatHistory(this.channels, this.players);
+        this.whispers = new ChatWhispers(community, locale, this.players, this.history);
+        this.friends  = new FriendList(community, locale, this.players, this.history);
+        this.blocks   = new BlockList(community, locale, this.players, this.whispers, this.history);
     }
 
     /**
      * @return the current channel: the one the input says lines in, or {@code null} after {@code /leave} left the last channel
      */
     public @Nullable ChatChannel getChannel() {
-        return this.channel;
+        return this.channels.getCurrent();
     }
 
     /**
      * @return the channels the chat is in, in the order it entered them; the current channel is one of them
      */
     public @NotNull List<@NotNull ChatChannel> getChannels() {
-        return List.copyOf(this.channels);
+        return this.channels.getEntered();
     }
 
     /**
@@ -199,7 +184,7 @@ public final class ChannelChat implements CommunityListener {
      * @return the members, empty without a channel
      */
     public @NotNull List<@NotNull PlayerPresence> getMembers() {
-        ChatChannel current = this.channel;
+        ChatChannel current = this.channels.getCurrent();
 
         return current == null ? List.of() : this.getMembers(current);
     }
@@ -212,17 +197,7 @@ public final class ChannelChat implements CommunityListener {
      * @return the members
      */
     public @NotNull List<@NotNull PlayerPresence> getMembers(@NotNull ChatChannel chatChannel) {
-        LinkPlayer self = this.community.getSelf().getPlayer();
-        List<LinkPlayer> friends = this.community.getFriends();
-        String modId = this.community.getSelf().getModId();
-        List<PlayerPresence> sorted = new ArrayList<>(chatChannel.getMembers());
-
-        sorted.sort(Comparator.<PlayerPresence>comparingInt(member -> member.getPlayer().equals(self) ? 0 : 1)
-                              .thenComparingInt(member -> friends.contains(member.getPlayer()) ? 0 : 1)
-                              .thenComparingInt(member -> member.getModId().equals(modId) && member.canPlayTogether() ? 0 : 1)
-                              .thenComparing(member -> member.getTaggedName().toLowerCase(Locale.ROOT)));
-
-        return sorted;
+        return this.players.sortMembers(chatChannel);
     }
 
     /**
@@ -230,7 +205,7 @@ public final class ChannelChat implements CommunityListener {
      * @return {@code true} if the member is one of this player's friends, {@code false} otherwise
      */
     public boolean isFriend(@NotNull PlayerPresence member) {
-        return this.community.getFriends().contains(member.getPlayer());
+        return this.friends.isFriend(member);
     }
 
     /**
@@ -238,7 +213,7 @@ public final class ChannelChat implements CommunityListener {
      * @return {@code true} if the member is this player, {@code false} otherwise
      */
     public boolean isSelf(@NotNull PlayerPresence member) {
-        return this.community.getSelf().getPlayer().equals(member.getPlayer());
+        return this.players.isSelf(member);
     }
 
     /**
@@ -253,14 +228,14 @@ public final class ChannelChat implements CommunityListener {
      * @return {@code true} if the account blocks (ignores) the player, {@code false} otherwise
      */
     public boolean isBlocked(@NotNull LinkPlayer player) {
-        return this.community.isIgnored(player);
+        return this.blocks.isBlocked(player);
     }
 
     /**
      * @return the player the input whispers to, or {@code null} while it says lines in the channel
      */
     public @Nullable LinkPlayer getWhisperTarget() {
-        return this.whisperTarget;
+        return this.whispers.getTarget();
     }
 
     /**
@@ -269,7 +244,7 @@ public final class ChannelChat implements CommunityListener {
      * @param player the player, or {@code null} to say lines in the channel again
      */
     public void setWhisperTarget(@Nullable LinkPlayer player) {
-        this.whisperTarget = player;
+        this.whispers.setTarget(player);
     }
 
     /**
@@ -278,11 +253,11 @@ public final class ChannelChat implements CommunityListener {
      * @return the prefix, empty without a channel
      */
     public @NotNull String getInputPrefix() {
-        LinkPlayer target = this.whisperTarget;
-        ChatChannel current = this.channel;
+        LinkPlayer target = this.whispers.getTarget();
+        ChatChannel current = this.channels.getCurrent();
 
         if (target != null) {
-            return CommunityText.WHISPER_TO.format(this.locale, this.getTaggedName(target));
+            return CommunityText.WHISPER_TO.format(this.locale, this.players.getTaggedName(target));
         }
 
         return current == null ? "" : CommunityText.INPUT_CHANNEL.format(this.locale, current.getName());
@@ -295,7 +270,7 @@ public final class ChannelChat implements CommunityListener {
      * @return the whisper command with the player's tagged name and a space
      */
     public @NotNull String createWhisperStart(@NotNull LinkPlayer player) {
-        return ChatCommand.WHISPER.getNames().getFirst() + WORD_SEPARATOR + this.getTaggedName(player) + WORD_SEPARATOR;
+        return this.whispers.createStart(player);
     }
 
     /**
@@ -306,15 +281,7 @@ public final class ChannelChat implements CommunityListener {
      * @return the tagged name
      */
     public @NotNull String getTaggedName(@NotNull LinkPlayer player) {
-        PlayerPresence presence = this.community.getPresence(player);
-
-        if (presence != null) {
-            return presence.getTaggedName();
-        }
-
-        String known = this.knownNames.get(player);
-
-        return known != null ? known : player.formatTaggedName(CommunityText.UNKNOWN.get(this.locale));
+        return this.players.getTaggedName(player);
     }
 
     /**
@@ -324,25 +291,25 @@ public final class ChannelChat implements CommunityListener {
      * @return the channels
      */
     public @NotNull List<@NotNull ChannelSummary> listChannels() {
-        List<ChannelSummary> channels = new ArrayList<>(this.community.listChannels());
-        ChatChannel current = this.channel;
+        List<ChannelSummary> summaries = new ArrayList<>(this.community.listChannels());
+        ChatChannel current = this.channels.getCurrent();
 
-        if (current != null && findChannel(current.getName(), channels) == null) {
-            channels.add(new ChannelSummary(current.getName(), current.getMembers().size()));
+        if (current != null && findChannel(current.getName(), summaries) == null) {
+            summaries.add(new ChannelSummary(current.getName(), current.getMembers().size()));
         }
 
-        if (findChannel(SHARED_CHANNEL, channels) == null) {
-            channels.add(new ChannelSummary(SHARED_CHANNEL, 0));
+        if (findChannel(SHARED_CHANNEL, summaries) == null) {
+            summaries.add(new ChannelSummary(SHARED_CHANNEL, 0));
         }
 
-        return channels;
+        return summaries;
     }
 
     /**
      * @return the friends, in the order they were added
      */
     public @NotNull List<@NotNull LinkPlayer> getFriends() {
-        return this.community.getFriends();
+        return this.friends.getFriends();
     }
 
     /**
@@ -445,8 +412,9 @@ public final class ChannelChat implements CommunityListener {
     private void addAwayInfo(boolean away) {
         String text = this.community.getSelf().getAwayText();
 
-        this.addInfo(!away ? CommunityText.AWAY_OFF.get(this.locale)
-                           : text.isEmpty() ? CommunityText.AWAY_ON.get(this.locale) : CommunityText.STATUS_AWAY_TEXT.format(this.locale, text));
+        this.history.addInfo(!away ? CommunityText.AWAY_OFF.get(this.locale)
+                                   : text.isEmpty() ? CommunityText.AWAY_ON.get(this.locale)
+                                                    : CommunityText.STATUS_AWAY_TEXT.format(this.locale, text));
     }
 
     /**
@@ -456,13 +424,7 @@ public final class ChannelChat implements CommunityListener {
      * @param replayHistory whether the log takes the recent entries, at most {@value #HISTORY}, first
      */
     public void addLog(@NotNull Consumer<@NotNull ChatEntry> log, boolean replayHistory) {
-        this.logs.add(log);
-
-        if (replayHistory) {
-            for (ChatEntry entry : this.history) {
-                log.accept(entry);
-            }
-        }
+        this.history.addLog(log, replayHistory);
     }
 
     /**
@@ -471,7 +433,7 @@ public final class ChannelChat implements CommunityListener {
      * @param log the log, as it was added
      */
     public void removeLog(@NotNull Consumer<@NotNull ChatEntry> log) {
-        this.logs.remove(log);
+        this.history.removeLog(log);
     }
 
     /**
@@ -482,27 +444,7 @@ public final class ChannelChat implements CommunityListener {
      * @return the text after the whisper start, or the text unchanged if it does not start with one
      */
     public @NotNull String takeWhisperStart(@NotNull String typed) {
-        int commandEnd = typed.indexOf(' ');
-
-        if (commandEnd < 0 || ChatCommand.find(typed) != ChatCommand.WHISPER) {
-            return typed;
-        }
-
-        int nameEnd = typed.indexOf(' ', commandEnd + 1);
-
-        if (nameEnd <= commandEnd + 1) {
-            return typed;
-        }
-
-        PlayerPresence target = this.findPlayer(typed.substring(commandEnd + 1, nameEnd));
-
-        if (target == null || this.isSelf(target)) {
-            return typed;
-        }
-
-        this.whisperTarget = target.getPlayer();
-
-        return typed.substring(nameEnd + 1);
+        return this.whispers.takeStart(typed);
     }
 
     /**
@@ -512,16 +454,7 @@ public final class ChannelChat implements CommunityListener {
      * @param player the player; this player is never blocked
      */
     public void block(@NotNull LinkPlayer player) {
-        if (player.equals(this.community.getSelf().getPlayer())) {
-            return;
-        }
-
-        if (player.equals(this.whisperTarget)) {
-            this.whisperTarget = null;
-        }
-
-        this.community.ignore(player);
-        this.addInfo(CommunityText.BLOCKED.format(this.locale, this.getTaggedName(player)));
+        this.blocks.block(player);
     }
 
     /**
@@ -530,8 +463,7 @@ public final class ChannelChat implements CommunityListener {
      * @param player the player
      */
     public void unblock(@NotNull LinkPlayer player) {
-        this.community.unignore(player);
-        this.addInfo(CommunityText.UNBLOCKED.format(this.locale, this.getTaggedName(player)));
+        this.blocks.unblock(player);
     }
 
     /**
@@ -541,15 +473,7 @@ public final class ChannelChat implements CommunityListener {
      * @return the rooms whose host is not blocked, in their order
      */
     public @NotNull List<@NotNull FoundRoom<LinkParticipant>> listUnblockedRooms(@NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms) {
-        List<FoundRoom<LinkParticipant>> unblocked = new ArrayList<>(rooms.size());
-
-        for (FoundRoom<LinkParticipant> room : rooms) {
-            if (!this.community.isIgnored(room.getHost().getPlayer())) {
-                unblocked.add(room);
-            }
-        }
-
-        return unblocked;
+        return this.blocks.listUnblockedRooms(rooms);
     }
 
     /**
@@ -561,13 +485,13 @@ public final class ChannelChat implements CommunityListener {
      */
     public void submit(@NotNull ChatChannel chatChannel, @NotNull String typed) {
         if (!this.channels.contains(chatChannel)) {
-            this.addError(CommunityText.NO_CHANNEL.get(this.locale));
+            this.history.addError(CommunityText.NO_CHANNEL.get(this.locale));
 
             return;
         }
 
-        this.channel       = chatChannel;
-        this.whisperTarget = null;
+        this.channels.setCurrent(chatChannel);
+        this.whispers.setTarget(null);
         this.submit(typed);
     }
 
@@ -579,7 +503,7 @@ public final class ChannelChat implements CommunityListener {
      */
     public void submit(@NotNull String typed) {
         String text = typed.strip();
-        LinkPlayer target = this.whisperTarget;
+        LinkPlayer target = this.whispers.getTarget();
 
         if (text.isEmpty()) {
             return;
@@ -587,7 +511,7 @@ public final class ChannelChat implements CommunityListener {
 
         if (!ChatCommand.isCommand(text)) {
             if (target != null) {
-                this.sendWhisper(target, text);
+                this.whispers.send(target, text);
             } else {
                 this.say(text, false);
             }
@@ -600,7 +524,7 @@ public final class ChannelChat implements CommunityListener {
         ChatCommand command = ChatCommand.find(text);
 
         if (command == null) {
-            this.addError(CommunityText.UNKNOWN_COMMAND.format(this.locale, ChatCommand.getName(text)));
+            this.history.addError(CommunityText.UNKNOWN_COMMAND.format(this.locale, ChatCommand.getName(text)));
 
             return;
         }
@@ -608,37 +532,37 @@ public final class ChannelChat implements CommunityListener {
         switch (command) {
             case JOIN -> this.join(rest);
             case LEAVE -> this.leave();
-            case WHISPER -> this.whisper(rest);
-            case REPLY -> this.reply(rest);
+            case WHISPER -> this.whispers.whisper(rest);
+            case REPLY -> this.whispers.reply(rest);
             case EMOTE -> this.say(rest, true);
             case WHO -> this.listMembers();
             case WHOIS -> this.describe(rest);
-            case IGNORE -> this.ignore(rest, true);
-            case UNIGNORE -> this.ignore(rest, false);
-            case FRIENDS -> this.runFriends(rest);
+            case IGNORE -> this.blocks.setIgnored(rest, true);
+            case UNIGNORE -> this.blocks.setIgnored(rest, false);
+            case FRIENDS -> this.friends.run(rest);
             case AWAY -> this.toggleAway(rest);
             case HELP -> this.showHelp();
         }
     }
 
     private void say(@NotNull String text, boolean emote) {
-        ChatChannel current = this.channel;
+        ChatChannel current = this.channels.getCurrent();
 
         if (text.isEmpty()) {
             // Only an emote can be empty: a typed line without a command is never empty.
-            this.addError(CommunityText.USAGE.format(this.locale, CommunityText.HELP_EMOTE.get(this.locale)));
+            this.history.addError(CommunityText.USAGE.format(this.locale, CommunityText.HELP_EMOTE.get(this.locale)));
 
             return;
         }
 
         if (current == null) {
-            this.addError(CommunityText.NO_CHANNEL.get(this.locale));
+            this.history.addError(CommunityText.NO_CHANNEL.get(this.locale));
 
             return;
         }
 
         if (isTextTooLong(text)) {
-            this.addError(CommunityText.TOO_LONG.get(this.locale));
+            this.history.addError(CommunityText.TOO_LONG.get(this.locale));
 
             return;
         }
@@ -647,65 +571,8 @@ public final class ChannelChat implements CommunityListener {
         boolean sent = emote ? current.emote(text) : current.say(text);
 
         if (!sent) {
-            this.addError(CommunityText.TOO_FAST.get(this.locale));
+            this.history.addError(CommunityText.TOO_FAST.get(this.locale));
         }
-    }
-
-    private void whisper(@NotNull String arguments) {
-        int space = arguments.indexOf(' ');
-        String text = space < 0 ? "" : arguments.substring(space + 1).strip();
-
-        if (text.isEmpty()) {
-            this.addError(CommunityText.USAGE.format(this.locale, CommunityText.HELP_WHISPER.get(this.locale)));
-
-            return;
-        }
-
-        String name = arguments.substring(0, space);
-        PlayerPresence target = this.findPlayer(name);
-
-        if (target == null) {
-            this.addError(CommunityText.UNKNOWN_PLAYER.format(this.locale, name));
-
-            return;
-        }
-
-        this.sendWhisper(target.getPlayer(), text);
-    }
-
-    private void reply(@NotNull String text) {
-        LinkPlayer target = this.replyTarget;
-
-        if (target == null) {
-            this.addError(CommunityText.NO_REPLY.get(this.locale));
-
-            return;
-        }
-
-        if (text.isEmpty()) {
-            this.addError(CommunityText.USAGE.format(this.locale, CommunityText.HELP_REPLY.get(this.locale)));
-
-            return;
-        }
-
-        this.sendWhisper(target, text);
-    }
-
-    private void sendWhisper(@NotNull LinkPlayer target, @NotNull String text) {
-        if (target.equals(this.community.getSelf().getPlayer())) {
-            this.addError(CommunityText.UNKNOWN_PLAYER.format(this.locale, this.community.getSelf().getTaggedName()));
-
-            return;
-        }
-
-        if (isTextTooLong(text)) {
-            this.addError(CommunityText.TOO_LONG.get(this.locale));
-
-            return;
-        }
-
-        // The sent whisper shows once its outcome is known (onWhisperResult).
-        this.community.whisper(target, text);
     }
 
     /**
@@ -716,22 +583,22 @@ public final class ChannelChat implements CommunityListener {
      */
     public void join(@NotNull String name) {
         if (name.isEmpty()) {
-            this.addError(CommunityText.USAGE.format(this.locale, CommunityText.HELP_JOIN.get(this.locale)));
+            this.history.addError(CommunityText.USAGE.format(this.locale, CommunityText.HELP_JOIN.get(this.locale)));
 
             return;
         }
 
-        ChatChannel previous = this.channel;
+        ChatChannel previous = this.channels.getCurrent();
         ChatChannel joined;
 
         try {
             joined = this.community.joinChannel(name);
         } catch (IllegalArgumentException exception) {
-            this.addError(CommunityText.INVALID_NAME.get(this.locale));
+            this.history.addError(CommunityText.INVALID_NAME.get(this.locale));
 
             return;
         } catch (IllegalStateException exception) {
-            this.addError(CommunityText.LIMIT.get(this.locale));
+            this.history.addError(CommunityText.LIMIT.get(this.locale));
 
             return;
         }
@@ -745,7 +612,6 @@ public final class ChannelChat implements CommunityListener {
         if (!this.keepChannels && previous != null && previous != joined) {
             previous.leave();
             this.channels.remove(previous);
-            this.members.remove(previous);
         }
 
         this.enter(joined);
@@ -758,26 +624,26 @@ public final class ChannelChat implements CommunityListener {
      * @return {@code true} if the chat is in the channel, {@code false} otherwise
      */
     public boolean selectChannel(@NotNull String name) {
-        for (ChatChannel candidate : this.channels) {
-            if (candidate.getName().equals(name)) {
-                this.channel       = candidate;
-                this.whisperTarget = null;
+        ChatChannel selected = this.channels.find(name);
 
-                return true;
-            }
+        if (selected == null) {
+            return false;
         }
 
-        return false;
+        this.channels.setCurrent(selected);
+        this.whispers.setTarget(null);
+
+        return true;
     }
 
     /**
      * Leaves the current channel ({@code /leave}); without a channel it logs an error.
      */
     public void leave() {
-        ChatChannel current = this.channel;
+        ChatChannel current = this.channels.getCurrent();
 
         if (current == null) {
-            this.addError(CommunityText.NO_CHANNEL.get(this.locale));
+            this.history.addError(CommunityText.NO_CHANNEL.get(this.locale));
 
             return;
         }
@@ -793,20 +659,15 @@ public final class ChannelChat implements CommunityListener {
      */
     public void leave(@NotNull ChatChannel chatChannel) {
         if (!this.channels.contains(chatChannel)) {
-            this.addError(CommunityText.NO_CHANNEL.get(this.locale));
+            this.history.addError(CommunityText.NO_CHANNEL.get(this.locale));
 
             return;
         }
 
         chatChannel.leave();
         this.channels.remove(chatChannel);
-        this.members.remove(chatChannel);
 
-        if (this.channel == chatChannel) {
-            this.channel = this.channels.isEmpty() ? null : this.channels.getLast();
-        }
-
-        this.addChannelInfo(chatChannel, CommunityText.CHANNEL_LEFT.format(this.locale, chatChannel.getName()), null);
+        this.history.addChannelInfo(chatChannel, CommunityText.CHANNEL_LEFT.format(this.locale, chatChannel.getName()), null);
     }
 
     /**
@@ -815,33 +676,25 @@ public final class ChannelChat implements CommunityListener {
      * @param joined the joined channel
      */
     private void enter(@NotNull ChatChannel joined) {
-        Map<LinkPlayer, String> known = new LinkedHashMap<>();
+        Map<LinkPlayer, String> names = this.channels.enter(joined);
 
-        this.channel = joined;
-
-        if (!this.channels.contains(joined)) {
-            this.channels.add(joined);
-        }
-
-        this.members.put(joined, known);
-
-        this.addChannelInfo(joined, CommunityText.CHANNEL.format(this.locale, joined.getName()), null);
+        this.history.addChannelInfo(joined, CommunityText.CHANNEL.format(this.locale, joined.getName()), null);
 
         for (ChatLine line : joined.getLines()) {
             this.addLine(joined, line);
         }
 
         for (PlayerPresence member : joined.getMembers()) {
-            known.put(member.getPlayer(), member.getTaggedName());
-            this.knownNames.put(member.getPlayer(), member.getTaggedName());
+            names.put(member.getPlayer(), member.getTaggedName());
+            this.players.rememberName(member.getPlayer(), member.getTaggedName());
         }
     }
 
     private void listMembers() {
-        ChatChannel current = this.channel;
+        ChatChannel current = this.channels.getCurrent();
 
         if (current == null) {
-            this.addError(CommunityText.NO_CHANNEL.get(this.locale));
+            this.history.addError(CommunityText.NO_CHANNEL.get(this.locale));
 
             return;
         }
@@ -852,25 +705,26 @@ public final class ChannelChat implements CommunityListener {
             names.add(member.getTaggedName());
         }
 
-        this.addInfo(CommunityText.USERS.format(this.locale, current.getName(), names.size(), String.join(LIST_SEPARATOR, names)));
+        this.history.addInfo(CommunityText.USERS.format(this.locale, current.getName(), names.size(), String.join(LIST_SEPARATOR, names)));
     }
 
     private void describe(@NotNull String name) {
         if (name.isEmpty()) {
-            this.addError(CommunityText.USAGE.format(this.locale, CommunityText.HELP_WHOIS.get(this.locale)));
+            this.history.addError(CommunityText.USAGE.format(this.locale, CommunityText.HELP_WHOIS.get(this.locale)));
 
             return;
         }
 
-        PlayerPresence player = this.findPlayer(name);
+        PlayerPresence player = this.players.findPlayer(name);
 
         if (player == null) {
-            this.addError(CommunityText.UNKNOWN_PLAYER.format(this.locale, name));
+            this.history.addError(CommunityText.UNKNOWN_PLAYER.format(this.locale, name));
 
             return;
         }
 
-        this.addInfo(CommunityText.USER_INFO.format(this.locale, player.getTaggedName(), this.describeMod(player), this.describeStatus(player)));
+        this.history.addInfo(CommunityText.USER_INFO.format(this.locale, player.getTaggedName(), this.players.describeMod(player),
+                                                            this.players.describeStatus(player)));
     }
 
     /**
@@ -880,9 +734,7 @@ public final class ChannelChat implements CommunityListener {
      * @return the mod text
      */
     public @NotNull String describeMod(@NotNull PlayerPresence player) {
-        String mod = player.getModId() + WORD_SEPARATOR + player.getModVersion();
-
-        return player.canPlayTogether() ? mod : mod + LIST_SEPARATOR + CommunityText.OTHER_VERSION.get(this.locale);
+        return this.players.describeMod(player);
     }
 
     /**
@@ -892,10 +744,7 @@ public final class ChannelChat implements CommunityListener {
      * @return the status text
      */
     public @NotNull String describeStatus(@NotNull PlayerPresence player) {
-        String status = this.getStatusText(player);
-        String channelName = player.getChannel();
-
-        return channelName == null ? status : status + LIST_SEPARATOR + channelName;
+        return this.players.describeStatus(player);
     }
 
     /**
@@ -905,86 +754,7 @@ public final class ChannelChat implements CommunityListener {
      * @return the status word
      */
     public @NotNull String getStatusText(@Nullable PlayerPresence player) {
-        if (player == null) {
-            return CommunityText.STATUS_OFFLINE.get(this.locale);
-        }
-
-        return switch (player.getStatus()) {
-            case AVAILABLE -> CommunityText.STATUS_AVAILABLE.get(this.locale);
-            case AWAY -> player.getAwayText().isEmpty() ? CommunityText.STATUS_AWAY.get(this.locale)
-                                                        : CommunityText.STATUS_AWAY_TEXT.format(this.locale, player.getAwayText());
-            case IN_ROOM -> CommunityText.STATUS_IN_ROOM.get(this.locale);
-            case IN_GAME -> CommunityText.STATUS_IN_GAME.get(this.locale);
-        };
-    }
-
-    private void ignore(@NotNull String name, boolean ignored) {
-        if (name.isEmpty()) {
-            CommunityText usage = ignored ? CommunityText.HELP_IGNORE : CommunityText.HELP_UNIGNORE;
-
-            this.addError(CommunityText.USAGE.format(this.locale, usage.get(this.locale)));
-
-            return;
-        }
-
-        PlayerPresence player = this.findPlayer(name);
-
-        if (player == null || this.isSelf(player)) {
-            this.addError(CommunityText.UNKNOWN_PLAYER.format(this.locale, name));
-
-            return;
-        }
-
-        if (ignored) {
-            this.community.ignore(player.getPlayer());
-        } else {
-            this.community.unignore(player.getPlayer());
-        }
-
-        this.addInfo((ignored ? CommunityText.IGNORED : CommunityText.UNIGNORED).format(this.locale, player.getTaggedName()));
-    }
-
-    private void runFriends(@NotNull String arguments) {
-        int space = arguments.indexOf(' ');
-        String action = (space < 0 ? arguments : arguments.substring(0, space)).toLowerCase(Locale.ROOT);
-        String name = space < 0 ? "" : arguments.substring(space + 1).strip();
-
-        if (action.isEmpty() || action.equals(FRIENDS_LIST)) {
-            List<String> names = new ArrayList<>();
-
-            for (LinkPlayer friend : this.community.getFriends()) {
-                names.add(this.getTaggedName(friend));
-            }
-
-            this.addInfo(CommunityText.FRIENDS.format(this.locale, names.isEmpty() ? CommunityText.UNKNOWN.get(this.locale)
-                                                                                   : String.join(LIST_SEPARATOR, names)));
-
-            return;
-        }
-
-        boolean add = action.equals(FRIENDS_ADD);
-
-        if (!add && !action.equals(FRIENDS_REMOVE) || name.isEmpty()) {
-            this.addError(CommunityText.USAGE.format(this.locale, CommunityText.HELP_FRIENDS.get(this.locale)));
-
-            return;
-        }
-
-        if (add) {
-            this.addFriend(name);
-
-            return;
-        }
-
-        PlayerPresence player = this.findPlayer(name);
-
-        if (player == null || this.isSelf(player)) {
-            this.addError(CommunityText.UNKNOWN_PLAYER.format(this.locale, name));
-
-            return;
-        }
-
-        this.removeFriend(player.getPlayer());
+        return this.players.getStatusText(player);
     }
 
     /**
@@ -995,31 +765,7 @@ public final class ChannelChat implements CommunityListener {
      * @return {@code true} if the player is a friend now, {@code false} otherwise
      */
     public boolean addFriend(@NotNull String name) {
-        String stripped = name.strip();
-        PlayerPresence player = this.findPlayer(stripped);
-
-        if (player == null || this.isSelf(player)) {
-            this.addError(CommunityText.UNKNOWN_PLAYER.format(this.locale, stripped));
-
-            return false;
-        }
-
-        if (this.community.getFriends().contains(player.getPlayer())) {
-            return true;
-        }
-
-        try {
-            this.community.addFriend(player.getPlayer());
-        } catch (IllegalStateException exception) {
-            this.addError(CommunityText.LIMIT.get(this.locale));
-
-            return false;
-        }
-
-        this.knownNames.put(player.getPlayer(), player.getTaggedName());
-        this.addInfo(CommunityText.FRIEND_ADDED.format(this.locale, player.getTaggedName()));
-
-        return true;
+        return this.friends.add(name);
     }
 
     /**
@@ -1028,17 +774,14 @@ public final class ChannelChat implements CommunityListener {
      * @param player the friend
      */
     public void removeFriend(@NotNull LinkPlayer player) {
-        String name = this.getTaggedName(player);
-
-        this.community.removeFriend(player);
-        this.addInfo(CommunityText.FRIEND_REMOVED.format(this.locale, name));
+        this.friends.remove(player);
     }
 
     private void showHelp() {
-        this.addInfo(CommunityText.HELP_TITLE.get(this.locale));
+        this.history.addInfo(CommunityText.HELP_TITLE.get(this.locale));
 
         for (ChatCommand command : ChatCommand.values()) {
-            this.addInfo(command.getHelp().get(this.locale));
+            this.history.addInfo(command.getHelp().get(this.locale));
         }
     }
 
@@ -1050,82 +793,12 @@ public final class ChannelChat implements CommunityListener {
      * @return the player's presence, or {@code null} if none or several match
      */
     public @Nullable PlayerPresence findPlayer(@NotNull String name) {
-        List<PlayerPresence> known = new ArrayList<>();
-
-        known.add(this.community.getSelf());
-
-        for (ChatChannel joined : this.community.getChannels()) {
-            known.addAll(joined.getMembers());
-        }
-
-        for (LinkPlayer friend : this.community.getFriends()) {
-            PlayerPresence presence = this.community.getPresence(friend);
-
-            if (presence != null) {
-                known.add(presence);
-            }
-        }
-
-        boolean tagged = name.indexOf(LinkPlayer.TAG_SEPARATOR) >= 0;
-        PlayerPresence found = null;
-
-        for (PlayerPresence presence : known) {
-            String candidate = tagged ? presence.getTaggedName() : presence.getName();
-
-            if (!candidate.equalsIgnoreCase(name) || found != null && found.getPlayer().equals(presence.getPlayer())) {
-                continue;
-            }
-
-            if (found != null) {
-                return null;
-            }
-
-            found = presence;
-        }
-
-        return found;
+        return this.players.findPlayer(name);
     }
 
     private void addLine(@NotNull ChatChannel chatChannel, @NotNull ChatLine line) {
-        if (this.community.isIgnored(line.getAuthor())) {
-            return;
-        }
-
-        String name = line.getTaggedAuthorName();
-
-        if (line.getKind() == ChatLineKind.EMOTE) {
-            this.addEntry(new ChatEntry(ChatEntryKind.EMOTE, "", name + WORD_SEPARATOR + line.getText(), chatChannel, line.getAuthor(), name));
-        } else {
-            this.addEntry(new ChatEntry(ChatEntryKind.SAY, name + NAME_SEPARATOR, line.getText(), chatChannel, line.getAuthor(), name));
-        }
-    }
-
-    private void addChannelInfo(@NotNull ChatChannel chatChannel, @NotNull String text, @Nullable LinkPlayer player) {
-        this.addEntry(new ChatEntry(ChatEntryKind.INFO, "", text, chatChannel, player, player == null ? null : this.getTaggedName(player)));
-    }
-
-    private void addInfo(@NotNull String text) {
-        this.addEntry(new ChatEntry(ChatEntryKind.INFO, "", text, this.channel, null, null));
-    }
-
-    private void addError(@NotNull String text) {
-        this.addEntry(new ChatEntry(ChatEntryKind.ERROR, "", text, this.channel, null, null));
-    }
-
-    /**
-     * Keeps an entry in the history, the oldest going once it is full, and hands it to the logs.
-     *
-     * @param entry the entry
-     */
-    private void addEntry(@NotNull ChatEntry entry) {
-        this.history.add(entry);
-
-        while (this.history.size() > HISTORY) {
-            this.history.removeFirst();
-        }
-
-        for (Consumer<ChatEntry> log : List.copyOf(this.logs)) {
-            log.accept(entry);
+        if (!this.community.isIgnored(line.getAuthor())) {
+            this.history.addLine(chatChannel, line);
         }
     }
 
@@ -1154,7 +827,7 @@ public final class ChannelChat implements CommunityListener {
      */
     @Override
     public void onMembersChanged(@NotNull ChatChannel chatChannel) {
-        Map<LinkPlayer, String> known = this.members.get(chatChannel);
+        Map<LinkPlayer, String> known = this.channels.getMemberNames(chatChannel);
 
         if (known == null) {
             return;
@@ -1166,15 +839,15 @@ public final class ChannelChat implements CommunityListener {
 
         for (PlayerPresence member : chatChannel.getMembers()) {
             known.put(member.getPlayer(), member.getTaggedName());
-            this.knownNames.put(member.getPlayer(), member.getTaggedName());
+            this.players.rememberName(member.getPlayer(), member.getTaggedName());
 
             if (previous.remove(member.getPlayer()) == null) {
-                this.addChannelInfo(chatChannel, CommunityText.JOINED.format(this.locale, member.getTaggedName()), member.getPlayer());
+                this.history.addChannelInfo(chatChannel, CommunityText.JOINED.format(this.locale, member.getTaggedName()), member.getPlayer());
             }
         }
 
         for (Map.Entry<LinkPlayer, String> left : previous.entrySet()) {
-            this.addChannelInfo(chatChannel, CommunityText.LEFT.format(this.locale, left.getValue()), left.getKey());
+            this.history.addChannelInfo(chatChannel, CommunityText.LEFT.format(this.locale, left.getValue()), left.getKey());
         }
     }
 
@@ -1187,16 +860,7 @@ public final class ChannelChat implements CommunityListener {
      */
     @Override
     public void onWhisper(@NotNull Whisper whisper) {
-        if (this.community.isIgnored(whisper.getOther())) {
-            return;
-        }
-
-        this.replyTarget = whisper.getOther();
-        this.knownNames.put(whisper.getOther(), whisper.getTaggedOtherName());
-
-        String prefix = CommunityText.WHISPER_FROM.format(this.locale, whisper.getTaggedOtherName());
-
-        this.addEntry(ChatEntry.createWhisper(prefix, whisper.getText(), whisper.getOther(), whisper.getTaggedOtherName(), false));
+        this.whispers.onWhisper(whisper);
     }
 
     /**
@@ -1210,25 +874,7 @@ public final class ChannelChat implements CommunityListener {
      */
     @Override
     public void onWhisperResult(@NotNull Whisper whisper, @NotNull WhisperResult result) {
-        String name = whisper.getTaggedOtherName();
-
-        if (result != WhisperResult.DELIVERED) {
-            String text = CommunityText.NOT_ONLINE.format(this.locale, name);
-
-            this.addEntry(new ChatEntry(ChatEntryKind.ERROR, "", text, this.channel, whisper.getOther(), name));
-
-            return;
-        }
-
-        String prefix = CommunityText.WHISPER_TO.format(this.locale, name);
-        PlayerPresence target = this.community.getPresence(whisper.getOther());
-
-        this.addEntry(ChatEntry.createWhisper(prefix, whisper.getText(), whisper.getOther(), name, true));
-
-        if (target != null && target.getStatus() == PlayerStatus.AWAY) {
-            this.addInfo(target.getAwayText().isEmpty() ? CommunityText.IS_AWAY.format(this.locale, name)
-                                                        : CommunityText.IS_AWAY_TEXT.format(this.locale, name, target.getAwayText()));
-        }
+        this.whispers.onWhisperResult(whisper, result);
     }
 
 

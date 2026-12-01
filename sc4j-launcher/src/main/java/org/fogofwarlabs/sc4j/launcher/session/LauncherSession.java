@@ -6,8 +6,6 @@ import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.*;
 import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
-import org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntry;
-import org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntryKind;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientBeaconLink;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientSetup;
@@ -58,85 +56,7 @@ public final class LauncherSession implements LauncherSessionView {
     private static final @NotNull String THREAD_NAME = "sc4j-launcher-session";
     private static final long POLL_MILLIS = 20L;
     private static final long RECONNECT_MILLIS = 10_000L;
-    private static final int MAXIMUM_WHISPERS = 100;
     private static final @NotNull SemanticVersion DEVELOPMENT_VERSION = SemanticVersion.parse("0.0.0-development");
-
-    /**
-     * Holds a whisper the session shows while the session thread may still change its state.
-     */
-    private static final class WhisperEntry {
-        private final @NotNull FriendCode otherCode;
-        private final @NotNull String otherTaggedName;
-        private final @NotNull String text;
-        private final long timestampMillis;
-        private final @Nullable Whisper sent;
-
-        private @NotNull WhisperState state;
-
-        private WhisperEntry(@NotNull FriendCode otherCode, @NotNull String otherTaggedName, @NotNull String text, long timestampMillis,
-                             @Nullable Whisper sent, @NotNull WhisperState state) {
-            this.otherCode       = otherCode;
-            this.otherTaggedName = otherTaggedName;
-            this.text            = text;
-            this.timestampMillis = timestampMillis;
-            this.sent            = sent;
-
-            this.state = state;
-        }
-
-        private @NotNull WhisperView createView() {
-            return new WhisperView(this.otherCode, this.otherTaggedName, this.text, this.timestampMillis, this.state);
-        }
-    }
-
-    /**
-     * Records the whispers the session receives and the outcomes of the whispers it sent.
-     */
-    private final class WhisperRecorder implements CommunityListener {
-        /**
-         * Called when a whisper arrived; whispers of ignored players are not handed out.
-         *
-         * @param whisper the whisper
-         */
-        @Override
-        public void onWhisper(@NotNull Whisper whisper) {
-            FriendCode sender = FriendCode.of(whisper.getOther().getKey());
-
-            if (!whisper.getOtherName().isEmpty()) {
-                LauncherSession.this.names.put(sender, whisper.getTaggedOtherName());
-            }
-
-            LauncherSession.this.addWhisper(new WhisperEntry(sender, whisper.getTaggedOtherName(), whisper.getText(), whisper.getTimestampMillis(),
-                                                             null, WhisperState.RECEIVED));
-        }
-
-        /**
-         * Called when the outcome of a sent whisper is known.
-         *
-         * @param whisper the sent whisper
-         * @param result  the outcome
-         */
-        @Override
-        public void onWhisperResult(@NotNull Whisper whisper, @NotNull WhisperResult result) {
-            WhisperState state = result == WhisperResult.DELIVERED ? WhisperState.DELIVERED : WhisperState.NOT_DELIVERED;
-            boolean recorded = false;
-
-            for (WhisperEntry entry : LauncherSession.this.whispers) {
-                if (entry.sent == whisper) {
-                    entry.state = state;
-                    recorded    = true;
-                }
-            }
-
-            // A whisper the chat sent ("/w", "/r") shows from its outcome on.
-            if (!recorded) {
-                FriendCode target = FriendCode.of(whisper.getOther().getKey());
-                String name = LauncherSession.this.names.getOrDefault(target, whisper.getTaggedOtherName());
-
-                LauncherSession.this.addWhisper(new WhisperEntry(target, name, whisper.getText(), whisper.getTimestampMillis(), whisper, state));
-            }
-        }
-    }
 
     /**
      * Logs a launcher in: starts the session of an account of an install, with the install's seeds (the user's node list once saved, else the
@@ -218,16 +138,6 @@ public final class LauncherSession implements LauncherSessionView {
         };
     }
 
-    private static @Nullable ChatChannel findChannel(@NotNull ChannelChat chat, @NotNull String name) {
-        for (ChatChannel joined : chat.getChannels()) {
-            if (joined.getName().equals(name)) {
-                return joined;
-            }
-        }
-
-        return null;
-    }
-
     private static @NotNull FriendState toFriendState(@NotNull PlayerPresence presence) {
         return switch (presence.getStatus()) {
             case AVAILABLE -> presence.isInLauncher() ? FriendState.IN_LAUNCHER : FriendState.ONLINE;
@@ -247,16 +157,15 @@ public final class LauncherSession implements LauncherSessionView {
     private final @NotNull Thread thread;
 
     private final @NotNull Map<@NotNull FriendCode, @NotNull String> names;
-    private final @NotNull List<@NotNull WhisperEntry> whispers;
-    private final @NotNull List<@NotNull ChatEntryView> chatEntries;
+    private final @NotNull WhisperLog whispers;
+    private final @NotNull SessionChat chat;
+
     private @Nullable BeaconLinkClient connection;
     private @Nullable CommunitySession community;
-    private @Nullable ChannelChat chat;
-    private @Nullable Locale chatLocale;
-    private @NotNull List<@NotNull String> chatChannels;
     private long connectNanos;
     private @NotNull SelfStatus status;
     private @NotNull String awayText;
+
     private @NotNull SelfView lastSelf;
     private @NotNull List<@NotNull FriendView> lastFriends;
     private @NotNull List<@NotNull WhisperView> lastWhispers;
@@ -283,18 +192,17 @@ public final class LauncherSession implements LauncherSessionView {
         this.commands   = new LinkedBlockingQueue<>();
         this.thread     = new Thread(this::run, THREAD_NAME);
 
-        this.names             = new HashMap<>();
-        this.whispers          = new ArrayList<>();
-        this.chatEntries       = new ArrayList<>();
-        this.connection        = null;
-        this.community         = null;
-        this.chat              = null;
-        this.chatLocale        = null;
-        this.chatChannels      = List.of();
-        this.connectNanos      = 0L;
-        this.status            = SelfStatus.ONLINE;
-        this.awayText          = "";
-        this.lastSelf          = new SelfView(SessionState.CONNECTING, SelfStatus.ONLINE, "", 0, null, LinkConnectivity.UNKNOWN, FirewallState.CHECKING);
+        this.names    = new HashMap<>();
+        this.whispers = new WhisperLog(this.names);
+        this.chat     = new SessionChat();
+
+        this.connection   = null;
+        this.community    = null;
+        this.connectNanos = 0L;
+        this.status       = SelfStatus.ONLINE;
+        this.awayText     = "";
+
+        this.lastSelf         = new SelfView(SessionState.CONNECTING, SelfStatus.ONLINE, "", 0, null, LinkConnectivity.UNKNOWN, FirewallState.CHECKING);
         this.lastFriends       = List.of();
         this.lastWhispers      = List.of();
         this.lastChannels      = List.of();
@@ -455,12 +363,7 @@ public final class LauncherSession implements LauncherSessionView {
      */
     @Override
     public void whisper(@NotNull FriendCode player, @NotNull String text) {
-        this.runOnCommunity(opened -> {
-            Whisper sent = opened.whisper(LinkPlayer.of(player.getKey()), text);
-            String name = this.names.getOrDefault(player, sent.getTaggedOtherName());
-
-            this.addWhisper(new WhisperEntry(player, name, text, sent.getTimestampMillis(), sent, WhisperState.SENDING));
-        });
+        this.runOnCommunity(opened -> this.whispers.addSent(player, text, opened.whisper(LinkPlayer.of(player.getKey()), text)));
     }
 
     /**
@@ -472,11 +375,7 @@ public final class LauncherSession implements LauncherSessionView {
      */
     @Override
     public void openChat(@NotNull Locale locale) {
-        this.commands.add(() -> {
-            if (this.chatLocale == null) {
-                this.chatLocale = locale;
-            }
-        });
+        this.commands.add(() -> this.chat.open(locale));
     }
 
     /**
@@ -486,7 +385,7 @@ public final class LauncherSession implements LauncherSessionView {
      */
     @Override
     public void joinChannel(@NotNull String name) {
-        this.runOnChat(opened -> opened.join(name));
+        this.runOnCommunity(opened -> this.chat.join(name));
     }
 
     /**
@@ -496,13 +395,7 @@ public final class LauncherSession implements LauncherSessionView {
      */
     @Override
     public void leaveChannel(@NotNull String channel) {
-        this.runOnChat(opened -> {
-            ChatChannel joined = findChannel(opened, channel);
-
-            if (joined != null) {
-                opened.leave(joined);
-            }
-        });
+        this.runOnCommunity(opened -> this.chat.leave(channel));
     }
 
     /**
@@ -513,13 +406,7 @@ public final class LauncherSession implements LauncherSessionView {
      */
     @Override
     public void submitChat(@NotNull String channel, @NotNull String text) {
-        this.runOnChat(opened -> {
-            ChatChannel joined = findChannel(opened, channel);
-
-            if (joined != null) {
-                opened.submit(joined, text);
-            }
-        });
+        this.runOnCommunity(opened -> this.chat.submit(channel, text));
     }
 
     /**
@@ -572,40 +459,6 @@ public final class LauncherSession implements LauncherSessionView {
         });
     }
 
-    private void runOnChat(@NotNull Consumer<@NotNull ChannelChat> command) {
-        this.runOnCommunity(opened -> {
-            ChannelChat openedChat = this.chat;
-
-            if (openedChat != null) {
-                command.accept(openedChat);
-            }
-        });
-    }
-
-    private void addChatEntry(@NotNull ChatEntry entry) {
-        ChatChannel channel = entry.getChannel();
-        LinkPlayer player = entry.getPlayer();
-
-        if (entry.getKind() == ChatEntryKind.WHISPER) {
-            return;
-        }
-
-        if (this.chatEntries.size() >= MAXIMUM_CHAT_ENTRIES) {
-            this.chatEntries.removeFirst();
-        }
-
-        this.chatEntries.add(new ChatEntryView(entry.getKind(), entry.getPrefix(), entry.getText(), channel == null ? null : channel.getName(),
-                                               player == null ? null : FriendCode.of(player.getKey()), entry.getPlayerName()));
-    }
-
-    private void addWhisper(@NotNull WhisperEntry entry) {
-        if (this.whispers.size() >= MAXIMUM_WHISPERS) {
-            this.whispers.removeFirst();
-        }
-
-        this.whispers.add(entry);
-    }
-
 
     private void run() {
         AccountLock use;
@@ -634,11 +487,8 @@ public final class LauncherSession implements LauncherSessionView {
             Thread.currentThread().interrupt();
         } finally {
             BeaconLinkSession opened = this.connection;
-            ChannelChat openedChat = this.chat;
 
-            if (openedChat != null) {
-                openedChat.close();
-            }
+            this.chat.close();
 
             if (opened != null) {
                 opened.close();
@@ -670,7 +520,7 @@ public final class LauncherSession implements LauncherSessionView {
             BeaconLinkClient opened = this.link.open();
             CommunitySession openedCommunity = opened.getCommunity();
 
-            openedCommunity.addListener(new WhisperRecorder());
+            openedCommunity.addListener(this.whispers);
 
             this.connection = opened;
             this.community  = openedCommunity;
@@ -690,30 +540,15 @@ public final class LauncherSession implements LauncherSessionView {
     }
 
     /**
-     * Opens the chat once the session is connected, after {@link #openChat}: in the channels it was in before the connection failed, else in
-     * the shared channel.
+     * Opens the chat once the session is connected, after {@link #openChat} ({@link SessionChat#openWhenConnected}).
      */
     private void openChatWhenConnected() {
         BeaconLinkSession opened = this.connection;
         CommunitySession openedCommunity = this.community;
-        Locale locale = this.chatLocale;
 
-        if (this.chat != null || locale == null || opened == null || openedCommunity == null || opened.getFailure() != null ||
-            opened.getObservedAddress() == null) {
-            return;
+        if (opened != null && openedCommunity != null && opened.getFailure() == null && opened.getObservedAddress() != null) {
+            this.chat.openWhenConnected(openedCommunity);
         }
-
-        ChannelChat created = new ChannelChat(openedCommunity, locale, ChannelChat.SHARED_CHANNEL, true);
-        List<String> channels = this.chatChannels.isEmpty() ? List.of(ChannelChat.SHARED_CHANNEL) : this.chatChannels;
-
-        created.addLog(this::addChatEntry, false);
-        created.open(channels.getFirst());
-
-        for (String name : channels.subList(1, channels.size())) {
-            created.join(name);
-        }
-
-        this.chat = created;
     }
 
     /**
@@ -738,19 +573,12 @@ public final class LauncherSession implements LauncherSessionView {
         try {
             opened.poll();
         } catch (IOException exception) {
-            ChannelChat openedChat = this.chat;
-
             LOGGER.exception(LogLevel.WARNING, exception, "BEACON.LINK: the launcher session of {0} stopped.", this.account.getTaggedName());
 
-            if (openedChat != null) {
-                this.chatChannels = openedChat.getChannels().stream().map(ChatChannel::getName).toList();
-                openedChat.close();
-            }
-
+            this.chat.suspend();
             opened.close();
             this.connection = null;
             this.community  = null;
-            this.chat       = null;
         }
     }
 
@@ -760,22 +588,19 @@ public final class LauncherSession implements LauncherSessionView {
     private void publish() {
         SelfView currentSelf = this.createSelf();
         List<FriendView> currentFriends = this.createFriends();
-        List<WhisperView> currentWhispers = new ArrayList<>(this.whispers.size());
+        List<WhisperView> currentWhispers = this.whispers.createViews();
         List<ChannelView> currentChannels = this.createChannels();
-        List<ChannelView> currentKnownChannels = this.createKnownChannels();
-
-        for (WhisperEntry entry : this.whispers) {
-            currentWhispers.add(entry.createView());
-        }
+        List<ChannelView> currentKnownChannels = this.chat.createKnownChannels();
+        List<ChatEntryView> currentChatEntries = this.chat.getEntries();
 
         if (currentSelf.equals(this.lastSelf) && currentFriends.equals(this.lastFriends) && currentWhispers.equals(this.lastWhispers) &&
             currentChannels.equals(this.lastChannels) && currentKnownChannels.equals(this.lastKnownChannels) &&
-            this.chatEntries.equals(this.lastChatEntries)) {
+            currentChatEntries.equals(this.lastChatEntries)) {
             return;
         }
 
         List<WhisperView> publishedWhispers = List.copyOf(currentWhispers);
-        List<ChatEntryView> publishedChatEntries = List.copyOf(this.chatEntries);
+        List<ChatEntryView> publishedChatEntries = List.copyOf(currentChatEntries);
 
         this.lastSelf          = currentSelf;
         this.lastFriends       = currentFriends;
@@ -860,7 +685,7 @@ public final class LauncherSession implements LauncherSessionView {
 
     private @NotNull List<@NotNull ChannelView> createChannels() {
         CommunitySession openedCommunity = this.community;
-        ChannelChat openedChat = this.chat;
+        ChannelChat openedChat = this.chat.getChat();
 
         if (openedCommunity == null || openedChat == null) {
             return List.of();
@@ -878,22 +703,6 @@ public final class LauncherSession implements LauncherSessionView {
             }
 
             created.add(new ChannelView(joined.getName(), members.size(), members));
-        }
-
-        return List.copyOf(created);
-    }
-
-    private @NotNull List<@NotNull ChannelView> createKnownChannels() {
-        ChannelChat openedChat = this.chat;
-
-        if (openedChat == null) {
-            return List.of();
-        }
-
-        List<ChannelView> created = new ArrayList<>();
-
-        for (ChannelSummary summary : openedChat.listChannels()) {
-            created.add(new ChannelView(summary.getName(), summary.getMemberCount(), List.of()));
         }
 
         return List.copyOf(created);

@@ -321,7 +321,7 @@ final class ClientBeaconLinkTest {
         ClientBeaconLink link = this.createLeafLink(folder, List.of(ClientScenario.listed(listed)));
 
         try (BeaconLinkClient session = link.open()) {
-            NodeSession node = session.getNodeSessions().getFirst();
+            NodeSession node = session.getNodeSessions().getAll().getFirst();
 
             this.awaitPolled(session, () -> node.getNodeListCount() == 1, "the session registers at its one node and gets its node list");
 

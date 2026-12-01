@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.client.app;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.client.community.TableRow;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
+import org.fogofwarlabs.sc4j.engine.client.ui.TableRow;
 import org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
@@ -40,7 +40,6 @@ import java.util.Locale;
  * buttons, opens the selected entry with Enter and goes back with Escape; two playing slots read as {@code A vs B} in the mod's names.
  */
 final class GameFileListSceneTest {
-    private static final @NotNull String FOLDER = "replays";
     private static final @NotNull String MAGIC = "TESTREP ";
     /**
      * The client time of one tick of the test replays: one second, so that a file of 14 bytes runs {@code 0:14}.
@@ -124,7 +123,7 @@ final class GameFileListSceneTest {
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of(new TestReplayFormat()));
              BitmapFont font = ClientLaunchScenario.createFont(canvas);
              SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
-            Path folder = Files.createDirectories(host.getRun().getContext().getFiles().resolve(FOLDER));
+            Path folder = Files.createDirectories(host.getRun().getContext().getFiles().getReplaysDirectory());
 
             Files.writeString(folder.resolve("b-second.sc4r"), MAGIC + "Ford", StandardCharsets.UTF_8);
             Files.writeString(folder.resolve("a-first.sc4r"), MAGIC + "Hollow", StandardCharsets.UTF_8);
@@ -133,8 +132,8 @@ final class GameFileListSceneTest {
             Files.writeString(folder.resolve("c-damaged.sc4r"), MAGIC + " ", StandardCharsets.UTF_8);
             Files.writeString(folder.resolve("notes.txt"), "not a replay", StandardCharsets.UTF_8);
 
-            GameFileListScene scene = GameFileListScene.createReplayList("Replays", Theme.builder().set(Widget.FONT, font).build(), FOLDER,
-                                                                         TICK_RATE, listener);
+            GameFileListScene scene = GameFileListScene.createReplayList("Replays", Theme.builder().set(Widget.FONT, font).build(), TICK_RATE,
+                                                                         listener);
 
             client.start(started -> scene);
             client.runFrame(0, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);

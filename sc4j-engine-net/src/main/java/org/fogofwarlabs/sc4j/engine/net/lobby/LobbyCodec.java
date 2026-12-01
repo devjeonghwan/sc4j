@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.game.GameOptions;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
-import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute;
@@ -31,10 +31,6 @@ import java.util.function.IntFunction;
  * @param <A> the type of the network's addresses
  */
 final class LobbyCodec<A> {
-    /**
-     * The most members a room takes, which the room message encodes in one byte.
-     */
-    static final int MAXIMUM_MEMBERS = 0xFF;
     /**
      * The largest peer number, which the messages encode in two bytes.
      */

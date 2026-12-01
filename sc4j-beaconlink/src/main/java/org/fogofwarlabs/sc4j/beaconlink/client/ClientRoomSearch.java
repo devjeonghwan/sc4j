@@ -1,14 +1,15 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.*;
+import org.fogofwarlabs.sc4j.beaconlink.protocol.room.AdvertisedRoomBody;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.ModFingerprint;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomAdvertisement;
-import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomDescription;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomKey;
-import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -106,18 +107,18 @@ final class ClientRoomSearch implements LinkRoomSearch, RequestOwner {
         List<FoundRoom<LinkParticipant>> rooms = new ArrayList<>();
 
         for (RoomAdvertisement advertisement : this.newest.values()) {
-            RoomDescription description = advertisement.getDescription();
+            AdvertisedRoomBody description = advertisement.getDescription();
             ModFingerprint fingerprint = description.getFingerprint();
-            JoinRefusal refusal = fingerprint.equals(this.client.getFingerprint()) ? null : this.client.findJoinRefusal(fingerprint);
+            JoinRefusal refusal = fingerprint.equals(this.client.getFingerprint()) ? null : this.client.getRooms().findJoinRefusal(fingerprint);
 
             if (!advertisement.isWithdrawn() && (refusal == null) == joinable) {
                 RoomKey key = advertisement.getKey();
-                SessionIdentity identity = BeaconLinkClient.readIdentity(fingerprint);
+                SessionIdentity identity = ClientRooms.readIdentity(fingerprint);
 
                 byte[] joinKey = description.getJoinKey();
 
                 rooms.add(new FoundRoom<>(LinkParticipant.of(LinkPlayer.of(key.getHost().getBytes()), key.getConnection()), key.getNumber(),
-                                          new org.fogofwarlabs.sc4j.net.discovery.RoomDescription(description.getRoomName(), "", description.getMapName(),
+                                          new RoomDescription(description.getRoomName(), "", description.getMapName(),
                                                  description.getPlayers(), description.getCapacity(),
                                                  description.isStarted(), joinKey != null, description.getModData()),
                                           identity, joinKey, refusal, this.client.estimateLatency(advertisement.getCoordinate())));
@@ -159,7 +160,7 @@ final class ClientRoomSearch implements LinkRoomSearch, RequestOwner {
 
         boolean finished = true;
 
-        for (NodeSession node : this.client.getNodeSessions()) {
+        for (NodeSession node : this.client.getNodeSessions().getAll()) {
             Listing listing = this.listings.computeIfAbsent(node, ignored -> new Listing());
 
             if (listing.state == ListingState.WAITING) {
@@ -235,7 +236,7 @@ final class ClientRoomSearch implements LinkRoomSearch, RequestOwner {
     }
 
     private void sendListing(@NotNull NodeSession node, @NotNull Listing listing, int offset) {
-        listing.request = this.client.sendRequest(node, new ListRoomsMessage(this.client.getTopic(), offset), false, this);
+        listing.request = this.client.getRequests().send(node, new ListRoomsMessage(this.client.getTopic(), offset), false, this);
         listing.state   = ListingState.LISTING;
     }
 
@@ -250,7 +251,7 @@ final class ClientRoomSearch implements LinkRoomSearch, RequestOwner {
 
             if (known == null ? this.newest.size() < MAXIMUM_ROOMS : advertisement.getSequence() > known.getSequence()) {
                 this.newest.put(advertisement.getKey(), advertisement);
-                this.client.rememberRoomContacts(advertisement);
+                this.client.getRooms().rememberContacts(advertisement);
             }
         }
     }

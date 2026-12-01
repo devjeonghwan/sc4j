@@ -1,7 +1,5 @@
 package org.fogofwarlabs.sc4j.engine.client.app;
 
-import org.fogofwarlabs.sc4j.engine.client.community.TableBox;
-import org.fogofwarlabs.sc4j.engine.client.community.TableRow;
 import org.fogofwarlabs.sc4j.engine.client.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
@@ -9,6 +7,8 @@ import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.client.ui.DialogController;
 import org.fogofwarlabs.sc4j.engine.client.ui.Label;
 import org.fogofwarlabs.sc4j.engine.client.ui.Panel;
+import org.fogofwarlabs.sc4j.engine.client.ui.TableBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.TableRow;
 import org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
+import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -140,37 +141,37 @@ public final class GameFileListScene implements ClientScene {
     private static final int TEXT_COLOR = 0xFFFFFFFF;
 
     /**
-     * Creates a {@link GameFileListScene} instance of the replays in a folder of the mod storage, read through the run's replay formats.
+     * Creates a {@link GameFileListScene} instance of the replays in the mod's replay folder ({@link ModFiles#getReplaysDirectory()}), read
+     * through the run's replay formats.
      *
      * @param title    the title
      * @param theme    the theme of the widgets
-     * @param folder   the folder relative to the mod storage
      * @param tickRate the nominal duration of one tick of the mod's games, for the game time
      * @param listener the receiver of the choice
      * @return the created {@link GameFileListScene} instance
      */
-    public static @NotNull GameFileListScene createReplayList(@NotNull String title, @NotNull Theme theme, @NotNull String folder,
-                                                              @NotNull TickRate tickRate, @NotNull Listener listener) {
+    public static @NotNull GameFileListScene createReplayList(@NotNull String title, @NotNull Theme theme, @NotNull TickRate tickRate,
+                                                              @NotNull Listener listener) {
         return new GameFileListScene(title, theme,
-                                     client -> GameFileListUtils.list(client.getRun().getContext().getFiles().resolve(folder),
+                                     client -> GameFileListUtils.list(client.getRun().getContext().getFiles().getReplaysDirectory(),
                                                                       client.getRun().getReplayFormats()),
                                      tickRate, listener);
     }
 
     /**
-     * Creates a {@link GameFileListScene} instance of the saved games in a folder of the mod storage, read through the run's save formats.
+     * Creates a {@link GameFileListScene} instance of the saved games in the mod's save folder ({@link ModFiles#getSavesDirectory()}), read
+     * through the run's save formats.
      *
      * @param title    the title
      * @param theme    the theme of the widgets
-     * @param folder   the folder relative to the mod storage
      * @param tickRate the nominal duration of one tick of the mod's games, for the game time
      * @param listener the receiver of the choice
      * @return the created {@link GameFileListScene} instance
      */
-    public static @NotNull GameFileListScene createSaveList(@NotNull String title, @NotNull Theme theme, @NotNull String folder,
-                                                            @NotNull TickRate tickRate, @NotNull Listener listener) {
+    public static @NotNull GameFileListScene createSaveList(@NotNull String title, @NotNull Theme theme, @NotNull TickRate tickRate,
+                                                            @NotNull Listener listener) {
         return new GameFileListScene(title, theme,
-                                     client -> GameFileListUtils.list(client.getRun().getContext().getFiles().resolve(folder),
+                                     client -> GameFileListUtils.list(client.getRun().getContext().getFiles().getSavesDirectory(),
                                                                       client.getRun().getSaveFormats()),
                                      tickRate, listener);
     }

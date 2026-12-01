@@ -112,6 +112,7 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
         }
     }
 
+
     private final @NotNull DatagramLink<A> link;
     private final @NotNull PeerReachability<A> reachability;
     private final @NotNull NetworkClock clock;
@@ -185,12 +186,12 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
         this.timeouts       = timeouts;
         this.delivery       = delivery;
         this.addresses      = List.copyOf(routes);
-        this.barrier        = new TurnBarrier(peers, localPeer, new WaitingPeers(timeouts.getOverdueMillis(), timeouts.getDropMillis()),
-                                              timeouts.getResendMillis(), new Messenger());
         this.localIndex     = local;
         this.fragmentLength = maximumLength - TransportCodec.TURN_HEADER_LENGTH;
 
         this.codec          = new TransportCodec(sessionId, numbers, local, maximumLength);
+        this.barrier        = new TurnBarrier(peers, localPeer, new WaitingPeers(timeouts.getOverdueMillis(), timeouts.getDropMillis()),
+                                              timeouts.getResendMillis(), new Messenger());
         this.outgoing       = new OutgoingTurns(count);
         this.fragments      = new TurnFragments(count);
         this.departure      = new DepartureProtocol(count);

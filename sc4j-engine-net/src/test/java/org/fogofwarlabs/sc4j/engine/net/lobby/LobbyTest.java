@@ -1,14 +1,15 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.engine.game.*;
-import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
+import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.net.transport.DatagramLockstepTransport;
 import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
@@ -219,6 +220,10 @@ final class LobbyTest {
         return SessionIdentity.of(ENGINE_VERSION, MOD_ID, SemanticVersion.parse(version), digest, new byte[DIGEST_LENGTH]);
     }
 
+    private static @NotNull RoomSlot requireSlot(@NotNull GameLobby<?> lobby, int index) {
+        return Objects.requireNonNull(Objects.requireNonNull(lobby.getRoom()).findSlot(index));
+    }
+
 
     private final @NotNull LockstepGameScenario scenario;
     private final @NotNull GameSetupCodec codec;
@@ -268,7 +273,7 @@ final class LobbyTest {
         Assertions.assertNotNull(guestMember);
         Assertions.assertTrue(room.isObserver(room.getMembers().get(1)), "the guest observes: the room's one slot is the host's");
         Assertions.assertEquals(SCOUT_SLOT, Objects.requireNonNull(room.findSlot(host.getLocalMember())).getIndex());
-        Assertions.assertFalse(host.request(RoomChange.takeSlot(SCOUT_SLOT)), "the slot is not open");
+        Assertions.assertFalse(host.request(RoomChange.takeSlot(requireSlot(host, SCOUT_SLOT))), "the slot is not open");
 
         guest.request(RoomChange.ready(true));
         host.request(RoomChange.ready(true));
@@ -322,7 +327,7 @@ final class LobbyTest {
         Assertions.assertEquals(1, guestMaps.receivedCount);
         Assertions.assertTrue(guestMaps.hasMap(this.twinRocks));
 
-        guest.request(RoomChange.faction(SECOND_SLOT, this.scenario.getScenario().getRaiders()));
+        guest.request(RoomChange.faction(requireSlot(guest, SECOND_SLOT), this.scenario.getScenario().getRaiders()));
         guest.request(RoomChange.ready(true));
         this.pollUntil(() -> host.getRoom().getMembers().get(1).isReady());
 
@@ -386,7 +391,7 @@ final class LobbyTest {
 
         first.request(RoomChange.observe());
         this.pollUntil(() -> Objects.requireNonNull(first.getRoom()).isObserver(Objects.requireNonNull(first.getLocalMember())));
-        host.request(RoomChange.slotState(SECOND_SLOT, SlotState.COMPUTER));
+        host.request(RoomChange.slotState(requireSlot(host, SECOND_SLOT), SlotState.COMPUTER));
         this.pollUntil(() -> Objects.requireNonNull(first.getRoom().findSlot(SECOND_SLOT)).getState() == SlotState.COMPUTER);
 
         LobbyGuest<InetSocketAddress> second = this.join(host, identity, this.hostMaps, "");
@@ -395,8 +400,8 @@ final class LobbyTest {
 
         Assertions.assertTrue(host.getRoom().isObserver(host.getRoom().getMembers().get(2)), "no slot is open for the second guest");
 
-        first.request(RoomChange.takeSlot(SECOND_SLOT));
-        first.request(RoomChange.slotState(SECOND_SLOT, SlotState.OPEN));
+        first.request(RoomChange.takeSlot(requireSlot(first, SECOND_SLOT)));
+        first.request(RoomChange.slotState(requireSlot(first, SECOND_SLOT), SlotState.OPEN));
         host.request(RoomChange.option(GOLD, STARTING_GOLD));
         host.request(RoomChange.rules(SessionRules.TICK_STAMPED_DEFAULTS));
         this.pollUntil(() -> Objects.requireNonNull(second.getRoom()).getOptions().get(GOLD) == STARTING_GOLD &&
@@ -405,15 +410,16 @@ final class LobbyTest {
         Assertions.assertEquals(SlotState.COMPUTER, Objects.requireNonNull(host.getRoom().findSlot(SECOND_SLOT)).getState(),
                                 "a guest neither takes a computer slot nor changes its state");
 
-        host.request(RoomChange.slotState(SECOND_SLOT, SlotState.OPEN));
-        first.request(RoomChange.takeSlot(SECOND_SLOT));
+        host.request(RoomChange.slotState(requireSlot(host, SECOND_SLOT), SlotState.OPEN));
+        first.request(RoomChange.takeSlot(requireSlot(first, SECOND_SLOT)));
         this.pollUntil(() -> Objects.requireNonNull(second.getRoom().findSlot(SECOND_SLOT)).getMember() == second.getRoom().getMembers().get(1).getPeer());
 
         GameSetup setup = host.getRoom().createSetup(LockstepGameScenario.SEED);
 
         Assertions.assertEquals(STARTING_GOLD, setup.getOptions().get(GOLD), "the room's options go into the setup");
         Assertions.assertEquals(2, setup.getPlayers().size());
-        Assertions.assertFalse(host.request(RoomChange.color(FIRST_SLOT, SECOND_SLOT)), "two slots do not share a color");
+        Assertions.assertFalse(host.request(RoomChange.color(requireSlot(host, FIRST_SLOT), SECOND_SLOT)),
+                               "two slots do not share a color");
         Assertions.assertThrows(IllegalStateException.class, () -> new LobbyGuest<>(host.getNetwork(), RoomJoin.direct(host.getNetwork().getLocalAddress(), ""),
                                                                                      this.clock, identity, this.codec, this.hostMaps, "again"),
                                 "a network has one lobby");

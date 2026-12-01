@@ -1,5 +1,5 @@
 /**
- * Provides generic text helpers: the boundaries a text selection snaps to, and the selection model of a read-only log view that any user
- * interface (a launcher panel, a mod's chat or console) can drive.
+ * Provides generic text helpers: the catalogs of texts shown to the player by translation key, the boundaries a text selection snaps to, and
+ * the selection model of a read-only log view that any user interface (a launcher panel, a mod's chat or console) can drive.
  */
 package org.fogofwarlabs.sc4j.base.text;

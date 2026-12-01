@@ -8,11 +8,9 @@ plugins {
 dependencies {
     api project(':sc4j-engine-sim')
     api project(':sc4j-net')
-    // The files of a mod that the default map folders of a lobby name (MapFolders.of(ModFiles)).
-    api project(':sc4j-install')
 
     // The lockstep game of the lobby and transport tests (LockstepGameScenario).
     testImplementation testFixtures(project(':sc4j-engine-sim'))
-    // The manual network clock (org.fogofwarlabs.sc4j.net.test.ManualNetworkClock).
+    // The manual network clock and the lossy datagram endpoint (org.fogofwarlabs.sc4j.net.test).
     testImplementation testFixtures(project(':sc4j-net'))
 }

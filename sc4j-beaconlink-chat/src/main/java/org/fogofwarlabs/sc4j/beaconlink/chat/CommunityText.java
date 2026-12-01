@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.beaconlink.chat;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.text.TextCatalog;
+import org.fogofwarlabs.sc4j.base.text.TranslatedText;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Locale;
 import java.util.MissingResourceException;
-import java.util.ResourceBundle;
 
 /**
  * Names the texts of the Beacon.Link community screens by their translation key: the notice of a run without an account, player states, the
@@ -13,7 +13,7 @@ import java.util.ResourceBundle;
  * cannot connect. The texts are in the community catalog of this package ({@code community.properties} in English, one file per other
  * language: Korean, Simplified Chinese); a text with {@code {0}}, {@code {1}}, ... takes its values through {@link #format}.
  */
-public enum CommunityText {
+public enum CommunityText implements TranslatedText {
     /**
      * The placeholder of an unknown name or value, also shown for an empty list.
      */
@@ -280,7 +280,8 @@ public enum CommunityText {
      */
     HELP_HELP;
 
-    private static final @NotNull String BUNDLE_NAME = "org.fogofwarlabs.sc4j.beaconlink.chat.community";
+    private static final @NotNull TextCatalog CATALOG = new TextCatalog("org.fogofwarlabs.sc4j.beaconlink.chat.community",
+                                                                        CommunityText.class.getClassLoader());
     private static final @NotNull String KEY_PREFIX = "community.";
 
     private final @NotNull String translationKey;
@@ -292,6 +293,7 @@ public enum CommunityText {
     /**
      * @return the key of the text in the community catalog, {@code community.} and the lowercase name
      */
+    @Override
     public @NotNull String getTranslationKey() {
         return this.translationKey;
     }
@@ -305,10 +307,7 @@ public enum CommunityText {
      * @throws MissingResourceException if the catalog lacks the text
      */
     public @NotNull String get(@NotNull Locale locale) {
-        ResourceBundle.Control control = ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_PROPERTIES);
-        ResourceBundle bundle = ResourceBundle.getBundle(BUNDLE_NAME, locale, CommunityText.class.getClassLoader(), control);
-
-        return bundle.getString(this.translationKey);
+        return CATALOG.get(this, locale);
     }
 
     /**
@@ -320,6 +319,6 @@ public enum CommunityText {
      * @throws MissingResourceException if the catalog lacks the text
      */
     public @NotNull String format(@NotNull Locale locale, @NotNull Object @NotNull ... values) {
-        return Exceptions.format(this.get(locale), values);
+        return CATALOG.format(this, locale, values);
     }
 }

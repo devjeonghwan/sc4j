@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.net.game;
 
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.*;
-import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
@@ -75,7 +75,7 @@ final class NetworkGameTest {
     /**
      * Gives the network games the scenario's game and commands.
      */
-    private final class ScenarioFactory implements NetworkGameFactory<InetSocketAddress> {
+    private final class ScenarioGames implements GameSource {
         @Override
         public @NotNull Game createGame(@NotNull GameSetup setup) {
             try {
@@ -130,7 +130,7 @@ final class NetworkGameTest {
         LobbyHost<InetSocketAddress> hostLobby = new LobbyHost<>(hostNetwork, clock, identity, codec, hostMaps, new ScenarioRules(), room, "host", "");
         PublishedRoom published = hostLobby.publish(new LanRoomDirectory(hostNetwork, clock, identity, List.of()), "Duel");
 
-        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(hostLobby, clock, new ScenarioFactory());
+        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(hostLobby, clock, new ScenarioGames());
              LanRoomDirectory directory = new LanRoomDirectory(guestNetwork, clock, identity, List.of(hostNetwork.getLocalAddress()))) {
             RoomSearch<InetSocketAddress> search = directory.search();
 
@@ -146,7 +146,7 @@ final class NetworkGameTest {
             RoomJoin<InetSocketAddress> join = directory.join(search.getRooms().getFirst(), "");
 
             try (NetworkGame<InetSocketAddress> guest = new NetworkGame<>(new LobbyGuest<>(guestNetwork, join, clock, identity, codec, new MemoryMaps(),
-                                                                                           "guest"), clock, new ScenarioFactory())) {
+                                                                                           "guest"), clock, new ScenarioGames())) {
                 for (int round = 0; round < ROUND_LIMIT && !hostLobby.isReadyToStart(); round++) {
                     RoomMember local = guest.getLobby().getLocalMember();
 

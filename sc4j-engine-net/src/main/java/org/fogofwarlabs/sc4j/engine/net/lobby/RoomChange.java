@@ -711,11 +711,11 @@ public abstract sealed class RoomChange {
     /**
      * Creates the change of a member to play an open slot.
      *
-     * @param slotIndex the index of the slot
+     * @param slot the slot, one of the room's
      * @return the created change
      */
-    public static @NotNull RoomChange takeSlot(int slotIndex) {
-        return new TakeSlot(slotIndex);
+    public static @NotNull RoomChange takeSlot(@NotNull RoomSlot slot) {
+        return new TakeSlot(slot.getIndex());
     }
 
     /**
@@ -740,45 +740,45 @@ public abstract sealed class RoomChange {
     /**
      * Creates the change of a slot's faction.
      *
-     * @param slotIndex the index of the slot
-     * @param faction   the faction, or {@code null} for one the rules choose at the start
+     * @param slot    the slot, one of the room's
+     * @param faction the faction, or {@code null} for one the rules choose at the start
      * @return the created change
      */
-    public static @NotNull RoomChange faction(int slotIndex, @Nullable Faction faction) {
-        return new SetFaction(slotIndex, faction);
+    public static @NotNull RoomChange faction(@NotNull RoomSlot slot, @Nullable Faction faction) {
+        return new SetFaction(slot.getIndex(), faction);
     }
 
     /**
      * Creates the change of a slot's team.
      *
-     * @param slotIndex the index of the slot
-     * @param team      the team
+     * @param slot the slot, one of the room's
+     * @param team the team
      * @return the created change
      */
-    public static @NotNull RoomChange team(int slotIndex, int team) {
-        return new SetTeam(slotIndex, team);
+    public static @NotNull RoomChange team(@NotNull RoomSlot slot, int team) {
+        return new SetTeam(slot.getIndex(), team);
     }
 
     /**
      * Creates the change of a slot's color.
      *
-     * @param slotIndex  the index of the slot
+     * @param slot       the slot, one of the room's
      * @param colorIndex the index of the player color
      * @return the created change
      */
-    public static @NotNull RoomChange color(int slotIndex, int colorIndex) {
-        return new SetColor(slotIndex, colorIndex);
+    public static @NotNull RoomChange color(@NotNull RoomSlot slot, int colorIndex) {
+        return new SetColor(slot.getIndex(), colorIndex);
     }
 
     /**
      * Creates the change of a slot no member plays: open, closed or a computer player.
      *
-     * @param slotIndex the index of the slot
-     * @param state     the slot's new state, not {@link SlotState#HUMAN}
+     * @param slot  the slot, one of the room's
+     * @param state the slot's new state, not {@link SlotState#HUMAN}
      * @return the created change
      */
-    public static @NotNull RoomChange slotState(int slotIndex, @NotNull SlotState state) {
-        return new SetSlotState(slotIndex, state);
+    public static @NotNull RoomChange slotState(@NotNull RoomSlot slot, @NotNull SlotState state) {
+        return new SetSlotState(slot.getIndex(), state);
     }
 
     /**

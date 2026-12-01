@@ -40,6 +40,7 @@ import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
+import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -515,7 +516,7 @@ final class DemoClientTest {
             scenario.runFrame();
 
             OutcomeScene outcome = Assertions.assertInstanceOf(OutcomeScene.class, scenario.getScene());
-            Path replays = storage.resolve(DemoClient.REPLAY_FOLDER);
+            Path replays = storage.resolve(ModFiles.REPLAYS_FOLDER);
 
             Assertions.assertEquals(PlayerOutcome.DEFEAT, outcome.getOutcome(), "the idle person loses to the computer");
 

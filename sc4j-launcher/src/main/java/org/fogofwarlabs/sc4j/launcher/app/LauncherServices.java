@@ -18,8 +18,8 @@ import org.fogofwarlabs.sc4j.launcher.settings.LauncherSettingsFile;
 import org.fogofwarlabs.sc4j.launcher.translation.LauncherTranslation;
 import org.fogofwarlabs.sc4j.launcher.update.LauncherUpdater;
 import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress;
+import org.fogofwarlabs.sc4j.translate.link.TranslationLinkService;
 import org.fogofwarlabs.sc4j.translate.service.TranslationPresetUtils;
-import org.fogofwarlabs.sc4j.translate.service.link.TranslationLinkService;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

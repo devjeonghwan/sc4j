@@ -1,34 +1,28 @@
 package org.fogofwarlabs.sc4j.engine.client.world.layer;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
-import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
-import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.map.grid.CellRange;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
-import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
+import org.fogofwarlabs.sc4j.engine.production.PlacementRules;
+import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.List;
-
 /**
- * Shows where a building would stand: the engine default placement {@link WorldLayer}. While a building's footprint is shown ({@link #show}),
- * the layer snaps it to the tile grid under the pointer (its top-left corner on the tile corner nearest to the pointed top-left corner) and
- * draws each tile it covers through the projection, green where the building may stand and red where it may not, the mod's
- * {@link PlacementGhost} of the building over them ({@link #setGhost}) and the footprint's outline, green when every tile takes the building and
- * red otherwise. The covered tiles are the tiles from the one holding the footprint's top-left world position to the one holding its
- * bottom-right world position, as the standard production system checks them; a tile takes the building when the terrain lets buildings
- * stand there and no placed unit the local player sees that blocks placements ({@link UnitView#isPlacementBlocker}) overlaps it. The snapped
- * centre ({@link #getCenterX}, {@link #getCenterY}) is the target of the build command.
+ * Shows where a building would stand: the engine default placement {@link WorldLayer}. It decides nothing itself; the game's
+ * {@link PlacementRules} ({@link GameView#getPlacementRules}) give the footprint, the grid sites line up on and every verdict, as the local player
+ * knows the site (blockers the player does not see do not count). While a building's footprint is shown ({@link #show}), the layer snaps it to
+ * the rules' site grid under the pointer (its top-left corner on the corner of the cell's box nearest to the pointed top-left corner) and draws
+ * each cell of the grid the footprint covers in the cell's own shape through the projection (squares on a square grid, diamonds on an isometric
+ * one), green where the rules place the cell ({@link PlacementRules#checkCell}) and red where they do not, the mod's {@link PlacementGhost} of the
+ * building over them ({@link #setGhost}) and the footprint's outline, green when the rules take the site ({@link PlacementRules#checkSite}) and red
+ * otherwise. Rules without a site grid show the footprint alone. The snapped centre ({@link #getCenterX}, {@link #getCenterY}) is the target of the
+ * build command.
  */
 public final class PlacementLayer implements WorldLayer {
     /**
@@ -40,9 +34,9 @@ public final class PlacementLayer implements WorldLayer {
      */
     public static final int BLOCKED_GHOST_COLOR = 0xFF8080A0;
 
-    private static final int BUILDABLE_COLOR = 0x40FF4060;
+    private static final int PLACEABLE_COLOR = 0x40FF4060;
     private static final int BLOCKED_COLOR = 0xFF404070;
-    private static final int BUILDABLE_OUTLINE_COLOR = 0x40FF40FF;
+    private static final int PLACEABLE_OUTLINE_COLOR = 0x40FF40FF;
     private static final int BLOCKED_OUTLINE_COLOR = 0xFF4040FF;
     private static final float OUTLINE_THICKNESS = 1;
     private static final int HALF_DIVISOR = 2;
@@ -52,8 +46,8 @@ public final class PlacementLayer implements WorldLayer {
     private final @NotNull WorldPicker picker;
 
     private final float @NotNull [] corners;
-    private final @NotNull List<@NotNull Unit> nearbyUnits;
-    private final @NotNull CellRange footprintTiles;
+    private final @NotNull VisibleCellRange cellOutlines;
+    private final @NotNull CellRange footprintCells;
 
     private @Nullable PlacementGhost ghost;
 
@@ -76,8 +70,8 @@ public final class PlacementLayer implements WorldLayer {
         this.picker = picker;
 
         this.corners        = new float[WorldProjection.OUTLINE_LENGTH];
-        this.nearbyUnits    = new ArrayList<>();
-        this.footprintTiles = new CellRange();
+        this.cellOutlines   = new VisibleCellRange();
+        this.footprintCells = new CellRange();
 
         this.ghost = null;
 
@@ -134,21 +128,16 @@ public final class PlacementLayer implements WorldLayer {
 
 
     /**
-     * Shows the footprint of a building type until {@link #hide}.
+     * Shows the footprint of a building type until {@link #hide}, at the size the game's placement rules give it.
      *
-     * @param type            the building type
-     * @param footprintWidth  the footprint width in world units
-     * @param footprintHeight the footprint height in world units
-     * @throws IllegalArgumentException if a size is not positive
+     * @param type the building type
      */
-    public void show(@NotNull UnitType type, int footprintWidth, int footprintHeight) {
-        if (footprintWidth <= 0 || footprintHeight <= 0) {
-            throw Exceptions.newIllegalArgumentException("A placement footprint must not be empty: {0}x{1}", footprintWidth, footprintHeight);
-        }
+    public void show(@NotNull UnitType type) {
+        PlacementRules rules = this.view.getPlacementRules();
 
         this.type            = type;
-        this.footprintWidth  = footprintWidth;
-        this.footprintHeight = footprintHeight;
+        this.footprintWidth  = Math.max(rules.getFootprintWidth(type), 1);
+        this.footprintHeight = Math.max(rules.getFootprintHeight(type), 1);
     }
 
     /**
@@ -159,53 +148,59 @@ public final class PlacementLayer implements WorldLayer {
     }
 
     /**
-     * Moves the footprint to the pointer: its centre under the pointer, snapped to the tile grid.
+     * Moves the footprint to the pointer: its centre under the pointer, snapped to the rules' site grid.
      *
      * @param x the framebuffer column of the pointer
      * @param y the framebuffer row of the pointer
      */
     public void moveTo(float x, float y) {
-        GridTopology tiles = this.view.getTerrain().getTileGrid();
-        int pointedLeft = this.picker.toWorldX(x, y) - this.footprintWidth / HALF_DIVISOR + tiles.getCellWidth() / HALF_DIVISOR;
-        int pointedTop = this.picker.toWorldY(x, y) - this.footprintHeight / HALF_DIVISOR + tiles.getCellHeight() / HALF_DIVISOR;
-        int column = tiles.findColumn(pointedLeft, pointedTop);
-        int row = tiles.findRow(pointedLeft, pointedTop);
+        GridTopology grid = this.view.getPlacementRules().findSiteGrid();
+        int pointedLeft = this.picker.toWorldX(x, y) - this.footprintWidth / HALF_DIVISOR;
+        int pointedTop = this.picker.toWorldY(x, y) - this.footprintHeight / HALF_DIVISOR;
 
-        this.left = tiles.getCenterX(column, row) - tiles.getCellWidth() / HALF_DIVISOR;
-        this.top  = tiles.getCenterY(column, row) - tiles.getCellHeight() / HALF_DIVISOR;
+        if (grid == null) {
+            this.left = pointedLeft;
+            this.top  = pointedTop;
+
+            return;
+        }
+
+        int snappedX = pointedLeft + grid.getCellWidth() / HALF_DIVISOR;
+        int snappedY = pointedTop + grid.getCellHeight() / HALF_DIVISOR;
+        int column = grid.findColumn(snappedX, snappedY);
+        int row = grid.findRow(snappedX, snappedY);
+
+        this.left = grid.getCenterX(column, row) - grid.getCellWidth() / HALF_DIVISOR;
+        this.top  = grid.getCenterY(column, row) - grid.getCellHeight() / HALF_DIVISOR;
     }
 
     /**
-     * Checks whether every tile under the snapped footprint takes the building: the terrain lets buildings stand there and no placed unit the
-     * local player sees that blocks placements overlaps it.
+     * Checks the snapped site by the game's placement rules as the local player knows it (every unit counts without a local player).
+     *
+     * @return the verdict of the site, {@link PlacementVerdict#NOT_BUILDABLE} while no footprint is shown
+     */
+    public @NotNull PlacementVerdict checkSite() {
+        UnitType shown = this.type;
+
+        if (shown == null) {
+            return PlacementVerdict.NOT_BUILDABLE;
+        }
+
+        return this.view.getPlacementRules().checkSite(shown, this.getCenterX(), this.getCenterY(), this.view.getLocalPlayer());
+    }
+
+    /**
+     * Checks whether the building may stand on the snapped site: the game's placement rules take it ({@link #checkSite}).
      *
      * @return {@code true} if the building may stand on the snapped site, {@code false} otherwise
      */
     public boolean isBuildable() {
-        GridTopology tiles = this.view.getTerrain().getTileGrid();
-        int right = this.left + this.footprintWidth - 1;
-        int bottom = this.top + this.footprintHeight - 1;
-
-        CellRange range = this.footprintTiles;
-
-        this.findBlockers();
-
-        range.set(tiles, this.left, this.top, right, bottom);
-
-        for (int row = range.getFirstRow(); row <= range.getLastRow(); row++) {
-            for (int column = range.getFirstColumn(); column <= range.getLastColumn(); column++) {
-                if (tiles.overlaps(column, row, this.left, this.top, right, bottom) && !this.isTileBuildable(column, row)) {
-                    return false;
-                }
-            }
-        }
-
-        return true;
+        return this.checkSite().isPlaceable();
     }
 
     /**
-     * Draws the layer for a frame: each tile of the shown footprint in the colour of whether it takes the building, the ghost of the building
-     * over them and the footprint's outline in the colour of whether the building may stand there.
+     * Draws the layer for a frame: each cell of the site grid under the shown footprint in its own shape and the colour of its verdict, the ghost
+     * of the building over them and the footprint's outline in the colour of the site's verdict.
      *
      * @param viewport the frame's viewport
      */
@@ -217,83 +212,38 @@ public final class PlacementLayer implements WorldLayer {
             return;
         }
 
-        GridTopology tiles = this.view.getTerrain().getTileGrid();
+        PlacementRules rules = this.view.getPlacementRules();
+        GridTopology grid = rules.findSiteGrid();
+        boolean placeable = this.checkSite().isPlaceable();
         int right = this.left + this.footprintWidth - 1;
         int bottom = this.top + this.footprintHeight - 1;
-        int halfWidth = tiles.getCellWidth() / HALF_DIVISOR;
-        int halfHeight = tiles.getCellHeight() / HALF_DIVISOR;
-        boolean buildable = true;
-        CellRange range = this.footprintTiles;
 
-        this.findBlockers();
+        if (grid != null) {
+            CellRange range = this.footprintCells;
 
-        range.set(tiles, this.left, this.top, right, bottom);
+            range.set(grid, this.left, this.top, right, bottom);
 
-        for (int row = range.getFirstRow(); row <= range.getLastRow(); row++) {
-            for (int column = range.getFirstColumn(); column <= range.getLastColumn(); column++) {
-                if (!tiles.overlaps(column, row, this.left, this.top, right, bottom)) {
-                    continue;
+            for (int row = range.getFirstRow(); row <= range.getLastRow(); row++) {
+                for (int column = range.getFirstColumn(); column <= range.getLastColumn(); column++) {
+                    if (!grid.overlaps(column, row, this.left, this.top, right, bottom)) {
+                        continue;
+                    }
+
+                    PlacementVerdict verdict = rules.checkCell(shown, this.getCenterX(), this.getCenterY(), column, row, this.view.getLocalPlayer());
+
+                    this.cellOutlines.outlineCell(viewport, grid, column, row, this.corners);
+                    this.canvas.fillQuadrilateral(this.corners, verdict.isPlaceable() ? PLACEABLE_COLOR : BLOCKED_COLOR);
                 }
-
-                int centerX = tiles.getCenterX(column, row);
-                int centerY = tiles.getCenterY(column, row);
-                boolean tileBuildable = this.isTileBuildable(column, row);
-
-                buildable = buildable && tileBuildable;
-                viewport.outlineOnScreen(centerX - halfWidth, centerY - halfHeight, centerX + halfWidth, centerY + halfHeight, this.corners);
-                this.canvas.fillQuadrilateral(this.corners, tileBuildable ? BUILDABLE_COLOR : BLOCKED_COLOR);
             }
         }
 
         PlacementGhost current = this.ghost;
 
         if (current != null) {
-            current.drawGhost(viewport, shown, this.getCenterX(), this.getCenterY(), buildable ? GHOST_COLOR : BLOCKED_GHOST_COLOR);
+            current.drawGhost(viewport, shown, this.getCenterX(), this.getCenterY(), placeable ? GHOST_COLOR : BLOCKED_GHOST_COLOR);
         }
 
         viewport.outlineOnScreen(this.left, this.top, this.left + this.footprintWidth, this.top + this.footprintHeight, this.corners);
-        this.canvas.drawQuadrilateral(this.corners, OUTLINE_THICKNESS, buildable ? BUILDABLE_OUTLINE_COLOR : BLOCKED_OUTLINE_COLOR);
-    }
-
-    /**
-     * Finds the placed units the local player sees (every unit without a local player) that block placements and overlap the footprint.
-     */
-    private void findBlockers() {
-        Player player = this.view.getLocalPlayer();
-        List<Unit> units = this.nearbyUnits;
-
-        units.clear();
-        this.view.findUnits(this.left, this.top, this.left + this.footprintWidth - 1, this.top + this.footprintHeight - 1, units);
-        units.removeIf(unit -> !this.view.getUnitView(unit).isPlacementBlocker() || player != null && !this.view.isUnitVisible(player, unit));
-    }
-
-    /**
-     * Checks whether a tile takes the building: the terrain lets buildings stand there and no blocker found by {@link #findBlockers} overlaps
-     * the tile's part of the footprint.
-     */
-    private boolean isTileBuildable(int column, int row) {
-        TerrainGrid terrain = this.view.getTerrain();
-        GridTopology tiles = terrain.getTileGrid();
-
-        if (!terrain.isBuildable(column, row)) {
-            return false;
-        }
-
-        int cellLeft = tiles.getCenterX(column, row) - tiles.getCellWidth() / HALF_DIVISOR;
-        int cellTop = tiles.getCenterY(column, row) - tiles.getCellHeight() / HALF_DIVISOR;
-        int tileLeft = Math.max(cellLeft, this.left);
-        int tileTop = Math.max(cellTop, this.top);
-        int tileRight = Math.min(cellLeft + tiles.getCellWidth() - 1, this.left + this.footprintWidth - 1);
-        int tileBottom = Math.min(cellTop + tiles.getCellHeight() - 1, this.top + this.footprintHeight - 1);
-
-        for (int index = 0; index < this.nearbyUnits.size(); index++) {
-            UnitView unit = this.view.getUnitView(this.nearbyUnits.get(index));
-
-            if (unit.getLeft() <= tileRight && unit.getRight() >= tileLeft && unit.getTop() <= tileBottom && unit.getBottom() >= tileTop) {
-                return false;
-            }
-        }
-
-        return true;
+        this.canvas.drawQuadrilateral(this.corners, OUTLINE_THICKNESS, placeable ? PLACEABLE_OUTLINE_COLOR : BLOCKED_OUTLINE_COLOR);
     }
 }

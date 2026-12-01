@@ -133,7 +133,7 @@ final class OptionsPopupTest {
             Assertions.assertNotNull(screen);
             Assertions.assertEquals(DemoGameScene.SPEEDS.get(FOUR_TIMES), game.getSpeed(), "the game starts at the chosen speed");
             Assertions.assertEquals(DemoClient.GAME_MUSIC.getFirst(), scenario.getClient().getMusic().getTrack(), "the game music plays");
-            Assertions.assertEquals(ContinuousScrollRate.DEFAULT_KEY_SPEED * FASTEST_FACTOR, screen.getScreen().getScrollRate().getKeySpeed(), DELTA,
+            Assertions.assertEquals(ContinuousScrollRate.DEFAULT_KEY_SPEED * FASTEST_FACTOR, screen.getScreen().getCameraDriver().getScrollRate().getKeySpeed(), DELTA,
                                     "the camera scrolls at the fastest speed");
 
             scenario.press(Key.F10);
@@ -142,7 +142,7 @@ final class OptionsPopupTest {
             choose(requireOptions(scenario), OptionsPopup.SCROLL_SPEED_ID, SLOW_SCROLL);
             scenario.press(Key.ENTER);
 
-            Assertions.assertEquals(ContinuousScrollRate.DEFAULT_KEY_SPEED * SLOW_FACTOR, screen.getScreen().getScrollRate().getKeySpeed(), DELTA,
+            Assertions.assertEquals(ContinuousScrollRate.DEFAULT_KEY_SPEED * SLOW_FACTOR, screen.getScreen().getCameraDriver().getScrollRate().getKeySpeed(), DELTA,
                                     "the game menu's options change the scroll speed at once");
         }
     }

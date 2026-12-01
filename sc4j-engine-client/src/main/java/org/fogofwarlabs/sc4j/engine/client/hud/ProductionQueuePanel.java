@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.command.CancelAction;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator;
 import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
@@ -9,38 +9,46 @@ import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.client.ui.Container;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Icon;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.IconCatalog;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
+import org.fogofwarlabs.sc4j.engine.client.view.ConstructionView;
+import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
+import org.fogofwarlabs.sc4j.engine.client.view.ProductionView;
+import org.fogofwarlabs.sc4j.engine.client.view.ResearchView;
+import org.fogofwarlabs.sc4j.engine.client.view.UnitFacets;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.StatusBar;
-import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.content.type.TechType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
-import java.util.function.Function;
 
 /**
- * Shows the production queue of the one selected unit in a HUD rectangle: the engine default queue panel, hosted by the game screen's console
- * ({@link org.fogofwarlabs.sc4j.engine.client.game.GameScreen#setQueuePanel}). It is visible while one unit of the local player is selected (any
- * unit in a replay) that has queue entries or stands under construction ({@link #isVisible}). The slots of the unit's queue capacity stand in
- * rows from the top left as toolkit {@link Button}s in the theme's {@link HudStyles#BUTTON} boxes, as many rows as give the largest square slots
- * in the panel, the block of rows and the progress bar under it centred in the panel's height; each entry shows its unit type's icon, and the
- * bar, as wide as the rows, shows the progress of the entry in progress. A front entry that waits for capacity
- * ({@link UnitView#isWaitingForCapacity}) shows unavailable over the waiting bar. A building under construction shows one slot of the same size
- * with its own type, and the bar its construction progress. The hovered filled slot shows a {@link Tooltip} with its unit type's name and, while
- * it waits, the missing capacity. A left press on a filled slot cancels it through the {@link CancelAction} ({@link #setCancelAction}): the entry,
- * or the construction. Empty slots are disabled buttons.
+ * Shows what the one selected unit makes in a HUD rectangle: the engine default queue panel, hosted in the HUD's queue region
+ * ({@link HudLayer#setQueuePanel}). It is visible while one unit of the local player is selected (any unit in a replay) that stands under
+ * construction, researches, or has production queue entries, read through the unit view's facets ({@link UnitFacets#CONSTRUCTION},
+ * {@link UnitFacets#RESEARCH}, {@link UnitFacets#PRODUCTION}). The slots stand in rows from the top left as toolkit {@link Button}s in the theme's
+ * {@link HudStyles#BUTTON} boxes, as many rows as give the largest square slots in the panel, the block of rows and the progress bar under it
+ * centred in the panel's height: a building under construction shows one slot with its own type, a research one slot with the researched tech or
+ * upgrade, a queue the slots of its capacity with an entry's unit type each. The bar, as wide as the rows, shows the progress of the construction,
+ * the research or the queue's front entry. A front entry that waits ({@link ProductionView#getWaitingVerdict}) shows unavailable over the waiting
+ * bar. The hovered filled slot shows a {@link Tooltip} with its type's name and, while it waits, the refused verdict in the theme's locale. A left
+ * press on a filled slot cancels it through the {@link CancelAction} ({@link #setCancelAction}): the entry, the construction or the research; the
+ * panel binds its slots through its layer's {@link org.fogofwarlabs.sc4j.engine.client.ui.DialogController}. Empty slots are disabled buttons.
  * <p>
- * The panel draws no box of its own, so the box under it (the console's queue region) shows through. The icon is the theme's catalog's ({@link
- * HudStyles#ICONS}) unit icon ({@link HudIcons#UNIT}), else the unit type's portrait in the owner's team colour ({@link HudIcons#PORTRAIT}), else the
- * unit type's name. Positions are positions of its layer, which for the HUD is the screen.
+ * The panel draws no box of its own, so the box under it (the HUD's queue region) shows through. The icon is the theme's catalog's ({@link
+ * HudStyles#ICONS}) unit, tech or upgrade icon, else for a unit type its portrait in the owner's team colour ({@link HudIcons#PORTRAIT}), else the
+ * type's name. Positions are positions of its layer, which for the HUD is the screen.
  */
 public final class ProductionQueuePanel extends Container {
     private static final int PROGRESS_COLOR = 0xE0B040FF;
@@ -50,28 +58,97 @@ public final class ProductionQueuePanel extends Container {
     private static final float BAR_HEIGHT = 8;
     private static final float BAR_GAP = 4;
 
-    private static int getFilledCount(@NotNull UnitView unit) {
-        return unit.getConstructionProgress() < UnitView.COMPLETE ? 1 : unit.getQueueLength();
+    /**
+     * What the shown unit makes.
+     */
+    private enum Making {
+        /**
+         * The unit itself, under construction.
+         */
+        CONSTRUCTION,
+        /**
+         * A tech or an upgrade.
+         */
+        RESEARCH,
+        /**
+         * The entries of its production queue.
+         */
+        QUEUE
     }
 
-    private static int getSlotCount(@NotNull UnitView unit) {
-        return unit.getConstructionProgress() < UnitView.COMPLETE ? 1 : Math.max(unit.getQueueCapacity(), unit.getQueueLength());
+    private static @Nullable Making findMaking(@NotNull UnitView unit) {
+        ProductionView production = unit.find(UnitFacets.PRODUCTION);
+
+        if (unit.find(UnitFacets.CONSTRUCTION) != null) {
+            return Making.CONSTRUCTION;
+        }
+
+        if (unit.find(UnitFacets.RESEARCH) != null) {
+            return Making.RESEARCH;
+        }
+
+        return production != null && production.getQueueLength() > 0 ? Making.QUEUE : null;
+    }
+
+    private static boolean isWaiting(@NotNull UnitView unit, @NotNull Making making) {
+        ProductionView production = unit.find(UnitFacets.PRODUCTION);
+
+        return making == Making.QUEUE && production != null && !production.getWaitingVerdict().isAllowed();
+    }
+
+    private static float findProgress(@NotNull UnitView unit, @NotNull Making making) {
+        ConstructionView construction = unit.find(UnitFacets.CONSTRUCTION);
+        ResearchView research = unit.find(UnitFacets.RESEARCH);
+        ProductionView production = unit.find(UnitFacets.PRODUCTION);
+
+        return switch (making) {
+            case CONSTRUCTION -> construction != null ? construction.getProgress() : 0;
+            case RESEARCH -> research != null ? research.getProgress() : 0;
+            case QUEUE -> production != null ? production.getProgress() : 0;
+        };
+    }
+
+    private static @Nullable ContentType findSlotType(@NotNull UnitView unit, @NotNull Making making, int slot) {
+        ResearchView research = unit.find(UnitFacets.RESEARCH);
+        ProductionView production = unit.find(UnitFacets.PRODUCTION);
+
+        return switch (making) {
+            case CONSTRUCTION -> unit.getType();
+            case RESEARCH -> research != null ? research.getResearchedType() : null;
+            case QUEUE -> production != null && slot < production.getQueueLength() ? production.getQueuedType(slot) : null;
+        };
+    }
+
+    private static int getSlotCount(@NotNull UnitView unit, @NotNull Making making) {
+        ProductionView production = unit.find(UnitFacets.PRODUCTION);
+
+        return making == Making.QUEUE && production != null ? Math.max(production.getQueueCapacity(), production.getQueueLength()) : 1;
     }
 
     /**
-     * Returns the number of slots the rows are laid out for: the queue capacity, also for a building under construction, so its one slot has
-     * the size of a queue slot.
+     * Returns the number of slots the rows are laid out for: the queue capacity, also for a construction or a research, so its one slot has the
+     * size of a queue slot.
      */
     private static int getLayoutCount(@NotNull UnitView unit) {
-        return Math.max(Math.max(unit.getQueueCapacity(), unit.getQueueLength()), 1);
+        ProductionView production = unit.find(UnitFacets.PRODUCTION);
+
+        return production != null ? Math.max(Math.max(production.getQueueCapacity(), production.getQueueLength()), 1) : 1;
+    }
+
+    private static @Nullable Icon findIcon(@NotNull IconCatalog icons, @NotNull ContentType type) {
+        return switch (type) {
+            case UnitType unitType -> icons.find(HudIcons.UNIT, unitType);
+            case TechType tech -> icons.find(HudIcons.TECH, tech);
+            case UpgradeType upgrade -> icons.find(HudIcons.UPGRADE, upgrade);
+            default -> null;
+        };
     }
 
 
     private final @NotNull GameView view;
     private final @NotNull OrderedSelection selection;
     private final @NotNull CommandTranslator translator;
-    private final @NotNull Function<UnitType, String> typeNames;
-    private final @NotNull Function<CapacityKind, String> capacityNames;
+    private final @NotNull ContentNames names;
     private final @NotNull Tooltip tooltip;
 
     private @Nullable CancelAction cancelAction;
@@ -79,54 +156,51 @@ public final class ProductionQueuePanel extends Container {
     private int columns;
     private int rows;
     private float slotSize;
+    private int boundSlots;
 
     /**
-     * Creates a {@link ProductionQueuePanel} instance without cancel action.
+     * Creates a {@link ProductionQueuePanel} instance without a cancel action.
      *
-     * @param view          the game view
-     * @param selection     the local player's selection, whose one unit's queue the panel shows
-     * @param translator    the translator the cancel action runs through
-     * @param font          the font of the tooltip
-     * @param typeNames     the shown name of each unit type
-     * @param capacityNames the shown name of each capacity kind, for the tooltip of an entry that waits for one
+     * @param view       the game view
+     * @param selection  the local player's selection
+     * @param translator the translator the slots cancel through
+     * @param font       the font of the tooltip
+     * @param names      the shown names of the content
      */
-    public ProductionQueuePanel(@NotNull GameView view, @NotNull OrderedSelection selection, @NotNull CommandTranslator translator,
-                                @NotNull Font font, @NotNull Function<UnitType, String> typeNames,
-                                @NotNull Function<CapacityKind, String> capacityNames) {
-        this.view          = view;
-        this.selection     = selection;
-        this.translator    = translator;
-        this.typeNames     = typeNames;
-        this.capacityNames = capacityNames;
-        this.tooltip       = new Tooltip(font);
+    public ProductionQueuePanel(@NotNull GameView view, @NotNull OrderedSelection selection, @NotNull CommandTranslator translator, @NotNull Font font,
+                                @NotNull ContentNames names) {
+        this.view       = view;
+        this.selection  = selection;
+        this.translator = translator;
+        this.names      = names;
+        this.tooltip    = new Tooltip(font);
 
         this.cancelAction = null;
 
-        this.columns  = 1;
-        this.rows     = 1;
-        this.slotSize = 0;
+        this.columns    = 1;
+        this.rows       = 1;
+        this.slotSize   = 0;
+        this.boundSlots = 0;
     }
 
     /**
-     * @return the action a press on a slot cancels it with, or {@code null} if a press cancels nothing
+     * @return the action a press on a filled slot cancels it with, or {@code null} if slots cancel nothing
      */
     public @Nullable CancelAction getCancelAction() {
         return this.cancelAction;
     }
 
     /**
-     * Sets the action a press on a slot cancels it with, for example the command card's ({@link StandardCommandCardSource#getCancelAction}).
+     * Sets the action a press on a filled slot cancels it with, for example the command card's cancel action.
      *
-     * @param cancelAction the action, or {@code null} if a press cancels nothing
+     * @param cancelAction the action, or {@code null} if slots cancel nothing
      */
     public void setCancelAction(@Nullable CancelAction cancelAction) {
         this.cancelAction = cancelAction;
     }
 
     /**
-     * Returns whether the panel shows a queue now: while one unit with a queue or under construction is selected ({@link #findShownUnit}).
-     *
-     * @return {@code true} if the panel shows a queue, {@code false} otherwise
+     * @return {@code true} if the panel is set visible and its unit makes something ({@link #findShownUnit}), {@code false} otherwise
      */
     @Override
     public boolean isVisible() {
@@ -134,7 +208,7 @@ public final class ProductionQueuePanel extends Container {
     }
 
     /**
-     * @return {@code true} always: every press on the visible panel belongs to the HUD
+     * @return {@code true} always: every press on the panel belongs to the HUD
      */
     @Override
     public boolean isSolid() {
@@ -143,9 +217,10 @@ public final class ProductionQueuePanel extends Container {
 
 
     /**
-     * Returns the unit whose queue the panel shows.
+     * Finds the unit the panel shows: the one selected unit, of the local player while the view has one, that stands under construction,
+     * researches or has queue entries.
      *
-     * @return the view of the one selected unit, or {@code null} if the panel shows nothing
+     * @return the unit's view, or {@code null} if the panel shows nothing
      */
     public @Nullable UnitView findShownUnit() {
         List<Unit> units = this.selection.getUnits();
@@ -161,26 +236,25 @@ public final class ProductionQueuePanel extends Container {
             return null;
         }
 
-        return unit.getConstructionProgress() < UnitView.COMPLETE || unit.getQueueLength() > 0 ? unit : null;
+        return findMaking(unit) != null ? unit : null;
     }
 
     /**
-     * Returns the filled slot under a position of the layer, after laying the slots out for the shown unit.
+     * Returns the slot under a position of the layer.
      *
      * @param x the x relative to the layer
      * @param y the y relative to the layer
-     * @return the slot index, or {@code -1} if the position shows no filled slot
+     * @return the filled slot, or {@code -1} if the position shows no filled slot
      */
     public int findSlotAt(float x, float y) {
         UnitView unit = this.findShownUnit();
+        Making making = unit != null ? findMaking(unit) : null;
 
-        if (unit == null) {
+        if (unit == null || making == null) {
             return -1;
         }
 
-        boolean construction = unit.getConstructionProgress() < UnitView.COMPLETE;
-
-        this.updateSlots(unit, construction, !construction && unit.isWaitingForCapacity());
+        this.updateSlots(unit, making);
 
         List<Widget> slots = this.getChildren();
 
@@ -196,8 +270,7 @@ public final class ProductionQueuePanel extends Container {
     }
 
     /**
-     * Draws the widget itself: lays the slot buttons of the shown unit's queue out and fills them, draws the progress bar under them, or the
-     * waiting bar while the front entry waits for capacity; the buttons draw over it, the tooltip of the hovered filled slot is the overlay.
+     * Draws the widget itself: brings the slots up to date for the shown unit, then draws the progress bar under them; the slots draw over it.
      *
      * @param canvas the canvas that draws
      * @param theme  the theme
@@ -207,27 +280,24 @@ public final class ProductionQueuePanel extends Container {
     @Override
     protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
         UnitView unit = this.findShownUnit();
+        Making making = unit != null ? findMaking(unit) : null;
 
-        if (unit == null) {
+        if (unit == null || making == null) {
             return;
         }
 
-        boolean construction = unit.getConstructionProgress() < UnitView.COMPLETE;
-        boolean waiting = !construction && unit.isWaitingForCapacity();
-
-        this.updateSlots(unit, construction, waiting);
+        this.updateSlots(unit, making);
 
         StatusBar bar = theme.get(HudStyles.STATUS_BAR);
         float barTop = y + this.getGridTop() + this.getGridHeight() + BAR_GAP;
-        int progress = construction ? unit.getConstructionProgress() : unit.getQueueProgress();
+        int emptyColor = isWaiting(unit, making) ? WAITING_BAR_COLOR : bar.getEmptyColor();
 
-        bar.draw(canvas, x + PADDING, barTop, this.getGridWidth(), BAR_HEIGHT, progress, UnitView.COMPLETE, PROGRESS_COLOR,
-                 waiting ? WAITING_BAR_COLOR : bar.getEmptyColor());
+        bar.drawProgress(canvas, x + PADDING, barTop, this.getGridWidth(), BAR_HEIGHT, findProgress(unit, making), PROGRESS_COLOR, emptyColor);
     }
 
     /**
-     * Draws the tooltip of the hovered filled slot over the panel's top edge, its left side at the slot's left side: the unit type's name and,
-     * for a front entry that waits for a capacity, the missing capacity.
+     * Draws the tooltip of the hovered filled slot over the panel's top edge: the type's name and, for a front entry that waits, the refused
+     * verdict of the wait.
      *
      * @param canvas the canvas that draws
      * @param theme  the theme
@@ -237,14 +307,12 @@ public final class ProductionQueuePanel extends Container {
     @Override
     protected void drawOverlay(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
         UnitView unit = this.findShownUnit();
+        Making making = unit != null ? findMaking(unit) : null;
         List<Widget> slots = this.getChildren();
 
-        if (unit == null) {
+        if (unit == null || making == null) {
             return;
         }
-
-        boolean construction = unit.getConstructionProgress() < UnitView.COMPLETE;
-        boolean waiting = !construction && unit.isWaitingForCapacity();
 
         for (int slot = 0; slot < slots.size(); slot++) {
             Widget button = slots.get(slot);
@@ -253,34 +321,30 @@ public final class ProductionQueuePanel extends Container {
                 continue;
             }
 
-            UnitType type = construction ? unit.getType() : unit.getQueuedType(slot);
+            ContentType type = findSlotType(unit, making, slot);
+            ProductionView production = unit.find(UnitFacets.PRODUCTION);
+            ActionVerdict waiting = making == Making.QUEUE && slot == 0 && production != null ? production.getWaitingVerdict() : ActionVerdict.ALLOWED;
             Tooltip shown = this.tooltip;
 
             shown.clear();
 
             if (type != null) {
-                shown.addLine(this.typeNames.apply(type), theme.getColor(HudStyles.TEXT_COLOR));
+                shown.addLine(this.names.getName(type), theme.getColor(HudStyles.TEXT_COLOR));
             }
 
-            Player owner = unit.getOwner();
-            CapacityKind missing = waiting && slot == 0 && type != null && owner != null ? this.view.findMissingCapacity(owner, type) : null;
-
-            if (missing != null) {
-                shown.addLine(CommandRefusal.ofMissingCapacity(missing).describe(this.typeNames, kind -> kind.getId().getName(), this.capacityNames),
-                              theme.getColor(HudStyles.REFUSAL_COLOR));
+            if (!waiting.isAllowed()) {
+                shown.addLine(HudText.describe(waiting, theme.get(HudStyles.LOCALE), this.names), theme.getColor(HudStyles.REFUSAL_COLOR));
             }
 
             shown.draw(canvas, theme, x + button.getX(), y);
         }
     }
 
-    /**
-     * Lays the slot buttons out for the shown unit and fills them: one button per slot, filled slots enabled with the entry's icon, portrait or
-     * name, empty slots disabled, a front entry that waits for capacity unavailable.
-     */
-    private void updateSlots(@NotNull UnitView unit, boolean construction, boolean waiting) {
-        int filled = getFilledCount(unit);
-        int count = getSlotCount(unit);
+    private void updateSlots(@NotNull UnitView unit, @NotNull Making making) {
+        ProductionView production = unit.find(UnitFacets.PRODUCTION);
+        int filled = making == Making.QUEUE && production != null ? production.getQueueLength() : 1;
+        int count = getSlotCount(unit, making);
+        boolean waiting = isWaiting(unit, making);
         Player owner = unit.getOwner();
         IconCatalog icons = this.getTheme().get(HudStyles.ICONS);
 
@@ -291,47 +355,75 @@ public final class ProductionQueuePanel extends Container {
         }
 
         while (this.getChildren().size() < count) {
-            this.add(this.createSlot(this.getChildren().size()));
+            this.add(this.createSlot());
         }
+
+        this.bindSlots();
 
         for (int slot = 0; slot < count; slot++) {
             Button button = (Button) this.getChildren().get(slot);
-            UnitType type = slot < filled ? (construction ? unit.getType() : unit.getQueuedType(slot)) : null;
-            Icon icon = type != null ? icons.find(HudIcons.UNIT, type) : null;
-            Icon portrait = type != null && icon == null ? icons.find(HudIcons.PORTRAIT, type) : null;
+            ContentType type = slot < filled ? findSlotType(unit, making, slot) : null;
+            Icon icon = type != null ? findIcon(icons, type) : null;
+            Icon portrait = type instanceof UnitType unitType && icon == null ? icons.find(HudIcons.PORTRAIT, unitType) : null;
 
             button.setBounds(this.getSlotX(slot), this.getGridTop() + (float) (slot / this.columns) * (this.slotSize + SLOT_GAP),
                              this.slotSize, this.slotSize);
             button.setEnabled(slot < filled);
             button.setAvailable(!(waiting && slot == 0));
             button.setIcon(icon != null ? icon : portrait);
-            button.setIconTeamColor(portrait != null && owner != null ? this.view.getTeamColor(owner) : PictureRenderer.NO_TEAM_COLOR);
-            button.setText(type != null ? this.typeNames.apply(type) : "");
+            button.setIconTeamColor(portrait != null && owner != null ? this.view.getPlayerView(owner).getColor() : PictureRenderer.NO_TEAM_COLOR);
+            button.setText(type != null ? this.names.getName(type) : "");
         }
     }
 
-    private @NotNull Button createSlot(int slot) {
+    private @NotNull Button createSlot() {
         Button button = new Button("");
 
         button.setStyleKey(HudStyles.BUTTON);
         button.setPressActivated(true);
-        button.setListener((pressed, modifiers) -> this.cancelSlot(slot));
 
         return button;
     }
 
-    private void cancelSlot(int slot) {
+    /**
+     * Binds the activation of the slots not bound yet through the panel's layer once the panel is in a layer.
+     */
+    private void bindSlots() {
+        UiLayer layer = this.getLayer();
+        List<Widget> slots = this.getChildren();
+
+        this.boundSlots = Math.min(this.boundSlots, slots.size());
+
+        if (layer == null) {
+            return;
+        }
+
+        for (int slot = this.boundSlots; slot < slots.size(); slot++) {
+            layer.getController().bind(slots.get(slot)).onActivated(this::cancelSlot);
+        }
+
+        this.boundSlots = slots.size();
+    }
+
+    private void cancelSlot(@NotNull Widget pressed) {
+        int slot = this.getChildren().indexOf(pressed);
         UnitView unit = this.findShownUnit();
+        Making making = unit != null ? findMaking(unit) : null;
         CancelAction action = this.cancelAction;
 
-        if (unit != null && action != null) {
+        if (slot < 0 || unit == null || making == null || action == null) {
+            return;
+        }
+
+        if (making == Making.RESEARCH) {
+            action.cancelResearch(this.translator, unit.getUnit());
+        } else {
             action.cancelSlot(this.translator, unit.getUnit(), slot);
         }
     }
 
     /**
-     * Lays the slots out for a number of slots: the row count, from one row up to one slot per row, whose square slots are the largest that fit
-     * the panel's width and its height without the padding and the progress bar.
+     * Chooses the row count that gives the largest square slots for a slot count, the bar's row below them.
      */
     private void layOut(int count) {
         float bestSize = -1;
@@ -362,10 +454,6 @@ public final class ProductionQueuePanel extends Container {
         return this.rows * this.slotSize + (this.rows - 1) * SLOT_GAP;
     }
 
-    /**
-     * Returns the top of the rows of slots relative to the panel: the rows and the progress bar under them centred in the panel's height, at
-     * least the padding below the panel's top.
-     */
     private float getGridTop() {
         return Math.max((this.getHeight() - this.getGridHeight() - BAR_GAP - BAR_HEIGHT) / 2, PADDING);
     }

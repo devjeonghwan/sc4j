@@ -222,8 +222,8 @@ final class UiLayerTest {
         layer.add(firstOption);
         layer.add(secondOption);
         layer.add(place(new TextInput(INPUT_LIMIT), INPUT, 0, 90, 80, 12));
-        layer.add(place(new ListBox(ROW_HEIGHT), LIST, 100, 30, 50, 20));
-        layer.add(place(new ComboBox(ROW_HEIGHT), COMBO, 100, 60, 50, 10));
+        layer.add(place(new ListBox(), LIST, 100, 30, 50, 20));
+        layer.add(place(new ComboBox(), COMBO, 100, 60, 50, 10));
         layer.add(place(new ScrollBar(), SLIDER, 0, 120, 100, 10));
         layer.add(panel);
 

@@ -15,10 +15,11 @@ import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Shows the playback of a replay in a HUD rectangle and controls it: the engine default replay panel, which a replay viewer hosts in the
- * console's queue region ({@link org.fogofwarlabs.sc4j.engine.client.game.GameScreen#setQueuePanel}). It reads and pauses the engine
+ * console's queue region ({@link HudLayer#setQueuePanel}). It reads and pauses the engine
  * {@link ReplayPlayer}. Its top line shows the game time reached and the replay's end time ({@link GameTimeUtils}, at the replayed game's
  * {@link TickRate}) at the left and the speed (or that the playback is paused or at its end) at the right; below it a bar shows how far the
  * playback is, and a left press on the bar seeks there (not before the playback's tick when it plays forward only). A replay whose inputs
@@ -31,27 +32,11 @@ import java.util.List;
  */
 public final class ReplayPanel extends Container {
     /**
-     * The label of the pause button while the playback plays.
-     */
-    public static final @NotNull String PAUSE_LABEL = "Pause";
-    /**
-     * The label of the pause button while the playback is paused.
-     */
-    public static final @NotNull String PLAY_LABEL = "Play";
-    /**
-     * The label of the slower button.
-     */
-    public static final @NotNull String SLOWER_LABEL = "Slower";
-    /**
-     * The label of the faster button.
-     */
-    public static final @NotNull String FASTER_LABEL = "Faster";
-    /**
-     * The label of the slower button when {@link #SLOWER_LABEL} does not fit it.
+     * The label of the slower button when its text ({@link HudText#REPLAY_SLOWER}) does not fit it.
      */
     public static final @NotNull String SLOWER_SHORT_LABEL = "-";
     /**
-     * The label of the faster button when {@link #FASTER_LABEL} does not fit it.
+     * The label of the faster button when its text ({@link HudText#REPLAY_FASTER}) does not fit it.
      */
     public static final @NotNull String FASTER_SHORT_LABEL = "+";
     /**
@@ -86,9 +71,6 @@ public final class ReplayPanel extends Container {
     private static final float BAR_HEIGHT = 8;
     private static final float BUTTON_MARGIN = 4;
     private static final @NotNull String TIME_SEPARATOR = " / ";
-    private static final @NotNull String SPEED_PREFIX = "x";
-    private static final @NotNull String PAUSED = "Paused";
-    private static final @NotNull String END = "End";
 
     /**
      * Does what a {@link ReplayPanel} asks of the replay viewer that hosts it.
@@ -279,23 +261,24 @@ public final class ReplayPanel extends Container {
                  .append(GameTimeUtils.format(endTick, this.tickRate));
         this.font.draw(canvas, this.text, left, top, theme.getColor(HudStyles.TEXT_COLOR));
 
-        this.text.setLength(0);
+        Locale locale = theme.get(HudStyles.LOCALE);
+        String status;
 
         if (this.player.isPaused()) {
-            this.text.append(PAUSED);
+            status = HudText.REPLAY_PAUSED.get(locale);
         } else if (this.player.isFinished()) {
-            this.text.append(END);
+            status = HudText.REPLAY_END.get(locale);
         } else {
-            this.text.append(SPEED_PREFIX).append(pacer.getSpeed());
+            status = HudText.REPLAY_SPEED.format(locale, pacer.getSpeed());
         }
 
-        this.font.draw(canvas, this.text, right - this.font.measure(this.text), top, STATUS_COLOR);
+        this.font.draw(canvas, status, right - this.font.measure(status), top, STATUS_COLOR);
         theme.get(HudStyles.STATUS_BAR).draw(canvas, left, y + this.getBarTop(), right - left, BAR_HEIGHT,
                                              tick, Math.max(endTick, 1), PROGRESS_COLOR);
         canvas.setClip(0, 0, -1, -1);
 
         this.placeButtons();
-        this.updateLabels();
+        this.updateLabels(locale);
     }
 
     private void press(int button) {
@@ -307,15 +290,17 @@ public final class ReplayPanel extends Container {
         }
     }
 
-    private void updateLabels() {
+    private void updateLabels(@NotNull Locale locale) {
         List<Widget> buttons = this.getChildren();
         float buttonWidth = this.getButtonWidth();
-        boolean wide = this.font.measure(SLOWER_LABEL) + 2 * BUTTON_MARGIN <= buttonWidth;
-        boolean fasterWide = this.font.measure(FASTER_LABEL) + 2 * BUTTON_MARGIN <= buttonWidth;
+        String slower = HudText.REPLAY_SLOWER.get(locale);
+        String faster = HudText.REPLAY_FASTER.get(locale);
+        boolean wide = this.font.measure(slower) + 2 * BUTTON_MARGIN <= buttonWidth;
+        boolean fasterWide = this.font.measure(faster) + 2 * BUTTON_MARGIN <= buttonWidth;
 
-        buttons.get(PAUSE_BUTTON).setText(this.player.isPaused() ? PLAY_LABEL : PAUSE_LABEL);
-        buttons.get(SLOWER_BUTTON).setText(wide ? SLOWER_LABEL : SLOWER_SHORT_LABEL);
-        buttons.get(FASTER_BUTTON).setText(fasterWide ? FASTER_LABEL : FASTER_SHORT_LABEL);
+        buttons.get(PAUSE_BUTTON).setText((this.player.isPaused() ? HudText.REPLAY_PLAY : HudText.REPLAY_PAUSE).get(locale));
+        buttons.get(SLOWER_BUTTON).setText(wide ? slower : SLOWER_SHORT_LABEL);
+        buttons.get(FASTER_BUTTON).setText(fasterWide ? faster : FASTER_SHORT_LABEL);
         buttons.get(PLAYER_BUTTON).setText(this.viewer.getViewedPlayerName());
     }
 

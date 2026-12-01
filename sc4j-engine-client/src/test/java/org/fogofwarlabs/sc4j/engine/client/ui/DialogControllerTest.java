@@ -13,7 +13,7 @@ import java.util.List;
  * of the value widgets, hovers and cancels, typed access, and bindings across replacement and removal.
  */
 final class DialogControllerTest {
-    private static final int ROW_HEIGHT = 10;
+    private static final float ROW_HEIGHT = 10;
     private static final int OK = 1;
     private static final int CHECK = 2;
     private static final int LIST = 3;
@@ -35,13 +35,13 @@ final class DialogControllerTest {
      * input, one under the other every 30 pixels.
      */
     private static @NotNull UiLayer createLayer() {
-        UiLayer layer = new UiLayer("test", Theme.EMPTY, false);
+        UiLayer layer = new UiLayer("test", Theme.builder().set(Widget.ROW_HEIGHT, ROW_HEIGHT).build(), false);
 
         layer.setBounds(0, 0, 100, 200);
         place(layer, new Button("OK"), OK, 0).setName(OK_NAME);
         place(layer, new CheckBox("Check", false), CHECK, 30);
-        place(layer, new ListBox(ROW_HEIGHT), LIST, 60).setEntries(List.of("a", "b", "c"));
-        place(layer, new ComboBox(ROW_HEIGHT), COMBO, 90).setEntries(List.of("slow", "fast"));
+        place(layer, new ListBox(), LIST, 60).setEntries(List.of("a", "b", "c"));
+        place(layer, new ComboBox(), COMBO, 90).setEntries(List.of("slow", "fast"));
         place(layer, new ScrollBar(), SLIDER, 120).setRange(0, 10);
         place(layer, new TextInput(8), INPUT, 150);
 

@@ -28,7 +28,7 @@ import java.util.List;
  * declare.
  */
 final class DialogBuilderTest {
-    private static final int ROW_HEIGHT = 12;
+    private static final float ROW_HEIGHT = 12;
     /**
      * The sequence a game's animation control plays.
      */
@@ -82,7 +82,8 @@ final class DialogBuilderTest {
 
     @Test
     void build_should_set_widgets_up_through_their_code_api() throws IOException {
-        UiLayer layer = new DialogBuilder(ROW_HEIGHT).build(read(MENU, ControlKindRegistry.createStandard()), Theme.EMPTY, true);
+        Theme theme = Theme.builder().set(Widget.ROW_HEIGHT, ROW_HEIGHT).build();
+        UiLayer layer = new DialogBuilder().build(read(MENU, ControlKindRegistry.createStandard()), theme, true);
         Button start = layer.getController().get("start", Button.class);
         CheckBox option = layer.getController().get(3, CheckBox.class);
         TextInput input = layer.getController().get(4, TextInput.class);
@@ -112,7 +113,7 @@ final class DialogBuilderTest {
 
     @Test
     void handlers_bind_to_built_widgets_by_id_and_name() throws IOException {
-        UiLayer layer = new DialogBuilder(ROW_HEIGHT).build(read(MENU, ControlKindRegistry.createStandard()), Theme.EMPTY, false);
+        UiLayer layer = new DialogBuilder().build(read(MENU, ControlKindRegistry.createStandard()), Theme.EMPTY, false);
         List<String> calls = new ArrayList<>();
 
         layer.getController().bind("start").onActivated(widget -> calls.add("name"));
@@ -130,7 +131,7 @@ final class DialogBuilderTest {
 
         kinds.register(ANIMATION);
 
-        UiLayer layer = new DialogBuilder(ROW_HEIGHT).build(read(INTRO, kinds), Theme.EMPTY, false);
+        UiLayer layer = new DialogBuilder().build(read(INTRO, kinds), Theme.EMPTY, false);
         AnimationWidget intro = layer.getController().get("intro", AnimationWidget.class);
 
         Assertions.assertEquals("portal", intro.sequence);
@@ -145,7 +146,7 @@ final class DialogBuilderTest {
         ControlDefinition child = ControlDefinition.builder(ControlKinds.LABEL).build();
         ControlDefinition parentLabel = ControlDefinition.builder(ControlKinds.LABEL).setId(7).addChild(child).build();
         ControlDefinition picture = ControlDefinition.builder(ControlKinds.PANEL).set(ControlProperties.IMAGE, ResourceKey.of("frame")).build();
-        DialogBuilder builder = new DialogBuilder(ROW_HEIGHT);
+        DialogBuilder builder = new DialogBuilder();
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> label.set(ControlProperties.SELECTED, true));
         Assertions.assertThrows(IllegalArgumentException.class, () -> label.setBounds(0, 0, -1, 0).build());

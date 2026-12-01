@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.view;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
+import org.fogofwarlabs.sc4j.engine.movement.Direction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -48,7 +49,7 @@ public interface ProjectileView {
     int getY();
 
     /**
-     * @return the direction the projectile flies, {@code 0} up and clockwise in the world's directions
+     * @return the direction the projectile flies, in the resolution of the projectile system's motion model
      */
-    int getHeading();
+    @NotNull Direction getHeading();
 }

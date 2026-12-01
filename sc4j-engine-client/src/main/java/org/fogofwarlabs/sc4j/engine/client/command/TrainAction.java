@@ -18,7 +18,7 @@ import org.jetbrains.annotations.Nullable;
  * Trains a unit type at a selected producer: an action without a target that submits one {@link TrainUnitCommandType} command for the first
  * selected unit of the local player the game's rules let train the type now ({@link PlayerActions#checkTraining}). The game checks the command
  * again when it runs. The action is refused ({@link #findRefusal}) while no selected unit may train the type, with the verdict of the first
- * selected unit that could train it but not now (a full queue, a missing resource or capacity), else of the first selected unit of the player.
+ * selected unit that could train it later, else of the first selected unit of the player.
  */
 public final class TrainAction implements CommandAction {
     private final @NotNull Game game;
@@ -27,8 +27,7 @@ public final class TrainAction implements CommandAction {
 
     private final @NotNull PlayerActions actions;
     private final @NotNull ProductionSystem production;
-    private final @NotNull RefusalCache refusals;
-    private final @NotNull RefusalCache warnings;
+    private final @NotNull ActorCheckUtils.ActorCheck check;
 
     /**
      * Creates a {@link TrainAction} instance.
@@ -44,8 +43,7 @@ public final class TrainAction implements CommandAction {
 
         this.actions    = game.getPlayerActions();
         this.production = game.getSystem(ProductionSystem.KEY);
-        this.refusals   = new RefusalCache();
-        this.warnings   = new RefusalCache();
+        this.check      = this::checkTraining;
     }
 
     /**
@@ -94,81 +92,62 @@ public final class TrainAction implements CommandAction {
      * @param translator the translator: the local player, the selection and the command sink
      * @param target     the target the player pointed at, or {@code null} for an action without a target
      * @param queued     whether the commands queue after the units' current orders (Shift held)
-     * @return {@code true} if the action took the target (or ran without one), {@code false} if it refused the target: here if no selected unit may train the type
+     * @return {@code true} if the action took the target (or ran without one), {@code false} if it refused the target: here if no selected unit
+     *         may train the type
      */
     @Override
     public boolean issue(@NotNull CommandTranslator translator, @Nullable CommandTarget target, boolean queued) {
-        Unit producer = this.findProducer(translator);
+        Unit producer = ActorCheckUtils.findActor(translator, this.check);
 
         if (producer == null) {
             return false;
         }
 
-        translator.getSink().submit(translator.getPlayer(), this.commandType, this.commandType.create(this.game, producer, this.unitType));
+        translator.submit(this.commandType, this.commandType.create(this.game, producer, this.unitType));
 
         return true;
     }
 
     /**
-     * Finds why the action cannot run now for the translator's player and selection, for example a missing requirement or resource.
+     * Finds why the action cannot run now for the translator's player and selection, for example a missing requirement or resource: the verdict
+     * of the game's rules.
      * <p>
-     * Without a selected unit that may train the type now, the verdict of the game's rules for the first selected unit of the player that could
-     * train it but not now, else for the first selected unit of the player.
+     * Without a selected unit that may train the type now, the verdict of the first selected unit of the player that could train it later, else
+     * of the first selected unit of the player.
      *
      * @param translator the translator: the local player and the selection
-     * @return the refusal, or {@code null} if the action may run
+     * @return the refused verdict, or {@code null} if the action may run
      */
     @Override
-    public @Nullable CommandRefusal findRefusal(@NotNull CommandTranslator translator) {
-        Player player = translator.getPlayer();
-        ActionVerdict refused = null;
-
-        for (Unit unit : translator.getSelection().getUnits()) {
-            if (unit.getOwner() != player || unit.getType() == null) {
-                continue;
-            }
-
-            ActionVerdict verdict = this.actions.checkTraining(player, unit, this.unitType);
-
-            if (verdict.isAllowed()) {
-                return null;
-            }
-
-            if (verdict.getReason() != ActionVerdict.Reason.MISSING_REQUIREMENT && verdict.getReason() != ActionVerdict.Reason.UNSUPPORTED) {
-                return this.refusals.toRefusal(verdict);
-            }
-
-            refused = refused != null ? refused : verdict;
-        }
-
-        return refused != null ? this.refusals.toRefusal(refused) : null;
+    public @Nullable ActionVerdict findRefusal(@NotNull CommandTranslator translator) {
+        return ActorCheckUtils.findRefusal(translator, this.check);
     }
 
     /**
      * Finds why the result of the action, which may run now, will wait, for example the missing capacity of a unit that a production queues
-     * without holding the capacity first. The command card shows it in the button's tooltip.
+     * without holding the capacity first: the verdict of the game's rules. The command card shows it in the button's tooltip.
      * <p>
      * Warns of the capacity the queued unit would wait for at the producer the action trains at ({@link ProductionSystem#checkWaiting}).
      *
      * @param translator the translator: the local player and the selection
-     * @return the refusal of the missing capacity if the queued unit will wait for it, {@code null} otherwise
+     * @return the refused verdict of the wait, or {@code null} if the result will not wait
      */
     @Override
-    public @Nullable CommandRefusal findWarning(@NotNull CommandTranslator translator) {
-        Unit producer = this.findProducer(translator);
+    public @Nullable ActionVerdict findWarning(@NotNull CommandTranslator translator) {
+        Unit producer = ActorCheckUtils.findActor(translator, this.check);
+        ActionVerdict verdict = producer != null ? this.production.checkWaiting(producer, this.unitType) : null;
 
-        return producer != null ? this.warnings.toRefusal(this.production.checkWaiting(producer, this.unitType)) : null;
+        return verdict != null && !verdict.isAllowed() ? verdict : null;
     }
 
-    private @Nullable Unit findProducer(@NotNull CommandTranslator translator) {
-        Player player = translator.getPlayer();
-
-        for (Unit unit : translator.getSelection().getUnits()) {
-            if (unit.getOwner() == player && this.actions.checkTraining(player, unit, this.unitType).isAllowed()) {
-                return unit;
-            }
-        }
-
-        return null;
+    /**
+     * Checks whether the game's rules let a player train the type at a unit now.
+     *
+     * @param player the player
+     * @param unit   the unit
+     * @return the verdict
+     */
+    private @NotNull ActionVerdict checkTraining(@NotNull Player player, @NotNull Unit unit) {
+        return this.actions.checkTraining(player, unit, this.unitType);
     }
 }

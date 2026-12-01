@@ -35,14 +35,15 @@ public class ListBox extends Widget {
         float inset = getFieldInset(theme, TEXT_INSET);
         int firstRow = model.getFirstRow();
         int lastRow = Math.min(model.getCount(), firstRow + list.getVisibleRowCount());
+        float rowHeight = getRowHeight(theme);
 
         drawFieldBackground(canvas, theme, x, y, list.getWidth(), list.getHeight());
 
         for (int row = firstRow; row < lastRow; row++) {
-            float rowTop = y + (row - firstRow) * list.rowHeight;
+            float rowTop = y + (row - firstRow) * rowHeight;
 
             if (row == model.getSelection()) {
-                drawSelection(canvas, theme, x, rowTop, list.getWidth(), list.rowHeight);
+                drawSelection(canvas, theme, x, rowTop, list.getWidth(), rowHeight);
             }
 
             font.draw(canvas, model.getItem(row), x + inset, rowTop, color);
@@ -52,24 +53,20 @@ public class ListBox extends Widget {
     }
 
 
-    private final int rowHeight;
     private final @NotNull ListModel<String> model;
 
     /**
-     * Creates an empty {@link ListBox} instance.
-     *
-     * @param rowHeight the height of one row, at least {@code 1}
+     * Creates an empty {@link ListBox} instance, its row height from its theme ({@link Widget#ROW_HEIGHT}).
      */
-    public ListBox(int rowHeight) {
-        this.rowHeight = rowHeight;
-        this.model     = new ListModel<>();
+    public ListBox() {
+        this.model = new ListModel<>();
     }
 
     /**
-     * @return the height of one row
+     * @return the height of one row in the list's theme ({@link Widget#getRowHeight(Theme)})
      */
-    public final int getRowHeight() {
-        return this.rowHeight;
+    public final float getRowHeight() {
+        return getRowHeight(this.getTheme());
     }
 
     /**
@@ -115,7 +112,7 @@ public class ListBox extends Widget {
      * @return the number of whole rows the list shows, at least {@code 1}
      */
     public final int getVisibleRowCount() {
-        return Math.max(1, (int) this.getHeight() / this.rowHeight);
+        return Math.max(1, (int) (this.getHeight() / this.getRowHeight()));
     }
 
     /**
@@ -146,7 +143,7 @@ public class ListBox extends Widget {
     protected boolean onPressed(float x, float y) {
         int selection = this.model.getSelection();
 
-        this.model.selectAt(y, this.rowHeight, this.getVisibleRowCount());
+        this.model.selectAt(y, this.getRowHeight(), this.getVisibleRowCount());
         this.reportChange(selection);
 
         return false;

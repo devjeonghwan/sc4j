@@ -13,7 +13,9 @@ import org.fogofwarlabs.sc4j.engine.client.render.QuadrilateralUtils;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors;
@@ -44,8 +46,15 @@ import java.util.List;
  * once, all three set at construction ({@link #DEFAULT_PING_SLOTS}, {@link #DEFAULT_PING_FRAMES} and {@link #DEFAULT_PING_FRAME_INTERVAL} by
  * default); they are drawn as squares over the units. The colours of the dots, the fog and the camera outline and the size of a ping come
  * from the theme's {@link MinimapStyle} ({@link HudStyles#MINIMAP}), by default {@link StandardMinimapStyle}.
+ * <p>
+ * Its look is the theme's {@link #SKIN}; the plain skin draws the terrain, fog, units, pings and camera outline this description names. A game's
+ * skin draws its own terrain picture, for example from its tileset, into the same map area.
  */
 public final class Minimap extends Widget implements TargetPicker, AutoCloseable {
+    /**
+     * The skin of the minimap: what it draws in its map area (terrain, fog, units, pings, camera outline).
+     */
+    public static final @NotNull StyleKey<WidgetSkin<Minimap>> SKIN = StyleKey.of("hud-minimap-skin", Minimap::drawPlain);
     /**
      * The default number of pings shown at once; a further ping is dropped.
      */
@@ -66,6 +75,13 @@ public final class Minimap extends Widget implements TargetPicker, AutoCloseable
     private static final float MINIMUM_DOT_SIZE = 2;
     private static final int HALF_DIVISOR = 2;
     private static final int COORDINATES_PER_CORNER = 2;
+
+    /**
+     * Draws a minimap in the engine's plain look.
+     */
+    private static void drawPlain(@NotNull Canvas canvas, @NotNull Theme theme, @NotNull Minimap minimap, float x, float y) {
+        minimap.drawContent(canvas, theme, x, y);
+    }
 
     /**
      * Moves the camera's centre to the pointer while the left button is held.
@@ -193,6 +209,20 @@ public final class Minimap extends Widget implements TargetPicker, AutoCloseable
     public void setViewInsets(float topInset, float bottomInset) {
         this.topInset    = topInset;
         this.bottomInset = bottomInset;
+    }
+
+    /**
+     * @return the game view the minimap shows
+     */
+    public @NotNull GameView getView() {
+        return this.view;
+    }
+
+    /**
+     * @return the camera whose shown area the minimap outlines and moves
+     */
+    public @NotNull Camera getCamera() {
+        return this.camera;
     }
 
     /**
@@ -327,7 +357,7 @@ public final class Minimap extends Widget implements TargetPicker, AutoCloseable
     }
 
     /**
-     * Draws the widget itself: terrain, fog, units, pings and the camera outline.
+     * Draws the widget itself through the theme's {@link #SKIN}.
      *
      * @param canvas the canvas that draws
      * @param theme  the theme
@@ -336,6 +366,13 @@ public final class Minimap extends Widget implements TargetPicker, AutoCloseable
      */
     @Override
     protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
+        theme.get(SKIN).draw(canvas, theme, this, x, y);
+    }
+
+    /**
+     * Draws the plain look: terrain, fog, units, pings and the camera outline.
+     */
+    private void drawContent(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
         this.style = theme.get(HudStyles.MINIMAP);
         this.updateMapArea();
 
@@ -513,7 +550,7 @@ public final class Minimap extends Widget implements TargetPicker, AutoCloseable
                     continue;
                 }
 
-                color = this.view.getTeamColor(player) << Byte.SIZE | OPAQUE_ALPHA;
+                color = this.view.getPlayerView(player).getColor() << Byte.SIZE | OPAQUE_ALPHA;
             }
 
             float size = this.style.getPingSize(this.pings.getFrame(slot), this.pings.getFrameCount());

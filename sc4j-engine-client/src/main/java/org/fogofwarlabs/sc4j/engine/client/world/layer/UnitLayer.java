@@ -66,7 +66,7 @@ public final class UnitLayer implements WorldLayer {
                 continue;
             }
 
-            this.drawFootprint(viewport, unitView, this.view.getTeamColor(owner));
+            this.drawFootprint(viewport, unitView, this.view.getPlayerView(owner).getColor());
         }
     }
 

@@ -121,7 +121,7 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
             return "";
         }
 
-        Faction faction = this.requireScreen().getView().getFaction(this.players.get(this.viewedPlayer));
+        Faction faction = this.requireScreen().getView().getPlayerView(this.players.get(this.viewedPlayer)).getFaction();
 
         return faction != null ? DemoClient.getName(faction) : this.players.get(this.viewedPlayer).toString();
     }
@@ -174,7 +174,8 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
 
         this.viewedPlayer = 0;
         this.showViewedPlayer();
-        shown.getScreen().setQueuePanel(new ReplayPanel(playing, this, this.demo.getFont()), REPLAY_PANEL_WIDTH);
+        shown.getScreen().setThemes(this.demo.getSkin().createHudThemes(REPLAY_PANEL_WIDTH));
+        shown.getScreen().getHud().setQueuePanel(new ReplayPanel(playing, this, this.demo.getFont()));
         this.registerCommands(shown);
         shown.addMessage("Replay of " + this.demo.describe(read.getSetup()) + ".");
         this.demo.playMusic(DemoClient.GAME_MUSIC);

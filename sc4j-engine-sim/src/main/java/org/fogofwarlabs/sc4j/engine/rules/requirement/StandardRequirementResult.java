@@ -40,4 +40,18 @@ public enum StandardRequirementResult implements RequirementResult {
     public boolean isMet() {
         return this == MET;
     }
+
+    /**
+     * Returns whether the player may still meet the requirement with the same actor: the requirement is met, or it misses something the player
+     * can still get (a completed unit, a tech, an upgrade level). A client offers the action of an attainable requirement, refused until it is
+     * met, and hides the others.
+     * <p>
+     * A type unavailable to the player, an actor of another type, a researched tech and an upgrade at its maximum level are never attainable.
+     *
+     * @return {@code true} if the requirement is met or may be met later, {@code false} if it never is for this actor and player
+     */
+    @Override
+    public boolean isAttainable() {
+        return this != UNAVAILABLE && this != WRONG_ACTOR && this != ALREADY_RESEARCHED && this != MAXIMUM_LEVEL_REACHED;
+    }
 }

@@ -3,6 +3,7 @@
  * movements, button presses and releases, wheel movements) with {@link org.fogofwarlabs.sc4j.engine.client.input.Key},
  * {@link org.fogofwarlabs.sc4j.engine.client.input.KeyModifier} and {@link org.fogofwarlabs.sc4j.engine.client.input.PointerButton},
  * the {@link org.fogofwarlabs.sc4j.engine.client.input.InputListener} that receives the events, the
+ * {@link org.fogofwarlabs.sc4j.engine.client.input.InputHandler} step of a screen's input route, the
  * {@link org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector} of button presses, and the key binding table of an input mode
  * ({@link org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable}, {@link org.fogofwarlabs.sc4j.engine.client.input.KeyBinding}), and the
  * {@link org.fogofwarlabs.sc4j.engine.client.input.PointerCapture} that holds the running

@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.client.game;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.camera.ContinuousScrollRate;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal;
 import org.fogofwarlabs.sc4j.engine.client.command.ConstructAction;
 import org.fogofwarlabs.sc4j.engine.client.command.OrderAction;
 import org.fogofwarlabs.sc4j.engine.client.command.TrainAction;
@@ -11,8 +11,12 @@ import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.hud.CommandButton;
+import org.fogofwarlabs.sc4j.engine.client.hud.HudLayer;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudListener;
+import org.fogofwarlabs.sc4j.engine.client.hud.HudStyles;
 import org.fogofwarlabs.sc4j.engine.client.hud.Minimap;
+import org.fogofwarlabs.sc4j.engine.client.hud.SelectionPanel;
+import org.fogofwarlabs.sc4j.engine.client.hud.StandardHudLayout;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
@@ -54,6 +58,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Tests the engine-only client on the skirmish map without installed game data, the base of an engine-only mod's client: the default game screen
@@ -85,7 +90,6 @@ final class GameScreenTest {
     private static final int COMMAND_BUTTON_RIGHT_OFFSET = 200;
     private static final int COMMAND_BUTTON_TOP_OFFSET = 20;
 
-    private static final float QUEUE_PANEL_WIDTH = 260;
     private static final int GOLD = 500;
     private static final int TRAIN_ID = 1;
     private static final int KEEP_X = 300;
@@ -101,6 +105,8 @@ final class GameScreenTest {
      * The distance of a selection box's corners from the scout.
      */
     private static final float BOX_MARGIN = 30;
+    private static final float GAME_PANEL_HEIGHT = 100;
+    private static final int GAME_CARD_COLUMNS = 5;
     private static final @NotNull TextColorHook NO_COLOR_CODES = new TextColorHook() {
         @Override
         public boolean isColorCode(int codePoint) {
@@ -138,7 +144,7 @@ final class GameScreenTest {
         }
 
         @Override
-        public void onCommandRefused(@NotNull CommandRefusal refusal, @NotNull String message) {
+        public void onCommandRefused(@NotNull ActionVerdict refusal, @NotNull String message) {
             this.messages.add(message);
         }
     }
@@ -244,8 +250,7 @@ final class GameScreenTest {
         try (ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
              BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font,
-                                                new SquareProjection(), new TerrainColors(), type -> type.getId().getName(),
-                                                kind -> "supply", type -> type.getId().getName())) {
+                                                new SquareProjection(), new TerrainColors(), type -> type.getId().getName())) {
             ConsoleCommandRegistry registry = new ConsoleCommandRegistry(Integer.MAX_VALUE);
 
             screen.registerCommands(registry);
@@ -258,7 +263,7 @@ final class GameScreenTest {
             draw(screen);
 
             float buttonX = WIDTH - COMMAND_BUTTON_RIGHT_OFFSET;
-            float buttonY = HEIGHT - GameScreen.PANEL_HEIGHT + COMMAND_BUTTON_TOP_OFFSET;
+            float buttonY = HEIGHT - StandardHudLayout.PANEL_HEIGHT + COMMAND_BUTTON_TOP_OFFSET;
 
             click(screen, PointerButton.LEFT, buttonX, buttonY);
 
@@ -277,11 +282,11 @@ final class GameScreenTest {
 
             Assertions.assertNull(screen.getTranslator().getPendingAction());
 
-            click(screen, PointerButton.RIGHT, GameScreen.PANEL_HEIGHT / 2f, HEIGHT - GameScreen.PANEL_HEIGHT / 2f);
+            click(screen, PointerButton.RIGHT, StandardHudLayout.PANEL_HEIGHT / 2f, HEIGHT - StandardHudLayout.PANEL_HEIGHT / 2f);
 
             Assertions.assertEquals(2, queue.getQueuedCount(), "a right press on the minimap issues the default action");
 
-            click(screen, PointerButton.LEFT, GameScreen.PANEL_HEIGHT / 2f, HEIGHT - GameScreen.PANEL_HEIGHT / 2f);
+            click(screen, PointerButton.LEFT, StandardHudLayout.PANEL_HEIGHT / 2f, HEIGHT - StandardHudLayout.PANEL_HEIGHT / 2f);
 
             Assertions.assertEquals(view.getMapWidth() / 2f, screen.getCamera().getX() + screen.getCamera().getViewWidth() / 2, 1,
                                     "a left press on the minimap centres the camera there");
@@ -322,22 +327,54 @@ final class GameScreenTest {
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), font,
-                                                new SquareProjection(), new TerrainColors(),
-                                                type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
+                                                new SquareProjection(), new TerrainColors(), type -> type.getId().getName())) {
             screen.draw(UiSurface.of(WIDTH * DISPLAY_SCALE, HEIGHT * DISPLAY_SCALE, DisplayScale.of(DISPLAY_SCALE, 1)));
 
             Assertions.assertEquals(WIDTH, screen.getCamera().getScreenWidth());
             Assertions.assertEquals(HEIGHT, screen.getCamera().getScreenHeight());
-            Assertions.assertSame(screen.getScrollRate(), screen.getCameraScroll().getRate(), "the camera scroll runs at the screen's rate");
-            Assertions.assertEquals(HEIGHT - GameScreen.PANEL_HEIGHT + GameScreen.SECTION_GAP, screen.getMinimap().getY());
-            Assertions.assertEquals(GameScreen.PANEL_HEIGHT - 2 * GameScreen.SECTION_GAP, screen.getMinimap().getWidth());
+            Assertions.assertSame(screen.getCameraDriver().getScrollRate(), screen.getCameraDriver().getScroll().getRate(),
+                                  "the camera scroll runs at the screen's rate");
+            Assertions.assertEquals(HEIGHT - StandardHudLayout.PANEL_HEIGHT + StandardHudLayout.SECTION_GAP, screen.getHud().getMinimap().getY());
+            Assertions.assertEquals(StandardHudLayout.PANEL_HEIGHT - 2 * StandardHudLayout.SECTION_GAP, screen.getHud().getMinimap().getWidth());
+        }
+    }
+
+    @Test
+    void a_game_places_the_hud_and_skins_a_panel_without_a_screen_subclass() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+        AtomicInteger skinDraws = new AtomicInteger();
+
+        skirmish.runTicks(TICKS);
+
+        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+             GameScreen screen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), font,
+                                                new SquareProjection(), new TerrainColors(), type -> type.getId().getName())) {
+            HudLayer hud = screen.getHud();
+
+            hud.setHudLayout((layer, width, height) -> {
+                layer.setViewArea(0, height - GAME_PANEL_HEIGHT);
+                layer.getResourceBar().setVisible(false);
+                layer.getConsolePlate().setVisible(false);
+                layer.getMinimap().setBounds(0, height - GAME_PANEL_HEIGHT, GAME_PANEL_HEIGHT, GAME_PANEL_HEIGHT);
+                layer.getSelectionPanel().setBounds(GAME_PANEL_HEIGHT, height - GAME_PANEL_HEIGHT, width - 2 * GAME_PANEL_HEIGHT, GAME_PANEL_HEIGHT);
+                layer.getCommandCard().setGrid(GAME_CARD_COLUMNS, 1);
+                layer.getCommandCard().setBounds(width - GAME_PANEL_HEIGHT, height - GAME_PANEL_HEIGHT, GAME_PANEL_HEIGHT, GAME_PANEL_HEIGHT);
+            });
+            screen.setTheme(Theme.builder().set(SelectionPanel.SKIN, (drawCanvas, theme, panel, x, y) -> skinDraws.incrementAndGet()).build());
+            draw(screen);
+
+            Assertions.assertEquals(0, hud.getMinimap().getX());
+            Assertions.assertEquals(HEIGHT - GAME_PANEL_HEIGHT, hud.getViewBottom());
+            Assertions.assertEquals(GAME_CARD_COLUMNS, hud.getCommandCard().getCellCount());
+            Assertions.assertEquals(1, skinDraws.get(), "the game's skin draws the selection panel");
         }
     }
 
     @ParameterizedTest
     @CsvSource({"1440, 160", "1080, 160", "720, 160", "540, 160", "480, 144", "360, 108"})
     void get_console_height_should_keep_the_panel_height_and_take_at_most_its_share_of_a_low_screen(int height, int consoleHeight) {
-        Assertions.assertEquals(consoleHeight, GameScreen.getConsoleHeight(height));
+        Assertions.assertEquals(consoleHeight, StandardHudLayout.getConsoleHeight(height));
     }
 
     @ParameterizedTest
@@ -349,22 +386,25 @@ final class GameScreenTest {
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), font,
-                                                new SquareProjection(), new TerrainColors(),
-                                                type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
-            Widget[] sections = {screen.getMinimap(), screen.getSelectionPanel(), panel, screen.getCommandCard()};
-            float sectionTop = height - GameScreen.getConsoleHeight(height) + GameScreen.SECTION_GAP;
+                                                new SquareProjection(), new TerrainColors(), type -> type.getId().getName())) {
+            HudLayer hud = screen.getHud();
+            Widget region = hud.getQueueRegion();
+            Widget[] sections = {hud.getMinimap(), hud.getSelectionPanel(), region, hud.getCommandCard()};
+            float sectionTop = height - StandardHudLayout.getConsoleHeight(height) + StandardHudLayout.SECTION_GAP;
+            float queueWidth = hud.getTheme().getSize(HudStyles.QUEUE_PANEL_WIDTH);
 
-            screen.setQueuePanel(panel, QUEUE_PANEL_WIDTH);
+            hud.setQueuePanel(panel);
             screen.draw(UiSurface.of(width, height, DisplayScale.ONE));
 
-            Assertions.assertSame(panel, screen.getQueuePanel());
+            Assertions.assertSame(panel, hud.getQueuePanel());
             Assertions.assertEquals(1, panel.drawCount, "the console draws the hosted panel");
-            Assertions.assertSame(screen.getHud().getTheme(), panel.getTheme(), "the panel wears the HUD theme");
-            Assertions.assertEquals(0, screen.getConsolePlate().getLeft());
-            Assertions.assertEquals(height - GameScreen.getConsoleHeight(height), screen.getConsolePlate().getTop());
-            Assertions.assertEquals(width, screen.getConsolePlate().getWidth(), "the console spans the whole width");
-            Assertions.assertEquals(GameScreen.SECTION_GAP, sections[0].getLeft());
-            Assertions.assertEquals(width - GameScreen.SECTION_GAP, screen.getCommandCard().getLeft() + screen.getCommandCard().getWidth());
+            Assertions.assertSame(hud.getTheme(), panel.getTheme(), "the panel wears the HUD theme");
+            Assertions.assertEquals(region.getWidth(), panel.getWidth(), "the panel fills the queue region");
+            Assertions.assertEquals(0, hud.getConsolePlate().getLeft());
+            Assertions.assertEquals(height - StandardHudLayout.getConsoleHeight(height), hud.getConsolePlate().getTop());
+            Assertions.assertEquals(width, hud.getConsolePlate().getWidth(), "the console spans the whole width");
+            Assertions.assertEquals(StandardHudLayout.SECTION_GAP, sections[0].getLeft());
+            Assertions.assertEquals(width - StandardHudLayout.SECTION_GAP, hud.getCommandCard().getLeft() + hud.getCommandCard().getWidth());
 
             for (int index = 0; index < sections.length; index++) {
                 Assertions.assertEquals(sectionTop, sections[index].getTop(), "section " + index + " stands a gap inside the console");
@@ -373,32 +413,32 @@ final class GameScreenTest {
                 if (index > 0) {
                     float previousRight = sections[index - 1].getLeft() + sections[index - 1].getWidth();
 
-                    Assertions.assertEquals(previousRight + GameScreen.SECTION_GAP, sections[index].getLeft(),
+                    Assertions.assertEquals(previousRight + StandardHudLayout.SECTION_GAP, sections[index].getLeft(),
                                             "section " + index + " stands a gap right of the one before");
                 }
             }
 
-            float cardRoom = width - sections[0].getWidth() - 4 * GameScreen.SECTION_GAP;
+            float cardRoom = width - sections[0].getWidth() - 4 * StandardHudLayout.SECTION_GAP;
 
-            Assertions.assertTrue(screen.getCommandCard().getWidth() <= cardRoom / COMMAND_CARD_SHARE,
+            Assertions.assertTrue(hud.getCommandCard().getWidth() <= cardRoom / COMMAND_CARD_SHARE,
                                   "the command card takes at most a third of the room right of the minimap");
-            Assertions.assertTrue(panel.getWidth() <= QUEUE_PANEL_WIDTH, "the panel is at most as wide as asked");
-            Assertions.assertTrue(panel.getWidth() <= screen.getSelectionPanel().getWidth() + GameScreen.SECTION_GAP,
+            Assertions.assertTrue(panel.getWidth() <= queueWidth, "the panel is at most as wide as the theme asks");
+            Assertions.assertTrue(panel.getWidth() <= hud.getSelectionPanel().getWidth() + StandardHudLayout.SECTION_GAP,
                                   "the panel takes at most half the room between the minimap and the command card");
 
-            click(screen, PointerButton.LEFT, panel.getLeft() + panel.getWidth() / 2, panel.getTop() + panel.getHeight() / 2);
+            click(screen, PointerButton.LEFT, region.getLeft() + region.getWidth() / 2, region.getTop() + region.getHeight() / 2);
 
             Assertions.assertEquals(1, panel.pressCount, "a press on the panel goes to the panel");
             Assertions.assertTrue(screen.getSelection().isEmpty());
 
-            float selectionWidth = screen.getSelectionPanel().getWidth();
+            float selectionWidth = hud.getSelectionPanel().getWidth();
 
-            screen.setQueuePanel(null, QUEUE_PANEL_WIDTH);
+            hud.setQueuePanel(null);
             screen.draw(UiSurface.of(width, height, DisplayScale.ONE));
 
-            Assertions.assertNull(screen.getQueuePanel());
+            Assertions.assertNull(hud.getQueuePanel());
             Assertions.assertEquals(1, panel.drawCount, "a removed panel is not drawn");
-            Assertions.assertEquals(selectionWidth + panel.getWidth() + GameScreen.SECTION_GAP, screen.getSelectionPanel().getWidth(),
+            Assertions.assertEquals(selectionWidth + panel.getWidth() + StandardHudLayout.SECTION_GAP, hud.getSelectionPanel().getWidth(),
                                     "the selection panel takes the region back");
         }
     }
@@ -421,8 +461,7 @@ final class GameScreenTest {
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font,
-                                                new SquareProjection(), new TerrainColors(), type -> type.getId().getName(),
-                                                kind -> "supply", type -> type.getId().getName())) {
+                                                new SquareProjection(), new TerrainColors(), type -> type.getId().getName())) {
             screen.setListener(listener);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
             screen.getSelection().select(keep);
@@ -467,14 +506,15 @@ final class GameScreenTest {
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font,
-                                                new SquareProjection(), new TerrainColors(), type -> type.getId().getName(),
-                                                kind -> "supply", type -> type.getId().getName())) {
+                                                new SquareProjection(), new TerrainColors(), type -> type.getId().getName())) {
+            float buttonY = HEIGHT - StandardHudLayout.PANEL_HEIGHT + COMMAND_BUTTON_TOP_OFFSET;
+
             screen.setListener(listener);
             screen.setCommands(List.of(new CommandButton("Keeper", Key.K, train)), null);
             screen.getSelection().select(keep);
             game.getSystem(EconomySystem.KEY).setAmount(player, skirmish.getScenario().getGold(), 0);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
-            click(screen, PointerButton.LEFT, WIDTH - COMMAND_BUTTON_RIGHT_OFFSET, HEIGHT - GameScreen.PANEL_HEIGHT + COMMAND_BUTTON_TOP_OFFSET);
+            click(screen, PointerButton.LEFT, WIDTH - COMMAND_BUTTON_RIGHT_OFFSET, buttonY);
             screen.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.K, 0));
 
             Assertions.assertEquals(List.of("Not enough gold.", "Not enough gold."), listener.messages, "the press and the hotkey are refused");
@@ -482,7 +522,7 @@ final class GameScreenTest {
             Assertions.assertEquals(0, production.getQueueLength(keep));
 
             game.getSystem(EconomySystem.KEY).setAmount(player, skirmish.getScenario().getGold(), GOLD);
-            click(screen, PointerButton.LEFT, WIDTH - COMMAND_BUTTON_RIGHT_OFFSET, HEIGHT - GameScreen.PANEL_HEIGHT + COMMAND_BUTTON_TOP_OFFSET);
+            click(screen, PointerButton.LEFT, WIDTH - COMMAND_BUTTON_RIGHT_OFFSET, buttonY);
 
             Assertions.assertEquals(1, listener.pressCount, "the press runs the button");
             Assertions.assertEquals(2, listener.messages.size());
@@ -514,8 +554,7 @@ final class GameScreenTest {
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font,
-                                                new SquareProjection(), new TerrainColors(), type -> type.getId().getName(),
-                                                kind -> "supply", type -> type.getId().getName())) {
+                                                new SquareProjection(), new TerrainColors(), type -> type.getId().getName())) {
             PlacementLayer placement = screen.getPlacement();
 
             placement.setGhost((viewport, type, x, y, color) -> ghosts.add(type.getId().getName() + " " + Integer.toHexString(color)));
@@ -554,9 +593,8 @@ final class GameScreenTest {
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, stack, font,
-                                                new SquareProjection(), new TerrainColors(),
-                                                type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
-            Minimap minimap = screen.getMinimap();
+                                                new SquareProjection(), new TerrainColors(), type -> type.getId().getName())) {
+            Minimap minimap = screen.getHud().getMinimap();
             Camera camera = screen.getCamera();
 
             draw(screen);
@@ -601,16 +639,15 @@ final class GameScreenTest {
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font,
-                                                new SquareProjection(), new TerrainColors(),
-                                                type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
+                                                new SquareProjection(), new TerrainColors(), type -> type.getId().getName())) {
             draw(screen);
 
             UnitView scoutView = skirmish.getView().getUnitView(scout);
             float scoutX = scoutView.getX() - screen.getCamera().getX();
             float scoutY = scoutView.getY() - screen.getCamera().getY();
-            float plateY = HEIGHT - GameScreen.SECTION_GAP / 2f;
+            float plateY = HEIGHT - StandardHudLayout.SECTION_GAP / 2f;
 
-            Assertions.assertTrue(screen.getConsolePlate().isAt(scoutX, plateY));
+            Assertions.assertTrue(screen.getHud().getConsolePlate().isAt(scoutX, plateY));
 
             screen.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, scoutX - BOX_MARGIN, scoutY - BOX_MARGIN, false));
             screen.handleInput(InputEvent.createPointerMoved(scoutX + BOX_MARGIN, plateY));

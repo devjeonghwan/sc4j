@@ -1,95 +1,64 @@
 package org.fogofwarlabs.sc4j.engine.client.view;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem;
 import org.fogofwarlabs.sc4j.engine.animation.system.VisualState;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
-import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
-import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
-import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
-import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
-import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
-import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
+import org.fogofwarlabs.sc4j.engine.movement.Direction;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
-import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
-import org.fogofwarlabs.sc4j.engine.production.RallyPoints;
-import org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer;
-import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
-
 /**
- * Reads the state of one engine unit for the client: the engine default {@link UnitView}. Position, owner, type, hit points, order, heading and
- * motion come from the engine {@link Unit} fields (the heading converted from the movement system's directions to the world directions), the bounds
- * from the game's {@link UnitBounds}, the full hit points and armour from the engine unit type table, the damage layers from the game content
- * ({@link org.fogofwarlabs.sc4j.engine.rules.RuleSet#getDamageLayers}) and the weapon damage from the weapon type table; hit points and layer points
- * are converted from the combat system's fixed-point unit to whole points, a started point counted as whole. The unit attacks while its order's
- * target unit is an enemy it can attack within range of the game's {@link CombatSystem}; its construction progress comes from the game's
- * {@link ConstructionSystem}, its queue, the progress of the queue's front entry and whether it waits for capacity from the game's
- * {@link ProductionSystem}, its rally point from the game's {@link RallyPoints}, whether it blocks a building's placement from the construction
- * system's placement rules, its kill count from the combat system, and the resources it holds or carries from the game's {@link HarvestSystem}.
- * The values are read from the unit at each call, so one view stays current while the game runs.
+ * Reads the state of one engine unit for the client: the engine default {@link UnitView}. Position, owner and type come from the engine
+ * {@link Unit}, the bounds from the game's {@link UnitBounds}, the order from the game's {@link OrderSystem}, heading and motion from the motion
+ * state of its movement system (a game without one faces up and stands), the visual from the animation system's visual state. Each facet is
+ * created once by its factory on first use and given while it is present.
  */
 public final class StandardUnitView implements UnitView {
     private final @NotNull Game game;
     private final @NotNull Unit unit;
     private final @NotNull UnitBounds bounds;
-    private final @NotNull TypeTable<UnitType> unitTypes;
-
-    private final @Nullable MotionState motion;
     private final @NotNull OrderSystem orders;
-    private final @Nullable CombatSystem combat;
+    private final @Nullable MotionState motion;
     private final @Nullable VisualState visuals;
-    private final int directionCount;
 
-    private final @NotNull ProductionSystem production;
-    private final @NotNull ConstructionSystem construction;
-    private final @NotNull RallyPoints rallyPoints;
-
-    private final @NotNull MutablePoint rallyPoint;
+    private final @NotNull ViewFacet<?> @NotNull [] facets;
+    private final @NotNull UnitFacetFactory<?> @NotNull [] factories;
+    private final @Nullable UnitFacet @NotNull [] created;
+    private final boolean @NotNull [] resolved;
 
     /**
-     * Creates a {@link StandardUnitView} instance.
+     * Creates a {@link StandardUnitView} instance with the facets of a game view ({@link StandardGameView#getUnitView}).
      *
-     * @param game the game of the unit
-     * @param unit the unit
+     * @param game      the game of the unit
+     * @param unit      the unit
+     * @param facets    the facets, shared with the game view and not changed
+     * @param factories the factory of each facet, shared with the game view and not changed
      */
-    public StandardUnitView(@NotNull Game game, @NotNull Unit unit) {
-        this.game      = game;
-        this.unit      = unit;
-        this.bounds    = game.getUnitBounds();
-        this.unitTypes = game.getContent().getTable(UnitType.KIND);
-
+    StandardUnitView(@NotNull Game game, @NotNull Unit unit, @NotNull ViewFacet<?> @NotNull [] facets, @NotNull UnitFacetFactory<?> @NotNull [] factories) {
         MovementSystem movement = game.findSystem(MovementSystem.KEY);
         AnimationSystem animation = game.findSystem(AnimationSystem.KEY);
 
-        this.motion         = movement != null ? movement.getMotionState() : null;
-        this.orders         = game.getSystem(OrderSystem.KEY);
-        this.combat         = game.findSystem(CombatSystem.KEY);
-        this.visuals        = animation != null ? animation.findVisuals(Unit.KIND) : null;
-        this.directionCount = this.motion != null ? this.motion.getDirectionResolution().getStepCount() : WorldProjection.DIRECTION_COUNT;
+        this.game    = game;
+        this.unit    = unit;
+        this.bounds  = game.getUnitBounds();
+        this.orders  = game.getSystem(OrderSystem.KEY);
+        this.motion  = movement != null ? movement.getMotionState() : null;
+        this.visuals = animation != null ? animation.findVisuals(Unit.KIND) : null;
 
-        this.production   = game.getSystem(ProductionSystem.KEY);
-        this.construction = game.getSystem(ConstructionSystem.KEY);
-        this.rallyPoints  = game.getSystem(RallyPoints.KEY);
-
-        this.rallyPoint = new MutablePoint();
+        this.facets    = facets;
+        this.factories = factories;
+        this.created   = new UnitFacet[facets.length];
+        this.resolved  = new boolean[facets.length];
     }
 
     /**
@@ -173,86 +142,6 @@ public final class StandardUnitView implements UnitView {
     }
 
     /**
-     * @return the hit points in whole points, a started point counted as whole
-     */
-    @Override
-    public int getHitPoints() {
-        CombatSystem attachedCombat = this.combat;
-
-        return attachedCombat != null ? this.toWholePoints(attachedCombat.getHitPoints(this.unit)) : 0;
-    }
-
-    /**
-     * @return the hit points of the unit's type in its type table, {@code 0} for a free pool slot
-     */
-    @Override
-    public int getMaximumHitPoints() {
-        UnitType type = this.unit.getType();
-
-        return type != null ? this.unitTypes.get(UnitProperties.HIT_POINTS, type) : 0;
-    }
-
-    /**
-     * Returns the number of damage layers of the unit, for a bar each: the layers of its type in chain order
-     * ({@link org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer}).
-     *
-     * @return the number of damage layers, {@code 0} for a free pool slot
-     */
-    @Override
-    public int getDamageLayerCount() {
-        UnitType type = this.unit.getType();
-
-        return type != null ? this.game.getContent().getDefinition().getRules().getDamageLayers(type).size() : 0;
-    }
-
-    /**
-     * Returns the name of a damage layer, which its bar shows.
-     *
-     * @param layer the index of the layer, {@code 0} up to the layer count excluded
-     * @return the name of the layer
-     * @throws IndexOutOfBoundsException if the unit has no such layer
-     */
-    @Override
-    public @NotNull String getDamageLayerName(int layer) {
-        return this.getDamageLayer(layer).getName();
-    }
-
-    /**
-     * Returns the points a damage layer holds now.
-     *
-     * @param layer the index of the layer, {@code 0} up to the layer count excluded
-     * @return the points in whole points, a started point counted as whole
-     * @throws IndexOutOfBoundsException if the unit has no such layer
-     */
-    @Override
-    public int getDamageLayerPoints(int layer) {
-        return this.toWholePoints(this.getDamageLayer(layer).getPoints(this.game, this.unit));
-    }
-
-    /**
-     * Returns the points a damage layer holds when it is full.
-     *
-     * @param layer the index of the layer, {@code 0} up to the layer count excluded
-     * @return the points in whole points, {@code 0} if the unit's type has none of the layer
-     * @throws IndexOutOfBoundsException if the unit has no such layer
-     */
-    @Override
-    public int getMaximumDamageLayerPoints(int layer) {
-        return this.toWholePoints(this.getDamageLayer(layer).getMaximumPoints(this.game, this.unit));
-    }
-
-    private @NotNull DamageLayer getDamageLayer(int layer) {
-        UnitType type = this.unit.getType();
-        List<DamageLayer> layers = type != null ? this.game.getContent().getDefinition().getRules().getDamageLayers(type) : List.of();
-
-        if (layer < 0 || layer >= layers.size()) {
-            throw Exceptions.newIndexOutOfBoundsException("No damage layer {0}; the unit has {1}.", layer, layers.size());
-        }
-
-        return layers.get(layer);
-    }
-
-    /**
      * @return the current order type, or {@code null} if the unit has no order
      */
     @Override
@@ -261,9 +150,7 @@ public final class StandardUnitView implements UnitView {
     }
 
     /**
-     * Returns the unit the current order aims at, for the selection panel.
-     *
-     * @return the target unit, or {@code null} if the order has no target unit
+     * @return the unit the current order aims at, or {@code null} if the order has no target unit
      */
     @Override
     public @Nullable Unit getOrderTarget() {
@@ -271,51 +158,18 @@ public final class StandardUnitView implements UnitView {
     }
 
     /**
-     * Returns the direction the unit faces, for its picture.
-     *
-     * @return the heading in {@value org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection#DIRECTION_COUNT} world directions, {@code 0} up and clockwise
+     * @return the direction the unit faces, in the resolution of the simulation's motion model; up in the client's directions for a game
+     *         without movement system
      */
     @Override
-    public int getHeading() {
+    public @NotNull Direction getHeading() {
         MotionState attachedMotion = this.motion;
 
-        return attachedMotion != null ? WorldProjection.toWorldDirection(attachedMotion.getHeading(this.unit).getStep(), this.directionCount) : 0;
+        return attachedMotion != null ? attachedMotion.getHeading(this.unit) : WorldProjection.DIRECTIONS.get(0);
     }
 
     /**
-     * Returns the visual type the unit shows, from the visual state of the animation system. The default shows none, a unit drawn as its
-     * footprint.
-     * <p>
-     * Reads the visual state of the game's animation system; a game without one shows none.
-     *
-     * @return the visual type, or {@code null} for none
-     */
-    @Override
-    public @Nullable VisualType getVisualType() {
-        VisualState attachedVisuals = this.visuals;
-
-        return attachedVisuals != null ? attachedVisuals.getVisualType(this.unit) : null;
-    }
-
-    /**
-     * Returns the frame the unit's visual shows, from the visual state of the animation system; the picture's facing row comes from the
-     * heading. The default shows frame {@code 0}.
-     * <p>
-     * Reads the visual state of the game's animation system.
-     *
-     * @return the frame number
-     */
-    @Override
-    public int getVisualFrame() {
-        VisualState attachedVisuals = this.visuals;
-
-        return attachedVisuals != null ? attachedVisuals.getFrame(this.unit) : 0;
-    }
-
-    /**
-     * Returns whether the unit moves: its current speed is above {@code 0}.
-     *
-     * @return {@code true} if the unit moves, {@code false} otherwise
+     * @return {@code true} if the unit's current speed is above {@code 0}, {@code false} otherwise
      */
     @Override
     public boolean isMoving() {
@@ -325,251 +179,52 @@ public final class StandardUnitView implements UnitView {
     }
 
     /**
-     * Returns whether the unit attacks a target in its range: its order's target unit is one it can attack and in range.
-     *
-     * @return {@code true} if the unit attacks, {@code false} otherwise
+     * @return the visual type the unit shows, from the visual state of the animation system, or {@code null} for none (a unit drawn as its
+     *         footprint)
      */
     @Override
-    public boolean isAttacking() {
-        Unit target = this.getOrderTarget();
+    public @Nullable VisualType getVisualType() {
+        VisualState attachedVisuals = this.visuals;
 
-        CombatSystem attachedCombat = this.combat;
+        return attachedVisuals != null ? attachedVisuals.getVisualType(this.unit) : null;
+    }
 
-        if (target == null || target.getType() == null || attachedCombat == null) {
-            return false;
+    /**
+     * @return the frame the unit's visual shows, from the visual state of the animation system; the picture's facing row comes from the heading
+     */
+    @Override
+    public int getVisualFrame() {
+        VisualState attachedVisuals = this.visuals;
+
+        return attachedVisuals != null ? attachedVisuals.getFrame(this.unit) : 0;
+    }
+
+    /**
+     * Finds a facet of the unit: the reader of an aspect a system of the game keeps, given while the unit has the aspect.
+     * <p>
+     * The facet's factory creates the facet on the first call; the facet is given while it is present ({@link UnitFacet#isPresent}).
+     *
+     * @param <T>   the facet interface
+     * @param facet the facet
+     * @return the facet, or {@code null} if the game gives no such facet or the unit does not have the aspect now
+     */
+    @Override
+    public <T extends UnitFacet> @Nullable T find(@NotNull ViewFacet<T> facet) {
+        for (int index = 0; index < this.facets.length; index++) {
+            if (this.facets[index] != facet) {
+                continue;
+            }
+
+            if (!this.resolved[index]) {
+                this.created[index]  = this.factories[index].createFacet(this.game, this.unit);
+                this.resolved[index] = true;
+            }
+
+            UnitFacet found = this.created[index];
+
+            return found != null && found.isPresent() ? facet.getType().cast(found) : null;
         }
 
-        return attachedCombat.canAttack(this.unit, target) && attachedCombat.isInRange(this.unit, target);
-    }
-
-    /**
-     * Returns the unit's armour, for the selection panel.
-     *
-     * @return the armour of the unit's type in its type table, {@code 0} for a free pool slot
-     */
-    @Override
-    public int getArmor() {
-        UnitType type = this.unit.getType();
-
-        return type != null ? this.unitTypes.get(UnitProperties.ARMOR, type) : 0;
-    }
-
-    /**
-     * Returns the damage of one attack of the unit's weapon (the weapon of its type's first mount), for the selection panel.
-     *
-     * @return the damage of the weapon in the weapon type table, {@code 0} for a free pool slot or a type without weapon
-     */
-    @Override
-    public int getWeaponDamage() {
-        UnitType type = this.unit.getType();
-
-        if (type == null) {
-            return 0;
-        }
-
-        List<WeaponMount> mounts = this.unitTypes.get(UnitProperties.WEAPONS, type);
-
-        return !mounts.isEmpty() ? this.game.getContent().getTable(WeaponType.KIND).get(WeaponProperties.DAMAGE, mounts.get(0).getWeapon()) : 0;
-    }
-
-    /**
-     * Returns how far the unit's construction is, for its picture.
-     *
-     * @return the progress from {@code 0} (just placed) to {@link #COMPLETE}
-     */
-    @Override
-    public int getConstructionProgress() {
-        if (this.unit.getType() == null || this.unit.getLifecycleState() != UnitLifecycleState.UNDER_CONSTRUCTION) {
-            return COMPLETE;
-        }
-
-        int totalTime = this.construction.getConstructionTotalTime(this.unit);
-
-        if (totalTime <= 0) {
-            return 0;
-        }
-
-        int remaining = Math.min(this.construction.getConstructionRemainingTime(this.unit), totalTime);
-
-        return (int) ((long) (totalTime - remaining) * COMPLETE / totalTime);
-    }
-
-    /**
-     * Returns how many entries the unit's production queue holds at most, for the queue panel.
-     *
-     * @return the queue capacity of the game's production system for the unit
-     */
-    @Override
-    public int getQueueCapacity() {
-        return this.production.getQueueCapacity(this.unit);
-    }
-
-    /**
-     * Returns how many entries the unit's production queue holds now.
-     *
-     * @return the queue length, {@code 0} for an empty queue or a unit without owner
-     */
-    @Override
-    public int getQueueLength() {
-        return this.unit.getOwner() != null ? this.production.getQueueLength(this.unit) : 0;
-    }
-
-    /**
-     * Returns the unit type of one entry of the unit's production queue, the entry in progress in slot {@code 0}.
-     *
-     * @param slot the queue slot, below the queue length
-     * @return the unit type
-     * @throws IndexOutOfBoundsException if the slot is not below the queue length
-     */
-    @Override
-    public @NotNull UnitType getQueuedType(int slot) {
-        if (this.getQueueLength() <= slot) {
-            return UnitView.super.getQueuedType(slot);
-        }
-
-        return this.production.getQueuedType(this.unit, slot);
-    }
-
-    /**
-     * Returns how far the front entry of the unit's production queue is, from its remaining and total time in the game's production system.
-     *
-     * @return the progress from {@code 0} (not started) to {@link #COMPLETE}
-     */
-    @Override
-    public int getQueueProgress() {
-        if (this.getQueueLength() == 0 || !this.production.isQueueStarted(this.unit)) {
-            return 0;
-        }
-
-        int totalTime = this.production.getQueueTotalTime(this.unit);
-
-        if (totalTime <= 0) {
-            return COMPLETE;
-        }
-
-        int remaining = Math.min(this.production.getQueueRemainingTime(this.unit), totalTime);
-
-        return (int) ((long) (totalTime - remaining) * COMPLETE / totalTime);
-    }
-
-    /**
-     * Returns whether the front entry of the unit's production queue waits for its owner's capacity, for the queue panel and the HUD's notice:
-     * whether the game's production system holds it back for capacity ({@link ProductionSystem#isWaitingForCapacity}).
-     *
-     * @return {@code true} if the front entry waits for capacity, {@code false} otherwise
-     */
-    @Override
-    public boolean isWaitingForCapacity() {
-        return this.production.isWaitingForCapacity(this.unit);
-    }
-
-    /**
-     * Returns whether the unit sends the units it makes to a rally point, for the rally marker.
-     *
-     * @return {@code true} if the game's rally points hold a rally point of the unit, {@code false} otherwise
-     */
-    @Override
-    public boolean hasRallyPoint() {
-        return this.readRallyPoint();
-    }
-
-    /**
-     * Returns the world x of the unit's rally point.
-     *
-     * @return the world x, {@code 0} without a rally point
-     */
-    @Override
-    public int getRallyPointX() {
-        return this.readRallyPoint() ? this.rallyPoint.getX() : 0;
-    }
-
-    /**
-     * Returns the world y of the unit's rally point.
-     *
-     * @return the world y, {@code 0} without a rally point
-     */
-    @Override
-    public int getRallyPointY() {
-        return this.readRallyPoint() ? this.rallyPoint.getY() : 0;
-    }
-
-    /**
-     * Returns how many units the unit killed, for the selection panel.
-     *
-     * @return the kill count of the game's combat system ({@link CombatSystem#getKillCount}), {@code 0} without one
-     */
-    @Override
-    public int getKillCount() {
-        CombatSystem attachedCombat = this.combat;
-
-        return attachedCombat != null ? attachedCombat.getKillCount(this.unit) : 0;
-    }
-
-    /**
-     * Returns whether the unit keeps a building from being placed over it, for the placement footprint: whether the
-     * construction system's placement rules count it as a placement blocker
-     * ({@link org.fogofwarlabs.sc4j.engine.production.PlacementRules#isPlacementBlocker}).
-     *
-     * @return {@code true} if the unit blocks a building's placement, {@code false} otherwise
-     */
-    @Override
-    public boolean isPlacementBlocker() {
-        return this.construction.getPlacementRules().isPlacementBlocker(this.unit);
-    }
-
-    /**
-     * Returns the kind of resource a resource container holds, for the selection panel.
-     *
-     * @return the resource kind, or {@code null} if the unit holds no resources
-     */
-    @Override
-    public @Nullable ResourceKind getResourceKind() {
-        HarvestSystem harvest = this.game.findSystem(HarvestSystem.KEY);
-
-        return harvest != null ? harvest.getResourceKind(this.unit) : null;
-    }
-
-    /**
-     * Returns the amount a resource container holds, for the selection panel.
-     *
-     * @return the amount, {@code 0} if the unit holds no resources
-     */
-    @Override
-    public int getResourceAmount() {
-        HarvestSystem harvest = this.game.findSystem(HarvestSystem.KEY);
-
-        return harvest != null ? harvest.getResourceAmount(this.unit) : 0;
-    }
-
-    /**
-     * Returns the kind of resource a worker carries, for the selection panel.
-     *
-     * @return the resource kind, or {@code null} if the unit carries nothing
-     */
-    @Override
-    public @Nullable ResourceKind getCarriedKind() {
-        HarvestSystem harvest = this.game.findSystem(HarvestSystem.KEY);
-
-        return harvest != null ? harvest.getCarriedKind(this.unit) : null;
-    }
-
-    /**
-     * Returns the amount a worker carries, for the selection panel.
-     *
-     * @return the amount, {@code 0} if the unit carries nothing
-     */
-    @Override
-    public int getCarriedAmount() {
-        HarvestSystem harvest = this.game.findSystem(HarvestSystem.KEY);
-
-        return harvest != null ? harvest.getCarriedAmount(this.unit) : 0;
-    }
-
-    private boolean readRallyPoint() {
-        return this.rallyPoints.getRallyPoint(this.unit, this.rallyPoint);
-    }
-
-    private int toWholePoints(int points) {
-        return (int) (((long) points + FixedPointUtils.ONE - 1) >> FixedPointUtils.FRACTION_BITS);
+        return null;
     }
 }

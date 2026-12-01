@@ -7,8 +7,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Creates the buttons of the {@link CommandCard} for the local player's selection; the game screen asks again whenever the selection or the
- * game changes what the selected units can do.
+ * Creates the buttons of the {@link CommandCard} for the local player's selection; the game screen asks again at every update and shows the
+ * buttons when they changed.
  */
 @FunctionalInterface
 public interface CommandCardSource {
@@ -17,7 +17,8 @@ public interface CommandCardSource {
      *
      * @param player    the local player
      * @param selection the selected units in selection order, not empty
+     * @param capacity  the number of cells of the command card, which the buttons must not exceed
      * @return the buttons in grid order
      */
-    @NotNull List<@NotNull CommandButton> createButtons(@NotNull Player player, @NotNull List<@NotNull Unit> selection);
+    @NotNull List<@NotNull CommandButton> createButtons(@NotNull Player player, @NotNull List<@NotNull Unit> selection, int capacity);
 }

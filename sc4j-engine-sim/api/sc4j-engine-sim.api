@@ -1,5 +1,6 @@
 public final class org.fogofwarlabs.sc4j.engine.action.ActionVerdict {
   public boolean isAllowed();
+  public boolean isAttainable();
   public java.lang.String toString();
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason getReason();
   public org.fogofwarlabs.sc4j.engine.content.type.CapacityKind getCapacityKind();
@@ -3268,7 +3269,10 @@ public interface org.fogofwarlabs.sc4j.engine.production.PlacementRules {
   public abstract int getFootprintHeight(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public abstract int getFootprintWidth(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public abstract int getSiteStep(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public abstract org.fogofwarlabs.sc4j.engine.production.PlacementVerdict checkSite(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
+  public abstract org.fogofwarlabs.sc4j.engine.map.grid.GridTopology findSiteGrid();
+  public abstract org.fogofwarlabs.sc4j.engine.production.PlacementVerdict checkCell(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int, int, int, org.fogofwarlabs.sc4j.engine.player.Player);
+  public abstract org.fogofwarlabs.sc4j.engine.production.PlacementVerdict checkSite(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int, org.fogofwarlabs.sc4j.engine.player.Player);
+  public default org.fogofwarlabs.sc4j.engine.production.PlacementVerdict checkSite(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.production.PlacementVerdict extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.production.PlacementVerdict> {
@@ -3440,7 +3444,9 @@ public final class org.fogofwarlabs.sc4j.engine.production.StandardPlacementRule
   public int getFootprintHeight(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public int getFootprintWidth(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public int getSiteStep(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public org.fogofwarlabs.sc4j.engine.production.PlacementVerdict checkSite(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
+  public org.fogofwarlabs.sc4j.engine.map.grid.GridTopology findSiteGrid();
+  public org.fogofwarlabs.sc4j.engine.production.PlacementVerdict checkCell(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int, int, int, org.fogofwarlabs.sc4j.engine.player.Player);
+  public org.fogofwarlabs.sc4j.engine.production.PlacementVerdict checkSite(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int, org.fogofwarlabs.sc4j.engine.player.Player);
   public org.fogofwarlabs.sc4j.engine.production.StandardPlacementRules(org.fogofwarlabs.sc4j.engine.game.Game);
   public org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid getTerrain();
 }
@@ -3862,6 +3868,7 @@ public final class org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementCon
 
 public interface org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementResult {
   public abstract boolean isMet();
+  public default boolean isAttainable();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem {
@@ -3870,6 +3877,7 @@ public interface org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSyste
 }
 
 public final class org.fogofwarlabs.sc4j.engine.rules.requirement.StandardRequirementResult extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.rules.requirement.StandardRequirementResult> implements org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementResult {
+  public boolean isAttainable();
   public boolean isMet();
   public static final org.fogofwarlabs.sc4j.engine.rules.requirement.StandardRequirementResult ALREADY_RESEARCHED;
   public static final org.fogofwarlabs.sc4j.engine.rules.requirement.StandardRequirementResult MAXIMUM_LEVEL_REACHED;

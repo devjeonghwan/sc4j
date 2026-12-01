@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.projection;
 
+import org.fogofwarlabs.sc4j.engine.movement.Direction;
+import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -16,25 +18,18 @@ import org.jetbrains.annotations.NotNull;
 public interface WorldProjection {
     /**
      * The number of directions of a full turn of the client's world facings: direction {@code 0} faces up (world y decreasing), directions grow
-     * clockwise. A view converts the facings of a simulation with another number of directions ({@link #toWorldDirection}).
+     * clockwise. A heading of the simulation is converted to them ({@link #toScreenDirection(Direction)}).
      */
     int DIRECTION_COUNT = 256;
+    /**
+     * The resolution of the client's world facings, {@value #DIRECTION_COUNT} directions of a full turn.
+     */
+    @NotNull DirectionResolution DIRECTIONS = new DirectionResolution(DIRECTION_COUNT);
 
     /**
      * The number of values {@link #outlineFootprint} writes: x and y of four corners.
      */
     int OUTLINE_LENGTH = 8;
-
-    /**
-     * Converts a direction of a simulation with its own number of direction steps to the nearest world direction.
-     *
-     * @param direction      the direction, {@code 0} facing up, clockwise
-     * @param directionCount the number of direction steps of a full turn of the simulation, at least {@code 1}
-     * @return the world direction, {@code 0} up to {@value #DIRECTION_COUNT} excluded
-     */
-    static int toWorldDirection(int direction, int directionCount) {
-        return Math.floorMod(Math.floorDiv((long) direction * DIRECTION_COUNT * 2 + directionCount, 2L * directionCount), DIRECTION_COUNT);
-    }
 
     /**
      * Converts a world position to an x of the projected plane.
@@ -110,6 +105,17 @@ public interface WorldProjection {
      * @return the screen direction in the same units, {@code 0} facing up the screen, clockwise
      */
     int toScreenDirection(int worldDirection);
+
+    /**
+     * Converts a heading of the simulation to the direction it shows on the screen: the nearest of the client's world facings
+     * ({@link #DIRECTIONS}), then {@link #toScreenDirection(int)}.
+     *
+     * @param heading the heading, in the resolution of the simulation's motion model
+     * @return the screen direction, {@code 0} up to {@value #DIRECTION_COUNT} excluded, {@code 0} facing up the screen, clockwise
+     */
+    default int toScreenDirection(@NotNull Direction heading) {
+        return this.toScreenDirection(heading.toResolution(DIRECTIONS).getStep());
+    }
 
     /**
      * Reads the left edge of a map's bounds on the projected plane, the smallest projected x of its corners.

@@ -1,18 +1,18 @@
 package org.fogofwarlabs.sc4j.engine.client.view;
 
-import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.animation.system.VisualState;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.movement.Direction;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Reads one projectile slot of an engine game's projectile pool: the engine default {@link ProjectileView}. The flight is the slot's pool
- * generation; the heading is converted from the projectile system's directions to the world directions.
+ * generation; the heading is the projectile system's direction.
  */
 public final class StandardProjectileView implements ProjectileView {
     private final @NotNull EntityPool<@NotNull Projectile> pool;
@@ -97,10 +97,10 @@ public final class StandardProjectileView implements ProjectileView {
     }
 
     /**
-     * @return the direction the projectile flies, {@code 0} up and clockwise in the world's directions
+     * @return the direction the projectile flies, in the resolution of the projectile system's motion model
      */
     @Override
-    public int getHeading() {
-        return WorldProjection.toWorldDirection(this.motion.getHeading(this.projectile).getStep(), this.motion.getDirectionResolution().getStepCount());
+    public @NotNull Direction getHeading() {
+        return this.motion.getHeading(this.projectile);
     }
 }

@@ -13,15 +13,17 @@ import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Function;
 
 /**
  * Shows the network waiting dialog of a network game as a modal layer: the engine default dialog over the waiting state of the session's
  * barrier of the turns or confirmed inputs ({@link NetworkSession#getWaitingPeers()}). It is shown while the barrier has overdue participants
- * ({@link #isWaiting}): the title {@value #TITLE} with the seconds until the first overdue participant is dropped ({@link #getCountdownSeconds()})
- * at its right, the name of each overdue participant under it, and the {@value #DROP_LABEL} button, whose press drops the overdue participants
- * ({@link NetworkSession#dropWaitingPeers()}). The names come from the mod ({@link #setPeerNames}), by default {@code Player <n>} of the
- * participant's player. Its host puts it on the client's {@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack} while it waits and lays it
+ * ({@link #isWaiting}): the title ({@link HudText#WAITING_TITLE}) with the seconds until the first overdue participant is dropped
+ * ({@link #getCountdownSeconds()}) at its right, the name of each overdue participant under it, and the drop button ({@link HudText#WAITING_DROP}),
+ * whose press drops the overdue participants ({@link NetworkSession#dropWaitingPeers()}), in the engine texts of the theme's locale
+ * ({@link HudStyles#LOCALE}). The names come from the mod ({@link #setPeerNames}), by default {@link HudText#WAITING_PLAYER} of the participant's
+ * player. Its host puts it on the client's {@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack} while it waits and lays it
  * out around a point ({@link #placeAt}): its size follows its lines.
  * <p>
  * The dialog draws in the theme's dialog box, padded by its padding ({@link HudStyles#DIALOG}, {@link HudStyles#DIALOG_PADDING}); its button is a
@@ -29,20 +31,14 @@ import java.util.function.Function;
  */
 public final class WaitingDialog extends UiLayer {
     /**
-     * The title of the dialog.
+     * The name of the dialog's layer.
      */
-    public static final @NotNull String TITLE = "Waiting for players";
-    /**
-     * The label of the drop button.
-     */
-    public static final @NotNull String DROP_LABEL = "Drop";
+    public static final @NotNull String NAME = "waiting";
     /**
      * The seconds of a hidden dialog.
      */
     public static final int HIDDEN = -1;
 
-    private static final @NotNull String PLAYER_PREFIX = "Player ";
-    private static final @NotNull String OBSERVER_NAME = "Observer";
     private static final int NAME_COLOR = 0xE8D8A0FF;
     private static final float MINIMUM_WIDTH = 280;
     private static final float COUNTDOWN_GAP = 16;
@@ -67,17 +63,18 @@ public final class WaitingDialog extends UiLayer {
      * @param theme   the theme the dialog draws in
      */
     public WaitingDialog(@NotNull NetworkSession session, @NotNull Font font, @NotNull Theme theme) {
-        super(TITLE, theme, true);
+        super(NAME, theme, true);
 
         this.session       = session;
         this.font          = font;
-        this.dropButton    = new Button(DROP_LABEL);
+        this.dropButton    = new Button(HudText.WAITING_DROP.get(theme.get(HudStyles.LOCALE)));
         this.countdownText = new StringBuilder();
 
         this.peerNames = peer -> {
             Player player = session.getRoster().getPlayer(peer);
+            Locale locale = this.getTheme().get(HudStyles.LOCALE);
 
-            return player != null ? PLAYER_PREFIX + (player.getIndex() + 1) : OBSERVER_NAME;
+            return player != null ? HudText.WAITING_PLAYER.format(locale, player.getIndex() + 1) : HudText.WAITING_OBSERVER.get(locale);
         };
 
         this.dropButton.setStyleKey(HudStyles.BUTTON);
@@ -141,19 +138,22 @@ public final class WaitingDialog extends UiLayer {
             return;
         }
 
+        Locale locale = this.getTheme().get(HudStyles.LOCALE);
+        String dropLabel = HudText.WAITING_DROP.get(locale);
         float padding = this.getTheme().getSize(HudStyles.DIALOG_PADDING);
-        float contentWidth = this.font.measure(TITLE) + COUNTDOWN_GAP + this.font.measure(this.writeCountdown());
+        float contentWidth = this.font.measure(HudText.WAITING_TITLE.get(locale)) + COUNTDOWN_GAP + this.font.measure(this.writeCountdown());
 
         for (LockstepPeer peer : overdue) {
             contentWidth = Math.max(contentWidth, this.font.measure(this.peerNames.apply(peer)));
         }
 
         float width = Math.max(contentWidth + 2 * padding, MINIMUM_WIDTH);
-        float buttonWidth = Math.max(this.font.measure(DROP_LABEL) + 2 * BUTTON_PADDING, MINIMUM_BUTTON_WIDTH);
+        float buttonWidth = Math.max(this.font.measure(dropLabel) + 2 * BUTTON_PADDING, MINIMUM_BUTTON_WIDTH);
         float buttonHeight = this.font.getLineHeight() + 2 * BUTTON_MARGIN;
         float height = (1 + overdue.size()) * this.font.getLineHeight() + BUTTON_MARGIN + buttonHeight + 2 * padding;
 
         this.setBounds(centerX - width / HALF_DIVISOR, centerY - height / HALF_DIVISOR, width, height);
+        this.dropButton.setText(dropLabel);
         this.dropButton.setBounds(width - padding - buttonWidth, height - padding - buttonHeight, buttonWidth, buttonHeight);
     }
 
@@ -192,7 +192,7 @@ public final class WaitingDialog extends UiLayer {
         StringBuilder countdown = this.writeCountdown();
 
         theme.get(HudStyles.DIALOG).draw(canvas, x, y, this.getWidth(), this.getHeight());
-        this.font.draw(canvas, TITLE, left, lineY, theme.getColor(HudStyles.TEXT_COLOR));
+        this.font.draw(canvas, HudText.WAITING_TITLE.get(theme.get(HudStyles.LOCALE)), left, lineY, theme.getColor(HudStyles.TEXT_COLOR));
         this.font.draw(canvas, countdown, x + this.getWidth() - padding - this.font.measure(countdown), lineY,
                        theme.getColor(HudStyles.REFUSAL_COLOR));
 

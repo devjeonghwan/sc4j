@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal;
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.console.Console;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
@@ -73,10 +73,6 @@ public final class DemoGameScreen implements AutoCloseable {
     private static final int STATUS_COLOR = 0xC8D2DCFF;
     private static final float MARGIN = 8;
     private static final float HALF = 2;
-    /**
-     * The width of the console's queue region in logical units: five queue slots of 48 with the panel's padding and gaps.
-     */
-    private static final float QUEUE_PANEL_WIDTH = 268;
 
     /**
      * Plays the HUD's click, selection and refusal sounds and shows the message of a refusal or of a producer that waits for supply.
@@ -126,27 +122,28 @@ public final class DemoGameScreen implements AutoCloseable {
          * <p>
          * Plays the refusal sound and shows the message.
          *
-         * @param refusal the refusal
-         * @param message the refusal as a short message line, for example {@code Not enough Gold.}
+         * @param refusal the refused verdict of the game's rules
+         * @param message the refusal as a short message line in the HUD's locale, for example {@code Not enough Gold.}
          */
         @Override
-        public void onCommandRefused(@NotNull CommandRefusal refusal, @NotNull String message) {
+        public void onCommandRefused(@NotNull ActionVerdict refusal, @NotNull String message) {
             this.sounds.play(DemoSounds.REFUSED);
             this.console.addLine(message);
         }
 
         /**
-         * Called when the front entry of a producer of the local player starts waiting for capacity ({@link UnitView#isWaitingForCapacity}); the
-         * screen calls it once per producer and wait, for at most one producer per update.
+         * Called when the front entry of a producer of the local player starts waiting
+         * ({@link org.fogofwarlabs.sc4j.engine.client.view.ProductionView#getWaitingVerdict}); the screen calls it once per producer and wait, for
+         * at most one producer per update.
          * <p>
          * Plays the refusal sound and shows the message.
          *
          * @param producer the producer
-         * @param refusal  the refusal of the wait, a missing capacity ({@link CommandRefusal#ofMissingCapacity})
-         * @param message  the wait as a short message line, for example {@code Not enough Supply.}
+         * @param refusal  the refused verdict of the wait, for example a missing capacity
+         * @param message  the wait as a short message line in the HUD's locale, for example {@code Not enough Supply.}
          */
         @Override
-        public void onProductionWaiting(@NotNull Unit producer, @NotNull CommandRefusal refusal, @NotNull String message) {
+        public void onProductionWaiting(@NotNull Unit producer, @NotNull ActionVerdict refusal, @NotNull String message) {
             this.sounds.play(DemoSounds.REFUSED);
             this.console.addLine(message);
         }
@@ -215,9 +212,8 @@ public final class DemoGameScreen implements AutoCloseable {
         this.screen      = new GameScreen(session, view, canvas, layers, demo.getFont(), projection, new TerrainColors(), this.terrain, viewport -> {
             this.units.draw(viewport);
             this.projectiles.draw(viewport);
-        }, DemoClient::getName, DemoClient::getName, DemoClient::getName);
-        this.queuePanel  = new ProductionQueuePanel(view, this.screen.getSelection(), this.screen.getTranslator(), demo.getFont(),
-                                                    DemoClient::getName, DemoClient::getName);
+        }, DemoClient::getName);
+        this.queuePanel  = new ProductionQueuePanel(view, this.screen.getSelection(), this.screen.getTranslator(), demo.getFont(), DemoClient::getName);
         this.commands    = new ConsoleCommandRegistry(PAGE_LINES);
         this.console     = new Console(this.commands, this::addMessage, MESSAGE_LINES);
 
@@ -226,11 +222,11 @@ public final class DemoGameScreen implements AutoCloseable {
         this.console.setLineTimes(MESSAGE_SHOWN_MILLISECONDS, MESSAGE_FADE_MILLISECONDS);
         this.screen.setThemes(demo.getSkin().getHudThemes());
         this.screen.setBackdrop(demo.getSkin().getBackdrop());
-        this.screen.setQueuePanel(this.queuePanel, QUEUE_PANEL_WIDTH);
+        this.screen.getHud().setQueuePanel(this.queuePanel);
         this.screen.setCursor(demo.getSkin().getCursor());
         this.screen.getPlacement().setGhost(this.units);
-        this.screen.getSelectionPanel().setOrderTexts(createOrderTexts(demo.getContent().getOrders()));
-        demo.getOptions().applyTo(this.screen.getScrollRate());
+        this.screen.getHud().getSelectionPanel().setOrderTexts(createOrderTexts(demo.getContent().getOrders()));
+        demo.getOptions().applyTo(this.screen.getCameraDriver().getScrollRate());
         this.screen.setListener(new Feedback(demo.getSounds(), this.console, view, session.getGame().getContent().getTable(UnitType.KIND)));
         this.screen.registerCommands(this.commands);
     }
@@ -309,7 +305,6 @@ public final class DemoGameScreen implements AutoCloseable {
     public void draw(@NotNull Canvas canvas, @NotNull String status) throws IOException {
         int width = canvas.getWidth();
         int height = canvas.getHeight();
-        float top = GameScreen.RESOURCE_BAR_HEIGHT + MARGIN;
 
         if (!this.centered) {
             this.centered = true;
@@ -318,6 +313,9 @@ public final class DemoGameScreen implements AutoCloseable {
         }
 
         this.screen.drawContent(width, height);
+
+        float top = this.screen.getHud().getViewTop() + MARGIN;
+
         this.console.draw(canvas, this.font, MARGIN, top + this.font.getLineHeight(), TEXT_COLOR);
         this.font.draw(canvas, status, width - MARGIN - this.font.measure(status), top, STATUS_COLOR);
     }

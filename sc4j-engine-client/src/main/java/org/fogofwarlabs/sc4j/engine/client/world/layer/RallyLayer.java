@@ -5,6 +5,8 @@ import org.fogofwarlabs.sc4j.engine.client.command.Selection;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
+import org.fogofwarlabs.sc4j.engine.client.view.RallyPointView;
+import org.fogofwarlabs.sc4j.engine.client.view.UnitFacets;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -14,9 +16,9 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Draws the rally points of the selection in the world view: the engine default rally {@link WorldLayer}. Each selected, placed unit of the
- * local player (any selected unit without a local player) that has a rally point ({@link UnitView#hasRallyPoint}) gets a line from its
- * position to the rally point and a marker there: a small square of the ground, through the projection, filled and outlined.
+ * Draws the rally points of the selection in the world view: the engine default rally {@link WorldLayer}. Each selected, placed unit of the local
+ * player (any selected unit without a local player) that has a rally point ({@link UnitFacets#RALLY_POINT}) gets a line from its position to the
+ * rally point and a marker there: a small square of the ground, through the projection, filled and outlined.
  */
 public final class RallyLayer implements WorldLayer {
     /**
@@ -65,13 +67,14 @@ public final class RallyLayer implements WorldLayer {
 
         for (int index = 0; index < units.size(); index++) {
             UnitView unitView = this.view.getUnitView(units.get(index));
+            RallyPointView rallyPoint = unitView.find(UnitFacets.RALLY_POINT);
 
-            if (!unitView.isPlaced() || player != null && unitView.getOwner() != player || !unitView.hasRallyPoint()) {
+            if (!unitView.isPlaced() || player != null && unitView.getOwner() != player || rallyPoint == null) {
                 continue;
             }
 
-            int rallyX = unitView.getRallyPointX();
-            int rallyY = unitView.getRallyPointY();
+            int rallyX = rallyPoint.getX();
+            int rallyY = rallyPoint.getY();
 
             this.canvas.drawLine(viewport.toScreenX(projection.toProjectedX(unitView.getX(), unitView.getY())),
                                  viewport.toScreenY(projection.toProjectedY(unitView.getX(), unitView.getY())),

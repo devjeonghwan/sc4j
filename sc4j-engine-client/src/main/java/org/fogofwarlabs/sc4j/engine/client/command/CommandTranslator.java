@@ -1,7 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.client.command;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -20,34 +23,36 @@ import java.util.function.Consumer;
  * Shift held queues the commands after the units' current orders. The commands go to the {@link CommandSink} in the order they are issued;
  * no action runs and no default action is issued while the selection is empty. An action the player cannot run now
  * ({@link CommandAction#findRefusal}) neither runs nor waits, and a pending action that became refused is dropped when it would be issued;
- * each refusal goes to the refusal listener ({@link #setRefusalListener}). A pending action started with a selection is issued even if
- * the selection emptied meanwhile: the action decides what it submits.
+ * each refused verdict of the game's rules goes to the refusal listener ({@link #setRefusalListener}). A pending action started with a selection
+ * is issued even if the selection emptied meanwhile: the action decides what it submits.
+ * <p>
+ * A translator without player (an observer or a replay viewer) issues nothing: it runs no action and takes no input.
  * <p>
  * The picker reads the event's position: a client that hands the translator events in its own coordinates (for example map pixels,
  * {@link InputEvent#createAt}) gives it a picker of those coordinates.
  */
 public final class CommandTranslator {
-    private final @NotNull Player player;
-    private final @NotNull CommandSink sink;
+    private final @Nullable Player player;
+    private final @Nullable CommandSink sink;
     private final @NotNull Selection selection;
     private final @NotNull KeyBindingTable<CommandAction> bindings;
     private final @NotNull TargetPicker picker;
     private final @NotNull TargetingMode targeting;
 
     private @Nullable CommandAction defaultAction;
-    private @Nullable Consumer<@NotNull CommandRefusal> refusalListener;
+    private @Nullable Consumer<@NotNull ActionVerdict> refusalListener;
 
     /**
      * Creates a {@link CommandTranslator} instance without a default action and with its own targeting mode.
      *
-     * @param player    the local player who issues the commands
-     * @param sink      the receiver of the commands
+     * @param player    the local player who issues the commands, or {@code null} for an observer who issues none
+     * @param sink      the receiver of the commands, or {@code null} for an observer
      * @param selection the player's selection
      * @param bindings  the key bindings of the actions
      * @param picker    the finder of the target the player points at
      */
-    public CommandTranslator(@NotNull Player player,
-                             @NotNull CommandSink sink,
+    public CommandTranslator(@Nullable Player player,
+                             @Nullable CommandSink sink,
                              @NotNull Selection selection,
                              @NotNull KeyBindingTable<CommandAction> bindings,
                              @NotNull TargetPicker picker) {
@@ -57,15 +62,15 @@ public final class CommandTranslator {
     /**
      * Creates a {@link CommandTranslator} instance without a default action.
      *
-     * @param player    the local player who issues the commands
-     * @param sink      the receiver of the commands
+     * @param player    the local player who issues the commands, or {@code null} for an observer who issues none
+     * @param sink      the receiver of the commands, or {@code null} for an observer
      * @param selection the player's selection
      * @param bindings  the key bindings of the actions
      * @param picker    the finder of the target the player points at
      * @param targeting the targeting mode, shared with the interface that shows it
      */
-    public CommandTranslator(@NotNull Player player,
-                             @NotNull CommandSink sink,
+    public CommandTranslator(@Nullable Player player,
+                             @Nullable CommandSink sink,
                              @NotNull Selection selection,
                              @NotNull KeyBindingTable<CommandAction> bindings,
                              @NotNull TargetPicker picker,
@@ -82,17 +87,26 @@ public final class CommandTranslator {
     }
 
     /**
-     * @return the local player who issues the commands
+     * @return the local player who issues the commands, or {@code null} for an observer
      */
-    public @NotNull Player getPlayer() {
+    public @Nullable Player getPlayer() {
         return this.player;
     }
 
     /**
-     * @return the receiver of the commands
+     * Returns the local player who issues the commands, for an action that runs: the translator runs no action without player.
+     *
+     * @return the local player
+     * @throws IllegalStateException if the translator has no player
      */
-    public @NotNull CommandSink getSink() {
-        return this.sink;
+    public @NotNull Player requirePlayer() {
+        Player current = this.player;
+
+        if (current == null) {
+            throw Exceptions.newIllegalStateException("An observer's translator issues no command.");
+        }
+
+        return current;
     }
 
     /**
@@ -135,7 +149,7 @@ public final class CommandTranslator {
     /**
      * @return the receiver of the refusals of the actions the player tries to run, or {@code null} for none
      */
-    public @Nullable Consumer<@NotNull CommandRefusal> getRefusalListener() {
+    public @Nullable Consumer<@NotNull ActionVerdict> getRefusalListener() {
         return this.refusalListener;
     }
 
@@ -144,7 +158,7 @@ public final class CommandTranslator {
      *
      * @param refusalListener the receiver, or {@code null} for none
      */
-    public void setRefusalListener(@Nullable Consumer<@NotNull CommandRefusal> refusalListener) {
+    public void setRefusalListener(@Nullable Consumer<@NotNull ActionVerdict> refusalListener) {
         this.refusalListener = refusalListener;
     }
 
@@ -157,16 +171,33 @@ public final class CommandTranslator {
 
 
     /**
+     * Submits one command of the local player to the receiver of the commands; an observer's translator submits nothing.
+     *
+     * @param <C>     the command class
+     * @param type    the command type
+     * @param command the command
+     */
+    public <C> void submit(@NotNull CommandType<C> type, @NotNull C command) {
+        Player current = this.player;
+        CommandSink currentSink = this.sink;
+
+        if (current != null && currentSink != null) {
+            currentSink.submit(current, type, command);
+        }
+    }
+
+    /**
      * Runs an action for the selected units: an action without a target issues its commands now, a targeted one becomes the pending action;
-     * an action the player cannot run now does neither, and its refusal goes to the refusal listener. A key binding or a command card button
-     * calls it.
+     * an action the player cannot run now does neither, and its refused verdict goes to the refusal listener. A key binding or a command card
+     * button calls it.
      *
      * @param action the action
      * @param queued whether the commands queue after the units' current orders
-     * @return {@code true} if the action ran, waits for its target or was refused, {@code false} if the selection is empty
+     * @return {@code true} if the action ran, waits for its target or was refused, {@code false} if the selection is empty or the translator has
+     *         no player
      */
     public boolean run(@NotNull CommandAction action, boolean queued) {
-        if (this.selection.isEmpty()) {
+        if (this.player == null || this.selection.isEmpty()) {
             return false;
         }
 
@@ -200,6 +231,10 @@ public final class CommandTranslator {
      * @return {@code true} if the event ran, issued or cancelled an action or a pending action refused the target, {@code false} otherwise
      */
     public boolean handleInput(@NotNull InputEvent event) {
+        if (this.player == null) {
+            return false;
+        }
+
         boolean queued = event.isModifierDown(KeyModifier.SHIFT);
 
         if (event.isKeyDown()) {
@@ -250,13 +285,13 @@ public final class CommandTranslator {
     }
 
     /**
-     * Checks whether an action is refused now and hands its refusal to the refusal listener.
+     * Checks whether an action is refused now and hands its refused verdict to the refusal listener.
      *
      * @return {@code true} if the action is refused, {@code false} otherwise
      */
     private boolean refuse(@NotNull CommandAction action) {
-        CommandRefusal refusal = action.findRefusal(this);
-        Consumer<CommandRefusal> listener = this.refusalListener;
+        ActionVerdict refusal = action.findRefusal(this);
+        Consumer<ActionVerdict> listener = this.refusalListener;
 
         if (refusal == null) {
             return false;

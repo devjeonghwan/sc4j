@@ -10,4 +10,15 @@ public interface RequirementResult {
      * @return {@code true} if the requirement is met, {@code false} otherwise
      */
     boolean isMet();
+
+    /**
+     * Returns whether the player may still meet the requirement with the same actor: the requirement is met, or it misses something the player
+     * can still get (a completed unit, a tech, an upgrade level). A client offers the action of an attainable requirement, refused until it is
+     * met, and hides the others. The default is attainable.
+     *
+     * @return {@code true} if the requirement is met or may be met later, {@code false} if it never is for this actor and player
+     */
+    default boolean isAttainable() {
+        return true;
+    }
 }

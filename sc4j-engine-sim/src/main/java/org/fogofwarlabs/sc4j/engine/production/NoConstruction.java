@@ -5,6 +5,8 @@ import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -64,15 +66,44 @@ public final class NoConstruction implements ConstructionSystem {
         }
 
         /**
-         * Checks whether a site takes a building: the terrain under its footprint and the units on it.
+         * Returns the grid whose cells a building's footprint covers and on which sites line up.
          *
-         * @param type the building type
-         * @param x    the x coordinate of the site's center
-         * @param y    the y coordinate of the site's center
+         * @return {@code null}: no site takes a building
+         */
+        @Override
+        public @Nullable GridTopology findSiteGrid() {
+            return null;
+        }
+
+        /**
+         * Checks whether a site takes a building as a viewer knows it: the terrain under its footprint and the units on it that the viewer
+         * sees.
+         *
+         * @param type   the building type
+         * @param x      the x coordinate of the site's center
+         * @param y      the y coordinate of the site's center
+         * @param viewer the player whose view counts, or {@code null} for every unit
          * @return {@link PlacementVerdict#NOT_BUILDABLE}: no site takes a building
          */
         @Override
-        public @NotNull PlacementVerdict checkSite(@NotNull UnitType type, int x, int y) {
+        public @NotNull PlacementVerdict checkSite(@NotNull UnitType type, int x, int y, @Nullable Player viewer) {
+            return PlacementVerdict.NOT_BUILDABLE;
+        }
+
+        /**
+         * Checks one cell of the site grid under a building's footprint as a viewer knows it: the cell's terrain and the units the viewer sees
+         * on the part of the footprint the cell covers.
+         *
+         * @param type   the building type
+         * @param x      the x coordinate of the site's center
+         * @param y      the y coordinate of the site's center
+         * @param column the column of the cell on the site grid
+         * @param row    the row of the cell on the site grid
+         * @param viewer the player whose view counts, or {@code null} for every unit
+         * @return {@link PlacementVerdict#NOT_BUILDABLE}: no site takes a building
+         */
+        @Override
+        public @NotNull PlacementVerdict checkCell(@NotNull UnitType type, int x, int y, int column, int row, @Nullable Player viewer) {
             return PlacementVerdict.NOT_BUILDABLE;
         }
     }

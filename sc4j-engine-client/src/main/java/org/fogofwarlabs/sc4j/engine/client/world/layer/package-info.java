@@ -6,8 +6,8 @@
  * org.fogofwarlabs.sc4j.engine.client.world.layer.UnitSpriteLayer}), projectiles ({@link
  * org.fogofwarlabs.sc4j.engine.client.world.layer.ProjectileSpriteLayer}), selection with its {@link
  * org.fogofwarlabs.sc4j.engine.client.world.layer.StatusBar}s ({@link org.fogofwarlabs.sc4j.engine.client.world.layer.SelectionLayer}), rally points
- * ({@link org.fogofwarlabs.sc4j.engine.client.world.layer.RallyLayer}), the placement footprint ({@link
- * org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer}) and fog ({@link org.fogofwarlabs.sc4j.engine.client.world.layer.FogLayer}). Every
+ * ({@link org.fogofwarlabs.sc4j.engine.client.world.layer.RallyLayer}), the placement footprint by the game's placement rules, cell by cell of the
+ * site grid's topology ({@link org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer}) and fog ({@link org.fogofwarlabs.sc4j.engine.client.world.layer.FogLayer}). Every
  * layer reads the game through a {@link org.fogofwarlabs.sc4j.engine.client.view.GameView}.
  */
 package org.fogofwarlabs.sc4j.engine.client.world.layer;

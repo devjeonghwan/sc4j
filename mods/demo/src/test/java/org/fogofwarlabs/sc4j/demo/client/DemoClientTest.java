@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.client.hud.CommandButton;
+import org.fogofwarlabs.sc4j.engine.client.hud.HudStyles;
 import org.fogofwarlabs.sc4j.engine.client.hud.ProductionQueuePanel;
 import org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel;
 import org.fogofwarlabs.sc4j.engine.client.hud.ResourceBar;
@@ -19,6 +20,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
@@ -163,16 +165,17 @@ final class DemoClientTest {
     }
 
     /**
-     * Finds the logical middle of a filled queue slot by searching the panel for the slot under the pointer.
+     * Finds the logical middle of a filled queue slot by searching the HUD's queue region for the slot under the pointer.
      */
-    private static float @NotNull [] findSlot(@NotNull ProductionQueuePanel panel, int slot) {
+    private static float @NotNull [] findSlot(@NotNull GameScreen screen, @NotNull ProductionQueuePanel panel, int slot) {
+        Widget region = screen.getHud().getQueueRegion();
         float left = Float.MAX_VALUE;
         float top = Float.MAX_VALUE;
         float right = -1;
         float bottom = -1;
 
-        for (float y = panel.getTop(); y < panel.getTop() + panel.getHeight(); y++) {
-            for (float x = panel.getLeft(); x < panel.getLeft() + panel.getWidth(); x++) {
+        for (float y = region.getTop(); y < region.getTop() + region.getHeight(); y++) {
+            for (float x = region.getLeft(); x < region.getLeft() + region.getWidth(); x++) {
                 if (panel.findSlotAt(x, y) == slot) {
                     left   = Math.min(left, x);
                     top    = Math.min(top, y);
@@ -345,12 +348,13 @@ final class DemoClientTest {
             scenario.runUpdate(DemoRules.TICK_MILLISECONDS * QUEUE_PROGRESS_TICKS);
             Assertions.assertEquals(QUEUED_ENTRIES, game.getSystem(ProductionSystem.KEY).getQueueLength(townHall));
             Assertions.assertEquals(QUEUE_GOLD - QUEUED_ENTRIES * TILLER_COST, game.getSystem(EconomySystem.KEY).getAmount(person, gold));
-            Assertions.assertTrue(engineScreen.getCommandCard().getButtons().stream().anyMatch(button -> button.getLabel().equals(CANCEL_LABEL)),
+            Assertions.assertTrue(engineScreen.getHud().getCommandCard().getButtons().stream()
+                                              .anyMatch(button -> button.getLabel().equals(CANCEL_LABEL)),
                                   "the command card shows the cancel button");
 
             scenario.runFrame();
 
-            float[] secondSlot = findSlot(panel, 1);
+            float[] secondSlot = findSlot(engineScreen, panel, 1);
 
             scenario.getClient().handleInput(InputEvent.createPointerMoved(secondSlot[0] * scale, secondSlot[1] * scale));
             scenario.runFrame();
@@ -367,10 +371,11 @@ final class DemoClientTest {
             engineScreen.getSelection().select(larder);
             scenario.runUpdate(DemoRules.TICK_MILLISECONDS * QUEUE_PROGRESS_TICKS);
             scenario.runFrame();
-            Assertions.assertEquals(List.of(CANCEL_LABEL), engineScreen.getCommandCard().getButtons().stream().map(CommandButton::getLabel).toList(),
+            Assertions.assertEquals(List.of(CANCEL_LABEL),
+                                    engineScreen.getHud().getCommandCard().getButtons().stream().map(CommandButton::getLabel).toList(),
                                     "a building under construction shows only the cancel button");
 
-            float[] constructionSlot = findSlot(panel, 0);
+            float[] constructionSlot = findSlot(engineScreen, panel, 0);
 
             scenario.click(PointerButton.LEFT, constructionSlot[0] * scale, constructionSlot[1] * scale);
             scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
@@ -443,7 +448,8 @@ final class DemoClientTest {
                            viewport.worldToScreenY(townHallView.getX(), townHallView.getY()));
             Assertions.assertEquals(1, engineScreen.getSelection().getSize(), "a press on the town hall selects it");
             scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
-            Assertions.assertEquals("Tiller", engineScreen.getCommandCard().getButtons().getFirst().getLabel(), "the town hall trains tillers");
+            Assertions.assertEquals("Tiller", engineScreen.getHud().getCommandCard().getButtons().getFirst().getLabel(),
+                                    "the town hall trains tillers");
             scenario.press(Key.T);
 
             for (int tick = 0; tick < TRAINING_TICKS; tick += SimulationPacer.DEFAULT_MAXIMUM_TICKS_PER_UPDATE) {
@@ -518,7 +524,7 @@ final class DemoClientTest {
             }
 
             scenario.getClient().getScenes().replace(new OutcomeScene(outcome.getDemo(), scenario.getMenu(), PlayerOutcome.VICTORY,
-                                                                      view.getFaction(person), "Ashen Ford: Dawnhold against Cindermaw",
+                                                                      view.getPlayerView(person).getFaction(), "Ashen Ford: Dawnhold against Cindermaw",
                                                                       game.getClock().getGameTime(), "game-1.sc4r"));
             scenario.runFrame();
 
@@ -557,9 +563,10 @@ final class DemoClientTest {
             Assertions.assertTrue(viewerScreen.getConsole().getLines().contains("At " + lateTime + " of " + endTime + "."),
                                   viewerScreen.getConsole().getLines().toString());
 
-            ReplayPanel panel = Assertions.assertInstanceOf(ReplayPanel.class, viewerScreen.getScreen().getQueuePanel(),
+            ReplayPanel panel = Assertions.assertInstanceOf(ReplayPanel.class, viewerScreen.getScreen().getHud().getQueuePanel(),
                                                             "the console hosts the replay panel");
-            ResourceBar topBar = viewerScreen.getScreen().getResourceBar();
+            Widget region = viewerScreen.getScreen().getHud().getQueueRegion();
+            ResourceBar topBar = viewerScreen.getScreen().getHud().getResourceBar();
             Player first = topBar.getViewedPlayer();
 
             Assertions.assertNotNull(first, "the top bar follows a player of the replay");
@@ -567,7 +574,7 @@ final class DemoClientTest {
 
             scenario.runFrame();
 
-            float[] playerButton = findReplayButton(panel, ReplayPanel.PLAYER_BUTTON);
+            float[] playerButton = findReplayButton(viewerScreen.getScreen(), panel, ReplayPanel.PLAYER_BUTTON);
 
             scenario.click(PointerButton.LEFT, playerButton[0], playerButton[1]);
 
@@ -577,13 +584,17 @@ final class DemoClientTest {
             Player second = topBar.getViewedPlayer();
 
             Assertions.assertNotNull(second);
-            Assertions.assertSame(scenario.getMenu().getDemo().getSkin().getHudThemes().findTheme(viewerScreen.getView().getFaction(second)),
-                                  viewerScreen.getScreen().getResourceBar().getTheme(), "the HUD wears the followed player's theme");
 
-            float barY = panel.getTop() + panel.getHeight() / 2;
-            float barX = panel.getLeft() + panel.getWidth() / 2;
+            Faction secondFaction = viewerScreen.getView().getPlayerView(second).getFaction();
+            Theme secondTheme = scenario.getMenu().getDemo().getSkin().getHudThemes().findTheme(secondFaction);
 
-            for (float y = panel.getTop(); y < panel.getTop() + panel.getHeight(); y++) {
+            Assertions.assertSame(secondTheme.get(HudStyles.ICONS), topBar.getTheme().get(HudStyles.ICONS),
+                                  "the HUD wears the followed player's theme");
+
+            float barY = region.getTop() + region.getHeight() / 2;
+            float barX = region.getLeft() + region.getWidth() / 2;
+
+            for (float y = region.getTop(); y < region.getTop() + region.getHeight(); y++) {
                 if (panel.findTickAt(barX, y) >= 0) {
                     barY = y;
 
@@ -601,11 +612,13 @@ final class DemoClientTest {
     }
 
     /**
-     * Finds the centre of a button of the replay panel, in the frame's pixels at display scale one.
+     * Finds the centre of a button of the replay panel in the HUD's queue region, in the frame's pixels at display scale one.
      */
-    private static float @NotNull [] findReplayButton(@NotNull ReplayPanel panel, int button) {
-        for (float y = panel.getTop(); y < panel.getTop() + panel.getHeight(); y++) {
-            for (float x = panel.getLeft(); x < panel.getLeft() + panel.getWidth(); x++) {
+    private static float @NotNull [] findReplayButton(@NotNull GameScreen screen, @NotNull ReplayPanel panel, int button) {
+        Widget region = screen.getHud().getQueueRegion();
+
+        for (float y = region.getTop(); y < region.getTop() + region.getHeight(); y++) {
+            for (float x = region.getLeft(); x < region.getLeft() + region.getWidth(); x++) {
                 if (panel.findButtonAt(x, y) == button) {
                     return new float[]{x + BUTTON_INSET, y + BUTTON_INSET};
                 }
@@ -645,7 +658,7 @@ final class DemoClientTest {
             GameScreen engineScreen = screen.getScreen();
 
             Assertions.assertNotSame(skin.getHudThemes().getDefaultTheme(), factionTheme, "each faction has its own HUD theme");
-            Assertions.assertSame(factionTheme, engineScreen.getCommandCard().getTheme(), "the HUD shows the theme of the person's faction");
+            Assertions.assertSame(factionTheme, engineScreen.getHud().getCommandCard().getTheme(), "the HUD shows the theme of the person's faction");
 
             engineScreen.getSelection().select(findUnits(screen.getView(), game.getPlayer(DemoGames.FIRST_SLOT), EMBER_LODGE).getFirst());
             scenario.runUpdate(UPDATE_MILLISECONDS);

@@ -8,8 +8,6 @@ import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps;
-import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.trigger.PlayerOutcome;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -17,7 +15,8 @@ import java.util.List;
 /**
  * Creates a mod's games for the parts of the engine that run games without the mod's own code, such as the default headless tasks
  * ({@link org.fogofwarlabs.sc4j.engine.mod.task}): the maps the mod offers, a setup of a game of computer players on one of them, a game of
- * a setup in its start state, how a game ends, and what a network game needs (the wire form of a setup, the command types, the maps of a lobby).
+ * a setup in its start state, and what a network game needs (the wire form of a setup, the command types, the maps of a lobby). How a game ends
+ * is the game's own outcome ({@link Game#getOutcome()}).
  * A mod registers a {@link Factory} ({@link ModRegistration#registerGames}); the mod host creates the games once the game definition is built.
  */
 public interface ModGames {
@@ -73,21 +72,4 @@ public interface ModGames {
      * @throws IllegalArgumentException if the mod has no map of the setup
      */
     @NotNull Game createGame(@NotNull GameSetup setup);
-
-    /**
-     * Checks whether a game is decided.
-     *
-     * @param game the game
-     * @return {@code true} if the game is decided and runs no further, {@code false} otherwise
-     */
-    boolean isOver(@NotNull Game game);
-
-    /**
-     * Returns the outcome of a player of a game.
-     *
-     * @param game   the game
-     * @param player the player
-     * @return the outcome, {@link PlayerOutcome#PLAYING} while the player plays on
-     */
-    @NotNull PlayerOutcome getOutcome(@NotNull Game game, @NotNull Player player);
 }

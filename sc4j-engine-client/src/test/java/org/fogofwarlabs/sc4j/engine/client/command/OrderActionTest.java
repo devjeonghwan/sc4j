@@ -70,7 +70,7 @@ final class OrderActionTest {
         this.attack     = new OrderType(ContentId.of("test", "attack"));
         this.attackMove = new OrderType(ContentId.of("test", "attack-move"));
         this.soldier    = new UnitType(ContentId.of("test", "soldier"));
-        this.commands   = new IssueOrderCommandType(COMMAND_ID, 0);
+        this.commands   = new IssueOrderCommandType(COMMAND_ID);
     }
 
     @Test
@@ -151,7 +151,7 @@ final class OrderActionTest {
     }
 
     private @NotNull Unit createUnit(@NotNull Game game) {
-        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(0), this.soldier, START_X, START_Y, 0);
+        Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(0), this.soldier, START_X, START_Y);
 
         Assertions.assertNotNull(unit);
 

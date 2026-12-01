@@ -22,13 +22,8 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
 import org.fogofwarlabs.sc4j.engine.net.lobby.SlotState;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.trigger.PlayerOutcome;
-import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
-import java.util.List;
 
 /**
  * Creates the demo's games from the demo's game definition: the setups of the menu's game kinds and new games of a setup in their start
@@ -50,28 +45,6 @@ public final class DemoGames {
      * The slot of the second player, at the second start location.
      */
     public static final int SECOND_SLOT = 1;
-
-    /**
-     * Checks whether a game of the demo is decided.
-     *
-     * @param game the game
-     * @return {@code true} if every player has an outcome, {@code false} otherwise
-     */
-    public static boolean isOver(@NotNull Game game) {
-        return ((StandardTriggerSystem) game.getSystem(TriggerSystem.KEY)).isGameOver();
-    }
-
-    /**
-     * Returns the outcome of a player of a game of the demo.
-     *
-     * @param game   the game
-     * @param player the player
-     * @return the outcome, {@link PlayerOutcome#PLAYING} while the player plays on
-     */
-    public static @NotNull PlayerOutcome getOutcome(@NotNull Game game, @NotNull Player player) {
-        return ((StandardTriggerSystem) game.getSystem(TriggerSystem.KEY)).getOutcome(player);
-    }
-
 
     private final @NotNull GameDefinition definition;
     private final @NotNull DemoContent content;

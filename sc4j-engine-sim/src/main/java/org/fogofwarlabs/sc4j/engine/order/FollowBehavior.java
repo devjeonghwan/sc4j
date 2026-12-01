@@ -47,13 +47,13 @@ public final class FollowBehavior implements OrderBehavior<OrderContext> {
         Unit target = context.getOrders().getOrderTargetUnit(unit);
 
         if (target == null) {
-            context.getOrders().finishOrder(unit, context.getInstructionLimit());
+            context.getOrders().finishOrder(unit);
 
             return;
         }
 
         for (int index = 0; index < this.hooks.size(); index++) {
-            if (this.hooks.get(index).useTarget(unit, target, context.getInstructionLimit())) {
+            if (this.hooks.get(index).useTarget(unit, target)) {
                 return;
             }
         }

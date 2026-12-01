@@ -16,6 +16,9 @@ import org.jetbrains.annotations.NotNull;
  * The animation set of an image is the set its image type ({@link Image#getType()}) names in the per-game image type table, a set of the
  * content's animation library ({@link AnimationLibrary}).
  * <p>
+ * The system owns the run budget of its programs ({@link #getInstructionLimit()}): no gameplay operation passes an instruction limit; an effect
+ * that an instruction starts runs inside the budget of the update that runs the instruction.
+ * <p>
  * Determinism contract: images are updated once per running tick, in pool order of the used image slots, after the
  * phases registered before the animation phase; random values come only from the game generator with the system's one
  * random source; starting and stopping an animation draws nothing and runs no instruction.
@@ -35,6 +38,11 @@ public interface AnimationSystem extends GameSystem, TickPhase {
      * @return the running animation of every image, indexed by the image index
      */
     @NotNull AnimationState getState();
+
+    /**
+     * @return the number of instructions one update of an image may run, the nested runs its instructions start included
+     */
+    int getInstructionLimit();
 
     /**
      * Starts an animation of an image's set; the first instruction runs in the next update of the image.

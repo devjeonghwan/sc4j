@@ -21,9 +21,9 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitAccountingUtils;
+import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -40,15 +40,14 @@ import java.util.List;
  *        .addHook(CollisionSystem.BLOCKING, context -> (StandardHarvestSystem) context.require(HarvestSystem.KEY));
  *}
  * <p>
- * A worker gathers from a container within its reach: the gap between their bounds ({@link UnitBounds#getGap}) is at most the reach. One trip
- * takes the gather time of the container's resource kind in ticks ({@link ResourceKindProperties#GATHER_TIME}, at least one), then the worker
- * carries the gather amount, or what the container has left, of the kind: the worker type's amount of the kind
- * ({@link UnitProperties#GATHER_AMOUNTS}) or, without one, the kind's amount ({@link ResourceKindProperties#GATHER_AMOUNT}), at least one; a
- * container that is emptied leaves the game ({@link UnitAccountingUtils#removeUnit}, not as a death). A worker delivers at a drop-off within its
- * reach: the nearest completed unit of its owner whose type has the tag {@link UnitTag#RESOURCE_DEPOT} and accepts the carried kind
- * ({@link UnitProperties#ACCEPTED_RESOURCES}, every kind when it names none); what it carries is added to the owner's amount of the kind
- * ({@link EconomySystem#setAmount}). Distances of the searches are the Euclidean distances between the unit positions; equally near
- * units go in slot order.
+ * A worker gathers from a container within its reach: the gap between their bounds ({@link UnitBounds#getGap}) is at most the reach. One trip takes
+ * the gather time of the container's resource kind in ticks ({@link ResourceKindProperties#GATHER_TIME}, at least one), then the worker carries the
+ * gather amount, or what the container has left, of the kind: the worker type's amount of the kind ({@link UnitProperties#GATHER_AMOUNTS}) or,
+ * without one, the kind's amount ({@link ResourceKindProperties#GATHER_AMOUNT}), at least one; a container that is emptied leaves the game
+ * ({@link UnitLifecycle#remove} with {@link RemovalCause#DEPLETED}). A worker delivers at a drop-off within its reach: the nearest completed unit of
+ * its owner whose type has the tag {@link UnitTag#RESOURCE_DEPOT} and accepts the carried kind ({@link UnitProperties#ACCEPTED_RESOURCES}, every kind
+ * when it names none); what it carries is added to the owner's amount of the kind ({@link EconomySystem#setAmount}). Distances of the searches are
+ * the Euclidean distances between the unit positions; equally near units go in slot order.
  * <p>
  * As a {@link CollisionSystem#BLOCKING} hook, the system lets two harvesting workers (each has a container to gather from or carries
  * resources) pass each other, so that workers going to and coming from a container do not block each other; for any other pair it gives no
@@ -407,7 +406,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
         carried.set(index, carried.get(index) + taken);
 
         if (amounts.get(containerIndex) == 0) {
-            UnitAccountingUtils.removeUnit(requireAttached(this.game), container, false);
+            requireAttached(this.game).getUnitLifecycle().remove(container, RemovalCause.DEPLETED);
         }
 
         return true;
@@ -457,8 +456,6 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
         IntColumn tagColumn = requireAttached(this.tags);
         IntColumn acceptedColumn = requireAttached(this.acceptedResources);
         int carriedKindIndex = requireAttached(this.carriedKinds).get(worker.getIndex()) - 1;
-        Game attachedGame = requireAttached(this.game);
-        ProductionSystem production = attachedGame.findSystem(ProductionSystem.KEY);
         Player owner = worker.getOwner();
         Unit nearest = null;
         long nearestDistance = Long.MAX_VALUE;
@@ -473,7 +470,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
 
             if (candidate.getOwner() != owner || typeIndex == TypeRegistry.NO_INDEX ||
                 !TypeSetProperty.contains(tagColumn, this.tagWordCount, typeIndex, this.depotTagIndex) ||
-                !this.accepts(acceptedColumn, typeIndex, carriedKindIndex) || production != null && production.isUnderConstruction(candidate)) {
+                !this.accepts(acceptedColumn, typeIndex, carriedKindIndex) || !candidate.isComplete()) {
                 continue;
             }
 

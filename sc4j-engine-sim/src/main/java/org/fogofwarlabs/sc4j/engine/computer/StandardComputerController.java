@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.computer;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.FactionProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
@@ -15,8 +14,10 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
@@ -69,10 +70,6 @@ import java.util.List;
  * draws no random value and allocates nothing after it is created.
  */
 public final class StandardComputerController implements ComputerController, StateHashContributor, SnapshotContributor {
-    /**
-     * The instruction limit of the animation programs the orders of the controller start.
-     */
-    private static final int INSTRUCTION_LIMIT = 0;
     /**
      * The distance in rings from the base at which the building search starts, so that buildings keep the base's surroundings free.
      */
@@ -367,7 +364,7 @@ public final class StandardComputerController implements ComputerController, Sta
                 this.counts[this.unitTypes.indexOf(planned)]++;
             }
 
-            if (base == null && type == this.townHall && !production.isUnderConstruction(unit)) {
+            if (base == null && type == this.townHall && unit.isComplete()) {
                 base = unit;
             }
         }
@@ -390,8 +387,8 @@ public final class StandardComputerController implements ComputerController, Sta
                 return;
             }
 
-            this.game.getSystem(OrderSystem.KEY).issue(unit, this.settings.getGatherOrder(), container.getPositionX(), container.getPositionY(), container,
-                                        INSTRUCTION_LIMIT);
+            this.game.getSystem(OrderSystem.KEY).issue(unit, this.settings.getGatherOrder(), container.getPositionX(), container.getPositionY(),
+                                                       container);
         }
     }
 
@@ -450,7 +447,7 @@ public final class StandardComputerController implements ComputerController, Sta
             UnitType type = producer.getType();
 
             if (producer.getOwner() != this.player || type == null || !table.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) ||
-                production.isUnderConstruction(producer) || production.getQueueLength(producer) >= QUEUE_TARGET) {
+                !producer.isComplete() || production.getQueueLength(producer) >= QUEUE_TARGET) {
                 continue;
             }
 
@@ -500,8 +497,8 @@ public final class StandardComputerController implements ComputerController, Sta
 
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
             if (unit.getOwner() == this.player && this.isFighter(unit) && this.isIdle(unit)) {
-                this.game.getSystem(OrderSystem.KEY).issue(unit, this.settings.getAttackMoveOrder(), target.getPositionX(), target.getPositionY(), null,
-                                            INSTRUCTION_LIMIT);
+                this.game.getSystem(OrderSystem.KEY).issue(unit, this.settings.getAttackMoveOrder(), target.getPositionX(), target.getPositionY(),
+                                                           null);
             }
         }
 
@@ -514,7 +511,7 @@ public final class StandardComputerController implements ComputerController, Sta
     private @Nullable Unit findEnemy(@NotNull Unit reference) {
         EntityPool<Unit> units = this.game.getPool(Unit.KIND);
         TypeTable<UnitType> table = this.game.getContent().getTable(UnitType.KIND);
-        CombatSystem combat = this.game.getSystem(CombatSystem.KEY);
+        PlayerRelations relations = this.game.getRelations();
         Unit nearestBuilding = null;
         Unit nearestUnit = null;
         long buildingDistance = Long.MAX_VALUE;
@@ -522,8 +519,9 @@ public final class StandardComputerController implements ComputerController, Sta
 
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
             UnitType type = unit.getType();
+            Player owner = unit.getOwner();
 
-            if (type == null || !combat.isEnemy(reference, unit)) {
+            if (type == null || owner == null || !relations.isEnemy(this.player, owner)) {
                 continue;
             }
 
@@ -566,7 +564,7 @@ public final class StandardComputerController implements ComputerController, Sta
                 return false;
             }
 
-            production.orderConstruction(unit, type, buildSite.getX(), buildSite.getY(), INSTRUCTION_LIMIT);
+            production.orderConstruction(unit, type, buildSite.getX(), buildSite.getY());
             this.counts[this.unitTypes.indexOf(type)]++;
 
             return true;
@@ -583,7 +581,8 @@ public final class StandardComputerController implements ComputerController, Sta
                 continue;
             }
 
-            if (unit.getType() == type && production.isUnderConstruction(unit) || production.getConstructionType(unit) == type) {
+            if (unit.getType() == type && unit.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION ||
+                production.getConstructionType(unit) == type) {
                 return true;
             }
         }

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.entity;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -15,11 +16,12 @@ import java.io.IOException;
 
 /**
  * Holds the engine fields of a unit: its identity (the pool slot, {@link #getIndex()}, whose generation the pool keeps), its owner, its type with
- * the type's index in the content of its game, and its position ({@link PositionedEntity}). Whether the unit is alive is the allocation state of
- * its slot.
+ * the type's index in the content of its game, its position ({@link PositionedEntity}) and its lifecycle state ({@link UnitLifecycleState}).
+ * Whether the unit is alive is the allocation state of its slot; a unit in the game has a state other than {@link UnitLifecycleState#REMOVED}.
  * <p>
- * The owner and the type change only through the unit lifecycle of the game ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle}), so
- * the systems that count units by owner and type stay consistent; the setters are internal. Everything a system keeps per unit (motion, orders,
+ * The owner, the type and the lifecycle state change only through the unit lifecycle of the game
+ * ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle}), so the systems that count units by owner and type stay consistent; the
+ * setters are internal. Everything a system keeps per unit (motion, orders,
  * hit points, spatial index nodes, production, harvest) is in the columns the system declares for {@link #KIND}. A mod whose units need fields
  * of their own extends this class and sets its factory for {@link #KIND} in the game definition.
  */
@@ -29,21 +31,29 @@ public class Unit extends PositionedEntity {
      */
     public static final @NotNull EntityKind<Unit> KIND = new EntityKind<>("units", Unit::new);
 
+    /**
+     * The lifecycle states by ordinal.
+     */
+    private static final @NotNull UnitLifecycleState @NotNull [] LIFECYCLE_STATES = UnitLifecycleState.values();
+
     private @Nullable Player owner;
     private @Nullable UnitType type;
     private int typeIndex;
+    private @NotNull UnitLifecycleState lifecycleState;
 
     /**
-     * Creates a {@link Unit} instance for one pool slot, without owner and type at {@code (0, 0)}.
+     * Creates a {@link Unit} instance for one pool slot, without owner and type at {@code (0, 0)}, not in the game
+     * ({@link UnitLifecycleState#REMOVED}).
      *
      * @param index the slot index, {@code 1} up to the pool capacity
      */
     public Unit(int index) {
         super(index);
 
-        this.owner     = null;
-        this.type      = null;
-        this.typeIndex = TypeRegistry.NO_INDEX;
+        this.owner          = null;
+        this.type           = null;
+        this.typeIndex      = TypeRegistry.NO_INDEX;
+        this.lifecycleState = UnitLifecycleState.REMOVED;
     }
 
     /**
@@ -90,9 +100,34 @@ public class Unit extends PositionedEntity {
         this.typeIndex = typeIndex;
     }
 
+    /**
+     * @return where the unit is in its life
+     */
+    public final @NotNull UnitLifecycleState getLifecycleState() {
+        return this.lifecycleState;
+    }
 
     /**
-     * Mixes this part of the simulation state into the hash: the position, the owner and the type ({@link ContentType#hashOf}).
+     * Sets where the unit is in its life. Only the unit lifecycle calls this.
+     *
+     * @param lifecycleState the lifecycle state
+     */
+    @ApiStatus.Internal
+    public final void setLifecycleState(@NotNull UnitLifecycleState lifecycleState) {
+        this.lifecycleState = lifecycleState;
+    }
+
+    /**
+     * @return {@code true} if the unit is complete ({@link UnitLifecycleState#COMPLETE}), {@code false} otherwise
+     */
+    public final boolean isComplete() {
+        return this.lifecycleState == UnitLifecycleState.COMPLETE;
+    }
+
+
+    /**
+     * Mixes this part of the simulation state into the hash: the position, the owner, the type ({@link ContentType#hashOf}) and the lifecycle
+     * state.
      *
      * @param hash the hash being computed
      */
@@ -102,10 +137,11 @@ public class Unit extends PositionedEntity {
 
         hash.mix(this.owner != null ? this.owner.getIndex() : -1);
         hash.mix(ContentType.hashOf(this.type));
+        hash.mix(this.lifecycleState.ordinal());
     }
 
     /**
-     * Writes this part of the simulation state: the position, the owner and the type index.
+     * Writes this part of the simulation state: the position, the owner, the type index and the lifecycle state.
      *
      * @param writer the writer of the snapshot
      */
@@ -115,13 +151,14 @@ public class Unit extends PositionedEntity {
 
         writer.writePlayer(this.owner);
         writer.writeType(this.type);
+        writer.writeInt(this.lifecycleState.ordinal());
     }
 
     /**
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or names no player or type of the game
+     * @throws IOException if the snapshot ends early or names no player, type or lifecycle state of the game
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -130,5 +167,13 @@ public class Unit extends PositionedEntity {
         this.owner     = reader.readPlayer();
         this.type      = reader.readType(UnitType.KIND);
         this.typeIndex = reader.getTypes().requireIndex(this.type);
+
+        int state = reader.readInt();
+
+        if (state < 0 || state >= LIFECYCLE_STATES.length) {
+            throw Exceptions.newIOException("The state snapshot names the unit lifecycle state {0}.", state);
+        }
+
+        this.lifecycleState = LIFECYCLE_STATES[state];
     }
 }

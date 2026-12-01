@@ -27,7 +27,7 @@ import java.io.IOException;
  * tick phase: a mod registers it under {@link AnimationSystem#KEY} and adds the phase where the animations run in its
  * tick.
  * {@snippet :
- * builder.useSystem(AnimationSystem.KEY, context -> new StandardAnimationSystem(effects, 1));
+ * builder.useSystem(AnimationSystem.KEY, context -> new StandardAnimationSystem(effects, 1, AnimationRunner.DEFAULT_INSTRUCTION_LIMIT));
  * builder.addTickPhase(AnimationSystem.KEY);
  *}
  * <p>
@@ -59,25 +59,44 @@ public final class StandardAnimationSystem implements AnimationSystem, StateHash
 
     private final @NotNull AnimationEffects effects;
     private final int callStackCapacity;
+    private final int instructionLimit;
 
     private @Nullable EntityPool<@NotNull Image> images;
     private @Nullable TypeTable<ImageType> imageTypes;
     private @Nullable AnimationRunner runner;
 
     /**
-     * Creates a {@link StandardAnimationSystem} instance for one game.
+     * Creates a {@link StandardAnimationSystem} instance for one game whose updates run at most {@link AnimationRunner#DEFAULT_INSTRUCTION_LIMIT}
+     * instructions.
      *
      * @param effects           the effects of this game
      * @param callStackCapacity the number of return positions each call stack holds, at least {@code 0}
      * @throws IllegalArgumentException if the call stack capacity is negative
      */
     public StandardAnimationSystem(@NotNull AnimationEffects effects, int callStackCapacity) {
+        this(effects, callStackCapacity, AnimationRunner.DEFAULT_INSTRUCTION_LIMIT);
+    }
+
+    /**
+     * Creates a {@link StandardAnimationSystem} instance for one game.
+     *
+     * @param effects           the effects of this game
+     * @param callStackCapacity the number of return positions each call stack holds, at least {@code 0}
+     * @param instructionLimit  the number of instructions one update of an image may run, at least {@code 1}
+     * @throws IllegalArgumentException if the call stack capacity is negative or the instruction limit is below {@code 1}
+     */
+    public StandardAnimationSystem(@NotNull AnimationEffects effects, int callStackCapacity, int instructionLimit) {
         if (callStackCapacity < 0) {
             throw Exceptions.newIllegalArgumentException("The call stack capacity must not be negative: {0}", callStackCapacity);
         }
 
+        if (instructionLimit < 1) {
+            throw Exceptions.newIllegalArgumentException("The instruction limit must be positive: {0}", instructionLimit);
+        }
+
         this.effects           = effects;
         this.callStackCapacity = callStackCapacity;
+        this.instructionLimit  = instructionLimit;
 
         this.images     = null;
         this.imageTypes = null;
@@ -98,7 +117,7 @@ public final class StandardAnimationSystem implements AnimationSystem, StateHash
 
         this.images     = pool;
         this.imageTypes = game.getContent().getTable(ImageType.KIND);
-        this.runner = new AnimationRunner(state, new ImageTarget(), this.effects, game.getRandom(), AnimationRunner.DEFAULT_INSTRUCTION_LIMIT);
+        this.runner     = new AnimationRunner(state, new ImageTarget(), this.effects, game.getRandom(), this.instructionLimit);
     }
 
     /**
@@ -117,6 +136,15 @@ public final class StandardAnimationSystem implements AnimationSystem, StateHash
     @Override
     public @NotNull AnimationState getState() {
         return this.requireRunner().getState();
+    }
+
+
+    /**
+     * @return the number of instructions one update of an image may run, the nested runs its instructions start included
+     */
+    @Override
+    public int getInstructionLimit() {
+        return this.instructionLimit;
     }
 
 

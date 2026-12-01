@@ -16,21 +16,19 @@ import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
-import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitAccountingUtils;
+import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
-import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.rules.RuleSet;
@@ -48,7 +46,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -61,27 +58,28 @@ import java.util.List;
  *}
  * <p>
  * Hit points are a unit column of this system with eight fraction bits ({@link #FRACTION_BITS}), as are the points of the damage layers; the table
- * values are whole points. Two units are enemies when both owners have a player slot in the setup that is not {@link ControllerKind#NEUTRAL} and the
- * slots' teams differ. A unit can attack only a target its owner detects ({@link VisibilitySystem#isDetected}), when the game has a visibility
- * system. A unit attacks a target with the first mount of its type ({@link UnitProperties#WEAPONS}) whose weapon filter
+ * values are whole points. A unit is an enemy of another when its owner treats the other's owner as an enemy ({@link PlayerRelations#isEnemy}); a
+ * unit without owner is nobody's enemy. A unit can attack only a target its owner detects ({@link VisibilitySystem#isDetected}), when the game has a
+ * visibility system. A unit attacks a target with the first mount of its type ({@link UnitProperties#WEAPONS}) whose weapon filter
  * ({@link WeaponProperties#TARGETS}) and mount filter both select the target's type, by its movement layer ({@link UnitProperties#MOVEMENT_LAYER})
- * and tags ({@link UnitProperties#TAGS}); a unit without type is never a target. The range is the Euclidean distance between the collision boxes
- * of the two unit types around the unit positions ({@link UnitProperties#COLLISION}, {@code 0} when they touch; a unit without type is its
- * position), from the weapon's minimum range up to its maximum range after the {@link Stat#WEAPON_RANGE} modifiers. Each mount of a unit has its
- * own cooldown in its unit column ({@link #getReadyTickColumn}); a mount fires when its column says it is ready, and is ready again after the
- * weapon's cooldown after the {@link Stat#WEAPON_COOLDOWN} modifiers, at least one tick. A unit acquires the nearest unit it can attack within its
- * target acquisition range after the {@link Stat#TARGET_ACQUISITION_RANGE} modifiers ({@link #findTarget}). The modifiers are the content's rule
- * set ({@link RuleSet}).
+ * and tags ({@link UnitProperties#TAGS}); a unit without type is never a target. The range is the Euclidean distance between the collision boxes of
+ * the two unit types around the unit positions ({@link UnitProperties#COLLISION}, {@code 0} when they touch; a unit without type is its position),
+ * from the weapon's minimum range up to its maximum range after the {@link Stat#WEAPON_RANGE} modifiers. Each mount of a unit has its own cooldown in
+ * its unit column ({@link #getReadyTickColumn}); a mount fires when its column says it is ready, and is ready again after the weapon's cooldown after
+ * the {@link Stat#WEAPON_COOLDOWN} modifiers, at least one tick. A unit acquires the nearest unit it can attack within its target acquisition range
+ * after the {@link Stat#TARGET_ACQUISITION_RANGE} modifiers ({@link #findTarget}). The modifiers are the content's rule set ({@link RuleSet}).
  * <p>
  * A weapon hit ({@link #dealWeaponDamage}): the damage is the weapon damage after the {@link Stat#WEAPON_DAMAGE} modifiers times the damage factor.
  * The damage layers of the hit unit's type ({@link RuleSet#getDamageLayers}) take their parts first, in chain order, each by its own rules
  * ({@link DamageLayer#absorbDamage}), and lose the absorbed points at once; the armor ({@link Stat#ARMOR}) is taken off the rest, at most down to
  * {@code 0}. The {@link #DAMAGE_SCALE} hooks then change the rest by the weapon's damage kind, and a hit no layer absorbed any of deals at least the
  * minimum damage of the settings ({@link Builder#setMinimumDamage}, {@code 0} unless the mod sets one). Damage that leaves no hit point kills the
- * unit ({@link UnitAccountingUtils#removeUnit} as a death): the unit lifecycle announces its death ({@link UnitLifecycle#notifyDying},
- * {@link UnitLifecycle#notifyRemoved}), the owner loses its capacity ({@link EconomySystem}) and its unit counts, the unit leaves the spatial index,
- * its orders ({@link OrderSystem#removeOrders}) and its movement, loses its owner and its pool slot is freed. A unit that kills another, by a hit or
- * a projectile it launched while it still lives, counts the kill in its {@link #KILL_COUNT} column ({@link #getKillCount}).
+ * unit: the unit lifecycle removes it as a death ({@link UnitLifecycle#remove} with {@link RemovalCause#DEATH}), and every system that keeps
+ * per-unit state hears it. A unit that kills another, by a hit or a projectile it launched while it still lives, counts the kill in its
+ * {@link #KILL_COUNT} column ({@link #getKillCount}).
+ * <p>
+ * The system hears the unit lifecycle ({@link UnitLifecycleListener}): a spawned unit gets the hit points of its type after the
+ * {@link Stat#HIT_POINTS} modifiers and every damage layer of its type full ({@link DamageLayer#getMaximumPoints}).
  * <p>
  * A hit first asks the {@link #MISS} hooks in registration order whether it misses its target; without an answer it hits. A missed hit deals no
  * damage at all. A weapon with a splash profile ({@link WeaponProperties#SPLASH}) hits every unit around the point of the hit (the target's
@@ -93,7 +91,7 @@ import java.util.List;
  * Determinism contract: the system draws no random value and allocates nothing after it is attached; the miss and damage scale hooks run in
  * registration order. Its state is the engine unit fields and its unit columns, which the unit pool mixes into the state hash.
  */
-public final class StandardCombatSystem implements CombatSystem {
+public final class StandardCombatSystem implements CombatSystem, UnitLifecycleListener {
     /**
      * The number of fraction bits of hit points, damage layer points and damage.
      */
@@ -129,10 +127,6 @@ public final class StandardCombatSystem implements CombatSystem {
      * The mount index of a unit that has no mount for a target.
      */
     private static final int NO_MOUNT = -1;
-    /**
-     * The team of a unit owner without a player slot in the setup.
-     */
-    private static final int NO_TEAM = -1;
     /**
      * The smallest number of ticks between two shots of a weapon.
      */
@@ -256,7 +250,6 @@ public final class StandardCombatSystem implements CombatSystem {
     private @Nullable StatQuery<UnitType> unitQuery;
     private @Nullable StatQuery<WeaponType> weaponQuery;
     private @NotNull UnitList splashUnits;
-    private int @NotNull [] teams;
     private final @NotNull DamageHit hit;
 
     private final @NotNull UnitFilter targetFilter;
@@ -302,7 +295,6 @@ public final class StandardCombatSystem implements CombatSystem {
         this.unitQuery   = null;
         this.weaponQuery = null;
         this.splashUnits = new UnitList(1);
-        this.teams       = new int[0];
         this.hit         = new DamageHit();
 
         this.targetFilter  = this::isTargetCandidate;
@@ -346,7 +338,7 @@ public final class StandardCombatSystem implements CombatSystem {
      * <p>
      * Binds the content, the rule set, the unit pool with this system's columns, the miss and damage scale hooks and the visibility system if
      * the game has one; resolves the mounts and filters of every unit type and the filter and splash profile of every weapon type; holds the
-     * list of the units a splash reaches, and reads the team of each player slot that is not neutral.
+     * list of the units a splash reaches.
      *
      * @param game the game
      * @throws IllegalArgumentException if the unit pool lacks a column of this system ({@link #declareColumns}), also for a unit type with more mounts
@@ -428,15 +420,6 @@ public final class StandardCombatSystem implements CombatSystem {
         this.unitQuery   = new StatQuery<>(gameContent);
         this.weaponQuery = new StatQuery<>(gameContent);
         this.splashUnits = new UnitList(game.getPool(Unit.KIND).getCapacity());
-        this.teams       = new int[game.getPlayerCount()];
-
-        Arrays.fill(this.teams, NO_TEAM);
-
-        for (PlayerSlot slot : game.getPlayers()) {
-            if (slot.getSlotIndex() < this.teams.length && slot.getControllerKind() != ControllerKind.NEUTRAL) {
-                this.teams[slot.getSlotIndex()] = slot.getTeam();
-            }
-        }
     }
 
     /**
@@ -464,20 +447,35 @@ public final class StandardCombatSystem implements CombatSystem {
     }
 
     /**
-     * Checks whether a unit treats another unit as an enemy.
+     * Called when a unit is spawned: it has its owner, type and position and is
+     * {@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#SPAWNED}; its pool columns hold their reset values.
      * <p>
-     * The standard rule compares the teams of the owners' player slots.
+     * Gives the unit the hit points of its type after its owner's {@link Stat#HIT_POINTS} modifiers and fills every damage layer of its type.
      *
-     * @param unit      the unit
-     * @param otherUnit the other unit
-     * @return {@code true} if the owners are enemies, {@code false} otherwise
+     * @param unit the spawned unit
+     * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public boolean isEnemy(@NotNull Unit unit, @NotNull Unit otherUnit) {
-        int team = this.getTeam(unit.getOwner());
-        int otherTeam = this.getTeam(otherUnit.getOwner());
+    public void onSpawned(@NotNull Unit unit) {
+        Game attachedGame = requireAttached(this.game);
+        Player owner = unit.getOwner();
+        UnitType type = unit.getType();
 
-        return team != NO_TEAM && otherTeam != NO_TEAM && team != otherTeam;
+        if (owner == null || type == null) {
+            return;
+        }
+
+        int hitPoints = attachedGame.getContent().getTable(UnitType.KIND).get(UnitProperties.HIT_POINTS, type);
+        int modified = requireAttached(this.rules).apply(Stat.HIT_POINTS, requireAttached(this.unitQuery).set(owner, type, type, unit), hitPoints);
+        List<DamageLayer> damageLayers = requireAttached(this.rules).getDamageLayers(type);
+
+        this.setHitPoints(unit, modified << FRACTION_BITS);
+
+        for (int index = 0; index < damageLayers.size(); index++) {
+            DamageLayer layer = damageLayers.get(index);
+
+            layer.setPoints(attachedGame, unit, layer.getMaximumPoints(attachedGame, unit));
+        }
     }
 
     /**
@@ -607,14 +605,13 @@ public final class StandardCombatSystem implements CombatSystem {
      * it moves the unit after the target ({@link MovementSystem#setTargetUnit}), which makes it movable again. The pursuit ends for a unit that
      * cannot move (top speed {@code 0}).
      *
-     * @param unit             the attacking unit
-     * @param targetUnit       the target unit
-     * @param instructionLimit the instruction limit of each animation program run the pursuit starts
+     * @param unit       the attacking unit
+     * @param targetUnit the target unit
      * @return {@code true} if the pursuit goes on, {@code false} if it ended: the unit arrived without reaching the target, or another system took the unit over
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public boolean pursueTarget(@NotNull Unit unit, @NotNull Unit targetUnit, int instructionLimit) {
+    public boolean pursueTarget(@NotNull Unit unit, @NotNull Unit targetUnit) {
         Game attachedGame = requireAttached(this.game);
         MovementSystem movement = attachedGame.getSystem(MovementSystem.KEY);
 
@@ -643,14 +640,13 @@ public final class StandardCombatSystem implements CombatSystem {
      * <p>
      * The standard damage has eight fraction bits; a unit without hit points takes none.
      *
-     * @param targetUnit       the damaged unit
-     * @param amount           the damage, in the implementation's fixed-point unit
-     * @param attackerUnit     the attacking unit, or {@code null} without attacker
-     * @param instructionLimit the instruction limit of each animation program run the damage starts
+     * @param targetUnit   the damaged unit
+     * @param amount       the damage, in the implementation's fixed-point unit
+     * @param attackerUnit the attacking unit, or {@code null} without attacker
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public void dealDamage(@NotNull Unit targetUnit, int amount, @Nullable Unit attackerUnit, int instructionLimit) {
+    public void dealDamage(@NotNull Unit targetUnit, int amount, @Nullable Unit attackerUnit) {
         if (this.getHitPoints(targetUnit) <= 0) {
             return;
         }
@@ -669,7 +665,7 @@ public final class StandardCombatSystem implements CombatSystem {
             kills.set(attackerUnit.getIndex(), kills.get(attackerUnit.getIndex()) + 1);
         }
 
-        UnitAccountingUtils.removeUnit(requireAttached(this.game), targetUnit, true);
+        requireAttached(this.game).getUnitLifecycle().remove(targetUnit, RemovalCause.DEATH);
     }
 
     /**
@@ -801,13 +797,12 @@ public final class StandardCombatSystem implements CombatSystem {
      * projectile launches it when the game has a projectile system ({@link ProjectileSystem#launch}), which hits on arrival; otherwise the target
      * takes the weapon hit at once ({@link #dealWeaponDamage}). The mount then waits for the weapon's cooldown.
      *
-     * @param unit             the attacking unit
-     * @param targetUnit       the target unit
-     * @param instructionLimit the instruction limit of each animation program run the hit starts
+     * @param unit       the attacking unit
+     * @param targetUnit the target unit
      * @return {@code true} if the weapon fired, {@code false} otherwise
      * @throws IllegalStateException if the system is not attached
      */
-    public boolean fireWeapon(@NotNull Unit unit, @NotNull Unit targetUnit, int instructionLimit) {
+    public boolean fireWeapon(@NotNull Unit unit, @NotNull Unit targetUnit) {
         if (!this.canAttack(unit, targetUnit) || !this.isInRange(unit, targetUnit)) {
             return false;
         }
@@ -834,8 +829,8 @@ public final class StandardCombatSystem implements CombatSystem {
         ProjectileSystem projectiles = attachedGame.findSystem(ProjectileSystem.KEY);
 
         if (projectiles == null || weaponTable.get(WeaponProperties.PROJECTILE, weapon) == null ||
-            !projectiles.launch(weapon, unit, targetUnit, instructionLimit)) {
-            this.dealWeaponDamage(weapon, unit, targetUnit, instructionLimit);
+            !projectiles.launch(weapon, unit, targetUnit)) {
+            this.dealWeaponDamage(weapon, unit, targetUnit);
         }
 
         return true;
@@ -850,15 +845,14 @@ public final class StandardCombatSystem implements CombatSystem {
      * minimum damage, as the class description says; without attacker the weapon's table damage counts. A splash weapon hits around the
      * target's position.
      *
-     * @param weapon           the weapon
-     * @param attackerUnit     the attacking unit, or {@code null} if it no longer lives
-     * @param targetUnit       the hit unit
-     * @param instructionLimit the instruction limit of each animation program run the hit starts
+     * @param weapon       the weapon
+     * @param attackerUnit the attacking unit, or {@code null} if it no longer lives
+     * @param targetUnit   the hit unit
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public void dealWeaponDamage(@NotNull WeaponType weapon, @Nullable Unit attackerUnit, @NotNull Unit targetUnit, int instructionLimit) {
-        this.dealWeaponDamageAt(weapon, attackerUnit, targetUnit, targetUnit.getPositionX(), targetUnit.getPositionY(), instructionLimit);
+    public void dealWeaponDamage(@NotNull WeaponType weapon, @Nullable Unit attackerUnit, @NotNull Unit targetUnit) {
+        this.dealWeaponDamageAt(weapon, attackerUnit, targetUnit, targetUnit.getPositionX(), targetUnit.getPositionY());
     }
 
     /**
@@ -869,17 +863,15 @@ public final class StandardCombatSystem implements CombatSystem {
      * The standard hit asks the miss hooks for a target, then hits the target alone, or with a splash weapon every unit around the point the
      * splash reaches, as the class description says.
      *
-     * @param weapon           the weapon
-     * @param attackerUnit     the attacking unit, or {@code null} if it no longer lives
-     * @param targetUnit       the unit hit at the point, or {@code null} if the hit lands on no unit
-     * @param x                the x coordinate of the point
-     * @param y                the y coordinate of the point
-     * @param instructionLimit the instruction limit of each animation program run the hit starts
+     * @param weapon       the weapon
+     * @param attackerUnit the attacking unit, or {@code null} if it no longer lives
+     * @param targetUnit   the unit hit at the point, or {@code null} if the hit lands on no unit
+     * @param x            the x coordinate of the point
+     * @param y            the y coordinate of the point
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public void dealWeaponDamageAt(@NotNull WeaponType weapon, @Nullable Unit attackerUnit, @Nullable Unit targetUnit, int x, int y,
-                                   int instructionLimit) {
+    public void dealWeaponDamageAt(@NotNull WeaponType weapon, @Nullable Unit attackerUnit, @Nullable Unit targetUnit, int x, int y) {
         if (targetUnit != null && this.isMiss(weapon, attackerUnit, targetUnit)) {
             return;
         }
@@ -889,7 +881,7 @@ public final class StandardCombatSystem implements CombatSystem {
 
         if (splash.isEmpty()) {
             if (targetUnit != null) {
-                this.dealHit(weapon, attackerUnit, targetUnit, PERCENT, instructionLimit);
+                this.dealHit(weapon, attackerUnit, targetUnit, PERCENT);
             }
 
             return;
@@ -904,7 +896,7 @@ public final class StandardCombatSystem implements CombatSystem {
             long distanceY = unit.getPositionY() - y;
             int share = splash.getPercentAt(distanceX * distanceX + distanceY * distanceY);
 
-            this.dealHit(weapon, attackerUnit, unit, unit == targetUnit ? Math.max(share, innerPercent) : share, instructionLimit);
+            this.dealHit(weapon, attackerUnit, unit, unit == targetUnit ? Math.max(share, innerPercent) : share);
         }
     }
 
@@ -968,7 +960,7 @@ public final class StandardCombatSystem implements CombatSystem {
     /**
      * Deals one hit's share of a weapon's damage to a unit, reduced by its damage layers and armor and changed by the damage scale hooks.
      */
-    private void dealHit(@NotNull WeaponType weapon, @Nullable Unit attackerUnit, @NotNull Unit targetUnit, int share, int instructionLimit) {
+    private void dealHit(@NotNull WeaponType weapon, @Nullable Unit attackerUnit, @NotNull Unit targetUnit, int share) {
         if (this.getHitPoints(targetUnit) <= 0) {
             return;
         }
@@ -1025,7 +1017,7 @@ public final class StandardCombatSystem implements CombatSystem {
             damage = this.minimumDamage;
         }
 
-        this.dealDamage(targetUnit, damage, attackerUnit, instructionLimit);
+        this.dealDamage(targetUnit, damage, attackerUnit);
     }
 
     private boolean isTargetCandidate(@NotNull Unit candidate) {
@@ -1048,8 +1040,14 @@ public final class StandardCombatSystem implements CombatSystem {
         return type != null ? requireAttached(this.unitTypes).indexOf(type) : TypeRegistry.NO_INDEX;
     }
 
-    private int getTeam(@Nullable Player owner) {
-        return owner != null && owner.getIndex() < this.teams.length ? this.teams[owner.getIndex()] : NO_TEAM;
+    /**
+     * Checks whether the owner of a unit treats the owner of another unit as an enemy; a unit without owner is nobody's enemy.
+     */
+    private boolean isEnemy(@NotNull Unit unit, @NotNull Unit otherUnit) {
+        Player owner = unit.getOwner();
+        Player otherOwner = otherUnit.getOwner();
+
+        return owner != null && otherOwner != null && requireAttached(this.game).getRelations().isEnemy(owner, otherOwner);
     }
 
     private @NotNull IntColumn getReadyTicks(int mountIndex) {

@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
@@ -72,13 +73,12 @@ final class StandardVisibilitySystemTest {
     }
 
     private static @NotNull Unit createUnit(@NotNull Game game, int playerIndex, int x, int y) {
-        Unit unit = game.getPool(Unit.KIND).allocate();
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(game.getPlayer(playerIndex), SCOUT, x, y);
 
         Assertions.assertNotNull(unit);
 
-        game.getUnitLifecycle().setOwner(unit, game.getPlayer(playerIndex));
-        game.getUnitLifecycle().setType(unit, SCOUT);
-        unit.setPosition(x, y);
+        lifecycle.complete(unit);
 
         return unit;
     }

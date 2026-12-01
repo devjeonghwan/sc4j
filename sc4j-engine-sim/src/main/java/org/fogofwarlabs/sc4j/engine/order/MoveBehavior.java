@@ -75,7 +75,7 @@ public final class MoveBehavior implements OrderBehavior<OrderContext> {
 
         if (arrived || movement.isAtDestination(unit)) {
             movement.stop(unit);
-            context.getOrders().finishOrder(unit, context.getInstructionLimit());
+            context.getOrders().finishOrder(unit);
         }
     }
 }

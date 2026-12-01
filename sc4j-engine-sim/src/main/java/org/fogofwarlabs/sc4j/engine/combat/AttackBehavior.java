@@ -5,14 +5,14 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderBehavior;
 import org.fogofwarlabs.sc4j.engine.order.OrderContext;
-import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Attacks the target unit of the current order with the standard combat system: the engine default behavior of an attack order. A mod
  * registers it for its attack order type.
  * {@snippet :
- * new StandardOrderSystem((game, behaviors) -> behaviors.register(attack, new AttackBehavior((StandardCombatSystem) game.getSystem(CombatSystem.KEY))));
+ * new StandardOrderSystem((game, behaviors) -> behaviors.register(attack, new AttackBehavior((StandardCombatSystem)
+ * game.getSystem(CombatSystem.KEY))));
  *}
  * <p>
  * Each update ends the order when there is no target or the unit cannot attack it ({@link CombatSystem#canAttack}); the order system's next
@@ -44,15 +44,14 @@ public final class AttackBehavior implements OrderBehavior<OrderContext> {
     public void update(@NotNull OrderContext context, @NotNull Unit unit) {
         Game game = context.getGame();
         Unit target = context.getOrders().getOrderTargetUnit(unit);
-        int instructionLimit = context.getInstructionLimit();
 
-        if (target == null || !this.combat.canAttack(unit, target) || !this.combat.pursueTarget(unit, target, instructionLimit)) {
+        if (target == null || !this.combat.canAttack(unit, target) || !this.combat.pursueTarget(unit, target)) {
             game.getSystem(MovementSystem.KEY).getMotionState().setImmovable(unit, false);
-            context.getOrders().finishOrder(unit, instructionLimit);
+            context.getOrders().finishOrder(unit);
 
             return;
         }
 
-        this.combat.fireWeapon(unit, target, instructionLimit);
+        this.combat.fireWeapon(unit, target);
     }
 }

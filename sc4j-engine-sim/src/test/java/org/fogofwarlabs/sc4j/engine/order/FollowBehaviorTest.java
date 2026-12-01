@@ -10,7 +10,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.*;
-import org.fogofwarlabs.sc4j.engine.movement.MotionState;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
@@ -27,7 +27,6 @@ final class FollowBehaviorTest {
     private static final int ORDER_LIMIT = 4;
     private static final int FOLLOW_RANGE = 16;
     private static final int FRAME_LIMIT = 200;
-    private static final int INSTRUCTION_LIMIT = 0;
 
     private static final int TOP_SPEED = 512;
     private static final int ACCELERATION = 64;
@@ -58,7 +57,7 @@ final class FollowBehaviorTest {
         Unit target = this.createUnit(game, this.soldier, 200, 40);
         Unit follower = this.createUnit(game, this.soldier, 20, 40);
 
-        orders.issue(follower, this.follow, 0, 0, target, INSTRUCTION_LIMIT);
+        orders.issue(follower, this.follow, 0, 0, target);
 
         for (int tick = 0; tick < FRAME_LIMIT; tick++) {
             simulation.tick();
@@ -78,7 +77,7 @@ final class FollowBehaviorTest {
         Unit target = this.createUnit(game, this.transport, 200, 40);
         Unit follower = this.createUnit(game, this.soldier, 20, 40);
 
-        orders.issue(follower, this.follow, 0, 0, target, INSTRUCTION_LIMIT);
+        orders.issue(follower, this.follow, 0, 0, target);
         simulation.tick();
 
         Assertions.assertSame(this.enter, orders.getOrderType(follower));
@@ -93,30 +92,21 @@ final class FollowBehaviorTest {
         Simulation simulation = new Simulation(game);
         Unit follower = this.createUnit(game, this.soldier, 20, 40);
 
-        orders.issue(follower, this.follow, 0, 0, null, INSTRUCTION_LIMIT);
+        orders.issue(follower, this.follow, 0, 0, null);
         simulation.tick();
 
         Assertions.assertSame(this.guard, orders.getOrderType(follower));
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, @NotNull UnitType type, int x, int y) {
-        Unit unit = game.getPool(Unit.KIND).allocate();
-        MotionState motion = game.getSystem(MovementSystem.KEY).getMotionState();
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(game.getPlayer(0), type, x, y);
 
         Assertions.assertNotNull(unit);
 
-        game.getUnitLifecycle().setOwner(unit, game.getPlayer(0));
-        game.getUnitLifecycle().setType(unit, type);
-        motion.setMotionProfile(unit, this.walker);
-        unit.setPosition(x, y);
-        motion.setMovementDestinationX(unit, x);
-        motion.setMovementDestinationY(unit, y);
-        motion.setMovementWaypointX(unit, x);
-        motion.setMovementWaypointY(unit, y);
-        motion.setDirectionTargetX(unit, x);
-        motion.setDirectionTargetY(unit, y);
-        game.getSystem(MovementSystem.KEY).recalculateSpeed(unit, INSTRUCTION_LIMIT);
-        game.getSystem(OrderSystem.KEY).finishOrder(unit, INSTRUCTION_LIMIT);
+        lifecycle.complete(unit);
+        game.getSystem(MovementSystem.KEY).getMotionState().setMotionProfile(unit, this.walker);
+        game.getSystem(MovementSystem.KEY).recalculateSpeed(unit);
 
         return unit;
     }
@@ -161,12 +151,12 @@ final class FollowBehaviorTest {
      * Creates the follow target hook that orders a unit following a transport to enter it.
      */
     private @NotNull FollowTargetHook createEnterTransport(@NotNull OrderSystem orders) {
-        return (unit, target, instructionLimit) -> {
+        return (unit, target) -> {
             if (target.getType() != this.transport) {
                 return false;
             }
 
-            orders.issue(unit, this.enter, 0, 0, target, instructionLimit);
+            orders.issue(unit, this.enter, 0, 0, target);
 
             return true;
         };
@@ -175,7 +165,7 @@ final class FollowBehaviorTest {
     private static void updateOrders(@NotNull Game game) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            game.getSystem(OrderSystem.KEY).update(unit, INSTRUCTION_LIMIT);
+            game.getSystem(OrderSystem.KEY).update(unit);
         }
     }
 }

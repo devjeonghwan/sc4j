@@ -91,7 +91,7 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext> {
 
         if (this.hasArrived(context, unit)) {
             context.getGame().getSystem(MovementSystem.KEY).stop(unit);
-            context.getOrders().finishOrder(unit, context.getInstructionLimit());
+            context.getOrders().finishOrder(unit);
         }
     }
 
@@ -124,13 +124,13 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext> {
             context.getOrders().setOrderTargetUnit(unit, target);
         }
 
-        if (!this.combat.pursueTarget(unit, target, context.getInstructionLimit())) {
+        if (!this.combat.pursueTarget(unit, target)) {
             this.resume(context, movement, unit);
 
             return false;
         }
 
-        this.combat.fireWeapon(unit, target, context.getInstructionLimit());
+        this.combat.fireWeapon(unit, target);
 
         return true;
     }

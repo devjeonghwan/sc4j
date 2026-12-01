@@ -93,7 +93,7 @@ final class StandardHarvestSystemTest {
         Assertions.assertSame(first, harvest.findResourceContainer(this.gold, 200, 100, SEARCH_RANGE));
         Assertions.assertSame(hallUnit, harvest.findDropOff(worker));
 
-        orders.issue(worker, this.gather, first.getPositionX(), first.getPositionY(), first, 0);
+        orders.issue(worker, this.gather, first.getPositionX(), first.getPositionY(), first);
 
         int carriedMaximum = 0;
 
@@ -140,7 +140,7 @@ final class StandardHarvestSystemTest {
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int player, @NotNull UnitType type, int x, int y) {
-        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(player), type, x, y, 0);
+        Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(player), type, x, y);
 
         Assertions.assertNotNull(unit);
 
@@ -233,7 +233,7 @@ final class StandardHarvestSystemTest {
         while (unit != null) {
             Unit next = game.getPool(Unit.KIND).getNextUsed(unit);
 
-            game.getSystem(OrderSystem.KEY).update(unit, 0);
+            game.getSystem(OrderSystem.KEY).update(unit);
 
             unit = next;
         }

@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
  */
 final class DeclarativeRequirementSystemTest {
     private static final int PLAYER = 0;
+    private static final int UNIT_LIMIT = 4;
     /**
      * Garrison a unit in a building: an action a mod declares, whose built-in condition needs an acting unit.
      */
@@ -43,9 +44,9 @@ final class DeclarativeRequirementSystemTest {
     }
 
     private static @NotNull Unit createUnit(@NotNull Game game, @NotNull UnitType type) {
-        Unit unit = new Unit(1);
+        Unit unit = game.getUnitLifecycle().spawn(game.getPlayer(PLAYER), type, 0, 0);
 
-        game.getUnitLifecycle().setType(unit, type);
+        Assertions.assertNotNull(unit);
 
         return unit;
     }
@@ -67,7 +68,7 @@ final class DeclarativeRequirementSystemTest {
         this.armor      = new UpgradeType(ContentId.of("test", "armor"));
         this.charge     = new TechType(ContentId.of("test", "charge"));
         this.patrol     = new OrderType(ContentId.of("test", "patrol"));
-        this.definition = new GameDefinition.Builder();
+        this.definition = new GameDefinition.Builder().setPoolCapacity(Unit.KIND, UNIT_LIMIT);
 
         this.definition.getContent().register(this.worker);
         this.definition.getContent().register(this.barracks);

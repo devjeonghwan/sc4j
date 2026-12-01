@@ -10,8 +10,6 @@ import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.mod.ModGames;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps;
-import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.trigger.PlayerOutcome;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -93,28 +91,5 @@ public final class DemoModGames implements ModGames {
     @Override
     public @NotNull Game createGame(@NotNull GameSetup setup) {
         return this.games.createGame(setup);
-    }
-
-    /**
-     * Checks whether a game is decided.
-     *
-     * @param game the game
-     * @return {@code true} if the game is decided and runs no further, {@code false} otherwise
-     */
-    @Override
-    public boolean isOver(@NotNull Game game) {
-        return DemoGames.isOver(game);
-    }
-
-    /**
-     * Returns the outcome of a player of a game.
-     *
-     * @param game   the game
-     * @param player the player
-     * @return the outcome, {@link PlayerOutcome#PLAYING} while the player plays on
-     */
-    @Override
-    public @NotNull PlayerOutcome getOutcome(@NotNull Game game, @NotNull Player player) {
-        return DemoGames.getOutcome(game, player);
     }
 }

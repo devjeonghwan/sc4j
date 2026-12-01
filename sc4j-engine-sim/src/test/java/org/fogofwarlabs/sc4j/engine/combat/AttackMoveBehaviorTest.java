@@ -39,7 +39,7 @@ final class AttackMoveBehaviorTest {
 
     private static void updateOrders(@NotNull Game game) {
         for (Unit unit = game.getPool(Unit.KIND).getFirstUsed(); unit != null; unit = game.getPool(Unit.KIND).getNextUsed(unit)) {
-            game.getSystem(OrderSystem.KEY).update(unit, 0);
+            game.getSystem(OrderSystem.KEY).update(unit);
         }
     }
 
@@ -72,7 +72,7 @@ final class AttackMoveBehaviorTest {
         Unit unit = this.createUnit(game, 0, this.soldier, 20, 100);
         Unit enemy = this.createUnit(game, 1, this.peasant, 200, 150);
 
-        orders.issue(unit, this.attackMove, 400, 100, null, 0);
+        orders.issue(unit, this.attackMove, 400, 100, null);
 
         for (int tick = 0; tick < FRAME_LIMIT && orders.getOrderType(unit) != this.idle; tick++) {
             simulation.tick();
@@ -93,7 +93,7 @@ final class AttackMoveBehaviorTest {
         boolean reachedFarEnd = false;
         boolean returned = false;
 
-        orders.issue(unit, this.patrol, 200, 100, null, 0);
+        orders.issue(unit, this.patrol, 200, 100, null);
 
         for (int tick = 0; tick < FRAME_LIMIT && !returned; tick++) {
             simulation.tick();
@@ -113,7 +113,7 @@ final class AttackMoveBehaviorTest {
         Unit unit = this.createUnit(game, 0, this.soldier, 100, 100);
         Unit far = this.createUnit(game, 1, this.peasant, 100 + ACQUISITION_RANGE - 10, 100);
 
-        orders.issue(unit, this.holdPosition, 0, 0, null, 0);
+        orders.issue(unit, this.holdPosition, 0, 0, null);
         this.runTicks(game, 100);
 
         Assertions.assertEquals(100, unit.getPositionX());
@@ -139,7 +139,7 @@ final class AttackMoveBehaviorTest {
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int player, @NotNull UnitType type, int x, int y) {
-        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(player), type, x, y, 0);
+        Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(player), type, x, y);
 
         Assertions.assertNotNull(unit);
 

@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
@@ -16,6 +17,8 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
+import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -36,7 +39,10 @@ import org.jetbrains.annotations.Nullable;
  *        .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
  *}
  * <p>
- * The system declares the motion columns of the units ({@link MotionState}) and the column of the unit each unit follows.
+ * The system declares the motion columns of the units ({@link MotionState}) and the column of the unit each unit follows. It hears the unit
+ * lifecycle ({@link UnitLifecycleListener}): a spawned unit gets the motion profile of its type ({@link UnitProperties#MOTION_PROFILE}), stands at
+ * its position with its destination, waypoint and direction target there, and gets its speed ({@link #recalculateSpeed}); a unit that changes
+ * type gets the new type's motion profile and speed; a unit that is removed or changes owner stops ({@link #stop}).
  * <p>
  * Without a path finding system a unit moves straight to its destination: the waypoint and the direction target are the destination. With a path
  * finding system ({@link PathfindingSystem#KEY}) a unit on a movement layer with pathing ({@link UnitLayerRules#hasPathing}) follows its path: before
@@ -56,7 +62,7 @@ import org.jetbrains.annotations.Nullable;
  * {@link MovementSystem#TRANSPORT_PICKUP} hooks in registration order until one answers, and allocate nothing. The motion state and the followed
  * units are columns of the unit pool, part of its hash and snapshot; the paths are part of the path finding system's.
  */
-public final class StandardMovementSystem implements MovementSystem, TickPhase {
+public final class StandardMovementSystem implements MovementSystem, TickPhase, UnitLifecycleListener {
     /**
      * The unit column of the unit each unit follows, none for a unit that does not follow.
      */
@@ -284,12 +290,11 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase {
      * {@link Stat#TOP_SPEED} and {@link Stat#ACCELERATION} modifiers, the turn rate as it is. A unit without a motion profile gets {@code 0} for all
      * of them; it runs no animation program.
      *
-     * @param unit             the unit
-     * @param instructionLimit the instruction limit of each animation program run the recalculation starts
+     * @param unit the unit
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public void recalculateSpeed(@NotNull Unit unit, int instructionLimit) {
+    public void recalculateSpeed(@NotNull Unit unit) {
         MotionState state = requireAttached(this.motion);
         MotionProfile motionProfile = state.getMotionProfile(unit);
         int topSpeed = 0;
@@ -318,6 +323,78 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase {
         state.setTopSpeed(unit, topSpeed);
         state.setAcceleration(unit, acceleration);
         state.setTurnRate(unit, turnRate);
+    }
+
+    /**
+     * Called when a unit is spawned: it has its owner, type and position and is
+     * {@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#SPAWNED}; its pool columns hold their reset values.
+     * <p>
+     * Gives the unit the motion profile of its type, makes it stand at its position and recalculates its speed.
+     *
+     * @param unit the spawned unit
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void onSpawned(@NotNull Unit unit) {
+        MotionState state = requireAttached(this.motion);
+        int positionX = unit.getPositionX();
+        int positionY = unit.getPositionY();
+
+        this.setMotionProfile(unit);
+
+        state.setFixedPositionX(unit, positionX << MotionModel.FRACTION_BITS);
+        state.setFixedPositionY(unit, positionY << MotionModel.FRACTION_BITS);
+        state.setMovementDestinationX(unit, positionX);
+        state.setMovementDestinationY(unit, positionY);
+        state.setMovementWaypointX(unit, positionX);
+        state.setMovementWaypointY(unit, positionY);
+        state.setDirectionTargetX(unit, positionX);
+        state.setDirectionTargetY(unit, positionY);
+
+        this.recalculateSpeed(unit);
+    }
+
+    /**
+     * Called when a unit leaves the game, before its slot is freed: it still has its owner, its type and the lifecycle state it had.
+     * <p>
+     * Stops the unit.
+     *
+     * @param unit  the removed unit
+     * @param cause why the unit leaves the game
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void onRemoved(@NotNull Unit unit, @NotNull RemovalCause cause) {
+        this.stop(unit);
+    }
+
+    /**
+     * Called when a unit has a new owner.
+     * <p>
+     * Stops the unit.
+     *
+     * @param unit          the unit with its new owner
+     * @param previousOwner the owner the unit had before
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void onOwnerChanged(@NotNull Unit unit, @NotNull Player previousOwner) {
+        this.stop(unit);
+    }
+
+    /**
+     * Called when a unit in the game has a new type, for example one that morphs into another.
+     * <p>
+     * Gives the unit the motion profile of its new type and recalculates its speed.
+     *
+     * @param unit         the unit with its new type
+     * @param previousType the type the unit had before
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void onTypeChanged(@NotNull Unit unit, @NotNull UnitType previousType) {
+        this.setMotionProfile(unit);
+        this.recalculateSpeed(unit);
     }
 
     /**
@@ -424,5 +501,15 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase {
         state.setDirectionTargetX(unit, waypointX);
         state.setDirectionTargetY(unit, waypointY);
         state.setMovementFlags(unit, state.getMovementFlags(unit).with(MovementFlag.MOVING, shortOfDestination));
+    }
+
+    /**
+     * Gives a unit the motion profile of its type, none for a unit without type.
+     */
+    private void setMotionProfile(@NotNull Unit unit) {
+        UnitType type = unit.getType();
+        TypeTable<UnitType> unitTypes = requireAttached(this.content).getTable(UnitType.KIND);
+
+        requireAttached(this.motion).setMotionProfile(unit, type != null ? unitTypes.get(UnitProperties.MOTION_PROFILE, type) : null);
     }
 }

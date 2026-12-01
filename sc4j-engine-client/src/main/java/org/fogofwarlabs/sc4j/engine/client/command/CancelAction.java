@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.command;
 
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.CancelProductionCommandType;
@@ -52,7 +53,7 @@ public final class CancelAction implements CommandAction {
 
         ProductionSystem production = this.game.getSystem(ProductionSystem.KEY);
 
-        return production.isUnderConstruction(unit) || production.getQueueLength(unit) > 0;
+        return unit.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION || production.getQueueLength(unit) > 0;
     }
 
     /**
@@ -74,7 +75,7 @@ public final class CancelAction implements CommandAction {
         for (Unit unit : translator.getSelection().getUnits()) {
             if (this.canCancel(player, unit)) {
                 ProductionSystem production = this.game.getSystem(ProductionSystem.KEY);
-                int slot = production.isUnderConstruction(unit) ? 0 : production.getQueueLength(unit) - 1;
+                int slot = unit.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION ? 0 : production.getQueueLength(unit) - 1;
 
                 this.cancelSlot(translator, unit, slot);
 

@@ -68,7 +68,7 @@ final class StandardCommandCardSourceTest {
                                                @NotNull SkirmishScenario content) {
         for (int step = 1; step <= SITE_TRIES; step++) {
             int offset = step * SITE_STEP;
-            Unit building = production.placeBuilding(worker, content.getKeep(), KEEP_X + offset, KEEP_Y + offset, 0);
+            Unit building = production.placeBuilding(worker, content.getKeep(), KEEP_X + offset, KEEP_Y + offset);
 
             if (building != null) {
                 return building;
@@ -90,15 +90,15 @@ final class StandardCommandCardSourceTest {
         Assertions.assertNotNull(player);
         Assertions.assertNotNull(session.getCommandSink());
 
-        StandardCommandCardSource source = new StandardCommandCardSource(game, new IssueOrderCommandType(ORDER_ID, 0),
+        StandardCommandCardSource source = new StandardCommandCardSource(game, new IssueOrderCommandType(ORDER_ID),
                                                                          new TrainUnitCommandType(TRAIN_ID),
-                                                                         new ConstructBuildingCommandType(CONSTRUCT_ID, 0),
-                                                                         new CancelProductionCommandType(CANCEL_ID, 0), null, List.of(),
+                                                                         new ConstructBuildingCommandType(CONSTRUCT_ID),
+                                                                         new CancelProductionCommandType(CANCEL_ID), null, List.of(),
                                                                          type -> type.getId().getName(), CARD_CELLS);
         OrderedSelection selection = new OrderedSelection(SELECTION_CAPACITY);
         CommandTranslator translator = new CommandTranslator(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
         List<CommandRefusal> refusals = new ArrayList<>();
-        Unit worker = production.createUnit(player, content.getKeeper(), KEEP_X, KEEP_Y, 0);
+        Unit worker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), KEEP_X, KEEP_Y);
 
         Assertions.assertNotNull(worker);
 
@@ -117,7 +117,7 @@ final class StandardCommandCardSourceTest {
         Assertions.assertNull(translator.getPendingAction(), "a refused construction does not wait for its site");
         Assertions.assertEquals(List.of(missingKeep), refusals, "the translator reports the refusal");
 
-        Unit keep = production.createUnit(player, content.getKeep(), KEEP_X, KEEP_Y, 0);
+        Unit keep = SkirmishScenario.spawnUnit(game, player, content.getKeep(), KEEP_X, KEEP_Y);
 
         Assertions.assertNotNull(keep);
         Assertions.assertNull(barracks.getAction().findRefusal(translator), "a completed keep meets the requirement");
@@ -159,14 +159,14 @@ final class StandardCommandCardSourceTest {
         Assertions.assertNotNull(player);
         Assertions.assertNotNull(session.getCommandSink());
 
-        StandardCommandCardSource source = new StandardCommandCardSource(game, new IssueOrderCommandType(ORDER_ID, 0),
+        StandardCommandCardSource source = new StandardCommandCardSource(game, new IssueOrderCommandType(ORDER_ID),
                                                                          new TrainUnitCommandType(TRAIN_ID),
-                                                                         new ConstructBuildingCommandType(CONSTRUCT_ID, 0),
-                                                                         new CancelProductionCommandType(CANCEL_ID, 0), null, List.of(),
+                                                                         new ConstructBuildingCommandType(CONSTRUCT_ID),
+                                                                         new CancelProductionCommandType(CANCEL_ID), null, List.of(),
                                                                          type -> type.getId().getName(), CARD_CELLS);
         OrderedSelection selection = new OrderedSelection(SELECTION_CAPACITY);
         CommandTranslator translator = new CommandTranslator(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
-        Unit keep = production.createUnit(player, content.getKeep(), KEEP_X, KEEP_Y, 0);
+        Unit keep = SkirmishScenario.spawnUnit(game, player, content.getKeep(), KEEP_X, KEEP_Y);
 
         Assertions.assertNotNull(keep);
 
@@ -192,7 +192,7 @@ final class StandardCommandCardSourceTest {
 
         Assertions.assertEquals(1, production.getQueueLength(keep), "the last entry is cancelled");
 
-        Unit worker = production.createUnit(player, content.getKeeper(), KEEP_X, KEEP_Y, 0);
+        Unit worker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), KEEP_X, KEEP_Y);
 
         Assertions.assertNotNull(worker);
 
@@ -220,16 +220,16 @@ final class StandardCommandCardSourceTest {
         Assertions.assertNotNull(player);
         Assertions.assertNotNull(session.getCommandSink());
 
-        StandardCommandCardSource source = new StandardCommandCardSource(game, new IssueOrderCommandType(ORDER_ID, 0),
+        StandardCommandCardSource source = new StandardCommandCardSource(game, new IssueOrderCommandType(ORDER_ID),
                                                                          new TrainUnitCommandType(TRAIN_ID),
-                                                                         new ConstructBuildingCommandType(CONSTRUCT_ID, 0),
-                                                                         new CancelProductionCommandType(CANCEL_ID, 0),
+                                                                         new ConstructBuildingCommandType(CONSTRUCT_ID),
+                                                                         new CancelProductionCommandType(CANCEL_ID),
                                                                          new SetRallyPointCommandType(RALLY_ID), List.of(),
                                                                          type -> type.getId().getName(), CARD_CELLS);
         OrderedSelection selection = new OrderedSelection(SELECTION_CAPACITY);
         CommandTranslator translator = new CommandTranslator(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
-        Unit keep = production.createUnit(player, content.getKeep(), KEEP_X, KEEP_Y, 0);
-        Unit worker = production.createUnit(player, content.getKeeper(), KEEP_X, KEEP_Y, 0);
+        Unit keep = SkirmishScenario.spawnUnit(game, player, content.getKeep(), KEEP_X, KEEP_Y);
+        Unit worker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), KEEP_X, KEEP_Y);
         RallyAction rally = source.getRallyAction();
 
         Assertions.assertNotNull(keep);

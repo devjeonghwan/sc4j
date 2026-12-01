@@ -7,7 +7,6 @@ import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderBehavior;
 import org.fogofwarlabs.sc4j.engine.order.OrderContext;
-import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.jetbrains.annotations.NotNull;
 
@@ -69,10 +68,9 @@ public final class GatherBehavior implements OrderBehavior<OrderContext> {
     @Override
     public void update(@NotNull OrderContext context, @NotNull Unit unit) {
         Game game = context.getGame();
-        int instructionLimit = context.getInstructionLimit();
 
         if (this.harvest.getCarriedAmount(unit) > 0) {
-            context.getOrders().issue(unit, this.returnOrder, unit.getPositionX(), unit.getPositionY(), null, instructionLimit);
+            context.getOrders().issue(unit, this.returnOrder, unit.getPositionX(), unit.getPositionY(), null);
 
             return;
         }
@@ -83,7 +81,7 @@ public final class GatherBehavior implements OrderBehavior<OrderContext> {
             container = this.harvest.findResourceContainer(null, context.getOrders().getOrderTargetX(unit), context.getOrders().getOrderTargetY(unit), this.searchRange);
 
             if (container == null) {
-                context.getOrders().finishOrder(unit, instructionLimit);
+                context.getOrders().finishOrder(unit);
 
                 return;
             }
@@ -98,11 +96,11 @@ public final class GatherBehavior implements OrderBehavior<OrderContext> {
         if (!this.harvest.isInReach(unit, container)) {
             if (game.hasSystem(PathfindingSystem.KEY) &&
                 !game.getSystem(PathfindingSystem.KEY).isReachable(unit, container.getPositionX(), container.getPositionY())) {
-                context.getOrders().finishOrder(unit, instructionLimit);
+                context.getOrders().finishOrder(unit);
             } else if (motion.getMovementDestinationX(unit) != container.getPositionX() || motion.getMovementDestinationY(unit) != container.getPositionY()) {
                 movement.setDestination(unit, container.getPositionX(), container.getPositionY());
             } else if (movement.isAtDestination(unit)) {
-                context.getOrders().finishOrder(unit, instructionLimit);
+                context.getOrders().finishOrder(unit);
             }
 
             return;
@@ -113,7 +111,7 @@ public final class GatherBehavior implements OrderBehavior<OrderContext> {
         }
 
         if (this.harvest.gather(unit, container)) {
-            context.getOrders().issue(unit, this.returnOrder, unit.getPositionX(), unit.getPositionY(), null, instructionLimit);
+            context.getOrders().issue(unit, this.returnOrder, unit.getPositionX(), unit.getPositionY(), null);
         }
     }
 }

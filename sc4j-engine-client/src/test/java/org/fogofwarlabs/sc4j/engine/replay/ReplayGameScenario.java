@@ -45,7 +45,6 @@ public final class ReplayGameScenario {
     public static final int @NotNull [] ORDER_TICKS = {40, 300, 301, 650};
 
     private static final int COMMAND_ID = 0;
-    private static final int INSTRUCTION_LIMIT = 100000;
     private static final int DIGEST_LENGTH = 32;
     private static final @NotNull String ENGINE_VERSION = "0.1";
     private static final @NotNull String MOD_ID = "duel";
@@ -96,7 +95,7 @@ public final class ReplayGameScenario {
         this.mapContents = MapTestResources.read(MapTestResources.TWIN_ROCKS);
         this.map         = new JsonMapLoader(this.scenario.createSchema()).read(this.mapContents,
                                                                                                                   MapTestResources.TWIN_ROCKS);
-        this.orders      = new IssueOrderCommandType(COMMAND_ID, INSTRUCTION_LIMIT);
+        this.orders      = new IssueOrderCommandType(COMMAND_ID);
         this.commands    = new CommandRegistry<>(1);
         this.setupCodec  = new GameSetupCodec(List.of(this.scenario.getWardens(), this.scenario.getRaiders()), List.of());
 

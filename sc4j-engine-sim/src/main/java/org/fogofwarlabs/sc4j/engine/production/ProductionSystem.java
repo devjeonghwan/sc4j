@@ -17,9 +17,12 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * Queue slots count from {@code 0}, the entry in progress first.
  * <p>
+ * Whether a unit is under construction is its lifecycle state ({@link Unit#getLifecycleState()}); a unit that is not complete neither
+ * produces nor researches.
+ * <p>
  * Determinism contract: an enqueue or start tests the cost and spends it in that order and changes nothing when the test fails;
  * {@link #cancel} and {@link #cancelConstruction} refund in the implementation's documented share; the operations draw no random value and
- * allocate nothing, except what the animation programs a start or cancel runs draw, bounded by its instruction limit.
+ * allocate nothing, except what the animation programs a start or cancel runs draw within the run budget of the animation system.
  */
 public interface ProductionSystem extends GameSystem {
     /**
@@ -50,42 +53,29 @@ public interface ProductionSystem extends GameSystem {
     /**
      * Starts researching a tech at a producer after testing and spending its cost.
      *
-     * @param producer         the producing unit
-     * @param type             the tech
-     * @param instructionLimit the instruction limit of each animation program run the start starts
+     * @param producer the producing unit
+     * @param type     the tech
      * @return {@code true} if the research started, {@code false} otherwise
      */
-    boolean startResearch(@NotNull Unit producer, @NotNull TechType type, int instructionLimit);
+    boolean startResearch(@NotNull Unit producer, @NotNull TechType type);
 
     /**
      * Starts the next level of an upgrade at a producer after testing and spending its cost.
      *
-     * @param producer         the producing unit
-     * @param type             the upgrade
-     * @param instructionLimit the instruction limit of each animation program run the start starts
+     * @param producer the producing unit
+     * @param type     the upgrade
      * @return {@code true} if the upgrade started, {@code false} otherwise
      */
-    boolean startUpgrade(@NotNull Unit producer, @NotNull UpgradeType type, int instructionLimit);
+    boolean startUpgrade(@NotNull Unit producer, @NotNull UpgradeType type);
 
     /**
      * Cancels one entry of a producer's queue; the later entries move up.
      *
-     * @param producer         the producing unit
-     * @param slot             the queue slot
-     * @param instructionLimit the instruction limit of each animation program run the cancellation starts
+     * @param producer the producing unit
+     * @param slot     the queue slot
      * @return {@code true} if an entry was cancelled, {@code false} if the slot is empty
      */
-    boolean cancel(@NotNull Unit producer, int slot, int instructionLimit);
-
-    /**
-     * Clears the production of a producer that leaves the game, before its counts and capacity leave its owner: the queue and the research end,
-     * the capacity the queue entries hold is given back, and their spent cost is lost. The default has nothing to clear.
-     *
-     * @param producer the producing unit
-     */
-    default void clearProduction(@NotNull Unit producer) {
-        // A production system without state per producer has nothing to clear.
-    }
+    boolean cancel(@NotNull Unit producer, int slot);
 
     /**
      * Returns the length of a producer's queue.
@@ -105,39 +95,26 @@ public interface ProductionSystem extends GameSystem {
     @NotNull UnitType getQueuedType(@NotNull Unit producer, int slot);
 
     /**
-     * Checks whether a unit is a building under construction: it exists but is not complete, so it neither produces nor counts as completed.
-     * The default has no construction.
-     *
-     * @param unit the unit
-     * @return {@code true} if the unit is under construction, {@code false} otherwise
-     */
-    default boolean isUnderConstruction(@NotNull Unit unit) {
-        return false;
-    }
-
-    /**
      * Cancels the construction of a building under construction: the owner gets a share of its cost back and the building leaves the game. The
      * default has no construction.
      *
-     * @param building         the building
-     * @param instructionLimit the instruction limit of each animation program run the cancellation starts
+     * @param building the building
      * @return {@code true} if the construction was cancelled, {@code false} if the unit is not under construction
      */
-    default boolean cancelConstruction(@NotNull Unit building, int instructionLimit) {
+    default boolean cancelConstruction(@NotNull Unit building) {
         return false;
     }
 
     /**
      * Orders a worker to construct a building at a site: the worker goes there and places the building. The default has no construction.
      *
-     * @param worker           the worker
-     * @param type             the building type
-     * @param x                the x coordinate of the site's center in pixels
-     * @param y                the y coordinate of the site's center in pixels
-     * @param instructionLimit the instruction limit of each animation program run the order starts
+     * @param worker the worker
+     * @param type   the building type
+     * @param x      the x coordinate of the site's center in pixels
+     * @param y      the y coordinate of the site's center in pixels
      * @return {@code true} if the worker got the order, {@code false} otherwise
      */
-    default boolean orderConstruction(@NotNull Unit worker, @NotNull UnitType type, int x, int y, int instructionLimit) {
+    default boolean orderConstruction(@NotNull Unit worker, @NotNull UnitType type, int x, int y) {
         return false;
     }
 }

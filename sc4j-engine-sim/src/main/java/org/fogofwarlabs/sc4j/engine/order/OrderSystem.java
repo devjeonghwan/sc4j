@@ -19,9 +19,6 @@ import org.jetbrains.annotations.Nullable;
  * both; positions are pixels. The engine default is
  * {@link StandardOrderSystem}.
  * <p>
- * An order behavior may run animation programs (for example to return a unit to its idle animation when its order changes); the
- * operations that can change the current order take the instruction limit of each such run.
- * <p>
  * Determinism contract: the unit phase calls {@link #update} once per unit and running tick, in pool order; issuing
  * and queuing change only the named unit's queue, in call order, draw no random value and take queue nodes from the
  * implementation's pool without allocating.
@@ -107,14 +104,13 @@ public interface OrderSystem extends GameSystem {
     /**
      * Replaces a unit's orders with one order, which becomes the current order.
      *
-     * @param unit             the unit
-     * @param orderType        the order type
-     * @param targetX          the x coordinate of the target point
-     * @param targetY          the y coordinate of the target point
-     * @param targetUnit       the target unit, or {@code null}
-     * @param instructionLimit the instruction limit of each animation program run the change of the current order starts
+     * @param unit       the unit
+     * @param orderType  the order type
+     * @param targetX    the x coordinate of the target point
+     * @param targetY    the y coordinate of the target point
+     * @param targetUnit the target unit, or {@code null}
      */
-    void issue(@NotNull Unit unit, @NotNull OrderType orderType, int targetX, int targetY, @Nullable Unit targetUnit, int instructionLimit);
+    void issue(@NotNull Unit unit, @NotNull OrderType orderType, int targetX, int targetY, @Nullable Unit targetUnit);
 
     /**
      * Appends an order after a unit's queued orders.
@@ -131,21 +127,20 @@ public interface OrderSystem extends GameSystem {
     /**
      * Ends a unit's current order; the next queued order, or the idle order of the unit's type, becomes current.
      *
-     * @param unit             the unit
-     * @param instructionLimit the instruction limit of each animation program run the change of the current order starts
+     * @param unit the unit
      */
-    void finishOrder(@NotNull Unit unit, int instructionLimit);
+    void finishOrder(@NotNull Unit unit);
 
     /**
      * Runs the current order of one unit for one tick.
      *
-     * @param unit             the unit
-     * @param instructionLimit the instruction limit of each animation program run the order starts
+     * @param unit the unit
      */
-    void update(@NotNull Unit unit, int instructionLimit);
+    void update(@NotNull Unit unit);
 
     /**
-     * Removes the queued orders of a unit that leaves the game and returns them to the order pool.
+     * Removes the current and the queued orders of a unit, for example of a unit that leaves the game or changes owner; the queued orders return
+     * to the order pool.
      *
      * @param unit the unit
      */

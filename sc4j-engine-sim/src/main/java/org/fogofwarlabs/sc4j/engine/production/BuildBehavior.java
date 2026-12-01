@@ -2,12 +2,12 @@ package org.fogofwarlabs.sc4j.engine.production;
 
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderBehavior;
 import org.fogofwarlabs.sc4j.engine.order.OrderContext;
-import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.jetbrains.annotations.NotNull;
 
@@ -60,7 +60,7 @@ public final class BuildBehavior implements OrderBehavior<OrderContext> {
         Unit building = this.production.getConstructedBuilding(unit);
 
         if (building != null) {
-            if (!this.builderStays || !this.production.isUnderConstruction(building)) {
+            if (!this.builderStays || building.getLifecycleState() != UnitLifecycleState.UNDER_CONSTRUCTION) {
                 this.end(context, unit);
             }
 
@@ -94,7 +94,7 @@ public final class BuildBehavior implements OrderBehavior<OrderContext> {
 
         movement.stop(unit);
 
-        Unit placed = this.production.placeBuilding(unit, type, siteX, siteY, context.getInstructionLimit());
+        Unit placed = this.production.placeBuilding(unit, type, siteX, siteY);
 
         if (placed == null || !this.builderStays) {
             this.end(context, unit);
@@ -107,6 +107,6 @@ public final class BuildBehavior implements OrderBehavior<OrderContext> {
 
     private void end(@NotNull OrderContext context, @NotNull Unit unit) {
         this.production.clearConstruction(unit);
-        context.getOrders().finishOrder(unit, context.getInstructionLimit());
+        context.getOrders().finishOrder(unit);
     }
 }

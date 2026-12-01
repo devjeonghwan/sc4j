@@ -14,9 +14,6 @@ import org.fogofwarlabs.sc4j.engine.simulation.HashSchedule;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
-import org.fogofwarlabs.sc4j.engine.trigger.PlayerOutcome;
-import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -202,7 +199,7 @@ final class SkirmishTest {
 
     SkirmishTest() {
         this.scenario = new SkirmishScenario();
-        this.commands = new IssueOrderCommandType(COMMAND_ID, 0);
+        this.commands = new IssueOrderCommandType(COMMAND_ID);
     }
 
     @Test
@@ -241,7 +238,7 @@ final class SkirmishTest {
                 .setSeed(SEED)
                 .build();
         Game game = Game.create(this.scenario.createDefinition(map.getTerrain(), data.getTriggers()).build(), setup);
-        StandardTriggerSystem triggers = (StandardTriggerSystem) game.getSystem(TriggerSystem.KEY);
+        GameOutcome outcome = game.getOutcome();
         Simulation simulation = new Simulation(game, inputs);
         StateHash tickHashes = new StateHash();
 
@@ -249,17 +246,17 @@ final class SkirmishTest {
         MapPlacementUtils.placeUnits(game, map);
         simulation.setHashListener((tick, hash) -> tickHashes.mixLong(hash), HashSchedule.EVERY_TICK);
 
-        while (!triggers.isGameOver() && game.getClock().getGameTime() < FRAME_LIMIT) {
+        while (!outcome.isGameOver() && game.getClock().getGameTime() < FRAME_LIMIT) {
             simulation.tick();
         }
 
         StringBuilder outcomes = new StringBuilder();
 
         for (int index = 0; index < game.getPlayerCount(); index++) {
-            outcomes.append(index).append('=').append(triggers.getOutcome(game.getPlayer(index))).append(' ');
+            outcomes.append(index).append('=').append(outcome.getOutcome(game.getPlayer(index))).append(' ');
         }
 
-        Assertions.assertNotEquals(PlayerOutcome.PLAYING, triggers.getOutcome(game.getPlayer(0)), outcomes.toString());
+        Assertions.assertNotEquals(PlayerOutcome.PLAYING, outcome.getOutcome(game.getPlayer(0)), outcomes.toString());
 
         return new Outcome(game.getClock().getGameTime(), game.computeStateHash(), tickHashes.getValue(), outcomes.toString().trim());
     }

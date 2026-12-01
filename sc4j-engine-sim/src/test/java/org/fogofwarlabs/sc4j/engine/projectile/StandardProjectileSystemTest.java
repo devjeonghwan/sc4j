@@ -14,7 +14,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.*;
-import org.fogofwarlabs.sc4j.engine.movement.MotionState;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.*;
@@ -35,7 +35,6 @@ final class StandardProjectileSystemTest {
     private static final int UNIT_LIMIT = 4;
     private static final int ORDER_LIMIT = 4;
     private static final int PROJECTILE_LIMIT = 4;
-    private static final int INSTRUCTION_LIMIT = 0;
     private static final int FRAME_LIMIT = 400;
     private static final int POINT = 1 << StandardCombatSystem.FRACTION_BITS;
     private static final int MOUNT_COUNT = 1;
@@ -71,7 +70,7 @@ final class StandardProjectileSystemTest {
         Unit target = this.createUnit(game, 1, 130, 40);
         int fullHitPoints = combat.getHitPoints(target);
 
-        game.getSystem(OrderSystem.KEY).issue(attacker, this.attack, 0, 0, target, INSTRUCTION_LIMIT);
+        game.getSystem(OrderSystem.KEY).issue(attacker, this.attack, 0, 0, target);
         simulation.tick();
 
         Assertions.assertEquals(1, projectiles.getActiveCount());
@@ -110,9 +109,9 @@ final class StandardProjectileSystemTest {
         Unit attacker = this.createUnit(game, 0, 10, 40);
         Unit target = this.createUnit(game, 1, 130, 40);
 
-        Assertions.assertTrue(projectiles.launch(this.bow, attacker, target, INSTRUCTION_LIMIT));
+        Assertions.assertTrue(projectiles.launch(this.bow, attacker, target));
 
-        combat.dealDamage(target, combat.getHitPoints(target), null, INSTRUCTION_LIMIT);
+        combat.dealDamage(target, combat.getHitPoints(target), null);
 
         Unit bystander = this.createUnit(game, 1, 300, 40);
 
@@ -135,7 +134,7 @@ final class StandardProjectileSystemTest {
         Unit attacker = this.createUnit(game, 0, 10, 40);
         Unit target = this.createUnit(game, 1, 130, 40);
 
-        Assertions.assertTrue(projectiles.launch(this.bow, attacker, target, INSTRUCTION_LIMIT));
+        Assertions.assertTrue(projectiles.launch(this.bow, attacker, target));
 
         for (int tick = 0; tick < flightTime; tick++) {
             Assertions.assertEquals(1, projectiles.getActiveCount());
@@ -154,23 +153,12 @@ final class StandardProjectileSystemTest {
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int ownerIndex, int x, int y) {
-        MotionState motion = game.getSystem(MovementSystem.KEY).getMotionState();
-        Unit unit = game.getPool(Unit.KIND).allocate();
-        CombatSystem combat = game.getSystem(CombatSystem.KEY);
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(game.getPlayer(ownerIndex), this.archer, x, y);
 
         Assertions.assertNotNull(unit);
 
-        game.getUnitLifecycle().setOwner(unit, game.getPlayer(ownerIndex));
-        game.getUnitLifecycle().setType(unit, this.archer);
-        unit.setPosition(x, y);
-        motion.setMovementDestinationX(unit, x);
-        motion.setMovementDestinationY(unit, y);
-        motion.setMovementWaypointX(unit, x);
-        motion.setMovementWaypointY(unit, y);
-        motion.setDirectionTargetX(unit, x);
-        motion.setDirectionTargetY(unit, y);
-        combat.setHitPoints(unit, ARCHER_HIT_POINTS * POINT);
-        game.getSystem(OrderSystem.KEY).finishOrder(unit, INSTRUCTION_LIMIT);
+        lifecycle.complete(unit);
 
         return unit;
     }
@@ -220,7 +208,7 @@ final class StandardProjectileSystemTest {
     private static void updateOrders(@NotNull Game game) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            game.getSystem(OrderSystem.KEY).update(unit, INSTRUCTION_LIMIT);
+            game.getSystem(OrderSystem.KEY).update(unit);
         }
     }
 }

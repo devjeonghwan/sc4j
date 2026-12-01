@@ -35,11 +35,10 @@ public interface AnimationEffects {
     /**
      * Fires a weapon of the unit of an animated image: the melee hit, or the launch of a projectile.
      *
-     * @param image            the animated image
-     * @param weaponSlot       the weapon mount index of the unit, {@code 0} for its first mount
-     * @param instructionLimit the instruction limit of each animation program run the weapon fire starts (its projectile)
+     * @param image      the animated image
+     * @param weaponSlot the weapon mount index of the unit, {@code 0} for its first mount
      */
-    void fireWeapon(@NotNull Image image, int weaponSlot, int instructionLimit);
+    void fireWeapon(@NotNull Image image, int weaponSlot);
 
     /**
      * Moves the unit of an animated image forward.

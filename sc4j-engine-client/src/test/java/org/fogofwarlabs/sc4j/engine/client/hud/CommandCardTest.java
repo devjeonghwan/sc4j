@@ -41,7 +41,7 @@ final class CommandCardTest {
         try (PackAssets pack = PackAssets.open(folder);
              PictureRenderer renderer = new PictureRenderer(new ImageCanvas(1, 1), pack)) {
             IconCatalog icons = new IconCatalog(renderer);
-            IssueOrderCommandType orders = new IssueOrderCommandType(COMMAND_ID, 0);
+            IssueOrderCommandType orders = new IssueOrderCommandType(COMMAND_ID);
 
             icons.put(HudIcons.ORDER, scenario.getMove(), picture);
             icons.put(HudIcons.UNIT, scenario.getKeeper(), picture);

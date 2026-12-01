@@ -49,13 +49,12 @@ final class TaskOutputUtils {
     }
 
     /**
-     * Describes the outcome of every player of a game on one line.
+     * Describes the outcome of every player of a game on one line ({@link Game#getOutcome()}).
      *
-     * @param games the mod's games
-     * @param game  the game
-     * @return the outcomes, such as {@code 0=WON 1=LOST}
+     * @param game the game
+     * @return the outcomes, such as {@code 0=VICTORY 1=DEFEAT}
      */
-    static @NotNull String describeOutcome(@NotNull ModGames games, @NotNull Game game) {
+    static @NotNull String describeOutcome(@NotNull Game game) {
         StringBuilder outcomes = new StringBuilder();
 
         for (int index = 0; index < game.getPlayerCount(); index++) {
@@ -63,7 +62,7 @@ final class TaskOutputUtils {
                 outcomes.append(OUTCOME_SEPARATOR);
             }
 
-            outcomes.append(index).append(OUTCOME_ASSIGNMENT).append(games.getOutcome(game, game.getPlayer(index)));
+            outcomes.append(index).append(OUTCOME_ASSIGNMENT).append(game.getOutcome().getOutcome(game.getPlayer(index)));
         }
 
         return outcomes.toString();
@@ -93,17 +92,16 @@ final class TaskOutputUtils {
     /**
      * Writes the ticks and the outcome of a game, when a file is named.
      *
-     * @param file  the file, or {@code null} for none
-     * @param games the mod's games
-     * @param game  the game
+     * @param file the file, or {@code null} for none
+     * @param game the game
      * @throws IOException if the file cannot be written
      */
-    static void writeOutcome(@Nullable Path file, @NotNull ModGames games, @NotNull Game game) throws IOException {
+    static void writeOutcome(@Nullable Path file, @NotNull Game game) throws IOException {
         if (file == null) {
             return;
         }
 
-        Files.writeString(file, TICKS_PREFIX + game.getClock().getTick() + LINE_END + describeOutcome(games, game) + LINE_END,
+        Files.writeString(file, TICKS_PREFIX + game.getClock().getTick() + LINE_END + describeOutcome(game) + LINE_END,
                           StandardCharsets.UTF_8);
     }
 

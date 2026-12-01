@@ -7,7 +7,6 @@ import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderBehavior;
 import org.fogofwarlabs.sc4j.engine.order.OrderContext;
-import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -75,7 +74,7 @@ public final class ReturnResourcesBehavior implements OrderBehavior<OrderContext
             context.getOrders().setOrderTargetUnit(unit, dropOff);
 
             if (dropOff == null) {
-                context.getOrders().finishOrder(unit, context.getInstructionLimit());
+                context.getOrders().finishOrder(unit);
 
                 return;
             }
@@ -88,7 +87,7 @@ public final class ReturnResourcesBehavior implements OrderBehavior<OrderContext
             if (motion.getMovementDestinationX(unit) != dropOff.getPositionX() || motion.getMovementDestinationY(unit) != dropOff.getPositionY()) {
                 movement.setDestination(unit, dropOff.getPositionX(), dropOff.getPositionY());
             } else if (movement.isAtDestination(unit)) {
-                context.getOrders().finishOrder(unit, context.getInstructionLimit());
+                context.getOrders().finishOrder(unit);
             }
 
             return;
@@ -104,6 +103,6 @@ public final class ReturnResourcesBehavior implements OrderBehavior<OrderContext
         int targetX = container != null ? container.getPositionX() : unit.getPositionX();
         int targetY = container != null ? container.getPositionY() : unit.getPositionY();
 
-        context.getOrders().issue(unit, this.gatherOrder, targetX, targetY, container, context.getInstructionLimit());
+        context.getOrders().issue(unit, this.gatherOrder, targetX, targetY, container);
     }
 }

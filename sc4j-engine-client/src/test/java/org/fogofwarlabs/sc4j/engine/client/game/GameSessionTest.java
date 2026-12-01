@@ -65,7 +65,7 @@ final class GameSessionTest {
         Assertions.assertNotNull(scout);
 
         OrderedSelection selection = new OrderedSelection(CAPACITY);
-        OrderAction move = new OrderAction(session.getGame(), new IssueOrderCommandType(COMMAND_ID, 0), skirmish.getScenario().getMove(), true);
+        OrderAction move = new OrderAction(session.getGame(), new IssueOrderCommandType(COMMAND_ID), skirmish.getScenario().getMove(), true);
         CommandTranslator translator = new CommandTranslator(local, sink, selection, new KeyBindingTable<>(),
                                                              (x, y) -> CommandTarget.at(TARGET_X, TARGET_Y));
 
@@ -100,7 +100,7 @@ final class GameSessionTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         Game game = skirmish.getSession().getGame();
         GameView view = skirmish.getView();
-        IssueOrderCommandType orders = new IssueOrderCommandType(COMMAND_ID, 0);
+        IssueOrderCommandType orders = new IssueOrderCommandType(COMMAND_ID);
         CommandRegistry<CommandType<?>> commands = new CommandRegistry<>(1);
         LockstepPeer peer = new LockstepPeer(0);
         InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(List.of(peer));
@@ -154,7 +154,7 @@ final class GameSessionTest {
         GameSession session = SessionFactory.createLocal(game, local, outgoing, turns);
         Unit scout = view.findUnitAt(SCOUT_X, SCOUT_Y);
         OrderedSelection selection = new OrderedSelection(CAPACITY);
-        OrderAction move = new OrderAction(game, new IssueOrderCommandType(COMMAND_ID, 0), skirmish.getScenario().getMove(), true);
+        OrderAction move = new OrderAction(game, new IssueOrderCommandType(COMMAND_ID), skirmish.getScenario().getMove(), true);
 
         Assertions.assertEquals(GameSession.Kind.LOCAL, session.getKind());
         Assertions.assertSame(local, session.getLocalPlayer());

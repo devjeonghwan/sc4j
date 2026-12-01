@@ -168,7 +168,7 @@ final class CursorControllerTest {
         skirmish.runTicks(TICKS);
 
         Unit scout = skirmish.getView().findUnitAt(SCOUT_X, SCOUT_Y);
-        OrderAction move = new OrderAction(session.getGame(), new IssueOrderCommandType(COMMAND_ID, 0), skirmish.getScenario().getMove(), true);
+        OrderAction move = new OrderAction(session.getGame(), new IssueOrderCommandType(COMMAND_ID), skirmish.getScenario().getMove(), true);
         DetailSet<Picture> moveCursor = createCursor(1);
         CursorSet cursors = new CursorSet();
         HeadlessCursorSurface surface = new HeadlessCursorSurface();

@@ -1,29 +1,34 @@
 package org.fogofwarlabs.sc4j.engine.trigger;
 
+import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitAccountingUtils;
+import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
+import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
+import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitPlacement;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Defines the generic actions of the standard trigger system: their type ids and their effects. An action whose player selector names no
  * player of the game does nothing and finishes.
  * <ul>
- *     <li>{@link #VICTORY} and {@link #DEFEAT} decide about the player ({@link StandardTriggerContext#decide}).</li>
+ *     <li>{@link #VICTORY} and {@link #DEFEAT} decide about the player in the outcome of the game ({@link GameOutcome#decide}).</li>
  *     <li>{@link #DISPLAY_MESSAGE} displays the text to the player ({@link StandardTriggerContext#displayMessage}).</li>
  *     <li>{@link #SET_TIMER} sets the timer to the amount.</li>
  *     <li>{@link #WAIT} waits the amount in ticks: the trigger stops at the action and the action finishes in the run after the wait.</li>
  *     <li>{@link #REPEAT_TRIGGER} makes the running trigger run again each time its conditions hold.</li>
- *     <li>{@link #CREATE_UNITS} creates the amount of units of the unit type for the player at the free positions nearest to the center of the
- *     area ({@link StandardProductionSystem#createUnit}); without unit type, area or standard production system it does nothing.</li>
- *     <li>{@link #REMOVE_UNITS} takes the player's units of the unit type (any if absent) in the area (the whole map if absent) out of the game,
- *     not as deaths ({@link UnitAccountingUtils#removeUnit}), in slot order, at most the amount of them ({@link ActionRecord#ALL_UNITS} for
- *     all).</li>
- *     <li>{@link #GIVE_UNITS} gives such units to the target player ({@link UnitAccountingUtils#transferUnit}).</li>
+ *     <li>{@link #CREATE_UNITS} spawns the amount of complete units of the unit type for the player at the free positions nearest to the center
+ *     of the area that the collision system finds, or at the center without one ({@link UnitLifecycle#spawn}, {@link UnitLifecycle#complete});
+ *     without unit type or area it does nothing.</li>
+ *     <li>{@link #REMOVE_UNITS} removes the player's units of the unit type (any if absent) in the area (the whole map if absent) from the game
+ *     ({@link UnitLifecycle#remove} with {@link RemovalCause#REMOVED}), in slot order, at most the amount of them ({@link ActionRecord#ALL_UNITS}
+ *     for all).</li>
+ *     <li>{@link #GIVE_UNITS} gives such units to the target player ({@link UnitLifecycle#transfer}).</li>
  * </ul>
  */
 public final class StandardTriggerActionUtils {
@@ -69,11 +74,6 @@ public final class StandardTriggerActionUtils {
     public static final int TYPE_COUNT = 9;
 
     /**
-     * The instruction limit of the animation programs a unit action starts.
-     */
-    private static final int INSTRUCTION_LIMIT = 0;
-
-    /**
      * Registers the standard actions in a registry of at least {@link #TYPE_COUNT} types.
      *
      * @param registry the registry
@@ -104,7 +104,7 @@ public final class StandardTriggerActionUtils {
         Player player = action.getPlayer().resolve(context);
 
         if (player != null) {
-            context.decide(player, outcome);
+            context.getGame().getOutcome().decide(player, outcome);
         }
 
         return true;
@@ -136,16 +136,23 @@ public final class StandardTriggerActionUtils {
 
     private static boolean createUnits(@NotNull StandardTriggerContext context, @NotNull RunningTrigger trigger, @NotNull ActionRecord action) {
         Player player = action.getPlayer().resolve(context);
-        StandardProductionSystem production = context.getProduction();
         UnitType type = action.getUnitType();
         TriggerArea area = action.getArea();
 
-        if (player == null || production == null || type == null || area == null) {
+        if (player == null || type == null || area == null) {
             return true;
         }
 
+        Game game = context.getGame();
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        UnitPlacement placement = game.findSystem(CollisionSystem.KEY);
+
         for (int count = 0; count < action.getAmount(); count++) {
-            production.createUnit(player, type, area.getCenterX(), area.getCenterY(), INSTRUCTION_LIMIT);
+            Unit unit = lifecycle.spawn(player, type, area.getCenterX(), area.getCenterY(), placement);
+
+            if (unit != null) {
+                lifecycle.complete(unit);
+            }
         }
 
         return true;
@@ -173,9 +180,9 @@ public final class StandardTriggerActionUtils {
 
             if (context.matches(unit, player, action.getUnitType(), null, action.getArea())) {
                 if (targetPlayer != null) {
-                    UnitAccountingUtils.transferUnit(game, unit, targetPlayer, INSTRUCTION_LIMIT);
+                    game.getUnitLifecycle().transfer(unit, targetPlayer);
                 } else {
-                    UnitAccountingUtils.removeUnit(game, unit, false);
+                    game.getUnitLifecycle().remove(unit, RemovalCause.REMOVED);
                 }
 
                 changed++;

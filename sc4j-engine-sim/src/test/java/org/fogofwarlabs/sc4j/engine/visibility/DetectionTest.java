@@ -36,8 +36,8 @@ final class DetectionTest {
         Simulation simulation = new Simulation(game);
         VisibilitySystem visibility = game.getSystem(VisibilitySystem.KEY);
         StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
-        Unit tower = production.createUnit(game.getPlayer(0), this.watchtower, 40, 40, 0);
-        Unit hidden = production.createUnit(game.getPlayer(1), this.rogue, 100, 40, 0);
+        Unit tower = SkirmishScenario.spawnUnit(game, game.getPlayer(0), this.watchtower, 40, 40);
+        Unit hidden = SkirmishScenario.spawnUnit(game, game.getPlayer(1), this.rogue, 100, 40);
 
         Assertions.assertNotNull(tower);
         Assertions.assertNotNull(hidden);

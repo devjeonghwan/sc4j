@@ -30,6 +30,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
@@ -37,7 +38,6 @@ import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
-import org.fogofwarlabs.sc4j.engine.trigger.PlayerOutcome;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -196,7 +196,7 @@ final class DemoClientTest {
                               .filter(type -> type.getId().getName().equals(LARDER)).findFirst().orElseThrow();
 
         for (int attempt = 1; attempt <= SITE_TRIES; attempt++) {
-            Unit building = production.placeBuilding(worker, larder, townHall.getX() + SITE_STEP * attempt, townHall.getY() + SITE_STEP * attempt, 0);
+            Unit building = production.placeBuilding(worker, larder, townHall.getX() + SITE_STEP * attempt, townHall.getY() + SITE_STEP * attempt);
 
             if (building != null) {
                 return building;
@@ -490,7 +490,7 @@ final class DemoClientTest {
 
             boolean midGameSaved = false;
 
-            while (!DemoGames.isOver(game) && game.getClock().getGameTime() < TICK_LIMIT) {
+            while (!game.getOutcome().isGameOver() && game.getClock().getGameTime() < TICK_LIMIT) {
                 scenario.runUpdate(UPDATE_MILLISECONDS);
 
                 List<Unit> enemies = midGameSaved || scenario.getScene() != gameScene ? List.of() : findVisibleEnemyFighters(game, view, person);

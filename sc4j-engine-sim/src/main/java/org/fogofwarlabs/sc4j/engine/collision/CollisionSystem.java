@@ -5,12 +5,13 @@ import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
 import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitPlacement;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Keeps units apart: which units block each other, where a unit can be put down near a position, and which units others
- * cannot push. It uses the spatial index for the nearby units. Resolving overlaps while units move is part of the
+ * Keeps units apart: which units block each other, where a unit can be put down near a position ({@link UnitPlacement}), and which units
+ * others cannot push. It uses the spatial index for the nearby units. Resolving overlaps while units move is part of the
  * movement implementation's motion step, not an operation other systems call.
  * <p>
  * Positions are pixels.
@@ -19,7 +20,7 @@ import org.jetbrains.annotations.NotNull;
  * allocate nothing; {@link #isBlocking} and {@link #findFreePosition} change no unit (a failed search may leave the
  * implementation's command error for the player's feedback). Candidate units are visited in spatial index order.
  */
-public interface CollisionSystem extends GameSystem {
+public interface CollisionSystem extends GameSystem, UnitPlacement {
     /**
      * The key of the collision system.
      */
@@ -48,7 +49,8 @@ public interface CollisionSystem extends GameSystem {
 
     /**
      * Finds a free position for a unit near a position, within the search area of the implementation: the requested
-     * position itself if the unit can stand there, else the nearest free one the search meets.
+     * position itself if the unit can stand there, else the nearest free one the search meets. The unit lifecycle asks it for a new unit
+     * ({@link UnitPlacement}), before the unit is in the spatial index.
      *
      * @param unit     the unit to put down
      * @param x        the x coordinate to search around
@@ -56,6 +58,7 @@ public interface CollisionSystem extends GameSystem {
      * @param position receives the found position
      * @return {@code true} if a free position was found and written, {@code false} otherwise
      */
+    @Override
     boolean findFreePosition(@NotNull Unit unit, int x, int y, @NotNull MutablePoint position);
 
     /**

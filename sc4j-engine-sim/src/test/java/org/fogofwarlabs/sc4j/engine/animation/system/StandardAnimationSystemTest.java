@@ -101,7 +101,7 @@ final class StandardAnimationSystemTest {
         }
 
         @Override
-        public void fireWeapon(@NotNull Image image, int weaponSlot, int instructionLimit) {
+        public void fireWeapon(@NotNull Image image, int weaponSlot) {
             this.calls.add(this.getGameTime() + ": weapon " + image.getIndex() + " " + weaponSlot);
         }
 

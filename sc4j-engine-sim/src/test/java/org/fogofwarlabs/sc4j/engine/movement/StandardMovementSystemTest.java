@@ -4,10 +4,13 @@ import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.collision.StandardCollisionSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.path.StandardPathfindingSystem;
@@ -48,6 +51,7 @@ final class StandardMovementSystemTest {
     private static final int DIRECTION_LEFT = SkirmishScenario.MOTION_MODEL.getDirectionResolution().getStepCount() * 3 / 4;
 
     private static final @NotNull MotionProfile WALKER = new MotionProfile(ContentId.of("test", "walker"));
+    private static final @NotNull UnitType SOLDIER = new UnitType(ContentId.of("test", "soldier"));
 
     /**
      * Reads square bounds around the engine unit position; a unit is placed once it has an owner.
@@ -266,22 +270,12 @@ final class StandardMovementSystemTest {
     }
 
     private static @NotNull Unit createUnit(@NotNull Game game, int x, int y) {
-        Unit unit = game.getPool(Unit.KIND).allocate();
-        MotionState motion = game.getSystem(MovementSystem.KEY).getMotionState();
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(game.getPlayer(0), SOLDIER, x, y);
 
         Assertions.assertNotNull(unit);
 
-        game.getUnitLifecycle().setOwner(unit, game.getPlayer(0));
-        motion.setMotionProfile(unit, WALKER);
-        unit.setPosition(x, y);
-        motion.setMovementDestinationX(unit, x);
-        motion.setMovementDestinationY(unit, y);
-        motion.setMovementWaypointX(unit, x);
-        motion.setMovementWaypointY(unit, y);
-        motion.setDirectionTargetX(unit, x);
-        motion.setDirectionTargetY(unit, y);
-        game.getSystem(MovementSystem.KEY).recalculateSpeed(unit, 0);
-        game.getSystem(SpatialIndex.KEY).insert(unit);
+        lifecycle.complete(unit);
 
         return unit;
     }
@@ -335,6 +329,7 @@ final class StandardMovementSystemTest {
                                                                                               .set(MotionProperties.STOPPING_DISTANCE, STOPPING_DISTANCE)
                                                                                               .set(MotionProperties.TURN_RATE, TURN_RATE)
                                                                                               .build());
+        builder.getContent().register(SOLDIER, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, WALKER).build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                                                                                        .build();

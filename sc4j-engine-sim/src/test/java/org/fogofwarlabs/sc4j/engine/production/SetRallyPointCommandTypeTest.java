@@ -79,7 +79,7 @@ final class SetRallyPointCommandTypeTest {
     }
 
     private @NotNull Unit createProducer(@NotNull Game game) {
-        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(0), this.barracks, 20, 20, 0);
+        Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(0), this.barracks, 20, 20);
 
         Assertions.assertNotNull(unit);
 

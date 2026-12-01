@@ -68,7 +68,7 @@ final class SplashDamageTest {
         Unit far = this.createUnit(game, 1, this.dummy, 200 + OUTER_RADIUS + 2, 200);
         Unit ally = this.createUnit(game, 0, this.dummy, 205, 200);
 
-        combat.dealWeaponDamage(this.bomb, attacker, target, 0);
+        combat.dealWeaponDamage(this.bomb, attacker, target);
 
         Assertions.assertEquals(HIT_POINTS - DAMAGE << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(target));
         Assertions.assertEquals(HIT_POINTS - DAMAGE / 2 << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(middle));
@@ -85,7 +85,7 @@ final class SplashDamageTest {
         Unit target = this.createUnit(game, 1, this.dummy, 200, 200);
         Unit outer = this.createUnit(game, 1, this.dummy, 200, 200 + OUTER_RADIUS - 2);
 
-        combat.dealWeaponDamage(this.bomb, attacker, target, 0);
+        combat.dealWeaponDamage(this.bomb, attacker, target);
 
         Assertions.assertEquals(HIT_POINTS - DAMAGE << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(target));
         Assertions.assertEquals(HIT_POINTS - DAMAGE << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(outer));
@@ -99,13 +99,13 @@ final class SplashDamageTest {
         Unit target = this.createUnit(game, 1, this.dummy, 200, 200);
         Unit ally = this.createUnit(game, 0, this.dummy, 205, 200);
 
-        combat.dealWeaponDamageAt(this.bomb, attacker, null, 200, 200, 0);
+        combat.dealWeaponDamageAt(this.bomb, attacker, null, 200, 200);
 
         Assertions.assertEquals(HIT_POINTS - DAMAGE << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(ally));
         Assertions.assertEquals(HIT_POINTS - DAMAGE << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(target));
 
         this.missing = true;
-        combat.dealWeaponDamage(this.bomb, attacker, target, 0);
+        combat.dealWeaponDamage(this.bomb, attacker, target);
 
         Assertions.assertEquals(HIT_POINTS - DAMAGE << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(target));
     }
@@ -118,7 +118,7 @@ final class SplashDamageTest {
         Unit neutral = this.createUnit(game, 2, this.dummy, 20, 0);
         Unit enemy = this.createUnit(game, 1, this.dummy, 0, 20);
 
-        Assertions.assertFalse(combat.isEnemy(attacker, neutral));
+        Assertions.assertFalse(game.getRelations().isEnemy(game.getPlayer(0), game.getPlayer(2)));
         Assertions.assertFalse(combat.canAttack(attacker, neutral));
         Assertions.assertTrue(combat.canAttack(attacker, enemy));
 
@@ -128,7 +128,7 @@ final class SplashDamageTest {
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int player, @NotNull UnitType type, int x, int y) {
-        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(player), type, x, y, 0);
+        Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(player), type, x, y);
 
         Assertions.assertNotNull(unit);
 

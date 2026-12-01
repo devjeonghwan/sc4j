@@ -1,7 +1,7 @@
-package org.fogofwarlabs.sc4j.engine.trigger;
+package org.fogofwarlabs.sc4j.engine.game;
 
 /**
- * Names where a player stands in a game the standard trigger system decides: still playing, won or lost.
+ * Names where a player stands in a game ({@link GameOutcome}): still playing, won or lost.
  */
 public enum PlayerOutcome {
     /**

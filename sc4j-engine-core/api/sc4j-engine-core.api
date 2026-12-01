@@ -59,3 +59,24 @@ public final class org.fogofwarlabs.sc4j.engine.player.Player {
   public java.lang.String toString();
   public org.fogofwarlabs.sc4j.engine.player.Player(int);
 }
+
+public final class org.fogofwarlabs.sc4j.engine.player.PlayerSet {
+  public boolean contains(org.fogofwarlabs.sc4j.engine.player.Player);
+  public boolean equals(java.lang.Object);
+  public boolean isEmpty();
+  public int findNextIndex(int);
+  public int getPlayerCount();
+  public int getSize();
+  public int getWordCount();
+  public int hashCode();
+  public java.lang.String toString();
+  public long getWord(int);
+  public org.fogofwarlabs.sc4j.engine.player.PlayerSet union(org.fogofwarlabs.sc4j.engine.player.PlayerSet);
+  public org.fogofwarlabs.sc4j.engine.player.PlayerSet with(org.fogofwarlabs.sc4j.engine.player.Player);
+  public org.fogofwarlabs.sc4j.engine.player.PlayerSet without(org.fogofwarlabs.sc4j.engine.player.Player);
+  public static final int WORD_SIZE = 64;
+  public static int getWordCount(int);
+  public static org.fogofwarlabs.sc4j.engine.player.PlayerSet all(int);
+  public static org.fogofwarlabs.sc4j.engine.player.PlayerSet none(int);
+  public static org.fogofwarlabs.sc4j.engine.player.PlayerSet of(int, org.fogofwarlabs.sc4j.engine.player.Player...);
+}

@@ -5,9 +5,9 @@ import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
@@ -20,7 +20,9 @@ import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.fogofwarlabs.sc4j.engine.hook.HookTable;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.player.PlayerSet;
 import org.fogofwarlabs.sc4j.engine.pool.PoolCapacities;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
@@ -41,24 +43,30 @@ import java.util.List;
  * phases the mod registered.
  * <p>
  * {@link #create} builds a game in this fixed order: the pool capacities (the definition's, with those of the setup replacing them), the random
- * generator from the setup seed, the game clock, the content tables, one {@link Player} per player slot of the setup, the systems in
- * registration order, the column declarations of the systems in registration order ({@link GameSystem#declareColumns}), one pool per entity
- * kind in kind registration order with the definition's columns of the kind and then the declared ones, the binding of every reference column
- * to the pool of its target kind, the hooks in registration order, the unit lifecycle, the tick phases, the tick runner, then the attach of
- * every system in registration order, the attach of every hook that is a system in registration order, and last the definition's initializers
- * in registration order.
+ * generator from the setup seed, the game clock, the content tables, one {@link Player} per player slot of the setup, the player relations from
+ * the teams of the setup ({@link #getRelations}), the systems in registration order, the column declarations of the systems in registration
+ * order ({@link GameSystem#declareColumns}), one pool per entity kind in kind registration order with the definition's columns of the kind and
+ * then the declared ones, the binding of every reference column to the pool of its target kind, the hooks in registration order, the game
+ * outcome ({@link #getOutcome}), the unit lifecycle with every system that is a {@link UnitLifecycleListener} subscribed in registration order,
+ * the tick phases, the tick runner, then the attach of every system in registration order, the attach of every hook that is a system in
+ * registration order, and last the definition's initializers in registration order.
+ * <p>
+ * The player relations start from the setup: two players whose setup slots are not neutral are allies sharing their vision when the slots'
+ * teams are equal and enemies otherwise; every other pair is neutral. The participants of the game outcome are the players of the setup slots
+ * that are not neutral.
  * <p>
  * Every system, engine default or the mod's own, is reached by its key ({@link #getSystem}, {@link #findSystem}); a system resolves what it
  * needs in {@link GameSystem#attach} and keeps it, so nothing looks a system up per tick.
  * <p>
  * {@link #computeStateHash()} mixes, in this order: the game clock, the random generator (its state, not its active flag), the content tables
- * (nothing for an empty content), the pools in kind registration order, then every system that is a {@link StateHashContributor}, in
- * registration order. Taken between ticks with the clock at tick {@code n}, it is the state hash of tick {@code n}, before the tick's commands:
- * the one hash that network sessions, replay checkpoints and state snapshots use.
+ * (nothing for an empty content), the player relations, the game outcome, the pools in kind registration order, then every system that is a
+ * {@link StateHashContributor}, in registration order. Taken between ticks with the clock at tick {@code n}, it is the state hash of tick {@code n},
+ * before the tick's commands: the one hash that network sessions, replay checkpoints and state snapshots use.
  * <p>
- * {@link #writeSnapshot} writes the state snapshot ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot}) in the same order: the
- * game clock, the random generator's saved state, the content tables, the pools, then every system that is a {@link SnapshotContributor}, in
- * registration order. A system that contributes to the state hash but not to the snapshot makes the game unable to write or read one.
+ * {@link #writeSnapshot} writes the state snapshot ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot}) in the same order: the game
+ * clock, the random generator's saved state, the content tables, the player relations, the game outcome, the pools, then every system that is a
+ * {@link SnapshotContributor}, in registration order. A system that contributes to the state hash but not to the snapshot makes the game unable to
+ * write or read one.
  */
 public final class Game implements SnapshotSubject {
     /**
@@ -183,6 +191,18 @@ public final class Game implements SnapshotSubject {
         return contributors.toArray(new StateHashContributor[0]);
     }
 
+    private static @NotNull List<@NotNull UnitLifecycleListener> collectListeners(@NotNull SystemSet systems) {
+        List<UnitLifecycleListener> listeners = new ArrayList<>();
+
+        for (int index = 0; index < systems.getCount(); index++) {
+            if (systems.get(index) instanceof UnitLifecycleListener listener) {
+                listeners.add(listener);
+            }
+        }
+
+        return listeners;
+    }
+
     private final @NotNull GameDefinition definition;
     private final @NotNull GameSetup setup;
     private final @NotNull PoolCapacities poolCapacities;
@@ -191,6 +211,7 @@ public final class Game implements SnapshotSubject {
     private final @NotNull GameClock clock;
     private final @NotNull GameContent content;
     private final @NotNull Player @NotNull [] players;
+    private final @NotNull PlayerRelations relations;
 
     private final @NotNull EntityKind<?> @NotNull [] kinds;
     private final @NotNull EntityPool<?> @NotNull [] pools;
@@ -198,6 +219,7 @@ public final class Game implements SnapshotSubject {
     private final @NotNull SystemSet systems;
     private final @NotNull StateHashContributor @NotNull [] systemContributors;
     private final @NotNull HookTable hooks;
+    private final @NotNull GameOutcome outcome;
     private final @NotNull UnitLifecycle unitLifecycle;
     private final @NotNull TickRunner tickRunner;
 
@@ -218,6 +240,10 @@ public final class Game implements SnapshotSubject {
             this.players[index] = new Player(index);
         }
 
+        this.relations = new PlayerRelations(List.of(this.players));
+
+        this.setRelations(setup.getPlayers());
+
         this.systems            = definition.createSystems(setup);
         this.systemContributors = collectContributors(this.systems);
 
@@ -237,10 +263,51 @@ public final class Game implements SnapshotSubject {
         this.bindReferences();
 
         this.hooks         = definition.createHooks(setup, this.systems);
-        this.unitLifecycle = new UnitLifecycle(this.hooks, definition.getContent().getTypes(UnitType.KIND));
+        this.outcome       = new GameOutcome(this.findParticipants(setup.getPlayers()), this.hooks.get(GameOutcome.PLAYER_DECIDED));
+        this.unitLifecycle = new UnitLifecycle(this.getPool(Unit.KIND), this.content, collectListeners(this.systems));
         this.tickRunner    = new TickRunner(this, definition.createTickPhases(this.systems));
 
         this.stateHash = new StateHash();
+    }
+
+    /**
+     * Sets the relations of the players of the setup slots that are not neutral: allies sharing their vision within a team, enemies across
+     * teams.
+     */
+    private void setRelations(@NotNull List<@NotNull PlayerSlot> slots) {
+        for (PlayerSlot slot : slots) {
+            for (PlayerSlot otherSlot : slots) {
+                if (slot == otherSlot || !this.isParticipant(slot) || !this.isParticipant(otherSlot)) {
+                    continue;
+                }
+
+                Player player = this.players[slot.getSlotIndex()];
+                Player otherPlayer = this.players[otherSlot.getSlotIndex()];
+                boolean allied = slot.getTeam() == otherSlot.getTeam();
+
+                this.relations.setRelation(player, otherPlayer, allied ? PlayerRelation.ALLY : PlayerRelation.ENEMY);
+                this.relations.setSharedVision(player, otherPlayer, allied);
+            }
+        }
+    }
+
+    private @NotNull PlayerSet findParticipants(@NotNull List<@NotNull PlayerSlot> slots) {
+        PlayerSet participants = PlayerSet.none(this.players.length);
+
+        for (PlayerSlot slot : slots) {
+            if (this.isParticipant(slot)) {
+                participants = participants.with(this.players[slot.getSlotIndex()]);
+            }
+        }
+
+        return participants;
+    }
+
+    /**
+     * Checks whether a setup slot takes part in the game: it is not neutral and names a player of the game.
+     */
+    private boolean isParticipant(@NotNull PlayerSlot slot) {
+        return slot.getControllerKind() != ControllerKind.NEUTRAL && slot.getSlotIndex() < this.players.length;
     }
 
     private <E extends Entity> @NotNull EntityPool<E> createPool(@NotNull EntityKind<E> kind, @NotNull List<@NotNull ColumnKey<?>> columns) {
@@ -469,7 +536,21 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * @return the unit lifecycle of the game: the owner and type changes of units and the hooks of their points
+     * @return how the players treat each other: relations and shared vision, changeable during the game
+     */
+    public @NotNull PlayerRelations getRelations() {
+        return this.relations;
+    }
+
+    /**
+     * @return where each player stands and whether the game is over
+     */
+    public @NotNull GameOutcome getOutcome() {
+        return this.outcome;
+    }
+
+    /**
+     * @return the unit lifecycle of the game: spawning, completing, removing and transferring units, and the listeners of these places
      */
     public @NotNull UnitLifecycle getUnitLifecycle() {
         return this.unitLifecycle;
@@ -519,6 +600,8 @@ public final class Game implements SnapshotSubject {
         this.clock.contributeStateHash(hash);
         this.random.contributeStateHash(hash);
         this.content.contributeStateHash(hash);
+        this.relations.contributeStateHash(hash);
+        this.outcome.contributeStateHash(hash);
 
         for (EntityPool<?> pool : this.pools) {
             pool.contributeStateHash(hash);
@@ -542,6 +625,8 @@ public final class Game implements SnapshotSubject {
         this.clock.writeSnapshot(writer);
         this.random.writeSnapshot(writer);
         this.content.writeSnapshot(writer);
+        this.relations.writeSnapshot(writer);
+        this.outcome.writeSnapshot(writer);
 
         for (EntityPool<?> pool : this.pools) {
             pool.writeSnapshot(writer);
@@ -570,6 +655,8 @@ public final class Game implements SnapshotSubject {
         this.clock.readSnapshot(reader);
         this.random.readSnapshot(reader);
         this.content.readSnapshot(reader);
+        this.relations.readSnapshot(reader);
+        this.outcome.readSnapshot(reader);
 
         for (EntityPool<?> pool : this.pools) {
             pool.readSnapshot(reader);

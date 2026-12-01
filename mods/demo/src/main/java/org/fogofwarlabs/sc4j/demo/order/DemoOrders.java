@@ -10,7 +10,6 @@ import org.fogofwarlabs.sc4j.engine.economy.GatherBehavior;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.economy.ReturnResourcesBehavior;
 import org.fogofwarlabs.sc4j.engine.economy.StandardHarvestSystem;
-import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.order.*;
 import org.fogofwarlabs.sc4j.engine.pack.PackContent;
@@ -49,10 +48,6 @@ public final class DemoOrders {
      * The id of the rally command in the demo's command stream: a producer's rally point.
      */
     public static final int RALLY_COMMAND_ID = 4;
-    /**
-     * The instruction limit of each animation program an issued order starts.
-     */
-    public static final int INSTRUCTION_LIMIT = 100000;
 
     /**
      * The distance in pixels at which a move ends.
@@ -110,10 +105,10 @@ public final class DemoOrders {
         this.returnResources = content.require(OrderType.KIND, ContentId.of(namespace, "return-resources"));
         this.build           = content.require(OrderType.KIND, ContentId.of(namespace, "build"));
 
-        this.orderCommand     = new IssueOrderCommandType(ORDER_COMMAND_ID, INSTRUCTION_LIMIT);
+        this.orderCommand     = new IssueOrderCommandType(ORDER_COMMAND_ID);
         this.trainCommand     = new TrainUnitCommandType(TRAIN_COMMAND_ID);
-        this.constructCommand = new ConstructBuildingCommandType(CONSTRUCT_COMMAND_ID, INSTRUCTION_LIMIT);
-        this.cancelCommand    = new CancelProductionCommandType(CANCEL_COMMAND_ID, INSTRUCTION_LIMIT);
+        this.constructCommand = new ConstructBuildingCommandType(CONSTRUCT_COMMAND_ID);
+        this.cancelCommand    = new CancelProductionCommandType(CANCEL_COMMAND_ID);
         this.rallyCommand     = new SetRallyPointCommandType(RALLY_COMMAND_ID);
         this.commands         = new CommandRegistry<>(RALLY_COMMAND_ID + 1);
 

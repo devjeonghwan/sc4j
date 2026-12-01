@@ -12,7 +12,10 @@ import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
@@ -36,10 +39,13 @@ import java.io.IOException;
  * The capacity a unit type provides and uses ({@link UnitProperties#CAPACITY_PROVIDED}, {@link UnitProperties#CAPACITY_USED}) and its faction
  * ({@link UnitProperties#FACTION}) are read from the game's unit type table at every call, so a change a map or a trigger makes counts at once.
  * <p>
+ * The system hears the unit lifecycle ({@link UnitLifecycleListener}): a unit uses its type's capacity from its spawn and provides it once it is
+ * complete, until it leaves the game; an owner or type change moves both to the new owner or type.
+ * <p>
  * Determinism contract: the system mixes the amounts, then the provided and the used capacities into the state hash, each in player order, then
  * capacity kind order, then faction order for a kind that counts per faction.
  */
-public final class StandardEconomySystem implements EconomySystem, StateHashContributor, SnapshotContributor {
+public final class StandardEconomySystem implements EconomySystem, UnitLifecycleListener, StateHashContributor, SnapshotContributor {
     /**
      * The capacity slot of a kind that counts per faction for a unit without faction: none.
      */
@@ -402,6 +408,82 @@ public final class StandardEconomySystem implements EconomySystem, StateHashCont
     }
 
     /**
+     * Called when a unit is spawned: it has its owner, type and position and is
+     * {@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#SPAWNED}; its pool columns hold their reset values.
+     * <p>
+     * Adds the capacity the unit's type uses to its owner.
+     *
+     * @param unit the spawned unit
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void onSpawned(@NotNull Unit unit) {
+        this.addCapacities(unit.getOwner(), unit.getType(), false, 1);
+    }
+
+    /**
+     * Called when a unit is complete ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#COMPLETE}).
+     * <p>
+     * Adds the capacity the unit's type provides to its owner.
+     *
+     * @param unit the completed unit
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void onCompleted(@NotNull Unit unit) {
+        Player owner = unit.getOwner();
+        UnitType type = unit.getType();
+
+        if (owner != null && type != null) {
+            this.addCapacityProvided(owner, type, 1);
+        }
+    }
+
+    /**
+     * Called when a unit leaves the game, before its slot is freed: it still has its owner, its type and the lifecycle state it had.
+     * <p>
+     * Takes the capacity the unit uses, and the capacity it provides if it is complete, from its owner.
+     *
+     * @param unit  the removed unit
+     * @param cause why the unit leaves the game
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void onRemoved(@NotNull Unit unit, @NotNull RemovalCause cause) {
+        this.addCapacities(unit.getOwner(), unit.getType(), unit.isComplete(), -1);
+    }
+
+    /**
+     * Called when a unit has a new owner.
+     * <p>
+     * Moves the capacity the unit uses, and the capacity it provides if it is complete, from the previous owner to the new one.
+     *
+     * @param unit          the unit with its new owner
+     * @param previousOwner the owner the unit had before
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void onOwnerChanged(@NotNull Unit unit, @NotNull Player previousOwner) {
+        this.addCapacities(previousOwner, unit.getType(), unit.isComplete(), -1);
+        this.addCapacities(unit.getOwner(), unit.getType(), unit.isComplete(), 1);
+    }
+
+    /**
+     * Called when a unit in the game has a new type, for example one that morphs into another.
+     * <p>
+     * Moves the capacity the unit uses, and the capacity it provides if it is complete, from the previous type to the new one.
+     *
+     * @param unit         the unit with its new type
+     * @param previousType the type the unit had before
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void onTypeChanged(@NotNull Unit unit, @NotNull UnitType previousType) {
+        this.addCapacities(unit.getOwner(), previousType, unit.isComplete(), -1);
+        this.addCapacities(unit.getOwner(), unit.getType(), unit.isComplete(), 1);
+    }
+
+    /**
      * Mixes this part of the simulation state into the hash: the amounts, the provided and the used capacities.
      *
      * @param hash the hash being computed
@@ -436,5 +518,21 @@ public final class StandardEconomySystem implements EconomySystem, StateHashCont
         reader.readInts(this.amounts);
         reader.readInts(this.provided);
         reader.readInts(this.used);
+    }
+
+    /**
+     * Adds the capacity one unit of a type uses to an owner, and the capacity it provides if it is complete, or takes them away with a negative
+     * count; a unit without owner or type has none.
+     */
+    private void addCapacities(@Nullable Player owner, @Nullable UnitType type, boolean completed, int count) {
+        if (owner == null || type == null) {
+            return;
+        }
+
+        this.addCapacityUsed(owner, type, count);
+
+        if (completed) {
+            this.addCapacityProvided(owner, type, count);
+        }
     }
 }

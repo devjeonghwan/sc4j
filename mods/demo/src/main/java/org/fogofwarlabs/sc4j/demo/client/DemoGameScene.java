@@ -24,6 +24,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
+import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
@@ -33,7 +34,6 @@ import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
-import org.fogofwarlabs.sc4j.engine.trigger.PlayerOutcome;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -337,13 +337,13 @@ public final class DemoGameScene implements ClientScene {
 
         GameSession playing = this.requireSession();
 
-        this.pacer.update(elapsed, () -> !DemoGames.isOver(current) && this.runTick(playing));
+        this.pacer.update(elapsed, () -> !current.getOutcome().isGameOver() && this.runTick(playing));
         shown.update(elapsed);
 
         DemoNetworkGame networkGame = this.network;
 
         // A tick-stamped game ends only once the ticks that decided it are confirmed.
-        if (DemoGames.isOver(current) && (networkGame == null || networkGame.update()) && DemoGames.isOver(current)) {
+        if (current.getOutcome().isGameOver() && (networkGame == null || networkGame.update()) && current.getOutcome().isGameOver()) {
             Player person = this.requireSession().getLocalPlayer();
 
             this.end(person != null ? person : current.getPlayer(DemoGames.FIRST_SLOT));
@@ -500,7 +500,7 @@ public final class DemoGameScene implements ClientScene {
 
     private void end(@NotNull Player person) {
         Game current = this.requireGame();
-        PlayerOutcome outcome = DemoGames.getOutcome(current, person);
+        PlayerOutcome outcome = current.getOutcome().getOutcome(person);
         Faction faction = this.requireScreen().getView().getFaction(person);
         String replay = this.storeReplay();
 

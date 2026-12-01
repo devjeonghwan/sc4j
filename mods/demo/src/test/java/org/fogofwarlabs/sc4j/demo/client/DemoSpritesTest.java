@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.demo.game.DemoGameScenario;
-import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
@@ -91,7 +90,7 @@ final class DemoSpritesTest {
             DemoSprites sprites = DemoSprites.load(scenario.getContent(), game.getDefinition().getContent());
             UnitView building = null;
 
-            for (int frame = 0; frame < FRAME_LIMIT && building == null && !DemoGames.isOver(game); frame++) {
+            for (int frame = 0; frame < FRAME_LIMIT && building == null && !game.getOutcome().isGameOver(); frame++) {
                 simulation.tick();
                 building = findNewConstruction(game, view);
             }
@@ -141,7 +140,7 @@ final class DemoSpritesTest {
             WorldProjection projection = DemoWorldUtils.createProjection(map, tiles);
             ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
-            for (int frame = 0; frame < FRAME_LIMIT && view.getProjectiles().isEmpty() && !DemoGames.isOver(game); frame++) {
+            for (int frame = 0; frame < FRAME_LIMIT && view.getProjectiles().isEmpty() && !game.getOutcome().isGameOver(); frame++) {
                 simulation.tick();
             }
 

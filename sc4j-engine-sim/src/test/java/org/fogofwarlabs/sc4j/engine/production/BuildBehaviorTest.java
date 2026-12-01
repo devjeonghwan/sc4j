@@ -22,8 +22,9 @@ import org.fogofwarlabs.sc4j.engine.content.value.Footprint;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.game.*;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitAccountingUtils;
+import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.*;
@@ -122,7 +123,7 @@ final class BuildBehaviorTest {
 
         game.getSystem(EconomySystem.KEY).setAmount(player, this.gold, FARM_COST);
 
-        Assertions.assertTrue(production.orderConstruction(worker, this.farm, 160, 200, 0));
+        Assertions.assertTrue(production.orderConstruction(worker, this.farm, 160, 200));
         Assertions.assertSame(this.farm, production.getConstructionType(worker));
 
         Unit building = null;
@@ -134,7 +135,7 @@ final class BuildBehaviorTest {
         }
 
         Assertions.assertNotNull(building);
-        Assertions.assertTrue(production.isUnderConstruction(building));
+        Assertions.assertSame(UnitLifecycleState.UNDER_CONSTRUCTION, building.getLifecycleState());
         Assertions.assertEquals(0, game.getSystem(EconomySystem.KEY).getAmount(player, this.gold));
         Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.farm));
         Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.farm));
@@ -147,7 +148,7 @@ final class BuildBehaviorTest {
 
         this.runTicks(game, FARM_TIME);
 
-        Assertions.assertFalse(production.isUnderConstruction(building));
+        Assertions.assertSame(UnitLifecycleState.COMPLETE, building.getLifecycleState());
         Assertions.assertTrue(combat.getHitPoints(building) > hitPoints);
         Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.farm));
         Assertions.assertEquals(FARM_SUPPLY, game.getSystem(EconomySystem.KEY).getCapacityProvided(player, this.supply, this.humans));
@@ -167,11 +168,11 @@ final class BuildBehaviorTest {
         Assertions.assertFalse(production.isNearSite(worker, this.farm, 160, 240, 4));
         Assertions.assertTrue(production.isNearSite(worker, this.farm, 160, 192, 4));
 
-        Unit building = production.placeBuilding(worker, this.farm, 160, 192, 0);
+        Unit building = production.placeBuilding(worker, this.farm, 160, 192);
 
         Assertions.assertNotNull(building);
-        Assertions.assertNull(production.placeBuilding(worker, this.farm, 160, 192, 0));
-        Assertions.assertTrue(production.cancelConstruction(building, 0));
+        Assertions.assertNull(production.placeBuilding(worker, this.farm, 160, 192));
+        Assertions.assertTrue(production.cancelConstruction(building));
         Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(building.getIndex()));
         Assertions.assertEquals(FARM_COST * REFUND_PERCENT / 100, game.getSystem(EconomySystem.KEY).getAmount(player, this.gold));
         Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.farm));
@@ -184,7 +185,7 @@ final class BuildBehaviorTest {
         Player second = game.getPlayer(1);
         Unit hallUnit = this.createUnit(game, this.hall, 100, 100);
 
-        UnitAccountingUtils.transferUnit(game, hallUnit, second, 0);
+        game.getUnitLifecycle().transfer(hallUnit, second);
 
         Assertions.assertSame(second, hallUnit.getOwner());
         Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, first, this.hall));
@@ -192,7 +193,7 @@ final class BuildBehaviorTest {
         Assertions.assertEquals(0, game.getSystem(EconomySystem.KEY).getCapacityProvided(first, this.supply, this.humans));
         Assertions.assertEquals(FARM_SUPPLY, game.getSystem(EconomySystem.KEY).getCapacityProvided(second, this.supply, this.humans));
 
-        UnitAccountingUtils.removeUnit(game, hallUnit, false);
+        game.getUnitLifecycle().remove(hallUnit, RemovalCause.REMOVED);
 
         Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, second, this.hall));
         Assertions.assertEquals(0, game.getSystem(EconomySystem.KEY).getCapacityProvided(second, this.supply, this.humans));
@@ -207,7 +208,7 @@ final class BuildBehaviorTest {
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, @NotNull UnitType type, int x, int y) {
-        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(0), type, x, y, 0);
+        Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(0), type, x, y);
 
         Assertions.assertNotNull(unit);
 

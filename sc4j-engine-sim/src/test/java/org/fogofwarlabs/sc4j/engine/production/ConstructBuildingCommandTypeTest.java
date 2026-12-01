@@ -36,7 +36,7 @@ final class ConstructBuildingCommandTypeTest {
         this.walker    = new MotionProfile(ContentId.of("test", "walker"));
         this.soldier   = new UnitType(ContentId.of("test", "soldier"));
         this.barracks  = new UnitType(ContentId.of("test", "barracks"));
-        this.construct = new ConstructBuildingCommandType(CONSTRUCT_ID, 0);
+        this.construct = new ConstructBuildingCommandType(CONSTRUCT_ID);
     }
 
     @Test
@@ -70,7 +70,7 @@ final class ConstructBuildingCommandTypeTest {
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int player, @NotNull UnitType type) {
-        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(player), type, 20, 20, 0);
+        Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(player), type, 20, 20);
 
         Assertions.assertNotNull(unit);
 

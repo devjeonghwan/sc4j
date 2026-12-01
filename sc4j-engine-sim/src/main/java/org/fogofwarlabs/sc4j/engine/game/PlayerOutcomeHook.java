@@ -1,11 +1,11 @@
-package org.fogofwarlabs.sc4j.engine.trigger;
+package org.fogofwarlabs.sc4j.engine.game;
 
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Hears that the standard trigger system decided about a player ({@link StandardTriggerSystem#OUTCOME}), for example to end the game screen of
- * a client or to stop a computer player.
+ * Hears that the game decided about a player ({@link GameOutcome#PLAYER_DECIDED}), for example to end the game screen of a client or to stop a
+ * computer player.
  */
 @FunctionalInterface
 public interface PlayerOutcomeHook {

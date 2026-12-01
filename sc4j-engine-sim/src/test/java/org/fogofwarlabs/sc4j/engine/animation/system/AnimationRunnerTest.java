@@ -60,7 +60,7 @@ final class AnimationRunnerTest {
         }
 
         @Override
-        public void fireWeapon(@NotNull Image image, int weaponSlot, int instructionLimit) {
+        public void fireWeapon(@NotNull Image image, int weaponSlot) {
         }
 
         @Override

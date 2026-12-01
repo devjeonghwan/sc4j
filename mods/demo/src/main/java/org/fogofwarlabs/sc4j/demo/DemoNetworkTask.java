@@ -184,7 +184,7 @@ public final class DemoNetworkTask implements HeadlessTask {
         StringBuilder outcomes = new StringBuilder();
 
         for (int index = 0; index < game.getPlayerCount(); index++) {
-            outcomes.append(' ').append(index).append('=').append(DemoGames.getOutcome(game, game.getPlayer(index)));
+            outcomes.append(' ').append(index).append('=').append(game.getOutcome().getOutcome(game.getPlayer(index)));
         }
 
         return outcomes.toString();

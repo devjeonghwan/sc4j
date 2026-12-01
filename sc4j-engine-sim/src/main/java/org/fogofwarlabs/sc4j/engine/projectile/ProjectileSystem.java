@@ -35,11 +35,10 @@ public interface ProjectileSystem extends GameSystem {
     /**
      * Launches the projectile of a weapon from a unit at a target unit.
      *
-     * @param weapon           the weapon, which names the projectile's motion profile
-     * @param sourceUnit       the attacking unit, where the projectile starts
-     * @param targetUnit       the target unit
-     * @param instructionLimit the instruction limit of each animation program run the launch starts
+     * @param weapon     the weapon, which names the projectile's motion profile
+     * @param sourceUnit the attacking unit, where the projectile starts
+     * @param targetUnit the target unit
      * @return {@code true} if a projectile was launched, {@code false} if the weapon has no projectile or the projectile pool is full
      */
-    boolean launch(@NotNull WeaponType weapon, @NotNull Unit sourceUnit, @NotNull Unit targetUnit, int instructionLimit);
+    boolean launch(@NotNull WeaponType weapon, @NotNull Unit sourceUnit, @NotNull Unit targetUnit);
 }

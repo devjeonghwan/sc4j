@@ -33,6 +33,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ConstructBuildingCommandType;
@@ -239,7 +240,7 @@ final class GameScreenTest {
         Assertions.assertNotNull(scout);
 
         UnitView scoutView = view.getUnitView(scout);
-        OrderAction move = new OrderAction(session.getGame(), new IssueOrderCommandType(COMMAND_ID, 0), skirmish.getScenario().getMove(), true);
+        OrderAction move = new OrderAction(session.getGame(), new IssueOrderCommandType(COMMAND_ID), skirmish.getScenario().getMove(), true);
 
         try (ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
              BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
@@ -408,13 +409,12 @@ final class GameScreenTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameSession session = skirmish.getSession();
         Player player = session.getLocalPlayer();
-        StandardProductionSystem production = (StandardProductionSystem) session.getGame().getSystem(ProductionSystem.KEY);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
         RecordingListener listener = new RecordingListener();
 
         Assertions.assertNotNull(player);
 
-        Unit keep = production.createUnit(player, skirmish.getScenario().getKeep(), KEEP_X, KEEP_Y, 0);
+        Unit keep = SkirmishScenario.spawnUnit(session.getGame(), player, skirmish.getScenario().getKeep(), KEEP_X, KEEP_Y);
 
         Assertions.assertNotNull(keep);
 
@@ -461,7 +461,7 @@ final class GameScreenTest {
 
         Assertions.assertNotNull(player);
 
-        Unit keep = production.createUnit(player, skirmish.getScenario().getKeep(), KEEP_X, KEEP_Y, 0);
+        Unit keep = SkirmishScenario.spawnUnit(game, player, skirmish.getScenario().getKeep(), KEEP_X, KEEP_Y);
         TrainAction train = new TrainAction(game, new TrainUnitCommandType(TRAIN_ID), skirmish.getScenario().getKeeper());
 
         Assertions.assertNotNull(keep);
@@ -503,9 +503,9 @@ final class GameScreenTest {
 
         Assertions.assertNotNull(player);
 
-        Unit keep = production.createUnit(player, keepType, KEEP_X, KEEP_Y, 0);
-        Unit worker = production.createUnit(player, skirmish.getScenario().getKeeper(), GROUND_X, GROUND_Y, 0);
-        ConstructAction construct = new ConstructAction(game, new ConstructBuildingCommandType(CONSTRUCT_ID, 0), keepType,
+        Unit keep = SkirmishScenario.spawnUnit(game, player, keepType, KEEP_X, KEEP_Y);
+        Unit worker = SkirmishScenario.spawnUnit(game, player, skirmish.getScenario().getKeeper(), GROUND_X, GROUND_Y);
+        ConstructAction construct = new ConstructAction(game, new ConstructBuildingCommandType(CONSTRUCT_ID), keepType,
                                                         production.getFootprintWidth(keepType), production.getFootprintHeight(keepType));
 
         Assertions.assertNotNull(keep);

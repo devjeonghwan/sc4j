@@ -7,34 +7,34 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
+import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
+import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
+import org.fogofwarlabs.sc4j.engine.player.PlayerSet;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Carries what the standard trigger conditions and actions read besides their records: the game, the player whose triggers run, and the timers
- * and outcomes of the {@link StandardTriggerSystem}. The system keeps one context per game and sets the current player while it walks the
- * players.
+ * Carries what the standard trigger conditions and actions read besides their records: the game (its player relations and outcome), the player
+ * whose triggers run, and the timers of the {@link StandardTriggerSystem}. The system keeps one context per game and sets the current player
+ * while it walks the players.
  */
 public final class StandardTriggerContext implements TriggerContext {
     private final @NotNull Game game;
     private final @NotNull StandardTriggerSystem system;
-    private final @Nullable StandardProductionSystem production;
 
     private @Nullable Player currentPlayer;
 
     /**
      * Creates a {@link StandardTriggerContext} instance outside the triggers of a player.
      *
-     * @param game       the game
-     * @param system     the trigger system whose timers and outcomes the context reads and changes
-     * @param production the production system the unit actions create units with, or {@code null} if the game has no standard one
+     * @param game   the game
+     * @param system the trigger system whose timers the context reads and changes
      */
-    StandardTriggerContext(@NotNull Game game, @NotNull StandardTriggerSystem system, @Nullable StandardProductionSystem production) {
-        this.game       = game;
-        this.system     = system;
-        this.production = production;
+    StandardTriggerContext(@NotNull Game game, @NotNull StandardTriggerSystem system) {
+        this.game   = game;
+        this.system = system;
 
         this.currentPlayer = null;
     }
@@ -65,13 +65,6 @@ public final class StandardTriggerContext implements TriggerContext {
     }
 
     /**
-     * @return the standard production system of the game, which the unit actions create units with, or {@code null} if the game has none
-     */
-    public @Nullable StandardProductionSystem getProduction() {
-        return this.production;
-    }
-
-    /**
      * Returns the ticks a timer still counts down.
      *
      * @param timer the timer index, {@code 0} up to {@link StandardTriggerSystem#TIMER_COUNT} minus one
@@ -94,49 +87,23 @@ public final class StandardTriggerContext implements TriggerContext {
     }
 
     /**
-     * Returns where a player stands.
-     *
-     * @param player the player
-     * @return the outcome
-     */
-    public @NotNull PlayerOutcome getOutcome(@NotNull Player player) {
-        return this.system.getOutcome(player);
-    }
-
-    /**
-     * Decides about a player; a decided player keeps its outcome.
-     *
-     * @param player  the player
-     * @param outcome the outcome, {@link PlayerOutcome#VICTORY} or {@link PlayerOutcome#DEFEAT}
-     */
-    public void decide(@NotNull Player player, @NotNull PlayerOutcome outcome) {
-        this.system.decide(player, outcome);
-    }
-
-    /**
-     * Checks whether every opponent of a player lost: every player of another team ({@link StandardTriggerSystem#isOpponent}).
+     * Checks whether every opponent of a player lost: every player the player treats as an enemy ({@link PlayerRelations#isEnemy}) has the
+     * outcome {@link PlayerOutcome#DEFEAT} ({@link GameOutcome}).
      *
      * @param player the player
      * @return {@code true} if the player has opponents and every one of them has the outcome {@link PlayerOutcome#DEFEAT}, {@code false} otherwise
      */
     public boolean isEveryOpponentDefeated(@NotNull Player player) {
-        boolean found = false;
+        PlayerSet enemies = this.game.getRelations().getEnemies(player);
+        GameOutcome outcome = this.game.getOutcome();
 
-        for (int index = 0; index < this.game.getPlayerCount(); index++) {
-            Player other = this.game.getPlayer(index);
-
-            if (!this.system.isOpponent(player, other)) {
-                continue;
-            }
-
-            if (this.system.getOutcome(other) != PlayerOutcome.DEFEAT) {
+        for (int index = enemies.findNextIndex(0); index >= 0; index = enemies.findNextIndex(index + 1)) {
+            if (outcome.getOutcome(this.game.getPlayer(index)) != PlayerOutcome.DEFEAT) {
                 return false;
             }
-
-            found = true;
         }
 
-        return found;
+        return !enemies.isEmpty();
     }
 
     /**
@@ -152,10 +119,10 @@ public final class StandardTriggerContext implements TriggerContext {
     /**
      * Counts the units of a player, in slot order.
      *
-     * @param player    the owner
-     * @param unitType  the unit type, or {@code null} for any
-     * @param unitTag   the tag of the unit type, or {@code null} for any
-     * @param area      the area the unit position lies in, or {@code null} for the whole map
+     * @param player   the owner
+     * @param unitType the unit type, or {@code null} for any
+     * @param unitTag  the tag of the unit type, or {@code null} for any
+     * @param area     the area the unit position lies in, or {@code null} for the whole map
      * @return the number of units
      */
     public int countUnits(@NotNull Player player, @Nullable UnitType unitType, @Nullable UnitTag unitTag, @Nullable TriggerArea area) {
@@ -174,11 +141,11 @@ public final class StandardTriggerContext implements TriggerContext {
     /**
      * Checks whether a unit is one a unit condition or action counts or acts on.
      *
-     * @param unit      the unit
-     * @param player    the owner
-     * @param unitType  the unit type, or {@code null} for any
-     * @param unitTag   the tag of the unit type, or {@code null} for any
-     * @param area      the area the unit position lies in, or {@code null} for the whole map
+     * @param unit     the unit
+     * @param player   the owner
+     * @param unitType the unit type, or {@code null} for any
+     * @param unitTag  the tag of the unit type, or {@code null} for any
+     * @param area     the area the unit position lies in, or {@code null} for the whole map
      * @return {@code true} if the unit has a type, is owned by the player and matches the type, tag and area, {@code false} otherwise
      */
     public boolean matches(@NotNull Unit unit, @NotNull Player player,

@@ -36,6 +36,7 @@ final class ContentModelTest {
     private static final int RESEARCH_TICK = 40;
     private static final int TRIGGER_TICK = 80;
     private static final int PLAYER_COUNT = 4;
+    private static final int UNIT_LIMIT = 4;
     private static final int HUMAN = 0;
     private static final int ORC = 1;
     private static final @NotNull TargetFilter GROUND_TARGETS = new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build();
@@ -137,15 +138,15 @@ final class ContentModelTest {
     }
 
     private @NotNull RequirementResult checkFootman(@NotNull Game game, @NotNull RequirementSystem requirements) {
-        Unit barracks = new Unit(1);
+        Unit barracks = game.getUnitLifecycle().spawn(game.getPlayer(HUMAN), this.barracks, 0, 0);
 
-        game.getUnitLifecycle().setType(barracks, this.barracks);
+        Assertions.assertNotNull(barracks);
 
         return requirements.check(RequirementAction.BUILD_UNIT, this.footman, game.getPlayer(HUMAN), barracks);
     }
 
     private @NotNull Game createGame(int footmanSightRange) {
-        GameDefinition.Builder builder = new GameDefinition.Builder();
+        GameDefinition.Builder builder = new GameDefinition.Builder().setPoolCapacity(Unit.KIND, UNIT_LIMIT);
         ContentRegistry content = builder.getContent();
 
         content.register(this.gold);

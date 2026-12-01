@@ -138,7 +138,7 @@ final class ProductionQueuePanelTest {
                                                @NotNull SkirmishScenario content) {
         for (int step = 1; step <= SITE_TRIES; step++) {
             int offset = step * SkirmishScenario.TILE_SIZE;
-            Unit building = production.placeBuilding(worker, content.getKeep(), KEEP_X + offset, KEEP_Y + offset, 0);
+            Unit building = production.placeBuilding(worker, content.getKeep(), KEEP_X + offset, KEEP_Y + offset);
 
             if (building != null) {
                 return building;
@@ -162,7 +162,7 @@ final class ProductionQueuePanelTest {
         Assertions.assertNotNull(player);
         Assertions.assertNotNull(queue);
 
-        Unit keep = production.createUnit(player, content.getKeep(), KEEP_X, KEEP_Y, 0);
+        Unit keep = SkirmishScenario.spawnUnit(game, player, content.getKeep(), KEEP_X, KEEP_Y);
 
         Assertions.assertNotNull(keep);
 
@@ -176,7 +176,7 @@ final class ProductionQueuePanelTest {
             ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getTranslator(), new EmptyFont(),
                                                                   type -> type.getId().getName(), kind -> "supply");
 
-            CancelAction cancel = new CancelAction(game, new CancelProductionCommandType(CANCEL_ID, 0));
+            CancelAction cancel = new CancelAction(game, new CancelProductionCommandType(CANCEL_ID));
 
             screen.setQueuePanel(panel, PANEL_WIDTH);
             panel.setCancelAction(cancel);
@@ -241,8 +241,8 @@ final class ProductionQueuePanelTest {
 
         Assertions.assertNotNull(player);
 
-        Unit keep = production.createUnit(player, content.getKeep(), KEEP_X, KEEP_Y, 0);
-        Unit worker = production.createUnit(player, content.getKeeper(), KEEP_X, KEEP_Y, 0);
+        Unit keep = SkirmishScenario.spawnUnit(game, player, content.getKeep(), KEEP_X, KEEP_Y);
+        Unit worker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), KEEP_X, KEEP_Y);
 
         Assertions.assertNotNull(keep);
         Assertions.assertNotNull(worker);
@@ -293,12 +293,12 @@ final class ProductionQueuePanelTest {
 
         Assertions.assertNotNull(player);
 
-        Unit keep = production.createUnit(player, content.getKeep(), KEEP_X, KEEP_Y, 0);
+        Unit keep = SkirmishScenario.spawnUnit(game, player, content.getKeep(), KEEP_X, KEEP_Y);
 
         Assertions.assertNotNull(keep);
 
         while (game.getSystem(EconomySystem.KEY).hasCapacityFor(player, content.getKeeper())) {
-            Assertions.assertNotNull(production.createUnit(player, content.getKeeper(), KEEP_X, KEEP_Y, 0));
+            Assertions.assertNotNull(SkirmishScenario.spawnUnit(game, player, content.getKeeper(), KEEP_X, KEEP_Y));
         }
 
         game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
@@ -325,7 +325,7 @@ final class ProductionQueuePanelTest {
             Assertions.assertEquals(List.of(SUPPLY_MESSAGE), listener.messages, "the same wait is told once");
 
             game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
-            Assertions.assertNotNull(production.createUnit(player, content.getKeep(), KEEP_X, KEEP_Y, 0));
+            Assertions.assertNotNull(SkirmishScenario.spawnUnit(game, player, content.getKeep(), KEEP_X, KEEP_Y));
             session.runTick();
             screen.update(0);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));

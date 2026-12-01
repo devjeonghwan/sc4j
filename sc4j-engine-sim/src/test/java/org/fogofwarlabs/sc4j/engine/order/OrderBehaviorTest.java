@@ -58,7 +58,7 @@ final class OrderBehaviorTest {
 
         Assertions.assertEquals(List.of("idle"), this.starts);
 
-        orders.issue(unit, this.move, 150, 60, null, 0);
+        orders.issue(unit, this.move, 150, 60, null);
         orders.queue(unit, this.move, 150, 140, null);
 
         Assertions.assertEquals(List.of("idle"), this.starts);
@@ -82,12 +82,12 @@ final class OrderBehaviorTest {
         Simulation simulation = new Simulation(game);
         Unit unit = this.createUnit(game, 20, 20);
 
-        orders.issue(unit, this.move, 300, 20, null, 0);
+        orders.issue(unit, this.move, 300, 20, null);
         this.runTicks(game, 20);
 
         Assertions.assertTrue(motion.getCurrentSpeed(unit) > 0);
 
-        orders.issue(unit, this.stop, 0, 0, null, 0);
+        orders.issue(unit, this.stop, 0, 0, null);
         simulation.tick();
 
         int stoppedX = unit.getPositionX();
@@ -117,7 +117,7 @@ final class OrderBehaviorTest {
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int x, int y) {
-        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(0), this.soldier, x, y, 0);
+        Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(0), this.soldier, x, y);
 
         Assertions.assertNotNull(unit);
 
@@ -170,7 +170,7 @@ final class OrderBehaviorTest {
 
     private static void updateOrders(@NotNull Game game) {
         for (Unit unit = game.getPool(Unit.KIND).getFirstUsed(); unit != null; unit = game.getPool(Unit.KIND).getNextUsed(unit)) {
-            game.getSystem(OrderSystem.KEY).update(unit, 0);
+            game.getSystem(OrderSystem.KEY).update(unit);
         }
     }
 }

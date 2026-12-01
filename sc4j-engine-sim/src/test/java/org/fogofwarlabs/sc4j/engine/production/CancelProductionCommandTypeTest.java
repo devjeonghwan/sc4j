@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
@@ -56,7 +57,7 @@ final class CancelProductionCommandTypeTest {
         this.knight   = new UnitType(ContentId.of("test", "knight"));
         this.barracks = new UnitType(ContentId.of("test", "barracks"));
         this.tower    = new UnitType(ContentId.of("test", "tower"));
-        this.cancel   = new CancelProductionCommandType(CANCEL_ID, 0);
+        this.cancel   = new CancelProductionCommandType(CANCEL_ID);
     }
 
     @Test
@@ -111,10 +112,10 @@ final class CancelProductionCommandTypeTest {
         Player owner = game.getPlayer(0);
         StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
         Unit worker = this.createUnit(game, 0, this.soldier);
-        Unit building = production.placeBuilding(worker, this.tower, SITE_X, SITE_Y, 0);
+        Unit building = production.placeBuilding(worker, this.tower, SITE_X, SITE_Y);
 
         Assertions.assertNotNull(building);
-        Assertions.assertTrue(production.isUnderConstruction(building));
+        Assertions.assertTrue(building.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION);
         Assertions.assertEquals(GOLD - TOWER_COST, game.getSystem(EconomySystem.KEY).getAmount(owner, this.gold));
 
         this.cancel.execute(game, game.getPlayer(1), this.cancel.create(game, building, 0));
@@ -129,7 +130,7 @@ final class CancelProductionCommandTypeTest {
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int player, @NotNull UnitType type) {
-        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(player), type, 20, 20, 0);
+        Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(player), type, 20, 20);
 
         Assertions.assertNotNull(unit);
 

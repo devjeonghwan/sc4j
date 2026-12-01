@@ -195,15 +195,14 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
      * The projectile starts at the source facing the target (the source's heading when it stands on the target), with the values of the
      * weapon's projectile motion profile, heading for the target's position.
      *
-     * @param weapon           the weapon, which names the projectile's motion profile
-     * @param sourceUnit       the attacking unit, where the projectile starts
-     * @param targetUnit       the target unit
-     * @param instructionLimit the instruction limit of each animation program run the launch starts
+     * @param weapon     the weapon, which names the projectile's motion profile
+     * @param sourceUnit the attacking unit, where the projectile starts
+     * @param targetUnit the target unit
      * @return {@code true} if a projectile was launched, {@code false} if the weapon has no projectile or the projectile pool is full
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public boolean launch(@NotNull WeaponType weapon, @NotNull Unit sourceUnit, @NotNull Unit targetUnit, int instructionLimit) {
+    public boolean launch(@NotNull WeaponType weapon, @NotNull Unit sourceUnit, @NotNull Unit targetUnit) {
         Game attachedGame = requireAttached(this.game);
         TypeTable<WeaponType> weaponTypes = attachedGame.getContent().getTable(WeaponType.KIND);
         MotionProfile motionProfile = weaponTypes.get(WeaponProperties.PROJECTILE, weapon);
@@ -247,7 +246,7 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
         requireAttached(this.homing).set(index, weaponTypes.get(WeaponProperties.HOMING, weapon));
 
         if (state.getTopSpeed(projectile) == 0) {
-            this.hit(projectile, instructionLimit);
+            this.hit(projectile);
         }
 
         return true;
@@ -286,7 +285,7 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
             attachedFlightTimes.set(index, attachedFlightTimes.get(index) + 1);
 
             if (this.motionModel.isAtMovementDestination(state, projectile)) {
-                this.hit(projectile, 0);
+                this.hit(projectile);
             } else if (attachedFlightTimes.get(index) >= this.maximumFlightTime) {
                 requireAttached(this.projectiles).free(projectile);
             }
@@ -323,7 +322,7 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
         state.setMovementFlags(projectile, state.getMovementFlags(projectile).with(MovementFlag.ORDERED).without(MovementFlag.BRAKING));
     }
 
-    private void hit(@NotNull Projectile projectile, int instructionLimit) {
+    private void hit(@NotNull Projectile projectile) {
         int index = projectile.getIndex();
         Game attachedGame = requireAttached(this.game);
         WeaponType weapon = attachedGame.getContent().getDefinition().getTypes(WeaponType.KIND).resolve(requireAttached(this.weapons).get(index));
@@ -333,14 +332,14 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
 
         if (weapon != null && attachedCombat != null && requireAttached(this.homing).get(index)) {
             if (target != null) {
-                attachedCombat.dealWeaponDamage(weapon, source, target, instructionLimit);
+                attachedCombat.dealWeaponDamage(weapon, source, target);
             }
         } else if (weapon != null && attachedCombat != null) {
             int x = projectile.getPositionX();
             int y = projectile.getPositionY();
             Unit landedOn = target != null && this.isInCollisionBounds(target, x, y) ? target : null;
 
-            attachedCombat.dealWeaponDamageAt(weapon, source, landedOn, x, y, instructionLimit);
+            attachedCombat.dealWeaponDamageAt(weapon, source, landedOn, x, y);
         }
 
         requireAttached(this.projectiles).free(projectile);

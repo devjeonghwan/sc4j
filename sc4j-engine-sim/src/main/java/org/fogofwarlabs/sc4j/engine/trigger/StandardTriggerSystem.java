@@ -3,14 +3,15 @@ package org.fogofwarlabs.sc4j.engine.trigger;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
+import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
+import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule;
 import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
-import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
@@ -21,7 +22,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -34,20 +34,20 @@ import java.util.List;
  *        .addTickPhase(TriggerSystem.KEY);
  *}
  * <p>
- * When the system is attached, every trigger gets one {@link RunningTrigger} per player it runs for: in ascending player slot order, the triggers
- * of a slot in definition order; a trigger for all players runs for every setup slot that is not {@link ControllerKind#NEUTRAL}. The phase runs
- * in the running ticks whose number is a multiple of the interval: it counts the timers ({@link #TIMER_COUNT}) and the waits of waiting
- * triggers down by the interval, then runs every running trigger in that order whose player still plays ({@link PlayerOutcome#PLAYING}) and that
- * is not done. A trigger that does not resume at an action tests its conditions in list order up to the first that does not hold (a condition
- * type without condition does not hold); then it runs its actions from the action it resumes at, in list order, up to the first that does not
- * finish (an action type without action is skipped), where the next run resumes. A trigger whose actions all finished starts over with its
- * conditions if it repeats, and is done otherwise.
+ * When the system is attached, every trigger gets one {@link RunningTrigger} per player it runs for: in ascending player slot order, the triggers of
+ * a slot in definition order; a trigger for all players runs for every setup slot that is not {@link ControllerKind#NEUTRAL}. The phase runs in the
+ * running ticks whose number is a multiple of the interval: it counts the timers ({@link #TIMER_COUNT}) and the waits of waiting triggers down by the
+ * interval, then runs every running trigger in that order whose player still plays in the outcome of the game ({@link GameOutcome},
+ * {@link PlayerOutcome#PLAYING}) and that is not done. A trigger that does not resume at an action tests its conditions in list order up to the first
+ * that does not hold (a condition type without condition does not hold); then it runs its actions from the action it resumes at, in list order, up to
+ * the first that does not finish (an action type without action is skipped), where the next run resumes. A trigger whose actions all finished starts
+ * over with its conditions if it repeats, and is done otherwise.
  * <p>
- * Two players are opponents when both have a setup slot that is not neutral and the slots' teams differ. A player's outcome changes once, from
- * {@link PlayerOutcome#PLAYING}; the {@link #OUTCOME} hooks hear it and the {@link #MESSAGE} hooks receive the messages, in registration order.
+ * The victory and defeat actions decide in the outcome of the game ({@link GameOutcome#decide}); the opponents of a player are the players it
+ * treats as enemies ({@link PlayerRelations#isEnemy}). The {@link #MESSAGE} hooks receive the messages, in registration order.
  * <p>
  * Determinism contract: the phase walks the running triggers in the order above, draws no random value itself and allocates nothing. The
- * timers, the outcomes in player order and the running triggers in run order are mixed into the state hash.
+ * timers and the running triggers in run order are mixed into the state hash.
  */
 public final class StandardTriggerSystem implements TriggerSystem, StateHashContributor, SnapshotContributor {
     /**
@@ -59,16 +59,6 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
      */
     public static final @NotNull HookPoint<TriggerMessageHook> MESSAGE = HookPoint.of("trigger.message", TriggerMessageHook.class,
                                                                                       HookComposition.EVERY_IN_ORDER);
-    /**
-     * The point a player's outcome change is announced at ({@link HookComposition#EVERY_IN_ORDER}).
-     */
-    public static final @NotNull HookPoint<PlayerOutcomeHook> OUTCOME = HookPoint.of("trigger.outcome", PlayerOutcomeHook.class,
-                                                                                     HookComposition.EVERY_IN_ORDER);
-
-    /**
-     * The team of a player without a slot in the setup, or with a neutral slot.
-     */
-    private static final int NO_TEAM = -1;
 
     /**
      * Builds {@link StandardTriggerSystem} instances: the triggers, the interval and the mod's own conditions and actions.
@@ -208,10 +198,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
 
     private @Nullable StandardTriggerContext context;
     private @Nullable HookList<TriggerMessageHook> messageHooks;
-    private @Nullable HookList<PlayerOutcomeHook> outcomeHooks;
     private @NotNull RunningTrigger @NotNull [] running;
-    private @NotNull PlayerOutcome @NotNull [] outcomes;
-    private int @NotNull [] teams;
 
     private StandardTriggerSystem(@NotNull Builder builder) {
         this.definitions = List.copyOf(builder.triggers);
@@ -236,10 +223,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
 
         this.context      = null;
         this.messageHooks = null;
-        this.outcomeHooks = null;
         this.running      = new RunningTrigger[0];
-        this.outcomes     = new PlayerOutcome[0];
-        this.teams        = new int[0];
     }
 
     /**
@@ -279,49 +263,27 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         this.timers[checkTimer(timer)] = Math.max(0, ticks);
     }
 
-    /**
-     * Returns where a player stands.
-     *
-     * @param player the player
-     * @return the outcome, {@link PlayerOutcome#PLAYING} for a player the system was not attached with
-     */
-    public @NotNull PlayerOutcome getOutcome(@NotNull Player player) {
-        int index = player.getIndex();
-
-        return index < this.outcomes.length ? this.outcomes[index] : PlayerOutcome.PLAYING;
-    }
-
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Creates the context, binds the hooks and the standard production system if the game has one, reads the team of each player slot that is not
-     * neutral and creates the running triggers in run order.
+     * Creates the context, binds the message hooks and creates the running triggers in run order.
      *
      * @param game the game
      */
     @Override
     public void attach(@NotNull Game game) {
-        ProductionSystem production = game.findSystem(ProductionSystem.KEY);
         List<RunningTrigger> triggers = new ArrayList<>();
 
-        this.context      = new StandardTriggerContext(game, this, production instanceof StandardProductionSystem standard ? standard : null);
+        this.context      = new StandardTriggerContext(game, this);
         this.messageHooks = game.getHooks(MESSAGE);
-        this.outcomeHooks = game.getHooks(OUTCOME);
-        this.outcomes     = new PlayerOutcome[game.getPlayerCount()];
-        this.teams        = new int[game.getPlayerCount()];
-
-        Arrays.fill(this.outcomes, PlayerOutcome.PLAYING);
-        Arrays.fill(this.teams, NO_TEAM);
 
         for (PlayerSlot slot : game.getPlayers()) {
             int slotIndex = slot.getSlotIndex();
 
-            if (slotIndex >= this.teams.length || slot.getControllerKind() == ControllerKind.NEUTRAL) {
+            if (slotIndex >= game.getPlayerCount() || slot.getControllerKind() == ControllerKind.NEUTRAL) {
                 continue;
             }
-
-            this.teams[slotIndex] = slot.getTeam();
 
             for (TriggerDefinition definition : this.definitions) {
                 if (definition.isForAllPlayers() || definition.getPlayerSlots().contains(slotIndex)) {
@@ -344,6 +306,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     @Override
     public void run(@NotNull Game game) {
         StandardTriggerContext attachedContext = requireAttached(this.context);
+        GameOutcome outcome = game.getOutcome();
 
         if (game.getClock().getGameTime() % this.interval != 0) {
             return;
@@ -360,7 +323,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         }
 
         for (RunningTrigger trigger : this.running) {
-            if (trigger.isDone() || this.getOutcome(trigger.getPlayer()) != PlayerOutcome.PLAYING) {
+            if (trigger.isDone() || outcome.getOutcome(trigger.getPlayer()) != PlayerOutcome.PLAYING) {
                 continue;
             }
 
@@ -369,59 +332,6 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         }
 
         attachedContext.setCurrentPlayer(null);
-    }
-
-    /**
-     * Decides about a player and announces it to the {@link #OUTCOME} hooks; a decided player keeps its outcome.
-     *
-     * @param player  the player
-     * @param outcome the outcome, {@link PlayerOutcome#VICTORY} or {@link PlayerOutcome#DEFEAT}
-     * @throws IllegalArgumentException if the outcome is {@link PlayerOutcome#PLAYING}
-     * @throws IllegalStateException    if the system is not attached
-     */
-    public void decide(@NotNull Player player, @NotNull PlayerOutcome outcome) {
-        HookList<PlayerOutcomeHook> hooks = requireAttached(this.outcomeHooks);
-
-        if (outcome == PlayerOutcome.PLAYING) {
-            throw Exceptions.newIllegalArgumentException("A decision cannot make the player {0} play again.", player);
-        }
-
-        if (this.getOutcome(player) != PlayerOutcome.PLAYING || player.getIndex() >= this.outcomes.length) {
-            return;
-        }
-
-        this.outcomes[player.getIndex()] = outcome;
-
-        for (int index = 0; index < hooks.size(); index++) {
-            hooks.get(index).onOutcome(player, outcome);
-        }
-    }
-
-    /**
-     * @return {@code true} if every player of a setup slot that is not neutral has an outcome other than {@link PlayerOutcome#PLAYING}, {@code false} otherwise
-     */
-    public boolean isGameOver() {
-        for (int index = 0; index < this.outcomes.length; index++) {
-            if (this.teams[index] != NO_TEAM && this.outcomes[index] == PlayerOutcome.PLAYING) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Checks whether two players are opponents.
-     *
-     * @param player      the player
-     * @param otherPlayer the other player
-     * @return {@code true} if both have a setup slot that is not neutral and the teams of their slots differ, {@code false} otherwise
-     */
-    public boolean isOpponent(@NotNull Player player, @NotNull Player otherPlayer) {
-        int team = player.getIndex() < this.teams.length ? this.teams[player.getIndex()] : NO_TEAM;
-        int otherTeam = otherPlayer.getIndex() < this.teams.length ? this.teams[otherPlayer.getIndex()] : NO_TEAM;
-
-        return team != NO_TEAM && otherTeam != NO_TEAM && team != otherTeam;
     }
 
     /**
@@ -440,8 +350,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     }
 
     /**
-     * Mixes this part of the simulation state into the hash: the timers, the outcome of every player in player order and the execution state of
-     * every running trigger in run order.
+     * Mixes this part of the simulation state into the hash: the timers and the execution state of every running trigger in run order.
      *
      * @param hash the hash being computed
      */
@@ -449,29 +358,19 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     public void contributeStateHash(@NotNull StateHash hash) {
         hash.mixArray(this.timers);
 
-        for (PlayerOutcome outcome : this.outcomes) {
-            hash.mix(outcome.ordinal());
-        }
-
         for (RunningTrigger trigger : this.running) {
             trigger.contributeStateHash(hash);
         }
     }
 
     /**
-     * Writes this part of the simulation state: the timers, the outcome of every player and the progress of every running trigger.
+     * Writes this part of the simulation state: the timers and the progress of every running trigger.
      *
      * @param writer the writer of the snapshot
      */
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         writer.writeInts(this.timers);
-        writer.writeInt(this.outcomes.length);
-
-        for (PlayerOutcome outcome : this.outcomes) {
-            writer.writeInt(outcome.ordinal());
-        }
-
         writer.writeInt(this.running.length);
 
         for (RunningTrigger trigger : this.running) {
@@ -483,25 +382,11 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, holds another number of values, players or triggers or names no outcome
+     * @throws IOException if the snapshot ends early or holds another number of values or triggers
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        PlayerOutcome[] values = PlayerOutcome.values();
-
         reader.readInts(this.timers);
-        reader.readLength(this.outcomes.length);
-
-        for (int index = 0; index < this.outcomes.length; index++) {
-            int ordinal = reader.readInt();
-
-            if (ordinal < 0 || ordinal >= values.length) {
-                throw Exceptions.newIOException("The state snapshot names the player outcome {0}.", ordinal);
-            }
-
-            this.outcomes[index] = values[ordinal];
-        }
-
         reader.readLength(this.running.length);
 
         for (RunningTrigger trigger : this.running) {

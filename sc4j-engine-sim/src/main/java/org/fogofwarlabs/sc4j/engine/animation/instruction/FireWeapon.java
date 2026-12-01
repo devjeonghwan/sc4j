@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationContext;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationInstruction;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationStep;
-import org.fogofwarlabs.sc4j.engine.animation.InstructionBudget;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -46,9 +45,7 @@ public final class FireWeapon extends AnimationInstruction {
      */
     @Override
     public @NotNull AnimationStep execute(@NotNull AnimationContext context) {
-        InstructionBudget budget = context.getInstructionBudget();
-
-        context.getEffects().fireWeapon(context.getImage(), this.weaponSlot, budget == null ? Integer.MAX_VALUE : budget.getRemaining());
+        context.getEffects().fireWeapon(context.getImage(), this.weaponSlot);
 
         return AnimationStep.CONTINUE;
     }

@@ -312,7 +312,7 @@ public final class DemoGameScenario implements Closeable {
         collectTypes(game, startTypes);
         simulation.setRecorder(recorder);
 
-        while (!DemoGames.isOver(game) && game.getClock().getGameTime() < TICK_LIMIT) {
+        while (!game.getOutcome().isGameOver() && game.getClock().getGameTime() < TICK_LIMIT) {
             simulation.tick();
             tickHashes.add(simulation.computeTickHash());
             collectTypes(game, seenTypes);
@@ -355,7 +355,7 @@ public final class DemoGameScenario implements Closeable {
                 outcomes.append(' ');
             }
 
-            outcomes.append(index).append('=').append(DemoGames.getOutcome(game, game.getPlayer(index)));
+            outcomes.append(index).append('=').append(game.getOutcome().getOutcome(game.getPlayer(index)));
         }
 
         return outcomes.toString();

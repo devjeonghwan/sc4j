@@ -114,14 +114,14 @@ public final class SimulateTask implements HeadlessTask {
 
         simulation.setRecorder(recorder);
 
-        while (!games.isOver(game) && simulation.getTick() < tickLimit) {
+        while (!game.getOutcome().isGameOver() && simulation.getTick() < tickLimit) {
             simulation.tick();
             tickHashes.add(simulation.computeTickHash());
         }
 
         try {
             TaskOutputUtils.writeTickHashes(arguments.findPath(TICK_HASHES_OPTION), tickHashes);
-            TaskOutputUtils.writeOutcome(arguments.findPath(OUTCOME_OPTION), games, game);
+            TaskOutputUtils.writeOutcome(arguments.findPath(OUTCOME_OPTION), game);
 
             if (recordFile != null && format != null && recorder != null) {
                 TaskOutputUtils.writeFile(recordFile, format.write(recorder.createReplay()));
@@ -131,7 +131,7 @@ public final class SimulateTask implements HeadlessTask {
         }
 
         run.getContext().getLogger().info("TASK {0}: {1} with seed {2} ended after {3} ticks: {4}", NAME, map.getName(), seed,
-                                          game.getClock().getTick(), TaskOutputUtils.describeOutcome(games, game));
+                                          game.getClock().getTick(), TaskOutputUtils.describeOutcome(game));
     }
 
     private static @NotNull EngineReplayFormat requireEngineFormat(@NotNull ModRun run) throws ModException {

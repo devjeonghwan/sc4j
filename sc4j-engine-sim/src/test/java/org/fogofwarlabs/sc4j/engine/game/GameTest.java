@@ -10,6 +10,8 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
+import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.fogofwarlabs.sc4j.engine.random.RandomState;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
@@ -95,12 +97,12 @@ final class GameTest {
             DeterministicRandom generator = requireValue(this.random);
 
             if (generator.nextRange(0, SPAWN_CHANCE) == 0) {
-                Unit unit = pool.allocate();
+                Player owner = game.getPlayer(generator.nextRange(0, this.playerCount - 1));
+                int positionX = generator.nextRange(0, MAP_SIZE - 1);
+                int positionY = generator.nextRange(0, MAP_SIZE - 1);
+                Unit unit = game.getUnitLifecycle().spawn(owner, UNIT_TYPES[this.spawnCount % UNIT_TYPES.length], positionX, positionY);
 
                 if (unit != null) {
-                    game.getUnitLifecycle().setOwner(unit, game.getPlayer(generator.nextRange(0, this.playerCount - 1)));
-                    game.getUnitLifecycle().setType(unit, UNIT_TYPES[this.spawnCount % UNIT_TYPES.length]);
-                    unit.setPosition(generator.nextRange(0, MAP_SIZE - 1), generator.nextRange(0, MAP_SIZE - 1));
                     livesColumn.set(unit.getIndex(), livesColumn.get(unit.getIndex()) + 1);
                     this.spawnCount++;
                     this.lifecycle.add("+" + unit.getIndex());
@@ -120,7 +122,7 @@ final class GameTest {
                 energyColumn.set(index, remaining);
 
                 if (remaining <= 0) {
-                    pool.free(unit);
+                    game.getUnitLifecycle().remove(unit, RemovalCause.REMOVED);
                     this.removeCount++;
                     this.lifecycle.add("-" + index);
                 }

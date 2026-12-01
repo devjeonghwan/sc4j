@@ -72,7 +72,7 @@ final class GroupArrivalTest {
         }
 
         for (Unit unit : group) {
-            orders.issue(unit, this.move, TARGET_X, TARGET_Y, null, 0);
+            orders.issue(unit, this.move, TARGET_X, TARGET_Y, null);
         }
 
         int tick = 0;
@@ -107,7 +107,7 @@ final class GroupArrivalTest {
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int x, int y) {
-        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(0), this.soldier, x, y, 0);
+        Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(0), this.soldier, x, y);
 
         Assertions.assertNotNull(unit);
 
@@ -154,7 +154,7 @@ final class GroupArrivalTest {
 
     private static void updateOrders(@NotNull Game game) {
         for (Unit unit = game.getPool(Unit.KIND).getFirstUsed(); unit != null; unit = game.getPool(Unit.KIND).getNextUsed(unit)) {
-            game.getSystem(OrderSystem.KEY).update(unit, 0);
+            game.getSystem(OrderSystem.KEY).update(unit);
         }
     }
 }

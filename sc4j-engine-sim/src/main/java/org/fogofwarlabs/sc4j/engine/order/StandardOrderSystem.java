@@ -16,6 +16,9 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.StandardSlotPolicy;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
+import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.pool.PoolCapacityKey;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
@@ -44,17 +47,19 @@ import java.util.function.BiConsumer;
  * {@link #QUEUED_ORDERS} of the game. Finishing the current order makes the first queued order current, or, with an empty queue, the idle order of
  * the unit's type ({@link UnitProperties#IDLE_ORDER}), targeted at the unit's position, whoever owns the unit; a controller that idles its units
  * otherwise issues its own orders. Whenever issuing or finishing made an order current, the system starts it ({@link OrderBehavior#start}). The
- * update runs the behavior of the current order type; a unit without order type, or whose type has no behavior, does nothing. The standard order
- * system runs no animation program itself; the instruction limit reaches the behaviors through their context.
+ * update runs the behavior of the current order type; a unit without order type, or whose type has no behavior, does nothing.
  * <p>
- * As a phase, the system updates every allocated unit of the pool in ascending slot order, with the phase instruction limit of the constructor; a
- * unit freed during the phase before its turn is skipped, a unit allocated during the phase in a later slot is updated in it.
+ * The system hears the unit lifecycle ({@link UnitLifecycleListener}): a completed unit gets its idle order, a unit that changes owner loses its
+ * orders and gets its idle order, and a removed unit loses its orders ({@link #removeOrders}).
+ * <p>
+ * As a phase, the system updates every allocated unit of the pool in ascending slot order; a unit freed during the phase before its turn is
+ * skipped, a unit allocated during the phase in a later slot is updated in it.
  * <p>
  * Determinism contract: the operations change only the named unit's order columns and the pool of queued orders, in call order; they draw no
  * random value and allocate nothing. A freed queued order is reused first. The phase visits the slots in ascending order. The order columns are
  * part of the unit pool's hash and snapshot; the system hashes and snapshots its pool of queued orders.
  */
-public final class StandardOrderSystem implements OrderSystem, TickPhase, StateHashContributor, SnapshotContributor {
+public final class StandardOrderSystem implements OrderSystem, TickPhase, UnitLifecycleListener, StateHashContributor, SnapshotContributor {
     /**
      * The pool capacity of the queued orders of a game.
      */
@@ -83,19 +88,15 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, StateH
                                                                                                            ColumnReset.ON_ALLOCATE);
 
     /**
-     * Carries the game, the order system and the instruction limit of one update to a behavior.
+     * Carries the game and the order system to a behavior.
      */
     private static final class Context implements OrderContext {
         private final @NotNull Game game;
         private final @NotNull OrderSystem orders;
 
-        private int instructionLimit;
-
         private Context(@NotNull Game game, @NotNull OrderSystem orders) {
             this.game   = game;
             this.orders = orders;
-
-            this.instructionLimit = 0;
         }
 
         /**
@@ -113,14 +114,6 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, StateH
         public @NotNull OrderSystem getOrders() {
             return this.orders;
         }
-
-        /**
-         * @return the instruction limit of each animation program run the behavior starts, which it also passes to the order system when it changes an order
-         */
-        @Override
-        public int getInstructionLimit() {
-            return this.instructionLimit;
-        }
     }
 
     private static <T> @NotNull T requireAttached(@Nullable T value) {
@@ -132,7 +125,6 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, StateH
     }
 
     private final @NotNull BiConsumer<@NotNull Game, @NotNull OrderRegistry<OrderBehavior<OrderContext>>> registration;
-    private final int phaseInstructionLimit;
 
     private @Nullable EntityPool<Unit> units;
     private @Nullable TypeRegistry<OrderType> orderTypes;
@@ -151,25 +143,12 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, StateH
     private @Nullable EntityRefColumn<Unit> queuedTargetUnits;
 
     /**
-     * Creates a {@link StandardOrderSystem} instance whose phase runs the orders with the instruction limit {@code 0}; it holds no behavior and
-     * no queued order until it is attached.
+     * Creates a {@link StandardOrderSystem} instance; it holds no behavior and no queued order until it is attached.
      *
      * @param registration registers the behavior of each order type that has one when the system is attached ({@link #attach})
      */
     public StandardOrderSystem(@NotNull BiConsumer<@NotNull Game, @NotNull OrderRegistry<OrderBehavior<OrderContext>>> registration) {
-        this(registration, 0);
-    }
-
-    /**
-     * Creates a {@link StandardOrderSystem} instance; it holds no behavior and no queued order until it is attached.
-     *
-     * @param registration          registers the behavior of each order type that has one when the system is attached ({@link #attach})
-     * @param phaseInstructionLimit the instruction limit of each animation program run an order of the phase starts
-     */
-    public StandardOrderSystem(@NotNull BiConsumer<@NotNull Game, @NotNull OrderRegistry<OrderBehavior<OrderContext>>> registration,
-                               int phaseInstructionLimit) {
-        this.registration          = registration;
-        this.phaseInstructionLimit = phaseInstructionLimit;
+        this.registration = registration;
 
         this.units      = null;
         this.orderTypes = null;
@@ -374,21 +353,20 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, StateH
      * <p>
      * The queued orders return to the pool, the current order takes the order type and its targets, and the system starts it.
      *
-     * @param unit             the unit
-     * @param orderType        the order type
-     * @param targetX          the x coordinate of the target point
-     * @param targetY          the y coordinate of the target point
-     * @param targetUnit       the target unit, or {@code null}
-     * @param instructionLimit the instruction limit of each animation program run the change of the current order starts
+     * @param unit       the unit
+     * @param orderType  the order type
+     * @param targetX    the x coordinate of the target point
+     * @param targetY    the y coordinate of the target point
+     * @param targetUnit the target unit, or {@code null}
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public void issue(@NotNull Unit unit, @NotNull OrderType orderType, int targetX, int targetY, @Nullable Unit targetUnit, int instructionLimit) {
+    public void issue(@NotNull Unit unit, @NotNull OrderType orderType, int targetX, int targetY, @Nullable Unit targetUnit) {
         requireAttached(this.behaviors);
 
         this.clearQueue(unit);
         this.setCurrentOrder(unit, orderType, targetX, targetY, targetUnit);
-        this.startOrder(unit, instructionLimit);
+        this.startOrder(unit);
     }
 
     /**
@@ -417,12 +395,11 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, StateH
      * The first queued order returns to the pool once it is current; the idle order targets the unit's position. The system starts the new
      * current order.
      *
-     * @param unit             the unit
-     * @param instructionLimit the instruction limit of each animation program run the change of the current order starts
+     * @param unit the unit
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public void finishOrder(@NotNull Unit unit, int instructionLimit) {
+    public void finishOrder(@NotNull Unit unit) {
         requireAttached(this.behaviors);
 
         EntityPool<QueuedOrder> pool = requireAttached(this.queuedOrders);
@@ -432,7 +409,7 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, StateH
 
         if (firstSlot == QueuedOrder.NONE) {
             this.setCurrentOrder(unit, this.getIdleOrder(unit), unit.getPositionX(), unit.getPositionY(), null);
-            this.startOrder(unit, instructionLimit);
+            this.startOrder(unit);
 
             return;
         }
@@ -450,7 +427,7 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, StateH
 
         this.setCurrentOrder(unit, order.getType(), order.getTargetX(), order.getTargetY(), requireAttached(this.queuedTargetUnits).get(firstSlot));
         this.freeOrder(order);
-        this.startOrder(unit, instructionLimit);
+        this.startOrder(unit);
     }
 
     /**
@@ -458,12 +435,11 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, StateH
      * <p>
      * Runs the behavior of the unit's current order type, if it has one.
      *
-     * @param unit             the unit
-     * @param instructionLimit the instruction limit of each animation program run the order starts
+     * @param unit the unit
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public void update(@NotNull Unit unit, int instructionLimit) {
+    public void update(@NotNull Unit unit) {
         OrderRegistry<OrderBehavior<OrderContext>> registry = requireAttached(this.behaviors);
         Context dispatch = requireAttached(this.context);
         OrderType orderType = this.getOrderType(unit);
@@ -478,15 +454,13 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, StateH
             return;
         }
 
-        dispatch.instructionLimit = instructionLimit;
-
         behavior.update(dispatch, unit);
     }
 
     /**
      * Runs this phase of the current tick.
      * <p>
-     * Updates every allocated unit of the pool in ascending slot order with the phase instruction limit.
+     * Updates every allocated unit of the pool in ascending slot order.
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached
@@ -497,15 +471,15 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, StateH
 
         for (int index = 1; index <= pool.getCapacity(); index++) {
             if (pool.isAllocated(index)) {
-                this.update(pool.get(index), this.phaseInstructionLimit);
+                this.update(pool.get(index));
             }
         }
     }
 
     /**
-     * Removes the queued orders of a unit that leaves the game and returns them to the order pool.
+     * Removes the current and the queued orders of a unit; the queued orders return to the order pool.
      * <p>
-     * The standard order system also clears the unit's current order: no order type, target point {@code (0, 0)} and no target unit.
+     * The current order becomes no order type, target point {@code (0, 0)} and no target unit.
      *
      * @param unit the unit
      * @throws IllegalStateException if the system is not attached
@@ -516,6 +490,48 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, StateH
 
         this.clearQueue(unit);
         this.setCurrentOrder(unit, null, 0, 0, null);
+    }
+
+    /**
+     * Called when a unit is complete ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#COMPLETE}).
+     * <p>
+     * Gives the unit its idle order ({@link #finishOrder}).
+     *
+     * @param unit the completed unit
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void onCompleted(@NotNull Unit unit) {
+        this.finishOrder(unit);
+    }
+
+    /**
+     * Called when a unit leaves the game, before its slot is freed: it still has its owner, its type and the lifecycle state it had.
+     * <p>
+     * Removes the unit's orders ({@link #removeOrders}).
+     *
+     * @param unit  the removed unit
+     * @param cause why the unit leaves the game
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void onRemoved(@NotNull Unit unit, @NotNull RemovalCause cause) {
+        this.removeOrders(unit);
+    }
+
+    /**
+     * Called when a unit has a new owner.
+     * <p>
+     * Replaces the unit's orders with its idle order ({@link #removeOrders}, {@link #finishOrder}).
+     *
+     * @param unit          the unit with its new owner
+     * @param previousOwner the owner the unit had before
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void onOwnerChanged(@NotNull Unit unit, @NotNull Player previousOwner) {
+        this.removeOrders(unit);
+        this.finishOrder(unit);
     }
 
     /**
@@ -588,7 +604,7 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, StateH
         return true;
     }
 
-    private void startOrder(@NotNull Unit unit, int instructionLimit) {
+    private void startOrder(@NotNull Unit unit) {
         OrderRegistry<OrderBehavior<OrderContext>> registry = requireAttached(this.behaviors);
         Context dispatch = requireAttached(this.context);
         OrderType orderType = this.getOrderType(unit);
@@ -597,8 +613,6 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, StateH
         if (behavior == null) {
             return;
         }
-
-        dispatch.instructionLimit = instructionLimit;
 
         behavior.start(dispatch, unit);
     }

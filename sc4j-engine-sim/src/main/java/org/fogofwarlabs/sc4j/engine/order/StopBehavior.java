@@ -31,6 +31,6 @@ public final class StopBehavior implements OrderBehavior<OrderContext> {
     @Override
     public void update(@NotNull OrderContext context, @NotNull Unit unit) {
         context.getGame().getSystem(MovementSystem.KEY).stop(unit);
-        context.getOrders().finishOrder(unit, context.getInstructionLimit());
+        context.getOrders().finishOrder(unit);
     }
 }

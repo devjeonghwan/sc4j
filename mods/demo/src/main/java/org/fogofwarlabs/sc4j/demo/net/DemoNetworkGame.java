@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.demo.net;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
-import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart;
@@ -116,7 +115,7 @@ public final class DemoNetworkGame implements Closeable {
      * @return {@code true} if the game is decided, {@code false} otherwise
      */
     public boolean isOver() {
-        return DemoGames.isOver(this.created);
+        return this.created.getOutcome().isGameOver();
     }
 
 

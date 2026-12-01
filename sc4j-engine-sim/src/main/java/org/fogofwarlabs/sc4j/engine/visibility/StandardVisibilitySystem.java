@@ -12,15 +12,13 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
@@ -44,12 +42,14 @@ import java.io.IOException;
  * <p>
  * The content's sight ranges are tiles: a unit reveals the unit type's sight range after the owner's {@link Stat#SIGHT_RANGE} modifiers, at
  * most the largest sight range; {@link #getSightRange} returns that range in tiles times the tile width, in pixels like every position.
- * Each running tick the phase hides every tile, then reveals the sight of every owned unit of the pool for its owner by a ground reveal; over a
- * terrain the tiles higher than the walk cell the unit stands on block its sight ({@link TileVisibilityGrid#getGroundBlockers}), without a
- * terrain nothing does. A cloaked unit is detected by its owner, by the allies of its owner (players whose setup slots that are not neutral
- * share a team) and, after each phase, by the allies of the owner of every complete detector (a unit whose type has the tag {@link UnitTag#DETECTOR})
- * whose sight range in pixels (its sight range in tiles times the tile size) reaches the cloaked unit's position, the Euclidean distance
- * between the positions.
+ * Each running tick the phase hides every tile, then reveals the sight of every owned unit of the pool by a ground reveal for its owner and the
+ * players the owner shares its vision with ({@link PlayerRelations#getVisionRecipients}); over a terrain the tiles higher than the walk cell the
+ * unit stands on block its sight ({@link TileVisibilityGrid#getGroundBlockers}), without a terrain nothing does. A cloaked unit is detected by
+ * its owner, by the players its owner shares its vision with and, after each phase, by the players the owner of every complete detector (a unit
+ * whose type has the tag {@link UnitTag#DETECTOR}) shares its vision with, when the detector's sight range in pixels (its sight range in tiles
+ * times the tile size) reaches the cloaked unit's position, the Euclidean distance between the positions. The relations are read when they are
+ * used, so a change during the game counts at once. The tile grid and the detection column hold one bit per player, up to
+ * {@link TileVisibilityGrid#MAXIMUM_PLAYER_COUNT} players.
  * <p>
  * Determinism contract: the phase visits the units in slot order; the queries read the state of the last update. Nothing draws a random value or
  * allocates. The grid is mixed into the state hash; the cloaked flags and the detection masks are unit columns this system declares, part of the
@@ -94,8 +94,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
     private @Nullable StatQuery<UnitType> statQuery;
     private @NotNull BooleanColumn cloaked;
     private @NotNull IntColumn detections;
-    private int @NotNull [] allies;
-    private @Nullable Game game;
+    private @Nullable PlayerRelations relations;
 
     /**
      * Creates a {@link StandardVisibilitySystem} instance without terrain in which no player sees any tile.
@@ -136,8 +135,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
         this.statQuery  = null;
         this.cloaked    = CLOAKED.createColumn(1);
         this.detections = DETECTIONS.createColumn(1);
-        this.allies     = new int[0];
-        this.game       = null;
+        this.relations  = null;
     }
 
     /**
@@ -166,33 +164,24 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit pool with the cloaked flag and detection mask columns and the content, and reads the allies of each player from
-     * the setup.
+     * Binds the unit pool with the cloaked flag and detection mask columns, the content and the player relations of the game.
      *
      * @param game the game
+     * @throws IllegalArgumentException if the game has more players than the tile grid holds
      */
     @Override
     public void attach(@NotNull Game game) {
+        if (game.getPlayerCount() > TileVisibilityGrid.MAXIMUM_PLAYER_COUNT) {
+            throw Exceptions.newIllegalArgumentException("The standard visibility system holds {0} players; the game has {1}.",
+                                                         TileVisibilityGrid.MAXIMUM_PLAYER_COUNT, game.getPlayerCount());
+        }
+
         this.units      = game.getPool(Unit.KIND);
         this.content    = game.getContent();
         this.statQuery  = new StatQuery<>(game.getContent());
         this.cloaked    = game.getPool(Unit.KIND).getColumn(CLOAKED);
         this.detections = game.getPool(Unit.KIND).getColumn(DETECTIONS);
-        this.allies     = new int[game.getPlayerCount()];
-        this.game       = game;
-
-        for (int index = 0; index < this.allies.length; index++) {
-            this.allies[index] = 1 << index;
-        }
-
-        for (PlayerSlot slot : game.getPlayers()) {
-            for (PlayerSlot other : game.getPlayers()) {
-                if (slot.getSlotIndex() < this.allies.length && other.getSlotIndex() < this.allies.length && slot.getTeam() == other.getTeam() &&
-                    slot.getControllerKind() != ControllerKind.NEUTRAL && other.getControllerKind() != ControllerKind.NEUTRAL) {
-                    this.allies[slot.getSlotIndex()] |= 1 << other.getSlotIndex();
-                }
-            }
-        }
+        this.relations  = game.getRelations();
     }
 
     /**
@@ -240,8 +229,8 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
     /**
      * Checks whether a player detects a cloaked or burrowed unit.
      * <p>
-     * The standard system detects a cloaked unit for its owner, the owner's allies and the players the detectors of the last phase reached, as
-     * the class description says.
+     * The standard system detects a cloaked unit for its owner, the players its owner shares its vision with and the players the detectors of
+     * the last phase reached, as the class description says.
      *
      * @param player the player
      * @param unit   the unit
@@ -259,7 +248,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
             return true;
         }
 
-        return owner != null && owner.getIndex() < this.allies.length && (this.allies[owner.getIndex()] & 1 << player.getIndex()) != 0;
+        return owner != null && requireAttached(this.relations).sharesVision(owner, player);
     }
 
     /**
@@ -302,8 +291,8 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
     /**
      * Updates the sight a unit gives its owner after it moved, changed type or changed its sight range.
      * <p>
-     * The standard system reveals the unit's sight to its owner now, blocked by the tiles higher than the unit's walk cell; a unit without an
-     * owner or sight reveals nothing.
+     * The standard system reveals the unit's sight to its owner and the players the owner shares its vision with now, blocked by the tiles
+     * higher than the unit's walk cell; a unit without an owner or sight reveals nothing.
      *
      * @param unit the unit
      * @throws IllegalStateException if the system is not attached
@@ -317,7 +306,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
             return;
         }
 
-        int playerMask = 1 << owner.getIndex();
+        int playerMask = this.getVisionMask(owner);
         int column = this.tiles.findColumn(unit.getPositionX(), unit.getPositionY());
         int row = this.tiles.findRow(unit.getPositionX(), unit.getPositionY());
         TerrainGrid attachedTerrain = this.terrain;
@@ -374,22 +363,19 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
     }
 
     /**
-     * Collects the players that detect a cloaked unit through a detector: the allies of the owner of every complete detector whose sight range
-     * reaches the unit.
+     * Collects the players that detect a cloaked unit through a detector: the players the owner of every complete detector whose sight range
+     * reaches the unit shares its vision with.
      */
     private int findDetectingPlayers(@NotNull EntityPool<Unit> pool, @NotNull Unit unit) {
         GameContent attachedContent = requireAttached(this.content);
-        Game attachedGame = requireAttached(this.game);
-        ProductionSystem production = attachedGame.findSystem(ProductionSystem.KEY);
         int mask = 0;
 
         for (Unit detector = pool.getFirstUsed(); detector != null; detector = pool.getNextUsed(detector)) {
             UnitType type = detector.getType();
             Player owner = detector.getOwner();
 
-            if (type == null || owner == null || owner.getIndex() >= this.allies.length ||
-                !attachedContent.getTable(UnitType.KIND).has(UnitProperties.TAGS, type, UnitTag.DETECTOR) ||
-                production != null && production.isUnderConstruction(detector)) {
+            if (type == null || owner == null || !detector.isComplete() ||
+                !attachedContent.getTable(UnitType.KIND).has(UnitProperties.TAGS, type, UnitTag.DETECTOR)) {
                 continue;
             }
 
@@ -398,7 +384,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
             long distanceY = unit.getPositionY() - detector.getPositionY();
 
             if (distanceX * distanceX + distanceY * distanceY <= range * range) {
-                mask |= this.allies[owner.getIndex()];
+                mask |= this.getVisionMask(owner);
             }
         }
 
@@ -435,6 +421,13 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         this.grid.readSnapshot(reader);
+    }
+
+    /**
+     * Returns the players a player shares its vision with as player bits of the tile grid, the player's own bit included.
+     */
+    private int getVisionMask(@NotNull Player player) {
+        return (int) requireAttached(this.relations).getVisionRecipients(player).getWord(0);
     }
 
     private int findTileIndex(int x, int y) {

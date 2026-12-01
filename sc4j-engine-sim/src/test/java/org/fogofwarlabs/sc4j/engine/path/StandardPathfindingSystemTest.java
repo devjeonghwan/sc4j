@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
@@ -288,13 +289,12 @@ final class StandardPathfindingSystemTest {
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, @NotNull UnitType type, int x, int y) {
-        Unit unit = game.getPool(Unit.KIND).allocate();
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(game.getPlayer(0), type, x, y);
 
         Assertions.assertNotNull(unit);
 
-        game.getUnitLifecycle().setOwner(unit, game.getPlayer(0));
-        game.getUnitLifecycle().setType(unit, type);
-        unit.setPosition(x, y);
+        lifecycle.complete(unit);
 
         return unit;
     }

@@ -20,7 +20,7 @@ import java.io.IOException;
  * Issues or queues one order of a player's unit: the engine default command that carries a player's orders into the simulation. A mod
  * registers it in its {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
  * {@snippet :
- * IssueOrderCommandType orders = new IssueOrderCommandType(0, instructionLimit);
+ * IssueOrderCommandType orders = new IssueOrderCommandType(0);
  * sink.submit(player, orders, orders.create(game, unit, move, x, y, null, false));
  *}
  * <p>
@@ -39,22 +39,19 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
     public static final int PAYLOAD_LENGTH = 19;
 
     private final int id;
-    private final int instructionLimit;
 
     /**
      * Creates an {@link IssueOrderCommandType} instance.
      *
-     * @param id               the id of the type in the mod's command stream, {@code 0} or more
-     * @param instructionLimit the instruction limit of each animation program run an issued order starts
+     * @param id the id of the type in the mod's command stream, {@code 0} or more
      * @throws IllegalArgumentException if the id is negative
      */
-    public IssueOrderCommandType(int id, int instructionLimit) {
+    public IssueOrderCommandType(int id) {
         if (id < 0) {
             throw Exceptions.newIllegalArgumentException("Invalid command id: {0}", id);
         }
 
-        this.id               = id;
-        this.instructionLimit = instructionLimit;
+        this.id = id;
     }
 
     /**
@@ -152,7 +149,7 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
         if (command.isQueued()) {
             game.getSystem(OrderSystem.KEY).queue(unit, orderType, command.getTargetX(), command.getTargetY(), targetUnit);
         } else {
-            game.getSystem(OrderSystem.KEY).issue(unit, orderType, command.getTargetX(), command.getTargetY(), targetUnit, this.instructionLimit);
+            game.getSystem(OrderSystem.KEY).issue(unit, orderType, command.getTargetX(), command.getTargetY(), targetUnit);
         }
     }
 }

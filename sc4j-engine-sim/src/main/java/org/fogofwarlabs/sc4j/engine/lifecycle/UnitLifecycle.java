@@ -1,244 +1,244 @@
 package org.fogofwarlabs.sc4j.engine.lifecycle;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
-import org.fogofwarlabs.sc4j.engine.hook.HookList;
-import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
-import org.fogofwarlabs.sc4j.engine.hook.HookTable;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * Changes the owner and the type of units, the only way they change ({@link Unit#setOwner}, {@link Unit#setType} are internal), and announces
- * the places of a unit's life to the hooks registered at them: a unit is completed, leaves its owner, has a new owner, has finished
- * its owner change, dies (leaving the systems it provides for, possibly remaining as something else, and releasing the terrain around it), or a
- * building is destroyed. The unit lifecycle is enforced by the engine and not replaceable; the game creates one and resolves the hooks of its
- * points once, so a notification is an indexed loop without lookup or allocation.
+ * Carries out the life of the units of a game: spawning ({@link #spawn}), construction ({@link #beginConstruction}), completion
+ * ({@link #complete}), removal ({@link #remove}), owner changes ({@link #transfer}) and type changes ({@link #setType}). It is the only way a unit
+ * enters or leaves the game or changes owner, type or lifecycle state ({@link Unit#setOwner}, {@link Unit#setType} and
+ * {@link Unit#setLifecycleState} are internal), so every system that keeps per-unit state stays consistent. The game creates one and keeps it
+ * ({@link org.fogofwarlabs.sc4j.engine.game.Game#getUnitLifecycle()}); it is not replaceable.
  * <p>
- * The system that removes, transfers or kills a unit calls the notification at the point its rules define; with no hook registered a
- * notification does nothing.
+ * Each place is announced to the listeners ({@link UnitLifecycleListener}): first the unit counts of the players (the player table of the unit
+ * types), then every system of the game that implements the listener, in system registration order. A system therefore keeps its own per-unit
+ * state: the economy the capacity a unit uses and provides, the spatial index its entries, the orders and the movement their state, production
+ * its queue.
  * <p>
- * Determinism contract: the hooks of a point run in registration order (every point is {@link HookComposition#EVERY_IN_ORDER} but
- * {@link #UNIT_REMAINS}, {@link HookComposition#FIRST_ANSWER}, and {@link #TERRAIN_RELEASE}, {@link HookComposition#CHAINED}), inside the
- * simulation tick at the caller's point; they follow the hook contract of the {@code hook} package.
+ * Determinism contract: the places run at the point of the tick their caller runs, call the listeners in the order above and allocate nothing;
+ * the lifecycle draws no random value itself.
  */
 public final class UnitLifecycle {
-    /**
-     * The point a unit is completed at: its completion state and visibility are set, its first order is not yet given.
-     */
-    public static final @NotNull HookPoint<UnitCompletedHook> UNIT_COMPLETED = HookPoint.of("unit.completed", UnitCompletedHook.class,
-                                                                                            HookComposition.EVERY_IN_ORDER);
-    /**
-     * The point a unit leaves its owner at, by death or by an owner change.
-     */
-    public static final @NotNull HookPoint<UnitRemovedHook> UNIT_REMOVED = HookPoint.of("unit.removed", UnitRemovedHook.class,
-                                                                                        HookComposition.EVERY_IN_ORDER);
-    /**
-     * The point a unit has its new owner at.
-     */
-    public static final @NotNull HookPoint<UnitAdoptedHook> UNIT_ADOPTED = HookPoint.of("unit.adopted", UnitAdoptedHook.class,
-                                                                                        HookComposition.EVERY_IN_ORDER);
-    /**
-     * The point an owner change of a unit is finished at: the unit, its subunit and its speed belong to the new owner.
-     */
-    public static final @NotNull HookPoint<UnitOwnerChangedHook> UNIT_OWNER_CHANGED = HookPoint.of("unit.owner-changed",
-                                                                                                   UnitOwnerChangedHook.class,
-                                                                                                   HookComposition.EVERY_IN_ORDER);
-    /**
-     * The point of a unit's death where it leaves the systems it provides for.
-     */
-    public static final @NotNull HookPoint<UnitDyingHook> UNIT_DYING = HookPoint.of("unit.dying", UnitDyingHook.class,
-                                                                                    HookComposition.EVERY_IN_ORDER);
-    /**
-     * The point of a unit's death, after it left its owner, where a unit in the world may remain as something else: the hooks are asked until
-     * one keeps the unit, which ends its death ({@link HookComposition#FIRST_ANSWER}; without an answer the death goes on).
-     */
-    public static final @NotNull HookPoint<UnitRemainsHook> UNIT_REMAINS = HookPoint.of("unit.remains", UnitRemainsHook.class,
-                                                                                        HookComposition.FIRST_ANSWER);
-    /**
-     * The point of a unit's death where it stops changing the terrain around it: each hook receives whether the releases before it finished
-     * ({@link HookComposition#CHAINED}; the first receives {@code true}); an unfinished release is retried before the unit is released.
-     */
-    public static final @NotNull HookPoint<TerrainReleaseHook> TERRAIN_RELEASE = HookPoint.of("unit.terrain-release", TerrainReleaseHook.class,
-                                                                                              HookComposition.CHAINED);
-    /**
-     * The point a building is destroyed at.
-     */
-    public static final @NotNull HookPoint<BuildingDestroyedHook> BUILDING_DESTROYED = HookPoint.of("unit.building-destroyed",
-                                                                                                    BuildingDestroyedHook.class,
-                                                                                                    HookComposition.EVERY_IN_ORDER);
-
-    private final @NotNull HookList<UnitCompletedHook> completedHooks;
-    private final @NotNull HookList<UnitRemovedHook> removedHooks;
-    private final @NotNull HookList<UnitAdoptedHook> adoptedHooks;
-    private final @NotNull HookList<UnitOwnerChangedHook> ownerChangedHooks;
-    private final @NotNull HookList<UnitDyingHook> dyingHooks;
-    private final @NotNull HookList<UnitRemainsHook> remainsHooks;
-    private final @NotNull HookList<TerrainReleaseHook> terrainReleaseHooks;
-    private final @NotNull HookList<BuildingDestroyedHook> buildingDestroyedHooks;
-
+    private final @NotNull EntityPool<Unit> units;
     private final @NotNull TypeRegistry<UnitType> unitTypes;
+    private final @NotNull UnitLifecycleListener @NotNull [] listeners;
+
+    private final @NotNull MutablePoint freePosition;
 
     /**
-     * Creates a {@link UnitLifecycle} instance over the hooks of a game.
+     * Creates a {@link UnitLifecycle} instance for a game. The game creates its unit lifecycle when it is created.
      *
-     * @param hooks     the hooks of the game
-     * @param unitTypes the unit type registry of the game's content, which gives a unit its type index
+     * @param units     the unit pool of the game
+     * @param content   the content of the game, whose player table of the unit types holds the unit counts
+     * @param listeners the systems of the game that implement {@link UnitLifecycleListener}, in system registration order
      */
-    public UnitLifecycle(@NotNull HookTable hooks, @NotNull TypeRegistry<UnitType> unitTypes) {
-        this.completedHooks         = hooks.get(UNIT_COMPLETED);
-        this.removedHooks           = hooks.get(UNIT_REMOVED);
-        this.adoptedHooks           = hooks.get(UNIT_ADOPTED);
-        this.ownerChangedHooks      = hooks.get(UNIT_OWNER_CHANGED);
-        this.dyingHooks             = hooks.get(UNIT_DYING);
-        this.remainsHooks           = hooks.get(UNIT_REMAINS);
-        this.terrainReleaseHooks    = hooks.get(TERRAIN_RELEASE);
-        this.buildingDestroyedHooks = hooks.get(BUILDING_DESTROYED);
+    @ApiStatus.Internal
+    public UnitLifecycle(@NotNull EntityPool<Unit> units, @NotNull GameContent content, @NotNull List<@NotNull UnitLifecycleListener> listeners) {
+        List<UnitLifecycleListener> subscribed = new ArrayList<>(listeners.size() + 1);
 
-        this.unitTypes = unitTypes;
+        subscribed.add(new UnitProgressListener(content.getPlayerTable(UnitType.KIND)));
+        subscribed.addAll(listeners);
+
+        this.units     = units;
+        this.unitTypes = content.getDefinition().getTypes(UnitType.KIND);
+        this.listeners = subscribed.toArray(new UnitLifecycleListener[0]);
+
+        this.freePosition = new MutablePoint();
     }
 
     /**
-     * Sets the owner of a unit. The caller announces the owner change at the points of its rules ({@link #notifyRemoved},
-     * {@link #notifyAdopted}, {@link #notifyOwnerChanged}).
+     * Spawns a unit of a type for a player exactly at a position ({@link #spawn(Player, UnitType, int, int, UnitPlacement)} without
+     * placement).
      *
-     * @param unit  the unit
-     * @param owner the new owner, or {@code null} if no player owns the unit
-     */
-    public void setOwner(@NotNull Unit unit, @Nullable Player owner) {
-        unit.setOwner(owner);
-    }
-
-    /**
-     * Sets the type of a unit together with the type's index in the game's content ({@link Unit#getTypeIndex()}).
-     *
-     * @param unit the unit
-     * @param type the new type, or {@code null} for none
+     * @param owner the owner
+     * @param type  the unit type, registered in the game's content
+     * @param x     the x coordinate of the position
+     * @param y     the y coordinate of the position
+     * @return the spawned unit, or {@code null} if the unit pool is full
      * @throws IllegalArgumentException if the type is not registered in the game's content
      */
-    public void setType(@NotNull Unit unit, @Nullable UnitType type) {
-        unit.setType(type, this.unitTypes.requireIndex(type));
+    public @Nullable Unit spawn(@NotNull Player owner, @NotNull UnitType type, int x, int y) {
+        return this.spawn(owner, type, x, y, null);
     }
 
     /**
-     * Announces that a unit is completed ({@link #UNIT_COMPLETED}).
+     * Spawns a unit of a type for a player near a position: allocates a slot of the unit pool, gives the unit its owner, its type and the
+     * position, puts it down where the placement finds a free position (the position itself without placement), sets it
+     * {@link UnitLifecycleState#SPAWNED} and announces it ({@link UnitLifecycleListener#onSpawned}). A unit the placement finds no position for
+     * leaves its slot free again before any listener hears of it. The spawned unit is not complete: the caller completes it ({@link #complete})
+     * or begins its construction ({@link #beginConstruction}).
      *
-     * @param unit the completed unit
+     * @param owner     the owner
+     * @param type      the unit type, registered in the game's content
+     * @param x         the x coordinate of the position
+     * @param y         the y coordinate of the position
+     * @param placement finds the free position near the position, or {@code null} to put the unit down at the position
+     * @return the spawned unit, or {@code null} if the unit pool is full or the placement found no position
+     * @throws IllegalArgumentException if the type is not registered in the game's content
      */
-    public void notifyCompleted(@NotNull Unit unit) {
-        HookList<UnitCompletedHook> hooks = this.completedHooks;
+    public @Nullable Unit spawn(@NotNull Player owner, @NotNull UnitType type, int x, int y, @Nullable UnitPlacement placement) {
+        int typeIndex = this.unitTypes.requireIndex(type);
+        Unit unit = this.units.allocate();
 
-        for (int index = 0; index < hooks.size(); index++) {
-            hooks.get(index).onUnitCompleted(unit);
+        if (unit == null) {
+            return null;
         }
-    }
 
-    /**
-     * Announces that a unit leaves its owner ({@link #UNIT_REMOVED}).
-     *
-     * @param unit  the unit
-     * @param death {@code true} if the unit dies, {@code false} if it changes owner
-     */
-    public void notifyRemoved(@NotNull Unit unit, boolean death) {
-        HookList<UnitRemovedHook> hooks = this.removedHooks;
+        unit.setOwner(owner);
+        unit.setType(type, typeIndex);
+        unit.setPosition(x, y);
+        unit.setLifecycleState(UnitLifecycleState.SPAWNED);
 
-        for (int index = 0; index < hooks.size(); index++) {
-            hooks.get(index).onUnitRemoved(unit, death);
-        }
-    }
+        if (placement != null) {
+            if (!placement.findFreePosition(unit, x, y, this.freePosition)) {
+                unit.setOwner(null);
+                unit.setLifecycleState(UnitLifecycleState.REMOVED);
+                this.units.free(unit);
 
-    /**
-     * Announces that a unit has its new owner ({@link #UNIT_ADOPTED}).
-     *
-     * @param unit             the unit with its new owner
-     * @param instructionLimit the instruction limit of each animation program run a hook starts
-     */
-    public void notifyAdopted(@NotNull Unit unit, int instructionLimit) {
-        HookList<UnitAdoptedHook> hooks = this.adoptedHooks;
-
-        for (int index = 0; index < hooks.size(); index++) {
-            hooks.get(index).onUnitAdopted(unit, instructionLimit);
-        }
-    }
-
-    /**
-     * Announces that the owner change of a unit is finished ({@link #UNIT_OWNER_CHANGED}).
-     *
-     * @param unit             the unit with its new owner
-     * @param instructionLimit the instruction limit of each animation program run a hook starts
-     */
-    public void notifyOwnerChanged(@NotNull Unit unit, int instructionLimit) {
-        HookList<UnitOwnerChangedHook> hooks = this.ownerChangedHooks;
-
-        for (int index = 0; index < hooks.size(); index++) {
-            hooks.get(index).onUnitOwnerChanged(unit, instructionLimit);
-        }
-    }
-
-    /**
-     * Announces that a unit dies and leaves the systems it provides for ({@link #UNIT_DYING}).
-     *
-     * @param unit the dying unit
-     */
-    public void notifyDying(@NotNull Unit unit) {
-        HookList<UnitDyingHook> hooks = this.dyingHooks;
-
-        for (int index = 0; index < hooks.size(); index++) {
-            hooks.get(index).onUnitDying(unit);
-        }
-    }
-
-    /**
-     * Asks whether a dying unit in the world remains as something else ({@link #UNIT_REMAINS}): the hooks in registration order until one keeps
-     * it.
-     *
-     * @param unit             the dying unit, after it left its owner
-     * @param instructionLimit the instruction limit of each animation program run a hook starts
-     * @return {@code true} if a hook kept the unit, which ends its death, {@code false} otherwise
-     */
-    public boolean notifyRemains(@NotNull Unit unit, int instructionLimit) {
-        HookList<UnitRemainsHook> hooks = this.remainsHooks;
-
-        for (int index = 0; index < hooks.size(); index++) {
-            if (hooks.get(index).keepsUnit(unit, instructionLimit)) {
-                return true;
+                return null;
             }
+
+            unit.setPosition(this.freePosition.getX(), this.freePosition.getY());
         }
 
-        return false;
+        for (UnitLifecycleListener listener : this.listeners) {
+            listener.onSpawned(unit);
+        }
+
+        return unit;
     }
 
     /**
-     * Announces that a dying unit stops changing the terrain around it ({@link #TERRAIN_RELEASE}): every hook in registration order, each with
-     * the result of the hook before it.
+     * Begins the construction of a spawned unit: it becomes {@link UnitLifecycleState#UNDER_CONSTRUCTION} until it is completed
+     * ({@link #complete}). No listener is called.
      *
-     * @param unit the dying unit
-     * @return {@code true} if every release is finished, {@code false} if one must be retried before the unit is released
+     * @param unit the spawned unit
+     * @throws IllegalStateException if the unit is not {@link UnitLifecycleState#SPAWNED}
      */
-    public boolean notifyTerrainRelease(@NotNull Unit unit) {
-        HookList<TerrainReleaseHook> hooks = this.terrainReleaseHooks;
-        boolean released = true;
-
-        for (int index = 0; index < hooks.size(); index++) {
-            released = hooks.get(index).releaseTerrain(unit, released);
+    public void beginConstruction(@NotNull Unit unit) {
+        if (unit.getLifecycleState() != UnitLifecycleState.SPAWNED) {
+            throw Exceptions.newIllegalStateException("The unit {0} is {1}, not spawned.", unit.getIndex(), unit.getLifecycleState());
         }
 
-        return released;
+        unit.setLifecycleState(UnitLifecycleState.UNDER_CONSTRUCTION);
     }
 
     /**
-     * Announces that a building is destroyed ({@link #BUILDING_DESTROYED}).
+     * Completes a spawned unit or a unit under construction: it becomes {@link UnitLifecycleState#COMPLETE} and is announced
+     * ({@link UnitLifecycleListener#onCompleted}).
      *
-     * @param unit the destroyed building
+     * @param unit the unit
+     * @throws IllegalStateException if the unit is neither spawned nor under construction
      */
-    public void notifyBuildingDestroyed(@NotNull Unit unit) {
-        HookList<BuildingDestroyedHook> hooks = this.buildingDestroyedHooks;
+    public void complete(@NotNull Unit unit) {
+        UnitLifecycleState state = unit.getLifecycleState();
 
-        for (int index = 0; index < hooks.size(); index++) {
-            hooks.get(index).onBuildingDestroyed(unit);
+        if (state != UnitLifecycleState.SPAWNED && state != UnitLifecycleState.UNDER_CONSTRUCTION) {
+            throw Exceptions.newIllegalStateException("The unit {0} is {1}; only a spawned unit or one under construction is completed.",
+                                                      unit.getIndex(), state);
+        }
+
+        unit.setLifecycleState(UnitLifecycleState.COMPLETE);
+
+        for (UnitLifecycleListener listener : this.listeners) {
+            listener.onCompleted(unit);
+        }
+    }
+
+    /**
+     * Removes a unit from the game: announces the removal ({@link UnitLifecycleListener#onRemoved}) while the unit still has its owner, type and
+     * lifecycle state, then sets it {@link UnitLifecycleState#REMOVED} without owner and frees its slot.
+     *
+     * @param unit  the unit, in the game
+     * @param cause why the unit leaves the game
+     * @throws IllegalStateException if the unit is not in the game
+     */
+    public void remove(@NotNull Unit unit, @NotNull RemovalCause cause) {
+        this.checkInGame(unit);
+
+        for (UnitLifecycleListener listener : this.listeners) {
+            listener.onRemoved(unit, cause);
+        }
+
+        unit.setOwner(null);
+        unit.setLifecycleState(UnitLifecycleState.REMOVED);
+        this.units.free(unit);
+    }
+
+    /**
+     * Gives a unit to another player and announces the change ({@link UnitLifecycleListener#onOwnerChanged}). Giving a unit to its owner does
+     * nothing.
+     *
+     * @param unit     the unit, in the game
+     * @param newOwner the new owner
+     * @throws IllegalStateException if the unit is not in the game
+     */
+    public void transfer(@NotNull Unit unit, @NotNull Player newOwner) {
+        this.checkInGame(unit);
+
+        Player previousOwner = unit.getOwner();
+
+        if (previousOwner == newOwner) {
+            return;
+        }
+
+        unit.setOwner(newOwner);
+
+        if (previousOwner == null) {
+            return;
+        }
+
+        for (UnitLifecycleListener listener : this.listeners) {
+            listener.onOwnerChanged(unit, previousOwner);
+        }
+    }
+
+    /**
+     * Changes the type of a unit in the game together with the type's index in the game's content ({@link Unit#getTypeIndex()}) and announces
+     * the change ({@link UnitLifecycleListener#onTypeChanged}). Setting the unit's own type does nothing.
+     *
+     * @param unit the unit, in the game
+     * @param type the new type, registered in the game's content
+     * @throws IllegalArgumentException if the type is not registered in the game's content
+     * @throws IllegalStateException    if the unit is not in the game
+     */
+    public void setType(@NotNull Unit unit, @NotNull UnitType type) {
+        this.checkInGame(unit);
+
+        int typeIndex = this.unitTypes.requireIndex(type);
+        UnitType previousType = unit.getType();
+
+        if (previousType == type) {
+            return;
+        }
+
+        unit.setType(type, typeIndex);
+
+        if (previousType == null) {
+            return;
+        }
+
+        for (UnitLifecycleListener listener : this.listeners) {
+            listener.onTypeChanged(unit, previousType);
+        }
+    }
+
+    private void checkInGame(@NotNull Unit unit) {
+        if (unit.getLifecycleState() == UnitLifecycleState.REMOVED) {
+            throw Exceptions.newIllegalStateException("The unit {0} is not in the game.", unit.getIndex());
         }
     }
 }

@@ -1,9 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.spatial;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
+import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -20,12 +23,15 @@ import java.io.IOException;
  * builder.useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(bounds, largestWidth, largestHeight));
  *}
  * <p>
+ * The index hears the unit lifecycle ({@link UnitLifecycleListener}): a spawned unit is inserted with its bounds, a removed unit is removed, and
+ * a unit that changes type is inserted again with the bounds of its new type.
+ * <p>
  * Determinism contract: a rectangle query returns the units in ascending left-edge order (insertion order among equal edges), a nearest query
  * the first nearest unit of its outward edge scan; queries change no simulation state, draw no random value and allocate nothing. The index is
  * derived from the unit positions and contributes nothing to the state hash; its edge order among equal coordinates depends on the insertion
  * history, so the state snapshot holds it ({@link SortedEdgeIndex#writeSnapshot}).
  */
-public final class StandardSpatialIndex implements SpatialIndex, SnapshotContributor {
+public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleListener, SnapshotContributor {
     private final @NotNull UnitBounds bounds;
     private final int largestUnitWidth;
     private final int largestUnitHeight;
@@ -112,6 +118,49 @@ public final class StandardSpatialIndex implements SpatialIndex, SnapshotContrib
     @Override
     public void remove(@NotNull Unit unit) {
         this.getIndex().remove(unit);
+    }
+
+    /**
+     * Called when a unit is spawned: it has its owner, type and position and is
+     * {@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#SPAWNED}; its pool columns hold their reset values.
+     * <p>
+     * Inserts the unit with its bounds.
+     *
+     * @param unit the spawned unit
+     * @throws IllegalStateException if the system is not attached or the index is full
+     */
+    @Override
+    public void onSpawned(@NotNull Unit unit) {
+        this.insert(unit);
+    }
+
+    /**
+     * Called when a unit leaves the game, before its slot is freed: it still has its owner, its type and the lifecycle state it had.
+     * <p>
+     * Removes the unit.
+     *
+     * @param unit  the removed unit
+     * @param cause why the unit leaves the game
+     * @throws IllegalStateException if the system is not attached or the unit's edges are inconsistent
+     */
+    @Override
+    public void onRemoved(@NotNull Unit unit, @NotNull RemovalCause cause) {
+        this.remove(unit);
+    }
+
+    /**
+     * Called when a unit in the game has a new type, for example one that morphs into another.
+     * <p>
+     * Removes the unit and inserts it with the bounds of its new type.
+     *
+     * @param unit         the unit with its new type
+     * @param previousType the type the unit had before
+     * @throws IllegalStateException if the system is not attached, the unit's edges are inconsistent or the index is full
+     */
+    @Override
+    public void onTypeChanged(@NotNull Unit unit, @NotNull UnitType previousType) {
+        this.remove(unit);
+        this.insert(unit);
     }
 
     /**

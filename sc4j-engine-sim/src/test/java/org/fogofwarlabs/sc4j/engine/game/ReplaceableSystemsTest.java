@@ -52,6 +52,7 @@ final class ReplaceableSystemsTest {
     private static final int UNIT_COST = 50;
 
     private static final @NotNull ResourceKind GOLD = new ResourceKind(ContentId.of("test", "gold"));
+    private static final @NotNull UnitType WANDERER = new UnitType(ContentId.of("test", "wanderer"));
     private static final @NotNull SystemKey<WorldSystem> WORLD = SystemKey.of("world", WorldSystem.class);
     private static final @NotNull HookPoint<ArrivalHook> ARRIVAL = HookPoint.of("test.arrival", ArrivalHook.class, HookComposition.EVERY_IN_ORDER);
     private static final @NotNull HookPoint<StepHook> STEP = HookPoint.of("test.step", StepHook.class, HookComposition.CHAINED);
@@ -141,7 +142,7 @@ final class ReplaceableSystemsTest {
         }
 
         @Override
-        public void recalculateSpeed(@NotNull Unit unit, int instructionLimit) {
+        public void recalculateSpeed(@NotNull Unit unit) {
         }
 
         @Override
@@ -340,11 +341,11 @@ final class ReplaceableSystemsTest {
                 bank.setAmount(player, GOLD, bank.getAmount(player, GOLD) + INCOME);
 
                 if (pool.getAllocatedCount() < pool.getCapacity() && bank.spend(player, this.unitCost)) {
-                    Unit unit = pool.allocate();
+                    int positionX = generator.nextRange(0, MAP_SIZE - 1);
+                    int positionY = generator.nextRange(0, MAP_SIZE - 1);
+                    Unit unit = game.getUnitLifecycle().spawn(player, WANDERER, positionX, positionY);
 
                     if (unit != null) {
-                        game.getUnitLifecycle().setOwner(unit, player);
-                        unit.setPosition(generator.nextRange(0, MAP_SIZE - 1), generator.nextRange(0, MAP_SIZE - 1));
                         this.giveDestination(unit);
                     }
                 }
@@ -471,6 +472,7 @@ final class ReplaceableSystemsTest {
                                                                      .addTickPhase(MovementSystem.KEY, movement -> (GridMovementSystem) movement);
 
         builder.getContent().register(GOLD);
+        builder.getContent().register(WANDERER);
         hooks.accept(builder);
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))

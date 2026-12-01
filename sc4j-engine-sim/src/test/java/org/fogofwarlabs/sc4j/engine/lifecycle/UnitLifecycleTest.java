@@ -1,14 +1,19 @@
 package org.fogofwarlabs.sc4j.engine.lifecycle;
 
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
+import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
-import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
+import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
-import org.fogofwarlabs.sc4j.engine.game.system.SystemContext;
-import org.fogofwarlabs.sc4j.engine.game.system.SystemRegistry;
-import org.fogofwarlabs.sc4j.engine.hook.HookRegistry;
+import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -18,126 +23,223 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests that the unit lifecycle sets the owner and the type of a unit, calls the hooks of its points in registration order, stops at the
- * first unit remains answer and chains the terrain release results.
+ * Tests that the unit lifecycle spawns, completes, removes, transfers and retypes units, keeps the unit counts of the players and announces
+ * every place to the listening systems in registration order.
  */
 final class UnitLifecycleTest {
-    private static final int INSTRUCTION_LIMIT = 7;
+    private static final int UNIT_LIMIT = 4;
+    private static final int POSITION_X = 40;
+    private static final int POSITION_Y = 60;
+    private static final @NotNull SystemKey<Recorder> FIRST = SystemKey.of("first-recorder", Recorder.class);
+    private static final @NotNull SystemKey<Recorder> SECOND = SystemKey.of("second-recorder", Recorder.class);
 
-    @Test
-    void notify_completed_should_call_the_hooks_in_registration_order() {
-        List<String> calls = new ArrayList<>();
-        HookRegistry registry = new HookRegistry();
-        Unit unit = new Unit(1);
+    /**
+     * Records the places it hears, with its name.
+     */
+    private static final class Recorder implements GameSystem, UnitLifecycleListener {
+        private final @NotNull String name;
+        private final @NotNull List<@NotNull String> calls;
 
-        registry.add(UnitLifecycle.UNIT_COMPLETED, context -> completed -> calls.add("first " + completed.getIndex()));
-        registry.add(UnitLifecycle.UNIT_COMPLETED, context -> completed -> calls.add("second " + completed.getIndex()));
+        private Recorder(@NotNull String name, @NotNull List<@NotNull String> calls) {
+            this.name  = name;
+            this.calls = calls;
+        }
 
-        createLifecycle(registry).notifyCompleted(unit);
+        @Override
+        public void attach(@NotNull Game game) {
+        }
 
-        Assertions.assertEquals(List.of("first 1", "second 1"), calls);
+        @Override
+        public void onSpawned(@NotNull Unit unit) {
+            this.calls.add(this.name + " spawned " + unit.getIndex() + " " + unit.getLifecycleState());
+        }
+
+        @Override
+        public void onCompleted(@NotNull Unit unit) {
+            this.calls.add(this.name + " completed " + unit.getIndex() + " " + unit.getLifecycleState());
+        }
+
+        @Override
+        public void onRemoved(@NotNull Unit unit, @NotNull RemovalCause cause) {
+            this.calls.add(this.name + " removed " + unit.getIndex() + " " + cause + " " + unit.getOwner() + " " + unit.getLifecycleState());
+        }
+
+        @Override
+        public void onOwnerChanged(@NotNull Unit unit, @NotNull Player previousOwner) {
+            this.calls.add(this.name + " owner " + unit.getIndex() + " " + previousOwner + " " + unit.getOwner());
+        }
+
+        @Override
+        public void onTypeChanged(@NotNull Unit unit, @NotNull UnitType previousType) {
+            this.calls.add(this.name + " type " + unit.getIndex() + " " + previousType + " " + unit.getType());
+        }
+    }
+
+    private static int getCount(@NotNull Game game, @NotNull IntProperty property, @NotNull Player player, @NotNull UnitType type) {
+        return game.getContent().getPlayerTable(UnitType.KIND).get(property, player, type);
+    }
+
+
+    private final @NotNull UnitType soldier;
+    private final @NotNull UnitType tower;
+    private final @NotNull UnitType unregistered;
+
+    private final @NotNull List<@NotNull String> calls;
+
+    UnitLifecycleTest() {
+        this.soldier      = new UnitType(ContentId.of("test", "soldier"));
+        this.tower        = new UnitType(ContentId.of("test", "tower"));
+        this.unregistered = new UnitType(ContentId.of("test", "unregistered"));
+
+        this.calls = new ArrayList<>();
     }
 
     @Test
-    void notify_owner_changed_should_pass_the_instruction_limit_to_every_hook() {
-        List<String> calls = new ArrayList<>();
-        HookRegistry registry = new HookRegistry();
-        Unit unit = new Unit(2);
+    void spawn_should_place_the_unit_and_announce_it_to_the_listeners_in_registration_order() {
+        Game game = this.createGame();
+        Player owner = game.getPlayer(0);
+        Unit unit = game.getUnitLifecycle().spawn(owner, this.soldier, POSITION_X, POSITION_Y);
 
-        registry.add(UnitLifecycle.UNIT_OWNER_CHANGED, context -> (changed, limit) -> calls.add("first " + changed.getIndex() + " " + limit));
-        registry.add(UnitLifecycle.UNIT_OWNER_CHANGED, context -> (changed, limit) -> calls.add("second " + changed.getIndex() + " " + limit));
-
-        createLifecycle(registry).notifyOwnerChanged(unit, INSTRUCTION_LIMIT);
-
-        Assertions.assertEquals(List.of("first 2 7", "second 2 7"), calls);
-    }
-
-    @Test
-    void notify_remains_should_stop_at_the_first_hook_that_keeps_the_unit() {
-        List<String> calls = new ArrayList<>();
-        HookRegistry registry = new HookRegistry();
-
-        registry.add(UnitLifecycle.UNIT_REMAINS, context -> (dying, limit) -> {
-            calls.add("first " + limit);
-
-            return false;
-        });
-        registry.add(UnitLifecycle.UNIT_REMAINS, context -> (dying, limit) -> calls.add("second " + limit));
-        registry.add(UnitLifecycle.UNIT_REMAINS, context -> (dying, limit) -> calls.add("third " + limit));
-
-        UnitLifecycle lifecycle = createLifecycle(registry);
-
-        Assertions.assertTrue(lifecycle.notifyRemains(new Unit(1), INSTRUCTION_LIMIT));
-        Assertions.assertEquals(List.of("first 7", "second 7"), calls);
-        Assertions.assertFalse(createLifecycle(new HookRegistry()).notifyRemains(new Unit(1), INSTRUCTION_LIMIT));
-    }
-
-    @Test
-    void notify_terrain_release_should_chain_the_results_of_every_hook() {
-        List<String> calls = new ArrayList<>();
-        HookRegistry registry = new HookRegistry();
-
-        registry.add(UnitLifecycle.TERRAIN_RELEASE, context -> (dying, released) -> {
-            calls.add("first " + released);
-
-            return false;
-        });
-        registry.add(UnitLifecycle.TERRAIN_RELEASE, context -> (dying, released) -> {
-            calls.add("second " + released);
-
-            return released;
-        });
-
-        UnitLifecycle lifecycle = createLifecycle(registry);
-
-        Assertions.assertFalse(lifecycle.notifyTerrainRelease(new Unit(1)));
-        Assertions.assertEquals(List.of("first true", "second false"), calls);
-        Assertions.assertTrue(createLifecycle(new HookRegistry()).notifyTerrainRelease(new Unit(1)));
-    }
-
-    @Test
-    void notify_completed_should_do_nothing_without_hooks() {
-        UnitLifecycle lifecycle = createLifecycle(new HookRegistry());
-
-        Assertions.assertDoesNotThrow(() -> lifecycle.notifyCompleted(new Unit(1)));
-    }
-
-    @Test
-    void set_type_and_set_owner_should_set_the_type_with_its_index_and_the_owner() {
-        UnitType soldier = new UnitType(ContentId.of("test", "soldier"));
-        UnitType unregistered = new UnitType(ContentId.of("test", "unregistered"));
-        TypeRegistry<UnitType> types = new TypeRegistry<>("unit");
-        Player owner = new Player(1);
-        Unit unit = new Unit(1);
-
-        types.register(new UnitType(ContentId.of("test", "worker")));
-        types.register(soldier);
-
-        UnitLifecycle lifecycle = new UnitLifecycle(new HookRegistry().createHooks(createContext()), types);
-
-        lifecycle.setType(unit, soldier);
-        lifecycle.setOwner(unit, owner);
-
-        Assertions.assertSame(soldier, unit.getType());
-        Assertions.assertEquals(1, unit.getTypeIndex());
+        Assertions.assertNotNull(unit);
         Assertions.assertSame(owner, unit.getOwner());
-        Assertions.assertThrows(IllegalArgumentException.class, () -> lifecycle.setType(unit, unregistered));
+        Assertions.assertSame(this.soldier, unit.getType());
+        Assertions.assertEquals(0, unit.getTypeIndex());
+        Assertions.assertEquals(POSITION_X, unit.getPositionX());
+        Assertions.assertEquals(POSITION_Y, unit.getPositionY());
+        Assertions.assertSame(UnitLifecycleState.SPAWNED, unit.getLifecycleState());
+        Assertions.assertFalse(unit.isComplete());
+        Assertions.assertEquals(List.of("first spawned 1 SPAWNED", "second spawned 1 SPAWNED"), this.calls);
+        Assertions.assertEquals(1, getCount(game, PlayerProperties.UNIT_COUNT, owner, this.soldier));
+        Assertions.assertEquals(0, getCount(game, PlayerProperties.COMPLETED_UNIT_COUNT, owner, this.soldier));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> game.getUnitLifecycle().spawn(owner, this.unregistered, 0, 0));
+    }
 
-        lifecycle.setType(unit, null);
-        lifecycle.setOwner(unit, null);
+    @Test
+    void spawn_should_free_the_slot_without_announcing_when_the_placement_finds_no_position() {
+        Game game = this.createGame();
+        Unit unit = game.getUnitLifecycle().spawn(game.getPlayer(0), this.soldier, POSITION_X, POSITION_Y, (placed, x, y, position) -> false);
 
-        Assertions.assertNull(unit.getType());
-        Assertions.assertEquals(TypeRegistry.NO_INDEX, unit.getTypeIndex());
+        Assertions.assertNull(unit);
+        Assertions.assertEquals(0, game.getPool(Unit.KIND).getAllocatedCount());
+        Assertions.assertEquals(List.of(), this.calls);
+        Assertions.assertEquals(0, getCount(game, PlayerProperties.UNIT_COUNT, game.getPlayer(0), this.soldier));
+    }
+
+    @Test
+    void spawn_should_put_the_unit_where_the_placement_finds_a_position() {
+        Game game = this.createGame();
+        Unit unit = game.getUnitLifecycle().spawn(game.getPlayer(0), this.soldier, POSITION_X, POSITION_Y, (placed, x, y, position) -> {
+            position.set(x + 1, y + 2);
+
+            return true;
+        });
+
+        Assertions.assertNotNull(unit);
+        Assertions.assertEquals(POSITION_X + 1, unit.getPositionX());
+        Assertions.assertEquals(POSITION_Y + 2, unit.getPositionY());
+    }
+
+    @Test
+    void complete_should_count_the_unit_as_completed() {
+        Game game = this.createGame();
+        Player owner = game.getPlayer(0);
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit building = lifecycle.spawn(owner, this.tower, POSITION_X, POSITION_Y);
+
+        Assertions.assertNotNull(building);
+
+        lifecycle.beginConstruction(building);
+
+        Assertions.assertSame(UnitLifecycleState.UNDER_CONSTRUCTION, building.getLifecycleState());
+        Assertions.assertThrows(IllegalStateException.class, () -> lifecycle.beginConstruction(building));
+
+        lifecycle.complete(building);
+
+        Assertions.assertTrue(building.isComplete());
+        Assertions.assertEquals(1, getCount(game, PlayerProperties.COMPLETED_UNIT_COUNT, owner, this.tower));
+        Assertions.assertEquals(List.of("first spawned 1 SPAWNED", "second spawned 1 SPAWNED", "first completed 1 COMPLETE",
+                                        "second completed 1 COMPLETE"), this.calls);
+        Assertions.assertThrows(IllegalStateException.class, () -> lifecycle.complete(building));
+    }
+
+    @Test
+    void remove_should_announce_the_removal_before_the_slot_is_freed() {
+        Game game = this.createGame();
+        Player owner = game.getPlayer(0);
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(owner, this.soldier, POSITION_X, POSITION_Y);
+
+        Assertions.assertNotNull(unit);
+
+        lifecycle.complete(unit);
+        this.calls.clear();
+        lifecycle.remove(unit, RemovalCause.DEATH);
+
+        Assertions.assertEquals(List.of("first removed 1 death Player 0 COMPLETE", "second removed 1 death Player 0 COMPLETE"), this.calls);
+        Assertions.assertSame(UnitLifecycleState.REMOVED, unit.getLifecycleState());
         Assertions.assertNull(unit.getOwner());
+        Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(unit.getIndex()));
+        Assertions.assertEquals(0, getCount(game, PlayerProperties.UNIT_COUNT, owner, this.soldier));
+        Assertions.assertEquals(0, getCount(game, PlayerProperties.COMPLETED_UNIT_COUNT, owner, this.soldier));
+        Assertions.assertThrows(IllegalStateException.class, () -> lifecycle.remove(unit, RemovalCause.REMOVED));
     }
 
-    private static @NotNull UnitLifecycle createLifecycle(@NotNull HookRegistry registry) {
-        return new UnitLifecycle(registry.createHooks(createContext()), new TypeRegistry<>("unit"));
+    @Test
+    void transfer_should_move_the_counts_to_the_new_owner() {
+        Game game = this.createGame();
+        Player owner = game.getPlayer(0);
+        Player newOwner = game.getPlayer(1);
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(owner, this.soldier, POSITION_X, POSITION_Y);
+
+        Assertions.assertNotNull(unit);
+
+        lifecycle.complete(unit);
+        this.calls.clear();
+        lifecycle.transfer(unit, owner);
+        lifecycle.transfer(unit, newOwner);
+
+        Assertions.assertSame(newOwner, unit.getOwner());
+        Assertions.assertEquals(List.of("first owner 1 Player 0 Player 1", "second owner 1 Player 0 Player 1"), this.calls);
+        Assertions.assertEquals(0, getCount(game, PlayerProperties.COMPLETED_UNIT_COUNT, owner, this.soldier));
+        Assertions.assertEquals(1, getCount(game, PlayerProperties.UNIT_COUNT, newOwner, this.soldier));
+        Assertions.assertEquals(1, getCount(game, PlayerProperties.COMPLETED_UNIT_COUNT, newOwner, this.soldier));
     }
 
-    private static @NotNull SystemContext createContext() {
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).build();
+    @Test
+    void set_type_should_set_the_type_index_and_move_the_counts_to_the_new_type() {
+        Game game = this.createGame();
+        Player owner = game.getPlayer(0);
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(owner, this.soldier, POSITION_X, POSITION_Y);
 
-        return new SystemRegistry().createSystems(setup).createContext(setup);
+        Assertions.assertNotNull(unit);
+
+        this.calls.clear();
+        lifecycle.setType(unit, this.tower);
+
+        Assertions.assertSame(this.tower, unit.getType());
+        Assertions.assertEquals(1, unit.getTypeIndex());
+        Assertions.assertEquals(List.of("first type 1 test:soldier test:tower", "second type 1 test:soldier test:tower"), this.calls);
+        Assertions.assertEquals(0, getCount(game, PlayerProperties.UNIT_COUNT, owner, this.soldier));
+        Assertions.assertEquals(1, getCount(game, PlayerProperties.UNIT_COUNT, owner, this.tower));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> lifecycle.setType(unit, this.unregistered));
+        Assertions.assertThrows(IllegalStateException.class, () -> lifecycle.setType(new Unit(1), this.tower));
+    }
+
+    private @NotNull Game createGame() {
+        GameDefinition.Builder builder = new GameDefinition.Builder()
+                .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
+                .useSystem(FIRST, context -> new Recorder("first", this.calls))
+                .useSystem(SECOND, context -> new Recorder("second", this.calls));
+
+        builder.getContent().register(this.soldier);
+        builder.getContent().register(this.tower);
+
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                                                                                       .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+                                                                                       .build();
+
+        return Game.create(builder.build(), setup);
     }
 }

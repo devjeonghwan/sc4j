@@ -65,17 +65,17 @@ final class StandardComputerControllerTest {
 
         this.scenario.prepare(game);
 
-        Unit hall = production.createUnit(player, this.scenario.getKeep(), 300, 300, 0);
-        Unit mine = production.createUnit(game.getPlayer(1), this.scenario.getGoldMine(), 300, 140, 0);
+        Unit hall = SkirmishScenario.spawnUnit(game, player, this.scenario.getKeep(), 300, 300);
+        Unit mine = SkirmishScenario.spawnUnit(game, game.getPlayer(1), this.scenario.getGoldMine(), 300, 140);
 
         Assertions.assertNotNull(hall);
         Assertions.assertNotNull(mine);
 
         game.getSystem(HarvestSystem.KEY).setResources(mine, this.scenario.getGold(), 5000);
-        Assertions.assertNotNull(production.createUnit(game.getPlayer(2), this.scenario.getLodge(), 1000, 1000, 0));
+        Assertions.assertNotNull(SkirmishScenario.spawnUnit(game, game.getPlayer(2), this.scenario.getLodge(), 1000, 1000));
 
         for (int count = 0; count < 4; count++) {
-            Assertions.assertNotNull(production.createUnit(player, this.scenario.getKeeper(), 300, 300, 0));
+            Assertions.assertNotNull(SkirmishScenario.spawnUnit(game, player, this.scenario.getKeeper(), 300, 300));
         }
 
         StandardComputerController controller = (StandardComputerController) game.getSystem(ComputerPlayerSystem.KEY).getController(player);

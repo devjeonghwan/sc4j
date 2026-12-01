@@ -2,21 +2,22 @@ package org.fogofwarlabs.sc4j.demo.game;
 
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
+import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.map.StartLocation;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.path.StandardPathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
-import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -71,7 +72,7 @@ final class DemoMotionTest {
             OrderType move = scenario.getContent().getOrders().getMove();
 
             for (Unit unit : units) {
-                game.getSystem(OrderSystem.KEY).issue(unit, move, GATHER_X, GATHER_Y, null, 0);
+                game.getSystem(OrderSystem.KEY).issue(unit, move, GATHER_X, GATHER_Y, null);
             }
 
             runTicks(game, SETTLE_TICKS);
@@ -120,7 +121,6 @@ final class DemoMotionTest {
             DemoContent content = scenario.getContent();
             MapReference map = scenario.getMaps().requireReference(DemoMaps.ASHEN_FORD);
             Game game = scenario.getGames().createGame(scenario.getGames().createPersonSetup(map, content.getDawnhold(), content.getCindermaw(), 1));
-            StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
             StandardPathfindingSystem paths = (StandardPathfindingSystem) game.getSystem(PathfindingSystem.KEY);
             OrderType attackMove = content.getOrders().getAttackMove();
             StartLocation enemyStart = null;
@@ -137,16 +137,14 @@ final class DemoMotionTest {
             runTicks(game, BASE_BUILDING_TICKS);
 
             for (int index = 0; index < SCATTERED_GROUP_SIZE; index++) {
-                Unit unit = production.createUnit(game.getPlayer(0), content.requireUnitType(index % 3 == 2 ? "longeye" : "pikeward"),
-                                                  SCATTER_LEFT + index * SCATTER_STEP_X % SCATTER_SIZE,
-                                                  SCATTER_TOP + index * SCATTER_STEP_Y % SCATTER_SIZE, 0);
+                Unit unit = spawnUnit(game, game.getPlayer(0), content.requireUnitType(index % 3 == 2 ? "longeye" : "pikeward"), SCATTER_LEFT + index * SCATTER_STEP_X % SCATTER_SIZE, SCATTER_TOP + index * SCATTER_STEP_Y % SCATTER_SIZE);
 
                 Assertions.assertNotNull(unit);
                 units.add(unit);
             }
 
             for (Unit unit : units) {
-                game.getSystem(OrderSystem.KEY).issue(unit, attackMove, enemyStart.getX(), enemyStart.getY(), null, 0);
+                game.getSystem(OrderSystem.KEY).issue(unit, attackMove, enemyStart.getX(), enemyStart.getY(), null);
             }
 
             long cells = paths.getSearchedCellCount();
@@ -163,12 +161,11 @@ final class DemoMotionTest {
         try (DemoGameScenario scenario = new DemoGameScenario()) {
             Game game = createGame(scenario);
             Simulation simulation = new Simulation(game);
-            StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
             UnitType pikeward = scenario.getContent().requireUnitType("pikeward");
             UnitType cleaver = scenario.getContent().requireUnitType("cleaver");
-            Unit enemy = production.createUnit(game.getPlayer(1), cleaver, FIGHT_X + ENEMY_OFFSET, FIGHT_Y, 0);
-            Unit front = production.createUnit(game.getPlayer(0), pikeward, FIGHT_X, FIGHT_Y, 0);
-            Unit behind = production.createUnit(game.getPlayer(0), pikeward, FIGHT_X, FIGHT_Y, 0);
+            Unit enemy = spawnUnit(game, game.getPlayer(1), cleaver, FIGHT_X + ENEMY_OFFSET, FIGHT_Y);
+            Unit front = spawnUnit(game, game.getPlayer(0), pikeward, FIGHT_X, FIGHT_Y);
+            Unit behind = spawnUnit(game, game.getPlayer(0), pikeward, FIGHT_X, FIGHT_Y);
             OrderType attack = scenario.getContent().getOrders().getAttack();
             int fightingTicks = 0;
 
@@ -208,7 +205,7 @@ final class DemoMotionTest {
         OrderType move = scenario.getContent().getOrders().getMove();
 
         for (Unit unit : units) {
-            game.getSystem(OrderSystem.KEY).issue(unit, move, targetX, targetY, null, 0);
+            game.getSystem(OrderSystem.KEY).issue(unit, move, targetX, targetY, null);
         }
 
         int searches = paths.getSearchCount();
@@ -247,17 +244,30 @@ final class DemoMotionTest {
     private static @NotNull List<@NotNull Unit> createGroup(@NotNull DemoGameScenario scenario, @NotNull Game game) {
         Player player = game.getPlayer(1);
         UnitType cleaver = scenario.getContent().requireUnitType("cleaver");
-        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
         List<Unit> units = new ArrayList<>();
 
         for (int index = 0; index < GROUP_SIZE; index++) {
-            Unit unit = production.createUnit(player, cleaver, GROUP_X, GROUP_Y, 0);
+            Unit unit = spawnUnit(game, player, cleaver, GROUP_X, GROUP_Y);
 
             Assertions.assertNotNull(unit);
             units.add(unit);
         }
 
         return units;
+    }
+
+    /**
+     * Spawns a complete unit at the free position nearest to a point that the game's collision system finds.
+     */
+    private static @Nullable Unit spawnUnit(@NotNull Game game, @NotNull Player owner, @NotNull UnitType type, int x, int y) {
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(owner, type, x, y, game.findSystem(CollisionSystem.KEY));
+
+        if (unit != null) {
+            lifecycle.complete(unit);
+        }
+
+        return unit;
     }
 
     private static void runTicks(@NotNull Game game, int count) {

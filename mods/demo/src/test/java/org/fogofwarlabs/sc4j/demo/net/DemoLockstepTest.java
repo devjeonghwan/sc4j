@@ -189,7 +189,7 @@ final class DemoLockstepTest {
         }
 
         private boolean isDone() {
-            return DemoGames.isOver(this.game) || this.game.getClock().getGameTime() >= DemoGameScenario.TICK_LIMIT;
+            return this.game.getOutcome().isGameOver() || this.game.getClock().getGameTime() >= DemoGameScenario.TICK_LIMIT;
         }
 
         /**
@@ -242,10 +242,10 @@ final class DemoLockstepTest {
         byte[] firstReplay = format.write(first.recorder.createReplay());
         byte[] secondReplay = format.write(second.recorder.createReplay());
 
-        Assertions.assertTrue(DemoGames.isOver(first.game), "the game is decided");
+        Assertions.assertTrue(first.game.getOutcome().isGameOver(), "the game is decided");
         Assertions.assertEquals(first.tickHashes, second.tickHashes, "the same state hash after every tick");
-        Assertions.assertEquals(DemoGames.getOutcome(first.game, first.game.getPlayer(DemoGames.FIRST_SLOT)),
-                                DemoGames.getOutcome(second.game, second.game.getPlayer(DemoGames.FIRST_SLOT)));
+        Assertions.assertEquals(first.game.getOutcome().getOutcome(first.game.getPlayer(DemoGames.FIRST_SLOT)),
+                                second.game.getOutcome().getOutcome(second.game.getPlayer(DemoGames.FIRST_SLOT)));
         Assertions.assertArrayEquals(firstReplay, secondReplay, "both machines record the same replay");
 
         EngineReplay replay = format.read(firstReplay);

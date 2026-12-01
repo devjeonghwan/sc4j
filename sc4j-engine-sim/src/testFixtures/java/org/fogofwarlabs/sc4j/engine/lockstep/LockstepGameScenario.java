@@ -45,7 +45,6 @@ public final class LockstepGameScenario {
     public static final int LATENCY_TURNS = 3;
 
     private static final int COMMAND_ID = 0;
-    private static final int INSTRUCTION_LIMIT = 100000;
     private static final int SCOUT_SLOT = 3;
     private static final int TARGET_X = 600;
     private static final int TARGET_Y = 140;
@@ -269,7 +268,7 @@ public final class LockstepGameScenario {
      */
     public LockstepGameScenario() {
         this.scenario = new SkirmishScenario();
-        this.orders   = new IssueOrderCommandType(COMMAND_ID, INSTRUCTION_LIMIT);
+        this.orders   = new IssueOrderCommandType(COMMAND_ID);
         this.commands = new CommandRegistry<>(1);
 
         this.commands.register(this.orders);

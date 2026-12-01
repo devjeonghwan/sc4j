@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.UnitSpriteLayer;
+import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
@@ -32,14 +33,15 @@ import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardHarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
-import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -257,6 +259,20 @@ final class DemoGameScreenTest {
         }
 
         return Assertions.fail("the faction has a fighter");
+    }
+
+    /**
+     * Spawns a complete unit at the free position nearest to a point that the game's collision system finds.
+     */
+    private static @Nullable Unit spawnUnit(@NotNull Game game, @NotNull Player owner, @NotNull UnitType type, int x, int y) {
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(owner, type, x, y, game.findSystem(CollisionSystem.KEY));
+
+        if (unit != null) {
+            lifecycle.complete(unit);
+        }
+
+        return unit;
     }
 
     @ParameterizedTest
@@ -514,9 +530,7 @@ final class DemoGameScreenTest {
                                     "without a queue the selection panel reaches the command card");
 
             while (view.getCapacityUsed(person, supply) < view.getCapacityProvided(person, supply)) {
-                Assertions.assertNotNull(((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(person, workerType,
-                                                                                                      view.getUnitView(townHall).getX(),
-                                                                                                      view.getUnitView(townHall).getY(), 0));
+                Assertions.assertNotNull(spawnUnit(game, person, workerType, view.getUnitView(townHall).getX(), view.getUnitView(townHall).getY()));
             }
 
             game.getSystem(EconomySystem.KEY).setAmount(person, scenario.getMenu().getDemo().getContent().getGold(), GOLD);
@@ -649,7 +663,7 @@ final class DemoGameScreenTest {
             Unit mine = harvest.findResourceContainer(null, view.getUnitView(worker).getX(), view.getUnitView(worker).getY(), MINE_RANGE);
 
             Assertions.assertNotNull(mine);
-            game.getSystem(OrderSystem.KEY).issue(worker, gameScene.getDemo().getContent().getOrders().getGather(), mine.getPositionX(), mine.getPositionY(), mine, 0);
+            game.getSystem(OrderSystem.KEY).issue(worker, gameScene.getDemo().getContent().getOrders().getGather(), mine.getPositionX(), mine.getPositionY(), mine);
             screen.getScreen().getSelection().select(worker);
 
             for (int update = 0; update < GATHER_UPDATES && harvest.getCarriedAmount(worker) == 0; update++) {
@@ -694,12 +708,11 @@ final class DemoGameScreenTest {
             Player computer = game.getPlayer(DemoGames.SECOND_SLOT);
             Unit townHall = findTownHall(game, view, person);
             UnitType fighterType = findFighterType(game, faction);
-            StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
-            Unit fighter = production.createUnit(person, fighterType, view.getUnitView(townHall).getX(), view.getUnitView(townHall).getY(), 0);
+            Unit fighter = spawnUnit(game, person, fighterType, view.getUnitView(townHall).getX(), view.getUnitView(townHall).getY());
             Unit victim = findUnits(game, view, computer, UnitTag.WORKER).getFirst();
 
             Assertions.assertNotNull(fighter);
-            game.getSystem(CombatSystem.KEY).dealDamage(victim, game.getSystem(CombatSystem.KEY).getHitPoints(victim), fighter, 0);
+            game.getSystem(CombatSystem.KEY).dealDamage(victim, game.getSystem(CombatSystem.KEY).getHitPoints(victim), fighter);
             screen.getScreen().getSelection().select(fighter);
             scenario.runUpdate(UPDATE_MILLISECONDS);
             scenario.runFrame();

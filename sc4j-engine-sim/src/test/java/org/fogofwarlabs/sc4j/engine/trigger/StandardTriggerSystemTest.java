@@ -47,35 +47,35 @@ final class StandardTriggerSystemTest {
     void annihilated_players_lose_and_the_last_player_wins() {
         Game game = this.createGame(StandardTriggerUtils.createAnnihilation());
         StandardTriggerSystem triggers = (StandardTriggerSystem) game.getSystem(TriggerSystem.KEY);
+        GameOutcome outcome = game.getOutcome();
         Unit soldier = this.createUnit(game, 1, this.soldier, 50, 50);
 
         this.createUnit(game, 0, this.tower, 10, 10);
         this.runTicks(game, 3);
 
-        Assertions.assertEquals(PlayerOutcome.PLAYING, triggers.getOutcome(game.getPlayer(0)));
-        Assertions.assertFalse(triggers.isGameOver());
+        Assertions.assertEquals(PlayerOutcome.PLAYING, outcome.getOutcome(game.getPlayer(0)));
+        Assertions.assertFalse(outcome.isGameOver());
         Assertions.assertEquals(4, triggers.getRunningTriggers().size());
 
-        game.getSystem(CombatSystem.KEY).dealDamage(soldier, Integer.MAX_VALUE, null, 0);
+        game.getSystem(CombatSystem.KEY).dealDamage(soldier, Integer.MAX_VALUE, null);
         this.runTicks(game, 2);
 
-        Assertions.assertEquals(PlayerOutcome.DEFEAT, triggers.getOutcome(game.getPlayer(1)));
-        Assertions.assertEquals(PlayerOutcome.VICTORY, triggers.getOutcome(game.getPlayer(0)));
-        Assertions.assertEquals(PlayerOutcome.PLAYING, triggers.getOutcome(game.getPlayer(2)));
-        Assertions.assertTrue(triggers.isGameOver());
+        Assertions.assertEquals(PlayerOutcome.DEFEAT, outcome.getOutcome(game.getPlayer(1)));
+        Assertions.assertEquals(PlayerOutcome.VICTORY, outcome.getOutcome(game.getPlayer(0)));
+        Assertions.assertEquals(PlayerOutcome.PLAYING, outcome.getOutcome(game.getPlayer(2)));
+        Assertions.assertTrue(outcome.isGameOver());
         Assertions.assertEquals(List.of("outcome 1 DEFEAT", "outcome 0 VICTORY"), this.events);
     }
 
     @Test
     void eliminated_players_lose_without_buildings() {
         Game game = this.createGame(StandardTriggerUtils.createElimination());
-        StandardTriggerSystem triggers = (StandardTriggerSystem) game.getSystem(TriggerSystem.KEY);
 
         this.createUnit(game, 0, this.tower, 10, 10);
         this.createUnit(game, 1, this.soldier, 50, 50);
         this.runTicks(game, 1);
 
-        Assertions.assertEquals(PlayerOutcome.DEFEAT, triggers.getOutcome(game.getPlayer(1)));
+        Assertions.assertEquals(PlayerOutcome.DEFEAT, game.getOutcome().getOutcome(game.getPlayer(1)));
     }
 
     @Test
@@ -208,7 +208,7 @@ final class StandardTriggerSystemTest {
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int player, @NotNull UnitType type, int x, int y) {
-        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(player), type, x, y, 0);
+        Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(player), type, x, y);
 
         Assertions.assertNotNull(unit);
 
@@ -226,7 +226,7 @@ final class StandardTriggerSystemTest {
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(TriggerSystem.KEY, context -> triggers.build())
                 .addHook(StandardTriggerSystem.MESSAGE, context -> (player, text) -> this.events.add("message " + player.getIndex() + " " + text))
-                .addHook(StandardTriggerSystem.OUTCOME, context -> (player, outcome) -> this.events.add("outcome " + player.getIndex() + " " + outcome))
+                .addHook(GameOutcome.PLAYER_DECIDED, context -> (player, outcome) -> this.events.add("outcome " + player.getIndex() + " " + outcome))
                 .addTickPhase(TriggerSystem.KEY);
 
         builder.getContent().register(this.tower, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 100)

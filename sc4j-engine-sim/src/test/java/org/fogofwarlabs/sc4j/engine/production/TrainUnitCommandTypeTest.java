@@ -76,7 +76,7 @@ final class TrainUnitCommandTypeTest {
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int player, @NotNull UnitType type) {
-        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(player), type, 20, 20, 0);
+        Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(player), type, 20, 20);
 
         Assertions.assertNotNull(unit);
 

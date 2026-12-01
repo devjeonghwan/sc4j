@@ -70,7 +70,7 @@ public final class HoldPositionBehavior implements OrderBehavior<OrderContext> {
         }
 
         if (target != null) {
-            this.combat.fireWeapon(unit, target, context.getInstructionLimit());
+            this.combat.fireWeapon(unit, target);
         }
     }
 }

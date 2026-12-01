@@ -19,8 +19,8 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * Determinism contract: the motion step runs once per unit and running tick, in pool order, and draws random values only from the game
  * generator with the sources the implementation documents. The operations of the interface change only the moved unit's movement state and
- * allocate nothing; only {@link #recalculateSpeed} may run an animation program, bounded by its instruction limit, and draw what that program
- * draws.
+ * allocate nothing; only {@link #recalculateSpeed} may run an animation program, within the run budget of the animation system, and draw what
+ * that program draws.
  */
 public interface MovementSystem extends GameSystem {
     /**
@@ -84,8 +84,7 @@ public interface MovementSystem extends GameSystem {
      * Recalculates the speed, acceleration and turn rate of a unit after its type or its stat modifiers changed. A movement whose speed comes
      * from the unit's walking animation runs that program to measure it.
      *
-     * @param unit             the unit
-     * @param instructionLimit the instruction limit of each animation program run the recalculation starts
+     * @param unit the unit
      */
-    void recalculateSpeed(@NotNull Unit unit, int instructionLimit);
+    void recalculateSpeed(@NotNull Unit unit);
 }

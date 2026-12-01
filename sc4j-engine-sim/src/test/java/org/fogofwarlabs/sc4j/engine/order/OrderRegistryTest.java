@@ -91,11 +91,6 @@ final class OrderRegistryTest {
             public @NotNull OrderSystem getOrders() {
                 return Assertions.fail("The behavior does not read the order system.");
             }
-
-            @Override
-            public int getInstructionLimit() {
-                return 0;
-            }
         };
         Unit unit = new Unit(0);
 

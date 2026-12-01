@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
@@ -38,7 +39,7 @@ final class IssueOrderCommandTypeTest {
         this.walker   = new MotionProfile(ContentId.of("test", "walker"));
         this.move     = new OrderType(ContentId.of("test", "move"));
         this.soldier  = new UnitType(ContentId.of("test", "soldier"));
-        this.commands = new IssueOrderCommandType(COMMAND_ID, 0);
+        this.commands = new IssueOrderCommandType(COMMAND_ID);
     }
 
     @Test
@@ -92,8 +93,7 @@ final class IssueOrderCommandTypeTest {
 
         IssueOrderCommand stale = this.commands.create(game, other, this.move, 10, 10, null, false);
 
-        game.getUnitLifecycle().setOwner(other, null);
-        game.getPool(Unit.KIND).free(other);
+        game.getUnitLifecycle().remove(other, RemovalCause.REMOVED);
         this.createUnit(game, 1);
         this.commands.execute(game, game.getPlayer(1), stale);
         this.commands.execute(game, game.getPlayer(0), new IssueOrderCommand(game.getPool(Unit.KIND).createRef(unit), 99, 0, 0, null, false));
@@ -103,7 +103,7 @@ final class IssueOrderCommandTypeTest {
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int player) {
-        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(player), this.soldier, 20, 20, 0);
+        Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(player), this.soldier, 20, 20);
 
         Assertions.assertNotNull(unit);
 

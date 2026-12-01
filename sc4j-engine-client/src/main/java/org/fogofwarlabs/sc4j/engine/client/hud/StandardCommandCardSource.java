@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -153,7 +154,7 @@ public final class StandardCommandCardSource implements CommandCardSource {
             return buttons;
         }
 
-        if (this.game.hasSystem(ProductionSystem.KEY) && this.game.getSystem(ProductionSystem.KEY).isUnderConstruction(first)) {
+        if (first.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION) {
             this.addButton(buttons, usedKeys, CANCEL_LABEL, this.hotkeys.getCancelKey(), this.cancelAction);
 
             return buttons;

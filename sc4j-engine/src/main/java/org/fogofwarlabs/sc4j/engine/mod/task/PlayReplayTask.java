@@ -100,7 +100,7 @@ public final class PlayReplayTask implements HeadlessTask {
             }
 
             TaskOutputUtils.writeTickHashes(arguments.findPath(TICK_HASHES_OPTION), tickHashes);
-            TaskOutputUtils.writeOutcome(arguments.findPath(OUTCOME_OPTION), games, game);
+            TaskOutputUtils.writeOutcome(arguments.findPath(OUTCOME_OPTION), game);
         } catch (IOException exception) {
             throw ModException.create(exception, "The task {0} failed on {1}: {2}", NAME, file, exception.getMessage());
         }
@@ -111,7 +111,7 @@ public final class PlayReplayTask implements HeadlessTask {
         }
 
         run.getContext().getLogger().info("TASK {0}: {1} ended after {2} ticks: {3}", NAME, file, game.getClock().getTick(),
-                                          TaskOutputUtils.describeOutcome(games, game));
+                                          TaskOutputUtils.describeOutcome(game));
     }
 
     private static @NotNull Game createGame(@NotNull ModGames games, @NotNull EngineReplay replay, @NotNull Path file) throws ModException {

@@ -236,14 +236,12 @@ public final class org.fogofwarlabs.sc4j.engine.mod.ModException extends java.la
 }
 
 public interface org.fogofwarlabs.sc4j.engine.mod.ModGames {
-  public abstract boolean isOver(org.fogofwarlabs.sc4j.engine.game.Game);
   public abstract java.util.List<org.fogofwarlabs.sc4j.engine.game.MapReference> getMaps();
   public abstract org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>> getCommands();
   public abstract org.fogofwarlabs.sc4j.engine.game.Game createGame(org.fogofwarlabs.sc4j.engine.game.GameSetup);
   public abstract org.fogofwarlabs.sc4j.engine.game.GameSetup createSetup(org.fogofwarlabs.sc4j.engine.game.MapReference, long);
   public abstract org.fogofwarlabs.sc4j.engine.game.GameSetupCodec getSetupCodec();
   public abstract org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps getLobbyMaps();
-  public abstract org.fogofwarlabs.sc4j.engine.trigger.PlayerOutcome getOutcome(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.mod.ModGames$Factory {

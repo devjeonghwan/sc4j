@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.order.OrderBehavior;
 import org.fogofwarlabs.sc4j.engine.order.OrderContext;
-import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -47,8 +46,7 @@ public final class GuardBehavior implements OrderBehavior<OrderContext> {
         Unit target = this.combat.findTarget(unit);
 
         if (target != null) {
-            context.getOrders().issue(unit, this.attackOrder, target.getPositionX(), target.getPositionY(), target,
-                                                context.getInstructionLimit());
+            context.getOrders().issue(unit, this.attackOrder, target.getPositionX(), target.getPositionY(), target);
         }
     }
 }

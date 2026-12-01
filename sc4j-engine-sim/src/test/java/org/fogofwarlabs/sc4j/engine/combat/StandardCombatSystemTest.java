@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.definition.*;
 import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
-import org.fogofwarlabs.sc4j.engine.content.table.PlayerTable;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.DamageKind;
@@ -20,12 +19,14 @@ import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
-import org.fogofwarlabs.sc4j.engine.movement.MotionState;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.*;
-import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.combat.DamageHit;
 import org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer;
 import org.fogofwarlabs.sc4j.engine.rules.combat.TargetFilter;
@@ -48,7 +49,6 @@ final class StandardCombatSystemTest {
     private static final int UNIT_LIMIT = 8;
     private static final int ORDER_LIMIT = 8;
     private static final int FRAME_LIMIT = 400;
-    private static final int INSTRUCTION_LIMIT = 0;
     private static final int POINT = 1 << StandardCombatSystem.FRACTION_BITS;
     private static final int HALF_POINT = POINT / 2;
     private static final int MOUNT_COUNT = 2;
@@ -120,10 +120,32 @@ final class StandardCombatSystemTest {
         }
     }
 
+    /**
+     * Records the units that leave the game.
+     */
+    private static final class RemovalRecorder implements GameSystem, UnitLifecycleListener {
+        private static final @NotNull SystemKey<RemovalRecorder> KEY = SystemKey.of("removal-recorder", RemovalRecorder.class);
+
+        private final @NotNull List<@NotNull Unit> removedUnits;
+
+        private RemovalRecorder(@NotNull List<@NotNull Unit> removedUnits) {
+            this.removedUnits = removedUnits;
+        }
+
+        @Override
+        public void attach(@NotNull Game game) {
+        }
+
+        @Override
+        public void onRemoved(@NotNull Unit unit, @NotNull RemovalCause cause) {
+            this.removedUnits.add(unit);
+        }
+    }
+
     private static void updateOrders(@NotNull Game game) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            game.getSystem(OrderSystem.KEY).update(unit, INSTRUCTION_LIMIT);
+            game.getSystem(OrderSystem.KEY).update(unit);
         }
     }
 
@@ -174,20 +196,20 @@ final class StandardCombatSystemTest {
         Assertions.assertEquals(List.of(this.barrier), game.getContent().getDefinition().getRules().getDamageLayers(this.soldier));
         Assertions.assertEquals(SOLDIER_BARRIER * POINT, this.barrier.getPoints(game, target));
 
-        combat.dealWeaponDamage(this.rifle, attacker, target, INSTRUCTION_LIMIT);
+        combat.dealWeaponDamage(this.rifle, attacker, target);
 
         Assertions.assertEquals(0, this.barrier.getPoints(game, target));
         Assertions.assertEquals(SOLDIER_HIT_POINTS * POINT - ((RIFLE_DAMAGE - SOLDIER_BARRIER - SOLDIER_ARMOR) * POINT), combat.getHitPoints(target));
 
         int hitPoints = combat.getHitPoints(target);
 
-        combat.dealWeaponDamage(this.rifle, attacker, target, INSTRUCTION_LIMIT);
+        combat.dealWeaponDamage(this.rifle, attacker, target);
 
         Assertions.assertEquals(hitPoints - (RIFLE_DAMAGE - SOLDIER_ARMOR) * POINT, combat.getHitPoints(target));
 
         hitPoints = combat.getHitPoints(target);
 
-        combat.dealWeaponDamage(this.needle, attacker, target, INSTRUCTION_LIMIT);
+        combat.dealWeaponDamage(this.needle, attacker, target);
 
         Assertions.assertEquals(hitPoints - HALF_POINT, combat.getHitPoints(target));
     }
@@ -200,7 +222,7 @@ final class StandardCombatSystemTest {
         Unit target = this.createUnit(game, this.soldier, 1, 20, 10);
 
         this.barrier.setPoints(game, target, 0);
-        combat.dealWeaponDamage(this.rocket, attacker, target, INSTRUCTION_LIMIT);
+        combat.dealWeaponDamage(this.rocket, attacker, target);
 
         Assertions.assertEquals(SOLDIER_HIT_POINTS * POINT - (RIFLE_DAMAGE - SOLDIER_ARMOR) * POINT / 2, combat.getHitPoints(target));
     }
@@ -212,12 +234,12 @@ final class StandardCombatSystemTest {
         CombatSystem combat = game.getSystem(CombatSystem.KEY);
         EconomySystem economy = game.getSystem(EconomySystem.KEY);
 
-        combat.dealDamage(target, combat.getHitPoints(target) - 1, null, INSTRUCTION_LIMIT);
+        combat.dealDamage(target, combat.getHitPoints(target) - 1, null);
 
         Assertions.assertEquals(1, combat.getHitPoints(target));
         Assertions.assertTrue(game.getPool(Unit.KIND).isAllocated(target.getIndex()));
 
-        combat.dealDamage(target, 1, null, INSTRUCTION_LIMIT);
+        combat.dealDamage(target, 1, null);
 
         Assertions.assertEquals(0, combat.getHitPoints(target));
         Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(target.getIndex()));
@@ -237,8 +259,8 @@ final class StandardCombatSystemTest {
         Unit enemyFlyer = this.createUnit(game, this.flyer, 1, 20, 20);
         Unit launcher = this.createUnit(game, this.launcher, 0, 10, 20);
 
-        Assertions.assertFalse(combat.isEnemy(soldier, ally));
-        Assertions.assertTrue(combat.isEnemy(soldier, enemy));
+        Assertions.assertFalse(game.getRelations().isEnemy(game.getPlayer(0), game.getPlayer(2)));
+        Assertions.assertTrue(game.getRelations().isEnemy(game.getPlayer(0), game.getPlayer(1)));
         Assertions.assertFalse(combat.canAttack(soldier, ally));
         Assertions.assertFalse(combat.canAttack(soldier, null));
         Assertions.assertTrue(combat.canAttack(soldier, enemy));
@@ -263,11 +285,11 @@ final class StandardCombatSystemTest {
         Assertions.assertEquals(0, combat.getTargetMount(guardian, enemy));
         Assertions.assertEquals(1, combat.getTargetMount(guardian, enemyFlyer));
         Assertions.assertSame(this.rocket, combat.getTargetWeapon(guardian, enemyFlyer));
-        Assertions.assertTrue(combat.fireWeapon(guardian, enemy, INSTRUCTION_LIMIT));
+        Assertions.assertTrue(combat.fireWeapon(guardian, enemy));
         Assertions.assertEquals(RIFLE_COOLDOWN, combat.getRemainingCooldown(guardian, 0));
         Assertions.assertEquals(0, combat.getRemainingCooldown(guardian, 1));
-        Assertions.assertFalse(combat.fireWeapon(guardian, enemy, INSTRUCTION_LIMIT));
-        Assertions.assertTrue(combat.fireWeapon(guardian, enemyFlyer, INSTRUCTION_LIMIT));
+        Assertions.assertFalse(combat.fireWeapon(guardian, enemy));
+        Assertions.assertTrue(combat.fireWeapon(guardian, enemyFlyer));
         Assertions.assertEquals(RIFLE_COOLDOWN, combat.getRemainingCooldown(guardian, 1));
         Assertions.assertEquals(-1, combat.getTargetMount(picker, enemy), "the mount filter takes the ground away from the rifle");
         Assertions.assertFalse(combat.canAttack(picker, enemyFlyer));
@@ -283,7 +305,7 @@ final class StandardCombatSystemTest {
         int shots = 0;
         int previousHitPoints = combat.getHitPoints(target) + this.barrier.getPoints(game, target);
 
-        game.getSystem(OrderSystem.KEY).issue(attacker, this.attack, 0, 0, target, INSTRUCTION_LIMIT);
+        game.getSystem(OrderSystem.KEY).issue(attacker, this.attack, 0, 0, target);
 
         for (int tick = 0; tick < FRAME_LIMIT && game.getPool(Unit.KIND).isAllocated(target.getIndex()); tick++) {
             simulation.tick();
@@ -310,36 +332,14 @@ final class StandardCombatSystemTest {
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, @NotNull UnitType type, int ownerIndex, int x, int y) {
-        Unit unit = game.getPool(Unit.KIND).allocate();
-        MotionState motion = game.getSystem(MovementSystem.KEY).getMotionState();
-        CombatSystem combat = game.getSystem(CombatSystem.KEY);
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(game.getPlayer(ownerIndex), type, x, y);
 
         Assertions.assertNotNull(unit);
 
-        game.getUnitLifecycle().setOwner(unit, game.getPlayer(ownerIndex));
-        game.getUnitLifecycle().setType(unit, type);
-        motion.setMotionProfile(unit, this.walker);
-        unit.setPosition(x, y);
-        motion.setMovementDestinationX(unit, x);
-        motion.setMovementDestinationY(unit, y);
-        motion.setMovementWaypointX(unit, x);
-        motion.setMovementWaypointY(unit, y);
-        motion.setDirectionTargetX(unit, x);
-        motion.setDirectionTargetY(unit, y);
-        combat.setHitPoints(unit, game.getContent().getTable(UnitType.KIND).get(UnitProperties.HIT_POINTS, type) * POINT);
-
-        for (DamageLayer layer : game.getContent().getDefinition().getRules().getDamageLayers(type)) {
-            layer.setPoints(game, unit, layer.getMaximumPoints(game, unit));
-        }
-
-        PlayerTable<UnitType> progress = game.getContent().getPlayerTable(UnitType.KIND);
-        Player owner = unit.getOwner();
-
-        progress.set(PlayerProperties.UNIT_COUNT, owner, type, progress.get(PlayerProperties.UNIT_COUNT, owner, type) + 1);
-        progress.set(PlayerProperties.COMPLETED_UNIT_COUNT, owner, type, progress.get(PlayerProperties.COMPLETED_UNIT_COUNT, owner, type) + 1);
-        game.getSystem(EconomySystem.KEY).addCapacityUsed(owner, type, 1);
-        game.getSystem(MovementSystem.KEY).recalculateSpeed(unit, INSTRUCTION_LIMIT);
-        game.getSystem(OrderSystem.KEY).finishOrder(unit, INSTRUCTION_LIMIT);
+        lifecycle.complete(unit);
+        game.getSystem(MovementSystem.KEY).getMotionState().setMotionProfile(unit, this.walker);
+        game.getSystem(MovementSystem.KEY).recalculateSpeed(unit);
 
         return unit;
     }
@@ -353,7 +353,7 @@ final class StandardCombatSystemTest {
                 .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setMinimumDamage(HALF_POINT).build())
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
                 .addHook(StandardCombatSystem.DAMAGE_SCALE, context -> this::halveExplosiveDamage)
-                .addHook(UnitLifecycle.UNIT_REMOVED, context -> (unit, death) -> this.removedUnits.add(unit))
+                .useSystem(RemovalRecorder.KEY, context -> new RemovalRecorder(this.removedUnits))
                 .addTickPhase(StandardCombatSystemTest::updateOrders)
                 .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
 

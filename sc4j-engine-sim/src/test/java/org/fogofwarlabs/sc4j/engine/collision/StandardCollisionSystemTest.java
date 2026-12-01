@@ -10,7 +10,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
-import org.fogofwarlabs.sc4j.engine.movement.MotionState;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
@@ -39,7 +39,6 @@ final class StandardCollisionSystemTest {
     private static final int TOP_SPEED = 512;
     private static final int SPEED_FRACTION = 256;
     private static final int CROWD_SIZE = 5;
-    private static final int POSITION_FRACTION_BITS = 8;
 
     private final @NotNull MotionProfile walker;
     private final @NotNull UnitType soldier;
@@ -220,25 +219,12 @@ final class StandardCollisionSystemTest {
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, @NotNull UnitType type, int x, int y) {
-        MotionState motion = game.getSystem(MovementSystem.KEY).getMotionState();
-        Unit unit = game.getPool(Unit.KIND).allocate();
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(game.getPlayer(0), type, x, y);
 
         Assertions.assertNotNull(unit);
 
-        game.getUnitLifecycle().setOwner(unit, game.getPlayer(0));
-        game.getUnitLifecycle().setType(unit, type);
-        motion.setMotionProfile(unit, game.getContent().getTable(UnitType.KIND).get(UnitProperties.MOTION_PROFILE, type));
-        unit.setPosition(x, y);
-        motion.setFixedPositionX(unit, x << POSITION_FRACTION_BITS);
-        motion.setFixedPositionY(unit, y << POSITION_FRACTION_BITS);
-        motion.setMovementDestinationX(unit, x);
-        motion.setMovementDestinationY(unit, y);
-        motion.setMovementWaypointX(unit, x);
-        motion.setMovementWaypointY(unit, y);
-        motion.setDirectionTargetX(unit, x);
-        motion.setDirectionTargetY(unit, y);
-        game.getSystem(MovementSystem.KEY).recalculateSpeed(unit, 0);
-        game.getSystem(SpatialIndex.KEY).insert(unit);
+        lifecycle.complete(unit);
 
         return unit;
     }

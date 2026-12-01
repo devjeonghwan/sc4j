@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
@@ -344,7 +345,7 @@ public final class StandardUnitView implements UnitView {
     public int getConstructionProgress() {
         UnitType type = this.unit.getType();
 
-        if (type == null || !this.game.hasSystem(ProductionSystem.KEY) || !this.game.getSystem(ProductionSystem.KEY).isUnderConstruction(this.unit)) {
+        if (type == null || !this.game.hasSystem(ProductionSystem.KEY) || this.unit.getLifecycleState() != UnitLifecycleState.UNDER_CONSTRUCTION) {
             return COMPLETE;
         }
 

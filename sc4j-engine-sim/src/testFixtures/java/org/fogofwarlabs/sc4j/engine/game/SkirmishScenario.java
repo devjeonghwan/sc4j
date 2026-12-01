@@ -28,12 +28,14 @@ import org.fogofwarlabs.sc4j.engine.economy.*;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.movement.MotionModel;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.*;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.path.StandardPathfindingSystem;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.BuildBehavior;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
@@ -54,6 +56,7 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem;
 import org.fogofwarlabs.sc4j.engine.visibility.StandardVisibilitySystem;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -118,6 +121,28 @@ public final class SkirmishScenario {
                                                                .setBrakingCheckDistance(BRAKING_CHECK_DISTANCE)
                                                                .setBrakingMarginPercent(BRAKING_MARGIN_PERCENT)
                                                                .build();
+    }
+
+    /**
+     * Spawns a complete unit through the game's unit lifecycle at the free position nearest to a point that the game's collision system finds
+     * (at the point without one).
+     *
+     * @param game  the game
+     * @param owner the owner
+     * @param type  the unit type
+     * @param x     the x coordinate of the point
+     * @param y     the y coordinate of the point
+     * @return the unit, or {@code null} if the unit pool is full or no free position was found
+     */
+    public static @Nullable Unit spawnUnit(@NotNull Game game, @NotNull Player owner, @NotNull UnitType type, int x, int y) {
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(owner, type, x, y, game.findSystem(CollisionSystem.KEY));
+
+        if (unit != null) {
+            lifecycle.complete(unit);
+        }
+
+        return unit;
     }
 
     private final @NotNull ResourceKind gold;

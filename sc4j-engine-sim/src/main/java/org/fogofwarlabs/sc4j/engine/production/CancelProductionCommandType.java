@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
@@ -17,7 +18,7 @@ import java.io.IOException;
  * construction, its construction ({@link ProductionSystem#cancelConstruction}). It is the engine default command of a person's cancel; a mod
  * registers it in its {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
  * {@snippet :
- * CancelProductionCommandType cancel = new CancelProductionCommandType(3, instructionLimit);
+ * CancelProductionCommandType cancel = new CancelProductionCommandType(3);
  * sink.submit(player, cancel, cancel.create(game, producer, slot));
  *}
  * <p>
@@ -40,22 +41,19 @@ public final class CancelProductionCommandType implements CommandType<CancelProd
     public static final int MAXIMUM_SLOT = 0xFF;
 
     private final int id;
-    private final int instructionLimit;
 
     /**
      * Creates a {@link CancelProductionCommandType} instance.
      *
-     * @param id               the id of the type in the mod's command stream, {@code 0} or more
-     * @param instructionLimit the instruction limit of each animation program run the cancellation starts
+     * @param id the id of the type in the mod's command stream, {@code 0} or more
      * @throws IllegalArgumentException if the id is negative
      */
-    public CancelProductionCommandType(int id, int instructionLimit) {
+    public CancelProductionCommandType(int id) {
         if (id < 0) {
             throw Exceptions.newIllegalArgumentException("Invalid command id: {0}", id);
         }
 
-        this.id               = id;
-        this.instructionLimit = instructionLimit;
+        this.id = id;
     }
 
     /**
@@ -133,10 +131,10 @@ public final class CancelProductionCommandType implements CommandType<CancelProd
 
         ProductionSystem production = game.getSystem(ProductionSystem.KEY);
 
-        if (production.isUnderConstruction(producer)) {
-            production.cancelConstruction(producer, this.instructionLimit);
+        if (producer.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION) {
+            production.cancelConstruction(producer);
         } else {
-            production.cancel(producer, command.getSlot(), this.instructionLimit);
+            production.cancel(producer, command.getSlot());
         }
     }
 }

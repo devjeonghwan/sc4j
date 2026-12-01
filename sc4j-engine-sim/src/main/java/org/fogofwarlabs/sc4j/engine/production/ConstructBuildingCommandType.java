@@ -24,7 +24,7 @@ import java.io.IOException;
  * computer player gives directly. A mod registers it in its {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its
  * command stream.
  * {@snippet :
- * ConstructBuildingCommandType construct = new ConstructBuildingCommandType(2, instructionLimit);
+ * ConstructBuildingCommandType construct = new ConstructBuildingCommandType(2);
  * sink.submit(player, construct, construct.create(game, worker, type, siteX, siteY));
  *}
  * <p>
@@ -43,22 +43,19 @@ public final class ConstructBuildingCommandType implements CommandType<Construct
     public static final int PAYLOAD_LENGTH = 14;
 
     private final int id;
-    private final int instructionLimit;
 
     /**
      * Creates a {@link ConstructBuildingCommandType} instance.
      *
-     * @param id               the id of the type in the mod's command stream, {@code 0} or more
-     * @param instructionLimit the instruction limit of each animation program run the order starts
+     * @param id the id of the type in the mod's command stream, {@code 0} or more
      * @throws IllegalArgumentException if the id is negative
      */
-    public ConstructBuildingCommandType(int id, int instructionLimit) {
+    public ConstructBuildingCommandType(int id) {
         if (id < 0) {
             throw Exceptions.newIllegalArgumentException("Invalid command id: {0}", id);
         }
 
-        this.id               = id;
-        this.instructionLimit = instructionLimit;
+        this.id = id;
     }
 
     /**
@@ -144,6 +141,6 @@ public final class ConstructBuildingCommandType implements CommandType<Construct
             return;
         }
 
-        game.getSystem(ProductionSystem.KEY).orderConstruction(worker, type, command.getSiteX(), command.getSiteY(), this.instructionLimit);
+        game.getSystem(ProductionSystem.KEY).orderConstruction(worker, type, command.getSiteX(), command.getSiteY());
     }
 }

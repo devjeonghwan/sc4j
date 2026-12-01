@@ -157,20 +157,20 @@ final class SelectionPanelTest {
 
         Assertions.assertNotNull(player);
 
-        Unit spearman = production.createUnit(player, spearmanType, UNIT_X, UNIT_Y, 0);
+        Unit spearman = SkirmishScenario.spawnUnit(game, player, spearmanType, UNIT_X, UNIT_Y);
         WeaponType weapon = game.getContent().getTable(UnitType.KIND).get(UnitProperties.WEAPONS, spearmanType).get(0).getWeapon();
         OrderedSelection selection = new OrderedSelection(GROUP_SIZE);
         RecordingFont font = new RecordingFont();
         SelectionPanel panel = createPanel(skirmish.getView(), selection, font, NARROW_PANEL_WIDTH);
 
         Player enemy = game.getPlayer(ENEMY_SLOT);
-        Unit enemySpearman = production.createUnit(enemy, spearmanType, UNIT_X + ENEMY_DISTANCE, UNIT_Y, 0);
+        Unit enemySpearman = SkirmishScenario.spawnUnit(game, enemy, spearmanType, UNIT_X + ENEMY_DISTANCE, UNIT_Y);
 
         Assertions.assertNotNull(spearman);
         Assertions.assertNotNull(enemySpearman);
         Assertions.assertNotNull(weapon);
 
-        game.getSystem(CombatSystem.KEY).dealDamage(enemySpearman, game.getSystem(CombatSystem.KEY).getHitPoints(enemySpearman), spearman, 0);
+        game.getSystem(CombatSystem.KEY).dealDamage(enemySpearman, game.getSystem(CombatSystem.KEY).getHitPoints(enemySpearman), spearman);
         selection.select(spearman);
         draw(panel);
 
@@ -196,8 +196,8 @@ final class SelectionPanelTest {
 
         Assertions.assertNotNull(player);
 
-        Unit worker = production.createUnit(player, content.getKeeper(), UNIT_X, UNIT_Y, 0);
-        Unit mine = production.createUnit(player, content.getGoldMine(), UNIT_X + MINE_DISTANCE, UNIT_Y, 0);
+        Unit worker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), UNIT_X, UNIT_Y);
+        Unit mine = SkirmishScenario.spawnUnit(game, player, content.getGoldMine(), UNIT_X + MINE_DISTANCE, UNIT_Y);
 
         Assertions.assertNotNull(worker);
         Assertions.assertNotNull(mine);
@@ -212,7 +212,7 @@ final class SelectionPanelTest {
 
         Assertions.assertTrue(gathered);
 
-        game.getSystem(OrderSystem.KEY).issue(worker, content.getMove(), mine.getPositionX(), mine.getPositionY(), mine, 0);
+        game.getSystem(OrderSystem.KEY).issue(worker, content.getMove(), mine.getPositionX(), mine.getPositionY(), mine);
 
         OrderTexts texts = new OrderTexts();
         OrderedSelection selection = new OrderedSelection(GROUP_SIZE);
@@ -268,9 +268,9 @@ final class SelectionPanelTest {
 
         Assertions.assertNotNull(player);
 
-        Unit firstWorker = production.createUnit(player, content.getKeeper(), UNIT_X, UNIT_Y, 0);
-        Unit spearman = production.createUnit(player, spearmanType, UNIT_X + 1, UNIT_Y, 0);
-        Unit secondWorker = production.createUnit(player, content.getKeeper(), UNIT_X + 2, UNIT_Y, 0);
+        Unit firstWorker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), UNIT_X, UNIT_Y);
+        Unit spearman = SkirmishScenario.spawnUnit(game, player, spearmanType, UNIT_X + 1, UNIT_Y);
+        Unit secondWorker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), UNIT_X + 2, UNIT_Y);
 
         Assertions.assertNotNull(firstWorker);
         Assertions.assertNotNull(spearman);
@@ -310,10 +310,10 @@ final class SelectionPanelTest {
         Assertions.assertNotNull(player);
 
         for (int index = 0; index < SMALL_GROUP_SIZE; index++) {
-            Unit worker = production.createUnit(player, content.getKeeper(), UNIT_X + index, UNIT_Y, 0);
+            Unit worker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), UNIT_X + index, UNIT_Y);
 
             Assertions.assertNotNull(worker);
-            game.getSystem(OrderSystem.KEY).issue(worker, content.getMove(), worker.getPositionX(), worker.getPositionY(), null, 0);
+            game.getSystem(OrderSystem.KEY).issue(worker, content.getMove(), worker.getPositionX(), worker.getPositionY(), null);
             group.add(worker);
         }
 
@@ -370,7 +370,7 @@ final class SelectionPanelTest {
         }
 
         for (int index = 0; index < SMALL_GROUP_SIZE; index++) {
-            Assertions.assertNotNull(production.createUnit(player, content.getKeeper(), UNIT_X + index, UNIT_Y, 0));
+            Assertions.assertNotNull(SkirmishScenario.spawnUnit(game, player, content.getKeeper(), UNIT_X + index, UNIT_Y));
         }
 
         keepers += SMALL_GROUP_SIZE;
@@ -423,7 +423,7 @@ final class SelectionPanelTest {
         Assertions.assertNotNull(player);
 
         for (int index = 0; index < SMALL_GROUP_SIZE; index++) {
-            Unit worker = production.createUnit(player, content.getKeeper(), UNIT_X + index, UNIT_Y, 0);
+            Unit worker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), UNIT_X + index, UNIT_Y);
 
             Assertions.assertNotNull(worker);
             group.add(worker);
@@ -453,7 +453,7 @@ final class SelectionPanelTest {
 
         Assertions.assertNotNull(player);
 
-        Unit worker = production.createUnit(player, content.getKeeper(), UNIT_X, UNIT_Y, 0);
+        Unit worker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), UNIT_X, UNIT_Y);
         Unit building = null;
 
         Assertions.assertNotNull(worker);
@@ -461,8 +461,7 @@ final class SelectionPanelTest {
         game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
 
         for (int step = 1; step <= SITE_TRIES && building == null; step++) {
-            building = production.placeBuilding(worker, content.getKeep(), UNIT_X + step * SkirmishScenario.TILE_SIZE,
-                                                UNIT_Y + step * SkirmishScenario.TILE_SIZE, 0);
+            building = production.placeBuilding(worker, content.getKeep(), UNIT_X + step * SkirmishScenario.TILE_SIZE, UNIT_Y + step * SkirmishScenario.TILE_SIZE);
         }
 
         Assertions.assertNotNull(building);
@@ -493,7 +492,7 @@ final class SelectionPanelTest {
         Assertions.assertNotNull(player);
 
         for (int index = 0; index < GROUP_SIZE; index++) {
-            Unit worker = production.createUnit(player, content.getKeeper(), UNIT_X + index, UNIT_Y, 0);
+            Unit worker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), UNIT_X + index, UNIT_Y);
 
             Assertions.assertNotNull(worker);
             group.add(worker);

@@ -63,9 +63,9 @@ final class ProjectileLandingTest {
         Unit leaving = this.createUnit(game, 1, 130, 140);
         Unit neighbor = this.createUnit(game, 1, 140, 150);
 
-        Assertions.assertTrue(projectiles.launch(this.sling, attacker, standing, 0));
-        Assertions.assertTrue(projectiles.launch(this.sling, attacker, leaving, 0));
-        Assertions.assertTrue(projectiles.launch(this.mortar, attacker, neighbor, 0));
+        Assertions.assertTrue(projectiles.launch(this.sling, attacker, standing));
+        Assertions.assertTrue(projectiles.launch(this.sling, attacker, leaving));
+        Assertions.assertTrue(projectiles.launch(this.mortar, attacker, neighbor));
 
         leaving.setPosition(130, 240);
         neighbor.setPosition(130, 140);
@@ -88,7 +88,7 @@ final class ProjectileLandingTest {
 
     private @NotNull Unit createUnit(@NotNull Game game, int player, int x, int y) {
         UnitType type = player == 0 ? this.slinger : this.target;
-        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(player), type, x, y, 0);
+        Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(player), type, x, y);
 
         Assertions.assertNotNull(unit);
 

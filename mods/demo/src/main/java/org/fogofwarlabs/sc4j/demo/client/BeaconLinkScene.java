@@ -16,11 +16,11 @@ import org.fogofwarlabs.sc4j.engine.client.community.ChatLogBox;
 import org.fogofwarlabs.sc4j.engine.client.community.RoomFilter;
 import org.fogofwarlabs.sc4j.engine.client.community.TableBox;
 import org.fogofwarlabs.sc4j.engine.client.community.TableRow;
-import org.fogofwarlabs.sc4j.engine.client.dialog.Button;
-import org.fogofwarlabs.sc4j.engine.client.dialog.ComboBox;
-import org.fogofwarlabs.sc4j.engine.client.dialog.Control;
-import org.fogofwarlabs.sc4j.engine.client.dialog.Dialog;
 import org.fogofwarlabs.sc4j.engine.client.lobby.RecentMaps;
+import org.fogofwarlabs.sc4j.engine.client.ui.Button;
+import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.net.LatencyClass;
@@ -356,16 +356,14 @@ public final class BeaconLinkScene extends DemoMenuScene {
     @Override
     protected void onOpened() {
         BeaconLink beaconLink = this.getDemo().getClient().getRun().getServices().findBeaconLink();
-        Dialog dialog = this.requireDialog();
+        UiLayer dialog = this.requireLayer();
         int rowHeight = this.getDemo().getFont().getLineHeight();
 
-        dialog.replaceControl(this.requireControl(ROOMS_ID),
-                              new TableBox(this.requireControl(ROOMS_ID).getDefinition(), rowHeight, ROOM_COLUMNS, ROOM_HEADERS, true));
-        dialog.replaceControl(this.requireControl(CHAT_LOG_ID),
-                              new ChatLogBox(this.requireControl(CHAT_LOG_ID).getDefinition(), ChannelChat.HISTORY));
+        dialog.replaceWidget(this.requireWidget(ROOMS_ID), new TableBox(rowHeight, ROOM_COLUMNS, ROOM_HEADERS, true));
+        dialog.replaceWidget(this.requireWidget(CHAT_LOG_ID), new ChatLogBox(ChannelChat.HISTORY));
         this.showSidePanel(SidePanel.USERS);
 
-        this.requireControl(NAME_ID).setText(this.getDemo().getTaggedPlayerName());
+        this.requireWidget(NAME_ID).setText(this.getDemo().getTaggedPlayerName());
         this.showStatus(this.reason);
         this.fillChoices();
 
@@ -400,10 +398,10 @@ public final class BeaconLinkScene extends DemoMenuScene {
     }
 
     private void fillChoice(int id, @NotNull List<String> entries) {
-        fillChoice(this.requireControl(id), entries, 0);
+        fillChoice(this.requireWidget(id), entries, 0);
     }
 
-    private static void fillChoice(@NotNull Control control, @NotNull List<String> entries, int selection) {
+    private static void fillChoice(@NotNull Widget control, @NotNull List<String> entries, int selection) {
         ComboBox choice = (ComboBox) control;
 
         choice.setEntries(entries);
@@ -424,10 +422,10 @@ public final class BeaconLinkScene extends DemoMenuScene {
         DemoPopup shownPopup = this.getPopup();
 
         if (shownPopup != null && shownPopup.getDialogId().equals(CREATE_DIALOG)) {
-            boolean privateRoom = ((ComboBox) shownPopup.requireControl(CREATE_PRIVACY_ID)).getSelection() == PRIVATE_CHOICE;
+            boolean privateRoom = ((ComboBox) shownPopup.requireWidget(CREATE_PRIVACY_ID)).getSelection() == PRIVATE_CHOICE;
 
-            shownPopup.requireControl(CREATE_PASSWORD_ID).setVisible(privateRoom);
-            shownPopup.requireControl(CREATE_PASSWORD_LABEL_ID).setVisible(privateRoom);
+            shownPopup.requireWidget(CREATE_PASSWORD_ID).setVisible(privateRoom);
+            shownPopup.requireWidget(CREATE_PASSWORD_LABEL_ID).setVisible(privateRoom);
         }
 
         if (current == null) {
@@ -496,7 +494,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
     private void enterChat(@NotNull BeaconLinkSession current) {
         ChannelChat opened = new ChannelChat(current.getCommunity(), this.getDemo().getLocale(), this.getDemo().getClient().getRun().getIdentity().getModId());
-        ChatLogBox log = (ChatLogBox) this.requireControl(CHAT_LOG_ID);
+        ChatLogBox log = (ChatLogBox) this.requireWidget(CHAT_LOG_ID);
 
         this.chat = opened;
         opened.addLog(entry -> log.addLine(entry.getPrefix() + entry.getText(), getEntryColor(entry)), true);
@@ -545,11 +543,11 @@ public final class BeaconLinkScene extends DemoMenuScene {
         try {
             DemoPopup created = DemoPopup.open(demo, CREATE_DIALOG, this::onCreateActivated);
 
-            created.requireControl(CREATE_NAME_ID).setText(DemoLobby.createRoomName(demo.getPlayerName()));
-            fillChoice(created.requireControl(CREATE_MAP_ID), this.listCreateMaps().stream().map(MapReference::getName).toList(), 0);
-            fillChoice(created.requireControl(CREATE_TURN_RATE_ID), turnRates,
+            created.requireWidget(CREATE_NAME_ID).setText(DemoLobby.createRoomName(demo.getPlayerName()));
+            fillChoice(created.requireWidget(CREATE_MAP_ID), this.listCreateMaps().stream().map(MapReference::getName).toList(), 0);
+            fillChoice(created.requireWidget(CREATE_TURN_RATE_ID), turnRates,
                        DemoNetworkSettings.TURN_RATES.indexOf(DemoNetworkSettings.DEFAULT_TURN_RATE));
-            fillChoice(created.requireControl(CREATE_PRIVACY_ID), PRIVACY_CHOICES, 0);
+            fillChoice(created.requireWidget(CREATE_PRIVACY_ID), PRIVACY_CHOICES, 0);
             this.popup = created;
         } catch (IOException exception) {
             this.showStatus("Cannot host: " + exception.getMessage());
@@ -599,20 +597,20 @@ public final class BeaconLinkScene extends DemoMenuScene {
             return;
         }
 
-        String roomName = created.requireControl(CREATE_NAME_ID).getText().strip();
-        boolean privateRoom = ((ComboBox) created.requireControl(CREATE_PRIVACY_ID)).getSelection() == PRIVATE_CHOICE;
-        String password = privateRoom ? created.requireControl(CREATE_PASSWORD_ID).getText() : "";
-        int mapIndex = Math.max(((ComboBox) created.requireControl(CREATE_MAP_ID)).getSelection(), 0);
-        int turnRateIndex = Math.max(((ComboBox) created.requireControl(CREATE_TURN_RATE_ID)).getSelection(), 0);
+        String roomName = created.requireWidget(CREATE_NAME_ID).getText().strip();
+        boolean privateRoom = ((ComboBox) created.requireWidget(CREATE_PRIVACY_ID)).getSelection() == PRIVATE_CHOICE;
+        String password = privateRoom ? created.requireWidget(CREATE_PASSWORD_ID).getText() : "";
+        int mapIndex = Math.max(((ComboBox) created.requireWidget(CREATE_MAP_ID)).getSelection(), 0);
+        int turnRateIndex = Math.max(((ComboBox) created.requireWidget(CREATE_TURN_RATE_ID)).getSelection(), 0);
 
         if (roomName.isEmpty()) {
-            created.requireControl(CREATE_STATUS_ID).setText(ENTER_NAME);
+            created.requireWidget(CREATE_STATUS_ID).setText(ENTER_NAME);
 
             return;
         }
 
         if (privateRoom && password.isEmpty()) {
-            created.requireControl(CREATE_STATUS_ID).setText(ENTER_PASSWORD);
+            created.requireWidget(CREATE_STATUS_ID).setText(ENTER_PASSWORD);
 
             return;
         }
@@ -648,7 +646,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
      */
     private void join() {
         BeaconLinkSession current = this.session;
-        int selection = ((TableBox) this.requireControl(ROOMS_ID)).getSelection();
+        int selection = ((TableBox) this.requireWidget(ROOMS_ID)).getSelection();
 
         if (current == null || this.getPopup() != null || selection < 0 || selection >= this.shownRooms.size() ||
             !this.shownRooms.get(selection).isJoinable()) {
@@ -668,7 +666,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
                 prompt.close();
 
                 if (id == DemoPopup.OK_ID) {
-                    this.join(room, prompt.requireControl(DemoPopup.INPUT_ID).getText());
+                    this.join(room, prompt.requireWidget(DemoPopup.INPUT_ID).getText());
                 }
             });
         } catch (IOException exception) {
@@ -702,7 +700,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
      */
     private void showPresence() {
         ChannelChat current = this.chat;
-        ComboBox choice = (ComboBox) this.requireControl(PRESENCE_ID);
+        ComboBox choice = (ComboBox) this.requireWidget(PRESENCE_ID);
         int selection = choice.getSelection();
 
         if (current == null || this.getPopup() != null) {
@@ -732,7 +730,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
     private void askAwayText(@NotNull ChannelChat current, @NotNull ComboBox choice) {
         try {
             this.popup = DemoPopup.openPrompt(this.getDemo(), AWAY_TEXT, AWAY_QUESTION, true, (prompt, id) -> {
-                String text = prompt.requireControl(DemoPopup.INPUT_ID).getText().strip();
+                String text = prompt.requireWidget(DemoPopup.INPUT_ID).getText().strip();
 
                 prompt.close();
 
@@ -764,7 +762,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
     private void send() {
         ChannelChat current = this.chat;
-        Control input = this.requireControl(CHAT_INPUT_ID);
+        Widget input = this.requireWidget(CHAT_INPUT_ID);
 
         if (current == null) {
             return;
@@ -778,18 +776,18 @@ public final class BeaconLinkScene extends DemoMenuScene {
      * Shows a side panel: its table, its header and its actions.
      */
     private void showSidePanel(@NotNull SidePanel panel) {
-        Dialog dialog = this.requireDialog();
-        Control side = this.requireControl(SIDE_ID);
+        UiLayer dialog = this.requireLayer();
+        Widget side = this.requireWidget(SIDE_ID);
         int rowHeight = this.getDemo().getFont().getLineHeight();
         TableBox table = switch (panel) {
-            case USERS -> new TableBox(side.getDefinition(), rowHeight, USER_COLUMNS, USER_HEADERS, true);
-            case CHANNELS -> new TableBox(side.getDefinition(), rowHeight, CHANNEL_COLUMNS, CHANNEL_HEADERS, false);
-            case FRIENDS -> new TableBox(side.getDefinition(), rowHeight, USER_COLUMNS, FRIEND_HEADERS, false);
+            case USERS -> new TableBox(rowHeight, USER_COLUMNS, USER_HEADERS, true);
+            case CHANNELS -> new TableBox(rowHeight, CHANNEL_COLUMNS, CHANNEL_HEADERS, false);
+            case FRIENDS -> new TableBox(rowHeight, USER_COLUMNS, FRIEND_HEADERS, false);
         };
-        Control first = this.requireControl(FIRST_ACTION_ID);
-        Control second = this.requireControl(SECOND_ACTION_ID);
+        Widget first = this.requireWidget(FIRST_ACTION_ID);
+        Widget second = this.requireWidget(SECOND_ACTION_ID);
 
-        dialog.replaceControl(side, table);
+        dialog.replaceWidget(side, table);
 
         this.sidePanel    = panel;
         this.sidePlayers  = List.of();
@@ -800,7 +798,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
         second.setVisible(panel != SidePanel.CHANNELS);
 
         for (int tab : new int[]{USERS_TAB_ID, CHANNELS_TAB_ID, FRIENDS_TAB_ID}) {
-            ((Button) this.requireControl(tab)).setSelected(tab == USERS_TAB_ID + panel.ordinal());
+            ((Button) this.requireWidget(tab)).setSelected(tab == USERS_TAB_ID + panel.ordinal());
         }
 
         if (this.chat != null) {
@@ -810,7 +808,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
     private void showSide() {
         ChannelChat current = this.chat;
-        TableBox table = (TableBox) this.requireControl(SIDE_ID);
+        TableBox table = (TableBox) this.requireWidget(SIDE_ID);
         List<TableRow> rows = new ArrayList<>();
 
         if (current == null) {
@@ -821,8 +819,8 @@ public final class BeaconLinkScene extends DemoMenuScene {
         String heading = channel == null ? CommunityText.NO_CHANNEL.get(this.getDemo().getLocale())
                                          : String.format(Locale.ROOT, COUNT_FORMAT, channel.getName(), channel.getMembers().size());
 
-        if (!heading.equals(this.requireControl(CHANNEL_ID).getText())) {
-            this.requireControl(CHANNEL_ID).setText(heading);
+        if (!heading.equals(this.requireWidget(CHANNEL_ID).getText())) {
+            this.requireWidget(CHANNEL_ID).setText(heading);
         }
 
         switch (this.sidePanel) {
@@ -882,7 +880,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
      */
     private void runFirstAction() {
         ChannelChat current = this.chat;
-        int selection = ((TableBox) this.requireControl(SIDE_ID)).getSelection();
+        int selection = ((TableBox) this.requireWidget(SIDE_ID)).getSelection();
 
         if (current == null || selection < 0) {
             return;
@@ -897,8 +895,8 @@ public final class BeaconLinkScene extends DemoMenuScene {
         }
 
         if (selection < this.sidePlayers.size()) {
-            this.requireControl(CHAT_INPUT_ID).setText(current.createWhisperStart(this.sidePlayers.get(selection)));
-            this.requireDialog().setFocused(this.requireControl(CHAT_INPUT_ID));
+            this.requireWidget(CHAT_INPUT_ID).setText(current.createWhisperStart(this.sidePlayers.get(selection)));
+            this.requireLayer().setFocused(this.requireWidget(CHAT_INPUT_ID));
         }
     }
 
@@ -907,7 +905,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
      */
     private void runSecondAction() {
         ChannelChat current = this.chat;
-        int selection = ((TableBox) this.requireControl(SIDE_ID)).getSelection();
+        int selection = ((TableBox) this.requireWidget(SIDE_ID)).getSelection();
 
         if (current == null || selection < 0 || selection >= this.sidePlayers.size()) {
             return;
@@ -937,14 +935,14 @@ public final class BeaconLinkScene extends DemoMenuScene {
             text = registered + "/" + nodes.size();
         }
 
-        if (!text.equals(this.requireControl(NODES_ID).getText())) {
-            this.requireControl(NODES_ID).setText(text);
+        if (!text.equals(this.requireWidget(NODES_ID).getText())) {
+            this.requireWidget(NODES_ID).setText(text);
         }
     }
 
     private void showRooms(@NotNull LinkRoomSearch running, @NotNull BeaconLinkSession current) {
         List<FoundRoom<LinkParticipant>> found = new ArrayList<>(running.getRooms());
-        TableBox table = (TableBox) this.requireControl(ROOMS_ID);
+        TableBox table = (TableBox) this.requireWidget(ROOMS_ID);
         PlayerPresence self = current.getCommunity().getSelf();
         String ownMod = self.getModId() + MOD_SEPARATOR + self.getModVersion();
         List<TableRow> rows = new ArrayList<>();
@@ -999,25 +997,25 @@ public final class BeaconLinkScene extends DemoMenuScene {
      * Takes the filter's search text and choices from the dialog.
      */
     private void applyFilter() {
-        int latency = ((ComboBox) this.requireControl(LATENCY_ID)).getSelection();
-        int players = ((ComboBox) this.requireControl(PLAYERS_ID)).getSelection();
+        int latency = ((ComboBox) this.requireWidget(LATENCY_ID)).getSelection();
+        int players = ((ComboBox) this.requireWidget(PLAYERS_ID)).getSelection();
 
-        this.filter.setQuery(this.requireControl(SEARCH_ID).getText());
+        this.filter.setQuery(this.requireWidget(SEARCH_ID).getText());
         this.filter.setWorstLatency(latency == GOOD_LATENCY_CHOICE ? LatencyClass.GOOD : latency == FAIR_LATENCY_CHOICE ? LatencyClass.FAIR : null);
         this.filter.setMaximumCapacity(players <= 0 ? RoomFilter.ANY_CAPACITY : PLAYER_COUNTS[players - 1]);
-        this.filter.setClosedRoomsShown(((ComboBox) this.requireControl(VERSIONS_ID)).getSelection() <= 0);
+        this.filter.setClosedRoomsShown(((ComboBox) this.requireWidget(VERSIONS_ID)).getSelection() <= 0);
     }
 
     private void showUnavailable(@NotNull String text) {
-        this.requireControl(NODES_ID).setText(text);
+        this.requireWidget(NODES_ID).setText(text);
 
         for (int id : new int[]{HOST_ID, JOIN_ID, REFRESH_ID, SEND_ID, PRESENCE_ID}) {
-            this.requireControl(id).setEnabled(false);
+            this.requireWidget(id).setEnabled(false);
         }
     }
 
     private void showStatus(@NotNull String status) {
-        this.requireControl(STATUS_ID).setText(status);
+        this.requireWidget(STATUS_ID).setText(status);
     }
 
     /**

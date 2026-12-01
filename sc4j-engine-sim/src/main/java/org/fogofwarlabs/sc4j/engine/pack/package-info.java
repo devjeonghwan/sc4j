@@ -62,7 +62,8 @@
  * {@snippet lang = "json":
  * {"image": "body.png", "cellWidth": 8, "cellHeight": 12, "characters": " !0123456789ABC", "lineHeight": 13, "spaceAdvance": 4}
  *}
- * A dialog definition ({@link org.fogofwarlabs.sc4j.engine.pack.StandardPack#loadDialog}) gives the dialog's bounds and its controls; a
+ * A dialog definition ({@link org.fogofwarlabs.sc4j.engine.pack.StandardPack#readDialogFile}, read by the client toolkit) gives the
+ * dialog's bounds and its controls; a
  * control has an {@code id} unique in the dialog, a {@code kind} ({@code panel}, {@code label}, {@code button}, {@code option-button},
  * {@code check-box}, {@code list-box}, {@code combo-box}, {@code text-input}, {@code scroll-bar}, {@code animation} or {@code custom}), its
  * bounds relative to its parent, and optionally a {@code text}, an {@code align}ment ({@code left}, {@code center}, {@code right}), an
@@ -70,7 +71,7 @@
  * {@snippet lang = "json":
  * {"x": 0, "y": 0, "width": 320, "height": 200, "controls": [
  *   {"id": 1, "kind": "button", "x": 20, "y": 20, "width": 280, "height": 32, "text": "Start", "align": "center",
- *    "attributes": {"hotkey": "s", "default": "true"}}
+ *    "attributes": {"default": "true"}}
  * ]}
  *}
  * A picture ({@link org.fogofwarlabs.sc4j.engine.pack.StandardPack#loadPicture}) is a PNG file, a plain picture, or a JSON picture

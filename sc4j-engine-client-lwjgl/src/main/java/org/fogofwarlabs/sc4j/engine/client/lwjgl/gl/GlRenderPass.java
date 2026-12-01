@@ -1,7 +1,15 @@
 package org.fogofwarlabs.sc4j.engine.client.lwjgl.gl;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.client.render.*;
+import org.fogofwarlabs.sc4j.engine.client.render.BlendMode;
+import org.fogofwarlabs.sc4j.engine.client.render.ColorMask;
+import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
+import org.fogofwarlabs.sc4j.engine.client.render.RenderPass;
+import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
+import org.fogofwarlabs.sc4j.engine.client.render.SampledTexture;
+import org.fogofwarlabs.sc4j.engine.client.render.ShaderProgram;
+import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.render.VertexBuffer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

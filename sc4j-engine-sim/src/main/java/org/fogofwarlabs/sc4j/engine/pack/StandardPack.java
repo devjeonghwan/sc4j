@@ -13,7 +13,6 @@ import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceType;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.StringTable;
@@ -31,8 +30,8 @@ import java.util.*;
  * and its content definitions ({@link #readContent}). The package description gives the file format.
  * <p>
  * The pack reads its manifest when it is opened and every other file when a resource is loaded; the animation library
- * is read once and kept. Sprite sheets, sounds, palettes, string tables, tile graphics, fonts, dialogs and pictures are loaded under their
- * pack id as the key; this pack format has no texture sheets, so those loads throw {@link ResourceNotFoundException}.
+ * is read once and kept. Sprite sheets, sounds, palettes, string tables, tile graphics, fonts and pictures are loaded under their
+ * pack id as the key, and so are the dialog definition files ({@link #readDialogFile}); this pack format has no texture sheets, so those loads throw {@link ResourceNotFoundException}.
  */
 public final class StandardPack implements ResourceProvider, Closeable {
     /**
@@ -427,22 +426,21 @@ public final class StandardPack implements ResourceProvider, Closeable {
     }
 
     /**
-     * Loads a dialog definition.
+     * Reads the definition file of a dialog the pack lists (JSON, read by the client toolkit).
      *
      * @param key the key of the dialog
-     * @return the dialog definition
-     * @throws ResourceNotFoundException if the provider has no dialog under the key
-     * @throws IOException               if the dialog cannot be read
+     * @return the contents of the file
+     * @throws ResourceNotFoundException if the pack lists no dialog under the key
+     * @throws IOException               if the file cannot be read
      */
-    @Override
-    public @NotNull DialogDefinition loadDialog(@NotNull ResourceKey key) throws IOException {
+    public byte @NotNull [] readDialogFile(@NotNull ResourceKey key) throws IOException {
         String path = this.manifest.findDialog(key);
 
         if (path == null) {
             throw ResourceNotFoundException.create(ResourceType.DIALOG, key);
         }
 
-        return PackDialogUtils.read(this.source, key.getName(), path);
+        return this.source.read(path);
     }
 
     /**

@@ -2,12 +2,13 @@ package org.fogofwarlabs.sc4j.engine.client.app;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.community.TableRow;
-import org.fogofwarlabs.sc4j.engine.client.dialog.Control;
-import org.fogofwarlabs.sc4j.engine.client.dialog.DialogTheme;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.TextAlignment;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
@@ -15,7 +16,6 @@ import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayFormat;
 import org.fogofwarlabs.sc4j.engine.replay.ReplaySummary;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.TextAlignment;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -133,8 +133,8 @@ final class GameFileListSceneTest {
             Files.writeString(folder.resolve("c-damaged.sc4r"), MAGIC + " ", StandardCharsets.UTF_8);
             Files.writeString(folder.resolve("notes.txt"), "not a replay", StandardCharsets.UTF_8);
 
-            GameFileListScene scene = GameFileListScene.createReplayList("Replays", DialogTheme.createDefault(font), FOLDER, TICK_RATE,
-                                                                         listener);
+            GameFileListScene scene = GameFileListScene.createReplayList("Replays", Theme.builder().set(Widget.FONT, font).build(), FOLDER,
+                                                                         TICK_RATE, listener);
 
             client.start(started -> scene);
             client.runFrame(0, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
@@ -145,10 +145,10 @@ final class GameFileListSceneTest {
             Assertions.assertEquals("test replay", scene.getEntries().getFirst().getFormatName());
 
             for (int id : new int[]{GameFileListScene.TITLE_ID, GameFileListScene.OPEN_ID, GameFileListScene.BACK_ID}) {
-                Control control = scene.getDialog().findControl(id);
+                Widget widget = scene.getLayer().findWidget(id);
 
-                Assertions.assertNotNull(control);
-                Assertions.assertEquals(TextAlignment.CENTER, control.getDefinition().getTextAlignment(), "control " + id + " is centred");
+                Assertions.assertNotNull(widget);
+                Assertions.assertEquals(TextAlignment.CENTER, widget.getTextAlignment(), "widget " + id + " is centred");
             }
 
             press(client, Key.ENTER);

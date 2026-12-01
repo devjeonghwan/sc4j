@@ -8,7 +8,6 @@ import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -18,9 +17,9 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 
 /**
- * Loads the {@link Picture}s of a resource provider once and draws them on one {@link Canvas}: scaled into a rectangle ({@link PictureScaling})
- * or sliced (nine-slice by the picture's borders, the edges and the centre stretched or repeated, {@link SliceFill}). A picture with a team
- * colour mask is composed per team colour by the engine mix rule ({@link TeamColorUtils}); each composed picture is uploaded at its first
+ * Loads the {@link Picture}s of a resource provider once and draws them on one {@link Canvas}: scaled into a rectangle ({@link PictureScaling}) or
+ * sliced (nine-slice by the picture's borders, the edges and the centre stretched or repeated, {@link SliceFill}). A picture with a team colour mask
+ * is composed per team colour by the engine's one team colour rule ({@link TeamColorTextures}); each composed picture is uploaded at its first
  * drawing and kept until {@link #close()}. A picture without mask ignores the team colour.
  * <p>
  * A picture may have detail pictures: the same picture drawn at a whole multiple of its size, which the provider names {@code <key>-2x},
@@ -33,42 +32,20 @@ public final class PictureRenderer implements AutoCloseable {
     /**
      * The team colour a picture is drawn in when it shows no player: its mask, if any, mixes in black.
      */
-    public static final int NO_TEAM_COLOR = 0;
+    public static final int NO_TEAM_COLOR = TeamColorTextures.NO_TEAM_COLOR;
     /**
      * The colour that draws a picture as it is.
      */
     public static final int OPAQUE_WHITE = 0xFFFFFFFF;
 
-    private static final int RGB_MASK = 0xFFFFFF;
     private static final float HALF_DIVISOR = 2;
-
-    private static int @NotNull [] compose(@NotNull Picture picture, int teamColor) {
-        PixelLayer color = picture.getColor();
-        PixelLayer mask = picture.getTeamMask();
-        int[] pixels = new int[color.getLength()];
-
-        color.copyValues(0, pixels, 0, pixels.length);
-
-        if (mask == null) {
-            return pixels;
-        }
-
-        for (int index = 0; index < pixels.length; index++) {
-            int pixel = pixels[index];
-
-            pixels[index] = pixel & ~RGB_MASK | TeamColorUtils.mix(pixel, teamColor, mask.getValue(index));
-        }
-
-        return pixels;
-    }
-
 
     private final @NotNull Canvas canvas;
     private final @NotNull ResourceProvider resources;
 
     private final @NotNull Map<@NotNull ResourceKey, @NotNull DetailSet<Picture>> pictures;
     private final @NotNull Map<@NotNull Picture, @NotNull DetailSet<Picture>> details;
-    private final @NotNull Map<@NotNull Picture, @NotNull Map<@NotNull Integer, @NotNull Texture>> textures;
+    private final @NotNull TeamColorTextures textures;
 
     /**
      * Creates a {@link PictureRenderer} instance; it loads and uploads nothing until a picture is asked for.
@@ -82,7 +59,7 @@ public final class PictureRenderer implements AutoCloseable {
 
         this.pictures = new HashMap<>();
         this.details  = new IdentityHashMap<>();
-        this.textures = new IdentityHashMap<>();
+        this.textures = new TeamColorTextures(canvas);
     }
 
     /**
@@ -170,17 +147,9 @@ public final class PictureRenderer implements AutoCloseable {
      * @return the texture, owned by this renderer
      */
     public @NotNull Texture getTexture(@NotNull Picture picture, int teamColor) {
-        Map<Integer, Texture> pictureTextures = this.textures.computeIfAbsent(picture, key -> new HashMap<>());
-        int key = picture.getTeamMask() != null ? teamColor & RGB_MASK : NO_TEAM_COLOR;
-        Texture texture = pictureTextures.get(key);
-
-        if (texture == null) {
-            texture = this.canvas.uploadTexture(picture.getWidth(), picture.getHeight(), compose(picture, key));
-            pictureTextures.put(key, texture);
-        }
-
-        return texture;
+        return this.textures.getTexture(picture, teamColor);
     }
+
 
 
     /**
@@ -382,15 +351,10 @@ public final class PictureRenderer implements AutoCloseable {
      */
     @Override
     public void close() {
-        for (Map<Integer, Texture> pictureTextures : this.textures.values()) {
-            for (Texture texture : pictureTextures.values()) {
-                IgnoreException.execute(
-                        texture::close
-                );
-            }
-        }
+        IgnoreException.execute(
+                this.textures::close
+        );
 
-        this.textures.clear();
         this.details.clear();
         this.pictures.clear();
     }

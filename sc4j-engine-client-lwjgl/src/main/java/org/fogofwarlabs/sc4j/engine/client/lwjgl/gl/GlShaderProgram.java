@@ -1,7 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.client.lwjgl.gl;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.client.render.*;
+import org.fogofwarlabs.sc4j.engine.client.render.FloatUniform;
+import org.fogofwarlabs.sc4j.engine.client.render.IntUniform;
+import org.fogofwarlabs.sc4j.engine.client.render.ShaderProgram;
+import org.fogofwarlabs.sc4j.engine.client.render.Vector2Uniform;
+import org.fogofwarlabs.sc4j.engine.client.render.Vector4Uniform;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;

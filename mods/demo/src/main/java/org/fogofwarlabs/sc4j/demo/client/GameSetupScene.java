@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
-import org.fogofwarlabs.sc4j.engine.client.dialog.ComboBox;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
 import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
@@ -149,6 +149,6 @@ public final class GameSetupScene extends DemoMenuScene {
     }
 
     private @NotNull ComboBox requireComboBox(int id) {
-        return (ComboBox) this.requireControl(id);
+        return (ComboBox) this.requireWidget(id);
     }
 }

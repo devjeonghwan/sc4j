@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
-import org.fogofwarlabs.sc4j.engine.client.app.ClientScene;
-import org.fogofwarlabs.sc4j.engine.client.dialog.ComboBox;
+import org.fogofwarlabs.sc4j.engine.client.camera.ContinuousScrollRate;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.settings.SettingsGroup;
 import org.fogofwarlabs.sc4j.engine.client.settings.SettingsStore;
-import org.fogofwarlabs.sc4j.engine.client.world.ContinuousScrollRate;
+import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.jetbrains.annotations.NotNull;
@@ -46,8 +46,8 @@ final class OptionsPopupTest {
     private static final int START_FRAMES = 4;
 
     private static @NotNull DemoPopup requireOptions(@NotNull DemoClientScenario scenario) {
-        List<ClientScene> modals = scenario.getClient().getScenes().getModalScenes();
-        DemoPopup popup = Assertions.assertInstanceOf(DemoPopup.class, modals.getLast(), "a popup is open");
+        List<UiLayer> modals = scenario.getClient().getLayers().getLayers();
+        DemoPopup popup = Assertions.assertInstanceOf(DemoPopup.class, modals.getFirst(), "a popup is open");
 
         Assertions.assertEquals(OptionsPopup.DIALOG, popup.getDialogId());
 
@@ -55,7 +55,7 @@ final class OptionsPopupTest {
     }
 
     private static void choose(@NotNull DemoPopup popup, int id, int selection) {
-        ((ComboBox) popup.requireControl(id)).setSelection(selection);
+        ((ComboBox) popup.requireWidget(id)).setSelection(selection);
     }
 
     @Test
@@ -75,7 +75,7 @@ final class OptionsPopupTest {
             choose(cancelled, OptionsPopup.SOUND_ID, 0);
             scenario.press(Key.ESCAPE);
 
-            Assertions.assertTrue(scenario.getClient().getScenes().getModalScenes().isEmpty(), "Cancel closes the options");
+            Assertions.assertTrue(scenario.getClient().getLayers().getLayers().isEmpty(), "Cancel closes the options");
             Assertions.assertEquals(1, scenario.getClient().getAudio().getMasterBus().getGain(), DELTA, "Cancel changes nothing");
             Assertions.assertFalse(Files.exists(scenario.getClient().getRun().getContext().getFiles().getOptionsFile()), "Cancel stores nothing");
 
@@ -94,7 +94,7 @@ final class OptionsPopupTest {
 
             SettingsGroup stored = SettingsStore.read(scenario.getClient().getRun().getContext().getFiles().getOptionsFile()).getGroup(DemoOptions.GROUP);
 
-            Assertions.assertTrue(scenario.getClient().getScenes().getModalScenes().isEmpty(), "OK closes the options");
+            Assertions.assertTrue(scenario.getClient().getLayers().getLayers().isEmpty(), "OK closes the options");
             Assertions.assertEquals(HALF_GAIN, scenario.getClient().getAudio().getMasterBus().getGain(), DELTA, "the sound plays at half volume");
             Assertions.assertEquals(QUARTER_GAIN, scenario.getClient().getMusic().getVolume(), DELTA, "the music plays at a quarter volume");
             Assertions.assertEquals(CHOSEN_USER_SCALE, scenario.getClient().getDisplayScale().getUserScale(), DELTA,

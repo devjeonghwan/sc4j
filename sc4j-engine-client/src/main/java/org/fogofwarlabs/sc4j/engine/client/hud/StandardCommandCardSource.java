@@ -37,8 +37,8 @@ import java.util.function.Function;
  *     <li>a cancel button ({@link #getCancelAction}) when that unit has something to cancel, in the last cell of a full card: the last queue
  *     entry, or its construction; a building under construction shows only the cancel button.</li>
  * </ul>
- * An order button keeps its own hotkey; a unit type's button takes the first letter of its name that no earlier button uses; the cancel button
- * has none.
+ * An order button keeps its own hotkey; a unit type's button, the rally and the cancel button take theirs from the {@link CommandHotkeys}
+ * ({@link #setHotkeys}), unless an earlier button of the card uses the key.
  */
 public final class StandardCommandCardSource implements CommandCardSource {
     private static final @NotNull String CANCEL_LABEL = "Cancel";
@@ -54,6 +54,7 @@ public final class StandardCommandCardSource implements CommandCardSource {
     private final @NotNull List<@NotNull OrderAction> orderActions;
     private final @NotNull Function<@NotNull UnitType, @NotNull String> typeNames;
     private final int capacity;
+    private @NotNull CommandHotkeys hotkeys;
 
     /**
      * Creates a {@link StandardCommandCardSource} instance.
@@ -87,6 +88,7 @@ public final class StandardCommandCardSource implements CommandCardSource {
         this.orderActions = new ArrayList<>(orderButtons.size());
         this.typeNames    = typeNames;
         this.capacity     = capacity;
+        this.hotkeys      = new CommandHotkeys();
 
         for (OrderButton button : orderButtons) {
             this.orderActions.add(new OrderAction(game, orders, button.getOrderType(), button.getPointOrderType(), button.isTargeted()));
@@ -98,6 +100,22 @@ public final class StandardCommandCardSource implements CommandCardSource {
      */
     public @NotNull CancelAction getCancelAction() {
         return this.cancelAction;
+    }
+
+    /**
+     * @return the hotkeys of the unit type, rally and cancel buttons
+     */
+    public @NotNull CommandHotkeys getHotkeys() {
+        return this.hotkeys;
+    }
+
+    /**
+     * Sets the hotkeys of the unit type, rally and cancel buttons, for example from the game's localized key bindings.
+     *
+     * @param hotkeys the hotkeys
+     */
+    public void setHotkeys(@NotNull CommandHotkeys hotkeys) {
+        this.hotkeys = hotkeys;
     }
 
     /**
@@ -134,7 +152,7 @@ public final class StandardCommandCardSource implements CommandCardSource {
         }
 
         if (this.game.hasSystem(ProductionSystem.KEY) && this.game.getProduction().isUnderConstruction(first)) {
-            this.addButton(buttons, usedKeys, CANCEL_LABEL, null, this.cancelAction);
+            this.addButton(buttons, usedKeys, CANCEL_LABEL, this.hotkeys.getCancelKey(), this.cancelAction);
 
             return buttons;
         }
@@ -152,7 +170,7 @@ public final class StandardCommandCardSource implements CommandCardSource {
         RallyAction rally = this.rallyAction;
 
         if (rally != null && rally.isProducer(first)) {
-            this.addButton(buttons, usedKeys, RALLY_LABEL, this.findHotkey(RALLY_LABEL, usedKeys), rally);
+            this.addButton(buttons, usedKeys, RALLY_LABEL, this.hotkeys.getRallyKey(), rally);
         }
 
         if (this.cancelAction.canCancel(player, first)) {
@@ -161,7 +179,7 @@ public final class StandardCommandCardSource implements CommandCardSource {
                 buttons.removeLast();
             }
 
-            this.addButton(buttons, usedKeys, CANCEL_LABEL, null, this.cancelAction);
+            this.addButton(buttons, usedKeys, CANCEL_LABEL, this.hotkeys.getCancelKey(), this.cancelAction);
         }
 
         return buttons;
@@ -203,15 +221,16 @@ public final class StandardCommandCardSource implements CommandCardSource {
             }
 
             String name = this.typeNames.apply(type);
+            Key hotkey = this.hotkeys.findUnitKey(type);
 
             if (table.hasTrait(type, UnitTrait.BUILDING)) {
                 if (worker && production != null) {
-                    this.addButton(buttons, usedKeys, name, this.findHotkey(name, usedKeys),
+                    this.addButton(buttons, usedKeys, name, hotkey,
                                    new ConstructAction(this.game, this.construction, type, production.getFootprintWidth(type),
                                                        production.getFootprintHeight(type)));
                 }
             } else if (building) {
-                this.addButton(buttons, usedKeys, name, this.findHotkey(name, usedKeys), new TrainAction(this.game, this.training, type));
+                this.addButton(buttons, usedKeys, name, hotkey, new TrainAction(this.game, this.training, type));
             }
         }
     }
@@ -236,26 +255,8 @@ public final class StandardCommandCardSource implements CommandCardSource {
             return;
         }
 
-        if (hotkey != null) {
-            usedKeys.add(hotkey);
-        }
+        Key shownKey = hotkey != null && usedKeys.add(hotkey) ? hotkey : null;
 
-        buttons.add(new CommandButton(label, hotkey, action));
-    }
-
-    private @Nullable Key findHotkey(@NotNull String name, @NotNull Set<@NotNull Key> usedKeys) {
-        for (int index = 0; index < name.length(); index++) {
-            char character = name.charAt(index);
-
-            if (character >= 'a' && character <= 'z' || character >= 'A' && character <= 'Z') {
-                Key key = Key.valueOf(String.valueOf(character).toUpperCase(Locale.ROOT));
-
-                if (!usedKeys.contains(key)) {
-                    return key;
-                }
-            }
-        }
-
-        return null;
+        buttons.add(new CommandButton(label, shownKey, action));
     }
 }

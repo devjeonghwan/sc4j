@@ -4,21 +4,22 @@ import org.fogofwarlabs.sc4j.engine.client.command.CancelAction;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator;
 import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
-import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
-import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
-import org.fogofwarlabs.sc4j.engine.client.skin.ButtonStyle;
-import org.fogofwarlabs.sc4j.engine.client.skin.HudSkin;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
+import org.fogofwarlabs.sc4j.engine.client.ui.Button;
+import org.fogofwarlabs.sc4j.engine.client.ui.Container;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Icon;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.IconCatalog;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
-import org.fogofwarlabs.sc4j.engine.client.world.StatusBarUtils;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.StatusBar;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -27,29 +28,25 @@ import java.util.function.Function;
 
 /**
  * Shows the production queue of the one selected unit in a HUD rectangle: the engine default queue panel, hosted by the game screen's console
- * ({@link org.fogofwarlabs.sc4j.engine.client.game.GameScreen#setQueuePanel}). It is shown while one unit of the local player is selected (any
- * unit in a replay) that has queue entries or stands under construction ({@link #isShown}), and takes no input otherwise. The slots of the
- * unit's queue capacity stand in rows from the top left, as many rows as give the largest square slots in the panel, the block of rows and the
- * progress bar under it centred in the panel's height; each entry shows its unit type's icon, and the bar, as wide as the rows, shows the
- * progress of the entry in progress. A front entry that waits for supply ({@link UnitView#isWaitingForSupply}) shows its icon dimmed over the
- * waiting bar. A building under construction shows one slot of the same size with its own type, and the bar its construction progress. The
- * hovered filled slot shows a {@link Tooltip} with its unit type's name and, while it waits, the missing supply. A left press on a filled slot
- * cancels it through the {@link CancelAction} ({@link #setCancelAction}): the entry, or the construction.
+ * ({@link org.fogofwarlabs.sc4j.engine.client.game.GameScreen#setQueuePanel}). It is visible while one unit of the local player is selected (any
+ * unit in a replay) that has queue entries or stands under construction ({@link #isVisible}). The slots of the unit's queue capacity stand in
+ * rows from the top left as toolkit {@link Button}s in the theme's {@link HudStyles#BUTTON} boxes, as many rows as give the largest square slots
+ * in the panel, the block of rows and the progress bar under it centred in the panel's height; each entry shows its unit type's icon, and the
+ * bar, as wide as the rows, shows the progress of the entry in progress. A front entry that waits for supply
+ * ({@link UnitView#isWaitingForSupply}) shows unavailable over the waiting bar. A building under construction shows one slot of the same size
+ * with its own type, and the bar its construction progress. The hovered filled slot shows a {@link Tooltip} with its unit type's name and, while
+ * it waits, the missing supply. A left press on a filled slot cancels it through the {@link CancelAction} ({@link #setCancelAction}): the entry,
+ * or the construction. Empty slots are disabled buttons.
  * <p>
- * The panel draws no box of its own, so the box under it (the console's queue region) shows through. Filled slots are the skin's command
- * buttons (hovered under the pointer), empty slots its disabled button; the icon is the skin's unit icon, else the unit type's portrait in the
- * owner's team colour, else the unit type's name. Sizes are in the logical units of the canvas, so the pictures' detail versions draw at
- * higher display scales.
+ * The panel draws no box of its own, so the box under it (the console's queue region) shows through. The icon is the theme's catalog's ({@link
+ * HudStyles#ICONS}) unit icon ({@link HudIcons#UNIT}), else the unit type's portrait in the owner's team colour ({@link HudIcons#PORTRAIT}), else the
+ * unit type's name. Positions are positions of its layer, which for the HUD is the screen.
  */
-public final class ProductionQueuePanel extends HudBlock {
-    private static final int TEXT_COLOR = 0xFFFFFFFF;
+public final class ProductionQueuePanel extends Container {
     private static final int PROGRESS_COLOR = 0xE0B040FF;
     private static final int WAITING_BAR_COLOR = 0x802018FF;
-    private static final int WAITING_TEXT_COLOR = 0xFF7060FF;
-    private static final int DIMMED_COLOR = 0x808080FF;
     private static final float PADDING = 6;
     private static final float SLOT_GAP = 4;
-    private static final float ICON_INSET = 3;
     private static final float BAR_HEIGHT = 8;
     private static final float BAR_GAP = 4;
 
@@ -73,15 +70,11 @@ public final class ProductionQueuePanel extends HudBlock {
     private final @NotNull GameView view;
     private final @NotNull OrderedSelection selection;
     private final @NotNull CommandTranslator translator;
-    private final @NotNull Font font;
     private final @NotNull Function<UnitType, String> typeNames;
     private final @NotNull String waitingText;
     private final @NotNull Tooltip tooltip;
 
     private @Nullable CancelAction cancelAction;
-
-    private float pointerX;
-    private float pointerY;
 
     private int columns;
     private int rows;
@@ -91,9 +84,9 @@ public final class ProductionQueuePanel extends HudBlock {
      * Creates a {@link ProductionQueuePanel} instance without cancel action.
      *
      * @param view       the game view
-     * @param selection  the local player's selection
-     * @param translator the translator the cancel commands go through
-     * @param font       the font of the names of unit types without picture and of the tooltip
+     * @param selection  the local player's selection, whose one unit's queue the panel shows
+     * @param translator the translator the cancel action runs through
+     * @param font       the font of the tooltip
      * @param typeNames  the shown name of each unit type
      * @param supplyName the shown name of the supply, for the tooltip of an entry that waits for it
      */
@@ -102,15 +95,11 @@ public final class ProductionQueuePanel extends HudBlock {
         this.view        = view;
         this.selection   = selection;
         this.translator  = translator;
-        this.font        = font;
         this.typeNames   = typeNames;
         this.waitingText = CommandRefusal.MISSING_SUPPLY.describe(typeNames, ResourceKind::getDebugName, supplyName);
         this.tooltip     = new Tooltip(font);
 
         this.cancelAction = null;
-
-        this.pointerX = -1;
-        this.pointerY = -1;
 
         this.columns  = 1;
         this.rows     = 1;
@@ -131,6 +120,24 @@ public final class ProductionQueuePanel extends HudBlock {
      */
     public void setCancelAction(@Nullable CancelAction cancelAction) {
         this.cancelAction = cancelAction;
+    }
+
+    /**
+     * Returns whether the panel shows a queue now: while one unit with a queue or under construction is selected ({@link #findShownUnit}).
+     *
+     * @return {@code true} if the panel shows a queue, {@code false} otherwise
+     */
+    @Override
+    public boolean isVisible() {
+        return super.isVisible() && this.findShownUnit() != null;
+    }
+
+    /**
+     * @return {@code true} always: every press on the visible panel belongs to the HUD
+     */
+    @Override
+    public boolean isSolid() {
+        return true;
     }
 
 
@@ -157,39 +164,29 @@ public final class ProductionQueuePanel extends HudBlock {
     }
 
     /**
-     * Returns whether the block shows something now: the panel shows a queue while one unit with a queue or under construction is selected
-     * ({@link #findShownUnit}).
+     * Returns the filled slot under a position of the layer, after laying the slots out for the shown unit.
      *
-     * @return {@code true} if the panel shows a queue, {@code false} otherwise
+     * @param x the x relative to the layer
+     * @param y the y relative to the layer
+     * @return the slot index, or {@code -1} if the position shows no filled slot
      */
-    @Override
-    public boolean isShown() {
-        return this.findShownUnit() != null;
-    }
-
-    /**
-     * Returns the filled slot under a logical position.
-     *
-     * @param pointerX the logical column
-     * @param pointerY the logical row
-     * @return the slot, or {@code -1} if the panel shows nothing or the position shows no filled slot
-     */
-    public int findSlotAt(float pointerX, float pointerY) {
+    public int findSlotAt(float x, float y) {
         UnitView unit = this.findShownUnit();
 
-        if (unit == null || !this.contains(pointerX, pointerY)) {
+        if (unit == null) {
             return -1;
         }
 
-        int filled = getFilledCount(unit);
+        boolean construction = unit.getConstructionProgress() < UnitView.COMPLETE;
 
-        this.layOut(getLayoutCount(unit));
+        this.updateSlots(unit, construction, !construction && unit.isWaitingForSupply());
 
-        for (int slot = 0; slot < filled; slot++) {
-            float left = this.getSlotX(slot);
-            float top = this.getSlotY(slot);
+        List<Widget> slots = this.getChildren();
 
-            if (pointerX >= left && pointerX < left + this.slotSize && pointerY >= top && pointerY < top + this.slotSize) {
+        for (int slot = 0; slot < slots.size(); slot++) {
+            Widget button = slots.get(slot);
+
+            if (button.isEnabled() && button.isAt(x, y)) {
                 return slot;
             }
         }
@@ -198,147 +195,138 @@ public final class ProductionQueuePanel extends HudBlock {
     }
 
     /**
-     * Draws the block: the slots of the shown unit's queue and the progress bar under them, or the waiting bar while the front entry waits
-     * for supply, then the tooltip of the hovered filled slot; nothing while no queue is shown.
+     * Draws the widget itself: lays the slot buttons of the shown unit's queue out and fills them, draws the progress bar under them, or the
+     * waiting bar while the front entry waits for supply; the buttons draw over it, the tooltip of the hovered filled slot is the overlay.
      *
-     * @param canvas the canvas, between its begin and end
+     * @param canvas the canvas that draws
+     * @param theme  the theme
+     * @param x      the widget's left edge on the canvas
+     * @param y      the widget's top edge on the canvas
      */
     @Override
-    public void draw(@NotNull Canvas canvas) {
+    protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
         UnitView unit = this.findShownUnit();
 
         if (unit == null) {
             return;
         }
 
-        HudSkin skin = this.getSkin();
-        ButtonStyle style = skin.getCommandButton();
         boolean construction = unit.getConstructionProgress() < UnitView.COMPLETE;
         boolean waiting = !construction && unit.isWaitingForSupply();
-        int filled = getFilledCount(unit);
-        int count = getSlotCount(unit);
-        int hoveredSlot = -1;
 
-        this.layOut(getLayoutCount(unit));
+        this.updateSlots(unit, construction, waiting);
 
-        float size = this.slotSize;
+        StatusBar bar = theme.get(HudStyles.STATUS_BAR);
+        float barTop = y + this.getGridTop() + this.getGridHeight() + BAR_GAP;
+        int progress = construction ? unit.getConstructionProgress() : unit.getQueueProgress();
 
-        for (int slot = 0; slot < count; slot++) {
-            float left = this.getSlotX(slot);
-            float top = this.getSlotY(slot);
+        bar.draw(canvas, x + PADDING, barTop, this.getGridWidth(), BAR_HEIGHT, progress, UnitView.COMPLETE, PROGRESS_COLOR,
+                 waiting ? WAITING_BAR_COLOR : bar.getEmptyColor());
+    }
 
-            if (slot >= filled) {
-                style.getDisabled().draw(canvas, left, top, size, size);
+    /**
+     * Draws the tooltip of the hovered filled slot over the panel's top edge, its left side at the slot's left side: the unit type's name and,
+     * for a front entry that waits for supply, the missing supply.
+     *
+     * @param canvas the canvas that draws
+     * @param theme  the theme
+     * @param x      the widget's left edge on the canvas
+     * @param y      the widget's top edge on the canvas
+     */
+    @Override
+    protected void drawOverlay(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
+        UnitView unit = this.findShownUnit();
+        List<Widget> slots = this.getChildren();
 
+        if (unit == null) {
+            return;
+        }
+
+        boolean construction = unit.getConstructionProgress() < UnitView.COMPLETE;
+        boolean waiting = !construction && unit.isWaitingForSupply();
+
+        for (int slot = 0; slot < slots.size(); slot++) {
+            Widget button = slots.get(slot);
+
+            if (!button.isHovered() || !button.isEnabled()) {
                 continue;
             }
 
-            boolean hovered = this.pointerX >= left && this.pointerX < left + size && this.pointerY >= top && this.pointerY < top + size;
             UnitType type = construction ? unit.getType() : unit.getQueuedType(slot);
-            boolean dimmed = waiting && slot == 0;
+            Tooltip shown = this.tooltip;
 
-            style.findStyle(true, false, hovered).draw(canvas, left, top, size, size);
+            shown.clear();
 
             if (type != null) {
-                this.drawEntry(canvas, unit, type, left, top, size, dimmed ? DIMMED_COLOR : PictureRenderer.OPAQUE_WHITE);
+                shown.addLine(this.typeNames.apply(type), theme.getColor(HudStyles.TEXT_COLOR));
             }
 
-            if (hovered) {
-                hoveredSlot = slot;
+            if (waiting && slot == 0) {
+                shown.addLine(this.waitingText, theme.getColor(HudStyles.REFUSAL_COLOR));
             }
-        }
 
-        StatusBarUtils.drawBar(canvas, this.getSlotX(0), this.getGridTop() + this.getGridHeight() + BAR_GAP, this.getGridWidth(), BAR_HEIGHT,
-                               construction ? unit.getConstructionProgress() : unit.getQueueProgress(), UnitView.COMPLETE,
-                               PROGRESS_COLOR, waiting ? WAITING_BAR_COLOR : StatusBarUtils.EMPTY_COLOR);
-
-        if (hoveredSlot >= 0) {
-            this.drawTooltip(canvas, unit, construction, waiting, hoveredSlot);
+            shown.draw(canvas, theme, x + button.getX(), y);
         }
     }
 
     /**
-     * Draws the tooltip of a filled slot over the panel's top edge, its left side at the slot's left side: the unit type's name and, for a
-     * front entry that waits for supply, the missing supply.
+     * Lays the slot buttons out for the shown unit and fills them: one button per slot, filled slots enabled with the entry's icon, portrait or
+     * name, empty slots disabled, a front entry that waits for supply unavailable.
      */
-    private void drawTooltip(@NotNull Canvas canvas, @NotNull UnitView unit, boolean construction, boolean waiting, int slot) {
-        UnitType type = construction ? unit.getType() : unit.getQueuedType(slot);
-        Tooltip shown = this.tooltip;
-
-        shown.clear();
-
-        if (type != null) {
-            shown.addLine(this.typeNames.apply(type), TEXT_COLOR);
-        }
-
-        if (waiting && slot == 0) {
-            shown.addLine(this.waitingText, WAITING_TEXT_COLOR);
-        }
-
-        shown.draw(canvas, this.getSkin(), this.getSlotX(slot), this.getY());
-    }
-
-    /**
-     * Draws the picture of one entry fitted into its slot: the unit type's icon, else its portrait in the owner's team colour, else its name;
-     * the picture multiplied with a colour, the name drawn in it unless the colour is white, for example dimmed.
-     */
-    private void drawEntry(@NotNull Canvas canvas, @NotNull UnitView unit, @NotNull UnitType type, float left, float top, float size, int color) {
-        HudSkin skin = this.getSkin();
-        Picture icon = skin.findUnitIcon(type);
-        Picture portrait = icon == null ? skin.findPortrait(type) : null;
+    private void updateSlots(@NotNull UnitView unit, boolean construction, boolean waiting) {
+        int filled = getFilledCount(unit);
+        int count = getSlotCount(unit);
         Player owner = unit.getOwner();
-        float inner = size - 2 * ICON_INSET;
+        IconCatalog icons = this.getTheme().get(HudStyles.ICONS);
 
-        if (icon != null) {
-            skin.drawPicture(canvas, icon, left + ICON_INSET, top + ICON_INSET, inner, inner, PictureRenderer.NO_TEAM_COLOR, color);
-        } else if (portrait != null) {
-            skin.drawPicture(canvas, portrait, left + ICON_INSET, top + ICON_INSET, inner, inner,
-                             owner != null ? this.view.getTeamColor(owner) : PictureRenderer.NO_TEAM_COLOR, color);
-        } else {
-            canvas.setClip((int) left, (int) top, (int) size, (int) size);
-            this.font.draw(canvas, this.typeNames.apply(type), left + ICON_INSET, top + (size - this.font.getLineHeight()) / 2,
-                           color == PictureRenderer.OPAQUE_WHITE ? TEXT_COLOR : color);
-            canvas.setClip(0, 0, -1, -1);
+        this.layOut(getLayoutCount(unit));
+
+        while (this.getChildren().size() > count) {
+            this.remove(this.getChildren().getLast());
+        }
+
+        while (this.getChildren().size() < count) {
+            this.add(this.createSlot(this.getChildren().size()));
+        }
+
+        for (int slot = 0; slot < count; slot++) {
+            Button button = (Button) this.getChildren().get(slot);
+            UnitType type = slot < filled ? (construction ? unit.getType() : unit.getQueuedType(slot)) : null;
+            Icon icon = type != null ? icons.find(HudIcons.UNIT, type) : null;
+            Icon portrait = type != null && icon == null ? icons.find(HudIcons.PORTRAIT, type) : null;
+
+            button.setBounds(this.getSlotX(slot), this.getGridTop() + (float) (slot / this.columns) * (this.slotSize + SLOT_GAP),
+                             this.slotSize, this.slotSize);
+            button.setEnabled(slot < filled);
+            button.setAvailable(!(waiting && slot == 0));
+            button.setIcon(icon != null ? icon : portrait);
+            button.setIconTeamColor(portrait != null && owner != null ? this.view.getTeamColor(owner) : PictureRenderer.NO_TEAM_COLOR);
+            button.setText(type != null ? this.typeNames.apply(type) : "");
         }
     }
 
-    /**
-     * Handles an input event: while a queue is shown, a left press on a filled slot cancels it and other presses inside are taken; while none
-     * is shown, the panel takes nothing. A pointer move is remembered for the hovered slot and not taken.
-     *
-     * @param event the event
-     * @return {@code true} if the panel took the event, {@code false} otherwise
-     */
-    @Override
-    public boolean handleInput(@NotNull InputEvent event) {
-        if (event.getType() == InputEvent.Type.POINTER_MOVED) {
-            this.pointerX = event.getX();
-            this.pointerY = event.getY();
-        }
+    private @NotNull Button createSlot(int slot) {
+        Button button = new Button("");
 
+        button.setStyleKey(HudStyles.BUTTON);
+        button.setPressActivated(true);
+        button.setListener((pressed, modifiers) -> this.cancelSlot(slot));
+
+        return button;
+    }
+
+    private void cancelSlot(int slot) {
         UnitView unit = this.findShownUnit();
+        CancelAction action = this.cancelAction;
 
-        if (unit == null) {
-            return false;
+        if (unit != null && action != null) {
+            action.cancelSlot(this.translator, unit.getUnit(), slot);
         }
-
-        if (event.getType() == InputEvent.Type.BUTTON_PRESSED && event.getButton() == PointerButton.LEFT) {
-            int slot = this.findSlotAt(event.getX(), event.getY());
-            CancelAction action = this.cancelAction;
-
-            if (slot >= 0 && action != null) {
-                action.cancelSlot(this.translator, unit.getUnit(), slot);
-
-                return true;
-            }
-        }
-
-        return super.handleInput(event);
     }
 
     /**
-     * Lays the slots out for a number of slots: the row count, from one row up to one slot per row, whose square slots are the largest that
-     * fit the panel's width and its height without the padding and the progress bar.
+     * Lays the slots out for a number of slots: the row count, from one row up to one slot per row, whose square slots are the largest that fit
+     * the panel's width and its height without the padding and the progress bar.
      */
     private void layOut(int count) {
         float bestSize = -1;
@@ -370,18 +358,14 @@ public final class ProductionQueuePanel extends HudBlock {
     }
 
     /**
-     * Returns the top of the rows of slots: the rows and the progress bar under them centred in the panel's height, at least the padding
-     * below the panel's top.
+     * Returns the top of the rows of slots relative to the panel: the rows and the progress bar under them centred in the panel's height, at
+     * least the padding below the panel's top.
      */
     private float getGridTop() {
-        return this.getY() + Math.max((this.getHeight() - this.getGridHeight() - BAR_GAP - BAR_HEIGHT) / 2, PADDING);
+        return Math.max((this.getHeight() - this.getGridHeight() - BAR_GAP - BAR_HEIGHT) / 2, PADDING);
     }
 
     private float getSlotX(int slot) {
-        return this.getX() + PADDING + slot % this.columns * (this.slotSize + SLOT_GAP);
-    }
-
-    private float getSlotY(int slot) {
-        return this.getGridTop() + (float) (slot / this.columns) * (this.slotSize + SLOT_GAP);
+        return PADDING + slot % this.columns * (this.slotSize + SLOT_GAP);
     }
 }

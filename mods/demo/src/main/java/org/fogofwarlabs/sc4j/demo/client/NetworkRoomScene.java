@@ -6,8 +6,8 @@ import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkTexts;
 import org.fogofwarlabs.sc4j.engine.client.community.TableBox;
 import org.fogofwarlabs.sc4j.engine.client.community.TableRow;
-import org.fogofwarlabs.sc4j.engine.client.dialog.ComboBox;
-import org.fogofwarlabs.sc4j.engine.client.dialog.Control;
+import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
@@ -119,21 +119,20 @@ public final class NetworkRoomScene extends DemoMenuScene {
      */
     @Override
     protected void onOpened() {
-        Control members = this.requireControl(MEMBERS_ID);
+        Widget members = this.requireWidget(MEMBERS_ID);
         List<String> factions = new ArrayList<>();
 
-        this.requireDialog().replaceControl(members, new TableBox(members.getDefinition(), this.getDemo().getFont().getLineHeight(),
-                                                                  MEMBER_COLUMNS, MEMBER_HEADERS, false));
+        this.requireLayer().replaceWidget(members, new TableBox(this.getDemo().getFont().getLineHeight(), MEMBER_COLUMNS, MEMBER_HEADERS, false));
 
         for (Faction faction : this.getDemo().getContent().getFactions()) {
             factions.add(DemoClient.getName(faction));
         }
 
-        ComboBox factionBox = (ComboBox) this.requireControl(FACTION_ID);
+        ComboBox factionBox = (ComboBox) this.requireWidget(FACTION_ID);
 
         factionBox.setEntries(factions);
         factionBox.setSelection(ComboBox.NO_SELECTION);
-        this.requireControl(TURN_RATE_ID).setText(TURN_RATE_PREFIX + this.lobby.getTurnRate());
+        this.requireWidget(TURN_RATE_ID).setText(TURN_RATE_PREFIX + this.lobby.getTurnRate());
         this.showRoom();
     }
 
@@ -151,7 +150,7 @@ public final class NetworkRoomScene extends DemoMenuScene {
         try {
             this.lobby.poll();
 
-            int faction = ((ComboBox) this.requireControl(FACTION_ID)).getSelection();
+            int faction = ((ComboBox) this.requireWidget(FACTION_ID)).getSelection();
             RoomState current = room.getRoom();
             RoomMember local = room.getLocalMember();
             RoomSlot slot = current == null || local == null ? null : current.findSlot(local);
@@ -251,22 +250,22 @@ public final class NetworkRoomScene extends DemoMenuScene {
                                   member.isReady() ? READY_COLOR : WAITING_COLOR, null));
         }
 
-        TableBox members = (TableBox) this.requireControl(MEMBERS_ID);
+        TableBox members = (TableBox) this.requireWidget(MEMBERS_ID);
 
         if (!rows.equals(members.getRows())) {
             members.setRows(rows);
         }
 
-        this.requireControl(TITLE_ID).setText(map == null ? "Joining the room" : "Room on " + map.getName());
-        this.requireControl(READY_ID).setText(local != null && local.isReady() ? "Not ready" : "Ready");
-        this.requireControl(START_ID).setEnabled(this.lobby.isReadyToStart());
-        this.requireControl(START_ID).setVisible(room.isHost());
+        this.requireWidget(TITLE_ID).setText(map == null ? "Joining the room" : "Room on " + map.getName());
+        this.requireWidget(READY_ID).setText(local != null && local.isReady() ? "Not ready" : "Ready");
+        this.requireWidget(START_ID).setEnabled(this.lobby.isReadyToStart());
+        this.requireWidget(START_ID).setVisible(room.isHost());
         this.showStatus(room.isHost() ? this.lobby.isReadyToStart() ? "Everyone is ready: start the game." : "Waiting until everyone is ready."
                                       : "Waiting for the host to start.");
     }
 
     private void showStatus(@NotNull String status) {
-        this.requireControl(STATUS_ID).setText(status);
+        this.requireWidget(STATUS_ID).setText(status);
     }
 
     /**

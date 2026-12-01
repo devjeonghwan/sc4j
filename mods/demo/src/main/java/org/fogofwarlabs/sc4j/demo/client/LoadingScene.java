@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
 import org.jetbrains.annotations.NotNull;
 
@@ -101,7 +102,7 @@ public final class LoadingScene implements ClientScene {
         skin.drawEmblem(surface, this.faction, width / HALF, bandTop - GAP - EMBLEM_SIZE / HALF, EMBLEM_SIZE);
         surface.fillRectangle(0, bandTop, width, BAND_HEIGHT, BAND_COLOR);
         font.draw(surface, this.description, (width - font.measure(this.description)) / HALF, bandTop + (BAND_HEIGHT - font.getLineHeight()) / HALF,
-                  this.demo.getTheme().getTextColor());
+                  this.demo.getTheme().getColor(Widget.TEXT_COLOR));
 
         this.drawn = true;
     }

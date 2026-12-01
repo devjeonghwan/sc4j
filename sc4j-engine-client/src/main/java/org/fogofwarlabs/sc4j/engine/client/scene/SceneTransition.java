@@ -5,7 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Runs between two scenes of a {@link SceneStack}: while it runs, the outgoing scene stays current (updated and drawn) and
+ * Runs between two scenes of a {@link SceneSwitcher}: while it runs, the outgoing scene stays current (updated and drawn) and
  * the transition draws over it; when it completes, the stack switches to the incoming scene. A transition object runs once.
  *
  * @param <S> the type of the surface the scenes draw on

@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.demo.client;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkGame;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
@@ -11,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.command.RallyAction;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
 import org.fogofwarlabs.sc4j.engine.client.game.GameTimeUtils;
+import org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys;
 import org.fogofwarlabs.sc4j.engine.client.hud.OrderButton;
 import org.fogofwarlabs.sc4j.engine.client.hud.StandardCommandCardSource;
 import org.fogofwarlabs.sc4j.engine.client.hud.WaitingDialog;
@@ -19,6 +21,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
@@ -38,6 +41,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Plays a demo game: the person against the computer in a local session, or a network game ({@link DemoNetworkGame}) of the people at two machines,
@@ -87,6 +91,14 @@ public final class DemoGameScene implements ClientScene {
 
     private static final @NotNull Logger LOGGER = Logger.of(DemoGameScene.class);
     private static final int CARD_CELLS = 9;
+    /**
+     * The demo's key bindings of the train and build buttons by unit type content name.
+     */
+    private static final @NotNull Map<@NotNull String, @NotNull Key> UNIT_HOTKEYS = Map.ofEntries(
+            Map.entry("tiller", Key.T), Map.entry("hearthstead", Key.E), Map.entry("larder", Key.L), Map.entry("muster-yard", Key.U),
+            Map.entry("pikeward", Key.P), Map.entry("longeye", Key.L), Map.entry("grubber", Key.G), Map.entry("ember-lodge", Key.E),
+            Map.entry("smokehouse", Key.O), Map.entry("brawl-pit", Key.B), Map.entry("cleaver", Key.C), Map.entry("stonehurler", Key.S)
+    );
     private static final @NotNull String REPLAY_PREFIX = "game-";
 
     /**
@@ -100,6 +112,26 @@ public final class DemoGameScene implements ClientScene {
         }
 
         return peer.toString();
+    }
+
+
+    /**
+     * Builds the command card hotkeys of the demo's key bindings: the key of each unit type's train or build button by its content name, and
+     * the rally key.
+     *
+     * @param content the demo content
+     * @return the created {@link CommandHotkeys} instance
+     */
+    private static @NotNull CommandHotkeys createHotkeys(@NotNull DemoContent content) {
+        CommandHotkeys hotkeys = new CommandHotkeys();
+
+        for (UnitType type : content.getUnitTypes()) {
+            hotkeys.setUnitKey(type, UNIT_HOTKEYS.get(type.getDebugName()));
+        }
+
+        hotkeys.setRallyKey(Key.R);
+
+        return hotkeys;
     }
 
 
@@ -243,6 +275,7 @@ public final class DemoGameScene implements ClientScene {
             throw Exceptions.newIllegalStateException("The demo's command card has no rally action.");
         }
 
+        commandCard.setHotkeys(createHotkeys(this.demo.getContent()));
         startedScreen.getScreen().setCommandCardSource(commandCard, new DemoSmartAction(created, orders, rally));
         startedScreen.getQueuePanel().setCancelAction(commandCard.getCancelAction());
 

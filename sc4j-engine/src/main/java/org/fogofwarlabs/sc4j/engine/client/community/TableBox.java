@@ -1,13 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.client.community;
 
-import org.fogofwarlabs.sc4j.engine.client.dialog.Control;
-import org.fogofwarlabs.sc4j.engine.client.dialog.DialogKey;
-import org.fogofwarlabs.sc4j.engine.client.dialog.DialogTheme;
-import org.fogofwarlabs.sc4j.engine.client.dialog.ListModel;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextCutUtils;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiKey;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.ListModel;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.net.LatencyClass;
 import org.jetbrains.annotations.NotNull;
 
@@ -18,10 +18,10 @@ import java.util.List;
  * {@link TableRow} per row of a fixed height, each column clipped to its share of the width, and latency bars at the right when the table
  * shows latencies (five bars: good lights five green ones, fair three yellow ones, poor one red one, unknown none). The rows are a
  * {@link ListModel}: a press selects the row under it, the navigation keys move the selection as a list does
- * ({@link org.fogofwarlabs.sc4j.engine.client.dialog.ListBox}) and the wheel scrolls; the selection stays visible when it moves. A screen
- * puts it in the place of a built control of its dialog ({@link org.fogofwarlabs.sc4j.engine.client.dialog.Dialog#replaceControl}).
+ * ({@link org.fogofwarlabs.sc4j.engine.client.ui.ListBox}) and the wheel scrolls; the selection stays visible when it moves. A screen
+ * builds it in code or puts it in the place of a built widget of its layer ({@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayer#replaceWidget}).
  */
-public final class TableBox extends Control {
+public final class TableBox extends Widget {
     /**
      * The selection of a table without a selected row.
      */
@@ -52,15 +52,33 @@ public final class TableBox extends Control {
     private final @NotNull StringBuilder shownCell;
 
     /**
-     * Creates an empty {@link TableBox} instance.
+     * Creates an empty {@link TableBox} instance built in code.
      *
-     * @param definition   the control's definition
      * @param rowHeight    the height of one row, at least {@code 1}
      * @param columnShares the share of each column of the width left of the latency bars, in order, summing to at most {@code 1}
      * @param headers      the header texts of the columns, or an empty list for a table without a header row
      * @param latencyShown whether the rows' latency bars show at the right
      */
-    public TableBox(@NotNull DialogControl definition, int rowHeight, float @NotNull [] columnShares, @NotNull List<@NotNull String> headers,
+    public TableBox(int rowHeight, float @NotNull [] columnShares, @NotNull List<@NotNull String> headers, boolean latencyShown) {
+        this.rowHeight    = rowHeight;
+        this.columnShares = columnShares.clone();
+        this.headers      = List.copyOf(headers);
+        this.latencyShown = latencyShown;
+
+        this.rows      = new ListModel<>();
+        this.shownCell = new StringBuilder();
+    }
+
+    /**
+     * Creates an empty {@link TableBox} instance.
+     *
+     * @param definition   the control definition
+     * @param rowHeight    the height of one row, at least {@code 1}
+     * @param columnShares the share of each column of the width left of the latency bars, in order, summing to at most {@code 1}
+     * @param headers      the header texts of the columns, or an empty list for a table without a header row
+     * @param latencyShown whether the rows' latency bars show at the right
+     */
+    public TableBox(@NotNull ControlDefinition definition, int rowHeight, float @NotNull [] columnShares, @NotNull List<@NotNull String> headers,
                     boolean latencyShown) {
         super(definition);
 
@@ -115,7 +133,7 @@ public final class TableBox extends Control {
      * @return the number of whole rows the table shows below its header, at least {@code 1}
      */
     public int getVisibleRowCount() {
-        return Math.max(1, (this.getDefinition().getHeight() - this.getHeaderHeight()) / this.rowHeight);
+        return Math.max(1, (int) (this.getHeight() - this.getHeaderHeight()) / this.rowHeight);
     }
 
     /**
@@ -140,18 +158,21 @@ public final class TableBox extends Control {
 
 
     /**
-     * Called when a press goes to the control: selects the row under the pointer.
+     * Called when a left press goes to the widget: selects the row under the pointer.
      *
-     * @param x the x relative to the control
-     * @param y the y relative to the control
+     * @param x the x relative to the widget
+     * @param y the y relative to the widget
+     * @return {@code false} always: the release reports what the press changed
      */
     @Override
-    protected void onPressed(float x, float y) {
+    protected boolean onPressed(float x, float y) {
         this.rows.selectAt(y - this.getHeaderHeight(), this.rowHeight, this.getVisibleRowCount());
+
+        return false;
     }
 
     /**
-     * Activates the control: a table reports no activation, so Enter reaches the dialog's default control.
+     * Activates the widget: a table reports no activation, so Enter reaches the layer's default widget.
      *
      * @return {@code false} always
      */
@@ -161,10 +182,10 @@ public final class TableBox extends Control {
     }
 
     /**
-     * Called when the press of the control is released on it: the press selected already, so the table reports the change.
+     * Called when the press of the widget is released on it: the press selected already, so the table reports the change.
      *
-     * @param x the x relative to the control
-     * @param y the y relative to the control
+     * @param x the x relative to the widget
+     * @param y the y relative to the widget
      * @return {@code true} if a row is selected, {@code false} otherwise
      */
     @Override
@@ -173,16 +194,16 @@ public final class TableBox extends Control {
     }
 
     /**
-     * Takes a key while the control has the focus: Up and Down move the selection by one, from the first row without a selection;
+     * Takes a key while the widget has the focus: Up and Down move the selection by one, from the first row without a selection;
      * Page Up, Page Down, Home and End move it as {@link ListModel#moveSelection} does.
      *
      * @param key the key
-     * @return {@code true} if the control used the key, {@code false} to let the dialog handle it
+     * @return {@code true} if the widget used the key, {@code false} to let the layer handle it
      */
     @Override
-    public boolean handleKey(@NotNull DialogKey key) {
+    public boolean handleKey(@NotNull UiKey key) {
         switch (key) {
-            case UP, DOWN -> this.rows.step(key == DialogKey.DOWN, this.getVisibleRowCount());
+            case UP, DOWN -> this.rows.step(key == UiKey.DOWN, this.getVisibleRowCount());
             case HOME, END, PAGE_UP, PAGE_DOWN -> this.rows.moveSelection(key, this.getVisibleRowCount());
             default -> {
                 return false;
@@ -193,7 +214,7 @@ public final class TableBox extends Control {
     }
 
     /**
-     * Takes wheel steps while the control is hovered or focused: scrolls the rows.
+     * Takes wheel steps while the widget is hovered or focused: scrolls the rows.
      *
      * @param steps the steps, positive toward the end
      * @return {@code true} always
@@ -206,38 +227,37 @@ public final class TableBox extends Control {
     }
 
     /**
-     * Draws the control itself, without its children.
+     * Draws the widget itself, without its children.
      *
      * @param canvas the canvas that draws
-     * @param theme  the look of the controls
-     * @param x      the control's left edge on the canvas
-     * @param y      the control's top edge on the canvas
+     * @param theme  the theme
+     * @param x      the widget's left edge on the canvas
+     * @param y      the widget's top edge on the canvas
      */
     @Override
-    protected void drawControl(@NotNull Canvas canvas, @NotNull DialogTheme theme, float x, float y) {
-        DialogControl definition = this.getDefinition();
-        float width = definition.getWidth();
-        float height = definition.getHeight();
+    protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
+        float width = this.getWidth();
+        float height = this.getHeight();
         float columnsWidth = this.latencyShown ? width - BARS_MARGIN * HALF - BAR_COUNT * (BAR_WIDTH + BAR_GAP) : width;
         float rowsTop = y + this.getHeaderHeight();
         int firstRow = this.rows.getFirstRow();
         int lastRow = Math.min(this.rows.getCount(), firstRow + this.getVisibleRowCount());
 
-        theme.drawFieldBackground(canvas, x, y, width, height);
+        drawFieldBackground(canvas, theme, x, y, width, height);
 
         if (!this.headers.isEmpty()) {
-            this.drawCells(canvas, theme, this.headers, theme.getHighlightTextColor(), x, y, columnsWidth);
-            canvas.fillRectangle(x, rowsTop - theme.getFrameThickness(), width, theme.getFrameThickness(), theme.getFrameColor());
+            this.drawCells(canvas, theme, this.headers, theme.getColor(HIGHLIGHT_TEXT_COLOR), x, y, columnsWidth);
+            canvas.fillRectangle(x, rowsTop - theme.getSize(FRAME_THICKNESS), width, theme.getSize(FRAME_THICKNESS), theme.getColor(FRAME_COLOR));
         }
 
         for (int row = firstRow; row < lastRow; row++) {
             TableRow shown = this.rows.getItem(row);
             float rowTop = rowsTop + (row - firstRow) * this.rowHeight;
-            int color = this.isEnabled() ? shown.getColor() : theme.getDisabledTextColor();
+            int color = this.isEnabled() ? shown.getColor() : theme.getColor(DISABLED_TEXT_COLOR);
             LatencyClass latency = shown.getLatency();
 
             if (row == this.rows.getSelection()) {
-                theme.drawSelection(canvas, x, rowTop, width, this.rowHeight);
+                drawSelection(canvas, theme, x, rowTop, width, this.rowHeight);
             }
 
             this.drawCells(canvas, theme, shown.getCells(), color, x, rowTop, columnsWidth);
@@ -247,18 +267,18 @@ public final class TableBox extends Control {
             }
         }
 
-        theme.drawFieldOutline(canvas, x, y, width, height, this.isFocused());
+        drawFieldOutline(canvas, theme, x, y, width, height, this.isFocused());
     }
 
     /**
      * Draws the cells of one row, each in its column; a text wider than its column is cut to the part that fits before
      * {@value TextCutUtils#CUT_MARK}.
      */
-    private void drawCells(@NotNull Canvas canvas, @NotNull DialogTheme theme, @NotNull List<@NotNull String> cells, int color,
+    private void drawCells(@NotNull Canvas canvas, @NotNull Theme theme, @NotNull List<@NotNull String> cells, int color,
                            float x, float top, float columnsWidth) {
-        Font font = theme.getFont();
+        Font font = theme.get(FONT);
         StringBuilder shown = this.shownCell;
-        float inset = Math.max(TEXT_INSET, theme.getFieldPadding());
+        float inset = Math.max(TEXT_INSET, theme.getSize(FIELD_PADDING));
         float left = x;
         float textTop = top + (this.rowHeight - font.getLineHeight()) / HALF;
 
@@ -280,7 +300,7 @@ public final class TableBox extends Control {
         canvas.setClip(0, 0, -1, -1);
     }
 
-    private void drawBars(@NotNull Canvas canvas, @NotNull DialogTheme theme, @NotNull LatencyClass latency, float left, float top) {
+    private void drawBars(@NotNull Canvas canvas, @NotNull Theme theme, @NotNull LatencyClass latency, float left, float top) {
         int lit;
         int color;
 
@@ -309,7 +329,7 @@ public final class TableBox extends Control {
             float barHeight = this.rowHeight * BAR_LOWEST_SHARE + bar * step;
 
             canvas.fillRectangle(left + bar * (BAR_WIDTH + BAR_GAP), bottom - barHeight, BAR_WIDTH, barHeight,
-                                 bar < lit ? color : theme.getFrameColor());
+                                 bar < lit ? color : theme.getColor(FRAME_COLOR));
         }
     }
 }

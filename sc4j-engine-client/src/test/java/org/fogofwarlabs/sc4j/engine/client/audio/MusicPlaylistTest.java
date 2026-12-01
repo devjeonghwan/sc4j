@@ -6,7 +6,6 @@ import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceType;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Palette;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TextureSheet;
@@ -103,11 +102,6 @@ final class MusicPlaylistTest {
         @Override
         public @NotNull FontFace loadFont(@NotNull ResourceKey key) throws IOException {
             throw ResourceNotFoundException.create(ResourceType.FONT, key);
-        }
-
-        @Override
-        public @NotNull DialogDefinition loadDialog(@NotNull ResourceKey key) throws IOException {
-            throw ResourceNotFoundException.create(ResourceType.DIALOG, key);
         }
     }
 

@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.engine.resource;
 
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.StringTable;
@@ -106,16 +105,6 @@ public interface ResourceProvider {
      * @throws IOException               if the font cannot be read
      */
     @NotNull FontFace loadFont(@NotNull ResourceKey key) throws IOException;
-
-    /**
-     * Loads a dialog definition.
-     *
-     * @param key the key of the dialog
-     * @return the dialog definition
-     * @throws ResourceNotFoundException if the provider has no dialog under the key
-     * @throws IOException               if the dialog cannot be read
-     */
-    @NotNull DialogDefinition loadDialog(@NotNull ResourceKey key) throws IOException;
 
     /**
      * Loads a still picture of the interface: a screen, an emblem, a portrait, an icon, a skin piece or a cursor.

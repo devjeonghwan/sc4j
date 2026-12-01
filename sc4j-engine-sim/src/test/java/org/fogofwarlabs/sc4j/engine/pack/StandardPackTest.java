@@ -6,10 +6,6 @@ import org.fogofwarlabs.sc4j.engine.map.TilesetLegend;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.TextAlignment;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
@@ -282,52 +278,14 @@ final class StandardPackTest {
     }
 
     @Test
-    void load_dialog_should_read_controls_with_kinds_alignments_attributes_and_children(@TempDir @NotNull Path folder) throws IOException {
+    void read_dialog_file_should_return_the_listed_file(@TempDir @NotNull Path folder) throws IOException {
         Files.writeString(folder.resolve(PackManifest.FILE_NAME), "{\"format\": 1, \"dialogs\": {\"menu\": \"dialogs/menu.json\"}}",
                           StandardCharsets.UTF_8);
         Files.createDirectories(folder.resolve("dialogs"));
-        Files.writeString(folder.resolve("dialogs/menu.json"),
-                          "{\"x\": 4, \"width\": 320, \"height\": 200, \"controls\": [" +
-                          "{\"id\": 1, \"kind\": \"panel\", \"x\": 0, \"y\": 0, \"width\": 320, \"height\": 200, \"children\": [" +
-                          "{\"id\": 2, \"kind\": \"button\", \"x\": 20, \"y\": 30, \"width\": 280, \"height\": 32, \"text\": \"Start\"," +
-                          " \"align\": \"center\", \"attributes\": {\"hotkey\": \"s\", \"default\": \"true\"}}," +
-                          "{\"id\": 3, \"kind\": \"list-box\", \"x\": 20, \"y\": 70, \"width\": 280, \"height\": 100}]}]}",
-                          StandardCharsets.UTF_8);
+        Files.writeString(folder.resolve("dialogs/menu.json"), "{\"width\": 10, \"height\": 10}", StandardCharsets.UTF_8);
 
         try (StandardPack pack = StandardPack.open(folder)) {
-            DialogDefinition dialog = pack.loadDialog(ResourceKey.of("menu"));
-            DialogControl start = dialog.findControl(2);
-            DialogControl list = dialog.findControl(3);
-
-            Assertions.assertEquals("menu", dialog.getName());
-            Assertions.assertEquals(4, dialog.getX());
-            Assertions.assertEquals(0, dialog.getY());
-            Assertions.assertEquals(1, dialog.getControls().size());
-            Assertions.assertEquals(ControlKind.PANEL, dialog.getControls().getFirst().getKind());
-            Assertions.assertNotNull(start);
-            Assertions.assertNotNull(list);
-            Assertions.assertEquals(ControlKind.BUTTON, start.getKind());
-            Assertions.assertEquals("Start", start.getText());
-            Assertions.assertEquals(TextAlignment.CENTER, start.getTextAlignment());
-            Assertions.assertEquals(Map.of("hotkey", "s", "default", "true"), start.getAttributes());
-            Assertions.assertEquals(ControlKind.LIST_BOX, list.getKind());
-            Assertions.assertEquals(TextAlignment.LEFT, list.getTextAlignment());
-            Assertions.assertNull(list.getText());
-        }
-
-        Files.writeString(folder.resolve("dialogs/menu.json"),
-                          "{\"width\": 10, \"height\": 10, \"controls\": [{\"id\": 1, \"kind\": \"slider\", \"x\": 0, \"y\": 0," +
-                          " \"width\": 1, \"height\": 1}]}", StandardCharsets.UTF_8);
-
-        try (StandardPack pack = StandardPack.open(folder)) {
-            Assertions.assertThrows(IOException.class, () -> pack.loadDialog(ResourceKey.of("menu")));
-        }
-
-        Files.writeString(folder.resolve("dialogs/menu.json"),
-                          "{\"width\": 10, \"height\": 10, \"colour\": \"red\"}", StandardCharsets.UTF_8);
-
-        try (StandardPack pack = StandardPack.open(folder)) {
-            Assertions.assertThrows(IOException.class, () -> pack.loadDialog(ResourceKey.of("menu")));
+            Assertions.assertEquals("{\"width\": 10, \"height\": 10}", new String(pack.readDialogFile(ResourceKey.of("menu")), StandardCharsets.UTF_8));
         }
     }
 
@@ -343,7 +301,7 @@ final class StandardPackTest {
             Assertions.assertThrows(ResourceNotFoundException.class, () -> pack.loadPalette(missing));
             Assertions.assertThrows(ResourceNotFoundException.class, () -> pack.loadStringTable(missing));
             Assertions.assertThrows(ResourceNotFoundException.class, () -> pack.loadFont(missing));
-            Assertions.assertThrows(ResourceNotFoundException.class, () -> pack.loadDialog(missing));
+            Assertions.assertThrows(ResourceNotFoundException.class, () -> pack.readDialogFile(missing));
             Assertions.assertThrows(ResourceNotFoundException.class, () -> pack.loadTileGraphics(missing));
             Assertions.assertThrows(ResourceNotFoundException.class, () -> pack.loadPicture(missing));
         }

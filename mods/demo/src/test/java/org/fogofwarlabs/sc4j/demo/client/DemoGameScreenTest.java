@@ -2,10 +2,10 @@ package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
+import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal;
 import org.fogofwarlabs.sc4j.engine.client.command.ConstructAction;
 import org.fogofwarlabs.sc4j.engine.client.command.RallyAction;
-import org.fogofwarlabs.sc4j.engine.client.dialog.ComboBox;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.hud.*;
@@ -14,11 +14,12 @@ import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
+import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
-import org.fogofwarlabs.sc4j.engine.client.world.Camera;
-import org.fogofwarlabs.sc4j.engine.client.world.PlacementLayer;
-import org.fogofwarlabs.sc4j.engine.client.world.UnitSpriteLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.UnitSpriteLayer;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
 import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
@@ -107,8 +108,8 @@ final class DemoGameScreenTest {
 
         GameSetupScene setup = Assertions.assertInstanceOf(GameSetupScene.class, scenario.getScene());
 
-        ((ComboBox) setup.requireControl(GameSetupScene.FACTION_ID)).setSelection(factionIndex);
-        ((ComboBox) setup.requireControl(GameSetupScene.OPPONENT_FACTION_ID)).setSelection(1 - factionIndex);
+        ((ComboBox) setup.requireWidget(GameSetupScene.FACTION_ID)).setSelection(factionIndex);
+        ((ComboBox) setup.requireWidget(GameSetupScene.OPPONENT_FACTION_ID)).setSelection(1 - factionIndex);
         scenario.press(Key.ENTER);
         scenario.runFrame();
         scenario.runFrame();
@@ -154,8 +155,8 @@ final class DemoGameScreenTest {
         float smallestX = Float.MAX_VALUE;
         float largestX = -1;
 
-        for (float y = panel.getY(); y < panel.getY() + panel.getHeight(); y++) {
-            for (float x = panel.getX(); x < panel.getX() + panel.getWidth(); x++) {
+        for (float y = panel.getTop(); y < panel.getTop() + panel.getHeight(); y++) {
+            for (float x = panel.getLeft(); x < panel.getLeft() + panel.getWidth(); x++) {
                 if (panel.findSlotAt(x, y) == slot) {
                     smallestX = Math.min(smallestX, x);
                     largestX  = Math.max(largestX, x);
@@ -173,8 +174,8 @@ final class DemoGameScreenTest {
         float smallestY = Float.MAX_VALUE;
         float largestY = -1;
 
-        for (float y = card.getY(); y < card.getY() + card.getHeight(); y++) {
-            for (float x = card.getX(); x < card.getX() + card.getWidth(); x++) {
+        for (float y = card.getTop(); y < card.getTop() + card.getHeight(); y++) {
+            for (float x = card.getLeft(); x < card.getLeft() + card.getWidth(); x++) {
                 if (card.findButtonAt(x, y) == button) {
                     smallestY = Math.min(smallestY, y);
                     largestY  = Math.max(largestY, y);
@@ -189,8 +190,8 @@ final class DemoGameScreenTest {
      * Finds a logical position on a command button.
      */
     private static float @NotNull [] findButtonPoint(@NotNull CommandCard card, @NotNull CommandButton button) {
-        for (float y = card.getY(); y < card.getY() + card.getHeight(); y++) {
-            for (float x = card.getX(); x < card.getX() + card.getWidth(); x++) {
+        for (float y = card.getTop(); y < card.getTop() + card.getHeight(); y++) {
+            for (float x = card.getLeft(); x < card.getLeft() + card.getWidth(); x++) {
                 if (card.findButtonAt(x, y) == button) {
                     return new float[]{x + POINT_INSET, y + POINT_INSET};
                 }
@@ -294,20 +295,20 @@ final class DemoGameScreenTest {
 
             Assertions.assertEquals(logicalWidth, engineScreen.getConsolePlate().getWidth(), "the console spans the logical width");
 
-            HudBlock selection = engineScreen.getSelectionPanel();
+            Widget selection = engineScreen.getSelectionPanel();
             ProductionQueuePanel queue = screen.getQueuePanel();
-            HudBlock card = engineScreen.getCommandCard();
+            Widget card = engineScreen.getCommandCard();
             UnitType townHallType = screen.getView().getUnitView(townHall).getType();
 
             Assertions.assertNotNull(townHallType);
             Assertions.assertEquals(QUEUED_ENTRIES, game.getProduction().getQueueLength(townHall), "the town hall trains");
             Assertions.assertSame(queue, engineScreen.getQueuePanel(), "the console hosts the queue panel");
             Assertions.assertNotNull(queue.findShownUnit(), "the queue panel shows the town hall's queue");
-            Assertions.assertEquals(selection.getX() + selection.getWidth() + GameScreen.SECTION_GAP, queue.getX(),
+            Assertions.assertEquals(selection.getLeft() + selection.getWidth() + GameScreen.SECTION_GAP, queue.getLeft(),
                                     "the selection panel reaches the queue panel");
-            Assertions.assertEquals(queue.getX() + queue.getWidth() + GameScreen.SECTION_GAP, card.getX(),
+            Assertions.assertEquals(queue.getLeft() + queue.getWidth() + GameScreen.SECTION_GAP, card.getLeft(),
                                     "the queue panel reaches the command card");
-            Assertions.assertEquals(logicalWidth - GameScreen.SECTION_GAP, card.getX() + card.getWidth(), "the command card ends a gap inside");
+            Assertions.assertEquals(logicalWidth - GameScreen.SECTION_GAP, card.getLeft() + card.getWidth(), "the command card ends a gap inside");
             Assertions.assertTrue(measureSlot(queue, 0) >= SMALLEST_QUEUE_SLOT, "a queue slot is " + measureSlot(queue, 0) + " wide");
             Assertions.assertTrue(font.measure(DemoClient.getName(townHallType)) <= selection.getWidth() - 2 * SELECTION_PADDING,
                                   "the selected unit's name fits the selection panel");
@@ -353,21 +354,21 @@ final class DemoGameScreenTest {
             scenario.runFrame();
 
             int logicalHeight = scenario.getClient().getHeight();
-            HudBlock console = engineScreen.getConsolePlate();
-            HudBlock minimap = engineScreen.getMinimap();
-            HudBlock selection = engineScreen.getSelectionPanel();
+            Widget console = engineScreen.getConsolePlate();
+            Widget minimap = engineScreen.getMinimap();
+            Widget selection = engineScreen.getSelectionPanel();
             ProductionQueuePanel queue = screen.getQueuePanel();
             CommandCard card = engineScreen.getCommandCard();
             UnitType townHallType = screen.getView().getUnitView(townHall).getType();
-            float worldRows = console.getY() - GameScreen.RESOURCE_BAR_HEIGHT;
+            float worldRows = console.getTop() - GameScreen.RESOURCE_BAR_HEIGHT;
 
             Assertions.assertNotNull(townHallType);
-            Assertions.assertEquals(logicalHeight, console.getY() + console.getHeight(), "the console stands on the bottom edge");
+            Assertions.assertEquals(logicalHeight, console.getTop() + console.getHeight(), "the console stands on the bottom edge");
             Assertions.assertTrue(worldRows >= logicalHeight * SMALLEST_WORLD_SHARE,
                                   "the world view keeps " + worldRows + " of " + logicalHeight + " logical rows");
 
-            for (HudBlock section : List.of(minimap, selection, queue, card)) {
-                Assertions.assertTrue(section.getY() >= console.getY() && section.getY() + section.getHeight() <= logicalHeight,
+            for (Widget section : List.of(minimap, selection, queue, card)) {
+                Assertions.assertTrue(section.getTop() >= console.getTop() && section.getTop() + section.getHeight() <= logicalHeight,
                                       section.getClass().getSimpleName() + " lies on the console");
             }
 
@@ -495,15 +496,15 @@ final class DemoGameScreenTest {
             Unit townHall = findTownHall(game, view, person);
             Unit worker = findUnits(game, view, person, UnitTrait.WORKER).getFirst();
             UnitType workerType = view.getUnitView(worker).getType();
-            HudBlock selection = engineScreen.getSelectionPanel();
-            HudBlock card = engineScreen.getCommandCard();
+            Widget selection = engineScreen.getSelectionPanel();
+            Widget card = engineScreen.getCommandCard();
 
             Assertions.assertNotNull(workerType);
             engineScreen.getSelection().select(worker);
             scenario.runUpdate(UPDATE_MILLISECONDS);
             scenario.runFrame();
 
-            Assertions.assertEquals(selection.getX() + selection.getWidth() + GameScreen.SECTION_GAP, card.getX(),
+            Assertions.assertEquals(selection.getLeft() + selection.getWidth() + GameScreen.SECTION_GAP, card.getLeft(),
                                     "without a queue the selection panel reaches the command card");
 
             while (view.getSupplyUsed(person, faction) < view.getSupplyProvided(person, faction)) {
@@ -531,7 +532,7 @@ final class DemoGameScreenTest {
 
             scenario.runFrame();
 
-            Assertions.assertEquals(queue.getX() + queue.getWidth() + GameScreen.SECTION_GAP, card.getX(), "the queue region is back");
+            Assertions.assertEquals(queue.getLeft() + queue.getWidth() + GameScreen.SECTION_GAP, card.getLeft(), "the queue region is back");
 
             CommandButton trainButton = engineScreen.getCommandCard().getButtons().getFirst();
             float[] trainPoint = findButtonPoint(engineScreen.getCommandCard(), trainButton);

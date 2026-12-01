@@ -12,16 +12,16 @@ import org.fogofwarlabs.sc4j.engine.client.hud.OrderTexts;
 import org.fogofwarlabs.sc4j.engine.client.hud.ProductionQueuePanel;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
-import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
-import org.fogofwarlabs.sc4j.engine.client.world.ProjectileSpriteLayer;
-import org.fogofwarlabs.sc4j.engine.client.world.TerrainColors;
-import org.fogofwarlabs.sc4j.engine.client.world.TilesetLayer;
-import org.fogofwarlabs.sc4j.engine.client.world.UnitSpriteLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.ProjectileSpriteLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.TilesetLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.UnitSpriteLayer;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -201,7 +201,7 @@ public final class DemoGameScreen implements AutoCloseable {
         GameView view = DemoClient.createView(demo.getContent(), session.getGame(), map, session.getLocalPlayer());
         DetailSet<TileGraphics> tiles = DemoWorldUtils.loadTileGraphics(demo.getContent(), map);
         WorldProjection projection = DemoWorldUtils.createProjection(map, tiles);
-        PointerCapture capture = demo.getClient().getScenes().getPointerCapture();
+        UiLayerStack layers = demo.getClient().getLayers();
 
         this.session = session;
         this.view    = view;
@@ -211,7 +211,7 @@ public final class DemoGameScreen implements AutoCloseable {
         this.terrain     = DemoWorldUtils.createTerrainLayer(canvas, view, demo.getContent(), map, tiles);
         this.units       = new UnitSpriteLayer(canvas, view, demo.getSprites()::findSprite);
         this.projectiles = new ProjectileSpriteLayer(canvas, view, demo.getSprites()::findProjectileSprite);
-        this.screen      = new GameScreen(session, view, canvas, capture, demo.getFont(), projection, new TerrainColors(), this.terrain, viewport -> {
+        this.screen      = new GameScreen(session, view, canvas, layers, demo.getFont(), projection, new TerrainColors(), this.terrain, viewport -> {
             this.units.draw(viewport);
             this.projectiles.draw(viewport);
         }, DemoClient::getName, SUPPLY_NAME, DemoClient::getName);
@@ -223,7 +223,7 @@ public final class DemoGameScreen implements AutoCloseable {
         this.centered = false;
 
         this.console.setLineTimes(MESSAGE_SHOWN_MILLISECONDS, MESSAGE_FADE_MILLISECONDS);
-        this.screen.setSkins(demo.getSkin().getHudSkins());
+        this.screen.setThemes(demo.getSkin().getHudThemes());
         this.screen.setBackdrop(demo.getSkin().getBackdrop());
         this.screen.setQueuePanel(this.queuePanel, QUEUE_PANEL_WIDTH);
         this.screen.setCursor(demo.getSkin().getCursor());

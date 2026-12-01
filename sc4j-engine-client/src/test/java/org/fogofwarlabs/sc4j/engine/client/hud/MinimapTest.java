@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
+import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
@@ -8,9 +9,11 @@ import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
 import org.fogofwarlabs.sc4j.engine.client.projection.IsometricProjection;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
-import org.fogofwarlabs.sc4j.engine.client.world.Camera;
-import org.fogofwarlabs.sc4j.engine.client.world.TerrainColors;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -44,6 +47,15 @@ final class MinimapTest {
         return minimap;
     }
 
+    private static @NotNull UiLayer host(@NotNull Widget widget, @NotNull Theme theme) {
+        UiLayer layer = new UiLayer("hud", theme, (owner, pressed) -> {
+        }, false);
+
+        layer.add(widget);
+
+        return layer;
+    }
+
     @Test
     void minimap_maps_its_rectangle_to_the_map_from_above() throws IOException {
         GameView view = new SkirmishSessionScenario().getView();
@@ -74,7 +86,7 @@ final class MinimapTest {
         Assertions.assertEquals(view.getMapHeight() / 2f, minimap.toWorldY(MINIMAP_LEFT + MINIMAP_SIZE / 2, MINIMAP_TOP + MINIMAP_SIZE / 2),
                                 DELTA);
 
-        minimap.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0,
+        host(minimap, Theme.EMPTY).handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0,
                                                            MINIMAP_LEFT + MINIMAP_SIZE / 2, MINIMAP_TOP + MINIMAP_SIZE / 2, false));
 
         Assertions.assertEquals(view.getMapWidth() / 2f, camera.toWorldX(SCREEN_SIZE / 2f, SCREEN_SIZE / 2f), DELTA);
@@ -101,7 +113,7 @@ final class MinimapTest {
         Minimap minimap = createMinimap(view, new Camera(new SquareProjection(), view.getMapWidth(), view.getMapHeight()));
 
         minimap.addPing(PING_X, PING_Y, PING_COLOR);
-        minimap.update(Minimap.PING_FRAME_INTERVAL - 1);
+        minimap.update(Minimap.DEFAULT_PING_FRAME_INTERVAL - 1);
 
         Assertions.assertEquals(0, minimap.getPings().getFrame(0));
         Assertions.assertEquals(PING_X, minimap.getPings().getX(0));
@@ -116,9 +128,9 @@ final class MinimapTest {
         Assertions.assertEquals(1, minimap.getPings().getColor(1));
         Assertions.assertFalse(minimap.getPings().isPlayerColor(0));
 
-        minimap.update(Minimap.PING_FRAME_INTERVAL * Minimap.PING_FRAMES);
+        minimap.update(Minimap.DEFAULT_PING_FRAME_INTERVAL * Minimap.DEFAULT_PING_FRAMES);
 
         Assertions.assertFalse(minimap.getPings().isAnyActive(), "the ping ends after its frames");
-        Assertions.assertInstanceOf(StandardMinimapStyle.class, minimap.getStyle());
+        Assertions.assertInstanceOf(StandardMinimapStyle.class, Theme.EMPTY.get(HudStyles.MINIMAP));
     }
 }

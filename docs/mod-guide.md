@@ -352,14 +352,23 @@ Demo: [`DemoHeadlessRunner`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/de
 
 ## 10. Client screens
 
-The mod host opens window, audio and input on the client platform, creates the first scene with the `FirstSceneFactory` and runs frames on a `SceneClient` (`getRun()`, `getLaunchRequest()`, `getPlatform()`, `Canvas`, `AudioMixer`, cursor surface). A screen is a `ClientScene` (`open`, `update`, `draw`, `handleInput`, `close`); switch with `client.getScenes().replace(...)`, open popups with `pushModal`, end with `client.requestQuit()`.
+The mod host opens window, audio and input on the client platform, creates the first scene with the `FirstSceneFactory` and runs frames on a `SceneClient` (`getRun()`, `getLaunchRequest()`, `getPlatform()`, `Canvas`, `AudioMixer`, cursor surface). A screen is a `ClientScene` (`open`, `update`, `draw`, `handleInput`, `close`); switch with `client.getScenes().replace(...)` (the `SceneSwitcher`), put popups, dialogs and overlays on `client.getLayers()` (the `UiLayerStack`), end with `client.requestQuit()`.
+
+**Interface (UI toolkit)**:
+
+- One widget base: `Widget` (bounds, shown, enabled, hover, press, focus, text, hotkey, default and cancel flags) and `Container` with a `Layout` (`GridLayout`, `LinearLayout`, or own bounds). Controls: `Panel`, `Label`, `Button` (listener, press-activated, selected, latched, unavailable, icon), `CheckBox`, `ListBox`, `ComboBox`, `TextInput`, `ScrollBar`, over the models of `ui.model`.
+- A `UiLayer` is the root of a widget tree (a dialog, a popup, the HUD): pointer, focus, Tab, Enter, Escape, hotkeys, `UiListener`; placement `FIXED`, `CENTERED` or `FILL`. The `UiLayerStack` is the one place of layering and modality and holds the `PointerCapture` of drags: modal layers take all input; the client draws the layers over the scene and routes input to them first.
+- Dialog files: `DialogDefinition.read(bytes, id, location)` (the pack lists them, `StandardPack.readDialogFile`), built into a layer by a `DialogBuilder` with a `WidgetFactory` (`DefaultWidgetFactory`); widgets can as well be built in code.
+- Look is data: a `Theme` holds values by `StyleKey` (font, colours, sizes, boxes, `ButtonStyle`s and the `WidgetSkin` of each widget class); keys a theme does not set give the plain engine look. A game's native look is its theme and skins, never a widget subclass. `ThemeTable` chooses a theme per faction. Content pictures live in an `IconCatalog` (`IconKind`, `HudIcons`).
+- HUD widgets (`ResourceBar`, `Minimap`, `SelectionPanel`, `CommandCard`, `ProductionQueuePanel`, `ReplayPanel`, `WaitingDialog`) read the `HudStyles` keys; their buttons are toolkit buttons. Command card hotkeys come from `CommandHotkeys` (the game's key bindings); minimap ping counts are constructor values.
 
 **Showing a game**:
 
 - `SessionFactory.createLocal`, `createReplay`, `createNetwork` (headless `GameSession`, paced by `SimulationPacer`); draw from a `GameView` of the game, send commands to the session's `CommandSink`.
-- `CameraScroll` scrolls the `Camera` (`ContinuousScrollRate`, `SteppedScrollRate`).
-- `WorldView` of `WorldLayer`s: `TerrainLayer` and `UnitLayer` without art; `TilesetLayer` and `UnitSpriteLayer` with the pack's art (detail versions `<id>-2x` to `<id>-4x` on scaled displays, `DetailUtils`, `spriteSheetDetails`).
-- `GameScreen`: default in-game screen (selection, command card, minimap, resource bar, selection panel, fog) in a HUD skin; needs a pack font.
+- `camera`: the `Camera` keeps its view in one `ViewTransform` (`getTransform()`, world to screen and back); `CameraScroll` scrolls it (`ContinuousScrollRate`; stepped and scripted moves in `camera.scripted`), `ViewJumps`, `CameraCommands`.
+- `world.layer`: `WorldView` of `WorldLayer`s drawn through the camera's transform: `TerrainLayer` and `UnitLayer` without art; `TilesetLayer` and `UnitSpriteLayer` with the pack's art (detail versions `<id>-2x` to `<id>-4x` on scaled displays, `DetailUtils`, `spriteSheetDetails`).
+- `world.sprite` (`UnitSprite`, `ProjectileSprite`) and `world.pick` (`WorldPicker`, `SelectionBox`); team colours are composed once by `TeamColorTextures` for every drawer.
+- `GameScreen`: default in-game screen (selection, command card, minimap, resource bar, selection panel, fog) with its HUD layer in a theme (`setTheme`, `setThemes`); its waiting dialog goes on the client's layer stack; needs a pack font.
 - Slash commands and key bindings: `ConsoleCommandRegistry`, `KeyBindingTable`.
 
 Demo: [client package](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/) (`MainMenuScene`, `GameSetupScene`, `DemoGameScene`, `DemoGameScreen`, `ReplayViewerScene` over `GameFileListScene`, `NetworkScene`, `BeaconLinkScene`, ...).

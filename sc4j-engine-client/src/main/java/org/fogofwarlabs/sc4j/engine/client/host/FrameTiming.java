@@ -32,8 +32,8 @@ import java.util.List;
  * timestamp) is a reliable measure. The mark of the last phase (the buffer swap of a usual loop) flushes the device, so that its timestamp is
  * not held back until the next frame's first flush.
  * <p>
- * The opened timing is the active one of the process until it closes: sound output and the simulation add to its current frame through
- * {@link #addSound(long)} and {@link #addSimulationTick()}.
+ * The client hands the opened timing to what adds to its current frame: sound output ({@link #addSound(long)}) and the simulation
+ * ({@link #addSimulationTick()}); no timing is held process-wide.
  */
 public final class FrameTiming implements AutoCloseable {
     /**
@@ -67,8 +67,6 @@ public final class FrameTiming implements AutoCloseable {
      */
     private static final int NO_PHASE = -1;
 
-    private static @Nullable FrameTiming active;
-
     /**
      * Finds the output file that the system property {@value #PROPERTY} or the environment variable {@value #ENVIRONMENT_VARIABLE} names.
      *
@@ -85,7 +83,7 @@ public final class FrameTiming implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link FrameTiming} instance that writes its rows to a CSV file and makes it the active timing.
+     * Creates a {@link FrameTiming} instance that writes its rows to a CSV file.
      *
      * @param file       the CSV output file
      * @param phaseNames the names of the phases in mark order, the CSV column names
@@ -101,34 +99,9 @@ public final class FrameTiming implements AutoCloseable {
 
         FrameTiming timing = new FrameTiming(file, phaseNames.toArray(String[]::new), device);
 
-        active = timing;
         LOGGER.info("FRAME TIMING: " + file.toAbsolutePath());
 
         return timing;
-    }
-
-    /**
-     * Adds time spent in sound output to the current frame (called from the playback path).
-     *
-     * @param nanoseconds the playback time to add
-     */
-    public static void addSound(long nanoseconds) {
-        FrameTiming timing = active;
-
-        if (timing != null) {
-            timing.soundNanoseconds += nanoseconds;
-        }
-    }
-
-    /**
-     * Counts one completed simulation tick in the current frame.
-     */
-    public static void addSimulationTick() {
-        FrameTiming timing = active;
-
-        if (timing != null) {
-            timing.simulationTicks++;
-        }
     }
 
     private final @NotNull String @NotNull [] names;
@@ -220,6 +193,22 @@ public final class FrameTiming implements AutoCloseable {
         this.gpuTotalNanoseconds = 0;
     }
 
+
+    /**
+     * Adds time spent in sound output to the current frame (called from the playback path).
+     *
+     * @param nanoseconds the playback time to add
+     */
+    public void addSound(long nanoseconds) {
+        this.soundNanoseconds += nanoseconds;
+    }
+
+    /**
+     * Counts one completed simulation tick in the current frame.
+     */
+    public void addSimulationTick() {
+        this.simulationTicks++;
+    }
 
     /**
      * Starts a frame; the device's rendering context must be current.
@@ -373,7 +362,7 @@ public final class FrameTiming implements AutoCloseable {
     }
 
     /**
-     * Disposes resources: logs the collected summary, deletes the GPU timestamps, clears the active timing and closes the writer.
+     * Disposes resources: logs the collected summary, deletes the GPU timestamps and closes the writer.
      */
     @Override
     public void close() {
@@ -398,10 +387,6 @@ public final class FrameTiming implements AutoCloseable {
                 );
 
                 this.gpuTimestampSlots = null;
-            }
-
-            if (active == this) {
-                active = null;
             }
 
             IgnoreException.execute(

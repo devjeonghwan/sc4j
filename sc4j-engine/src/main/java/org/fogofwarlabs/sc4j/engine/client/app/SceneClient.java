@@ -15,7 +15,8 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.scene.SceneStack;
+import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
@@ -23,20 +24,20 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.util.List;
 
 /**
- * Runs the scenes of an engine-only mod's client, independent of the window: the shared services its {@link ClientScene}s open with (the mod's
- * run with its context and files, the launch request, the canvas, the audio mixer, the music ({@link MusicPlaylist}, which plays across the scenes), the cursor surface and the
- * scene stack) and the frame of its main loop. Each frame ({@link #runFrame}) applies the requested scene switch, updates the music and the scenes
- * and draws the scenes on the canvas over a black background; input events go to the top scene ({@link #handleInput}). A scene asks the client to end
- * with {@link #requestQuit}; the frame that follows is the last.
+ * Runs the scenes of an engine-only mod's client, independent of the window: the shared services its {@link ClientScene}s open with (the mod's run
+ * with its context and files, the launch request, the canvas, the audio mixer, the music ({@link MusicPlaylist}, which plays across the scenes), the
+ * cursor surface, the scene switcher and the layer stack of its popups and dialogs) and the frame of its main loop. Each frame ({@link #runFrame})
+ * applies the requested scene switch, updates the music and the scene, and draws the scene and then the layers on the canvas over a black background;
+ * input events go to the layers first, then to the current scene ({@link #handleInput}). A scene asks the client to end with {@link #requestQuit};
+ * the frame that follows is the last.
  * <p>
- * Scenes work in logical units only: each frame makes the interface surface ({@link UiSurface}) of the framebuffer at the client's display
- * scale ({@link #setDisplayScale}), fitted to the logical area the current and the modal scenes need and the engine minimum
- * ({@link ClientScene#getMinimumWidth}, {@link UiSurface#fitTo}), begins the canvas on it, and the pointer positions of the input events are
- * converted from framebuffer pixels to logical units before a scene sees them. The cursor surface shows the pointer pictures at the whole
- * number nearest the scale.
+ * Scenes work in logical units only: each frame makes the interface surface ({@link UiSurface}) of the framebuffer at the client's display scale
+ * ({@link #setDisplayScale}), fitted to the logical area the current scene and the open layers need and the engine minimum ({@link
+ * ClientScene#getMinimumWidth}, {@link UiLayerStack#getMinimumWidth}, {@link UiSurface#fitTo}), begins the canvas on it, and the pointer positions of
+ * the input events are converted from framebuffer pixels to logical units before a scene sees them. The cursor surface shows the pointer pictures at
+ * the whole number nearest the scale.
  * <p>
  * The {@link WindowClient} runs it on a window of a client platform; an offscreen run (a test, a screenshot) drives the same frames on an
  * {@link org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas} of the {@link HeadlessPlatform}.
@@ -48,7 +49,7 @@ public final class SceneClient implements AutoCloseable {
     /**
      * Logs the switches of the client's scenes.
      */
-    private static final class SwitchLog implements SceneStack.Listener<ClientScene> {
+    private static final class SwitchLog implements SceneSwitcher.Listener<ClientScene> {
         /**
          * Called after a scene became current: the stack opened it and closed the left scene.
          *
@@ -80,7 +81,8 @@ public final class SceneClient implements AutoCloseable {
     private final @NotNull MusicPlaylist music;
     private final @NotNull CursorSurface cursor;
 
-    private final @NotNull SceneStack<SceneClient, Canvas, ClientScene> scenes;
+    private final @NotNull UiLayerStack layers;
+    private final @NotNull SceneSwitcher<SceneClient, Canvas, ClientScene> scenes;
 
     private long time;
     private @NotNull DisplayScale displayScale;
@@ -122,7 +124,8 @@ public final class SceneClient implements AutoCloseable {
         this.music    = new MusicPlaylist(audio);
         this.cursor   = cursor;
 
-        this.scenes = new SceneStack<>(this, new SwitchLog());
+        this.layers = new UiLayerStack();
+        this.scenes = new SceneSwitcher<>(this, new SwitchLog(), this.layers.getPointerCapture());
 
         this.time          = 0;
         this.displayScale  = DisplayScale.ONE;
@@ -183,9 +186,16 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * @return the scene stack: a scene requests the next scene with {@link SceneStack#replace} and opens popups with {@link SceneStack#pushModal}
+     * @return the layer stack of the popups, dialogs and overlays over the scene, with the pointer capture of the running drag
      */
-    public @NotNull SceneStack<SceneClient, Canvas, ClientScene> getScenes() {
+    public @NotNull UiLayerStack getLayers() {
+        return this.layers;
+    }
+
+    /**
+     * @return the scene switcher: a scene requests the next scene with {@link SceneSwitcher#replace}
+     */
+    public @NotNull SceneSwitcher<SceneClient, Canvas, ClientScene> getScenes() {
         return this.scenes;
     }
 
@@ -277,11 +287,11 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * Hands an input event to the top scene, its pointer position converted from framebuffer pixels to the logical units of the current
-     * frame's surface (unchanged before the first frame).
+     * Hands an input event to the layers, then to the current scene, its pointer position converted from framebuffer pixels to the logical
+     * units of the current frame's surface (unchanged before the first frame).
      *
      * @param event the event, its pointer position in framebuffer pixels
-     * @return {@code true} if the scene used the event, {@code false} otherwise
+     * @return {@code true} if a layer or the scene used the event, {@code false} otherwise
      */
     public boolean handleInput(@NotNull InputEvent event) {
         UiSurface current = this.surface;
@@ -291,7 +301,7 @@ public final class SceneClient implements AutoCloseable {
             handed = event.createAt(current.toLogicalX(event.getX()), current.toLogicalY(event.getY()));
         }
 
-        return this.scenes.handleInput(handed);
+        return this.layers.handleInput(handed) || this.scenes.handleInput(handed);
     }
 
     /**
@@ -319,12 +329,14 @@ public final class SceneClient implements AutoCloseable {
 
         this.music.update(time);
         this.scenes.update(time);
+        this.layers.place(this.width, this.height);
 
         this.canvas.begin(current);
         this.canvas.fillRectangle(0, 0, this.width, this.height, BACKGROUND_COLOR);
 
         try {
             this.scenes.draw(this.canvas);
+            this.layers.draw(this.canvas);
         } finally {
             this.canvas.end();
         }
@@ -334,34 +346,25 @@ public final class SceneClient implements AutoCloseable {
 
     private int findMinimumWidth() {
         ClientScene current = this.scenes.getScene();
-        List<ClientScene> modals = this.scenes.getModalScenes();
         int width = Math.max(UiSurface.MINIMUM_WIDTH, current != null ? current.getMinimumWidth() : 0);
 
-        for (int index = 0; index < modals.size(); index++) {
-            width = Math.max(width, modals.get(index).getMinimumWidth());
-        }
-
-        return width;
+        return Math.max(width, this.layers.getMinimumWidth());
     }
 
     private int findMinimumHeight() {
         ClientScene current = this.scenes.getScene();
-        List<ClientScene> modals = this.scenes.getModalScenes();
         int height = Math.max(UiSurface.MINIMUM_HEIGHT, current != null ? current.getMinimumHeight() : 0);
 
-        for (int index = 0; index < modals.size(); index++) {
-            height = Math.max(height, modals.get(index).getMinimumHeight());
-        }
-
-        return height;
+        return Math.max(height, this.layers.getMinimumHeight());
     }
 
     /**
-     * Disposes resources: closes every scene, the modal scenes first, then stops the music and closes its player.
+     * Disposes resources: closes the layers, then every scene, then stops the music and closes its player.
      */
     @Override
     public void close() {
         IgnoreException.execute(
+                this.layers::close,
                 this.scenes::close,
                 this.music::close
         );

@@ -2,9 +2,9 @@ package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.client.camera.ContinuousScrollRate;
 import org.fogofwarlabs.sc4j.engine.client.settings.SettingsGroup;
 import org.fogofwarlabs.sc4j.engine.client.settings.SettingsStore;
-import org.fogofwarlabs.sc4j.engine.client.world.ContinuousScrollRate;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;

@@ -7,7 +7,7 @@ import org.fogofwarlabs.sc4j.engine.client.projection.IsometricProjection;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
-import org.fogofwarlabs.sc4j.engine.client.world.TilesetLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.TilesetLayer;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.StandardMapData;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;

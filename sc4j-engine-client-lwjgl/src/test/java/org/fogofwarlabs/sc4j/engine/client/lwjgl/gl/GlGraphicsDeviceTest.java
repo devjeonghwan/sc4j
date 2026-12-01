@@ -1,7 +1,20 @@
 package org.fogofwarlabs.sc4j.engine.client.lwjgl.gl;
 
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.HiddenWindowScenario;
-import org.fogofwarlabs.sc4j.engine.client.render.*;
+import org.fogofwarlabs.sc4j.engine.client.render.BlendMode;
+import org.fogofwarlabs.sc4j.engine.client.render.ColorMask;
+import org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabilities;
+import org.fogofwarlabs.sc4j.engine.client.render.RenderPass;
+import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
+import org.fogofwarlabs.sc4j.engine.client.render.ShaderProgram;
+import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureArray;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureBuffer;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
+import org.fogofwarlabs.sc4j.engine.client.render.VertexBuffer;
+import org.fogofwarlabs.sc4j.engine.client.render.VertexBufferUsage;
+import org.fogofwarlabs.sc4j.engine.client.render.VertexLayout;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;

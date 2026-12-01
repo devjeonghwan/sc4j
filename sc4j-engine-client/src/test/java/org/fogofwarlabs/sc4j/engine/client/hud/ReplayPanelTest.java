@@ -6,6 +6,9 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -144,8 +147,25 @@ final class ReplayPanelTest {
         }
     }
 
+    private static @NotNull UiLayer layerOf(@NotNull ReplayPanel panel) {
+        UiLayer layer = panel.getLayer();
+
+        if (layer != null) {
+            return layer;
+        }
+
+        UiLayer host = new UiLayer("hud", Theme.EMPTY, (owner, pressed) -> {
+        }, false);
+
+        host.add(panel);
+
+        return host;
+    }
+
     private static void press(@NotNull ReplayPanel panel, float x, float y) {
-        Assertions.assertTrue(panel.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, x, y, false)), "the panel takes the press");
+        InputEvent press = InputEvent.createButtonPressed(PointerButton.LEFT, 0, x, y, false);
+
+        Assertions.assertTrue(layerOf(panel).handleInput(press), "the panel takes the press");
     }
 
     private static float @NotNull [] findButtonCenter(@NotNull ReplayPanel panel, int button) {
@@ -167,9 +187,13 @@ final class ReplayPanelTest {
         ReplayPanel panel = new ReplayPanel(playback, font, TICK_RATE);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
+        UiLayer layer = new UiLayer("hud", Theme.builder().set(Widget.FONT, font).build(), (owner, pressed) -> {
+        }, false);
+
+        layer.add(panel);
         panel.setBounds(PANEL_LEFT, PANEL_TOP, PANEL_WIDTH, PANEL_HEIGHT);
         canvas.begin(WIDTH, HEIGHT);
-        panel.draw(canvas);
+        layerOf(panel).draw(canvas);
         canvas.end();
 
         Assertions.assertEquals(List.of("1:15 / 4:43", "x1", ReplayPanel.PAUSE_LABEL, ReplayPanel.SLOWER_LABEL, ReplayPanel.FASTER_LABEL, "Dawnhold"),
@@ -193,7 +217,7 @@ final class ReplayPanelTest {
 
         font.lines.clear();
         canvas.begin(WIDTH, HEIGHT);
-        panel.draw(canvas);
+        layerOf(panel).draw(canvas);
         canvas.end();
 
         Assertions.assertEquals("Paused", font.lines.get(1), "a paused playback says so instead of its speed");

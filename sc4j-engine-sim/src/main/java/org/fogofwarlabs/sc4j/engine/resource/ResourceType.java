@@ -37,7 +37,7 @@ public enum ResourceType {
      */
     FONT,
     /**
-     * A {@link org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition}.
+     * The definition file of a dialog, which the client toolkit reads.
      */
     DIALOG,
     /**

@@ -1,24 +1,24 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
 import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
-import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
-import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
-import org.fogofwarlabs.sc4j.engine.client.skin.BoxStyle;
-import org.fogofwarlabs.sc4j.engine.client.skin.HudSkin;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextCutUtils;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Icon;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
-import org.fogofwarlabs.sc4j.engine.client.world.StatusBarUtils;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.StatusBar;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -28,32 +28,33 @@ import java.util.List;
 import java.util.function.Function;
 
 /**
- * Shows the selected units in a HUD rectangle: the engine default selection panel. One selected unit shows its type name across the top,
- * its portrait below it at the left, and at the right its hit points as text and a bar, each damage layer as its name and points and a
- * bar, its armour, its weapon damage with the unit's kill count ({@link UnitView#getKillCount}) and, while it stands under construction,
- * the construction progress as text and a bar; a unit without hit points (such as a resource container that cannot be attacked) shows no
- * stats. Beside the stats when the panel is wide enough, else under them, follows what the unit does: its current order's text from the
- * {@link OrderTexts} ({@link #setOrderTexts}), with the type name of the order's target unit when the text names it, and the resources it
- * carries ({@code Carrying 8 Gold}) or, for a resource container, holds ({@code 1500 Gold}). Several show grouped by unit type, the types in
- * the order of their first selected unit and each type's units in selection order. When the panel holds every unit as a card, a portrait at
- * least as large as a cell with a column of texts beside it at least {@value #CARD_TEXT_WIDTH} logical units wide, each unit shows as a card
- * in the fewest rows that fit: its portrait as high as the row and beside it its unit type's name, its hit point bar, its hit points and its
- * current order, as many as the row's height holds, each text cut at the card's edge ({@link TextCutUtils}). Otherwise the units show as a
- * grid of cells, each with the unit's portrait in its owner's team colour and its hit point bar; the cells take the skin's slot size, smaller
- * when the selection needs more cells than the panel holds at that size, and the hovered cell shows a {@link Tooltip} over the panel's top
- * edge with its unit type's name and hit points. Hit point bars take the colour of their share ({@link StatusBarUtils#findHitPointColor}). A
- * left press on a cell or card selects that unit alone, with Shift held it removes the unit from the selection.
+ * Shows the selected units in a HUD rectangle: the engine default selection panel. One selected unit shows its type name across the top, its portrait
+ * below it at the left, and at the right its hit points as text and a bar, each damage layer as its name and points and a bar, its armour, its weapon
+ * damage with the unit's kill count ({@link UnitView#getKillCount}) and, while it stands under construction, the construction progress as text and a
+ * bar; a unit without hit points (such as a resource container that cannot be attacked) shows no stats. Beside the stats when the panel is wide
+ * enough, else under them, follows what the unit does: its current order's text from the {@link OrderTexts} ({@link #setOrderTexts}), with the type
+ * name of the order's target unit when the text names it, and the resources it carries ({@code Carrying 8 Gold}) or, for a resource container, holds
+ * ({@code 1500 Gold}). Several show grouped by unit type, the types in the order of their first selected unit and each type's units in selection
+ * order. When the panel holds every unit as a card, a portrait at least as large as a cell with a column of texts beside it at least {@value
+ * #CARD_TEXT_WIDTH} logical units wide, each unit shows as a card in the fewest rows that fit: its portrait as high as the row and beside it its unit
+ * type's name, its hit point bar, its hit points and its current order, as many as the row's height holds, each text cut at the card's edge ({@link
+ * TextCutUtils}). Otherwise the units show as a grid of cells, each with the unit's portrait in its owner's team colour and its hit point bar; the
+ * cells take the theme's slot size ({@link HudStyles#SLOT_SIZE}), smaller when the selection needs more cells than the panel holds at that size, and
+ * the hovered cell shows a {@link Tooltip} over the panel's top edge with its unit type's name and hit points. Hit point bars take the colour of
+ * their share ({@link StatusBar#findHitPointColor}). A left press on a cell or card selects that unit alone, with Shift held it removes the unit from
+ * the selection.
  * <p>
  * With nothing selected the panel shows the forces of its player ({@link #setOverviewPlayer}, by default the local player): one cell or card per
  * unit type the player owns, in the order of the type's first unit in the game, with the type's portrait and the number of the player's units of
  * it (on a card under the type's name; on a cell at its lower right, the hovered cell's tooltip naming the type); a left press on one selects the
  * player's units of that type, up to the selection's capacity.
  * <p>
- * The panel draws in the box of its {@link HudSkin}, the cells as the skin's slots (team colour squares without a slot box). The portrait of
- * one unit takes at most a third of the panel's width; the texts and bars of one unit take at most 240 logical units across, however wide the
- * panel is, and everything is cut at the panel's edge.
+ * The panel draws in the theme's {@link HudStyles#SELECTION_PANEL} box, the cells as the theme's {@link HudStyles#SELECTION_SLOT} slots (team colour
+ * squares without a slot box), and portraits from the theme's icon catalog ({@link HudStyles#ICONS}, {@link HudIcons#PORTRAIT}). Positions are
+ * positions of its layer, which for the HUD is the screen. The portrait of one unit takes at most a third of the panel's width; the texts and bars of
+ * one unit take at most 240 logical units across, however wide the panel is, and everything is cut at the panel's edge.
  */
-public final class SelectionPanel extends HudBlock {
+public final class SelectionPanel extends Widget {
     private static final int TEXT_COLOR = 0xFFFFFFFF;
     private static final int STAT_COLOR = 0xC8D2DCFF;
     private static final int PROGRESS_COLOR = 0xE0B040FF;
@@ -103,6 +104,8 @@ public final class SelectionPanel extends HudBlock {
 
     private @Nullable OrderTexts orderTexts;
     private @Nullable Player overviewPlayer;
+
+    private @NotNull StatusBar statusBar;
     private float pointerX;
     private float pointerY;
 
@@ -136,8 +139,10 @@ public final class SelectionPanel extends HudBlock {
 
         this.orderTexts     = null;
         this.overviewPlayer = null;
-        this.pointerX       = -1;
-        this.pointerY       = -1;
+
+        this.statusBar = StatusBar.DEFAULT;
+        this.pointerX  = -1;
+        this.pointerY  = -1;
 
         this.cellSize    = 0;
         this.cellWidth   = 0;
@@ -193,7 +198,7 @@ public final class SelectionPanel extends HudBlock {
      * Returns the unit of the cell under a framebuffer position among the panel's cells laid out for their number.
      */
     private @Nullable Unit findCellAt(@NotNull List<@NotNull Unit> units, float pointerX, float pointerY) {
-        if (units.isEmpty() || !this.contains(pointerX, pointerY)) {
+        if (units.isEmpty() || !this.isAt(pointerX, pointerY)) {
             return null;
         }
 
@@ -202,11 +207,11 @@ public final class SelectionPanel extends HudBlock {
         float pitchX = this.cellWidth + CELL_GAP;
         float pitchY = this.cellSize + CELL_GAP;
         int columns = this.columnCount;
-        int column = (int) Math.floor((pointerX - this.getX() - PADDING) / pitchX);
-        int row = (int) Math.floor((pointerY - this.getY() - PADDING) / pitchY);
+        int column = (int) Math.floor((pointerX - this.getLeft() - PADDING) / pitchX);
+        int row = (int) Math.floor((pointerY - this.getTop() - PADDING) / pitchY);
 
-        if (column < 0 || column >= columns || row < 0 || pointerX - this.getX() - PADDING - column * pitchX >= this.cellWidth ||
-            pointerY - this.getY() - PADDING - row * pitchY >= this.cellSize) {
+        if (column < 0 || column >= columns || row < 0 || pointerX - this.getLeft() - PADDING - column * pitchX >= this.cellWidth ||
+            pointerY - this.getTop() - PADDING - row * pitchY >= this.cellSize) {
             return null;
         }
 
@@ -216,16 +221,19 @@ public final class SelectionPanel extends HudBlock {
     }
 
     /**
-     * Draws the block: the background and the one unit's details, the cards or the cells (the overview of the player's forces while nothing is
-     * selected), then the tooltip of the hovered cell.
+     * Draws the widget itself: the background and the one unit's details, the cards or the cells (the overview of the player's forces while
+     * nothing is selected), then the tooltip of the hovered cell.
      *
-     * @param canvas the canvas, between its begin and end
+     * @param canvas the canvas that draws
+     * @param theme  the theme
+     * @param x      the widget's left edge on the canvas
+     * @param y      the widget's top edge on the canvas
      */
     @Override
-    public void draw(@NotNull Canvas canvas) {
-        HudSkin skin = this.getSkin();
+    protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
+        this.statusBar = theme.get(HudStyles.STATUS_BAR);
 
-        skin.getSelectionPanelBackground().draw(canvas, this.getX(), this.getY(), this.getWidth(), this.getHeight());
+        theme.get(HudStyles.SELECTION_PANEL).draw(canvas, x, y, this.getWidth(), this.getHeight());
 
         List<Unit> units = this.selection.getUnits();
 
@@ -235,7 +243,7 @@ public final class SelectionPanel extends HudBlock {
             return;
         }
 
-        canvas.setClip((int) this.getX(), (int) this.getY(), (int) this.getWidth(), (int) this.getHeight());
+        canvas.setClip((int) this.getLeft(), (int) this.getTop(), (int) this.getWidth(), (int) this.getHeight());
 
         if (units.size() == 1) {
             this.drawDetails(canvas, this.view.getUnitView(units.getFirst()));
@@ -245,7 +253,7 @@ public final class SelectionPanel extends HudBlock {
 
         canvas.setClip(0, 0, -1, -1);
 
-        Unit hovered = this.findUnitAt(this.pointerX, this.pointerY);
+        Unit hovered = this.isHovered() ? this.findUnitAt(this.pointerX, this.pointerY) : null;
 
         if (hovered != null && this.cellWidth == this.cellSize) {
             this.drawTooltip(canvas, this.view.getUnitView(hovered));
@@ -263,11 +271,11 @@ public final class SelectionPanel extends HudBlock {
             return;
         }
 
-        canvas.setClip((int) this.getX(), (int) this.getY(), (int) this.getWidth(), (int) this.getHeight());
+        canvas.setClip((int) this.getLeft(), (int) this.getTop(), (int) this.getWidth(), (int) this.getHeight());
         this.drawCells(canvas, types, this.overviewCounts);
         canvas.setClip(0, 0, -1, -1);
 
-        Unit hovered = this.findCellAt(types, this.pointerX, this.pointerY);
+        Unit hovered = this.isHovered() ? this.findCellAt(types, this.pointerX, this.pointerY) : null;
         UnitType type = hovered != null ? this.view.getUnitView(hovered).getType() : null;
 
         if (type != null && this.cellWidth == this.cellSize) {
@@ -278,7 +286,7 @@ public final class SelectionPanel extends HudBlock {
             this.text.setLength(0);
             this.text.append(this.overviewCounts[types.indexOf(hovered)]);
             shown.addLine(this.text, STAT_COLOR);
-            shown.draw(canvas, this.getSkin(), this.pointerX, this.getY());
+            shown.draw(canvas, this.getTheme(), this.pointerX, this.getTop());
         }
     }
 
@@ -352,7 +360,7 @@ public final class SelectionPanel extends HudBlock {
         this.text.setLength(0);
         this.text.append(unitView.getHitPoints()).append('/').append(unitView.getMaximumHitPoints());
         shown.addLine(this.text, STAT_COLOR);
-        shown.draw(canvas, this.getSkin(), this.pointerX, this.getY());
+        shown.draw(canvas, this.getTheme(), this.pointerX, this.getTop());
     }
 
     /**
@@ -435,10 +443,10 @@ public final class SelectionPanel extends HudBlock {
 
         for (int index = 0; index < units.size(); index++) {
             UnitView unitView = this.view.getUnitView(units.get(index));
-            float x = this.getX() + PADDING + index % columns * pitchX;
-            float y = this.getY() + PADDING + (float) (index / columns) * pitchY;
+            float x = this.getLeft() + PADDING + index % columns * pitchX;
+            float y = this.getTop() + PADDING + (float) (index / columns) * pitchY;
 
-            if (y + cellSize > this.getY() + this.getHeight()) {
+            if (y + cellSize > this.getTop() + this.getHeight()) {
                 break;
             }
 
@@ -454,10 +462,10 @@ public final class SelectionPanel extends HudBlock {
                 this.font.draw(canvas, this.text, x + cellSize - PORTRAIT_INSET - this.font.measure(this.text),
                                y + cellSize - PORTRAIT_INSET - this.font.getLineHeight(), TEXT_COLOR);
             } else {
-                StatusBarUtils.drawBar(canvas, x, y + cellSize - CELL_BAR_HEIGHT, cellSize, CELL_BAR_HEIGHT,
-                                       unitView.getHitPoints(), unitView.getMaximumHitPoints(),
-                                       StatusBarUtils.findHitPointColor(unitView.getHitPoints(), unitView.getMaximumHitPoints()),
-                                       StatusBarUtils.EMPTY_COLOR);
+                this.statusBar.draw(canvas, x, y + cellSize - CELL_BAR_HEIGHT, cellSize, CELL_BAR_HEIGHT,
+                                    unitView.getHitPoints(), unitView.getMaximumHitPoints(),
+                                    this.statusBar.findHitPointColor(unitView.getHitPoints(), unitView.getMaximumHitPoints()),
+                                    this.statusBar.getEmptyColor());
             }
         }
     }
@@ -493,8 +501,8 @@ public final class SelectionPanel extends HudBlock {
         }
 
         if (maximumHitPoints > 0 && lineY + BAR_HEIGHT <= bottom) {
-            StatusBarUtils.drawBar(canvas, x, lineY, width, BAR_HEIGHT, hitPoints, maximumHitPoints,
-                                   StatusBarUtils.findHitPointColor(hitPoints, maximumHitPoints), StatusBarUtils.EMPTY_COLOR);
+            this.statusBar.draw(canvas, x, lineY, width, BAR_HEIGHT, hitPoints, maximumHitPoints,
+                                this.statusBar.findHitPointColor(hitPoints, maximumHitPoints), this.statusBar.getEmptyColor());
             lineY += BAR_HEIGHT + LINE_GAP;
 
             if (lineY + this.font.getLineHeight() <= bottom) {
@@ -512,15 +520,14 @@ public final class SelectionPanel extends HudBlock {
     }
 
     /**
-     * Draws the slot of a unit: the skin's slot, or without one a square in the owner's team colour, and over it the unit type's portrait in
-     * the owner's team colour when the skin has one.
+     * Draws the slot of a unit: the theme's slot, or without one a square in the owner's team colour, and over it the unit type's portrait in
+     * the owner's team colour when the icon catalog has one.
      */
     private void drawSlot(@NotNull Canvas canvas, @NotNull UnitView unitView, float x, float y, float size) {
-        HudSkin skin = this.getSkin();
-        BoxStyle slot = skin.getSelectionSlot();
+        BoxStyle slot = this.getTheme().find(HudStyles.SELECTION_SLOT);
         Player owner = unitView.getOwner();
         UnitType type = unitView.getType();
-        Picture portrait = type != null ? skin.findPortrait(type) : null;
+        Icon portrait = type != null ? this.getTheme().get(HudStyles.ICONS).find(HudIcons.PORTRAIT, type) : null;
         int teamColor = owner != null ? this.view.getTeamColor(owner) : PictureRenderer.NO_TEAM_COLOR;
 
         if (slot != null) {
@@ -530,8 +537,8 @@ public final class SelectionPanel extends HudBlock {
         }
 
         if (portrait != null) {
-            skin.drawPicture(canvas, portrait, x + PORTRAIT_INSET, y + PORTRAIT_INSET, size - 2 * PORTRAIT_INSET, size - 2 * PORTRAIT_INSET,
-                             teamColor, PictureRenderer.OPAQUE_WHITE);
+            portrait.draw(canvas, x + PORTRAIT_INSET, y + PORTRAIT_INSET, size - 2 * PORTRAIT_INSET, size - 2 * PORTRAIT_INSET, teamColor,
+                          PictureRenderer.OPAQUE_WHITE);
         }
     }
 
@@ -541,9 +548,9 @@ public final class SelectionPanel extends HudBlock {
     private void drawDetails(@NotNull Canvas canvas, @NotNull UnitView unitView) {
         UnitType type = unitView.getType();
         float lineHeight = this.font.getLineHeight() + LINE_GAP;
-        float x = this.getX() + PADDING;
-        float y = this.getY() + PADDING;
-        float right = this.getX() + this.getWidth() - PADDING;
+        float x = this.getLeft() + PADDING;
+        float y = this.getTop() + PADDING;
+        float right = this.getLeft() + this.getWidth() - PADDING;
 
         if (type != null) {
             this.font.draw(canvas, this.typeNames.apply(type), x, y, TEXT_COLOR);
@@ -551,8 +558,8 @@ public final class SelectionPanel extends HudBlock {
 
         y += lineHeight;
 
-        if (type != null && this.getSkin().findPortrait(type) != null) {
-            float size = Math.max(Math.min(this.getY() + this.getHeight() - PADDING - y, (right - x) / PORTRAIT_SHARE), 0);
+        if (type != null && this.getTheme().get(HudStyles.ICONS).find(HudIcons.PORTRAIT, type) != null) {
+            float size = Math.max(Math.min(this.getTop() + this.getHeight() - PADDING - y, (right - x) / PORTRAIT_SHARE), 0);
 
             this.drawSlot(canvas, unitView, x, y, size);
             x += size + PADDING;
@@ -573,8 +580,8 @@ public final class SelectionPanel extends HudBlock {
         this.text.append(hitPoints).append('/').append(maximumHitPoints);
         this.font.draw(canvas, this.text, x, y, TEXT_COLOR);
         y += this.font.getLineHeight();
-        StatusBarUtils.drawBar(canvas, x, y, width, BAR_HEIGHT, hitPoints, maximumHitPoints,
-                               StatusBarUtils.findHitPointColor(hitPoints, maximumHitPoints), StatusBarUtils.EMPTY_COLOR);
+        this.statusBar.draw(canvas, x, y, width, BAR_HEIGHT, hitPoints, maximumHitPoints,
+                            this.statusBar.findHitPointColor(hitPoints, maximumHitPoints), this.statusBar.getEmptyColor());
         y += BAR_HEIGHT + LINE_GAP;
 
         for (int layer = 0; layer < unitView.getDamageLayerCount(); layer++) {
@@ -589,8 +596,8 @@ public final class SelectionPanel extends HudBlock {
             this.text.append(unitView.getDamageLayerName(layer)).append(' ').append(layerPoints).append('/').append(maximumLayerPoints);
             this.font.draw(canvas, this.text, x, y, TEXT_COLOR);
             y += this.font.getLineHeight();
-            StatusBarUtils.drawBar(canvas, x, y, width, BAR_HEIGHT, layerPoints, maximumLayerPoints, StatusBarUtils.DAMAGE_LAYER_COLOR,
-                                   StatusBarUtils.EMPTY_COLOR);
+            this.statusBar.draw(canvas, x, y, width, BAR_HEIGHT, layerPoints, maximumLayerPoints, this.statusBar.getDamageLayerColor(),
+                                this.statusBar.getEmptyColor());
             y += BAR_HEIGHT + LINE_GAP;
         }
 
@@ -599,8 +606,8 @@ public final class SelectionPanel extends HudBlock {
             this.text.append(BUILDING).append(unitView.getConstructionProgress() * PERCENT / UnitView.COMPLETE).append('%');
             this.font.draw(canvas, this.text, x, y, STAT_COLOR);
             y += this.font.getLineHeight();
-            StatusBarUtils.drawBar(canvas, x, y, width, BAR_HEIGHT, unitView.getConstructionProgress(), UnitView.COMPLETE, PROGRESS_COLOR,
-                                   StatusBarUtils.EMPTY_COLOR);
+            this.statusBar.draw(canvas, x, y, width, BAR_HEIGHT, unitView.getConstructionProgress(), UnitView.COMPLETE, PROGRESS_COLOR,
+                                this.statusBar.getEmptyColor());
 
             return;
         }
@@ -682,45 +689,83 @@ public final class SelectionPanel extends HudBlock {
     }
 
     /**
-     * Handles an input event: a left press on a cell or card selects its unit alone, or removes it with Shift held; while nothing is selected a
-     * press on a unit type of the overview selects the player's units of it; other presses inside are taken. A pointer move is remembered for
-     * the hovered cell and not taken.
-     *
-     * @param event the event
-     * @return {@code true} if the panel took the event, {@code false} otherwise
+     * @return {@code true} always: every press on the panel belongs to the HUD
      */
     @Override
-    public boolean handleInput(@NotNull InputEvent event) {
-        if (event.getType() == InputEvent.Type.POINTER_MOVED) {
-            this.pointerX = event.getX();
-            this.pointerY = event.getY();
+    public boolean isSolid() {
+        return true;
+    }
+
+    /**
+     * @return {@code true} always: a left press selects
+     */
+    @Override
+    public boolean isPressable() {
+        return true;
+    }
+
+    /**
+     * Called when the pointer moves over the widget: remembers the pointer for the hovered cell.
+     *
+     * @param x the x relative to the widget
+     * @param y the y relative to the widget
+     */
+    @Override
+    protected void onPointerMoved(float x, float y) {
+        this.pointerX = x + this.getLeft();
+        this.pointerY = y + this.getTop();
+    }
+
+    /**
+     * Called when a left press goes to the widget: a press on a cell or card selects its unit alone, or removes it with Shift held; while
+     * nothing is selected a press on a unit type of the overview selects the player's units of it.
+     *
+     * @param x the x relative to the widget
+     * @param y the y relative to the widget
+     * @return {@code false} always: the press activates nothing
+     */
+    @Override
+    protected boolean onPressed(float x, float y) {
+        UiLayer layer = this.getLayer();
+        float pressX = x + this.getLeft();
+        float pressY = y + this.getTop();
+        boolean shift = layer != null && (layer.getModifiers() & KeyModifier.SHIFT.getMask()) != 0;
+
+        if (this.selection.isEmpty()) {
+            Unit first = this.findCellAt(this.collectOverview(), pressX, pressY);
+
+            if (first != null) {
+                this.selectType(first);
+
+                return false;
+            }
         }
 
-        if (event.getType() == InputEvent.Type.BUTTON_PRESSED && event.getButton() == PointerButton.LEFT) {
-            if (this.selection.isEmpty()) {
-                Unit first = this.findCellAt(this.collectOverview(), event.getX(), event.getY());
+        Unit unit = this.findUnitAt(pressX, pressY);
 
-                if (first != null) {
-                    this.selectType(first);
-
-                    return true;
-                }
-            }
-
-            Unit unit = this.findUnitAt(event.getX(), event.getY());
-
-            if (unit != null) {
-                if (event.isModifierDown(KeyModifier.SHIFT)) {
-                    this.selection.remove(unit);
-                } else {
-                    this.selection.select(unit);
-                }
-
-                return true;
-            }
+        if (unit == null) {
+            return false;
         }
 
-        return super.handleInput(event);
+        if (shift) {
+            this.selection.remove(unit);
+        } else {
+            this.selection.select(unit);
+        }
+
+        return false;
+    }
+
+    /**
+     * Called when the press of the widget is released on it: the press selected already.
+     *
+     * @param x the x relative to the widget
+     * @param y the y relative to the widget
+     * @return {@code false} always
+     */
+    @Override
+    protected boolean onReleased(float x, float y) {
+        return false;
     }
 
     /**
@@ -745,11 +790,11 @@ public final class SelectionPanel extends HudBlock {
     }
 
     /**
-     * Returns the side of a cell for a number of selected units: the skin's slot size if the panel holds that many cells of it, else the
+     * Returns the side of a cell for a number of selected units: the theme's slot size if the panel holds that many cells of it, else the
      * largest size, at least {@value #SMALLEST_CELL}, at which it holds them.
      */
     private float getCellSize(int count) {
-        float size = this.getSkin().getSlotSize();
+        float size = this.getTheme().getSize(HudStyles.SLOT_SIZE);
 
         while (size > SMALLEST_CELL && this.getColumnCount(size) * this.getRowCount(size) < count) {
             size--;

@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.beaconlink.chat.CommunityText;
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
-import org.fogofwarlabs.sc4j.engine.client.dialog.ListBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.ListBox;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
@@ -121,10 +121,10 @@ public final class NetworkScene extends DemoMenuScene {
     protected void onOpened() {
         boolean guest = this.getDemo().getAccount() == null;
 
-        this.requireControl(NAME_ID).setText(this.getDemo().getTaggedPlayerName());
-        this.requireControl(ADDRESS_ID).setText(DemoNetworkSettings.LOOPBACK + ':' + this.settings.getHostAddress().getPort());
-        this.requireControl(STATUS_ID).setText(guest ? CommunityText.NEEDS_ACCOUNT.get(this.getDemo().getLocale()) : "Host a game, or join one of this computer.");
-        this.requireControl(BEACON_LINK_TAB_ID).setEnabled(!guest);
+        this.requireWidget(NAME_ID).setText(this.getDemo().getTaggedPlayerName());
+        this.requireWidget(ADDRESS_ID).setText(DemoNetworkSettings.LOOPBACK + ':' + this.settings.getHostAddress().getPort());
+        this.requireWidget(STATUS_ID).setText(guest ? CommunityText.NEEDS_ACCOUNT.get(this.getDemo().getLocale()) : "Host a game, or join one of this computer.");
+        this.requireWidget(BEACON_LINK_TAB_ID).setEnabled(!guest);
 
         try {
             LanNetwork network = LanNetwork.open(this.settings.getJoinAddress());
@@ -173,7 +173,7 @@ public final class NetworkScene extends DemoMenuScene {
 
         if (!rooms.equals(this.shownRooms)) {
             List<String> entries = new ArrayList<>(rooms.size());
-            ListBox list = (ListBox) this.requireControl(ROOMS_ID);
+            ListBox list = (ListBox) this.requireWidget(ROOMS_ID);
             int selection = list.getSelection();
 
             for (FoundRoom<InetSocketAddress> room : rooms) {
@@ -226,12 +226,12 @@ public final class NetworkScene extends DemoMenuScene {
 
     private void join() {
         DemoClient demo = this.getDemo();
-        int selection = ((ListBox) this.requireControl(ROOMS_ID)).getSelection();
+        int selection = ((ListBox) this.requireWidget(ROOMS_ID)).getSelection();
         InetSocketAddress address;
 
         try {
             address = selection >= 0 && selection < this.shownRooms.size() ? this.shownRooms.get(selection).getHost()
-                                                                           : DemoLobby.parseAddress(this.requireControl(ADDRESS_ID).getText());
+                                                                           : DemoLobby.parseAddress(this.requireWidget(ADDRESS_ID).getText());
         } catch (IllegalArgumentException exception) {
             this.showStatus(exception.getMessage());
 
@@ -257,7 +257,7 @@ public final class NetworkScene extends DemoMenuScene {
     }
 
     private void showStatus(@NotNull String status) {
-        this.requireControl(STATUS_ID).setText(status);
+        this.requireWidget(STATUS_ID).setText(status);
     }
 
     /**

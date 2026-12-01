@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.engine.client.dialog.ComboBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -83,14 +83,14 @@ public final class OptionsPopup implements DemoPopup.Listener {
     }
 
     private static void fill(@NotNull DemoPopup popup, int id, @NotNull List<@NotNull String> entries, int selection) {
-        ComboBox box = (ComboBox) popup.requireControl(id);
+        ComboBox box = (ComboBox) popup.requireWidget(id);
 
         box.setEntries(entries);
         box.setSelection(Math.max(selection, 0));
     }
 
     private static int readSelection(@NotNull DemoPopup popup, int id) {
-        return Math.max(((ComboBox) popup.requireControl(id)).getSelection(), 0);
+        return Math.max(((ComboBox) popup.requireWidget(id)).getSelection(), 0);
     }
 
 

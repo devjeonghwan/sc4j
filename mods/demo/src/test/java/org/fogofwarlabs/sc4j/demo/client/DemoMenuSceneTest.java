@@ -49,16 +49,16 @@ final class DemoMenuSceneTest {
 
             scenario.getClient().setDisplayScale(DisplayScale.of(scale, 1));
             scenario.runFrame();
-            DemoDialogAssert.assertShownWhole(scenario.getClient(), menu.requireDialog(), "the main menu");
+            DemoDialogAssert.assertShownWhole(scenario.getClient(), menu.requireLayer(), "the main menu");
 
             GameSetupScene setup = show(scenario, new GameSetupScene(demo, menu));
 
-            DemoDialogAssert.assertShownWhole(scenario.getClient(), setup.requireDialog(), "the game setup");
+            DemoDialogAssert.assertShownWhole(scenario.getClient(), setup.requireLayer(), "the game setup");
 
             GameFileListScene replays = show(scenario, GameFileListScene.createReplayList("Replays", demo.getTheme(), DemoClient.REPLAY_FOLDER,
                                                                                           DemoRules.TICK_RATE, menu));
 
-            DemoDialogAssert.assertShownWhole(scenario.getClient(), replays.getDialog(), "the replay list");
+            DemoDialogAssert.assertShownWhole(scenario.getClient(), replays.getLayer(), "the replay list");
 
             show(scenario, menu);
 
@@ -67,19 +67,19 @@ final class DemoMenuSceneTest {
             });
 
             scenario.runFrame();
-            DemoDialogAssert.assertShownWhole(scenario.getClient(), options.requireDialog(), "the options");
+            DemoDialogAssert.assertShownWhole(scenario.getClient(), options.requireLayer(), "the options");
             options.close();
             scenario.runFrame();
 
             OutcomeScene outcome = show(scenario, new OutcomeScene(demo, menu, PlayerOutcome.VICTORY, demo.getContent().getFactions().getFirst(),
                                                                    "Ashen Ford", OUTCOME_TICKS, ""));
 
-            DemoDialogAssert.assertShownWhole(scenario.getClient(), outcome.requireDialog(), "the outcome");
-            Assertions.assertEquals(OUTCOME_TIME, outcome.requireControl(OutcomeScene.LENGTH_ID).getText(), "the outcome shows the game time");
+            DemoDialogAssert.assertShownWhole(scenario.getClient(), outcome.requireLayer(), "the outcome");
+            Assertions.assertEquals(OUTCOME_TIME, outcome.requireWidget(OutcomeScene.LENGTH_ID).getText(), "the outcome shows the game time");
 
             NetworkScene network = show(scenario, new NetworkScene(demo, menu, DemoNetworkSettings.ANY_PORTS));
 
-            DemoDialogAssert.assertShownWhole(scenario.getClient(), network.requireDialog(), "the network screen");
+            DemoDialogAssert.assertShownWhole(scenario.getClient(), network.requireLayer(), "the network screen");
 
             scenario.type("h");
             scenario.runFrame();
@@ -87,7 +87,7 @@ final class DemoMenuSceneTest {
 
             NetworkRoomScene room = Assertions.assertInstanceOf(NetworkRoomScene.class, scenario.getScene(), "Host opens a room");
 
-            DemoDialogAssert.assertShownWhole(scenario.getClient(), room.requireDialog(), "the room");
+            DemoDialogAssert.assertShownWhole(scenario.getClient(), room.requireLayer(), "the room");
         }
     }
 }

@@ -3,10 +3,17 @@ package org.fogofwarlabs.sc4j.engine.replay;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentityException;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
+import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
+import org.fogofwarlabs.sc4j.engine.file.GameRecording;
+import org.fogofwarlabs.sc4j.engine.file.PlaybackInputs;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -53,6 +60,41 @@ final class EngineReplayFormatTest {
         Assertions.assertEquals(ReplayGameScenario.ORDER_TICKS.length, read.getCommandCount());
         Assertions.assertEquals((TICK_COUNT - 1) / ReplayGameScenario.CHECKPOINT_INTERVAL, read.getCheckpointCount());
         Assertions.assertArrayEquals(contents, this.format.write(read));
+    }
+
+    @Test
+    void a_recording_of_the_file_format_plays_back_through_the_format() throws IOException {
+        GameFileFormat<?> fileFormat = this.format;
+        Game recordedGame = this.scenario.createGame(this.scenario.createSetup(ReplayGameScenario.SEED));
+        Simulation recording = new Simulation(recordedGame);
+        GameRecording recorder = fileFormat.createRecording(recordedGame, ReplayGameScenario.CHECKPOINT_INTERVAL);
+
+        Assertions.assertNotNull(recorder);
+
+        recording.setRecorder(recorder);
+
+        while (recording.getTick() < TICK_COUNT) {
+            recording.tick();
+        }
+
+        GamePlayback playback = fileFormat.readPlayback(recorder.write());
+
+        Assertions.assertNotNull(playback);
+
+        Game playedGame = this.scenario.createGame(playback.getSetup());
+        PlaybackInputs inputs = playback.createInputs();
+
+        playback.restoreStart(playedGame);
+
+        ReplayPlayer player = new ReplayPlayer(playedGame, inputs, playback.getEndTick());
+
+        while (player.runTick()) {
+            Assertions.assertTrue(playedGame.getClock().getTick() <= TICK_COUNT);
+        }
+
+        Assertions.assertEquals(TICK_COUNT, playback.getEndTick());
+        Assertions.assertEquals(0, inputs.getMismatchCount());
+        Assertions.assertEquals(recordedGame.computeStateHash(), playedGame.computeStateHash());
     }
 
     @Test

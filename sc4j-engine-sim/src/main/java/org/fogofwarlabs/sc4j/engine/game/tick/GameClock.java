@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -30,16 +31,19 @@ public final class GameClock implements StateHashContributor, SnapshotContributo
     private int tick;
     private int gameTime;
     private boolean paused;
+
     private boolean held;
 
     /**
-     * Creates a {@link GameClock} instance before the first tick, not paused.
+     * Creates a {@link GameClock} instance before the first tick, not paused. The game creates its clock.
      */
+    @ApiStatus.Internal
     public GameClock() {
         this.tick     = 0;
         this.gameTime = 0;
         this.paused   = false;
-        this.held     = false;
+
+        this.held = false;
     }
 
     /**

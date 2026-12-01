@@ -149,7 +149,7 @@ final class HostModRegistrationTest {
         HostModRegistration registration = createRegistration();
         UnitType worker = registration.getContent().register(new UnitType(ContentId.of("test", "worker")), new TypeDefinition.Builder<>(UnitType.KIND).build());
 
-        Assertions.assertSame(worker, registration.buildGameDefinition().getContent().getTypes(UnitType.KIND).get(0));
+        Assertions.assertSame(worker, registration.buildGameDefinition().getContentDefinition().getTypes(UnitType.KIND).get(0));
         Assertions.assertThrows(IllegalStateException.class, registration::getContent);
     }
 }

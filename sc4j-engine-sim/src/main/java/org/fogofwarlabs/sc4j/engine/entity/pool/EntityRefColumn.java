@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -111,11 +112,13 @@ public final class EntityRefColumn<E extends Entity> extends Column {
 
 
     /**
-     * Binds the column to the pool of its target kind.
+     * Binds the column to the pool of its target kind. The game binds the reference columns of its pools when it is created; a system binds the
+     * reference columns of a private pool it creates.
      *
      * @param targetPool the pool of the referenced entities
      * @throws IllegalStateException if the column is bound to another pool
      */
+    @ApiStatus.Internal
     public void bind(@NotNull EntityPool<E> targetPool) {
         if (this.pool != null && this.pool != targetPool) {
             throw Exceptions.newIllegalStateException("The reference column {0} is bound to another pool.", this.getKey());

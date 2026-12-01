@@ -8,6 +8,8 @@ import org.fogofwarlabs.sc4j.engine.animation.instruction.Jump;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.ShowFrame;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.Wait;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
+import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
+import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.*;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
@@ -34,6 +36,14 @@ import org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.movement.MotionModel;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
+import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
+import org.fogofwarlabs.sc4j.engine.production.ResearchSystem;
+import org.fogofwarlabs.sc4j.engine.production.StandardConstructionSystem;
+import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
+import org.fogofwarlabs.sc4j.engine.production.StandardResearchSystem;
+import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
+import org.fogofwarlabs.sc4j.engine.projectile.StandardProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.rules.StandardOrders;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRuleset;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
@@ -382,6 +392,20 @@ public final class SkirmishScenario {
     }
 
     /**
+     * @return the supply building of the wardens
+     */
+    public @NotNull UnitType getGranary() {
+        return this.granary;
+    }
+
+    /**
+     * @return the unit producer of the wardens
+     */
+    public @NotNull UnitType getBarracks() {
+        return this.barracks;
+    }
+
+    /**
      * @return the worker of the wardens
      */
     public @NotNull UnitType getKeeper() {
@@ -462,8 +486,8 @@ public final class SkirmishScenario {
     }
 
     /**
-     * Creates the settings of the standard ruleset with the scenario's numbers: its order types, pools, motion model, minimum damage, refunds,
-     * construction start, requirements and computer decision interval, and the start gold. A test changes them before it builds its definition
+     * Creates the settings of the standard ruleset with the scenario's numbers: its order types, pools, motion model, requirements and computer
+     * decision interval, and the start gold. A test changes them before it builds its definition
      * ({@link #createDefinition(MapModel, StandardRulesetSettings)}).
      *
      * @return the created settings builder
@@ -471,18 +495,15 @@ public final class SkirmishScenario {
     public StandardRulesetSettings.@NotNull Builder createSettings() {
         return new StandardRulesetSettings.Builder(this.orders).setPoolCapacities(UNIT_LIMIT, ORDER_LIMIT, PROJECTILE_LIMIT)
                                                                .setMotionModel(MOTION_MODEL)
-                                                               .setMinimumDamage(MINIMUM_DAMAGE)
-                                                               .setMaximumFlightTime(MAXIMUM_FLIGHT_TIME)
-                                                               .setQueueCapacity(QUEUE_CAPACITY)
-                                                               .setRefundPercents(FULL_PERCENT, FULL_PERCENT, CONSTRUCTION_REFUND_PERCENT)
-                                                               .setConstructionStartPercent(CONSTRUCTION_START_PERCENT)
                                                                .setRequirements(this.createRequirements())
                                                                .setDecisionInterval(DECISION_INTERVAL)
                                                                .setStartResources(ResourceCost.of(this.gold, START_GOLD));
     }
 
     /**
-     * Creates the game definition builder of a skirmish on a map with the standard ruleset of given settings and the scenario's content.
+     * Creates the game definition builder of a skirmish on a map with the standard ruleset of given settings, the scenario's numbers of the
+     * combat, projectile, production and construction systems (minimum damage, flight time, queue capacity, refunds and construction start) and
+     * the scenario's content.
      *
      * @param map      the map of the games
      * @param settings the settings of the standard ruleset
@@ -490,9 +511,22 @@ public final class SkirmishScenario {
      */
     public @NotNull GameDefinition.Builder createDefinition(@NotNull MapModel map, @NotNull StandardRulesetSettings settings) {
         GameDefinition.Builder builder = new GameDefinition.Builder().setMaps(reference -> map);
+        OrderType build = settings.getOrders().getBuild();
 
         new StandardRuleset(settings).define(builder);
         this.registerContent(builder.getContent());
+
+        builder.useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setMinimumDamage(MINIMUM_DAMAGE).build())
+               .useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(MAXIMUM_FLIGHT_TIME, MOTION_MODEL))
+               .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(QUEUE_CAPACITY)
+                       .setQueueRefundPercent(FULL_PERCENT)
+                       .build())
+               .useSystem(ResearchSystem.KEY, context -> new StandardResearchSystem(FULL_PERCENT))
+               .useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder()
+                       .setBuildOrder(build)
+                       .setConstructionRefundPercent(CONSTRUCTION_REFUND_PERCENT)
+                       .setConstructionStartPercent(CONSTRUCTION_START_PERCENT)
+                       .build());
 
         return builder;
     }
@@ -590,13 +624,15 @@ public final class SkirmishScenario {
                                  @NotNull MotionProfile motionProfile, @NotNull WeaponType meleeWeapon, @NotNull WeaponType rangedWeapon) {
         content.register(worker, this.createUnit(faction, motionProfile, 6, 40, 50, 60).add(UnitProperties.TAGS, UnitTag.WORKER)
                                                                                        .set(UnitProperties.IDLE_ORDER, this.orders.getIdle())
+                                                                                       .set(UnitProperties.BUILDS, List.of(hall, supply, producer))
                                                                                        .build());
         content.register(hall, this.createBuilding(faction, 3, 600, 400, 600).add(UnitProperties.TAGS, UnitTag.RESOURCE_DEPOT)
                                                                              .set(UnitProperties.CAPACITY_PROVIDED, TypeAmounts.of(this.supply, 10))
+                                                                             .set(UnitProperties.TRAINS, List.of(worker))
                                                                              .build());
         content.register(supply, this.createBuilding(faction, 2, 200, 100, 240).set(UnitProperties.CAPACITY_PROVIDED, TypeAmounts.of(this.supply, 8))
                                                                                .build());
-        content.register(producer, this.createBuilding(faction, 2, 400, 150, 360).build());
+        content.register(producer, this.createBuilding(faction, 2, 400, 150, 360).set(UnitProperties.TRAINS, List.of(melee, ranged)).build());
         content.register(melee, this.createFighter(faction, motionProfile, 70, 50, 150).set(UnitProperties.WEAPONS, List.of(WeaponMount.of(meleeWeapon)))
                                                                                        .set(UnitProperties.ARMOR, 1)
                                                                                        .build());

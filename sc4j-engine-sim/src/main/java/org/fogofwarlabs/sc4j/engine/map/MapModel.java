@@ -11,13 +11,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds what a game needs to know about its map: its name, its grid topology (square or isometric, the tile grid of its terrain), its terrain,
- * the start location of each map player slot, the preplaced units, the content settings that replace initial values of the game's tables, and
- * typed extensions ({@link MapDataKey}) for the data of the map's format or of a mod beyond this model, such as triggers, locations or the tile
- * codes the client draws.
+ * Holds what a game needs to know about its map: its name, its grid topology (square or isometric, the tile grid of its terrain), its terrain, the
+ * start location of each map player slot, the neutral slots, the preplaced units, the content settings that replace initial values of the game's
+ * tables, and typed extensions ({@link MapDataKey}) for the data of the map's format or of a mod beyond this model, such as triggers, locations or
+ * the tile codes the client draws.
  * <p>
- * A loaded map is shared by every game of it, so it does not change after it is built; a game reads it through
- * {@link org.fogofwarlabs.sc4j.engine.game.Game#getMap()} and its systems take the topology and the terrain from it.
+ * A loaded map is shared by every game of it, so it does not change after it is built: building it seals its terrain. A game reads it through
+ * {@link org.fogofwarlabs.sc4j.engine.game.Game#getMap()} and its systems take the topology from it and the terrain from the game's own copy
+ * ({@link org.fogofwarlabs.sc4j.engine.game.Game#getTerrain()}).
  */
 public final class MapModel {
     /**
@@ -28,13 +29,14 @@ public final class MapModel {
         private final @NotNull TerrainGrid terrain;
 
         private final @NotNull List<@NotNull StartLocation> startLocations;
+        private final @NotNull List<@NotNull Integer> neutralSlots;
         private final @NotNull List<@NotNull PreplacedUnit> preplacedUnits;
         private @NotNull ContentSettings contentSettings;
         private final @NotNull List<@NotNull MapDataKey<?>> dataKeys;
         private final @NotNull List<@NotNull Object> dataValues;
 
         /**
-         * Creates a {@link Builder} instance of a map without start locations, preplaced units, content settings and extensions.
+         * Creates a {@link Builder} instance of a map without start locations, neutral slots, preplaced units, content settings and extensions.
          *
          * @param name    the map name
          * @param terrain the terrain, whose tile grid is the map's topology
@@ -44,6 +46,7 @@ public final class MapModel {
             this.terrain = terrain;
 
             this.startLocations  = new ArrayList<>();
+            this.neutralSlots    = new ArrayList<>();
             this.preplacedUnits  = new ArrayList<>();
             this.contentSettings = ContentSettings.EMPTY;
             this.dataKeys        = new ArrayList<>();
@@ -58,6 +61,24 @@ public final class MapModel {
          */
         public @NotNull Builder addStartLocation(@NotNull StartLocation startLocation) {
             this.startLocations.add(startLocation);
+
+            return this;
+        }
+
+        /**
+         * Appends a neutral slot: a map player slot that belongs to the map rather than to a player, such as the owner of the resource
+         * containers. A game setup gives it a neutral player.
+         *
+         * @param slotIndex the map player slot, at least {@code 0}
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if the slot is negative or already a neutral slot
+         */
+        public @NotNull Builder addNeutralSlot(int slotIndex) {
+            if (slotIndex < 0 || this.neutralSlots.contains(slotIndex)) {
+                throw Exceptions.newIllegalArgumentException("Invalid or repeated neutral slot: {0}", slotIndex);
+            }
+
+            this.neutralSlots.add(slotIndex);
 
             return this;
         }
@@ -108,11 +129,13 @@ public final class MapModel {
         }
 
         /**
-         * Builds a {@link MapModel} instance of the values set so far.
+         * Builds a {@link MapModel} instance of the values set so far and seals its terrain ({@link TerrainGrid#seal()}).
          *
          * @return the built {@link MapModel} instance
          */
         public @NotNull MapModel build() {
+            this.terrain.seal();
+
             return new MapModel(this);
         }
     }
@@ -121,6 +144,7 @@ public final class MapModel {
     private final @NotNull TerrainGrid terrain;
 
     private final @NotNull List<@NotNull StartLocation> startLocations;
+    private final @NotNull List<@NotNull Integer> neutralSlots;
     private final @NotNull List<@NotNull PreplacedUnit> preplacedUnits;
     private final @NotNull ContentSettings contentSettings;
     private final @NotNull List<@NotNull MapDataKey<?>> dataKeys;
@@ -131,6 +155,7 @@ public final class MapModel {
         this.terrain = builder.terrain;
 
         this.startLocations  = List.copyOf(builder.startLocations);
+        this.neutralSlots    = List.copyOf(builder.neutralSlots);
         this.preplacedUnits  = List.copyOf(builder.preplacedUnits);
         this.contentSettings = builder.contentSettings;
         this.dataKeys        = List.copyOf(builder.dataKeys);
@@ -163,6 +188,14 @@ public final class MapModel {
      */
     public @NotNull List<@NotNull StartLocation> getStartLocations() {
         return this.startLocations;
+    }
+
+    /**
+     * @return the neutral slots in map order, unmodifiable: the map player slots that belong to the map rather than to a player, which a game
+     *         setup gives neutral players
+     */
+    public @NotNull List<@NotNull Integer> getNeutralSlots() {
+        return this.neutralSlots;
     }
 
     /**

@@ -105,12 +105,13 @@ public final class StandardComputerPlayerSystem implements ComputerPlayerSystem,
         List<ComputerController> created = new ArrayList<>();
         ComputerController[] byPlayer = new ComputerController[game.getPlayerCount()];
 
-        for (PlayerSlot slot : game.getPlayers()) {
-            if (slot.getControllerKind() != ControllerKind.COMPUTER || slot.getSlotIndex() >= byPlayer.length) {
+        for (Player player : game.getPlayers()) {
+            PlayerSlot slot = game.findSlot(player);
+
+            if (slot == null || slot.getControllerKind() != ControllerKind.COMPUTER) {
                 continue;
             }
 
-            Player player = game.getPlayer(slot.getSlotIndex());
             ComputerController controller = this.factory.create(game, player);
 
             if (controller.getPlayer() != player) {
@@ -118,7 +119,7 @@ public final class StandardComputerPlayerSystem implements ComputerPlayerSystem,
             }
 
             created.add(controller);
-            byPlayer[slot.getSlotIndex()] = controller;
+            byPlayer[player.getIndex()] = controller;
         }
 
         this.controllers         = created.toArray(new ComputerController[0]);

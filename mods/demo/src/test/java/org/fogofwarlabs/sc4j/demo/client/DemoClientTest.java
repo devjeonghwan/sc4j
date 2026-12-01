@@ -8,7 +8,7 @@ import org.fogofwarlabs.sc4j.engine.client.command.ConstructAction;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
-import org.fogofwarlabs.sc4j.engine.client.game.GameTimeUtils;
+import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.client.hud.CommandButton;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudStyles;
 import org.fogofwarlabs.sc4j.engine.client.hud.ProductionQueuePanel;

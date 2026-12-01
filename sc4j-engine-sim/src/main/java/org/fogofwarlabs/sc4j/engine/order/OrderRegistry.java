@@ -28,7 +28,7 @@ public final class OrderRegistry<B extends OrderBehavior<?>> {
     private final @NotNull FrozenSlotTable<B> behaviors;
 
     /**
-     * Creates an empty {@link OrderRegistry} instance over an order type registry.
+     * Creates an {@link OrderRegistry} instance without behaviors over an order type registry.
      *
      * @param types the order types, whose indices are the slots
      */

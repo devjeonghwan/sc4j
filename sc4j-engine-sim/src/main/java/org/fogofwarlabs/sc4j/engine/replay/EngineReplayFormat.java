@@ -8,10 +8,13 @@ import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
+import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
+import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.file.IdentityFileFrame;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -22,6 +25,7 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.LongSupplier;
 
 /**
  * Writes and reads the engine replay format, the default replay {@link GameFileFormat} of a mod without its own: the identity of the recording
@@ -99,6 +103,60 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
      * The byte of a replay recorded from a later tick, before its start snapshot.
      */
     private static final int START_SNAPSHOT = 1;
+
+    /**
+     * Records a game in the engine replay format: a replay recorder whose replay the format writes.
+     */
+    private static final class Recording implements GameRecording {
+        private final @NotNull EngineReplayFormat format;
+        private final @NotNull ReplayRecorder recorder;
+
+        /**
+         * Creates a {@link Recording} instance.
+         *
+         * @param format   the format that writes the file
+         * @param recorder the recorder of the game
+         */
+        private Recording(@NotNull EngineReplayFormat format, @NotNull ReplayRecorder recorder) {
+            this.format   = format;
+            this.recorder = recorder;
+        }
+
+        /**
+         * Called once per recorded tick, before the tick's commands.
+         *
+         * @param tick     the tick
+         * @param tickHash supplies the state hash of the tick on demand: the game's state hash between ticks, before the tick's commands
+         *                 ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#computeTickHash()})
+         */
+        @Override
+        public void recordTick(int tick, @NotNull LongSupplier tickHash) {
+            this.recorder.recordTick(tick, tickHash);
+        }
+
+        /**
+         * Submits one command of a player.
+         *
+         * @param <C>     the command class
+         * @param player  the issuing player
+         * @param type    the command type
+         * @param command the command
+         */
+        @Override
+        public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
+            this.recorder.submit(player, type, command);
+        }
+
+        /**
+         * Writes the file of the game recorded so far.
+         *
+         * @return the file contents in the format that created the recording
+         */
+        @Override
+        public byte @NotNull [] write() {
+            return this.format.write(this.recorder.createReplay());
+        }
+    }
 
     private static int readEndTick(@NotNull DataInputStream input) throws IOException {
         int endTick = input.readInt();
@@ -195,6 +253,38 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
         StateSnapshot start = game.getClock().getTick() == 0 ? null : StateSnapshot.capture(game);
 
         return new ReplayRecorder(this.identity, game.getSetup(), start, checkpointInterval);
+    }
+
+    /**
+     * Creates the recording of a game from its tick on, set as the recorder of the game's simulation before the next tick; a format that
+     * records no games, such as a saved game format, has none.
+     * <p>
+     * The recording is a {@link #createRecorder recorder} of the engine replay format that writes its replay with {@link #write}.
+     *
+     * @param game               the game, between ticks
+     * @param checkpointInterval the ticks between two state hash checkpoints, {@code 0} for none; a format without checkpoints ignores it
+     * @return the created recording
+     * @throws IllegalArgumentException if the interval is negative
+     * @throws IllegalStateException    if a system of the game contributes to the state hash but writes no snapshot
+     */
+    @Override
+    public @NotNull GameRecording createRecording(@NotNull Game game, int checkpointInterval) {
+        return new Recording(this, this.createRecorder(game, checkpointInterval));
+    }
+
+    /**
+     * Reads a replay file for playback; a format that records no games, such as a saved game format, plays none back.
+     * <p>
+     * The playback is the replay {@link #read} reads.
+     *
+     * @param contents the file contents
+     * @return the created playback
+     * @throws SessionIdentityException if the replay was recorded by another session identity
+     * @throws IOException              if the contents are no readable replay of this format for the running mod
+     */
+    @Override
+    public @NotNull GamePlayback readPlayback(byte @NotNull [] contents) throws IOException {
+        return this.read(contents);
     }
 
     /**

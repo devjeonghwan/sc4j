@@ -4,7 +4,7 @@
  * <p>
  * {@link org.fogofwarlabs.sc4j.engine.content.property.TypeProperty} is the base of every family: {@code int}, {@code boolean}, a reference
  * to a type of another kind, a cost per resource kind, an amount per type of another kind, a set of types of another kind, a footprint, a
- * collision shape, an enum tag set, a reference per enum key, a constant list of references and a constant value object with its own reader.
+ * collision shape, a constant list of references and a constant value object with its own reader.
  * The engine declares its own fields with them, and a mod declares its fields for any kind the same way; a mod may also add a family of its own
  * by extending {@code TypeProperty}. The content registry gives each property its position in its kind as its index, through which a table
  * finds the column of the property without a search.

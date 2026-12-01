@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.engine.path;
 
 import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
-import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
+import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Arrays;
@@ -39,6 +39,7 @@ final class WalkClearance {
      */
     private static final int SAMPLES_PER_CELL = 2;
 
+    private final @NotNull MovementLayer layer;
     private final @NotNull GridTopology cells;
     private final int columnCount;
     private final int cellCount;
@@ -61,13 +62,14 @@ final class WalkClearance {
     /**
      * Creates a {@link WalkClearance} instance over the walk cells of a terrain without structures.
      *
-     * @param terrain the terrain
+     * @param terrain the terrain of the game
      * @param layer   the movement layer whose passability blocks the cells it does not pass
      */
-    WalkClearance(@NotNull TerrainGrid terrain, @NotNull MovementLayer layer) {
+    WalkClearance(@NotNull GameTerrain terrain, @NotNull MovementLayer layer) {
         GridTopology walkCells = terrain.getWalkGrid();
         int count = walkCells.getColumnCount() * walkCells.getRowCount();
 
+        this.layer          = layer;
         this.cells          = walkCells;
         this.columnCount    = walkCells.getColumnCount();
         this.cellCount      = count;
@@ -100,11 +102,11 @@ final class WalkClearance {
                                                                               : OUTSIDE;
             }
 
-            this.centerX[cell]        = walkCells.getCenterX(column, row);
-            this.centerY[cell]        = walkCells.getCenterY(column, row);
-            this.terrainBlocked[cell] = !terrain.isPassable(layer, column, row);
+            this.centerX[cell] = walkCells.getCenterX(column, row);
+            this.centerY[cell] = walkCells.getCenterY(column, row);
         }
 
+        this.readTerrain(terrain);
         this.update();
     }
 
@@ -220,7 +222,22 @@ final class WalkClearance {
     }
 
     /**
-     * Recomputes the clearance and the components if a structure footprint changed which cells are blocked since the last update.
+     * Reads which cells the terrain blocks for the movement layer again, after the terrain changed; the next {@link #update} recomputes the
+     * clearance and the components.
+     *
+     * @param terrain the terrain of the game
+     */
+    void readTerrain(@NotNull GameTerrain terrain) {
+        for (int cell = 0; cell < this.cellCount; cell++) {
+            this.terrainBlocked[cell] = !terrain.isPassable(this.layer, this.getColumn(cell), this.getRow(cell));
+        }
+
+        this.changed = true;
+    }
+
+    /**
+     * Recomputes the clearance and the components if the terrain or a structure footprint changed which cells are blocked since the last
+     * update.
      */
     void update() {
         if (!this.changed) {

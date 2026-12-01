@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
-import org.fogofwarlabs.sc4j.engine.client.game.GameTimeUtils;
+import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.ui.Button;

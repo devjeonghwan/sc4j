@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -25,12 +26,12 @@ import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.movement.Direction;
 import org.fogofwarlabs.sc4j.engine.movement.MotionModel;
-import org.fogofwarlabs.sc4j.engine.movement.MotionProfileProperties;
+import org.fogofwarlabs.sc4j.engine.movement.MotionProfileSource;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementFlag;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMotionStep;
-import org.fogofwarlabs.sc4j.engine.movement.TableMotionProfileProperties;
+import org.fogofwarlabs.sc4j.engine.movement.TableMotionProfileSource;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -64,6 +65,11 @@ import java.util.List;
  * state is columns of the projectile pool, part of the pool's hash and snapshot.
  */
 public final class StandardProjectileSystem implements ProjectileSystem {
+    /**
+     * The ticks a projectile flies at most in the standard ruleset.
+     */
+    public static final int DEFAULT_MAXIMUM_FLIGHT_TIME = 120;
+
     private static final @NotNull ColumnKey<IntColumn> WEAPON = ColumnKey.ofInt("projectile.weapon", TypeRegistry.NO_INDEX, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<EntityRefColumn<Unit>> SOURCE_UNIT = EntityRefColumn.key("projectile.source-unit", Unit.KIND,
                                                                                                     ColumnReset.ON_ALLOCATE);
@@ -85,9 +91,9 @@ public final class StandardProjectileSystem implements ProjectileSystem {
     private final @NotNull StandardMotionStep step;
 
     private @Nullable Game game;
-    private @Nullable EntityPool<Projectile> projectiles;
+    private @Nullable EntityAllocator<Projectile> projectiles;
     private @Nullable MotionState motion;
-    private @Nullable MotionProfileProperties properties;
+    private @Nullable MotionProfileSource properties;
     private @Nullable CombatSystem combat;
     private @Nullable MovementSystem movement;
     private @Nullable HookList<ProjectileEndHook> endedHooks;
@@ -135,7 +141,7 @@ public final class StandardProjectileSystem implements ProjectileSystem {
      */
     @Override
     public int getActiveCount() {
-        return requireAttached(this.projectiles).getAllocatedCount();
+        return requireAttached(this.projectiles).getPool().getAllocatedCount();
     }
 
     /**
@@ -159,7 +165,7 @@ public final class StandardProjectileSystem implements ProjectileSystem {
         TypeRegistry<WeaponType> weaponTypes = requireAttached(this.game).getContent().getDefinition().getTypes(WeaponType.KIND);
         int index = projectile.getIndex();
 
-        return requireAttached(this.projectiles).isAllocated(index) ? weaponTypes.resolve(requireAttached(this.weapons).get(index)) : null;
+        return requireAttached(this.projectiles).getPool().isAllocated(index) ? weaponTypes.resolve(requireAttached(this.weapons).get(index)) : null;
     }
 
 
@@ -184,20 +190,21 @@ public final class StandardProjectileSystem implements ProjectileSystem {
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the projectile pool with its motion state and columns, the motion profile table, the combat and movement systems and the
-     * {@link ProjectileSystem#PROJECTILE_ENDED} hooks.
+     * Claims the allocator of the projectile pool and binds the pool with its motion state and columns, the motion profile table, the combat and
+     * movement systems and the {@link ProjectileSystem#PROJECTILE_ENDED} hooks.
      *
      * @param game the game
      * @throws IllegalStateException if the game has no combat system or no movement system
      */
     @Override
     public void attach(@NotNull Game game) {
-        EntityPool<Projectile> pool = game.getPool(Projectile.KIND);
+        EntityAllocator<Projectile> allocator = game.claimAllocator(Projectile.KIND);
+        EntityPool<Projectile> pool = allocator.getPool();
 
         this.game        = game;
-        this.projectiles = pool;
+        this.projectiles = allocator;
         this.motion      = new MotionState(pool, game.getContent().getDefinition().getTypes(MotionProfile.KIND), this.motionModel.getDirectionResolution());
-        this.properties  = new TableMotionProfileProperties(game.getContent().getTable(MotionProfile.KIND));
+        this.properties  = new TableMotionProfileSource(game.getContent().getTable(MotionProfile.KIND));
         this.combat      = game.getSystem(CombatSystem.KEY);
         this.movement    = game.getSystem(MovementSystem.KEY);
         this.endedHooks  = game.getHooks(PROJECTILE_ENDED);
@@ -283,9 +290,9 @@ public final class StandardProjectileSystem implements ProjectileSystem {
      */
     @Override
     public void run(@NotNull Game game) {
-        EntityPool<Projectile> pool = requireAttached(this.projectiles);
+        EntityPool<Projectile> pool = requireAttached(this.projectiles).getPool();
         MotionState state = requireAttached(this.motion);
-        MotionProfileProperties attachedProperties = requireAttached(this.properties);
+        MotionProfileSource attachedProperties = requireAttached(this.properties);
         IntColumn attachedFlightTimes = requireAttached(this.flightTimes);
         Projectile projectile = pool.getFirstUsed();
 

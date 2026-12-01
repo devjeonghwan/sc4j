@@ -1,6 +1,5 @@
-package org.fogofwarlabs.sc4j.engine.client.game;
+package org.fogofwarlabs.sc4j.engine.game;
 
-import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.params.ParameterizedTest;

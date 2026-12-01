@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.engine.client.game;
+package org.fogofwarlabs.sc4j.engine.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
@@ -6,9 +6,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Watches the simulation ticks of a client for a tick that does not return: when one tick has run longer than the stall time, a daemon thread
- * logs the simulation thread's stack once at {@code WARN} as {@code SIM STALL} and then runs the stall listener ({@link #setStallListener}) on its
- * own thread, for example to save the running game's replay ({@link ReplayAutosave#saveStalled}) before the user closes the window.
+ * Watches the simulation ticks of a game this machine runs for a tick that does not return: when one tick has run longer than the stall time, a
+ * daemon thread logs the simulation thread's stack once at {@code WARN} as {@code SIM STALL} and then runs the stall listener
+ * ({@link #setStallListener}) on its own thread, for example to save the running game's replay
+ * ({@link org.fogofwarlabs.sc4j.engine.replay.ReplayAutosave#saveStalled}) before the process ends.
  * <p>
  * The simulation thread marks each tick with {@link #begin} and {@link #end}; the watchdog reads only these marks and never touches the game.
  * Its thread starts with the first tick and ends with {@link #close}.

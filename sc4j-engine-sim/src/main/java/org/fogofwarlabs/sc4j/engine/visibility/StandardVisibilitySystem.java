@@ -25,7 +25,7 @@ import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
-import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
+import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -94,7 +94,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     private @NotNull BooleanColumn cloaked;
     private @Nullable PlayerRelations relations;
     private @Nullable GridTopology cells;
-    private @Nullable TerrainGrid terrain;
+    private @Nullable GameTerrain terrain;
     private int wordCount;
 
     private long @NotNull [] visible;
@@ -102,6 +102,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     private long @NotNull [] detections;
 
     private int @NotNull [] cellElevations;
+    private int terrainChangeCount;
     private int @NotNull [] reachMarks;
     private int @NotNull [] reachRings;
     private int reachMark;
@@ -123,10 +124,11 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
         this.explored   = new long[0];
         this.detections = new long[0];
 
-        this.cellElevations = new int[0];
-        this.reachMarks     = new int[0];
-        this.reachRings     = new int[0];
-        this.reachMark      = 0;
+        this.cellElevations     = new int[0];
+        this.terrainChangeCount = 0;
+        this.reachMarks         = new int[0];
+        this.reachRings         = new int[0];
+        this.reachMark          = 0;
     }
 
     /**
@@ -147,15 +149,15 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
      * Binds the unit pool with the cloaked flag column, the content, the player relations and the map of the game, creates the words of the
-     * cells and the units for its player count and reads the elevation of every cell from the terrain.
+     * cells and the units for its player count and reads the elevation of every cell from the game's terrain.
      *
      * @param game the game
      * @throws IllegalStateException if the game has no map
      */
     @Override
     public void attach(@NotNull Game game) {
-        MapModel map = game.getMap();
-        GridTopology topology = map.getTopology();
+        GridTopology topology = game.getMap().getTopology();
+        GameTerrain gameTerrain = game.getTerrain();
         int cellCount = topology.getColumnCount() * topology.getRowCount();
 
         this.units     = game.getPool(Unit.KIND);
@@ -164,17 +166,20 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
         this.cloaked   = this.units.getColumn(CLOAKED);
         this.relations = game.getRelations();
         this.cells     = topology;
-        this.terrain   = map.getTerrain();
+        this.terrain   = gameTerrain;
         this.wordCount = PlayerSet.getWordCount(game.getPlayerCount());
 
         this.visible    = new long[cellCount * this.wordCount];
         this.explored   = new long[cellCount * this.wordCount];
         this.detections = new long[(this.units.getCapacity() + 1) * this.wordCount];
 
-        this.cellElevations = this.findCellElevations(map.getTerrain(), topology);
-        this.reachMarks     = new int[cellCount];
-        this.reachRings     = new int[cellCount];
-        this.reachMark      = 0;
+        this.cellElevations     = new int[cellCount];
+        this.terrainChangeCount = gameTerrain.getChangeCount();
+        this.reachMarks         = new int[cellCount];
+        this.reachRings         = new int[cellCount];
+        this.reachMark          = 0;
+
+        this.readCellElevations(gameTerrain, topology);
     }
 
     /**
@@ -289,7 +294,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     @Override
     public void updateSight(@NotNull Unit unit) {
         GridTopology topology = requireAttached(this.cells);
-        TerrainGrid attachedTerrain = requireAttached(this.terrain);
+        GameTerrain attachedTerrain = requireAttached(this.terrain);
         Player owner = unit.getOwner();
         int sightRange = this.getSightRange(unit);
         int x = unit.getPositionX();
@@ -299,6 +304,12 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
 
         if (owner == null || sightRange <= 0 || !topology.contains(column, row)) {
             return;
+        }
+
+        if (attachedTerrain.getChangeCount() != this.terrainChangeCount) {
+            this.terrainChangeCount = attachedTerrain.getChangeCount();
+
+            this.readCellElevations(attachedTerrain, topology);
         }
 
         PlayerSet recipients = requireAttached(this.relations).getVisionRecipients(owner);
@@ -423,11 +434,13 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     }
 
     /**
-     * Finds the elevation of every cell of the topology: the highest elevation of the walk cells whose centres lie in it.
+     * Reads the elevation of every cell of the topology from the terrain: the highest elevation of the walk cells whose centres lie in it.
      */
-    private int @NotNull [] findCellElevations(@NotNull TerrainGrid attachedTerrain, @NotNull GridTopology topology) {
+    private void readCellElevations(@NotNull GameTerrain attachedTerrain, @NotNull GridTopology topology) {
         GridTopology walkCells = attachedTerrain.getWalkGrid();
-        int[] elevations = new int[topology.getColumnCount() * topology.getRowCount()];
+        int[] elevations = this.cellElevations;
+
+        Arrays.fill(elevations, 0);
 
         for (int walkRow = 0; walkRow < walkCells.getRowCount(); walkRow++) {
             for (int walkColumn = 0; walkColumn < walkCells.getColumnCount(); walkColumn++) {
@@ -443,8 +456,6 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
                 }
             }
         }
-
-        return elevations;
     }
 
     /**

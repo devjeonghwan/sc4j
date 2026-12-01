@@ -114,6 +114,11 @@ final class ReplaceableSystemsTest {
         }
 
         @Override
+        public void place(@NotNull Unit unit, int x, int y) {
+            unit.setPosition(x, y);
+        }
+
+        @Override
         public void setDestination(@NotNull Unit unit, int x, int y) {
             this.destinationX[unit.getIndex()] = x;
             this.destinationY[unit.getIndex()] = y;

@@ -1,5 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.action;
 
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.property.ReferenceListProperty;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.TechType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -20,12 +24,15 @@ import org.fogofwarlabs.sc4j.engine.production.ResearchSystem;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.List;
+
 /**
  * Does what a player asks of the game: issue an order, train, research, upgrade, build, cancel, set a rally point, surrender. The engine commands
  * and the computer players act through it alike, so an action is validated once, by the same rules, whoever asks: the player must own the acting
  * unit, and the game's systems check the rest (the order validator of the order system, {@link OrderSystem#checkOrder}; requirements, costs,
- * capacity, queue room and sites, {@link ProductionSystem#checkTraining} and the other checks). Every action returns the verdict of what it did; a refused action changes nothing. The checks without action tell the client and
- * the computer players beforehand what an action would answer.
+ * capacity, queue room and sites, {@link ProductionSystem#checkTraining} and the other checks). Every action returns the verdict of what it did;
+ * a refused action changes nothing. The checks without action tell the client and the computer players beforehand what an action would answer,
+ * and the offers say what a unit makes at all, as the content of its type lists it ({@link #getTrainingOffers} and the others).
  * <p>
  * The game owns one ({@link Game#getPlayerActions()}); it uses the game's order, production, research, construction and rally point systems,
  * which are always registered (the game definition registers their defaults when a mod leaves one out).
@@ -35,6 +42,8 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class PlayerActions {
     private final @NotNull GameOutcome outcome;
+    private final @NotNull ContentDefinition content;
+
     private final @NotNull OrderSystem orders;
     private final @NotNull ProductionSystem production;
     private final @NotNull ResearchSystem research;
@@ -49,6 +58,7 @@ public final class PlayerActions {
     @ApiStatus.Internal
     public PlayerActions(@NotNull Game game) {
         this.outcome = game.getOutcome();
+        this.content = game.getContentDefinition();
 
         this.orders       = game.getSystem(OrderSystem.KEY);
         this.production   = game.getSystem(ProductionSystem.KEY);
@@ -56,6 +66,59 @@ public final class PlayerActions {
         this.construction = game.getSystem(ConstructionSystem.KEY);
         this.rallyPoints  = game.getSystem(RallyPoints.KEY);
     }
+
+    /**
+     * Returns the unit types a unit trains, as the content of its type lists them ({@link UnitProperties#TRAINS}): what a command card offers it
+     * to train. Whether an offer is accepted now is {@link #checkTraining}; whether it can be met at all is the verdict's
+     * {@link ActionVerdict#isAttainable()}. Allocates nothing.
+     *
+     * @param unit the unit
+     * @return the unit types in content order, unmodifiable, empty for a unit without type
+     */
+    public @NotNull List<@NotNull UnitType> getTrainingOffers(@NotNull Unit unit) {
+        return this.getOffers(unit, UnitProperties.TRAINS);
+    }
+
+    /**
+     * Returns the building types a worker constructs, as the content of its type lists them ({@link UnitProperties#BUILDS}): what a command card
+     * offers it to build. Whether an offer is accepted now is {@link #checkConstruction(Player, Unit, UnitType)}. Allocates nothing.
+     *
+     * @param worker the worker
+     * @return the building types in content order, unmodifiable, empty for a unit without type
+     */
+    public @NotNull List<@NotNull UnitType> getConstructionOffers(@NotNull Unit worker) {
+        return this.getOffers(worker, UnitProperties.BUILDS);
+    }
+
+    /**
+     * Returns the techs a unit researches, as the content of its type lists them ({@link UnitProperties#RESEARCHES}): what a command card offers
+     * it to research. Whether an offer is accepted now is {@link #checkResearch}. Allocates nothing.
+     *
+     * @param unit the unit
+     * @return the techs in content order, unmodifiable, empty for a unit without type
+     */
+    public @NotNull List<@NotNull TechType> getResearchOffers(@NotNull Unit unit) {
+        return this.getOffers(unit, UnitProperties.RESEARCHES);
+    }
+
+    /**
+     * Returns the upgrades a unit researches the levels of, as the content of its type lists them ({@link UnitProperties#UPGRADES}): what a
+     * command card offers it to upgrade. Whether an offer is accepted now is {@link #checkUpgrade}. Allocates nothing.
+     *
+     * @param unit the unit
+     * @return the upgrades in content order, unmodifiable, empty for a unit without type
+     */
+    public @NotNull List<@NotNull UpgradeType> getUpgradeOffers(@NotNull Unit unit) {
+        return this.getOffers(unit, UnitProperties.UPGRADES);
+    }
+
+    private <T extends ContentType> @NotNull List<@NotNull T> getOffers(@NotNull Unit unit, @NotNull ReferenceListProperty<T> property) {
+        UnitType type = unit.getType();
+        List<T> offers = type != null ? this.content.getDefinition(type).get(property) : null;
+
+        return offers != null ? offers : List.of();
+    }
+
 
     /**
      * Checks whether a player may give a unit an order: the player owns the unit, then the order system's check ({@link OrderSystem#checkOrder}).

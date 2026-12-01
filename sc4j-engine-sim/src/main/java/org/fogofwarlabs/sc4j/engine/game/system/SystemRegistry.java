@@ -20,7 +20,7 @@ public final class SystemRegistry {
     private final @NotNull List<@NotNull SystemFactory<?>> factories;
 
     /**
-     * Creates an empty {@link SystemRegistry} instance.
+     * Creates a {@link SystemRegistry} instance without registrations.
      */
     public SystemRegistry() {
         this.keys      = new ArrayList<>();

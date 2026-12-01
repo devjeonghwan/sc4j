@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.engine.client.game;
+package org.fogofwarlabs.sc4j.engine.replay;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.jetbrains.annotations.NotNull;
@@ -10,10 +10,11 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
 /**
- * Saves the replays of a client's live games without the user asking: the automatic file once at the end of each game ({@link #saveAtEnd}), the
- * same file earlier from the {@link SimulationWatchdog}'s thread while a tick stalls ({@link #saveStalled}), so a game whose window is then closed
- * keeps its replay, and a copy under a name the user chose ({@link #saveCopy}). The mod names the file and writes the replay in its own format
- * ({@link ReplayWriter}); this class owns whether the running game's replay was written and which file the last game wrote.
+ * Saves the replays of the live games this machine runs without the user asking: the automatic file once at the end of each game
+ * ({@link #saveAtEnd}), the same file earlier from the thread of a {@link org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog} while a tick
+ * stalls ({@link #saveStalled}), so a game whose process then ends keeps its replay, and a copy under a name the user chose ({@link #saveCopy}). The
+ * mod names the file and writes the replay in its own format ({@link ReplayWriter}); this class owns whether the running game's replay was written
+ * and which file the last game wrote.
  */
 public final class ReplayAutosave {
     private static final @NotNull Logger LOGGER = Logger.of(ReplayAutosave.class);

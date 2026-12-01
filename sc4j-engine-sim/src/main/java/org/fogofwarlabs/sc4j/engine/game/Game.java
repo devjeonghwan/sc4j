@@ -6,9 +6,11 @@ import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
@@ -34,6 +36,7 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotSubject;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -46,15 +49,15 @@ import java.util.List;
  * phases the mod registered.
  * <p>
  * {@link #create} builds a game in this fixed order: the pool capacities (the definition's, with those of the setup replacing them), the random
- * generator from the setup seed, the game clock, the content tables, one {@link Player} per player slot of the setup, the player relations from
- * the teams of the setup ({@link #getRelations}), the map the setup names from the definition's maps ({@link #findMap}), the unit bounds over
- * the content tables ({@link #getUnitBounds}), the systems in registration order, the column declarations of the systems in registration
- * order ({@link GameSystem#declareColumns}), one pool per entity kind in kind registration order with the definition's columns of the kind and
- * then the declared ones, the binding of every reference column to the pool of its target kind, the hooks in registration order, the game
- * outcome ({@link #getOutcome}), the unit lifecycle with every system that is a {@link UnitLifecycleListener} subscribed in registration order,
- * the player actions ({@link #getPlayerActions}), the tick phases, the tick runner, then the attach of every system in registration order, the
- * attach of every hook that is a system in registration order, the definition's initializers in registration order, and last, for a game with a
- * map, the definition's map populator ({@link org.fogofwarlabs.sc4j.engine.map.MapPopulator}).
+ * generator from the setup seed, the game clock, the content tables, one {@link Player} per player slot of the setup, the player relations from the
+ * teams of the setup ({@link #getRelations}), the map the setup names from the definition's maps ({@link #findMap}) with the game's copy of its
+ * terrain ({@link #getTerrain}), the unit bounds over the content tables ({@link #getUnitBounds}), the systems in registration order, the column
+ * declarations of the systems in registration order ({@link GameSystem#declareColumns}), one pool per entity kind in kind registration order with the
+ * definition's columns of the kind and then the declared ones, the binding of every reference column to the pool of its target kind, the hooks in
+ * registration order, the game outcome ({@link #getOutcome}), the unit lifecycle with every system that is a {@link UnitLifecycleListener} subscribed
+ * in registration order, the player actions ({@link #getPlayerActions}), the tick phases, the tick runner, then the attach of every system in
+ * registration order, the attach of every hook that is a system in registration order, the definition's initializers in registration order, and last,
+ * for a game with a map, the definition's map populator ({@link org.fogofwarlabs.sc4j.engine.map.MapPopulator}).
  * <p>
  * The player relations start from the setup: two players whose setup slots are not neutral are allies sharing their vision when the slots'
  * teams are equal and enemies otherwise; every other pair is neutral. The participants of the game outcome are the players of the setup slots
@@ -66,14 +69,15 @@ import java.util.List;
  * gets them with {@link #getSystem} and needs no check whether they exist.
  * <p>
  * {@link #computeStateHash()} mixes, in this order: the game clock, the random generator (its state, not its active flag), the content tables
- * (nothing for an empty content), the player relations, the game outcome, the pools in kind registration order, then every system that is a
- * {@link StateHashContributor}, in registration order. Taken between ticks with the clock at tick {@code n}, it is the state hash of tick {@code n},
- * before the tick's commands: the one hash that network sessions, replay checkpoints and state snapshots use.
+ * (nothing for an empty content), the player relations, the game outcome, the game's terrain (nothing for a game without map), the pools in kind
+ * registration order, then every system that is a {@link StateHashContributor}, in registration order. Taken between ticks with the clock at tick
+ * {@code n}, it is the state hash of tick {@code n}, before the tick's commands: the one hash that network sessions, replay checkpoints and state
+ * snapshots use.
  * <p>
  * {@link #writeSnapshot} writes the state snapshot ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot}) in the same order: the game
- * clock, the random generator's saved state, the content tables, the player relations, the game outcome, the pools, then every system that is a
- * {@link SnapshotContributor}, in registration order. A system that contributes to the state hash but not to the snapshot makes the game unable to
- * write or read one.
+ * clock, the random generator's saved state, the content tables, the player relations, the game outcome, the terrain, the pools, then every system
+ * that is a {@link SnapshotContributor}, in registration order. A system that contributes to the state hash but not to the snapshot makes the game
+ * unable to write or read one.
  */
 public final class Game implements SnapshotSubject {
     /**
@@ -90,7 +94,7 @@ public final class Game implements SnapshotSubject {
          * @param definition the definition of the new game
          */
         PoolColumns(@NotNull GameDefinition definition) {
-            this.content = definition.getContent();
+            this.content = definition.getContentDefinition();
             this.kinds   = definition.getEntityKinds();
             this.columns = new ArrayList<>(this.kinds.size());
 
@@ -100,10 +104,10 @@ public final class Game implements SnapshotSubject {
         }
 
         /**
-         * @return the content of the new game, for a system whose columns depend on it (such as one column per weapon mount)
+         * @return the content definition of the new game, for a system whose columns depend on it (such as one column per weapon mount)
          */
         @Override
-        public @NotNull ContentDefinition getContent() {
+        public @NotNull ContentDefinition getContentDefinition() {
             return this.content;
         }
 
@@ -186,6 +190,16 @@ public final class Game implements SnapshotSubject {
         }
     }
 
+    private static @NotNull List<@NotNull Player> createPlayers(int count) {
+        Player[] players = new Player[count];
+
+        for (int index = 0; index < count; index++) {
+            players[index] = new Player(index);
+        }
+
+        return List.of(players);
+    }
+
     private static @NotNull StateHashContributor @NotNull [] collectContributors(@NotNull SystemSet systems) {
         List<StateHashContributor> contributors = new ArrayList<>();
 
@@ -217,13 +231,16 @@ public final class Game implements SnapshotSubject {
     private final @NotNull DeterministicRandom random;
     private final @NotNull GameClock clock;
     private final @NotNull GameContent content;
-    private final @NotNull Player @NotNull [] players;
+    private final @NotNull List<@NotNull Player> players;
+    private final @Nullable PlayerSlot @NotNull [] playerSlots;
     private final @NotNull PlayerRelations relations;
     private final @Nullable MapModel map;
+    private final @Nullable GameTerrain terrain;
     private final @NotNull UnitBounds unitBounds;
 
     private final @NotNull EntityKind<?> @NotNull [] kinds;
-    private final @NotNull EntityPool<?> @NotNull [] pools;
+    private final @NotNull EntityAllocator<?> @NotNull [] allocators;
+    private final boolean @NotNull [] claimed;
 
     private final @NotNull SystemSet systems;
     private final @NotNull StateHashContributor @NotNull [] systemContributors;
@@ -243,18 +260,22 @@ public final class Game implements SnapshotSubject {
         this.random = definition.getRandomFactory().create(setup.getSeed());
         this.clock  = new GameClock();
 
-        this.content = GameContent.create(definition.getContent(), setup.getPlayerCount());
-        this.players = new Player[setup.getPlayerCount()];
+        this.content     = GameContent.create(definition.getContentDefinition(), setup.getPlayerCount());
+        this.players     = createPlayers(setup.getPlayerCount());
+        this.playerSlots = new PlayerSlot[this.players.size()];
 
-        for (int index = 0; index < this.players.length; index++) {
-            this.players[index] = new Player(index);
+        for (PlayerSlot slot : setup.getPlayers()) {
+            if (slot.getSlotIndex() < this.playerSlots.length) {
+                this.playerSlots[slot.getSlotIndex()] = slot;
+            }
         }
 
-        this.relations = new PlayerRelations(List.of(this.players));
+        this.relations = new PlayerRelations(this.players);
 
         this.setRelations(setup.getPlayers());
 
         this.map        = definition.findMap(setup);
+        this.terrain    = this.map != null ? new GameTerrain(this.map.getTerrain()) : null;
         this.unitBounds = definition.getUnitBounds().create(this.content);
 
         this.systems            = definition.createSystems(setup, this.map);
@@ -266,18 +287,19 @@ public final class Game implements SnapshotSubject {
             this.systems.get(index).declareColumns(columns);
         }
 
-        this.kinds = definition.getEntityKinds().toArray(new EntityKind<?>[0]);
-        this.pools = new EntityPool<?>[this.kinds.length];
+        this.kinds      = definition.getEntityKinds().toArray(new EntityKind<?>[0]);
+        this.allocators = new EntityAllocator<?>[this.kinds.length];
+        this.claimed    = new boolean[this.kinds.length];
 
         for (int index = 0; index < this.kinds.length; index++) {
-            this.pools[index] = this.createPool(this.kinds[index], columns.getColumns(index));
+            this.allocators[index] = this.createAllocator(this.kinds[index], columns.getColumns(index));
         }
 
         this.bindReferences();
 
         this.hooks         = definition.createHooks(setup, this.map, this.systems);
         this.outcome       = new GameOutcome(this.findParticipants(setup.getPlayers()), this.hooks.get(GameOutcome.PLAYER_DECIDED));
-        this.unitLifecycle = new UnitLifecycle(this.getPool(Unit.KIND), this.content, this.clock, collectListeners(this.systems));
+        this.unitLifecycle = new UnitLifecycle(this.claimAllocator(Unit.KIND), this.content, this.clock, collectListeners(this.systems));
         this.playerActions = new PlayerActions(this);
         this.tickRunner    = new TickRunner(this, definition.createTickPhases(this.systems));
 
@@ -295,8 +317,8 @@ public final class Game implements SnapshotSubject {
                     continue;
                 }
 
-                Player player = this.players[slot.getSlotIndex()];
-                Player otherPlayer = this.players[otherSlot.getSlotIndex()];
+                Player player = this.players.get(slot.getSlotIndex());
+                Player otherPlayer = this.players.get(otherSlot.getSlotIndex());
                 boolean allied = slot.getTeam() == otherSlot.getTeam();
 
                 this.relations.setRelation(player, otherPlayer, allied ? PlayerRelation.ALLY : PlayerRelation.ENEMY);
@@ -306,11 +328,11 @@ public final class Game implements SnapshotSubject {
     }
 
     private @NotNull PlayerSet findParticipants(@NotNull List<@NotNull PlayerSlot> slots) {
-        PlayerSet participants = PlayerSet.none(this.players.length);
+        PlayerSet participants = PlayerSet.none(this.players.size());
 
         for (PlayerSlot slot : slots) {
             if (this.isParticipant(slot)) {
-                participants = participants.with(this.players[slot.getSlotIndex()]);
+                participants = participants.with(this.players.get(slot.getSlotIndex()));
             }
         }
 
@@ -321,20 +343,21 @@ public final class Game implements SnapshotSubject {
      * Checks whether a setup slot takes part in the game: it is not neutral and names a player of the game.
      */
     private boolean isParticipant(@NotNull PlayerSlot slot) {
-        return slot.getControllerKind() != ControllerKind.NEUTRAL && slot.getSlotIndex() < this.players.length;
+        return slot.getControllerKind() != ControllerKind.NEUTRAL && slot.getSlotIndex() < this.players.size();
     }
 
-    private <E extends Entity> @NotNull EntityPool<E> createPool(@NotNull EntityKind<E> kind, @NotNull List<@NotNull ColumnKey<?>> columns) {
-        return new EntityPool<>(this.poolCapacities.get(kind.getPoolCapacityKey()), this.definition.getEntityFactory(kind),
-                                this.definition.getSlotPolicy(kind), columns);
+    private <E extends Entity> @NotNull EntityAllocator<E> createAllocator(@NotNull EntityKind<E> kind,
+                                                                           @NotNull List<@NotNull ColumnKey<?>> columns) {
+        return new EntityAllocator<>(this.poolCapacities.get(kind.getPoolCapacityKey()), this.definition.getEntityFactory(kind),
+                                     this.definition.getSlotPolicy(kind), columns);
     }
 
     /**
      * Binds every reference column of every pool to the pool of its target kind.
      */
     private void bindReferences() {
-        for (EntityPool<?> pool : this.pools) {
-            ColumnTable table = pool.getColumns();
+        for (EntityAllocator<?> allocator : this.allocators) {
+            ColumnTable table = allocator.getPool().getColumns();
 
             for (int index = 0; index < table.getCount(); index++) {
                 if (table.getColumn(index) instanceof EntityRefColumn<?> column) {
@@ -398,16 +421,23 @@ public final class Game implements SnapshotSubject {
     /**
      * @return the setups of the player slots, in ascending slot index order
      */
-    public @NotNull List<@NotNull PlayerSlot> getPlayers() {
+    public @NotNull List<@NotNull PlayerSlot> getPlayerSlots() {
         return this.setup.getPlayers();
     }
 
     /**
-     * @return the number of players: the player slots of the content, setup players and the slots the mod adds
+     * @return the players of the game in slot index order, unmodifiable
+     */
+    public @NotNull List<@NotNull Player> getPlayers() {
+        return this.players;
+    }
+
+    /**
+     * @return the number of players: the player count of the setup
      */
     @Override
     public int getPlayerCount() {
-        return this.players.length;
+        return this.players.size();
     }
 
     /**
@@ -420,11 +450,21 @@ public final class Game implements SnapshotSubject {
      */
     @Override
     public @NotNull Player getPlayer(int index) {
-        if (index < 0 || index >= this.players.length) {
-            throw Exceptions.newIndexOutOfBoundsException("No player {0}; the game has {1}.", index, this.players.length);
+        if (index < 0 || index >= this.players.size()) {
+            throw Exceptions.newIndexOutOfBoundsException("No player {0}; the game has {1}.", index, this.players.size());
         }
 
-        return this.players[index];
+        return this.players.get(index);
+    }
+
+    /**
+     * Finds the setup slot of a player: its controller, team, color and faction.
+     *
+     * @param player the player of this game
+     * @return the slot of the setup whose index is the player's, or {@code null} if the setup has no slot of the player
+     */
+    public @Nullable PlayerSlot findSlot(@NotNull Player player) {
+        return this.playerSlots[player.getIndex()];
     }
 
     /**
@@ -459,9 +499,16 @@ public final class Game implements SnapshotSubject {
     /**
      * @return the frozen content definition of the game, whose registries the type references of its state name
      */
+    public @NotNull ContentDefinition getContentDefinition() {
+        return this.definition.getContentDefinition();
+    }
+
+    /**
+     * @return the content whose registries the type references of the state name: the content definition of the game
+     */
     @Override
-    public @NotNull ContentDefinition getTypes() {
-        return this.definition.getContent();
+    public @NotNull TypeResolver getTypes() {
+        return this.definition.getContentDefinition();
     }
 
     /**
@@ -472,19 +519,49 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Returns the pool of an entity kind. A system calls this in {@link GameSystem#attach} and keeps the result.
+     * Returns the pool of an entity kind, the read view of its entities. A system calls this in {@link GameSystem#attach} and keeps the result.
      *
      * @param <E>  the entity type of the kind
      * @param kind the entity kind
      * @return the pool, with the pool capacity of the kind
      * @throws IllegalArgumentException if the definition does not register the kind
      */
-    @SuppressWarnings("unchecked")
     public <E extends Entity> @NotNull EntityPool<E> getPool(@NotNull EntityKind<E> kind) {
+        return this.getAllocator(kind).getPool();
+    }
+
+    /**
+     * Hands the owner of an entity kind the allocator of its pool, which allocates and frees its entities. The owner claims it once, when it
+     * is created or attached, and keeps it; the unit lifecycle owns the units ({@link Unit#KIND}).
+     *
+     * @param <E>  the entity type of the kind
+     * @param kind the entity kind
+     * @return the allocator of the kind's pool
+     * @throws IllegalArgumentException if the definition does not register the kind
+     * @throws IllegalStateException    if the allocator of the kind is already claimed
+     */
+    public <E extends Entity> @NotNull EntityAllocator<E> claimAllocator(@NotNull EntityKind<E> kind) {
+        int index = this.indexOfKind(kind);
+
+        if (this.claimed[index]) {
+            throw Exceptions.newIllegalStateException("The allocator of the entity kind {0} is already claimed.", kind);
+        }
+
+        this.claimed[index] = true;
+
+        return this.getAllocator(kind);
+    }
+
+    @SuppressWarnings("unchecked")
+    private <E extends Entity> @NotNull EntityAllocator<E> getAllocator(@NotNull EntityKind<E> kind) {
+        // The allocator at the kind's position holds entities of the kind's factory.
+        return (EntityAllocator<E>) this.allocators[this.indexOfKind(kind)];
+    }
+
+    private int indexOfKind(@NotNull EntityKind<?> kind) {
         for (int index = 0; index < this.kinds.length; index++) {
             if (this.kinds[index] == kind) {
-                // The pool at the kind's position holds entities of the kind's factory.
-                return (EntityPool<E>) this.pools[index];
+                return index;
             }
         }
 
@@ -578,6 +655,30 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
+     * @return the terrain of the game, its own copy of the map's terrain that changes while it runs, or {@code null} if the game definition has
+     *         no maps
+     */
+    public @Nullable GameTerrain findTerrain() {
+        return this.terrain;
+    }
+
+    /**
+     * Returns the terrain of the game: its own copy of the map's terrain, which every system reads and which changes while the game runs.
+     *
+     * @return the terrain of the game
+     * @throws IllegalStateException if the game definition has no maps
+     */
+    public @NotNull GameTerrain getTerrain() {
+        GameTerrain attachedTerrain = this.terrain;
+
+        if (attachedTerrain == null) {
+            throw Exceptions.newIllegalStateException("The game has no terrain; its definition sets no maps.");
+        }
+
+        return attachedTerrain;
+    }
+
+    /**
      * @return the unit bounds every system of the game shares
      */
     public @NotNull UnitBounds getUnitBounds() {
@@ -659,8 +760,12 @@ public final class Game implements SnapshotSubject {
         this.relations.contributeStateHash(hash);
         this.outcome.contributeStateHash(hash);
 
-        for (EntityPool<?> pool : this.pools) {
-            pool.contributeStateHash(hash);
+        if (this.terrain != null) {
+            this.terrain.contributeStateHash(hash);
+        }
+
+        for (EntityAllocator<?> allocator : this.allocators) {
+            allocator.getPool().contributeStateHash(hash);
         }
 
         for (StateHashContributor contributor : this.systemContributors) {
@@ -684,8 +789,12 @@ public final class Game implements SnapshotSubject {
         this.relations.writeSnapshot(writer);
         this.outcome.writeSnapshot(writer);
 
-        for (EntityPool<?> pool : this.pools) {
-            pool.writeSnapshot(writer);
+        if (this.terrain != null) {
+            this.terrain.writeSnapshot(writer);
+        }
+
+        for (EntityAllocator<?> allocator : this.allocators) {
+            allocator.writeSnapshot(writer);
         }
 
         for (int index = 0; index < this.systems.getCount(); index++) {
@@ -714,8 +823,12 @@ public final class Game implements SnapshotSubject {
         this.relations.readSnapshot(reader);
         this.outcome.readSnapshot(reader);
 
-        for (EntityPool<?> pool : this.pools) {
-            pool.readSnapshot(reader);
+        if (this.terrain != null) {
+            this.terrain.readSnapshot(reader);
+        }
+
+        for (EntityAllocator<?> allocator : this.allocators) {
+            allocator.readSnapshot(reader);
         }
 
         for (int index = 0; index < this.systems.getCount(); index++) {

@@ -47,7 +47,7 @@ public final class StateHashCheck implements SyncCheck {
      * @param hash the local state hash after the tick
      */
     public void record(int tick, long hash) {
-        this.ticks[this.next] = tick;
+        this.ticks[this.next]  = tick;
         this.hashes[this.next] = hash;
 
         this.next  = (this.next + 1) % this.ticks.length;

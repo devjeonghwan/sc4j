@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.engine.client.game;
+package org.fogofwarlabs.sc4j.engine.replay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;

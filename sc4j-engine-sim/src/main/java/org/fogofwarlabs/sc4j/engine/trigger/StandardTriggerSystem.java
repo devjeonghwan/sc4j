@@ -269,16 +269,16 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
 
         this.context = new Context(game, this.timers, game.getHooks(MESSAGE));
 
-        for (PlayerSlot slot : game.getPlayers()) {
-            int slotIndex = slot.getSlotIndex();
+        for (Player player : game.getPlayers()) {
+            PlayerSlot slot = game.findSlot(player);
 
-            if (slotIndex >= game.getPlayerCount() || slot.getControllerKind() == ControllerKind.NEUTRAL) {
+            if (slot == null || slot.getControllerKind() == ControllerKind.NEUTRAL) {
                 continue;
             }
 
             for (Trigger trigger : this.triggers) {
-                if (trigger.isForAllPlayers() || trigger.getPlayerSlots().contains(slotIndex)) {
-                    created.add(new RunningTrigger(trigger, game.getPlayer(slotIndex)));
+                if (trigger.isForAllPlayers() || trigger.getPlayerSlots().contains(player.getIndex())) {
+                    created.add(new RunningTrigger(trigger, player));
                 }
             }
         }

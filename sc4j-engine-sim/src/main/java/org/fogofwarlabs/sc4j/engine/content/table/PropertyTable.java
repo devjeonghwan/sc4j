@@ -170,17 +170,6 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
     }
 
     /**
-     * Returns the column of a tag set property: one mask per row ({@link TagSetProperty#getMask}).
-     *
-     * @param property the property
-     * @return the column
-     * @throws IllegalArgumentException if the property is not a stored property of the table
-     */
-    public final @NotNull IntColumn getColumn(@NotNull TagSetProperty<?> property) {
-        return (IntColumn) this.getColumn((TypeProperty<?>) property);
-    }
-
-    /**
      * Returns the column of a type set property: {@link TypeSetProperty#getWidth} words per row ({@link TypeSetProperty#contains}).
      *
      * @param property the property
@@ -221,17 +210,6 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
      * @throws IllegalArgumentException if the property is not a stored property of the table
      */
     public final @NotNull IntColumn getColumn(@NotNull CollisionShapeProperty property) {
-        return (IntColumn) this.getColumn((TypeProperty<?>) property);
-    }
-
-    /**
-     * Returns the column of a keyed reference property: one type index per key and row, at {@code row * keyCount + ordinal}.
-     *
-     * @param property the property
-     * @return the column
-     * @throws IllegalArgumentException if the property is not a stored property of the table
-     */
-    public final @NotNull IntColumn getColumn(@NotNull KeyedReferenceProperty<?, ?> property) {
         return (IntColumn) this.getColumn((TypeProperty<?>) property);
     }
 

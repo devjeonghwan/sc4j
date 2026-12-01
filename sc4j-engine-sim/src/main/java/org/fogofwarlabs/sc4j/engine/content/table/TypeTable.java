@@ -162,33 +162,6 @@ public final class TypeTable<T extends ContentType> extends PropertyTable<T> {
     }
 
     /**
-     * Checks whether the tag set of a type holds a tag.
-     *
-     * @param <G>      the tag enum
-     * @param property the property
-     * @param type     the type
-     * @param tag      the tag
-     * @return {@code true} if the set holds the tag, {@code false} otherwise
-     * @throws IllegalArgumentException if the property is not a stored property of the table or the type is not registered in the content
-     */
-    public <G extends Enum<G>> boolean has(@NotNull TagSetProperty<G> property, @NotNull T type, @NotNull G tag) {
-        return (this.getColumn(property).get(this.requireIndex(type)) & property.getMask(tag)) != 0;
-    }
-
-    /**
-     * Sets the tag set of a type.
-     *
-     * @param <G>      the tag enum
-     * @param property the property
-     * @param type     the type
-     * @param tags     the tags
-     * @throws IllegalArgumentException if the property is not a stored property of the table or the type is not registered in the content
-     */
-    public <G extends Enum<G>> void set(@NotNull TagSetProperty<G> property, @NotNull T type, @NotNull Set<G> tags) {
-        this.getColumn(property).set(this.requireIndex(type), property.getMask(tags));
-    }
-
-    /**
      * Checks whether the type set of a type holds a member.
      *
      * @param <R>      the member identity type
@@ -315,37 +288,4 @@ public final class TypeTable<T extends ContentType> extends PropertyTable<T> {
         return value != null ? value : property.getDefaultValue();
     }
 
-    /**
-     * @param <K>      the key enum
-     * @param <R>      the referenced identity type
-     * @param property the property
-     * @param type     the type
-     * @param key      the key
-     * @return the referenced type of the key, or {@code null} for none
-     * @throws IllegalArgumentException  if the property is not a stored property of the table or the type is not registered in the content
-     * @throws IndexOutOfBoundsException if the stored index names no registered type
-     */
-    public <K extends Enum<K>, R extends ContentType> @Nullable R get(@NotNull KeyedReferenceProperty<K, R> property, @NotNull T type, @NotNull K key) {
-        int index = this.requireIndex(type) * property.getWidth(this.getContent()) + key.ordinal();
-
-        return this.getContent().getTypes(property.getReferencedKind()).resolve(this.getColumn(property).get(index));
-    }
-
-    /**
-     * Sets the referenced type of one key of a type.
-     *
-     * @param <K>      the key enum
-     * @param <R>      the referenced identity type
-     * @param property the property
-     * @param type     the type
-     * @param key      the key
-     * @param value    the referenced type registered in the same content, or {@code null} for none
-     * @throws IllegalArgumentException if the property is not a stored property of the table or a type is not registered in the content
-     */
-    public <K extends Enum<K>, R extends ContentType> void set(@NotNull KeyedReferenceProperty<K, R> property, @NotNull T type, @NotNull K key,
-                                                               @Nullable R value) {
-        int index = this.requireIndex(type) * property.getWidth(this.getContent()) + key.ordinal();
-
-        this.getColumn(property).set(index, this.getContent().getTypes(property.getReferencedKind()).requireIndex(value));
-    }
 }

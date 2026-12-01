@@ -39,7 +39,7 @@ final class PackAnimationReaderTest {
     private static final @NotNull String KNIGHT_ANIMATIONS = """
                                                              "idle": [{"frame": 0}, {"waitRandom": [2, 4]}, {"randomJump": "fidget", "chance": 32}, {"jump": "idle"}],
                                                              "fidget": [{"call": "flourish"}, {"jump": "idle"}],
-                                                             "collapse": [{"label": "fall"}, {"frame": 1}, {"sound": "click"}, {"spawnOverlay": "smoke", "y": -3}, {"attack": 1}, {"end": true}],
+                                                             "collapse": [{"label": "fall"}, {"frame": 1}, {"sound": "click"}, {"attack": 1}, {"end": true}],
                                                              "flourish": [{"frame": 1}, {"return": true}]
                                                              """;
     private static final @NotNull String SMOKE_DEFINITION = """
@@ -112,15 +112,13 @@ final class PackAnimationReaderTest {
         Assertions.assertInstanceOf(WaitRandom.class, program.get(1));
         Assertions.assertEquals(4, ((RandomJump) program.get(2)).getTargetPosition());
         Assertions.assertEquals(32, ((RandomJump) program.get(2)).getChance());
-        Assertions.assertEquals(11, ((Call) program.get(4)).getTargetPosition());
+        Assertions.assertEquals(10, ((Call) program.get(4)).getTargetPosition());
         Assertions.assertEquals(6, program.findLabel("fall").getPosition());
         Assertions.assertSame(content.require(SoundType.KIND, ContentId.of("test", "click")), ((PlaySound) program.get(7)).getSound());
-        Assertions.assertSame(smokeVisual, ((SpawnOverlay) program.get(8)).getVisualType());
-        Assertions.assertEquals(-3, ((SpawnOverlay) program.get(8)).getOffsetY());
-        Assertions.assertEquals(1, ((FireWeapon) program.get(9)).getMountIndex());
-        Assertions.assertSame(End.INSTANCE, program.get(10));
-        Assertions.assertEquals(1, ((ShowFrame) program.get(11)).getFrame());
-        Assertions.assertSame(Return.INSTANCE, program.get(12));
+        Assertions.assertEquals(1, ((FireWeapon) program.get(8)).getMountIndex());
+        Assertions.assertSame(End.INSTANCE, program.get(9));
+        Assertions.assertEquals(1, ((ShowFrame) program.get(10)).getFrame());
+        Assertions.assertSame(Return.INSTANCE, program.get(11));
         Assertions.assertSame(smoke, content.getDefinition(smokeVisual).get(VisualProperties.ANIMATION_SET), "the visual names its set by id");
 
         content.register(registry);

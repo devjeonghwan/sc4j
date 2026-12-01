@@ -29,7 +29,8 @@ public interface CombatSystem extends GameSystem, Targeting, WeaponFire {
      * Returns the hit points of a unit, which this system keeps per unit.
      *
      * @param unit the unit
-     * @return the hit points in this system's fixed-point unit; the standard combat system keeps eight fraction bits
+     * @return the hit points in this system's fixed-point unit; the standard combat system keeps
+     *         {@link org.fogofwarlabs.sc4j.engine.math.FixedPointUtils#FRACTION_BITS} fraction bits
      */
     int getHitPoints(@NotNull Unit unit);
 
@@ -62,7 +63,8 @@ public interface CombatSystem extends GameSystem, Targeting, WeaponFire {
      *
      * @param unit       the attacking unit
      * @param targetUnit the target unit
-     * @return {@code true} if the pursuit goes on, {@code false} if it ended: the unit arrived without reaching the target, or another system took the unit over
+     * @return {@code true} if the pursuit goes on, {@code false} if it ended: the unit arrived without reaching the target, or another system took
+     *         the unit over
      */
     boolean pursueTarget(@NotNull Unit unit, @NotNull Unit targetUnit);
 

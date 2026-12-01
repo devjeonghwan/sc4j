@@ -9,7 +9,6 @@ import org.fogofwarlabs.sc4j.engine.entity.EntityFactory;
 import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -20,27 +19,29 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Holds a fixed number of entity slots, {@code 1} up to the capacity, with their generations and columns.
+ * Holds a fixed number of entity slots, {@code 1} up to the capacity, with their generations and columns: the read view of the entities of one
+ * kind. Every system reads a pool ({@link org.fogofwarlabs.sc4j.engine.game.Game#getPool}); only the owner of the kind changes which slots are
+ * allocated, through the {@link EntityAllocator} it holds, so no caller frees a unit past its lifecycle.
  * <p>
- * Lifecycle, in this fixed order:
+ * Lifecycle, in this fixed order (the operations are those of the allocator):
  * <ul>
  *     <li>Creation: the factory creates every slot object in ascending index order, the columns are created in
  *     registration order with every value at its default, and the policy links every slot into the free list.</li>
  *     <li>Allocation, in two steps: the allocating system takes the first free slot ({@link #getFirstFree()}),
- *     initializes its entity fields and then commits it ({@link #commit}); with {@link GenerationTiming#ON_INITIALIZE}
- *     it advances the generation ({@link #advanceGeneration}) between the two. The commit lets the policy unlink the
+ *     initializes its entity fields and then commits it ({@link EntityAllocator#commit}); with {@link GenerationTiming#ON_INITIALIZE}
+ *     it advances the generation ({@link EntityAllocator#advanceGeneration}) between the two. The commit lets the policy unlink the
  *     slot from the free list, marks it allocated, links it after the last used slot and resets its
  *     {@link org.fogofwarlabs.sc4j.engine.column.ColumnReset#ON_ALLOCATE} columns in registration order. An
- *     initialization that fails before the commit leaves the slot free. {@link #allocate()} does the steps at once and
+ *     initialization that fails before the commit leaves the slot free. {@link EntityAllocator#allocate()} does the steps at once and
  *     leaves the entity fields as they are.</li>
- *     <li>{@link #free}: unlinks the slot from the used slots, marks it free, advances its generation with
+ *     <li>{@link EntityAllocator#free}: unlinks the slot from the used slots, marks it free, advances its generation with
  *     {@link GenerationTiming#ON_FREE} and lets the policy link it into the free list. Columns and entity fields keep
  *     their values.</li>
- *     <li>{@link #retire} and {@link #release}, the two steps of a free that keeps the slot for a while (a unit that plays its death): the
- *     retire unlinks the slot from the used slots, marks it unallocated, advances its generation with {@link GenerationTiming#ON_FREE} and
- *     links it after the last retired slot; the release unlinks it from the retired slots and lets the policy link it into the free list. A
- *     retired slot is in no iteration of the used slots and no reference resolves to it, but it is not free either: its entity keeps its fields
- *     and columns for the presentation ({@link #getFirstRetired()}).</li>
+ *     <li>{@link EntityAllocator#retire} and {@link EntityAllocator#release}, the two steps of a free that keeps the slot for a while (a unit
+ *     that plays its death): the retire unlinks the slot from the used slots, marks it unallocated, advances its generation with
+ *     {@link GenerationTiming#ON_FREE} and links it after the last retired slot; the release unlinks it from the retired slots and lets the
+ *     policy link it into the free list. A retired slot is in no iteration of the used slots and no reference resolves to it, but it is not
+ *     free either: its entity keeps its fields and columns for the presentation ({@link #getFirstRetired()}).</li>
  * </ul>
  * The used slots are listed in allocation order; systems iterate them from the first to the last used slot ({@link #getFirstUsed()},
  * {@link #getNextUsed}), so the iteration order is the same in every run. The slot lists themselves are seen only by the slot policy.
@@ -53,7 +54,7 @@ import java.util.List;
  *
  * @param <E> the entity type
  */
-public final class EntityPool<E extends Entity> implements StateHashContributor, SnapshotContributor {
+public final class EntityPool<E extends Entity> implements StateHashContributor {
     /**
      * The largest capacity: an index fits the {@code 16} index bits of an encoded reference.
      */
@@ -78,7 +79,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
     private final @NotNull SlotList retiredSlots;
 
     /**
-     * Creates an {@link EntityPool} instance with every slot free.
+     * Creates an {@link EntityPool} instance with every slot free; its {@link EntityAllocator} creates it.
      *
      * @param capacity the number of slots, {@code 0} up to {@link #MAXIMUM_CAPACITY}
      * @param factory  creates the entity object of each slot
@@ -87,7 +88,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
      * @throws IllegalArgumentException if the capacity is out of range, a column is listed twice or the factory creates an entity with another index
      */
     @SuppressWarnings("unchecked")
-    public EntityPool(int capacity, @NotNull EntityFactory<? extends E> factory, @NotNull SlotPolicy policy, @NotNull List<@NotNull ColumnKey<?>> columns) {
+    EntityPool(int capacity, @NotNull EntityFactory<? extends E> factory, @NotNull SlotPolicy policy, @NotNull List<@NotNull ColumnKey<?>> columns) {
         if (capacity < 0 || capacity > MAXIMUM_CAPACITY) {
             throw Exceptions.newIllegalArgumentException("The pool capacity must be 0..{0}: {1}", MAXIMUM_CAPACITY, capacity);
         }
@@ -162,7 +163,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
     }
 
     /**
-     * Checks whether a slot is retired: freed for the game but kept until it is released ({@link #retire}).
+     * Checks whether a slot is retired: freed for the game but kept until it is released ({@link EntityAllocator#retire}).
      *
      * @param index the slot index, {@code 1} up to the capacity
      * @return {@code true} if the slot is retired, {@code false} otherwise
@@ -188,7 +189,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
      * @param index      the slot index, {@code 1} up to the capacity
      * @param generation the generation, masked to {@code 16} bits
      */
-    public void setGeneration(int index, int generation) {
+    void setGeneration(int index, int generation) {
         this.generations[index] = generation & GENERATION_MASK;
     }
 
@@ -289,7 +290,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
      *
      * @return the allocated entity, or {@code null} if the free list is empty
      */
-    public @Nullable E allocate() {
+    @Nullable E allocate() {
         E entity = this.getFirstFree();
 
         if (entity == null) {
@@ -312,7 +313,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
      * @throws IllegalArgumentException if the entity does not belong to this pool
      * @throws IllegalStateException    if the policy advances generations on free, or the entity is not the first free slot
      */
-    public void advanceGeneration(@NotNull E entity) {
+    void advanceGeneration(@NotNull E entity) {
         if (this.policy.getGenerationTiming() != GenerationTiming.ON_INITIALIZE) {
             throw Exceptions.newIllegalStateException("The pool policy advances generations on free.");
         }
@@ -331,7 +332,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
      * @throws IllegalArgumentException if the entity does not belong to this pool
      * @throws IllegalStateException    if the entity is not the first free slot
      */
-    public void commit(@NotNull E entity) {
+    void commit(@NotNull E entity) {
         int index = this.checkFirstFree(entity);
 
         this.policy.unlink(this.freeSlots, index);
@@ -347,7 +348,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
      * @throws IllegalArgumentException if the entity does not belong to this pool
      * @throws IllegalStateException    if the slot is already free
      */
-    public void free(@NotNull E entity) {
+    void free(@NotNull E entity) {
         int index = this.checkEntity(entity);
 
         if (!this.allocated[index]) {
@@ -365,7 +366,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
     }
 
     /**
-     * Retires the slot of an allocated entity: the first step of a free that keeps the slot until {@link #release}. The slot leaves the used
+     * Retires the slot of an allocated entity: the first step of a free that keeps the slot until it is released. The slot leaves the used
      * slots and is no longer allocated, so no iteration of the used slots visits it and no reference resolves to it; its generation advances
      * with {@link GenerationTiming#ON_FREE}, and it is linked after the last retired slot. Entity fields and columns keep their values.
      *
@@ -373,7 +374,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
      * @throws IllegalArgumentException if the entity does not belong to this pool
      * @throws IllegalStateException    if the slot is not allocated
      */
-    public void retire(@NotNull E entity) {
+    void retire(@NotNull E entity) {
         int index = this.checkEntity(entity);
 
         if (!this.allocated[index]) {
@@ -399,7 +400,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
      * @throws IllegalArgumentException if the entity does not belong to this pool
      * @throws IllegalStateException    if the slot is not retired
      */
-    public void release(@NotNull E entity) {
+    void release(@NotNull E entity) {
         int index = this.checkEntity(entity);
 
         if (!this.retired[index]) {
@@ -416,7 +417,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
      * generation {@code 0}, and the free, used and retired lists are empty. Entity fields and column values keep their values. The caller then
      * marks the restored slots ({@link #restoreAllocated}) and links the free slots ({@link #restoreFree}).
      */
-    public void clear() {
+    void clear() {
         Arrays.fill(this.allocated, false);
         Arrays.fill(this.retired, false);
         Arrays.fill(this.generations, 0);
@@ -433,7 +434,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
      * @param index the slot index, {@code 1} up to the capacity
      * @throws IllegalStateException if the slot is already allocated
      */
-    public void restoreAllocated(int index) {
+    void restoreAllocated(int index) {
         if (this.allocated[index]) {
             throw Exceptions.newIllegalStateException("The slot {0} is already allocated.", index);
         }
@@ -449,7 +450,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
      * @param index the slot index, {@code 1} up to the capacity
      * @throws IllegalStateException if the slot is allocated or retired
      */
-    public void restoreFree(int index) {
+    void restoreFree(int index) {
         if (this.allocated[index] || this.retired[index]) {
             throw Exceptions.newIllegalStateException("The slot {0} is allocated.", index);
         }
@@ -552,8 +553,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
      *
      * @param writer the writer of the snapshot
      */
-    @Override
-    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+    void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         writer.writeInt(this.capacity);
         writer.writeBooleans(this.allocated);
         writer.writeBooleans(this.retired);
@@ -575,8 +575,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or holds another capacity, another column or an unknown reference
      */
-    @Override
-    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+    void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         reader.readLength(this.capacity);
         reader.readBooleans(this.allocated);
         reader.readBooleans(this.retired);

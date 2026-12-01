@@ -22,9 +22,13 @@ import java.util.function.BiConsumer;
 import java.util.function.Function;
 
 /**
- * Holds the settings of a {@link StandardRuleset}: the order types and commands, the pool capacities, the numbers of the standard systems, the
- * requirements, the computer players, the triggers and the start resources. Every setting has a neutral default; the builder's class description
- * lists them.
+ * Holds the settings of a {@link StandardRuleset} that more than one part of it shares or that it composes: the order types and commands, the
+ * pool capacities, the motion model of the units, projectiles and animations, the requirements, the numbers of the engine order behaviors, the
+ * computer players, the triggers and the start resources. Every setting has a neutral default; the builder's class description lists them.
+ * <p>
+ * The numbers of a single standard system, such as the minimum damage of the combat system or the queue capacity of the production system, are
+ * that system's own: a mod sets them by registering the system again under its key after the ruleset defined the game
+ * ({@link StandardRuleset}), with the system's constructor or builder.
  */
 public final class StandardRulesetSettings {
     /**
@@ -44,25 +48,9 @@ public final class StandardRulesetSettings {
      */
     public static final int DEFAULT_DIRECTION_COUNT = 256;
     /**
-     * The distance in world units a free position for a new or blocked unit is searched at unless the builder sets another.
+     * The gap in world units within which a worker builds unless the builder sets another.
      */
-    public static final int DEFAULT_FREE_POSITION_DISTANCE = 128;
-    /**
-     * The ticks a projectile flies at most unless the builder sets another.
-     */
-    public static final int DEFAULT_MAXIMUM_FLIGHT_TIME = 120;
-    /**
-     * The number of entries of a producer's queue unless the builder sets another.
-     */
-    public static final int DEFAULT_QUEUE_CAPACITY = 5;
-    /**
-     * The share in percent of a cost a cancel refunds, and of its hit points a building starts with, unless the builder sets another.
-     */
-    public static final int DEFAULT_PERCENT = 100;
-    /**
-     * The gap in world units within which a worker gathers, delivers and builds unless the builder sets another.
-     */
-    public static final int DEFAULT_REACH = 6;
+    public static final int DEFAULT_BUILD_REACH = 6;
     /**
      * The distance in world units from its target point within which a move ends unless the builder sets another.
      */
@@ -79,14 +67,12 @@ public final class StandardRulesetSettings {
     /**
      * Builds {@link StandardRulesetSettings} instances. The defaults: the standard commands without commands of the mod; pools of
      * {@value #DEFAULT_UNIT_CAPACITY} units, {@value #DEFAULT_QUEUED_ORDER_CAPACITY} queued orders and {@value #DEFAULT_PROJECTILE_CAPACITY}
-     * projectiles; a motion model of {@value #DEFAULT_DIRECTION_COUNT} directions without braking rules; free positions searched within
-     * {@value #DEFAULT_FREE_POSITION_DISTANCE} world units; no minimum damage; projectiles flying {@value #DEFAULT_MAXIMUM_FLIGHT_TIME} ticks at
-     * most; queues of {@value #DEFAULT_QUEUE_CAPACITY} entries; full refunds and buildings starting at full hit points ({@value #DEFAULT_PERCENT}
-     * percent); a reach of {@value #DEFAULT_REACH} world units for gathering, delivering and building, with the builder staying by its building;
-     * moves ending within {@value #DEFAULT_ARRIVAL_DISTANCE} world units, without group arrival; resource search within
-     * {@value #DEFAULT_RESOURCE_SEARCH_RANGE} world units; no declared requirements; the default computer settings of the gather and attack-move
-     * orders, deciding every {@value #DEFAULT_DECISION_INTERVAL} ticks; triggers every tick with the standard timer count, the map's triggers
-     * of the engine map format ({@link StandardMapData#getTriggers()}) and no others; no start resources and no further behaviors.
+     * projectiles; a motion model of {@value #DEFAULT_DIRECTION_COUNT} directions without braking rules; a reach of {@value #DEFAULT_BUILD_REACH}
+     * world units for building, with the builder staying by its building; moves ending within {@value #DEFAULT_ARRIVAL_DISTANCE} world units, without
+     * group arrival; resource search within {@value #DEFAULT_RESOURCE_SEARCH_RANGE} world units; no declared requirements; the default computer
+     * settings of the gather and attack-move orders, deciding every {@value #DEFAULT_DECISION_INTERVAL} ticks; triggers every tick with the standard
+     * timer count, the map's triggers of the engine map format ({@link StandardMapData#getTriggers()}) and no others; no start resources and no
+     * further behaviors.
      */
     public static final class Builder {
         private final @NotNull StandardOrders orders;
@@ -98,18 +84,8 @@ public final class StandardRulesetSettings {
         private int projectileCapacity;
 
         private @NotNull MotionModel motionModel;
-        private int freePositionDistance;
-        private int minimumDamage;
-        private int maximumFlightTime;
-
-        private int queueCapacity;
-        private int queueRefundPercent;
-        private int researchRefundPercent;
-        private int constructionRefundPercent;
-        private int constructionStartPercent;
         private @NotNull DeclarativeRequirements requirements;
 
-        private int harvestReach;
         private int buildReach;
         private boolean builderStays;
         private int arrivalDistance;
@@ -140,20 +116,10 @@ public final class StandardRulesetSettings {
             this.queuedOrderCapacity = DEFAULT_QUEUED_ORDER_CAPACITY;
             this.projectileCapacity  = DEFAULT_PROJECTILE_CAPACITY;
 
-            this.motionModel          = new MotionModel.Builder(DEFAULT_DIRECTION_COUNT).build();
-            this.freePositionDistance = DEFAULT_FREE_POSITION_DISTANCE;
-            this.minimumDamage        = 0;
-            this.maximumFlightTime    = DEFAULT_MAXIMUM_FLIGHT_TIME;
+            this.motionModel  = new MotionModel.Builder(DEFAULT_DIRECTION_COUNT).build();
+            this.requirements = new DeclarativeRequirements.Builder().build();
 
-            this.queueCapacity             = DEFAULT_QUEUE_CAPACITY;
-            this.queueRefundPercent        = DEFAULT_PERCENT;
-            this.researchRefundPercent     = DEFAULT_PERCENT;
-            this.constructionRefundPercent = DEFAULT_PERCENT;
-            this.constructionStartPercent  = DEFAULT_PERCENT;
-            this.requirements              = new DeclarativeRequirements.Builder().build();
-
-            this.harvestReach         = DEFAULT_REACH;
-            this.buildReach           = DEFAULT_REACH;
+            this.buildReach           = DEFAULT_BUILD_REACH;
             this.builderStays         = true;
             this.arrivalDistance      = DEFAULT_ARRIVAL_DISTANCE;
             this.groupArrivalDistance = 0;
@@ -225,88 +191,6 @@ public final class StandardRulesetSettings {
         }
 
         /**
-         * Sets the distance a free position for a new or blocked unit is searched at.
-         *
-         * @param freePositionDistance the distance in world units, at least {@code 0}
-         * @return this instance for chaining
-         * @throws IllegalArgumentException if the distance is negative
-         */
-        public @NotNull Builder setFreePositionDistance(int freePositionDistance) {
-            this.freePositionDistance = requireNotNegative(freePositionDistance);
-
-            return this;
-        }
-
-        /**
-         * Sets the smallest damage of a hit.
-         *
-         * @param minimumDamage the damage, fixed-point, at least {@code 0}
-         * @return this instance for chaining
-         * @throws IllegalArgumentException if the damage is negative
-         */
-        public @NotNull Builder setMinimumDamage(int minimumDamage) {
-            this.minimumDamage = requireNotNegative(minimumDamage);
-
-            return this;
-        }
-
-        /**
-         * Sets the ticks a projectile flies at most.
-         *
-         * @param maximumFlightTime the ticks, at least {@code 1}
-         * @return this instance for chaining
-         * @throws IllegalArgumentException if the ticks are below {@code 1}
-         */
-        public @NotNull Builder setMaximumFlightTime(int maximumFlightTime) {
-            this.maximumFlightTime = requirePositive(maximumFlightTime);
-
-            return this;
-        }
-
-        /**
-         * Sets the number of entries of a producer's queue.
-         *
-         * @param queueCapacity the number of entries, at least {@code 1}
-         * @return this instance for chaining
-         * @throws IllegalArgumentException if the number is below {@code 1}
-         */
-        public @NotNull Builder setQueueCapacity(int queueCapacity) {
-            this.queueCapacity = requirePositive(queueCapacity);
-
-            return this;
-        }
-
-        /**
-         * Sets the shares in percent of their costs that a cancelled queue entry, research and construction refund.
-         *
-         * @param queueRefundPercent        the share of a queue entry, {@code 0} up to {@code 100}
-         * @param researchRefundPercent     the share of a research, {@code 0} up to {@code 100}
-         * @param constructionRefundPercent the share of a construction, {@code 0} up to {@code 100}
-         * @return this instance for chaining
-         * @throws IllegalArgumentException if a share is outside its range
-         */
-        public @NotNull Builder setRefundPercents(int queueRefundPercent, int researchRefundPercent, int constructionRefundPercent) {
-            this.queueRefundPercent        = requirePercent(queueRefundPercent);
-            this.researchRefundPercent     = requirePercent(researchRefundPercent);
-            this.constructionRefundPercent = requirePercent(constructionRefundPercent);
-
-            return this;
-        }
-
-        /**
-         * Sets the share in percent of its hit points a building starts its construction with.
-         *
-         * @param constructionStartPercent the share, {@code 0} up to {@code 100}
-         * @return this instance for chaining
-         * @throws IllegalArgumentException if the share is outside its range
-         */
-        public @NotNull Builder setConstructionStartPercent(int constructionStartPercent) {
-            this.constructionStartPercent = requirePercent(constructionStartPercent);
-
-            return this;
-        }
-
-        /**
          * Sets the declarative requirements of the content, such as the requirements of a pack.
          *
          * @param requirements the requirements
@@ -319,16 +203,14 @@ public final class StandardRulesetSettings {
         }
 
         /**
-         * Sets the gaps within which a worker gathers and delivers, and builds.
+         * Sets the gap within which a worker builds ({@link org.fogofwarlabs.sc4j.engine.production.BuildBehavior}).
          *
-         * @param harvestReach the gap of gathering and delivering in world units, at least {@code 0}
-         * @param buildReach   the gap of building in world units, at least {@code 0}
+         * @param buildReach the gap in world units, at least {@code 0}
          * @return this instance for chaining
-         * @throws IllegalArgumentException if a gap is negative
+         * @throws IllegalArgumentException if the gap is negative
          */
-        public @NotNull Builder setReach(int harvestReach, int buildReach) {
-            this.harvestReach = requireNotNegative(harvestReach);
-            this.buildReach   = requireNotNegative(buildReach);
+        public @NotNull Builder setBuildReach(int buildReach) {
+            this.buildReach = requireNotNegative(buildReach);
 
             return this;
         }
@@ -483,14 +365,6 @@ public final class StandardRulesetSettings {
         return value;
     }
 
-    private static int requirePercent(int value) {
-        if (value < 0 || value > DEFAULT_PERCENT) {
-            throw Exceptions.newIllegalArgumentException("A ruleset share is outside 0 to 100: {0}", value);
-        }
-
-        return value;
-    }
-
     private final @NotNull StandardOrders orders;
     private final @NotNull StandardCommands commands;
     private final @NotNull List<@NotNull BiConsumer<@NotNull Game, @NotNull OrderRegistry<OrderBehavior<OrderContext>>>> behaviors;
@@ -500,18 +374,8 @@ public final class StandardRulesetSettings {
     private final int projectileCapacity;
 
     private final @NotNull MotionModel motionModel;
-    private final int freePositionDistance;
-    private final int minimumDamage;
-    private final int maximumFlightTime;
-
-    private final int queueCapacity;
-    private final int queueRefundPercent;
-    private final int researchRefundPercent;
-    private final int constructionRefundPercent;
-    private final int constructionStartPercent;
     private final @NotNull DeclarativeRequirements requirements;
 
-    private final int harvestReach;
     private final int buildReach;
     private final boolean builderStays;
     private final int arrivalDistance;
@@ -531,7 +395,8 @@ public final class StandardRulesetSettings {
     private StandardRulesetSettings(@NotNull Builder builder) {
         StandardOrders ownOrders = builder.orders;
         ComputerSettings computer = builder.computerSettings;
-        ComputerSettings ownComputer = computer != null ? computer : new ComputerSettings.Builder(ownOrders.getGather(), ownOrders.getAttackMove()).build();
+        ComputerSettings ownComputer = computer != null ? computer
+                                                        : new ComputerSettings.Builder(ownOrders.getGather(), ownOrders.getAttackMove()).build();
 
         this.orders    = builder.orders;
         this.commands  = builder.commands;
@@ -541,19 +406,9 @@ public final class StandardRulesetSettings {
         this.queuedOrderCapacity = builder.queuedOrderCapacity;
         this.projectileCapacity  = builder.projectileCapacity;
 
-        this.motionModel          = builder.motionModel;
-        this.freePositionDistance = builder.freePositionDistance;
-        this.minimumDamage        = builder.minimumDamage;
-        this.maximumFlightTime    = builder.maximumFlightTime;
+        this.motionModel  = builder.motionModel;
+        this.requirements = builder.requirements;
 
-        this.queueCapacity             = builder.queueCapacity;
-        this.queueRefundPercent        = builder.queueRefundPercent;
-        this.researchRefundPercent     = builder.researchRefundPercent;
-        this.constructionRefundPercent = builder.constructionRefundPercent;
-        this.constructionStartPercent  = builder.constructionStartPercent;
-        this.requirements              = builder.requirements;
-
-        this.harvestReach         = builder.harvestReach;
         this.buildReach           = builder.buildReach;
         this.builderStays         = builder.builderStays;
         this.arrivalDistance      = builder.arrivalDistance;
@@ -621,73 +476,10 @@ public final class StandardRulesetSettings {
     }
 
     /**
-     * @return the distance in world units a free position is searched at
-     */
-    public int getFreePositionDistance() {
-        return this.freePositionDistance;
-    }
-
-    /**
-     * @return the smallest damage of a hit, fixed-point
-     */
-    public int getMinimumDamage() {
-        return this.minimumDamage;
-    }
-
-    /**
-     * @return the ticks a projectile flies at most
-     */
-    public int getMaximumFlightTime() {
-        return this.maximumFlightTime;
-    }
-
-    /**
-     * @return the number of entries of a producer's queue
-     */
-    public int getQueueCapacity() {
-        return this.queueCapacity;
-    }
-
-    /**
-     * @return the share in percent of its cost a cancelled queue entry refunds
-     */
-    public int getQueueRefundPercent() {
-        return this.queueRefundPercent;
-    }
-
-    /**
-     * @return the share in percent of its cost a cancelled research refunds
-     */
-    public int getResearchRefundPercent() {
-        return this.researchRefundPercent;
-    }
-
-    /**
-     * @return the share in percent of its cost a cancelled construction refunds
-     */
-    public int getConstructionRefundPercent() {
-        return this.constructionRefundPercent;
-    }
-
-    /**
-     * @return the share in percent of its hit points a building starts its construction with
-     */
-    public int getConstructionStartPercent() {
-        return this.constructionStartPercent;
-    }
-
-    /**
      * @return the declarative requirements of the content
      */
     public @NotNull DeclarativeRequirements getRequirements() {
         return this.requirements;
-    }
-
-    /**
-     * @return the gap in world units within which a worker gathers and delivers
-     */
-    public int getHarvestReach() {
-        return this.harvestReach;
     }
 
     /**

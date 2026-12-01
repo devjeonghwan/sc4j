@@ -37,8 +37,7 @@
  * column ({@code 0} up to {@code columns - 1}); the row is the facing, which the client picks from the entity's heading when the visual has more
  * than one facing row. One instruction is one object with one keyword: {@code frame}, {@code wait}, {@code waitRandom} {@code [a, b]}, {@code jump}
  * label, {@code randomJump} label with {@code chance} (in {@code 256}), {@code call} label, {@code return true}, {@code end true}, {@code sound}
- * sound type id, {@code spawnOverlay} visual type id with optional {@code x} and {@code y} (pixels on the parent's picture), {@code attack} weapon
- * mount index (among the unit's {@code weapons}), and {@code move} distance in world units. A label is the name of an animation of the same sheet or
+ * sound type id, {@code attack} weapon mount index (among the unit's {@code weapons}), and {@code move} distance in world units. A label is the name of an animation of the same sheet or
  * an inline {@code {"label": name}}. A mod adds keywords with {@link org.fogofwarlabs.sc4j.engine.pack.PackInstructionType}.
  * <p>
  * The content definitions file ({@link org.fogofwarlabs.sc4j.engine.pack.PackContentReader#read}, format {@code 1}) defines content types,

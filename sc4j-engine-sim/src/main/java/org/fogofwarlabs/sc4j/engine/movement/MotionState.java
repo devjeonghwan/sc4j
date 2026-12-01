@@ -35,7 +35,8 @@ public final class MotionState {
     private static final @NotNull ColumnKey<IntColumn> HEADING = ColumnKey.ofInt("motion.heading", 0, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<IntColumn> TARGET_HEADING = ColumnKey.ofInt("motion.target-heading", 0, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<IntColumn> MOVEMENT_DIRECTION = ColumnKey.ofInt("motion.movement-direction", 0, ColumnReset.ON_ALLOCATE);
-    private static final @NotNull ColumnKey<IntColumn> DESIRED_MOVEMENT_DIRECTION = ColumnKey.ofInt("motion.desired-movement-direction", 0, ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<IntColumn> DESIRED_MOVEMENT_DIRECTION = ColumnKey.ofInt("motion.desired-movement-direction", 0,
+                                                                                                    ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<IntColumn> TOP_SPEED = ColumnKey.ofInt("motion.top-speed", 0, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<IntColumn> CURRENT_SPEED = ColumnKey.ofInt("motion.current-speed", 0, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<IntColumn> NEXT_SPEED = ColumnKey.ofInt("motion.next-speed", 0, ColumnReset.ON_ALLOCATE);

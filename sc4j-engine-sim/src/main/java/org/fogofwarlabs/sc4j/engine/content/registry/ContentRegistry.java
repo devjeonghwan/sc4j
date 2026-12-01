@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.content.definition.*;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
-import org.fogofwarlabs.sc4j.engine.rules.RuleSet;
+import org.fogofwarlabs.sc4j.engine.rules.ContentRules;
 import org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer;
 import org.fogofwarlabs.sc4j.engine.rules.modifier.StatModifier;
 import org.jetbrains.annotations.NotNull;
@@ -31,17 +31,18 @@ import java.util.List;
  */
 public final class ContentRegistry implements ContentSchema {
     private final @NotNull List<@NotNull KindEntry<?>> kinds;
-    private final @NotNull RuleSet.Builder rules;
+    private final @NotNull ContentRules.Builder rules;
     private @NotNull AnimationLibrary animations;
 
     private @Nullable ContentDefinition definition;
 
     /**
-     * Creates an open {@link ContentRegistry} instance with the engine kinds, properties and stats registered and an empty animation library.
+     * Creates a {@link ContentRegistry} instance, open for registrations, with the engine kinds, properties and stats registered and an empty
+     * animation library.
      */
     public ContentRegistry() {
         this.kinds      = new ArrayList<>();
-        this.rules      = new RuleSet.Builder();
+        this.rules      = new ContentRules.Builder();
         this.animations = AnimationLibrary.EMPTY;
 
         this.definition = null;
@@ -53,7 +54,7 @@ public final class ContentRegistry implements ContentSchema {
         this.addEngineKind(UpgradeType.KIND, UpgradeProperties.getProperties());
         this.addEngineKind(TechType.KIND, TechProperties.getProperties());
         this.addEngineKind(OrderType.KIND, OrderProperties.getProperties());
-        this.addEngineKind(SoundType.KIND, SoundProperties.getProperties());
+        this.addEngineKind(SoundType.KIND, List.of());
         this.addEngineKind(Faction.KIND, FactionProperties.getProperties());
         this.addEngineKind(ResourceKind.KIND, ResourceKindProperties.getProperties());
         this.addEngineKind(DamageKind.KIND, List.of());

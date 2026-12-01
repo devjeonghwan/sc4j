@@ -22,8 +22,9 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Tests the player actions of an engine-only skirmish game: an action with another player's unit is refused, training and cancelling go through
- * the production rules, construction checks the type and the site, and a surrender decides a defeat once.
+ * Tests the player actions of an engine-only skirmish game: an action with another player's unit is refused, the offers list what a unit's type
+ * makes, training and cancelling go through the production rules, construction checks the type and the site, and a surrender decides a defeat
+ * once.
  */
 final class PlayerActionsTest {
     private static final int GOLD = 1000;
@@ -54,6 +55,22 @@ final class PlayerActionsTest {
         Assertions.assertEquals(0, game.getSystem(ProductionSystem.KEY).getQueueLength(keep));
         Assertions.assertNotSame(this.scenario.getMove(), game.getSystem(OrderSystem.KEY).getOrderType(keeper));
         Assertions.assertEquals(GOLD, game.getSystem(EconomySystem.KEY).getAmount(raiders, this.scenario.getGold()));
+    }
+
+    @Test
+    void offers_list_what_the_type_of_a_unit_makes() throws IOException {
+        Game game = this.createGame();
+        PlayerActions actions = game.getPlayerActions();
+        Unit keep = this.findUnit(game, game.getPlayer(0), this.scenario.getKeep());
+        Unit keeper = this.findUnit(game, game.getPlayer(0), this.scenario.getKeeper());
+
+        Assertions.assertEquals(List.of(this.scenario.getKeeper()), actions.getTrainingOffers(keep));
+        Assertions.assertEquals(List.of(), actions.getConstructionOffers(keep));
+        Assertions.assertEquals(List.of(this.scenario.getKeep(), this.scenario.getGranary(), this.scenario.getBarracks()),
+                                actions.getConstructionOffers(keeper));
+        Assertions.assertEquals(List.of(), actions.getTrainingOffers(keeper));
+        Assertions.assertEquals(List.of(), actions.getResearchOffers(keeper));
+        Assertions.assertEquals(List.of(), actions.getUpgradeOffers(keep));
     }
 
     @Test

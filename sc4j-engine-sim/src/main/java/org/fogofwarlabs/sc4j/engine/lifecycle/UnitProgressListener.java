@@ -110,7 +110,9 @@ final class UnitProgressListener implements UnitLifecycleListener {
         this.progress.set(PlayerProperties.UNIT_COUNT, owner, type, this.progress.get(PlayerProperties.UNIT_COUNT, owner, type) + change);
 
         if (completed) {
-            this.progress.set(PlayerProperties.COMPLETED_UNIT_COUNT, owner, type, this.progress.get(PlayerProperties.COMPLETED_UNIT_COUNT, owner, type) + change);
+            int completedCount = this.progress.get(PlayerProperties.COMPLETED_UNIT_COUNT, owner, type);
+
+            this.progress.set(PlayerProperties.COMPLETED_UNIT_COUNT, owner, type, completedCount + change);
         }
     }
 }

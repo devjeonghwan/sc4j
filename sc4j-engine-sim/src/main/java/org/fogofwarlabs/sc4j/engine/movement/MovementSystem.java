@@ -33,6 +33,17 @@ public interface MovementSystem extends GameSystem, TickPhase {
 
 
     /**
+     * Puts a unit at a position at once, without a motion step: its position, its place in the spatial index and its exact position in the
+     * motion state change together. Every system that sets the position of a unit in the game uses it, such as a collision push or an
+     * animation step. The destination, the speed and the heading stay.
+     *
+     * @param unit the unit in the game
+     * @param x    the x coordinate in world units
+     * @param y    the y coordinate in world units
+     */
+    void place(@NotNull Unit unit, int x, int y);
+
+    /**
      * Sets the point a unit moves to; the motion starts in its next update.
      *
      * @param unit the unit

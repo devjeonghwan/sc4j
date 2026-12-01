@@ -35,7 +35,7 @@ public final class TypeRegistry<T extends ContentType> {
     private boolean frozen;
 
     /**
-     * Creates an empty, open {@link TypeRegistry} instance.
+     * Creates a {@link TypeRegistry} instance without types, open for registrations.
      *
      * @param kindName the name of the content kind, for diagnostics
      */

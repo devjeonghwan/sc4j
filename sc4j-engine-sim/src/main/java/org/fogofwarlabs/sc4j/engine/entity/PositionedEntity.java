@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.entity;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -43,11 +44,13 @@ public abstract class PositionedEntity extends Entity {
     }
 
     /**
-     * Sets the position.
+     * Sets the position. The system that owns the entity's motion calls it: a unit in the game is put elsewhere with
+     * {@link org.fogofwarlabs.sc4j.engine.movement.MovementSystem#place}, which keeps its spatial index entry and exact position with it.
      *
      * @param positionX the x coordinate in world units
      * @param positionY the y coordinate in world units
      */
+    @ApiStatus.Internal
     public final void setPosition(int positionX, int positionY) {
         this.positionX = positionX;
         this.positionY = positionY;

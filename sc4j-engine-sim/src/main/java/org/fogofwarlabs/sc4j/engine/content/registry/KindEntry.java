@@ -26,7 +26,7 @@ final class KindEntry<T extends ContentType> {
     private final @NotNull List<@Nullable TypeProperty<?>> initialValues;
 
     /**
-     * Creates an empty {@link KindEntry} instance.
+     * Creates a {@link KindEntry} instance without types.
      *
      * @param kind the kind
      */

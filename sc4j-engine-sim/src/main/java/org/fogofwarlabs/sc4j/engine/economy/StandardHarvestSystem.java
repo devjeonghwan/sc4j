@@ -59,6 +59,10 @@ import java.util.List;
  */
 public final class StandardHarvestSystem implements HarvestSystem, BlockingHook {
     /**
+     * The gap in world units within which a worker gathers and delivers in the standard ruleset.
+     */
+    public static final int DEFAULT_REACH = 6;
+    /**
      * The unit column holding the resource kind index of a container plus one, {@code 0} for a unit without resources.
      */
     public static final @NotNull ColumnKey<IntColumn> RESOURCE_KIND = ColumnKey.ofInt("harvest.resource-kind", 0, ColumnReset.ON_ALLOCATE);

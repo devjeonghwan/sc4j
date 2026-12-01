@@ -102,6 +102,16 @@ public interface ProductionSystem extends GameSystem, TickPhase {
     boolean isWaitingForCapacity(@NotNull Unit producer);
 
     /**
+     * Returns the producers whose front entry started to wait in the latest tick, for the presentation ({@link ProductionWaitListener}); the
+     * default has none.
+     *
+     * @return the waits that started in the latest tick, which the caller drops once it took them
+     */
+    default @NotNull ProductionWaits getWaitStarts() {
+        return ProductionWaits.NONE;
+    }
+
+    /**
      * Returns what training a unit type costs.
      *
      * @param type the unit type

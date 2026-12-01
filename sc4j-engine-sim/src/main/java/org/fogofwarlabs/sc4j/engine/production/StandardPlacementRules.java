@@ -8,7 +8,6 @@ import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.grid.CellRange;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
@@ -18,23 +17,22 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitList;
-import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
+import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Places buildings on the buildable tiles of the terrain of the game's map, away from units that cannot be pushed aside: the engine default
+ * Places buildings on the buildable tiles of the game's terrain, away from units that cannot be pushed aside: the engine default
  * {@link PlacementRules}, which the {@link StandardConstructionSystem} creates for its game.
  * <p>
- * A building's footprint is the block of cells of its type's footprint ({@link UnitProperties#FOOTPRINT}) on the tile grid of the terrain of the
- * game's map ({@link Game#findMap()}), centered on the site; without a map, or for a type without footprint, it is the type's collision bounds
+ * A building's footprint is the block of cells of its type's footprint ({@link UnitProperties#FOOTPRINT}) on the tile grid of the game's terrain
+ * ({@link Game#findTerrain()}), centered on the site; without a map, or for a type without footprint, it is the type's collision bounds
  * ({@link UnitProperties#COLLISION}). A site takes the building when the footprint lies on the map, every tile that overlaps the footprint
- * ({@link GridTopology#overlaps}) is buildable on the terrain (any site without a map) and no placement blocker overlaps the footprint by its
- * bounds in the spatial index. A placement blocker is an obstacle ({@link UnitLayerRules#isObstacle}) or a unit the movement state marks
- * immovable ({@link MotionState#isImmovable}); a check for a viewer counts the blockers the game's {@link VisibilitySystem} shows the viewer. The
- * site grid is the terrain's tile grid; a cell's check reads the cell's buildability and the blockers over the cell's bounds within the
- * footprint.
+ * ({@link GridTopology#overlaps}) is buildable on the terrain (any site without a map) and no placement blocker overlaps the footprint by its bounds
+ * in the spatial index. A placement blocker is an obstacle ({@link UnitLayerRules#isObstacle}) or a unit the movement state marks immovable
+ * ({@link MotionState#isImmovable}); a check for a viewer counts the blockers the game's {@link VisibilitySystem} shows the viewer. The site grid is
+ * the terrain's tile grid; a cell's check reads the cell's buildability and the blockers over the cell's bounds within the footprint.
  * <p>
  * Determinism contract: the checks read the game state, draw no random value and allocate nothing.
  */
@@ -44,7 +42,7 @@ public final class StandardPlacementRules implements PlacementRules {
      */
     private static final int HALF = 2;
 
-    private final @Nullable TerrainGrid terrain;
+    private final @Nullable GameTerrain terrain;
 
     private final @NotNull TypeTable<UnitType> unitTypes;
     private final @NotNull UnitLayerRules layerRules;
@@ -59,16 +57,14 @@ public final class StandardPlacementRules implements PlacementRules {
     private @Nullable Player viewer;
 
     /**
-     * Creates a {@link StandardPlacementRules} instance for a game whose systems exist; it reads the terrain of the game's map, the unit types,
+     * Creates a {@link StandardPlacementRules} instance for a game whose systems exist; it reads the game's terrain, the unit types,
      * the movement state, the spatial index and the visibility of the game.
      *
      * @param game the game
      * @throws IllegalStateException if the game has no movement system or no spatial index
      */
     public StandardPlacementRules(@NotNull Game game) {
-        MapModel map = game.findMap();
-
-        this.terrain = map != null ? map.getTerrain() : null;
+        this.terrain = game.findTerrain();
 
         this.unitTypes    = game.getContent().getTable(UnitType.KIND);
         this.layerRules   = new UnitLayerRules(game.getContent());
@@ -84,10 +80,10 @@ public final class StandardPlacementRules implements PlacementRules {
     }
 
     /**
-     * @return the terrain of the game's map whose buildable tiles buildings are placed on, or {@code null} if the game has no map and buildings
+     * @return the terrain of the game whose buildable tiles buildings are placed on, or {@code null} if the game has no map and buildings
      *         are placed anywhere free of blockers
      */
-    public @Nullable TerrainGrid getTerrain() {
+    public @Nullable GameTerrain getTerrain() {
         return this.terrain;
     }
 
@@ -130,7 +126,7 @@ public final class StandardPlacementRules implements PlacementRules {
      */
     @Override
     public int getSiteStep(@NotNull UnitType type) {
-        TerrainGrid attachedTerrain = this.terrain;
+        GameTerrain attachedTerrain = this.terrain;
 
         return Math.max(1, attachedTerrain != null ? attachedTerrain.getTileGrid().getCellWidth() : this.getFootprintWidth(type));
     }
@@ -158,7 +154,7 @@ public final class StandardPlacementRules implements PlacementRules {
      */
     @Override
     public @Nullable GridTopology findSiteGrid() {
-        TerrainGrid attachedTerrain = this.terrain;
+        GameTerrain attachedTerrain = this.terrain;
 
         return attachedTerrain != null ? attachedTerrain.getTileGrid() : null;
     }
@@ -181,7 +177,7 @@ public final class StandardPlacementRules implements PlacementRules {
         int top = y - this.getFootprintHeight(type) / HALF;
         int right = left + this.getFootprintWidth(type) - 1;
         int bottom = top + this.getFootprintHeight(type) - 1;
-        TerrainGrid attachedTerrain = this.terrain;
+        GameTerrain attachedTerrain = this.terrain;
 
         if (attachedTerrain != null && !this.isBuildable(attachedTerrain, left, top, right, bottom)) {
             return PlacementVerdict.NOT_BUILDABLE;
@@ -207,7 +203,7 @@ public final class StandardPlacementRules implements PlacementRules {
      */
     @Override
     public @NotNull PlacementVerdict checkCell(@NotNull UnitType type, int x, int y, int column, int row, @Nullable Player viewer) {
-        TerrainGrid attachedTerrain = this.terrain;
+        GameTerrain attachedTerrain = this.terrain;
 
         if (attachedTerrain == null) {
             return this.checkSite(type, x, y, viewer);
@@ -262,7 +258,7 @@ public final class StandardPlacementRules implements PlacementRules {
         return this.isPlacementBlocker(unit) && (currentViewer == null || this.visibility.isUnitVisible(currentViewer, unit));
     }
 
-    private boolean isBuildable(@NotNull TerrainGrid terrain, int left, int top, int right, int bottom) {
+    private boolean isBuildable(@NotNull GameTerrain terrain, int left, int top, int right, int bottom) {
         GridTopology grid = terrain.getTileGrid();
 
         if (!grid.contains(grid.findColumn(left, top), grid.findRow(left, top)) ||
@@ -288,7 +284,7 @@ public final class StandardPlacementRules implements PlacementRules {
     private int getFootprintExtent(@NotNull UnitType type, int offset) {
         int typeIndex = this.unitTypes.indexOf(type);
         int cells = this.unitTypes.getColumn(UnitProperties.FOOTPRINT).get(typeIndex * FootprintProperty.VALUE_COUNT + offset);
-        TerrainGrid attachedTerrain = this.terrain;
+        GameTerrain attachedTerrain = this.terrain;
         boolean horizontal = offset == FootprintProperty.WIDTH_OFFSET;
 
         if (cells > 0 && attachedTerrain != null) {

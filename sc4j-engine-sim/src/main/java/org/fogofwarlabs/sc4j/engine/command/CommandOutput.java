@@ -22,7 +22,7 @@ public final class CommandOutput {
     private int length;
 
     /**
-     * Creates an empty {@link CommandOutput} instance.
+     * Creates a {@link CommandOutput} instance without bytes.
      */
     public CommandOutput() {
         this.buffer = new byte[INITIAL_CAPACITY];

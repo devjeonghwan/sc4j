@@ -76,18 +76,21 @@ import java.util.List;
 import java.util.function.BiConsumer;
 
 /**
- * Defines a complete engine game on a game definition in one call: the standard systems in their canonical order, the tick phases, the hooks, the
- * pool capacities, the engine behaviors of the standard order types and the start resources; the settings give the numbers
- * ({@link StandardRulesetSettings}). A mod calls it once and then replaces any part by key, since registering a system key again replaces its
- * factory at the same position, and the phases and hooks name keys:
+ * Defines a complete engine game on a game definition in one call: the standard systems in their canonical order with their default numbers, the
+ * tick phases, the hooks, the pool capacities, the engine behaviors of the standard order types and the start resources; the settings give what
+ * several parts share ({@link StandardRulesetSettings}). A mod calls it once and then replaces any part by key, since registering a system key
+ * again replaces its factory at the same position, and the phases and hooks name keys; the numbers of one standard system are set the same way,
+ * with the system's own constructor or builder:
  * {@snippet :
  * StandardRuleset ruleset = new StandardRuleset(new StandardRulesetSettings.Builder(StandardOrders.find(schema, "my-mod")).build());
  *
  * ruleset.define(builder);
- * builder.useSystem(CombatSystem.KEY, context -> new MyCombatSystem());
+ * builder.useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setMinimumDamage(FixedPointUtils.ONE / 2).build())
+ *        .useSystem(ProjectileSystem.KEY, context -> new MyProjectileSystem());
  *}
  * <p>
- * The systems, in registration order (which is also the order the unit lifecycle listeners hear in): {@link StandardSpatialIndex},
+ * The systems, in registration order (which is also the order the unit lifecycle listeners hear in), each with its own default numbers:
+ * {@link StandardSpatialIndex},
  * {@link StandardPathfindingSystem}, {@link StandardMovementSystem}, {@link StandardCollisionSystem}, {@link StandardVisibilitySystem},
  * {@link StandardEconomySystem}, the {@link DeclarativeRequirementSystem} of the settings' requirements, {@link StandardCombatSystem},
  * {@link StandardProjectileSystem}, {@link StandardRallyPoints} (moves to the rally point), {@link StandardProductionSystem},
@@ -168,23 +171,17 @@ public final class StandardRuleset {
         builder.useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex())
                .useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem())
                .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(motionModel))
-               .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(ownSettings.getFreePositionDistance()))
+               .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(StandardCollisionSystem.DEFAULT_SEARCH_DISTANCE))
                .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem())
                .useSystem(EconomySystem.KEY, context -> new StandardEconomySystem())
                .useSystem(RequirementSystem.KEY, context -> new DeclarativeRequirementSystem(ownSettings.getRequirements()))
-               .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setMinimumDamage(ownSettings.getMinimumDamage()).build())
-               .useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(ownSettings.getMaximumFlightTime(), motionModel))
+               .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
+               .useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(StandardProjectileSystem.DEFAULT_MAXIMUM_FLIGHT_TIME, motionModel))
                .useSystem(RallyPoints.KEY, context -> new StandardRallyPoints(orders.getMove()))
-               .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(ownSettings.getQueueCapacity())
-                       .setQueueRefundPercent(ownSettings.getQueueRefundPercent())
-                       .build())
-               .useSystem(ResearchSystem.KEY, context -> new StandardResearchSystem(ownSettings.getResearchRefundPercent()))
-               .useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder()
-                       .setBuildOrder(orders.getBuild())
-                       .setConstructionRefundPercent(ownSettings.getConstructionRefundPercent())
-                       .setConstructionStartPercent(ownSettings.getConstructionStartPercent())
-                       .build())
-               .useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(ownSettings.getHarvestReach()))
+               .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(StandardProductionSystem.DEFAULT_QUEUE_CAPACITY).build())
+               .useSystem(ResearchSystem.KEY, context -> new StandardResearchSystem())
+               .useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder().setBuildOrder(orders.getBuild()).build())
+               .useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(StandardHarvestSystem.DEFAULT_REACH))
                .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
                .useSystem(TriggerSystem.KEY, this::createTriggers)
                .useSystem(ComputerPlayerSystem.KEY, context -> new StandardComputerPlayerSystem(

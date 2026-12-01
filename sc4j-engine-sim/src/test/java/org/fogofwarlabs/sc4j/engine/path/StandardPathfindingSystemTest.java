@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
@@ -111,7 +112,7 @@ final class StandardPathfindingSystemTest {
         Assertions.assertArrayEquals(new int[]{structure.getPositionX(), structure.getPositionY()}, onto.getLast(),
                                      "a destination on a structure is the last waypoint");
 
-        game.getPool(Unit.KIND).free(structure);
+        game.getUnitLifecycle().remove(structure, RemovalCause.REMOVED);
         simulation.tick();
         unit.setPosition(2 * TILE_SIZE, 4 * TILE_SIZE);
 

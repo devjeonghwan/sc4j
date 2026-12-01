@@ -73,8 +73,10 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext> {
      */
     @Override
     public void start(@NotNull OrderContext context, @NotNull Unit unit) {
-        context.getOrders().setOrderTargetUnit(unit, null);
-        context.getGame().getSystem(MovementSystem.KEY).setDestination(unit, context.getOrders().getOrderTargetX(unit), context.getOrders().getOrderTargetY(unit));
+        OrderSystem orders = context.getOrders();
+
+        orders.setOrderTargetUnit(unit, null);
+        context.getGame().getSystem(MovementSystem.KEY).setDestination(unit, orders.getOrderTargetX(unit), orders.getOrderTargetY(unit));
     }
 
     /**

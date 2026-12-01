@@ -60,15 +60,14 @@ public final class StateSnapshot {
     }
 
     /**
-     * Reads the values of a snapshot into a game and checks the restored state hash.
+     * Reads the values of a snapshot into a game, without checking the restored state hash.
      *
-     * @param game      the game
-     * @param values    the array that holds the values from index {@code 0}
-     * @param length    the number of bytes of the values
-     * @param stateHash the state hash of the captured game
-     * @throws IOException if the values do not fit the game or the restored game does not reach the captured state hash
+     * @param game   the game
+     * @param values the array that holds the values from index {@code 0}
+     * @param length the number of bytes of the values
+     * @throws IOException if the values do not fit the game
      */
-    static void restore(@NotNull SnapshotSubject game, byte @NotNull [] values, int length, long stateHash) throws IOException {
+    static void readValues(@NotNull SnapshotSubject game, byte @NotNull [] values, int length) throws IOException {
         List<Player> players = new ArrayList<>(game.getPlayerCount());
 
         for (int index = 0; index < game.getPlayerCount(); index++) {
@@ -81,13 +80,6 @@ public final class StateSnapshot {
 
         if (!reader.isFinished()) {
             throw Exceptions.newIOException("The state snapshot holds values the game does not read.");
-        }
-
-        long restoredHash = game.computeStateHash();
-
-        if (restoredHash != stateHash) {
-            throw Exceptions.newIOException("The restored game has the state hash {0}, the snapshot {1}.",
-                                            Long.toHexString(restoredHash), Long.toHexString(stateHash));
         }
     }
 
@@ -136,7 +128,14 @@ public final class StateSnapshot {
      * @throws IllegalStateException if a system of the game contributes to the state hash but reads no snapshot
      */
     public void restore(@NotNull SnapshotSubject game) throws IOException {
-        restore(game, this.values, this.values.length, this.stateHash);
+        readValues(game, this.values, this.values.length);
+
+        long restoredHash = game.computeStateHash();
+
+        if (restoredHash != this.stateHash) {
+            throw Exceptions.newIOException("The restored game has the state hash {0}, the snapshot {1}.",
+                                            Long.toHexString(restoredHash), Long.toHexString(this.stateHash));
+        }
     }
 
     /**

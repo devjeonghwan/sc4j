@@ -26,7 +26,7 @@ public final class CellRange {
     private int lastRow;
 
     /**
-     * Creates an empty {@link CellRange} instance.
+     * Creates a {@link CellRange} instance without cells.
      */
     public CellRange() {
         this.firstColumn = 0;

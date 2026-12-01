@@ -2,11 +2,20 @@ package org.fogofwarlabs.sc4j.demo.rules;
 
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
+import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
+import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
+import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
+import org.fogofwarlabs.sc4j.engine.economy.StandardHarvestSystem;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.movement.MotionModel;
+import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
+import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
+import org.fogofwarlabs.sc4j.engine.production.StandardConstructionSystem;
+import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRuleset;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
 import org.jetbrains.annotations.NotNull;
@@ -120,11 +129,8 @@ public final class DemoRules {
                 .setCommands(content.getOrders().getStandardCommands())
                 .setPoolCapacities(UNIT_LIMIT, ORDER_LIMIT, PROJECTILE_LIMIT)
                 .setMotionModel(motionModel)
-                .setMinimumDamage(MINIMUM_DAMAGE)
-                .setQueueCapacity(QUEUE_CAPACITY)
-                .setConstructionStartPercent(CONSTRUCTION_START_PERCENT)
                 .setRequirements(content.getRequirements())
-                .setReach(REACH, REACH)
+                .setBuildReach(REACH)
                 .setArrival(ARRIVAL_DISTANCE, GROUP_ARRIVAL_DISTANCE)
                 .setDecisionInterval(DECISION_INTERVAL)
                 .setStartResources(ResourceCost.of(content.getGold(), START_GOLD))
@@ -137,15 +143,26 @@ public final class DemoRules {
     }
 
     /**
-     * Defines the demo's games on an open game definition: the tick rate, the maps, the standard ruleset and the content.
+     * Defines the demo's games on an open game definition: the tick rate, the maps, the standard ruleset, the content and the demo's numbers of
+     * the combat, production, construction and harvest systems.
      *
      * @param builder the open game definition builder of the demo's games
      */
     public void define(GameDefinition.@NotNull Builder builder) {
+        OrderType build = this.content.getOrders().getBuild();
+
         builder.setTickRate(TICK_RATE)
                .setMaps(this.maps);
 
         this.ruleset.define(builder);
         this.content.register(builder.getContent());
+
+        builder.useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setMinimumDamage(MINIMUM_DAMAGE).build())
+               .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(QUEUE_CAPACITY).build())
+               .useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder()
+                       .setBuildOrder(build)
+                       .setConstructionStartPercent(CONSTRUCTION_START_PERCENT)
+                       .build())
+               .useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(REACH));
     }
 }

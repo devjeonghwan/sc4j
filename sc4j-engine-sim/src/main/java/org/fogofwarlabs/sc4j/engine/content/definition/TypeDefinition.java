@@ -1,9 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.content.definition;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.property.KeyedReferenceProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.ReferenceListProperty;
-import org.fogofwarlabs.sc4j.engine.content.property.TagSetProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeSetProperty;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
@@ -60,25 +58,6 @@ public final class TypeDefinition<T extends ContentType> {
         }
 
         /**
-         * Adds a tag to the tag set of a property.
-         *
-         * @param <G>      the tag enum
-         * @param property the property
-         * @param tag      the tag
-         * @return this instance for chaining
-         */
-        @SuppressWarnings("unchecked")
-        public <G extends Enum<G>> @NotNull Builder<T> add(@NotNull TagSetProperty<G> property, @NotNull G tag) {
-            // The builder stores a value of the property's type under the property.
-            Set<G> current = (Set<G>) this.values.get(property);
-            Set<G> tags = new LinkedHashSet<>(current != null ? current : property.getDefaultValue());
-
-            tags.add(tag);
-
-            return this.set(property, tags);
-        }
-
-        /**
          * Adds a member to the type set of a property.
          *
          * @param <R>      the member identity type
@@ -112,32 +91,6 @@ public final class TypeDefinition<T extends ContentType> {
             List<R> types = new ArrayList<>(current != null ? current : property.getDefaultValue());
 
             types.add(type);
-
-            return this.set(property, types);
-        }
-
-        /**
-         * Sets the type of one key of a property.
-         *
-         * @param <K>      the key enum
-         * @param <R>      the referenced identity type
-         * @param property the property
-         * @param key      the key
-         * @param type     the type, or {@code null} for none
-         * @return this instance for chaining
-         */
-        @SuppressWarnings("unchecked")
-        public <K extends Enum<K>, R extends ContentType> @NotNull Builder<T> put(@NotNull KeyedReferenceProperty<K, R> property, @NotNull K key,
-                                                                                @Nullable R type) {
-            // The builder stores a value of the property's type under the property.
-            Map<K, R> current = (Map<K, R>) this.values.get(property);
-            Map<K, R> types = new LinkedHashMap<>(current != null ? current : property.getDefaultValue());
-
-            if (type != null) {
-                types.put(key, type);
-            } else {
-                types.remove(key);
-            }
 
             return this.set(property, types);
         }

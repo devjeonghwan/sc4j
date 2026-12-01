@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.value.OrderTargetKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
 import org.fogofwarlabs.sc4j.engine.entity.pool.StandardSlotPolicy;
@@ -182,7 +183,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     private @Nullable IntColumn firstOrders;
     private @Nullable IntColumn lastOrders;
 
-    private @Nullable EntityPool<QueuedOrder> queuedOrders;
+    private @Nullable EntityAllocator<QueuedOrder> queuedOrders;
     private @Nullable EntityRefColumn<Unit> queuedTargetUnits;
 
     /**
@@ -237,9 +238,9 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
      * @return the number of queued orders the pool can still hand out, {@code 0} before the system is attached
      */
     public int getFreeOrderCount() {
-        EntityPool<QueuedOrder> pool = this.queuedOrders;
+        EntityAllocator<QueuedOrder> allocator = this.queuedOrders;
 
-        return pool != null ? pool.getCapacity() - pool.getAllocatedCount() : 0;
+        return allocator != null ? allocator.getPool().getCapacity() - allocator.getPool().getAllocatedCount() : 0;
     }
 
     /**
@@ -339,7 +340,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
      */
     @Override
     public int getQueuedOrderCount(@NotNull Unit unit) {
-        EntityPool<QueuedOrder> pool = requireAttached(this.queuedOrders);
+        EntityPool<QueuedOrder> pool = requireAttached(this.queuedOrders).getPool();
         int count = 0;
 
         for (int slot = requireAttached(this.firstOrders).get(unit.getIndex()); slot != QueuedOrder.NONE; slot = pool.get(slot).getNext()) {
@@ -393,8 +394,8 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
         }
 
         EntityPool<Unit> unitPool = game.getPool(Unit.KIND);
-        EntityPool<QueuedOrder> queuedPool = new EntityPool<>(game.getPoolCapacities().get(QUEUED_ORDERS), QueuedOrder::new,
-                                                              StandardSlotPolicy.REUSE_RECENT, List.of(QUEUED_TARGET_UNIT));
+        EntityAllocator<QueuedOrder> queuedAllocator = new EntityAllocator<>(game.getPoolCapacities().get(QUEUED_ORDERS), QueuedOrder::new,
+                                                                             StandardSlotPolicy.REUSE_RECENT, List.of(QUEUED_TARGET_UNIT));
 
         this.units       = unitPool;
         this.orderTypes  = attachedOrderTypes;
@@ -411,8 +412,8 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
         this.firstOrders  = unitPool.getColumn(FIRST_ORDER);
         this.lastOrders   = unitPool.getColumn(LAST_ORDER);
 
-        this.queuedOrders      = queuedPool;
-        this.queuedTargetUnits = queuedPool.getColumn(QUEUED_TARGET_UNIT);
+        this.queuedOrders      = queuedAllocator;
+        this.queuedTargetUnits = queuedAllocator.getPool().getColumn(QUEUED_TARGET_UNIT);
 
         this.queuedTargetUnits.bind(unitPool);
     }
@@ -494,7 +495,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     public void finishOrder(@NotNull Unit unit) {
         requireAttached(this.behaviors);
 
-        EntityPool<QueuedOrder> pool = requireAttached(this.queuedOrders);
+        EntityPool<QueuedOrder> pool = requireAttached(this.queuedOrders).getPool();
         IntColumn first = requireAttached(this.firstOrders);
         int index = unit.getIndex();
         int firstSlot = first.get(index);
@@ -634,7 +635,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
      */
     @Override
     public void contributeStateHash(@NotNull StateHash hash) {
-        requireAttached(this.queuedOrders).contributeStateHash(hash);
+        requireAttached(this.queuedOrders).getPool().contributeStateHash(hash);
     }
 
     /**
@@ -678,8 +679,9 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     }
 
     private boolean appendOrder(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target) {
-        EntityPool<QueuedOrder> pool = requireAttached(this.queuedOrders);
-        QueuedOrder order = pool.allocate();
+        EntityAllocator<QueuedOrder> allocator = requireAttached(this.queuedOrders);
+        EntityPool<QueuedOrder> pool = allocator.getPool();
+        QueuedOrder order = allocator.allocate();
 
         if (order == null) {
             return false;
@@ -723,7 +725,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     }
 
     private void clearQueue(@NotNull Unit unit) {
-        EntityPool<QueuedOrder> pool = requireAttached(this.queuedOrders);
+        EntityPool<QueuedOrder> pool = requireAttached(this.queuedOrders).getPool();
         IntColumn first = requireAttached(this.firstOrders);
         int index = unit.getIndex();
         int slot = first.get(index);

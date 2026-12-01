@@ -78,14 +78,8 @@ public final class ComputerContext {
      * @throws IllegalStateException if the game has no harvest system
      */
     public ComputerContext(@NotNull Game game, @NotNull Player player, @NotNull ComputerSettings settings) {
-        Faction slotFaction = null;
-
-        for (PlayerSlot slot : game.getPlayers()) {
-            if (slot.getSlotIndex() == player.getIndex()) {
-                slotFaction = slot.getFaction();
-            }
-        }
-
+        PlayerSlot slot = game.findSlot(player);
+        Faction slotFaction = slot != null ? slot.getFaction() : null;
         TypeDefinition<Faction> definition = slotFaction != null ? game.getContent().getDefinition().getDefinition(slotFaction) : null;
         List<UnitType> types = game.getContent().getDefinition().getTypes(UnitType.KIND).getTypes();
         TypeTable<UnitType> table = game.getContent().getTable(UnitType.KIND);

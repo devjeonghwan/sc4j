@@ -1,7 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.spatial;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -13,12 +18,11 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.function.BiPredicate;
-import java.util.function.IntFunction;
 import java.util.function.Predicate;
 
 /**
- * Indexes units by the two edges of their bounds on each axis, kept sorted by coordinate, and records the four reciprocal edge indices on each
- * indexed {@link Unit}. Rectangle, point and nearest queries traverse the sorted edges in a defined order; collision, targeting and path searches
+ * Indexes units by the two edges of their bounds on each axis, kept sorted by coordinate, and records the four reciprocal edge indices of each
+ * indexed {@link Unit} in a unit column it declares ({@link #declareColumns}). Rectangle, point and nearest queries traverse the sorted edges in a defined order; collision, targeting and path searches
  * build on them.
  * <p>
  * Storage: per axis one array of pool slot indices and one of edge coordinates, two entries per unit of the pool. Inserting moves the later
@@ -30,10 +34,8 @@ import java.util.function.Predicate;
  * <p>
  * Determinism contract: every query returns units in a documented edge order, draws no random value and allocates nothing; the unexpanded query
  * advances the {@link SearchCounter}. A query that collects into the shared results is replaced by the next such query of the index.
- *
- * @param <U> the unit class of the indexed pool
  */
-public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributor {
+public final class SortedEdgeIndex implements SnapshotContributor {
     /**
      * The number of edges of an indexed unit on each axis: the minimum and the maximum edge.
      */
@@ -73,46 +75,40 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
     private static final int WORD_MASK = 0xFFFF;
 
     /**
-     * Renumbers the edge of a unit that sits at an edge index: its minimum edge if it is there, otherwise its maximum edge if that is there.
-     *
-     * @param unit       the unit
-     * @param horizontal whether the edge is on the horizontal axis
-     * @param edgeIndex  the current edge index
-     * @param newIndex   the new edge index
+     * The position of the minimum horizontal edge index in the edge index column; the maximum edge of an axis follows its minimum edge.
      */
-    private static void moveEdgeIndex(@NotNull Unit unit, boolean horizontal, int edgeIndex, int newIndex) {
-        if (unit.getMinimumEdgeIndex(horizontal) == edgeIndex) {
-            setEdgeIndex(unit, horizontal, false, newIndex);
-        } else if (unit.getMaximumEdgeIndex(horizontal) == edgeIndex) {
-            setEdgeIndex(unit, horizontal, true, newIndex);
-        }
-    }
+    private static final int MINIMUM_HORIZONTAL_EDGE = 0;
+    /**
+     * The position of the minimum vertical edge index in the edge index column.
+     */
+    private static final int MINIMUM_VERTICAL_EDGE = 2;
+    /**
+     * The number of edge indices of a unit: the minimum and the maximum edge of each axis.
+     */
+    private static final int EDGE_INDEX_COUNT = 4;
+    /**
+     * The unit column of the four reciprocal edge indices of each unit (minimum and maximum horizontal, minimum and maximum vertical): the node
+     * data of the index, {@code 0} in a slot the index never held and {@code -1} after the index removed the unit.
+     */
+    private static final @NotNull ColumnKey<IntColumn> EDGE_INDICES = ColumnKey.ofInts("spatial.edge-indices", EDGE_INDEX_COUNT, 0, ColumnReset.KEEP);
 
     /**
-     * Sets one of the four reciprocal edge indices of a unit.
+     * Declares the column of the edge indices of the units. The system that owns the index calls this from its own column declaration.
      *
-     * @param unit       the unit
-     * @param horizontal whether the edge is on the horizontal axis
-     * @param maximum    whether the edge is the maximum edge
-     * @param edgeIndex  the edge index
+     * @param registrar receives the column
      */
-    private static void setEdgeIndex(@NotNull Unit unit, boolean horizontal, boolean maximum, int edgeIndex) {
-        if (horizontal) {
-            if (maximum) {
-                unit.setMaximumHorizontalEdgeIndex(edgeIndex);
-            } else {
-                unit.setMinimumHorizontalEdgeIndex(edgeIndex);
-            }
-        } else if (maximum) {
-            unit.setMaximumVerticalEdgeIndex(edgeIndex);
-        } else {
-            unit.setMinimumVerticalEdgeIndex(edgeIndex);
-        }
+    public static void declareColumns(@NotNull ColumnRegistrar registrar) {
+        registrar.addColumn(Unit.KIND, EDGE_INDICES);
+    }
+
+    private static int getEdgePosition(boolean horizontal, boolean maximum) {
+        return (horizontal ? MINIMUM_HORIZONTAL_EDGE : MINIMUM_VERTICAL_EDGE) + (maximum ? 1 : 0);
     }
 
 
-    private final @NotNull IntFunction<U> units;
-    private final @NotNull UnitBounds<? super U> bounds;
+    private final @NotNull EntityPool<Unit> units;
+    private final @NotNull IntColumn edgeIndices;
+    private final @NotNull UnitBounds bounds;
     private @NotNull SearchCounter searchCounter;
 
     private final int @NotNull [] horizontalUnitIndices;
@@ -136,22 +132,23 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
     private int minimumQueryHeight;
     private boolean queryBoundsInitialized;
 
-    private final @NotNull Predicate<U> nearestTest;
+    private final @NotNull Predicate<Unit> nearestTest;
     private @NotNull UnitFilter nearestFilter;
 
     /**
      * Creates a {@link SortedEdgeIndex} instance, empty, with two edges per unit of the pool and no query bounds yet.
      *
-     * @param unitCapacity  the capacity of the unit pool; slot indices run from {@code 1} to it
-     * @param units         returns the unit of a pool slot index
+     * @param units         the unit pool, with the edge index column ({@link #declareColumns})
      * @param bounds        reads the bounds of a unit
      * @param searchCounter the counter of the unexpanded queries
-     * @throws ArithmeticException if the edge storage of the capacity exceeds the {@code int} range
+     * @throws ArithmeticException      if the edge storage of the capacity exceeds the {@code int} range
+     * @throws IllegalArgumentException if the pool has no edge index column
      */
-    public SortedEdgeIndex(int unitCapacity,
-                           @NotNull IntFunction<U> units, @NotNull UnitBounds<? super U> bounds,
-                           @NotNull SearchCounter searchCounter) {
+    public SortedEdgeIndex(@NotNull EntityPool<Unit> units, @NotNull UnitBounds bounds, @NotNull SearchCounter searchCounter) {
+        int unitCapacity = units.getCapacity();
+
         this.units         = units;
+        this.edgeIndices   = units.getColumn(EDGE_INDICES);
         this.bounds        = bounds;
         this.searchCounter = searchCounter;
 
@@ -194,8 +191,8 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
      * @param slotIndex the pool slot index, {@code 1} up to the unit capacity
      * @return the unit of the slot
      */
-    public @NotNull U getUnit(int slotIndex) {
-        return this.units.apply(slotIndex);
+    public @NotNull Unit getUnit(int slotIndex) {
+        return this.units.get(slotIndex);
     }
 
     /**
@@ -333,7 +330,7 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
      * @param unit the unit to insert, from the indexed pool
      * @throws IllegalStateException if the edge storage is full
      */
-    public void insert(@NotNull U unit) {
+    public void insert(@NotNull Unit unit) {
         if (this.count > this.horizontalCoordinates.length - EDGES_PER_UNIT) {
             throw Exceptions.newIllegalStateException("The spatial index holds no further unit.");
         }
@@ -359,17 +356,17 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
      * @param unit the unit to remove
      * @throws IllegalStateException if its edge indices do not identify its entries
      */
-    public void remove(@NotNull U unit) {
+    public void remove(@NotNull Unit unit) {
         int unitIndex = unit.getIndex();
 
-        if (unit.getMinimumHorizontalEdgeIndex() < 0) {
+        if (this.getEdgeIndex(unit, true, false) < 0) {
             return;
         }
 
         for (int axis = 0; axis < AXIS_COUNT; axis++) {
             boolean horizontal = axis == HORIZONTAL_AXIS_INDEX;
-            int firstIndex = unit.getMinimumEdgeIndex(horizontal);
-            int secondIndex = unit.getMaximumEdgeIndex(horizontal);
+            int firstIndex = this.getEdgeIndex(unit, horizontal, false);
+            int secondIndex = this.getEdgeIndex(unit, horizontal, true);
             int[] unitIndices = horizontal ? this.horizontalUnitIndices : this.verticalUnitIndices;
 
             if (firstIndex < 0 || firstIndex >= this.count || secondIndex < 0 || secondIndex >= this.count ||
@@ -380,17 +377,17 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
 
         this.count--;
 
-        this.removeEdge(true, unit.getMaximumHorizontalEdgeIndex());
-        this.removeEdge(false, unit.getMaximumVerticalEdgeIndex());
-        unit.setMaximumHorizontalEdgeIndex(NO_EDGE);
-        unit.setMaximumVerticalEdgeIndex(NO_EDGE);
+        this.removeEdge(true, this.getEdgeIndex(unit, true, true));
+        this.removeEdge(false, this.getEdgeIndex(unit, false, true));
+        this.setEdgeIndex(unit, true, true, NO_EDGE);
+        this.setEdgeIndex(unit, false, true, NO_EDGE);
 
         this.count--;
 
-        this.removeEdge(true, unit.getMinimumHorizontalEdgeIndex());
-        this.removeEdge(false, unit.getMinimumVerticalEdgeIndex());
-        unit.setMinimumHorizontalEdgeIndex(NO_EDGE);
-        unit.setMinimumVerticalEdgeIndex(NO_EDGE);
+        this.removeEdge(true, this.getEdgeIndex(unit, true, false));
+        this.removeEdge(false, this.getEdgeIndex(unit, false, false));
+        this.setEdgeIndex(unit, true, false, NO_EDGE);
+        this.setEdgeIndex(unit, false, false, NO_EDGE);
     }
 
     /**
@@ -401,15 +398,15 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
      * @param horizontalChange the horizontal displacement
      * @param verticalChange   the vertical displacement
      */
-    public void relocate(@NotNull U unit, int horizontalChange, int verticalChange) {
-        if (unit.getMinimumHorizontalEdgeIndex() < 0 || horizontalChange == 0 && verticalChange == 0) {
+    public void relocate(@NotNull Unit unit, int horizontalChange, int verticalChange) {
+        if (this.getEdgeIndex(unit, true, false) < 0 || horizontalChange == 0 && verticalChange == 0) {
             return;
         }
 
-        int left = this.horizontalCoordinates[unit.getMinimumHorizontalEdgeIndex()] += horizontalChange;
-        int right = this.horizontalCoordinates[unit.getMaximumHorizontalEdgeIndex()] += horizontalChange;
-        int upper = this.verticalCoordinates[unit.getMinimumVerticalEdgeIndex()] += verticalChange;
-        int lower = this.verticalCoordinates[unit.getMaximumVerticalEdgeIndex()] += verticalChange;
+        int left = this.horizontalCoordinates[this.getEdgeIndex(unit, true, false)] += horizontalChange;
+        int right = this.horizontalCoordinates[this.getEdgeIndex(unit, true, true)] += horizontalChange;
+        int upper = this.verticalCoordinates[this.getEdgeIndex(unit, false, false)] += verticalChange;
+        int lower = this.verticalCoordinates[this.getEdgeIndex(unit, false, true)] += verticalChange;
 
         if (horizontalChange > 0) {
             this.relocateEdge(unit, true, true, right, 1);
@@ -447,7 +444,7 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
         result.clear();
 
         for (int position = 0; position < foundCount; position++) {
-            U unit = this.units.apply(found[position]);
+            Unit unit = this.units.get(found[position]);
 
             if (filter.accepts(unit) && !result.add(unit)) {
                 return;
@@ -465,7 +462,7 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
      * @param filter          selects the candidate units
      * @return the nearest accepted unit, or {@code null} if none is within the distance
      */
-    public @Nullable U findNearestAccepted(int x, int y, int maximumDistance, @NotNull UnitFilter filter) {
+    public @Nullable Unit findNearestAccepted(int x, int y, int maximumDistance, @NotNull UnitFilter filter) {
         UnitFilter outerFilter = this.nearestFilter;
 
         this.nearestFilter = filter;
@@ -536,7 +533,7 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
             int candidateIndex = this.horizontalUnitIndices[edgeIndex];
             int marker = MARKER_HORIZONTAL;
 
-            if (width < this.minimumQueryWidth && this.bounds.getLeft(this.units.apply(candidateIndex)) > right) {
+            if (width < this.minimumQueryWidth && this.bounds.getLeft(this.units.get(candidateIndex)) > right) {
                 marker = 0;
             }
 
@@ -546,7 +543,7 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
         for (int edgeIndex = firstVertical; edgeIndex < lastVertical; edgeIndex++) {
             int candidateIndex = this.verticalUnitIndices[edgeIndex];
 
-            if (height < this.minimumQueryHeight && this.bounds.getTop(this.units.apply(candidateIndex)) > bottom) {
+            if (height < this.minimumQueryHeight && this.bounds.getTop(this.units.get(candidateIndex)) > bottom) {
                 continue;
             }
 
@@ -629,9 +626,9 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
 
             this.queryMarkers[poolIndex] = stamp;
 
-            U candidate = this.units.apply(poolIndex);
+            Unit candidate = this.units.get(poolIndex);
 
-            if (candidate.getMaximumVerticalEdgeIndex() >= firstVertical && candidate.getMinimumVerticalEdgeIndex() < lastVertical) {
+            if (this.getEdgeIndex(candidate, false, true) >= firstVertical && this.getEdgeIndex(candidate, false, false) < lastVertical) {
                 results[resultCount++] = poolIndex;
             }
         }
@@ -656,12 +653,12 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
         int keptCount = 0;
 
         for (int index = 0; index < resultCount; index++) {
-            U candidate = this.units.apply(results[index]);
+            Unit candidate = this.units.get(results[index]);
 
-            if (this.horizontalCoordinates[candidate.getMinimumHorizontalEdgeIndex()] <= horizontal &&
-                horizontal < this.horizontalCoordinates[candidate.getMaximumHorizontalEdgeIndex()] &&
-                this.verticalCoordinates[candidate.getMinimumVerticalEdgeIndex()] <= vertical &&
-                vertical < this.verticalCoordinates[candidate.getMaximumVerticalEdgeIndex()]) {
+            if (this.horizontalCoordinates[this.getEdgeIndex(candidate, true, false)] <= horizontal &&
+                horizontal < this.horizontalCoordinates[this.getEdgeIndex(candidate, true, true)] &&
+                this.verticalCoordinates[this.getEdgeIndex(candidate, false, false)] <= vertical &&
+                vertical < this.verticalCoordinates[this.getEdgeIndex(candidate, false, true)]) {
                 results[keptCount++] = results[index];
             }
         }
@@ -677,7 +674,7 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
      * @param predicate the candidate test, run before the distance comparison
      * @return the nearest accepted unit, or {@code null}
      */
-    public @Nullable U findNearest(@NotNull U unit, int radius, @NotNull Predicate<? super U> predicate) {
+    public @Nullable Unit findNearest(@NotNull Unit unit, int radius, @NotNull Predicate<Unit> predicate) {
         return this.findNearest(unit, radius, predicate, null);
     }
 
@@ -689,12 +686,12 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
      * @param predicate the candidate and context test, run before the distance comparison
      * @return the nearest accepted unit, or {@code null}
      */
-    public @Nullable U findNearest(@NotNull U unit, int radius, @NotNull BiPredicate<? super U, ? super U> predicate) {
+    public @Nullable Unit findNearest(@NotNull Unit unit, int radius, @NotNull BiPredicate<Unit, Unit> predicate) {
         return this.findNearest(unit, radius, null, predicate);
     }
 
-    private @Nullable U findNearest(@NotNull U unit, int radius,
-                                    @Nullable Predicate<? super U> predicate, @Nullable BiPredicate<? super U, ? super U> contextualPredicate) {
+    private @Nullable Unit findNearest(@NotNull Unit unit, int radius,
+                                    @Nullable Predicate<Unit> predicate, @Nullable BiPredicate<Unit, Unit> contextualPredicate) {
         int centerX = this.bounds.getCenterX(unit);
         int centerY = this.bounds.getCenterY(unit);
         int searchRadius = radius & WORD_MASK;
@@ -720,7 +717,7 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
      * @param predicate the candidate test
      * @return the nearest accepted unit, or {@code null}
      */
-    public @Nullable U findNearest(@NotNull U unit, int left, int top, int right, int bottom, @NotNull Predicate<? super U> predicate) {
+    public @Nullable Unit findNearest(@NotNull Unit unit, int left, int top, int right, int bottom, @NotNull Predicate<Unit> predicate) {
         return this.findNearest(unit, left, top, right, bottom, predicate, null);
     }
 
@@ -738,22 +735,22 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
      * @param predicate the candidate and context test
      * @return the nearest accepted unit, or {@code null}
      */
-    public @Nullable U findNearest(@NotNull U unit, int left, int top, int right, int bottom, @NotNull BiPredicate<? super U, ? super U> predicate) {
+    public @Nullable Unit findNearest(@NotNull Unit unit, int left, int top, int right, int bottom, @NotNull BiPredicate<Unit, Unit> predicate) {
         return this.findNearest(unit, left, top, right, bottom, null, predicate);
     }
 
-    private @Nullable U findNearest(@NotNull U unit, int left, int top, int right, int bottom,
-                                    @Nullable Predicate<? super U> predicate, @Nullable BiPredicate<? super U, ? super U> contextualPredicate) {
+    private @Nullable Unit findNearest(@NotNull Unit unit, int left, int top, int right, int bottom,
+                                    @Nullable Predicate<Unit> predicate, @Nullable BiPredicate<Unit, Unit> contextualPredicate) {
         int leftIndex;
         int rightIndex;
         int upperIndex;
         int lowerIndex;
 
         if (this.bounds.isPlaced(unit)) {
-            rightIndex = unit.getMinimumHorizontalEdgeIndex() + 1;
-            lowerIndex = unit.getMinimumVerticalEdgeIndex() + 1;
-            leftIndex  = unit.getMaximumHorizontalEdgeIndex() - 1;
-            upperIndex = unit.getMaximumVerticalEdgeIndex() - 1;
+            rightIndex = this.getEdgeIndex(unit, true, false) + 1;
+            lowerIndex = this.getEdgeIndex(unit, false, false) + 1;
+            leftIndex  = this.getEdgeIndex(unit, true, true) - 1;
+            upperIndex = this.getEdgeIndex(unit, false, true) - 1;
         } else {
             int horizontal = this.findEdge(this.horizontalCoordinates, this.bounds.getCenterX(unit));
             int vertical = this.findEdge(this.verticalCoordinates, this.bounds.getCenterY(unit));
@@ -783,7 +780,7 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
      * @param predicate the candidate test, run before the distance comparison
      * @return the nearest accepted unit, or {@code null}
      */
-    public @Nullable U findNearest(int x, int y, int radius, @NotNull Predicate<? super U> predicate) {
+    public @Nullable Unit findNearest(int x, int y, int radius, @NotNull Predicate<Unit> predicate) {
         int centerX = (short) x;
         int centerY = (short) y;
         int searchRadius = radius & WORD_MASK;
@@ -809,7 +806,7 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
      * @param predicate the candidate test
      * @return the nearest accepted unit, or {@code null}
      */
-    public @Nullable U findNearest(int x, int y, int left, int top, int right, int bottom, @NotNull Predicate<? super U> predicate) {
+    public @Nullable Unit findNearest(int x, int y, int left, int top, int right, int bottom, @NotNull Predicate<Unit> predicate) {
         int centerX = (short) x;
         int centerY = (short) y;
         int horizontal = this.findEdge(this.horizontalCoordinates, centerX);
@@ -843,11 +840,11 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
      * @return the nearest accepted unit, or {@code null}
      * @throws IllegalStateException if not exactly one candidate test is supplied or the contextual test has no searcher
      */
-    private @Nullable U findNearest(@Nullable U searcher,
+    private @Nullable Unit findNearest(@Nullable Unit searcher,
                                     int centerX, int centerY,
                                     int leftIndex, int rightIndex, int upperIndex, int lowerIndex,
                                     int left, int top, int right, int bottom,
-                                    @Nullable Predicate<? super U> predicate, @Nullable BiPredicate<? super U, ? super U> contextualPredicate) {
+                                    @Nullable Predicate<Unit> predicate, @Nullable BiPredicate<Unit, Unit> contextualPredicate) {
         if (predicate == null) {
             if (contextualPredicate == null || searcher == null) {
                 throw Exceptions.newIllegalStateException("The nearest search requires a candidate test and its unit context.");
@@ -858,7 +855,7 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
 
         int bestDistance = IntegerMathUtils.getApproximateDistance(0, 0,
                                                                    Math.max(right - centerX, centerX - left), Math.max(bottom - centerY, centerY - top));
-        U result = null;
+        Unit result = null;
         boolean active;
 
         do {
@@ -867,7 +864,7 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
             boolean improved = false;
 
             if (leftIndex >= 0) {
-                U candidate = this.units.apply(this.horizontalUnitIndices[leftIndex]);
+                Unit candidate = this.units.get(this.horizontalUnitIndices[leftIndex]);
                 int candidateX = this.bounds.getCenterX(candidate);
 
                 if (candidateX < left) {
@@ -892,7 +889,7 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
             }
 
             if (rightIndex < this.count) {
-                U candidate = this.units.apply(this.horizontalUnitIndices[rightIndex]);
+                Unit candidate = this.units.get(this.horizontalUnitIndices[rightIndex]);
                 int candidateX = this.bounds.getCenterX(candidate);
 
                 if (candidateX >= right) {
@@ -917,7 +914,7 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
             }
 
             if (upperIndex >= 0) {
-                U candidate = this.units.apply(this.verticalUnitIndices[upperIndex]);
+                Unit candidate = this.units.get(this.verticalUnitIndices[upperIndex]);
                 int candidateY = this.bounds.getCenterY(candidate);
 
                 if (candidateY < top) {
@@ -942,7 +939,7 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
             }
 
             if (lowerIndex < this.count) {
-                U candidate = this.units.apply(this.verticalUnitIndices[lowerIndex]);
+                Unit candidate = this.units.get(this.verticalUnitIndices[lowerIndex]);
                 int candidateY = this.bounds.getCenterY(candidate);
 
                 if (candidateY >= bottom) {
@@ -1036,22 +1033,22 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
                 continue;
             }
 
-            moveEdgeIndex(this.units.apply(poolIndex), horizontal, source, source - 1);
+            this.moveEdgeIndex(this.units.get(poolIndex), horizontal, source, source - 1);
         }
 
         System.arraycopy(unitIndices, edge + 1, unitIndices, edge, this.count - edge);
         System.arraycopy(coordinates, edge + 1, coordinates, edge, this.count - edge);
     }
 
-    private void relocateEdge(@NotNull U unit, boolean horizontal, boolean maximum, int coordinate, int direction) {
+    private void relocateEdge(@NotNull Unit unit, boolean horizontal, boolean maximum, int coordinate, int direction) {
         int[] unitIndices = horizontal ? this.horizontalUnitIndices : this.verticalUnitIndices;
         int[] coordinates = horizontal ? this.horizontalCoordinates : this.verticalCoordinates;
-        int edgeIndex = maximum ? unit.getMaximumEdgeIndex(horizontal) : unit.getMinimumEdgeIndex(horizontal);
+        int edgeIndex = this.getEdgeIndex(unit, horizontal, maximum);
         int neighborIndex = edgeIndex + direction;
 
         while (neighborIndex >= 0 && neighborIndex < this.count &&
                (direction > 0 ? coordinate > coordinates[neighborIndex] : coordinate < coordinates[neighborIndex])) {
-            moveEdgeIndex(this.units.apply(unitIndices[neighborIndex]), horizontal, neighborIndex, neighborIndex - direction);
+            this.moveEdgeIndex(this.units.get(unitIndices[neighborIndex]), horizontal, neighborIndex, neighborIndex - direction);
 
             int previousUnitIndex = unitIndices[edgeIndex];
             int previousCoordinate = coordinates[edgeIndex];
@@ -1061,27 +1058,27 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
             unitIndices[neighborIndex] = previousUnitIndex;
             coordinates[neighborIndex] = previousCoordinate;
 
-            edgeIndex = (maximum ? unit.getMaximumEdgeIndex(horizontal) : unit.getMinimumEdgeIndex(horizontal)) + direction;
+            edgeIndex = this.getEdgeIndex(unit, horizontal, maximum) + direction;
 
-            setEdgeIndex(unit, horizontal, maximum, edgeIndex);
+            this.setEdgeIndex(unit, horizontal, maximum, edgeIndex);
 
             neighborIndex = edgeIndex + direction;
         }
     }
 
-    private void insertEdge(@NotNull U unit, int coordinate, boolean horizontal, boolean maximum) {
+    private void insertEdge(@NotNull Unit unit, int coordinate, boolean horizontal, boolean maximum) {
         int[] unitIndices = horizontal ? this.horizontalUnitIndices : this.verticalUnitIndices;
         int[] coordinates = horizontal ? this.horizontalCoordinates : this.verticalCoordinates;
         int upperIndex = this.findEdge(coordinates, coordinate);
 
         for (int existingIndex = this.count - 1; existingIndex >= upperIndex; existingIndex--) {
-            moveEdgeIndex(this.units.apply(unitIndices[existingIndex]), horizontal, existingIndex, existingIndex + 1);
+            this.moveEdgeIndex(this.units.get(unitIndices[existingIndex]), horizontal, existingIndex, existingIndex + 1);
         }
 
         System.arraycopy(unitIndices, upperIndex, unitIndices, upperIndex + 1, this.count - upperIndex);
         System.arraycopy(coordinates, upperIndex, coordinates, upperIndex + 1, this.count - upperIndex);
 
-        setEdgeIndex(unit, horizontal, maximum, upperIndex);
+        this.setEdgeIndex(unit, horizontal, maximum, upperIndex);
 
         unitIndices[upperIndex] = unit.getIndex();
         coordinates[upperIndex] = coordinate;
@@ -1135,5 +1132,45 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
         this.minimumQueryWidth      = reader.readInt();
         this.minimumQueryHeight     = reader.readInt();
         this.queryBoundsInitialized = reader.readBoolean();
+    }
+
+    /**
+     * Returns one of the four reciprocal edge indices of a unit: the position of the unit's edge in the sorted edges of an axis.
+     *
+     * @param unit       the unit of the pool
+     * @param horizontal whether the edge is on the horizontal axis
+     * @param maximum    whether the edge is the maximum edge
+     * @return the edge index, {@code -1} after the index removed the unit, {@code 0} in a slot the index never held
+     */
+    public int getEdgeIndex(@NotNull Unit unit, boolean horizontal, boolean maximum) {
+        return this.edgeIndices.get(unit.getIndex(), getEdgePosition(horizontal, maximum));
+    }
+
+    /**
+     * Sets one of the four reciprocal edge indices of a unit.
+     *
+     * @param unit       the unit
+     * @param horizontal whether the edge is on the horizontal axis
+     * @param maximum    whether the edge is the maximum edge
+     * @param edgeIndex  the edge index
+     */
+    private void setEdgeIndex(@NotNull Unit unit, boolean horizontal, boolean maximum, int edgeIndex) {
+        this.edgeIndices.set(unit.getIndex(), getEdgePosition(horizontal, maximum), edgeIndex);
+    }
+
+    /**
+     * Renumbers the edge of a unit that sits at an edge index: its minimum edge if it is there, otherwise its maximum edge if that is there.
+     *
+     * @param unit       the unit
+     * @param horizontal whether the edge is on the horizontal axis
+     * @param edgeIndex  the current edge index
+     * @param newIndex   the new edge index
+     */
+    private void moveEdgeIndex(@NotNull Unit unit, boolean horizontal, int edgeIndex, int newIndex) {
+        if (this.getEdgeIndex(unit, horizontal, false) == edgeIndex) {
+            this.setEdgeIndex(unit, horizontal, false, newIndex);
+        } else if (this.getEdgeIndex(unit, horizontal, true) == edgeIndex) {
+            this.setEdgeIndex(unit, horizontal, true, newIndex);
+        }
     }
 }

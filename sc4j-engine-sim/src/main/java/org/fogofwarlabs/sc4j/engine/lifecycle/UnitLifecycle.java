@@ -1,14 +1,19 @@
 package org.fogofwarlabs.sc4j.engine.lifecycle;
 
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.fogofwarlabs.sc4j.engine.hook.HookTable;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
- * Announces the places of a unit's life to the hooks registered at them: a unit is completed, leaves its owner, has a new owner, has finished
+ * Changes the owner and the type of units, the only way they change ({@link Unit#setOwner}, {@link Unit#setType} are internal), and announces
+ * the places of a unit's life to the hooks registered at them: a unit is completed, leaves its owner, has a new owner, has finished
  * its owner change, dies (leaving the systems it provides for, possibly remaining as something else, and releasing the terrain around it), or a
  * building is destroyed. The unit lifecycle is enforced by the engine and not replaceable; the game creates one and resolves the hooks of its
  * points once, so a notification is an indexed loop without lookup or allocation.
@@ -75,12 +80,15 @@ public final class UnitLifecycle {
     private final @NotNull HookList<TerrainReleaseHook> terrainReleaseHooks;
     private final @NotNull HookList<BuildingDestroyedHook> buildingDestroyedHooks;
 
+    private final @NotNull TypeRegistry<UnitType> unitTypes;
+
     /**
      * Creates a {@link UnitLifecycle} instance over the hooks of a game.
      *
-     * @param hooks the hooks of the game
+     * @param hooks     the hooks of the game
+     * @param unitTypes the unit type registry of the game's content, which gives a unit its type index
      */
-    public UnitLifecycle(@NotNull HookTable hooks) {
+    public UnitLifecycle(@NotNull HookTable hooks, @NotNull TypeRegistry<UnitType> unitTypes) {
         this.completedHooks         = hooks.get(UNIT_COMPLETED);
         this.removedHooks           = hooks.get(UNIT_REMOVED);
         this.adoptedHooks           = hooks.get(UNIT_ADOPTED);
@@ -89,6 +97,30 @@ public final class UnitLifecycle {
         this.remainsHooks           = hooks.get(UNIT_REMAINS);
         this.terrainReleaseHooks    = hooks.get(TERRAIN_RELEASE);
         this.buildingDestroyedHooks = hooks.get(BUILDING_DESTROYED);
+
+        this.unitTypes = unitTypes;
+    }
+
+    /**
+     * Sets the owner of a unit. The caller announces the owner change at the points of its rules ({@link #notifyRemoved},
+     * {@link #notifyAdopted}, {@link #notifyOwnerChanged}).
+     *
+     * @param unit  the unit
+     * @param owner the new owner, or {@code null} if no player owns the unit
+     */
+    public void setOwner(@NotNull Unit unit, @Nullable Player owner) {
+        unit.setOwner(owner);
+    }
+
+    /**
+     * Sets the type of a unit together with the type's index in the game's content ({@link Unit#getTypeIndex()}).
+     *
+     * @param unit the unit
+     * @param type the new type, or {@code null} for none
+     * @throws IllegalArgumentException if the type is not registered in the game's content
+     */
+    public void setType(@NotNull Unit unit, @Nullable UnitType type) {
+        unit.setType(type, this.unitTypes.requireIndex(type));
     }
 
     /**

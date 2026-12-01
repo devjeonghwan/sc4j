@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
+import org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -65,11 +66,11 @@ final class ConstructBuildingCommandTypeTest {
         this.construct.execute(game, game.getPlayer(0), this.construct.create(game, worker, this.barracks, 100, 100));
         this.construct.execute(game, game.getPlayer(1), this.construct.create(game, worker, this.soldier, 100, 100));
 
-        Assertions.assertNull(((StandardProductionSystem) game.getProduction()).getConstructionType(worker));
+        Assertions.assertNull(((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).getConstructionType(worker));
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int player, @NotNull UnitType type) {
-        Unit unit = ((StandardProductionSystem) game.getProduction()).createUnit(game.getPlayer(player), type, 20, 20, 0);
+        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(player), type, 20, 20, 0);
 
         Assertions.assertNotNull(unit);
 
@@ -78,11 +79,11 @@ final class ConstructBuildingCommandTypeTest {
 
     private @NotNull Game createGame() {
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setLimits(new EngineLimits.Builder().setUnits(4).setOrders(4).build())
+                .setCapacity(Unit.KIND, 4)
+                .setCapacity(StandardOrderSystem.QUEUED_ORDERS, 4)
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build());
 
-        StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
         builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 512).build());
         builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
                                                                                                .set(UnitProperties.HIT_POINTS, 10)

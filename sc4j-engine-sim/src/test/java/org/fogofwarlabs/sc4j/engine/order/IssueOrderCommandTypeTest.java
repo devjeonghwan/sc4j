@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
@@ -59,7 +60,7 @@ final class IssueOrderCommandTypeTest {
         Assertions.assertEquals(game.getContent().getTable(OrderType.KIND).indexOf(this.move), read.getOrderTypeIndex());
         Assertions.assertEquals(-5, read.getTargetX());
         Assertions.assertEquals(700, read.getTargetY());
-        Assertions.assertEquals(game.getUnits().createRef(target), read.getTargetUnit());
+        Assertions.assertEquals(game.getPool(Unit.KIND).createRef(target), read.getTargetUnit());
         Assertions.assertTrue(read.isQueued());
 
         payload[payload.length - 1] = 2;
@@ -70,37 +71,39 @@ final class IssueOrderCommandTypeTest {
     @Test
     void execute_should_order_only_units_of_the_issuing_player() {
         Game game = this.createGame();
+        MotionState motion = game.getSystem(MovementSystem.KEY).getMotionState();
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
         Unit unit = this.createUnit(game, 0);
         Unit other = this.createUnit(game, 1);
 
         this.commands.execute(game, game.getPlayer(1), this.commands.create(game, unit, this.move, 90, 90, null, false));
 
-        Assertions.assertNull(unit.getOrderType());
+        Assertions.assertNull(orders.getOrderType(unit));
 
         this.commands.execute(game, game.getPlayer(0), this.commands.create(game, unit, this.move, 90, 90, other, false));
 
-        Assertions.assertSame(this.move, unit.getOrderType());
-        Assertions.assertSame(other, unit.getOrderTargetUnit());
-        Assertions.assertEquals(90, unit.getMovementDestinationX());
+        Assertions.assertSame(this.move, orders.getOrderType(unit));
+        Assertions.assertSame(other, orders.getOrderTargetUnit(unit));
+        Assertions.assertEquals(90, motion.getMovementDestinationX(unit));
 
         this.commands.execute(game, game.getPlayer(0), this.commands.create(game, unit, this.move, 40, 40, null, true));
 
-        Assertions.assertNotNull(unit.getFirstOrder());
+        Assertions.assertEquals(1, orders.getQueuedOrderCount(unit));
 
         IssueOrderCommand stale = this.commands.create(game, other, this.move, 10, 10, null, false);
 
-        other.setOwner(null);
-        game.getUnits().free(other);
+        game.getUnitLifecycle().setOwner(other, null);
+        game.getPool(Unit.KIND).free(other);
         this.createUnit(game, 1);
         this.commands.execute(game, game.getPlayer(1), stale);
-        this.commands.execute(game, game.getPlayer(0), new IssueOrderCommand(game.getUnits().createRef(unit), 99, 0, 0, null, false));
+        this.commands.execute(game, game.getPlayer(0), new IssueOrderCommand(game.getPool(Unit.KIND).createRef(unit), 99, 0, 0, null, false));
 
-        Assertions.assertSame(this.move, unit.getOrderType());
-        Assertions.assertEquals(90, unit.getOrderTargetX());
+        Assertions.assertSame(this.move, orders.getOrderType(unit));
+        Assertions.assertEquals(90, orders.getOrderTargetX(unit));
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int player) {
-        Unit unit = ((StandardProductionSystem) game.getProduction()).createUnit(game.getPlayer(player), this.soldier, 20, 20, 0);
+        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(player), this.soldier, 20, 20, 0);
 
         Assertions.assertNotNull(unit);
 
@@ -109,12 +112,12 @@ final class IssueOrderCommandTypeTest {
 
     private @NotNull Game createGame() {
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setLimits(new EngineLimits.Builder().setUnits(4).setOrders(4).build())
+                .setCapacity(Unit.KIND, 4)
+                .setCapacity(StandardOrderSystem.QUEUED_ORDERS, 4)
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem((game, behaviors) -> behaviors.register(this.move, new MoveBehavior(0))));
 
-        StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
         builder.getContent().register(this.move);
         builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 512).build());
         builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)

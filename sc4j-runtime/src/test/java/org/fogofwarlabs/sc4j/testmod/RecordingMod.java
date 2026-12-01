@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.testmod;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
-import org.fogofwarlabs.sc4j.engine.game.EngineLimits;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.mod.Mod;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
@@ -72,7 +72,7 @@ public final class RecordingMod implements Mod {
         this.closedFile = context.getFiles().resolve(CLOSED_FILE);
 
         registration.addIdentityData(context.getManifest().getId().getBytes(StandardCharsets.UTF_8));
-        registration.getSimulation().setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).build());
+        registration.getSimulation().setCapacity(Unit.KIND, UNIT_LIMIT);
         registration.registerApplication(new RecordingApplication(context.getSettings().getBoolean(HEADLESS_SETTING)));
         registration.registerTool(ECHO_TOOL, RecordingMod::echo);
 

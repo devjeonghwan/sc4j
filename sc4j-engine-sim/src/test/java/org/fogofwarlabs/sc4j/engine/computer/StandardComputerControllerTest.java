@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
@@ -59,7 +60,7 @@ final class StandardComputerControllerTest {
                 .build();
         Game game = Game.create(this.scenario.createDefinition(terrain, List.of()).build(), setup);
         Simulation simulation = new Simulation(game);
-        StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
+        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
         Player player = game.getPlayer(0);
 
         this.scenario.prepare(game);
@@ -70,14 +71,14 @@ final class StandardComputerControllerTest {
         Assertions.assertNotNull(hall);
         Assertions.assertNotNull(mine);
 
-        game.getModSystem(HarvestSystem.KEY).setResources(mine, this.scenario.getGold(), 5000);
+        game.getSystem(HarvestSystem.KEY).setResources(mine, this.scenario.getGold(), 5000);
         Assertions.assertNotNull(production.createUnit(game.getPlayer(2), this.scenario.getLodge(), 1000, 1000, 0));
 
         for (int count = 0; count < 4; count++) {
             Assertions.assertNotNull(production.createUnit(player, this.scenario.getKeeper(), 300, 300, 0));
         }
 
-        StandardComputerController controller = (StandardComputerController) game.getComputerPlayers().getController(player);
+        StandardComputerController controller = (StandardComputerController) game.getSystem(ComputerPlayerSystem.KEY).getController(player);
 
         Assertions.assertNotNull(controller);
 
@@ -107,7 +108,7 @@ final class StandardComputerControllerTest {
     }
 
     private int countWithTag(@NotNull Game game, @NotNull Player player, @NotNull TypeTable<UnitType> table, @NotNull UnitTag tag) {
-        EntityPool<Unit> units = game.getUnits();
+        EntityPool<Unit> units = game.getPool(Unit.KIND);
         int count = 0;
 
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {

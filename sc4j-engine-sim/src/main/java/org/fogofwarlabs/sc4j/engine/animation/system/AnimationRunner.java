@@ -2,8 +2,8 @@ package org.fogofwarlabs.sc4j.engine.animation.system;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.animation.*;
+import org.fogofwarlabs.sc4j.engine.animation.Image;
 import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
-import org.fogofwarlabs.sc4j.engine.entity.Image;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

@@ -2,13 +2,18 @@ package org.fogofwarlabs.sc4j.demo.game;
 
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
+import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.map.StartLocation;
+import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.path.StandardPathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
@@ -66,7 +71,7 @@ final class DemoMotionTest {
             OrderType move = scenario.getContent().getOrders().getMove();
 
             for (Unit unit : units) {
-                game.getOrders().issue(unit, move, GATHER_X, GATHER_Y, null, 0);
+                game.getSystem(OrderSystem.KEY).issue(unit, move, GATHER_X, GATHER_Y, null, 0);
             }
 
             runTicks(game, SETTLE_TICKS);
@@ -85,7 +90,7 @@ final class DemoMotionTest {
                 for (int index = 0; index < units.size(); index++) {
                     Unit unit = units.get(index);
 
-                    Assertions.assertTrue(game.getMovement().isAtDestination(unit), "unit " + unit.getIndex() + " arrived");
+                    Assertions.assertTrue(game.getSystem(MovementSystem.KEY).isAtDestination(unit), "unit " + unit.getIndex() + " arrived");
                     Assertions.assertEquals(positionX[index], unit.getPositionX(), "x of unit " + unit.getIndex() + " in tick " + tick);
                     Assertions.assertEquals(positionY[index], unit.getPositionY(), "y of unit " + unit.getIndex() + " in tick " + tick);
                 }
@@ -115,8 +120,8 @@ final class DemoMotionTest {
             DemoContent content = scenario.getContent();
             MapReference map = scenario.getMaps().requireReference(DemoMaps.ASHEN_FORD);
             Game game = scenario.getGames().createGame(scenario.getGames().createPersonSetup(map, content.getDawnhold(), content.getCindermaw(), 1));
-            StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
-            StandardPathfindingSystem paths = (StandardPathfindingSystem) game.getPathfinding();
+            StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
+            StandardPathfindingSystem paths = (StandardPathfindingSystem) game.getSystem(PathfindingSystem.KEY);
             OrderType attackMove = content.getOrders().getAttackMove();
             StartLocation enemyStart = null;
 
@@ -141,7 +146,7 @@ final class DemoMotionTest {
             }
 
             for (Unit unit : units) {
-                game.getOrders().issue(unit, attackMove, enemyStart.getX(), enemyStart.getY(), null, 0);
+                game.getSystem(OrderSystem.KEY).issue(unit, attackMove, enemyStart.getX(), enemyStart.getY(), null, 0);
             }
 
             long cells = paths.getSearchedCellCount();
@@ -158,7 +163,7 @@ final class DemoMotionTest {
         try (DemoGameScenario scenario = new DemoGameScenario()) {
             Game game = createGame(scenario);
             Simulation simulation = new Simulation(game);
-            StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
+            StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
             UnitType pikeward = scenario.getContent().requireUnitType("pikeward");
             UnitType cleaver = scenario.getContent().requireUnitType("cleaver");
             Unit enemy = production.createUnit(game.getPlayer(1), cleaver, FIGHT_X + ENEMY_OFFSET, FIGHT_Y, 0);
@@ -173,14 +178,14 @@ final class DemoMotionTest {
 
             simulation.tick();
 
-            for (int tick = 0; tick < FIGHT_TICKS && enemy.getHitPoints() > 0 && front.getHitPoints() > 0; tick++) {
-                boolean fighting = front.getOrderType() == attack && game.getMovement().isAtDestination(front);
+            for (int tick = 0; tick < FIGHT_TICKS && game.getSystem(CombatSystem.KEY).getHitPoints(enemy) > 0 && game.getSystem(CombatSystem.KEY).getHitPoints(front) > 0; tick++) {
+                boolean fighting = game.getSystem(OrderSystem.KEY).getOrderType(front) == attack && game.getSystem(MovementSystem.KEY).isAtDestination(front);
                 int frontX = front.getPositionX();
                 int frontY = front.getPositionY();
 
                 simulation.tick();
 
-                if (fighting && front.getOrderType() == attack && game.getMovement().isAtDestination(front)) {
+                if (fighting && game.getSystem(OrderSystem.KEY).getOrderType(front) == attack && game.getSystem(MovementSystem.KEY).isAtDestination(front)) {
                     fightingTicks++;
 
                     Assertions.assertEquals(frontX, front.getPositionX(), "x of the fighting unit in tick " + tick);
@@ -199,11 +204,11 @@ final class DemoMotionTest {
         Game game = createGame(scenario);
         Simulation simulation = new Simulation(game);
         List<Unit> units = createGroup(scenario, game);
-        StandardPathfindingSystem paths = (StandardPathfindingSystem) game.getPathfinding();
+        StandardPathfindingSystem paths = (StandardPathfindingSystem) game.getSystem(PathfindingSystem.KEY);
         OrderType move = scenario.getContent().getOrders().getMove();
 
         for (Unit unit : units) {
-            game.getOrders().issue(unit, move, targetX, targetY, null, 0);
+            game.getSystem(OrderSystem.KEY).issue(unit, move, targetX, targetY, null, 0);
         }
 
         int searches = paths.getSearchCount();
@@ -242,7 +247,7 @@ final class DemoMotionTest {
     private static @NotNull List<@NotNull Unit> createGroup(@NotNull DemoGameScenario scenario, @NotNull Game game) {
         Player player = game.getPlayer(1);
         UnitType cleaver = scenario.getContent().requireUnitType("cleaver");
-        StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
+        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
         List<Unit> units = new ArrayList<>();
 
         for (int index = 0; index < GROUP_SIZE; index++) {

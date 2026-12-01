@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.*;
@@ -63,17 +64,18 @@ final class StandardProjectileSystemTest {
     @Test
     void projectiles_fly_to_their_target_and_hit_on_arrival() {
         Game game = this.createGame(FRAME_LIMIT);
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
         Simulation simulation = new Simulation(game);
-        ProjectileSystem projectiles = game.getModSystem(ProjectileSystem.KEY);
+        ProjectileSystem projectiles = game.getSystem(ProjectileSystem.KEY);
         Unit attacker = this.createUnit(game, 0, 10, 40);
         Unit target = this.createUnit(game, 1, 130, 40);
-        int fullHitPoints = target.getHitPoints();
+        int fullHitPoints = combat.getHitPoints(target);
 
-        game.getOrders().issue(attacker, this.attack, 0, 0, target, INSTRUCTION_LIMIT);
+        game.getSystem(OrderSystem.KEY).issue(attacker, this.attack, 0, 0, target, INSTRUCTION_LIMIT);
         simulation.tick();
 
         Assertions.assertEquals(1, projectiles.getActiveCount());
-        Assertions.assertEquals(fullHitPoints, target.getHitPoints());
+        Assertions.assertEquals(fullHitPoints, combat.getHitPoints(target));
 
         Projectile projectile = this.findProjectile(game);
         int ticks = 1;
@@ -89,26 +91,28 @@ final class StandardProjectileSystemTest {
 
         Assertions.assertTrue(ticks > 2);
         Assertions.assertEquals(target.getPositionX(), projectile.getPositionX());
-        Assertions.assertEquals(fullHitPoints - ARROW_DAMAGE * POINT, target.getHitPoints());
+        Assertions.assertEquals(fullHitPoints - ARROW_DAMAGE * POINT, combat.getHitPoints(target));
 
-        for (int tick = 0; tick < FRAME_LIMIT && game.getUnits().isAllocated(target.getIndex()); tick++) {
+        for (int tick = 0; tick < FRAME_LIMIT && game.getPool(Unit.KIND).isAllocated(target.getIndex()); tick++) {
             simulation.tick();
         }
 
-        Assertions.assertFalse(game.getUnits().isAllocated(target.getIndex()));
+        Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(target.getIndex()));
     }
 
     @Test
     void projectiles_of_a_dead_target_vanish_without_a_hit() {
         Game game = this.createGame(FRAME_LIMIT);
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
         Simulation simulation = new Simulation(game);
-        ProjectileSystem projectiles = game.getModSystem(ProjectileSystem.KEY);
+        ProjectileSystem projectiles = game.getSystem(ProjectileSystem.KEY);
         Unit attacker = this.createUnit(game, 0, 10, 40);
         Unit target = this.createUnit(game, 1, 130, 40);
 
         Assertions.assertTrue(projectiles.launch(this.bow, attacker, target, INSTRUCTION_LIMIT));
 
-        game.getCombat().dealDamage(target, target.getHitPoints(), null, INSTRUCTION_LIMIT);
+        combat.dealDamage(target, combat.getHitPoints(target), null, INSTRUCTION_LIMIT);
 
         Unit bystander = this.createUnit(game, 1, 300, 40);
 
@@ -117,16 +121,17 @@ final class StandardProjectileSystemTest {
         }
 
         Assertions.assertEquals(0, projectiles.getActiveCount());
-        Assertions.assertEquals(ARCHER_HIT_POINTS * POINT, bystander.getHitPoints());
-        Assertions.assertSame(this.guard, attacker.getOrderType());
+        Assertions.assertEquals(ARCHER_HIT_POINTS * POINT, combat.getHitPoints(bystander));
+        Assertions.assertSame(this.guard, orders.getOrderType(attacker));
     }
 
     @Test
     void projectiles_vanish_after_their_flight_time() {
         int flightTime = 3;
         Game game = this.createGame(flightTime);
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
         Simulation simulation = new Simulation(game);
-        ProjectileSystem projectiles = game.getModSystem(ProjectileSystem.KEY);
+        ProjectileSystem projectiles = game.getSystem(ProjectileSystem.KEY);
         Unit attacker = this.createUnit(game, 0, 10, 40);
         Unit target = this.createUnit(game, 1, 130, 40);
 
@@ -139,38 +144,42 @@ final class StandardProjectileSystemTest {
         }
 
         Assertions.assertEquals(0, projectiles.getActiveCount());
-        Assertions.assertEquals(ARCHER_HIT_POINTS * POINT, target.getHitPoints());
+        Assertions.assertEquals(ARCHER_HIT_POINTS * POINT, combat.getHitPoints(target));
     }
 
     private @NotNull Projectile findProjectile(@NotNull Game game) {
-        EntityPool<Projectile> pool = game.getProjectiles();
+        EntityPool<Projectile> pool = game.getPool(Projectile.KIND);
 
         return pool.getFirstUsed();
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int ownerIndex, int x, int y) {
-        Unit unit = game.getUnits().allocate();
+        MotionState motion = game.getSystem(MovementSystem.KEY).getMotionState();
+        Unit unit = game.getPool(Unit.KIND).allocate();
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
 
         Assertions.assertNotNull(unit);
 
-        unit.setOwner(game.getPlayer(ownerIndex));
-        unit.setType(this.archer);
+        game.getUnitLifecycle().setOwner(unit, game.getPlayer(ownerIndex));
+        game.getUnitLifecycle().setType(unit, this.archer);
         unit.setPosition(x, y);
-        unit.setMovementDestinationX(x);
-        unit.setMovementDestinationY(y);
-        unit.setMovementWaypointX(x);
-        unit.setMovementWaypointY(y);
-        unit.setDirectionTargetX(x);
-        unit.setDirectionTargetY(y);
-        unit.setHitPoints(ARCHER_HIT_POINTS * POINT);
-        game.getOrders().finishOrder(unit, INSTRUCTION_LIMIT);
+        motion.setMovementDestinationX(unit, x);
+        motion.setMovementDestinationY(unit, y);
+        motion.setMovementWaypointX(unit, x);
+        motion.setMovementWaypointY(unit, y);
+        motion.setDirectionTargetX(unit, x);
+        motion.setDirectionTargetY(unit, y);
+        combat.setHitPoints(unit, ARCHER_HIT_POINTS * POINT);
+        game.getSystem(OrderSystem.KEY).finishOrder(unit, INSTRUCTION_LIMIT);
 
         return unit;
     }
 
     private @NotNull Game createGame(int maximumFlightTime) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).setOrders(ORDER_LIMIT).setProjectiles(PROJECTILE_LIMIT).build())
+                .setCapacity(Unit.KIND, UNIT_LIMIT)
+                .setCapacity(StandardOrderSystem.QUEUED_ORDERS, ORDER_LIMIT)
+                .setCapacity(Projectile.KIND, PROJECTILE_LIMIT)
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
                 .useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(maximumFlightTime, SkirmishScenario.MOTION_MODEL))
@@ -179,7 +188,6 @@ final class StandardProjectileSystemTest {
                 .addTickPhase(ProjectileSystem.KEY, projectiles -> (StandardProjectileSystem) projectiles)
                 .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
 
-        StandardCombatSystem.addColumns(builder, MOUNT_COUNT);
         builder.getContent().register(this.attack);
         builder.getContent().register(this.guard);
         builder.getContent().register(this.arrowFlight, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, ARROW_SPEED)
@@ -205,14 +213,14 @@ final class StandardProjectileSystemTest {
         return Game.create(builder.build(), setup);
     }
 
-    private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext, Unit>> behaviors) {
-        behaviors.register(this.attack, new AttackBehavior((StandardCombatSystem) game.getCombat()));
+    private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext>> behaviors) {
+        behaviors.register(this.attack, new AttackBehavior((StandardCombatSystem) game.getSystem(CombatSystem.KEY)));
     }
 
     private static void updateOrders(@NotNull Game game) {
-        EntityPool<Unit> units = game.getUnits();
+        EntityPool<Unit> units = game.getPool(Unit.KIND);
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            game.getOrders().update(unit, INSTRUCTION_LIMIT);
+            game.getSystem(OrderSystem.KEY).update(unit, INSTRUCTION_LIMIT);
         }
     }
 }

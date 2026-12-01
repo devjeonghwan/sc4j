@@ -38,8 +38,8 @@ final class AttackMoveBehaviorTest {
     private static final @NotNull TargetFilter GROUND_TARGETS = new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build();
 
     private static void updateOrders(@NotNull Game game) {
-        for (Unit unit = game.getUnits().getFirstUsed(); unit != null; unit = game.getUnits().getNextUsed(unit)) {
-            game.getOrders().update(unit, 0);
+        for (Unit unit = game.getPool(Unit.KIND).getFirstUsed(); unit != null; unit = game.getPool(Unit.KIND).getNextUsed(unit)) {
+            game.getSystem(OrderSystem.KEY).update(unit, 0);
         }
     }
 
@@ -67,18 +67,19 @@ final class AttackMoveBehaviorTest {
     @Test
     void attack_moving_soldiers_kill_the_enemy_on_their_way_and_arrive() {
         Game game = this.createGame();
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
         Simulation simulation = new Simulation(game);
         Unit unit = this.createUnit(game, 0, this.soldier, 20, 100);
         Unit enemy = this.createUnit(game, 1, this.peasant, 200, 150);
 
-        game.getOrders().issue(unit, this.attackMove, 400, 100, null, 0);
+        orders.issue(unit, this.attackMove, 400, 100, null, 0);
 
-        for (int tick = 0; tick < FRAME_LIMIT && unit.getOrderType() != this.idle; tick++) {
+        for (int tick = 0; tick < FRAME_LIMIT && orders.getOrderType(unit) != this.idle; tick++) {
             simulation.tick();
         }
 
-        Assertions.assertFalse(game.getUnits().isAllocated(enemy.getIndex()));
-        Assertions.assertSame(this.idle, unit.getOrderType());
+        Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(enemy.getIndex()));
+        Assertions.assertSame(this.idle, orders.getOrderType(unit));
         Assertions.assertTrue(Math.abs(unit.getPositionX() - 400) <= ARRIVAL_DISTANCE);
         Assertions.assertTrue(Math.abs(unit.getPositionY() - 100) <= ARRIVAL_DISTANCE);
     }
@@ -86,12 +87,13 @@ final class AttackMoveBehaviorTest {
     @Test
     void patrolling_soldiers_turn_back_at_both_ends() {
         Game game = this.createGame();
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
         Simulation simulation = new Simulation(game);
         Unit unit = this.createUnit(game, 0, this.soldier, 20, 100);
         boolean reachedFarEnd = false;
         boolean returned = false;
 
-        game.getOrders().issue(unit, this.patrol, 200, 100, null, 0);
+        orders.issue(unit, this.patrol, 200, 100, null, 0);
 
         for (int tick = 0; tick < FRAME_LIMIT && !returned; tick++) {
             simulation.tick();
@@ -101,30 +103,31 @@ final class AttackMoveBehaviorTest {
         }
 
         Assertions.assertTrue(returned);
-        Assertions.assertSame(this.patrol, unit.getOrderType());
+        Assertions.assertSame(this.patrol, orders.getOrderType(unit));
     }
 
     @Test
     void holding_soldiers_fire_only_in_range_and_never_move() {
         Game game = this.createGame();
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
         Unit unit = this.createUnit(game, 0, this.soldier, 100, 100);
         Unit far = this.createUnit(game, 1, this.peasant, 100 + ACQUISITION_RANGE - 10, 100);
 
-        game.getOrders().issue(unit, this.holdPosition, 0, 0, null, 0);
+        orders.issue(unit, this.holdPosition, 0, 0, null, 0);
         this.runTicks(game, 100);
 
         Assertions.assertEquals(100, unit.getPositionX());
-        Assertions.assertTrue(game.getUnits().isAllocated(far.getIndex()));
+        Assertions.assertTrue(game.getPool(Unit.KIND).isAllocated(far.getIndex()));
 
         Unit near = this.createUnit(game, 1, this.peasant, 100, 100 + WEAPON_RANGE - 4);
 
         this.runTicks(game, 200);
 
-        Assertions.assertFalse(game.getUnits().isAllocated(near.getIndex()));
-        Assertions.assertTrue(game.getUnits().isAllocated(far.getIndex()));
+        Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(near.getIndex()));
+        Assertions.assertTrue(game.getPool(Unit.KIND).isAllocated(far.getIndex()));
         Assertions.assertEquals(100, unit.getPositionX());
         Assertions.assertEquals(100, unit.getPositionY());
-        Assertions.assertSame(this.holdPosition, unit.getOrderType());
+        Assertions.assertSame(this.holdPosition, orders.getOrderType(unit));
     }
 
     private void runTicks(@NotNull Game game, int count) {
@@ -136,7 +139,7 @@ final class AttackMoveBehaviorTest {
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int player, @NotNull UnitType type, int x, int y) {
-        Unit unit = ((StandardProductionSystem) game.getProduction()).createUnit(game.getPlayer(player), type, x, y, 0);
+        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(player), type, x, y, 0);
 
         Assertions.assertNotNull(unit);
 
@@ -145,7 +148,8 @@ final class AttackMoveBehaviorTest {
 
     private @NotNull Game createGame() {
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).setOrders(ORDER_LIMIT).build())
+                .setCapacity(Unit.KIND, UNIT_LIMIT)
+                .setCapacity(StandardOrderSystem.QUEUED_ORDERS, ORDER_LIMIT)
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
@@ -153,9 +157,6 @@ final class AttackMoveBehaviorTest {
                 .addTickPhase(AttackMoveBehaviorTest::updateOrders)
                 .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
 
-        StandardCombatSystem.addColumns(builder, MOUNT_COUNT);
-        StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
-        PatrolBehavior.addColumns(builder);
         builder.getContent().register(this.idle);
         builder.getContent().register(this.attackMove);
         builder.getContent().register(this.patrol);
@@ -189,8 +190,8 @@ final class AttackMoveBehaviorTest {
         return Game.create(builder.build(), setup);
     }
 
-    private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext, Unit>> behaviors) {
-        StandardCombatSystem combat = (StandardCombatSystem) game.getCombat();
+    private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext>> behaviors) {
+        StandardCombatSystem combat = (StandardCombatSystem) game.getSystem(CombatSystem.KEY);
 
         behaviors.register(this.attackMove, new AttackMoveBehavior(combat, ARRIVAL_DISTANCE));
         behaviors.register(this.patrol, new PatrolBehavior(game, combat, ARRIVAL_DISTANCE));

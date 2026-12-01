@@ -22,7 +22,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */
-public final class MoveBehavior implements OrderBehavior<OrderContext, Unit> {
+public final class MoveBehavior implements OrderBehavior<OrderContext> {
     private final int arrivalDistance;
     private final @Nullable GroupArrival groupArrival;
 
@@ -56,7 +56,7 @@ public final class MoveBehavior implements OrderBehavior<OrderContext, Unit> {
      */
     @Override
     public void start(@NotNull OrderContext context, @NotNull Unit unit) {
-        context.getGame().getMovement().setDestination(unit, unit.getOrderTargetX(), unit.getOrderTargetY());
+        context.getGame().getSystem(MovementSystem.KEY).setDestination(unit, context.getOrders().getOrderTargetX(unit), context.getOrders().getOrderTargetY(unit));
     }
 
     /**
@@ -67,15 +67,15 @@ public final class MoveBehavior implements OrderBehavior<OrderContext, Unit> {
      */
     @Override
     public void update(@NotNull OrderContext context, @NotNull Unit unit) {
-        MovementSystem movement = context.getGame().getMovement();
+        MovementSystem movement = context.getGame().getSystem(MovementSystem.KEY);
         GroupArrival group = this.groupArrival;
-        boolean arrived = IntegerMathUtils.isWithinDistance(unit.getPositionX(), unit.getPositionY(), unit.getOrderTargetX(), unit.getOrderTargetY(),
+        boolean arrived = IntegerMathUtils.isWithinDistance(unit.getPositionX(), unit.getPositionY(), context.getOrders().getOrderTargetX(unit), context.getOrders().getOrderTargetY(unit),
                                                             this.arrivalDistance) ||
-                          group != null && group.hasArrived(context.getGame(), unit, unit.getOrderTargetX(), unit.getOrderTargetY());
+                          group != null && group.hasArrived(context.getGame(), unit, context.getOrders().getOrderTargetX(unit), context.getOrders().getOrderTargetY(unit));
 
         if (arrived || movement.isAtDestination(unit)) {
             movement.stop(unit);
-            context.getGame().getOrders().finishOrder(unit, context.getInstructionLimit());
+            context.getOrders().finishOrder(unit, context.getInstructionLimit());
         }
     }
 }

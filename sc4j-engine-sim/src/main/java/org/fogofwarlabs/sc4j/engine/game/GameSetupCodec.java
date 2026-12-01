@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.capacity.Capacities;
+import org.fogofwarlabs.sc4j.engine.capacity.CapacityKey;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -12,7 +14,7 @@ import java.util.List;
 
 /**
  * Writes and reads a {@link GameSetup} in the engine's wire form, for the network lobby's start and the engine replay: the map reference, the
- * player slots and the player count, the seed, the options and the pool sizes. Factions cross by their content id, options by their position
+ * player slots and the player count, the seed, the options and the capacities. Factions cross by their content id, options by their position
  * in the codec's options, which every machine of a mod builds in the same order; option values are {@link Integer}, {@link Long},
  * {@link Boolean} or {@link String} objects. The map reference and the faction have their own wire forms ({@link #writeMap},
  * {@link #writeFaction}), for a lobby that names them before the start.
@@ -21,8 +23,8 @@ import java.util.List;
  * of slots (one byte) and per player its slot index, controller kind ({@link ControllerKind} position), team and color index (four bytes each) and
  * its faction ({@link #writeFaction}); the player count (four bytes); the seed (eight bytes); the option count (two bytes) and per option its
  * position (two bytes), its value kind (one byte: {@code 1} integer, {@code 2} long, {@code 3} boolean, {@code 4} string) and its value; then a byte
- * {@code 1} and the six pool sizes (units, sprites, images, orders, paths, projectiles, four bytes each) if the setup sets them, a byte
- * {@code 0} otherwise.
+ * the number of capacities the setup sets (two bytes) and per capacity its position in the codec's capacity keys (two bytes) and its value (four
+ * bytes).
  */
 public final class GameSetupCodec {
     private static final int MAXIMUM_DIGEST_LENGTH = 1 << 24;
@@ -39,16 +41,30 @@ public final class GameSetupCodec {
 
     private final @NotNull List<@NotNull Faction> factions;
     private final @NotNull List<@NotNull GameOption<?>> options;
+    private final @NotNull List<@NotNull CapacityKey> capacityKeys;
 
     /**
-     * Creates a {@link GameSetupCodec} instance.
+     * Creates a {@link GameSetupCodec} instance for setups that replace no capacity.
      *
      * @param factions the factions a player slot may name; copied
      * @param options  the options a setup may set, in the mod's order; copied
      */
     public GameSetupCodec(@NotNull List<@NotNull Faction> factions, @NotNull List<@NotNull GameOption<?>> options) {
-        this.factions = List.copyOf(factions);
-        this.options  = List.copyOf(options);
+        this(factions, options, List.of());
+    }
+
+    /**
+     * Creates a {@link GameSetupCodec} instance.
+     *
+     * @param factions     the factions a player slot may name; copied
+     * @param options      the options a setup may set, in the mod's order; copied
+     * @param capacityKeys the capacities a setup may set, in the mod's order ({@link GameDefinition#getCapacityKeys()}); copied
+     */
+    public GameSetupCodec(@NotNull List<@NotNull Faction> factions, @NotNull List<@NotNull GameOption<?>> options,
+                          @NotNull List<@NotNull CapacityKey> capacityKeys) {
+        this.factions     = List.copyOf(factions);
+        this.options      = List.copyOf(options);
+        this.capacityKeys = List.copyOf(capacityKeys);
     }
 
 
@@ -139,12 +155,12 @@ public final class GameSetupCodec {
      * @param setup  the setup
      * @param output the output
      * @throws IOException              if the output cannot be written
-     * @throws IllegalArgumentException if the setup names a faction, an option or an option value the codec cannot write
+     * @throws IllegalArgumentException if the setup names a faction, an option, an option value or a capacity the codec cannot write
      */
     public void write(@NotNull GameSetup setup, @NotNull DataOutput output) throws IOException {
         List<PlayerSlot> players = setup.getPlayers();
         GameOptions options = setup.getOptions();
-        EngineLimits limits = setup.getLimits();
+        Capacities capacities = setup.getCapacities();
 
         if (players.size() > MAXIMUM_PLAYERS) {
             throw Exceptions.newIllegalArgumentException("The setup has {0} players.", players.size());
@@ -155,6 +171,12 @@ public final class GameSetupCodec {
 
             if (faction != null && !this.factions.contains(faction)) {
                 throw Exceptions.newIllegalArgumentException("The setup codec does not know the faction {0}.", faction);
+            }
+        }
+
+        for (int index = 0; index < capacities.getCount(); index++) {
+            if (!this.capacityKeys.contains(capacities.getKey(index))) {
+                throw Exceptions.newIllegalArgumentException("The setup codec does not know the capacity {0}.", capacities.getKey(index));
             }
         }
 
@@ -177,15 +199,11 @@ public final class GameSetupCodec {
             this.writeOption(options, options.getOption(index), output);
         }
 
-        output.writeBoolean(limits != null);
+        output.writeShort(capacities.getCount());
 
-        if (limits != null) {
-            output.writeInt(limits.getUnits());
-            output.writeInt(limits.getSprites());
-            output.writeInt(limits.getImages());
-            output.writeInt(limits.getOrders());
-            output.writeInt(limits.getPaths());
-            output.writeInt(limits.getProjectiles());
+        for (int index = 0; index < capacities.getCount(); index++) {
+            output.writeShort(this.capacityKeys.indexOf(capacities.getKey(index)));
+            output.writeInt(capacities.getValue(index));
         }
     }
 
@@ -227,11 +245,7 @@ public final class GameSetupCodec {
             builder.setSeed(input.readLong());
             builder.setOptions(this.readOptions(input));
 
-            if (input.readBoolean()) {
-                builder.setLimits(new EngineLimits.Builder().setUnits(input.readInt()).setSprites(input.readInt()).setImages(input.readInt())
-                                                            .setOrders(input.readInt()).setPaths(input.readInt())
-                                                            .setProjectiles(input.readInt()).build());
-            }
+            builder.setCapacities(this.readCapacities(input));
         } catch (IllegalArgumentException exception) {
             throw Exceptions.newIOException(exception, "Invalid setup of the map {0}", mapName);
         }
@@ -292,6 +306,24 @@ public final class GameSetupCodec {
             };
 
             this.setOption(builder, option, value);
+        }
+
+        return builder.build();
+    }
+
+    private @NotNull Capacities readCapacities(@NotNull DataInput input) throws IOException {
+        Capacities.Builder builder = new Capacities.Builder();
+        int count = input.readUnsignedShort();
+
+        for (int index = 0; index < count; index++) {
+            int position = input.readUnsignedShort();
+            int value = input.readInt();
+
+            if (position >= this.capacityKeys.size()) {
+                throw Exceptions.newIOException("Invalid capacity position of the setup: {0}", position);
+            }
+
+            builder.set(this.capacityKeys.get(position), value);
         }
 
         return builder.build();

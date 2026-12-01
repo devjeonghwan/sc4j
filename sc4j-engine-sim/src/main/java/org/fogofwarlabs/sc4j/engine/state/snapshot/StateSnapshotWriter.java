@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
-import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -26,11 +25,6 @@ public final class StateSnapshotWriter {
      * The value written for a missing player.
      */
     public static final int NO_PLAYER = -1;
-    /**
-     * The value written for a missing entity; slot indices start at {@code 1}.
-     */
-    public static final int NO_ENTITY = 0;
-
     /**
      * Collects the written values in a growable array that a reused writer keeps.
      */
@@ -133,15 +127,6 @@ public final class StateSnapshotWriter {
         } catch (IOException exception) {
             throw Exceptions.newUncheckedIOException(exception);
         }
-    }
-
-    /**
-     * Writes a reference to an entity as its slot index.
-     *
-     * @param entity the entity, or {@code null} for none
-     */
-    public void writeEntity(@Nullable Entity entity) {
-        this.writeInt(entity != null ? entity.getIndex() : NO_ENTITY);
     }
 
     /**

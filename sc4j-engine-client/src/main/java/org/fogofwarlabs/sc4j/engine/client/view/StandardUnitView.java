@@ -15,7 +15,9 @@ import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
+import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
@@ -43,10 +45,15 @@ import java.util.List;
 public final class StandardUnitView implements UnitView {
     private final @NotNull Game game;
     private final @NotNull Unit unit;
-    private final @NotNull UnitBounds<Unit> bounds;
+    private final @NotNull UnitBounds bounds;
     private final @NotNull TypeTable<UnitType> unitTypes;
     private final int fractionBits;
+
+    private final @Nullable MotionState motion;
+    private final @Nullable OrderSystem orders;
+    private final @Nullable CombatSystem combat;
     private final int directionCount;
+
     private final @NotNull MutablePoint rallyPoint;
 
     /**
@@ -57,14 +64,21 @@ public final class StandardUnitView implements UnitView {
      * @param bounds       the bounds of the game's units
      * @param fractionBits the fraction bits of the unit's hit points and damage layer points (the combat system's fixed-point unit)
      */
-    public StandardUnitView(@NotNull Game game, @NotNull Unit unit, @NotNull UnitBounds<Unit> bounds, int fractionBits) {
+    public StandardUnitView(@NotNull Game game, @NotNull Unit unit, @NotNull UnitBounds bounds, int fractionBits) {
         this.game           = game;
         this.unit           = unit;
         this.bounds         = bounds;
         this.unitTypes      = game.getContent().getTable(UnitType.KIND);
         this.fractionBits   = fractionBits;
-        this.directionCount = game.hasSystem(MovementSystem.KEY) ? game.getMovement().getDirectionCount() : WorldProjection.DIRECTION_COUNT;
-        this.rallyPoint     = new MutablePoint();
+
+        MovementSystem movement = game.findSystem(MovementSystem.KEY);
+
+        this.motion         = movement != null ? movement.getMotionState() : null;
+        this.orders         = game.findSystem(OrderSystem.KEY);
+        this.combat         = game.findSystem(CombatSystem.KEY);
+        this.directionCount = this.motion != null ? this.motion.getDirectionResolution().getStepCount() : WorldProjection.DIRECTION_COUNT;
+
+        this.rallyPoint = new MutablePoint();
     }
 
     /**
@@ -152,7 +166,9 @@ public final class StandardUnitView implements UnitView {
      */
     @Override
     public int getHitPoints() {
-        return this.toWholePoints(this.unit.getHitPoints());
+        CombatSystem attachedCombat = this.combat;
+
+        return attachedCombat != null ? this.toWholePoints(attachedCombat.getHitPoints(this.unit)) : 0;
     }
 
     /**
@@ -230,7 +246,9 @@ public final class StandardUnitView implements UnitView {
      */
     @Override
     public @Nullable OrderType getOrderType() {
-        return this.unit.getOrderType();
+        OrderSystem attachedOrders = this.orders;
+
+        return attachedOrders != null ? attachedOrders.getOrderType(this.unit) : null;
     }
 
     /**
@@ -240,7 +258,9 @@ public final class StandardUnitView implements UnitView {
      */
     @Override
     public @Nullable Unit getOrderTarget() {
-        return this.unit.getOrderTargetUnit();
+        OrderSystem attachedOrders = this.orders;
+
+        return attachedOrders != null ? attachedOrders.getOrderTargetUnit(this.unit) : null;
     }
 
     /**
@@ -250,7 +270,9 @@ public final class StandardUnitView implements UnitView {
      */
     @Override
     public int getHeading() {
-        return WorldProjection.toWorldDirection(this.unit.getHeading(), this.directionCount);
+        MotionState attachedMotion = this.motion;
+
+        return attachedMotion != null ? WorldProjection.toWorldDirection(attachedMotion.getHeading(this.unit).getStep(), this.directionCount) : 0;
     }
 
     /**
@@ -260,7 +282,9 @@ public final class StandardUnitView implements UnitView {
      */
     @Override
     public boolean isMoving() {
-        return this.unit.getCurrentSpeed() > 0;
+        MotionState attachedMotion = this.motion;
+
+        return attachedMotion != null && attachedMotion.getCurrentSpeed(this.unit) > 0;
     }
 
     /**
@@ -270,13 +294,13 @@ public final class StandardUnitView implements UnitView {
      */
     @Override
     public boolean isAttacking() {
-        Unit target = this.unit.getOrderTargetUnit();
+        Unit target = this.getOrderTarget();
 
         if (target == null || target.getType() == null || !this.game.hasSystem(CombatSystem.KEY)) {
             return false;
         }
 
-        CombatSystem combat = this.game.getCombat();
+        CombatSystem combat = this.game.getSystem(CombatSystem.KEY);
 
         return combat.canAttack(this.unit, target) && combat.isInRange(this.unit, target);
     }
@@ -320,13 +344,13 @@ public final class StandardUnitView implements UnitView {
     public int getConstructionProgress() {
         UnitType type = this.unit.getType();
 
-        if (type == null || !this.game.hasSystem(ProductionSystem.KEY) || !this.game.getProduction().isUnderConstruction(this.unit)) {
+        if (type == null || !this.game.hasSystem(ProductionSystem.KEY) || !this.game.getSystem(ProductionSystem.KEY).isUnderConstruction(this.unit)) {
             return COMPLETE;
         }
 
         int buildTime = this.unitTypes.get(UnitProperties.BUILD_TIME, type);
 
-        if (!(this.game.getProduction() instanceof StandardProductionSystem production) || buildTime <= 0) {
+        if (!(this.game.getSystem(ProductionSystem.KEY) instanceof StandardProductionSystem production) || buildTime <= 0) {
             return 0;
         }
 
@@ -346,7 +370,7 @@ public final class StandardUnitView implements UnitView {
             return 0;
         }
 
-        return this.game.getProduction() instanceof StandardProductionSystem production ? production.getQueueCapacity() : this.getQueueLength();
+        return this.game.getSystem(ProductionSystem.KEY) instanceof StandardProductionSystem production ? production.getQueueCapacity() : this.getQueueLength();
     }
 
     /**
@@ -360,7 +384,7 @@ public final class StandardUnitView implements UnitView {
             return 0;
         }
 
-        return this.game.getProduction().getQueueLength(this.unit);
+        return this.game.getSystem(ProductionSystem.KEY).getQueueLength(this.unit);
     }
 
     /**
@@ -376,7 +400,7 @@ public final class StandardUnitView implements UnitView {
             return UnitView.super.getQueuedType(slot);
         }
 
-        return this.game.getProduction().getQueuedType(this.unit, slot);
+        return this.game.getSystem(ProductionSystem.KEY).getQueuedType(this.unit, slot);
     }
 
     /**
@@ -387,7 +411,7 @@ public final class StandardUnitView implements UnitView {
      */
     @Override
     public int getQueueProgress() {
-        if (this.getQueueLength() == 0 || !(this.game.getProduction() instanceof StandardProductionSystem production) ||
+        if (this.getQueueLength() == 0 || !(this.game.getSystem(ProductionSystem.KEY) instanceof StandardProductionSystem production) ||
             !production.isQueueStarted(this.unit)) {
             return 0;
         }
@@ -411,7 +435,7 @@ public final class StandardUnitView implements UnitView {
      */
     @Override
     public boolean isWaitingForCapacity() {
-        return this.game.hasSystem(ProductionSystem.KEY) && this.game.getProduction() instanceof StandardProductionSystem production &&
+        return this.game.hasSystem(ProductionSystem.KEY) && this.game.getSystem(ProductionSystem.KEY) instanceof StandardProductionSystem production &&
                production.isWaitingForCapacity(this.unit);
     }
 
@@ -452,7 +476,7 @@ public final class StandardUnitView implements UnitView {
      */
     @Override
     public int getKillCount() {
-        return this.game.hasSystem(CombatSystem.KEY) && this.game.getCombat() instanceof StandardCombatSystem combat
+        return this.game.hasSystem(CombatSystem.KEY) && this.game.getSystem(CombatSystem.KEY) instanceof StandardCombatSystem combat
                ? combat.getKillCount(this.unit)
                : 0;
     }
@@ -465,7 +489,7 @@ public final class StandardUnitView implements UnitView {
      */
     @Override
     public boolean isPlacementBlocker() {
-        return this.game.hasSystem(ProductionSystem.KEY) && this.game.getProduction() instanceof StandardProductionSystem production &&
+        return this.game.hasSystem(ProductionSystem.KEY) && this.game.getSystem(ProductionSystem.KEY) instanceof StandardProductionSystem production &&
                production.isPlacementBlocker(this.unit);
     }
 
@@ -476,7 +500,7 @@ public final class StandardUnitView implements UnitView {
      */
     @Override
     public @Nullable ResourceKind getResourceKind() {
-        HarvestSystem harvest = this.game.findModSystem(HarvestSystem.KEY);
+        HarvestSystem harvest = this.game.findSystem(HarvestSystem.KEY);
 
         return harvest != null ? harvest.getResourceKind(this.unit) : null;
     }
@@ -488,7 +512,7 @@ public final class StandardUnitView implements UnitView {
      */
     @Override
     public int getResourceAmount() {
-        HarvestSystem harvest = this.game.findModSystem(HarvestSystem.KEY);
+        HarvestSystem harvest = this.game.findSystem(HarvestSystem.KEY);
 
         return harvest != null ? harvest.getResourceAmount(this.unit) : 0;
     }
@@ -500,7 +524,7 @@ public final class StandardUnitView implements UnitView {
      */
     @Override
     public @Nullable ResourceKind getCarriedKind() {
-        HarvestSystem harvest = this.game.findModSystem(HarvestSystem.KEY);
+        HarvestSystem harvest = this.game.findSystem(HarvestSystem.KEY);
 
         return harvest != null ? harvest.getCarriedKind(this.unit) : null;
     }
@@ -512,13 +536,13 @@ public final class StandardUnitView implements UnitView {
      */
     @Override
     public int getCarriedAmount() {
-        HarvestSystem harvest = this.game.findModSystem(HarvestSystem.KEY);
+        HarvestSystem harvest = this.game.findSystem(HarvestSystem.KEY);
 
         return harvest != null ? harvest.getCarriedAmount(this.unit) : 0;
     }
 
     private boolean readRallyPoint() {
-        return this.game.hasSystem(ProductionSystem.KEY) && this.game.getProduction() instanceof StandardProductionSystem production &&
+        return this.game.hasSystem(ProductionSystem.KEY) && this.game.getSystem(ProductionSystem.KEY) instanceof StandardProductionSystem production &&
                production.getRallyPoint(this.unit, this.rallyPoint);
     }
 

@@ -34,6 +34,22 @@ public interface CombatSystem extends GameSystem {
     boolean isEnemy(@NotNull Unit unit, @NotNull Unit otherUnit);
 
     /**
+     * Returns the hit points of a unit, which this system keeps per unit.
+     *
+     * @param unit the unit
+     * @return the hit points in this system's fixed-point unit; the standard combat system keeps eight fraction bits
+     */
+    int getHitPoints(@NotNull Unit unit);
+
+    /**
+     * Sets the hit points of a unit, for a unit that is placed, built or healed; damage goes through {@link #dealDamage}.
+     *
+     * @param unit      the unit
+     * @param hitPoints the hit points in this system's fixed-point unit
+     */
+    void setHitPoints(@NotNull Unit unit, int hitPoints);
+
+    /**
      * Checks whether a unit can attack a target at all: it has a weapon for the target and the target can be attacked.
      *
      * @param unit       the attacking unit

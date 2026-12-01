@@ -15,10 +15,8 @@ import org.jetbrains.annotations.Nullable;
  * Coordinates are signed 16-bit pixel values, as in the index. Determinism contract: candidates are visited in edge order, the searches draw no
  * random value and allocate nothing; the rectangle searches collect into the shared results of the index, so a test does not start another
  * rectangle query of the same index.
- *
- * @param <U> the unit class of the indexed pool
  */
-public final class UnitCollisionSearch<U extends Unit> {
+public final class UnitCollisionSearch {
     /**
      * The number of axes of a step: horizontal, then vertical.
      */
@@ -28,8 +26,8 @@ public final class UnitCollisionSearch<U extends Unit> {
      */
     private static final int HORIZONTAL_AXIS_INDEX = 0;
 
-    private final @NotNull SortedEdgeIndex<U> index;
-    private final @NotNull UnitBounds<? super U> bounds;
+    private final @NotNull SortedEdgeIndex index;
+    private final @NotNull UnitBounds bounds;
 
     /**
      * Creates a {@link UnitCollisionSearch} instance over an index.
@@ -37,7 +35,7 @@ public final class UnitCollisionSearch<U extends Unit> {
      * @param index  the sorted-edge index of the units
      * @param bounds reads the bounds of a unit, the bounds the index reads
      */
-    public UnitCollisionSearch(@NotNull SortedEdgeIndex<U> index, @NotNull UnitBounds<? super U> bounds) {
+    public UnitCollisionSearch(@NotNull SortedEdgeIndex index, @NotNull UnitBounds bounds) {
         this.index  = index;
         this.bounds = bounds;
     }
@@ -54,8 +52,8 @@ public final class UnitCollisionSearch<U extends Unit> {
      * @return the first blocking unit, or {@code null}
      * @throws IndexOutOfBoundsException if the unit is not indexed
      */
-    public @Nullable U findStepBlocker(@NotNull U unit, int horizontalChange, int verticalChange, @NotNull BlockingTest<? super U> test) {
-        SortedEdgeIndex<U> edges = this.index;
+    public @Nullable Unit findStepBlocker(@NotNull Unit unit, int horizontalChange, int verticalChange, @NotNull BlockingTest test) {
+        SortedEdgeIndex edges = this.index;
 
         for (int axis = 0; axis < AXIS_COUNT; axis++) {
             boolean horizontal = axis == HORIZONTAL_AXIS_INDEX;
@@ -66,12 +64,12 @@ public final class UnitCollisionSearch<U extends Unit> {
             }
 
             boolean forward = delta > 0;
-            int edgeIndex = forward ? unit.getMaximumEdgeIndex(horizontal) : unit.getMinimumEdgeIndex(horizontal);
+            int edgeIndex = edges.getEdgeIndex(unit, horizontal, forward);
             int coordinate = (short) edges.getCoordinate(horizontal, edgeIndex);
             int limit = (short) (coordinate + delta);
             int crossDelta = horizontal ? verticalChange : horizontalChange;
-            int first = (short) (edges.getCoordinate(!horizontal, unit.getMinimumEdgeIndex(!horizontal)) + crossDelta);
-            int last = (short) (edges.getCoordinate(!horizontal, unit.getMaximumEdgeIndex(!horizontal)) + crossDelta);
+            int first = (short) (edges.getCoordinate(!horizontal, edges.getEdgeIndex(unit, !horizontal, false)) + crossDelta);
+            int last = (short) (edges.getCoordinate(!horizontal, edges.getEdgeIndex(unit, !horizontal, true)) + crossDelta);
 
             if (forward) {
                 while (edgeIndex > 0 && edges.getCoordinate(horizontal, edgeIndex - 1) == coordinate) {
@@ -90,14 +88,14 @@ public final class UnitCollisionSearch<U extends Unit> {
                     break;
                 }
 
-                U candidate = edges.getUnit(edges.getUnitIndex(horizontal, edgeIndex));
+                Unit candidate = edges.getUnit(edges.getUnitIndex(horizontal, edgeIndex));
 
                 if (candidate == unit) {
                     continue;
                 }
 
-                if (edges.getCoordinate(!horizontal, candidate.getMaximumEdgeIndex(!horizontal)) < first ||
-                    edges.getCoordinate(!horizontal, candidate.getMinimumEdgeIndex(!horizontal)) > last) {
+                if (edges.getCoordinate(!horizontal, edges.getEdgeIndex(candidate, !horizontal, true)) < first ||
+                    edges.getCoordinate(!horizontal, edges.getEdgeIndex(candidate, !horizontal, false)) > last) {
                     continue;
                 }
 
@@ -124,10 +122,10 @@ public final class UnitCollisionSearch<U extends Unit> {
      * @return the first largest blocking unit, or {@code null}
      * @throws IllegalStateException if the minimum query dimensions of the index are not set
      */
-    public @Nullable U findLargestBlocker(@NotNull U unit, int left, int top, int right, int bottom, @NotNull BlockingTest<? super U> test) {
-        SortedEdgeIndex<U> edges = this.index;
+    public @Nullable Unit findLargestBlocker(@NotNull Unit unit, int left, int top, int right, int bottom, @NotNull BlockingTest test) {
+        SortedEdgeIndex edges = this.index;
         int resultCount = edges.findCandidates(left, top, right, bottom);
-        U largest = null;
+        Unit largest = null;
         int largestArea = 0;
 
         left   = (short) left;
@@ -136,16 +134,16 @@ public final class UnitCollisionSearch<U extends Unit> {
         bottom = (short) bottom;
 
         for (int resultIndex = 0; resultIndex < resultCount; resultIndex++) {
-            U candidate = edges.getUnit(edges.getQueryResult(resultIndex));
+            Unit candidate = edges.getUnit(edges.getQueryResult(resultIndex));
 
             if (!test.blocks(unit, candidate)) {
                 continue;
             }
 
-            if (edges.getStoredCoordinate(true, candidate.getMaximumHorizontalEdgeIndex()) < left ||
-                edges.getStoredCoordinate(true, candidate.getMinimumHorizontalEdgeIndex()) > right ||
-                edges.getStoredCoordinate(false, candidate.getMaximumVerticalEdgeIndex()) < top ||
-                edges.getStoredCoordinate(false, candidate.getMinimumVerticalEdgeIndex()) > bottom) {
+            if (edges.getStoredCoordinate(true, edges.getEdgeIndex(candidate, true, true)) < left ||
+                edges.getStoredCoordinate(true, edges.getEdgeIndex(candidate, true, false)) > right ||
+                edges.getStoredCoordinate(false, edges.getEdgeIndex(candidate, false, true)) < top ||
+                edges.getStoredCoordinate(false, edges.getEdgeIndex(candidate, false, false)) > bottom) {
                 continue;
             }
 
@@ -173,12 +171,12 @@ public final class UnitCollisionSearch<U extends Unit> {
      * @return the first blocking unit, or {@code null}
      * @throws IllegalStateException if the minimum query dimensions of the index are not set
      */
-    public @Nullable U findFirstBlocker(@NotNull U unit, int left, int top, int right, int bottom, @NotNull BlockingTest<? super U> test) {
-        SortedEdgeIndex<U> edges = this.index;
+    public @Nullable Unit findFirstBlocker(@NotNull Unit unit, int left, int top, int right, int bottom, @NotNull BlockingTest test) {
+        SortedEdgeIndex edges = this.index;
         int resultCount = edges.findCandidates(left, top, right, bottom);
 
         for (int resultIndex = 0; resultIndex < resultCount; resultIndex++) {
-            U candidate = edges.getUnit(edges.getQueryResult(resultIndex));
+            Unit candidate = edges.getUnit(edges.getQueryResult(resultIndex));
 
             if (test.blocks(unit, candidate)) {
                 return candidate;

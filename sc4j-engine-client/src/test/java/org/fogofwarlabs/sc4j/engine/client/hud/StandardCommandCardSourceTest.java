@@ -3,12 +3,14 @@ package org.fogofwarlabs.sc4j.engine.client.hud;
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
 import org.fogofwarlabs.sc4j.engine.client.command.*;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
+import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.*;
+import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -83,7 +85,7 @@ final class StandardCommandCardSourceTest {
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
         Player player = session.getLocalPlayer();
-        StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
+        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
 
         Assertions.assertNotNull(player);
         Assertions.assertNotNull(session.getCommandSink());
@@ -101,7 +103,7 @@ final class StandardCommandCardSourceTest {
         Assertions.assertNotNull(worker);
 
         translator.setRefusalListener(refusals::add);
-        game.getEconomy().setAmount(player, content.getGold(), GOLD);
+        game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
         selection.select(worker);
 
         CommandButton barracks = findButton(source.createButtons(player, List.of(worker)), BARRACKS_LABEL);
@@ -120,7 +122,7 @@ final class StandardCommandCardSourceTest {
         Assertions.assertNotNull(keep);
         Assertions.assertNull(barracks.getAction().findRefusal(translator), "a completed keep meets the requirement");
 
-        game.getEconomy().setAmount(player, content.getGold(), 0);
+        game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), 0);
 
         CommandRefusal noGold = barracks.getAction().findRefusal(translator);
 
@@ -130,7 +132,7 @@ final class StandardCommandCardSourceTest {
         Assertions.assertEquals("Not enough gold", describe(noGold));
         Assertions.assertTrue(barracks.getAction().getCost().getAmount(content.getGold()) > 0, "the button states the cost");
 
-        game.getEconomy().setAmount(player, content.getGold(), GOLD);
+        game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
         selection.select(keep);
 
         CommandButton keeper = findButton(source.createButtons(player, List.of(keep)), KEEPER_LABEL);
@@ -152,7 +154,7 @@ final class StandardCommandCardSourceTest {
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
         Player player = session.getLocalPlayer();
-        StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
+        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
 
         Assertions.assertNotNull(player);
         Assertions.assertNotNull(session.getCommandSink());
@@ -168,7 +170,7 @@ final class StandardCommandCardSourceTest {
 
         Assertions.assertNotNull(keep);
 
-        game.getEconomy().setAmount(player, content.getGold(), GOLD);
+        game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
         selection.select(keep);
 
         List<CommandButton> idle = source.createButtons(player, List.of(keep));
@@ -203,7 +205,7 @@ final class StandardCommandCardSourceTest {
         translator.run(source.getCancelAction(), false);
         session.runTick();
 
-        Assertions.assertFalse(game.getUnits().isAllocated(building.getIndex()), "the construction is cancelled");
+        Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(building.getIndex()), "the construction is cancelled");
     }
 
     @Test
@@ -213,7 +215,7 @@ final class StandardCommandCardSourceTest {
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
         Player player = session.getLocalPlayer();
-        StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
+        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
 
         Assertions.assertNotNull(player);
         Assertions.assertNotNull(session.getCommandSink());

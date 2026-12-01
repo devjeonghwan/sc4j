@@ -47,7 +47,7 @@ public final class UnitAccountingUtils {
         lifecycle.notifyRemoved(unit, death);
 
         if (game.hasSystem(ProductionSystem.KEY)) {
-            game.getProduction().clearProduction(unit);
+            game.getSystem(ProductionSystem.KEY).clearProduction(unit);
         }
 
         if (owner != null) {
@@ -55,19 +55,19 @@ public final class UnitAccountingUtils {
         }
 
         if (game.hasSystem(SpatialIndex.KEY)) {
-            game.getSpatialIndex().remove(unit);
+            game.getSystem(SpatialIndex.KEY).remove(unit);
         }
 
         if (game.hasSystem(OrderSystem.KEY)) {
-            game.getOrders().removeOrders(unit);
+            game.getSystem(OrderSystem.KEY).removeOrders(unit);
         }
 
         if (game.hasSystem(MovementSystem.KEY)) {
-            game.getMovement().stop(unit);
+            game.getSystem(MovementSystem.KEY).stop(unit);
         }
 
-        unit.setOwner(null);
-        game.getUnits().free(unit);
+        game.getUnitLifecycle().setOwner(unit, null);
+        game.getPool(Unit.KIND).free(unit);
     }
 
     /**
@@ -91,16 +91,16 @@ public final class UnitAccountingUtils {
             changeCounts(game, unit, owner, -1);
         }
 
-        unit.setOwner(newOwner);
+        game.getUnitLifecycle().setOwner(unit, newOwner);
         changeCounts(game, unit, newOwner, 1);
 
         if (game.hasSystem(MovementSystem.KEY)) {
-            game.getMovement().stop(unit);
+            game.getSystem(MovementSystem.KEY).stop(unit);
         }
 
         if (game.hasSystem(OrderSystem.KEY)) {
-            game.getOrders().removeOrders(unit);
-            game.getOrders().finishOrder(unit, instructionLimit);
+            game.getSystem(OrderSystem.KEY).removeOrders(unit);
+            game.getSystem(OrderSystem.KEY).finishOrder(unit, instructionLimit);
         }
 
         game.getUnitLifecycle().notifyOwnerChanged(unit, instructionLimit);
@@ -117,7 +117,7 @@ public final class UnitAccountingUtils {
         }
 
         PlayerTable<UnitType> progress = game.getContent().getPlayerTable(UnitType.KIND);
-        boolean completed = !game.hasSystem(ProductionSystem.KEY) || !game.getProduction().isUnderConstruction(unit);
+        boolean completed = !game.hasSystem(ProductionSystem.KEY) || !game.getSystem(ProductionSystem.KEY).isUnderConstruction(unit);
 
         progress.set(PlayerProperties.UNIT_COUNT, player, type, progress.get(PlayerProperties.UNIT_COUNT, player, type) + sign);
 
@@ -126,7 +126,7 @@ public final class UnitAccountingUtils {
         }
 
         if (game.hasSystem(EconomySystem.KEY)) {
-            EconomySystem economy = game.getEconomy();
+            EconomySystem economy = game.getSystem(EconomySystem.KEY);
 
             economy.addCapacityUsed(player, type, sign);
 

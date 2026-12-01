@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
+import org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -82,7 +83,7 @@ final class CancelProductionCommandTypeTest {
     void execute_should_cancel_a_slot_of_the_issuing_players_producer_only() {
         Game game = this.createGame();
         Player owner = game.getPlayer(0);
-        ProductionSystem production = game.getProduction();
+        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
         Unit producer = this.createUnit(game, 0, this.barracks);
 
         production.enqueueUnit(producer, this.soldier);
@@ -97,7 +98,7 @@ final class CancelProductionCommandTypeTest {
 
         Assertions.assertEquals(2, production.getQueueLength(producer));
         Assertions.assertSame(this.soldier, production.getQueuedType(producer, 1));
-        Assertions.assertEquals(GOLD - 2 * SOLDIER_COST, game.getEconomy().getAmount(owner, this.gold));
+        Assertions.assertEquals(GOLD - 2 * SOLDIER_COST, game.getSystem(EconomySystem.KEY).getAmount(owner, this.gold));
 
         this.cancel.execute(game, owner, this.cancel.create(game, producer, 2));
 
@@ -108,27 +109,27 @@ final class CancelProductionCommandTypeTest {
     void execute_should_cancel_the_construction_of_a_building_with_the_construction_refund() {
         Game game = this.createGame();
         Player owner = game.getPlayer(0);
-        StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
+        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
         Unit worker = this.createUnit(game, 0, this.soldier);
         Unit building = production.placeBuilding(worker, this.tower, SITE_X, SITE_Y, 0);
 
         Assertions.assertNotNull(building);
         Assertions.assertTrue(production.isUnderConstruction(building));
-        Assertions.assertEquals(GOLD - TOWER_COST, game.getEconomy().getAmount(owner, this.gold));
+        Assertions.assertEquals(GOLD - TOWER_COST, game.getSystem(EconomySystem.KEY).getAmount(owner, this.gold));
 
         this.cancel.execute(game, game.getPlayer(1), this.cancel.create(game, building, 0));
 
-        Assertions.assertTrue(game.getUnits().isAllocated(building.getIndex()));
+        Assertions.assertTrue(game.getPool(Unit.KIND).isAllocated(building.getIndex()));
 
         this.cancel.execute(game, owner, this.cancel.create(game, building, 0));
 
-        Assertions.assertFalse(game.getUnits().isAllocated(building.getIndex()));
-        Assertions.assertEquals(GOLD, game.getEconomy().getAmount(owner, this.gold), "the full refund of the mod");
+        Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(building.getIndex()));
+        Assertions.assertEquals(GOLD, game.getSystem(EconomySystem.KEY).getAmount(owner, this.gold), "the full refund of the mod");
         Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, owner, this.tower));
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int player, @NotNull UnitType type) {
-        Unit unit = ((StandardProductionSystem) game.getProduction()).createUnit(game.getPlayer(player), type, 20, 20, 0);
+        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(player), type, 20, 20, 0);
 
         Assertions.assertNotNull(unit);
 
@@ -137,14 +138,14 @@ final class CancelProductionCommandTypeTest {
 
     private @NotNull Game createGame() {
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).setOrders(UNIT_LIMIT).build())
+                .setCapacity(Unit.KIND, UNIT_LIMIT)
+                .setCapacity(StandardOrderSystem.QUEUED_ORDERS, UNIT_LIMIT)
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(EconomySystem.KEY, context -> new StandardEconomySystem())
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY)
                         .setConstructionRefundPercent(FULL_REFUND_PERCENT)
                         .build());
 
-        StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
         builder.getContent().register(this.gold);
         builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 512).build());
         builder.getContent().register(this.soldier, this.createSoldier().build());
@@ -165,7 +166,7 @@ final class CancelProductionCommandTypeTest {
                                                                                        .build();
         Game game = Game.create(builder.build(), setup);
 
-        game.getEconomy().setAmount(game.getPlayer(0), this.gold, GOLD);
+        game.getSystem(EconomySystem.KEY).setAmount(game.getPlayer(0), this.gold, GOLD);
 
         return game;
     }

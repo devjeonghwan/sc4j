@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.state.snapshot;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -67,13 +66,13 @@ public final class StateSnapshotBuffer {
      * @param game the game
      * @throws IllegalStateException if a system of the game contributes to the state hash but writes no snapshot
      */
-    public void capture(@NotNull Game game) {
+    public void capture(@NotNull SnapshotSubject game) {
         this.captured = false;
-        this.writer.reset(game.getContent().getDefinition());
+        this.writer.reset(game.getTypes());
 
         game.writeSnapshot(this.writer);
 
-        this.tick      = game.getClock().getTick();
+        this.tick      = game.getTick();
         this.stateHash = game.computeStateHash();
         this.captured  = true;
     }
@@ -86,7 +85,7 @@ public final class StateSnapshotBuffer {
      * @throws IOException           if the values do not fit the game or the restored game does not reach the captured state hash
      * @throws IllegalStateException if the buffer holds no capture, or a system of the game contributes to the state hash but reads no snapshot
      */
-    public void restore(@NotNull Game game) throws IOException {
+    public void restore(@NotNull SnapshotSubject game) throws IOException {
         if (!this.captured) {
             throw Exceptions.newIllegalStateException("The state snapshot buffer holds no capture.");
         }

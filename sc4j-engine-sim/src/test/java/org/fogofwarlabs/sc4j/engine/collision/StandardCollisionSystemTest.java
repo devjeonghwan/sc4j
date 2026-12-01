@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
@@ -64,7 +65,7 @@ final class StandardCollisionSystemTest {
         Assertions.assertFalse(this.overlapsBeyondTolerance(first, second));
         Assertions.assertFalse(this.overlapsBeyondTolerance(first, third));
         Assertions.assertFalse(this.overlapsBeyondTolerance(second, third));
-        Assertions.assertTrue(game.getMovement().isAtDestination(first));
+        Assertions.assertTrue(game.getSystem(MovementSystem.KEY).isAtDestination(first));
 
         int[] positions = {first.getPositionX(), first.getPositionY(), second.getPositionX(), second.getPositionY(), third.getPositionX(),
                            third.getPositionY()};
@@ -84,9 +85,9 @@ final class StandardCollisionSystemTest {
         Unit mover = this.createUnit(game, this.soldier, 40, 100);
         Unit idle = this.createUnit(game, this.soldier, 100, 100);
 
-        game.getMovement().setDestination(mover, 160, 100);
+        game.getSystem(MovementSystem.KEY).setDestination(mover, 160, 100);
 
-        for (int tick = 0; tick < FRAME_LIMIT && !game.getMovement().isAtDestination(mover); tick++) {
+        for (int tick = 0; tick < FRAME_LIMIT && !game.getSystem(MovementSystem.KEY).isAtDestination(mover); tick++) {
             simulation.tick();
         }
 
@@ -101,14 +102,14 @@ final class StandardCollisionSystemTest {
         Simulation simulation = new Simulation(game);
         Unit building = this.createUnit(game, this.tower, 100, 100);
         Unit mover = this.createUnit(game, this.soldier, 40, 104);
-        CollisionSystem collision = game.getCollision();
+        CollisionSystem collision = game.getSystem(CollisionSystem.KEY);
 
         Assertions.assertFalse(((StandardCollisionSystem) collision).isPushable(building));
         Assertions.assertTrue(((StandardCollisionSystem) collision).isPushable(mover));
 
-        game.getMovement().setDestination(mover, 160, 104);
+        game.getSystem(MovementSystem.KEY).setDestination(mover, 160, 104);
 
-        for (int tick = 0; tick < FRAME_LIMIT && !game.getMovement().isAtDestination(mover); tick++) {
+        for (int tick = 0; tick < FRAME_LIMIT && !game.getSystem(MovementSystem.KEY).isAtDestination(mover); tick++) {
             simulation.tick();
 
             Assertions.assertFalse(this.overlapsDeeply(mover, building));
@@ -137,8 +138,8 @@ final class StandardCollisionSystemTest {
 
         units.add(eastward);
         units.add(westward);
-        game.getMovement().setDestination(eastward, 160, 121);
-        game.getMovement().setDestination(westward, 40, 119);
+        game.getSystem(MovementSystem.KEY).setDestination(eastward, 160, 121);
+        game.getSystem(MovementSystem.KEY).setDestination(westward, 40, 119);
 
         int[] previousX = new int[units.size()];
         int[] previousY = new int[units.size()];
@@ -219,24 +220,25 @@ final class StandardCollisionSystemTest {
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, @NotNull UnitType type, int x, int y) {
-        Unit unit = game.getUnits().allocate();
+        MotionState motion = game.getSystem(MovementSystem.KEY).getMotionState();
+        Unit unit = game.getPool(Unit.KIND).allocate();
 
         Assertions.assertNotNull(unit);
 
-        unit.setOwner(game.getPlayer(0));
-        unit.setType(type);
-        unit.setMotionProfile(game.getContent().getTable(UnitType.KIND).get(UnitProperties.MOTION_PROFILE, type));
+        game.getUnitLifecycle().setOwner(unit, game.getPlayer(0));
+        game.getUnitLifecycle().setType(unit, type);
+        motion.setMotionProfile(unit, game.getContent().getTable(UnitType.KIND).get(UnitProperties.MOTION_PROFILE, type));
         unit.setPosition(x, y);
-        unit.setFixedPositionX(x << POSITION_FRACTION_BITS);
-        unit.setFixedPositionY(y << POSITION_FRACTION_BITS);
-        unit.setMovementDestinationX(x);
-        unit.setMovementDestinationY(y);
-        unit.setMovementWaypointX(x);
-        unit.setMovementWaypointY(y);
-        unit.setDirectionTargetX(x);
-        unit.setDirectionTargetY(y);
-        game.getMovement().recalculateSpeed(unit, 0);
-        game.getSpatialIndex().insert(unit);
+        motion.setFixedPositionX(unit, x << POSITION_FRACTION_BITS);
+        motion.setFixedPositionY(unit, y << POSITION_FRACTION_BITS);
+        motion.setMovementDestinationX(unit, x);
+        motion.setMovementDestinationY(unit, y);
+        motion.setMovementWaypointX(unit, x);
+        motion.setMovementWaypointY(unit, y);
+        motion.setDirectionTargetX(unit, x);
+        motion.setDirectionTargetY(unit, y);
+        game.getSystem(MovementSystem.KEY).recalculateSpeed(unit, 0);
+        game.getSystem(SpatialIndex.KEY).insert(unit);
 
         return unit;
     }
@@ -244,7 +246,7 @@ final class StandardCollisionSystemTest {
     private @NotNull Game createGame() {
         int largestSize = 2 * BUILDING_EXTENT + 1;
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).build())
+                .setCapacity(Unit.KIND, UNIT_LIMIT)
                 .useSystem(TableUnitBounds.KEY, context -> this.bounds)
                 .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(this.bounds, largestSize, largestSize))
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))

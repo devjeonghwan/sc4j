@@ -44,15 +44,15 @@ final class StandardMovementSystemTest {
     private static final int ACCELERATION = 64;
     private static final int STOPPING_DISTANCE = 2048;
     private static final int TURN_RATE = 40;
-    private static final int DIRECTION_RIGHT = SkirmishScenario.MOTION_MODEL.getDirectionCount() / 4;
-    private static final int DIRECTION_LEFT = SkirmishScenario.MOTION_MODEL.getDirectionCount() * 3 / 4;
+    private static final int DIRECTION_RIGHT = SkirmishScenario.MOTION_MODEL.getDirectionResolution().getStepCount() / 4;
+    private static final int DIRECTION_LEFT = SkirmishScenario.MOTION_MODEL.getDirectionResolution().getStepCount() * 3 / 4;
 
     private static final @NotNull MotionProfile WALKER = new MotionProfile(ContentId.of("test", "walker"));
 
     /**
      * Reads square bounds around the engine unit position; a unit is placed once it has an owner.
      */
-    private static final @NotNull UnitBounds<Unit> SQUARE_BOUNDS = new UnitBounds<>() {
+    private static final @NotNull UnitBounds SQUARE_BOUNDS = new UnitBounds() {
         @Override
         public int getLeft(@NotNull Unit unit) {
             return unit.getPositionX() - HALF_SIZE;
@@ -103,7 +103,8 @@ final class StandardMovementSystemTest {
     void units_accelerate_to_their_destination_and_stop_there() {
         Game game = createGame();
         Unit unit = createUnit(game, 10, 10);
-        MovementSystem movement = game.getMovement();
+        MovementSystem movement = game.getSystem(MovementSystem.KEY);
+        MotionState motion = movement.getMotionState();
 
         movement.setDestination(unit, 120, 10);
 
@@ -114,7 +115,7 @@ final class StandardMovementSystemTest {
         Assertions.assertEquals(120, unit.getPositionX());
         Assertions.assertEquals(10, unit.getPositionY());
         Assertions.assertEquals(TOP_SPEED, maximumSpeed);
-        Assertions.assertEquals(DIRECTION_RIGHT, unit.getMovementDirection());
+        Assertions.assertEquals(DIRECTION_RIGHT, motion.getMovementDirection(unit).getStep());
         Assertions.assertTrue(movement.isAtDestination(unit));
     }
 
@@ -123,7 +124,8 @@ final class StandardMovementSystemTest {
         Game game = createGame();
         Simulation simulation = new Simulation(game);
         Unit unit = createUnit(game, 50, 50);
-        MovementSystem movement = game.getMovement();
+        MovementSystem movement = game.getSystem(MovementSystem.KEY);
+        MotionState motion = movement.getMotionState();
 
         movement.setDestination(unit, 50, 150);
         simulation.tick();
@@ -133,7 +135,7 @@ final class StandardMovementSystemTest {
         int stoppedX = unit.getPositionX();
         int stoppedY = unit.getPositionY();
 
-        movement.turnTo(unit, DIRECTION_LEFT);
+        movement.turnTo(unit, motion.getDirectionResolution().get(DIRECTION_LEFT));
 
         for (int tick = 0; tick < FRAME_LIMIT; tick++) {
             simulation.tick();
@@ -141,7 +143,7 @@ final class StandardMovementSystemTest {
 
         Assertions.assertEquals(stoppedX, unit.getPositionX());
         Assertions.assertEquals(stoppedY, unit.getPositionY());
-        Assertions.assertEquals(DIRECTION_LEFT, unit.getHeading());
+        Assertions.assertEquals(DIRECTION_LEFT, motion.getHeading(unit).getStep());
         Assertions.assertTrue(movement.isAtDestination(unit));
     }
 
@@ -151,7 +153,7 @@ final class StandardMovementSystemTest {
         Unit unit = createUnit(game, 10, 10);
         Unit target = createUnit(game, 80, 90);
 
-        game.getMovement().setTargetUnit(unit, target);
+        game.getSystem(MovementSystem.KEY).setTargetUnit(unit, target);
         runUntilArrived(game, unit);
 
         Assertions.assertEquals(80, unit.getPositionX());
@@ -164,7 +166,8 @@ final class StandardMovementSystemTest {
         Simulation simulation = new Simulation(game);
         Unit blocker = createUnit(game, 100, 100);
         Unit unit = createUnit(game, 10, 10);
-        CollisionSystem collision = game.getCollision();
+        CollisionSystem collision = game.getSystem(CollisionSystem.KEY);
+        MotionState motion = game.getSystem(MovementSystem.KEY).getMotionState();
         MutablePoint position = new MutablePoint();
 
         Assertions.assertTrue(collision.isBlocking(unit, blocker));
@@ -176,17 +179,17 @@ final class StandardMovementSystemTest {
         Assertions.assertEquals(100 - UNIT_SIZE, position.getX());
         Assertions.assertEquals(100 - UNIT_SIZE, position.getY());
 
-        game.getMovement().setDestination(unit, 60, 10);
+        game.getSystem(MovementSystem.KEY).setDestination(unit, 60, 10);
         simulation.tick();
         collision.makeImmovable(unit);
 
-        Assertions.assertTrue(unit.isImmovable());
-        Assertions.assertEquals(0, unit.getCurrentSpeed());
-        Assertions.assertTrue(game.getMovement().isAtDestination(unit));
+        Assertions.assertTrue(motion.isImmovable(unit));
+        Assertions.assertEquals(0, motion.getCurrentSpeed(unit));
+        Assertions.assertTrue(game.getSystem(MovementSystem.KEY).isAtDestination(unit));
 
-        game.getMovement().setDestination(unit, 60, 10);
+        game.getSystem(MovementSystem.KEY).setDestination(unit, 60, 10);
 
-        Assertions.assertFalse(unit.isImmovable());
+        Assertions.assertFalse(motion.isImmovable(unit));
     }
 
     @Test
@@ -198,9 +201,9 @@ final class StandardMovementSystemTest {
         int destinationX = (WALL_TILE + 2) * TILE_SIZE + TILE_SIZE / 2;
         int lowestY = unit.getPositionY();
 
-        game.getMovement().setDestination(unit, destinationX, unit.getPositionY());
+        game.getSystem(MovementSystem.KEY).setDestination(unit, destinationX, unit.getPositionY());
 
-        for (int tick = 0; tick < PATH_TICK_LIMIT && !game.getMovement().isAtDestination(unit); tick++) {
+        for (int tick = 0; tick < PATH_TICK_LIMIT && !game.getSystem(MovementSystem.KEY).isAtDestination(unit); tick++) {
             simulation.tick();
 
             lowestY = Math.max(lowestY, unit.getPositionY());
@@ -219,10 +222,10 @@ final class StandardMovementSystemTest {
         Simulation simulation = new Simulation(game);
         Unit unit = createUnit(game, TILE_SIZE + TILE_SIZE / 2, TILE_SIZE + TILE_SIZE / 2);
 
-        game.getMovement().setDestination(unit, (WALL_TILE + 2) * TILE_SIZE, TILE_SIZE);
+        game.getSystem(MovementSystem.KEY).setDestination(unit, (WALL_TILE + 2) * TILE_SIZE, TILE_SIZE);
         simulation.tick();
 
-        Assertions.assertTrue(game.getMovement().isAtDestination(unit));
+        Assertions.assertTrue(game.getSystem(MovementSystem.KEY).isAtDestination(unit));
         Assertions.assertEquals(TILE_SIZE + TILE_SIZE / 2, unit.getPositionX());
     }
 
@@ -240,43 +243,45 @@ final class StandardMovementSystemTest {
         Unit unit = createUnit(game, 3 * TILE_SIZE, 3 * TILE_SIZE);
         MutablePoint position = new MutablePoint();
 
-        Assertions.assertTrue(game.getCollision().findFreePosition(unit, 3 * TILE_SIZE, 40, position));
+        Assertions.assertTrue(game.getSystem(CollisionSystem.KEY).findFreePosition(unit, 3 * TILE_SIZE, 40, position));
         Assertions.assertEquals(3 * TILE_SIZE, position.getX());
         Assertions.assertEquals(40, position.getY());
-        Assertions.assertTrue(game.getCollision().findFreePosition(unit, 2 * TILE_SIZE, 40, position));
+        Assertions.assertTrue(game.getSystem(CollisionSystem.KEY).findFreePosition(unit, 2 * TILE_SIZE, 40, position));
         Assertions.assertTrue(position.getX() - HALF_SIZE >= 2 * TILE_SIZE);
     }
 
     private static int runUntilArrived(@NotNull Game game, @NotNull Unit unit) {
         Simulation simulation = new Simulation(game);
+        MotionState motion = game.getSystem(MovementSystem.KEY).getMotionState();
 
         int maximumSpeed = 0;
 
-        for (int tick = 0; tick < FRAME_LIMIT && !game.getMovement().isAtDestination(unit); tick++) {
+        for (int tick = 0; tick < FRAME_LIMIT && !game.getSystem(MovementSystem.KEY).isAtDestination(unit); tick++) {
             simulation.tick();
 
-            maximumSpeed = Math.max(maximumSpeed, unit.getCurrentSpeed());
+            maximumSpeed = Math.max(maximumSpeed, motion.getCurrentSpeed(unit));
         }
 
         return maximumSpeed;
     }
 
     private static @NotNull Unit createUnit(@NotNull Game game, int x, int y) {
-        Unit unit = game.getUnits().allocate();
+        Unit unit = game.getPool(Unit.KIND).allocate();
+        MotionState motion = game.getSystem(MovementSystem.KEY).getMotionState();
 
         Assertions.assertNotNull(unit);
 
-        unit.setOwner(game.getPlayer(0));
-        unit.setMotionProfile(WALKER);
+        game.getUnitLifecycle().setOwner(unit, game.getPlayer(0));
+        motion.setMotionProfile(unit, WALKER);
         unit.setPosition(x, y);
-        unit.setMovementDestinationX(x);
-        unit.setMovementDestinationY(y);
-        unit.setMovementWaypointX(x);
-        unit.setMovementWaypointY(y);
-        unit.setDirectionTargetX(x);
-        unit.setDirectionTargetY(y);
-        game.getMovement().recalculateSpeed(unit, 0);
-        game.getSpatialIndex().insert(unit);
+        motion.setMovementDestinationX(unit, x);
+        motion.setMovementDestinationY(unit, y);
+        motion.setMovementWaypointX(unit, x);
+        motion.setMovementWaypointY(unit, y);
+        motion.setDirectionTargetX(unit, x);
+        motion.setDirectionTargetY(unit, y);
+        game.getSystem(MovementSystem.KEY).recalculateSpeed(unit, 0);
+        game.getSystem(SpatialIndex.KEY).insert(unit);
 
         return unit;
     }
@@ -300,7 +305,7 @@ final class StandardMovementSystemTest {
 
     private static @NotNull Game createPathGame(@NotNull TerrainGrid terrain) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).build())
+                .setCapacity(Unit.KIND, UNIT_LIMIT)
                 .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(SQUARE_BOUNDS, UNIT_SIZE, UNIT_SIZE))
                 .useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem(terrain, SQUARE_BOUNDS))
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
@@ -315,7 +320,7 @@ final class StandardMovementSystemTest {
 
     private static @NotNull Game createGame(@Nullable TerrainGrid terrain) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).build())
+                .setCapacity(Unit.KIND, UNIT_LIMIT)
                 .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(SQUARE_BOUNDS, UNIT_SIZE, UNIT_SIZE))
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(SQUARE_BOUNDS, SEARCH_DISTANCE, terrain))

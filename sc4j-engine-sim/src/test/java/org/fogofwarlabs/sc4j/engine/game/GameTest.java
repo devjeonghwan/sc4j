@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
@@ -28,7 +27,7 @@ import java.util.List;
 
 /**
  * Tests an engine-only game without a mod: an empty map, three players, the engine default random generator and one
- * trivial system that spawns, moves and removes units with an extension column, run headless for 1000 ticks.
+ * trivial system that spawns, moves and removes units with a column of the definition, run headless for 1000 ticks.
  */
 final class GameTest {
     private static final int FRAME_COUNT = 1000;
@@ -82,9 +81,9 @@ final class GameTest {
 
         @Override
         public void attach(@NotNull Game game) {
-            this.units  = game.getUnits();
-            this.energy = game.getUnits().getColumn(ENERGY);
-            this.lives  = game.getUnits().getColumn(LIVES);
+            this.units  = game.getPool(Unit.KIND);
+            this.energy = game.getPool(Unit.KIND).getColumn(ENERGY);
+            this.lives  = game.getPool(Unit.KIND).getColumn(LIVES);
             this.random = game.getRandom();
         }
 
@@ -99,8 +98,8 @@ final class GameTest {
                 Unit unit = pool.allocate();
 
                 if (unit != null) {
-                    unit.setOwner(game.getPlayer(generator.nextRange(0, this.playerCount - 1)));
-                    unit.setType(UNIT_TYPES[this.spawnCount % UNIT_TYPES.length]);
+                    game.getUnitLifecycle().setOwner(unit, game.getPlayer(generator.nextRange(0, this.playerCount - 1)));
+                    game.getUnitLifecycle().setType(unit, UNIT_TYPES[this.spawnCount % UNIT_TYPES.length]);
                     unit.setPosition(generator.nextRange(0, MAP_SIZE - 1), generator.nextRange(0, MAP_SIZE - 1));
                     livesColumn.set(unit.getIndex(), livesColumn.get(unit.getIndex()) + 1);
                     this.spawnCount++;
@@ -143,10 +142,10 @@ final class GameTest {
         Game second = createGame(SEED);
         long[] firstHashes = runTicks(first, FRAME_COUNT);
         long[] secondHashes = runTicks(second, FRAME_COUNT);
-        WanderSystem wander = first.getModSystem(WANDER);
+        WanderSystem wander = first.getSystem(WANDER);
 
         Assertions.assertArrayEquals(firstHashes, secondHashes);
-        Assertions.assertEquals(wander.lifecycle, second.getModSystem(WANDER).lifecycle);
+        Assertions.assertEquals(wander.lifecycle, second.getSystem(WANDER).lifecycle);
         Assertions.assertEquals(FRAME_COUNT, first.getClock().getGameTime());
         Assertions.assertTrue(wander.spawnCount > UNIT_LIMIT, () -> "spawned only " + wander.spawnCount);
         Assertions.assertTrue(wander.removeCount > 0, "no unit was removed");
@@ -188,12 +187,12 @@ final class GameTest {
     @Test
     void units_reuse_slots_in_the_fixed_pool_order() {
         Game game = createGame(SEED);
-        EntityPool<Unit> units = game.getUnits();
+        EntityPool<Unit> units = game.getPool(Unit.KIND);
         IntColumn lives = units.getColumn(LIVES);
 
         runTicks(game, FRAME_COUNT);
 
-        List<String> lifecycle = game.getModSystem(WANDER).lifecycle;
+        List<String> lifecycle = game.getSystem(WANDER).lifecycle;
         List<Integer> freeOrder = new ArrayList<>();
         int nextUnusedIndex = 1;
 
@@ -218,7 +217,7 @@ final class GameTest {
             totalLives += lives.get(index);
         }
 
-        Assertions.assertEquals(game.getModSystem(WANDER).spawnCount, totalLives);
+        Assertions.assertEquals(game.getSystem(WANDER).spawnCount, totalLives);
     }
 
     @Test
@@ -232,9 +231,9 @@ final class GameTest {
     }
 
     private static @NotNull Game createGame(long seed) {
-        GameDefinition.Builder builder = new GameDefinition.Builder().setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).build())
-                                                                     .addColumn(EntityKind.UNIT, ENERGY)
-                                                                     .addColumn(EntityKind.UNIT, LIVES)
+        GameDefinition.Builder builder = new GameDefinition.Builder().setCapacity(Unit.KIND, UNIT_LIMIT)
+                                                                     .addColumn(Unit.KIND, ENERGY)
+                                                                     .addColumn(Unit.KIND, LIVES)
                                                                      .useSystem(WANDER, context -> new WanderSystem(context.getSetup()))
                                                                      .addTickPhase(WANDER);
 

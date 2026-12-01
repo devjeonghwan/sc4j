@@ -3,9 +3,11 @@ package org.fogofwarlabs.sc4j.engine.economy;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderBehavior;
 import org.fogofwarlabs.sc4j.engine.order.OrderContext;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.jetbrains.annotations.NotNull;
 
@@ -13,7 +15,7 @@ import org.jetbrains.annotations.NotNull;
  * Gathers resources from the target container of the current order with the standard harvest system: the engine default behavior of a worker's
  * gather order. A mod registers it for its gather order type with the return order and the range a worker looks for another container in.
  * {@snippet :
- * StandardHarvestSystem harvest = (StandardHarvestSystem) game.getModSystem(HarvestSystem.KEY);
+ * StandardHarvestSystem harvest = (StandardHarvestSystem) game.getSystem(HarvestSystem.KEY);
  * behaviors.register(gather, new GatherBehavior(harvest, returnResources, 320));
  * behaviors.register(returnResources, new ReturnResourcesBehavior(harvest, gather));
  *}
@@ -27,7 +29,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */
-public final class GatherBehavior implements OrderBehavior<OrderContext, Unit> {
+public final class GatherBehavior implements OrderBehavior<OrderContext> {
     private final @NotNull StandardHarvestSystem harvest;
     private final @NotNull OrderType returnOrder;
     private final int searchRange;
@@ -55,7 +57,7 @@ public final class GatherBehavior implements OrderBehavior<OrderContext, Unit> {
      */
     @Override
     public void start(@NotNull OrderContext context, @NotNull Unit unit) {
-        this.harvest.setGatherTarget(unit, unit.getOrderTargetUnit());
+        this.harvest.setGatherTarget(unit, context.getOrders().getOrderTargetUnit(unit));
     }
 
     /**
@@ -70,7 +72,7 @@ public final class GatherBehavior implements OrderBehavior<OrderContext, Unit> {
         int instructionLimit = context.getInstructionLimit();
 
         if (this.harvest.getCarriedAmount(unit) > 0) {
-            game.getOrders().issue(unit, this.returnOrder, unit.getPositionX(), unit.getPositionY(), null, instructionLimit);
+            context.getOrders().issue(unit, this.returnOrder, unit.getPositionX(), unit.getPositionY(), null, instructionLimit);
 
             return;
         }
@@ -78,39 +80,40 @@ public final class GatherBehavior implements OrderBehavior<OrderContext, Unit> {
         Unit container = this.harvest.getGatherTarget(unit);
 
         if (container == null) {
-            container = this.harvest.findResourceContainer(null, unit.getOrderTargetX(), unit.getOrderTargetY(), this.searchRange);
+            container = this.harvest.findResourceContainer(null, context.getOrders().getOrderTargetX(unit), context.getOrders().getOrderTargetY(unit), this.searchRange);
 
             if (container == null) {
-                game.getOrders().finishOrder(unit, instructionLimit);
+                context.getOrders().finishOrder(unit, instructionLimit);
 
                 return;
             }
 
-            unit.setOrderTargetUnit(container);
+            context.getOrders().setOrderTargetUnit(unit, container);
             this.harvest.setGatherTarget(unit, container);
         }
 
-        MovementSystem movement = game.getMovement();
+        MovementSystem movement = game.getSystem(MovementSystem.KEY);
+        MotionState motion = movement.getMotionState();
 
         if (!this.harvest.isInReach(unit, container)) {
             if (game.hasSystem(PathfindingSystem.KEY) &&
-                !game.getPathfinding().isReachable(unit, container.getPositionX(), container.getPositionY())) {
-                game.getOrders().finishOrder(unit, instructionLimit);
-            } else if (unit.getMovementDestinationX() != container.getPositionX() || unit.getMovementDestinationY() != container.getPositionY()) {
+                !game.getSystem(PathfindingSystem.KEY).isReachable(unit, container.getPositionX(), container.getPositionY())) {
+                context.getOrders().finishOrder(unit, instructionLimit);
+            } else if (motion.getMovementDestinationX(unit) != container.getPositionX() || motion.getMovementDestinationY(unit) != container.getPositionY()) {
                 movement.setDestination(unit, container.getPositionX(), container.getPositionY());
             } else if (movement.isAtDestination(unit)) {
-                game.getOrders().finishOrder(unit, instructionLimit);
+                context.getOrders().finishOrder(unit, instructionLimit);
             }
 
             return;
         }
 
-        if (unit.getCurrentSpeed() != 0 || !movement.isAtDestination(unit)) {
+        if (motion.getCurrentSpeed(unit) != 0 || !movement.isAtDestination(unit)) {
             movement.stop(unit);
         }
 
         if (this.harvest.gather(unit, container)) {
-            game.getOrders().issue(unit, this.returnOrder, unit.getPositionX(), unit.getPositionY(), null, instructionLimit);
+            context.getOrders().issue(unit, this.returnOrder, unit.getPositionX(), unit.getPositionY(), null, instructionLimit);
         }
     }
 }

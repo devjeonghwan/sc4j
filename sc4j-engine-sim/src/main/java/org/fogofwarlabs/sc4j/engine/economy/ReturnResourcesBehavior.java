@@ -3,9 +3,11 @@ package org.fogofwarlabs.sc4j.engine.economy;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderBehavior;
 import org.fogofwarlabs.sc4j.engine.order.OrderContext;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -21,7 +23,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */
-public final class ReturnResourcesBehavior implements OrderBehavior<OrderContext, Unit> {
+public final class ReturnResourcesBehavior implements OrderBehavior<OrderContext> {
     private final @NotNull StandardHarvestSystem harvest;
     private final @NotNull OrderType gatherOrder;
 
@@ -46,7 +48,7 @@ public final class ReturnResourcesBehavior implements OrderBehavior<OrderContext
      */
     @Override
     public void start(@NotNull OrderContext context, @NotNull Unit unit) {
-        unit.setOrderTargetUnit(this.harvest.findDropOff(unit));
+        context.getOrders().setOrderTargetUnit(unit, this.harvest.findDropOff(unit));
     }
 
     /**
@@ -65,27 +67,28 @@ public final class ReturnResourcesBehavior implements OrderBehavior<OrderContext
             return;
         }
 
-        Unit dropOff = unit.getOrderTargetUnit();
+        Unit dropOff = context.getOrders().getOrderTargetUnit(unit);
 
         if (dropOff == null || dropOff.getOwner() != unit.getOwner()) {
             dropOff = this.harvest.findDropOff(unit);
 
-            unit.setOrderTargetUnit(dropOff);
+            context.getOrders().setOrderTargetUnit(unit, dropOff);
 
             if (dropOff == null) {
-                game.getOrders().finishOrder(unit, context.getInstructionLimit());
+                context.getOrders().finishOrder(unit, context.getInstructionLimit());
 
                 return;
             }
         }
 
-        MovementSystem movement = game.getMovement();
+        MovementSystem movement = game.getSystem(MovementSystem.KEY);
+        MotionState motion = movement.getMotionState();
 
         if (!this.harvest.isInReach(unit, dropOff)) {
-            if (unit.getMovementDestinationX() != dropOff.getPositionX() || unit.getMovementDestinationY() != dropOff.getPositionY()) {
+            if (motion.getMovementDestinationX(unit) != dropOff.getPositionX() || motion.getMovementDestinationY(unit) != dropOff.getPositionY()) {
                 movement.setDestination(unit, dropOff.getPositionX(), dropOff.getPositionY());
             } else if (movement.isAtDestination(unit)) {
-                game.getOrders().finishOrder(unit, context.getInstructionLimit());
+                context.getOrders().finishOrder(unit, context.getInstructionLimit());
             }
 
             return;
@@ -101,6 +104,6 @@ public final class ReturnResourcesBehavior implements OrderBehavior<OrderContext
         int targetX = container != null ? container.getPositionX() : unit.getPositionX();
         int targetY = container != null ? container.getPositionY() : unit.getPositionY();
 
-        context.getGame().getOrders().issue(unit, this.gatherOrder, targetX, targetY, container, context.getInstructionLimit());
+        context.getOrders().issue(unit, this.gatherOrder, targetX, targetY, container, context.getInstructionLimit());
     }
 }

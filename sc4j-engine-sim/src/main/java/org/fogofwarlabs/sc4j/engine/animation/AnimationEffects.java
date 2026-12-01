@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.animation;
 
+import org.fogofwarlabs.sc4j.engine.animation.Image;
 import org.fogofwarlabs.sc4j.engine.content.type.ImageType;
 import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
-import org.fogofwarlabs.sc4j.engine.entity.Image;
 import org.jetbrains.annotations.NotNull;
 
 /**

@@ -1,12 +1,11 @@
-package org.fogofwarlabs.sc4j.engine.entity.pool;
+package org.fogofwarlabs.sc4j.engine.entity;
 
-import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Names one entity of a pool as it was when the reference was made: its slot and the slot's generation. A reference kept after the entity
- * was freed, or after its slot was reused, resolves to nothing ({@link EntityPool#resolve}). References compare by value; the entity type is
+ * was freed, or after its slot was reused, resolves to nothing ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#resolve}). References compare by value; the entity type is
  * a compile-time tag.
  * <p>
  * Commands, events and other APIs that outlive a tick name entities by reference. The {@code int} form ({@link #encode()},
@@ -22,17 +21,22 @@ public final class EntityRef<E extends Entity> {
     public static final int NONE = 0;
 
     /**
-     * The number of low bits of an encoded reference that hold the slot index.
+     * The largest slot index: an index fits the {@code 16} index bits of an encoded reference.
      */
-    static final int INDEX_BITS = 16;
-    /**
-     * The mask of the slot index bits of an encoded reference.
-     */
-    static final int INDEX_MASK = 0xFFFF;
+    public static final int MAXIMUM_SLOT_INDEX = 0xFFFF;
     /**
      * The mask of a generation, which an encoded reference holds in its high bits.
      */
-    static final int GENERATION_MASK = 0xFFFF;
+    public static final int GENERATION_MASK = 0xFFFF;
+
+    /**
+     * The number of low bits of an encoded reference that hold the slot index.
+     */
+    private static final int INDEX_BITS = 16;
+    /**
+     * The mask of the slot index bits of an encoded reference.
+     */
+    private static final int INDEX_MASK = 0xFFFF;
 
     /**
      * Decodes a reference from its {@code int} form.
@@ -55,8 +59,35 @@ public final class EntityRef<E extends Entity> {
         return reference != null ? reference.encode() : NONE;
     }
 
-    static int encode(int slotIndex, int generation) {
-        return slotIndex | (generation << INDEX_BITS);
+    /**
+     * Encodes a slot index and a generation in the {@code int} form of a reference, without creating the reference.
+     *
+     * @param slotIndex  the slot index, {@code 1} up to {@link #MAXIMUM_SLOT_INDEX}
+     * @param generation the generation, kept to {@code 16} bits
+     * @return the encoded reference
+     */
+    public static int encode(int slotIndex, int generation) {
+        return slotIndex | ((generation & GENERATION_MASK) << INDEX_BITS);
+    }
+
+    /**
+     * Returns the slot index of an encoded reference.
+     *
+     * @param encoded the encoded reference
+     * @return the slot index, {@code 0} for {@link #NONE}
+     */
+    public static int decodeSlotIndex(int encoded) {
+        return encoded & INDEX_MASK;
+    }
+
+    /**
+     * Returns the generation of an encoded reference.
+     *
+     * @param encoded the encoded reference
+     * @return the generation
+     */
+    public static int decodeGeneration(int encoded) {
+        return encoded >>> INDEX_BITS;
     }
 
 
@@ -66,10 +97,10 @@ public final class EntityRef<E extends Entity> {
     /**
      * Creates an {@link EntityRef} instance.
      *
-     * @param slotIndex  the slot index, {@code 1} up to {@link EntityPool#MAXIMUM_CAPACITY}
+     * @param slotIndex  the slot index, {@code 1} up to {@link #MAXIMUM_SLOT_INDEX}
      * @param generation the generation of the slot, kept to {@code 16} bits
      */
-    EntityRef(int slotIndex, int generation) {
+    public EntityRef(int slotIndex, int generation) {
         this.slotIndex  = slotIndex;
         this.generation = generation & GENERATION_MASK;
     }

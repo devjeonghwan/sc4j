@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
+import org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -62,7 +63,7 @@ final class SetRallyPointCommandTypeTest {
     @Test
     void execute_should_set_the_rally_point_of_the_issuing_players_producer_only() {
         Game game = this.createGame();
-        StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
+        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
         Unit producer = this.createProducer(game);
         MutablePoint point = new MutablePoint();
 
@@ -78,7 +79,7 @@ final class SetRallyPointCommandTypeTest {
     }
 
     private @NotNull Unit createProducer(@NotNull Game game) {
-        Unit unit = ((StandardProductionSystem) game.getProduction()).createUnit(game.getPlayer(0), this.barracks, 20, 20, 0);
+        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(0), this.barracks, 20, 20, 0);
 
         Assertions.assertNotNull(unit);
 
@@ -87,11 +88,11 @@ final class SetRallyPointCommandTypeTest {
 
     private @NotNull Game createGame() {
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).setOrders(UNIT_LIMIT).build())
+                .setCapacity(Unit.KIND, UNIT_LIMIT)
+                .setCapacity(StandardOrderSystem.QUEUED_ORDERS, UNIT_LIMIT)
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build());
 
-        StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
         builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 512).build());
         builder.getContent().register(this.barracks, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
                                                                                                 .set(UnitProperties.HIT_POINTS, 10)

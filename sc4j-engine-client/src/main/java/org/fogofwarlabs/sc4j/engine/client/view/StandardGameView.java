@@ -14,10 +14,12 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
+import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -39,7 +41,7 @@ public final class StandardGameView implements GameView {
     private final @NotNull Game game;
     private final @Nullable Player localPlayer;
     private final @NotNull TerrainGrid terrain;
-    private final @NotNull UnitBounds<Unit> bounds;
+    private final @NotNull UnitBounds bounds;
     private final int fractionBits;
     private final @NotNull List<@NotNull ResourceKind> resourceKinds;
     private final int @NotNull [] teamColors;
@@ -52,7 +54,7 @@ public final class StandardGameView implements GameView {
     private final @NotNull List<@NotNull Unit> units;
     private final @NotNull List<@NotNull Unit> unitList;
 
-    private final int projectileDirectionCount;
+    private final @Nullable MotionState projectileMotion;
     private final @Nullable StandardProjectileView @NotNull [] projectileViews;
     private final @NotNull List<@NotNull ProjectileView> projectiles;
     private final @NotNull List<@NotNull ProjectileView> projectileList;
@@ -72,7 +74,7 @@ public final class StandardGameView implements GameView {
     public StandardGameView(@NotNull Game game,
                             @Nullable Player localPlayer,
                             @NotNull TerrainGrid terrain,
-                            @NotNull UnitBounds<Unit> bounds,
+                            @NotNull UnitBounds bounds,
                             int fractionBits,
                             @NotNull List<@NotNull ResourceKind> resourceKinds,
                             int @NotNull [] teamColors) {
@@ -109,16 +111,16 @@ public final class StandardGameView implements GameView {
 
         this.players = List.copyOf(gamePlayers);
 
-        this.unitViews = new StandardUnitView[game.getUnits().getCapacity() + 1];
+        this.unitViews = new StandardUnitView[game.getPool(Unit.KIND).getCapacity() + 1];
         this.units     = new ArrayList<>();
         this.unitList  = Collections.unmodifiableList(this.units);
 
-        ProjectileSystem projectileSystem = game.findModSystem(ProjectileSystem.KEY);
+        ProjectileSystem projectileSystem = game.findSystem(ProjectileSystem.KEY);
 
-        this.projectileDirectionCount = projectileSystem != null ? projectileSystem.getDirectionCount() : WorldProjection.DIRECTION_COUNT;
-        this.projectileViews          = new StandardProjectileView[game.getProjectiles().getCapacity() + 1];
-        this.projectiles              = new ArrayList<>();
-        this.projectileList           = Collections.unmodifiableList(this.projectiles);
+        this.projectileMotion = projectileSystem != null ? projectileSystem.getMotionState() : null;
+        this.projectileViews  = new StandardProjectileView[game.getPool(Projectile.KIND).getCapacity() + 1];
+        this.projectiles      = new ArrayList<>();
+        this.projectileList   = Collections.unmodifiableList(this.projectiles);
     }
 
     /**
@@ -160,7 +162,7 @@ public final class StandardGameView implements GameView {
      */
     @Override
     public @NotNull List<@NotNull Unit> getUnits() {
-        EntityPool<Unit> pool = this.game.getUnits();
+        EntityPool<Unit> pool = this.game.getPool(Unit.KIND);
 
         this.units.clear();
 
@@ -197,16 +199,21 @@ public final class StandardGameView implements GameView {
      */
     @Override
     public @NotNull List<@NotNull ProjectileView> getProjectiles() {
-        EntityPool<Projectile> pool = this.game.getProjectiles();
+        EntityPool<Projectile> pool = this.game.getPool(Projectile.KIND);
+        MotionState motion = this.projectileMotion;
 
         this.projectiles.clear();
+
+        if (motion == null) {
+            return this.projectileList;
+        }
 
         for (Projectile projectile = pool.getFirstUsed(); projectile != null; projectile = pool.getNextUsed(projectile)) {
             int index = projectile.getIndex();
             StandardProjectileView view = this.projectileViews[index];
 
             if (view == null) {
-                view = new StandardProjectileView(pool, projectile, this.projectileDirectionCount);
+                view = new StandardProjectileView(pool, motion, projectile);
 
                 this.projectileViews[index] = view;
             }
@@ -228,7 +235,7 @@ public final class StandardGameView implements GameView {
      */
     @Override
     public void findUnits(int left, int top, int right, int bottom, @NotNull Collection<@NotNull Unit> result) {
-        EntityPool<Unit> pool = this.game.getUnits();
+        EntityPool<Unit> pool = this.game.getPool(Unit.KIND);
 
         for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
             if (this.bounds.isPlaced(unit) &&
@@ -249,7 +256,7 @@ public final class StandardGameView implements GameView {
      */
     @Override
     public @Nullable Unit findUnitAt(int x, int y) {
-        EntityPool<Unit> pool = this.game.getUnits();
+        EntityPool<Unit> pool = this.game.getPool(Unit.KIND);
         Unit found = null;
         int foundBottom = Integer.MIN_VALUE;
 
@@ -281,7 +288,7 @@ public final class StandardGameView implements GameView {
      */
     @Override
     public boolean isVisible(@NotNull Player player, int x, int y) {
-        return this.game.getVisibility().isVisible(player, x, y);
+        return this.game.getSystem(VisibilitySystem.KEY).isVisible(player, x, y);
     }
 
     /**
@@ -294,7 +301,7 @@ public final class StandardGameView implements GameView {
      */
     @Override
     public boolean isExplored(@NotNull Player player, int x, int y) {
-        return this.game.getVisibility().isExplored(player, x, y);
+        return this.game.getSystem(VisibilitySystem.KEY).isExplored(player, x, y);
     }
 
     /**
@@ -306,7 +313,7 @@ public final class StandardGameView implements GameView {
      */
     @Override
     public boolean isUnitVisible(@NotNull Player player, @NotNull Unit unit) {
-        return this.game.getVisibility().isUnitVisible(player, unit);
+        return this.game.getSystem(VisibilitySystem.KEY).isUnitVisible(player, unit);
     }
 
     /**
@@ -326,7 +333,7 @@ public final class StandardGameView implements GameView {
      */
     @Override
     public int getResourceAmount(@NotNull Player player, @NotNull ResourceKind resourceKind) {
-        return this.game.getEconomy().getAmount(player, resourceKind);
+        return this.game.getSystem(EconomySystem.KEY).getAmount(player, resourceKind);
     }
 
     /**
@@ -357,7 +364,7 @@ public final class StandardGameView implements GameView {
      */
     @Override
     public int getCapacityUsed(@NotNull Player player, @NotNull CapacityKind kind) {
-        return this.game.getEconomy().getCapacityUsed(player, kind, this.getFaction(player));
+        return this.game.getSystem(EconomySystem.KEY).getCapacityUsed(player, kind, this.getFaction(player));
     }
 
     /**
@@ -369,7 +376,7 @@ public final class StandardGameView implements GameView {
      */
     @Override
     public int getCapacityProvided(@NotNull Player player, @NotNull CapacityKind kind) {
-        return this.game.getEconomy().getCapacityProvided(player, kind, this.getFaction(player));
+        return this.game.getSystem(EconomySystem.KEY).getCapacityProvided(player, kind, this.getFaction(player));
     }
 
     /**
@@ -381,7 +388,7 @@ public final class StandardGameView implements GameView {
      */
     @Override
     public @Nullable CapacityKind findMissingCapacity(@NotNull Player player, @NotNull UnitType type) {
-        EconomySystem economy = this.game.getEconomy();
+        EconomySystem economy = this.game.getSystem(EconomySystem.KEY);
         TypeTable<UnitType> unitTypes = this.game.getContent().getTable(UnitType.KIND);
         Faction faction = unitTypes.get(UnitProperties.FACTION, type);
 

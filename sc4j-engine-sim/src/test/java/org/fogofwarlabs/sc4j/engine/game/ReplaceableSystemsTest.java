@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -11,12 +12,16 @@ import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
+import org.fogofwarlabs.sc4j.engine.movement.Direction;
+import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
+import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -74,6 +79,7 @@ final class ReplaceableSystemsTest {
         private static final int DIRECTION_COUNT = 4;
 
         private @Nullable EntityPool<Unit> units;
+        private @Nullable MotionState motion;
         private @Nullable HookList<ArrivalHook> arrivalHooks;
         private @Nullable HookList<StepHook> stepHooks;
         private int @NotNull [] destinationX;
@@ -81,6 +87,7 @@ final class ReplaceableSystemsTest {
 
         private GridMovementSystem() {
             this.units        = null;
+            this.motion       = null;
             this.arrivalHooks = null;
             this.stepHooks    = null;
             this.destinationX = new int[0];
@@ -88,12 +95,19 @@ final class ReplaceableSystemsTest {
         }
 
         @Override
+        public void declareColumns(@NotNull ColumnRegistrar registrar) {
+            MotionState.declareColumns(registrar, Unit.KIND);
+        }
+
+        @Override
         public void attach(@NotNull Game game) {
-            this.units        = game.getUnits();
+            this.units        = game.getPool(Unit.KIND);
+            this.motion       = new MotionState(game.getPool(Unit.KIND), game.getContent().getDefinition().getTypes(MotionProfile.KIND),
+                                                new DirectionResolution(DIRECTION_COUNT));
             this.arrivalHooks = game.getHooks(ARRIVAL);
             this.stepHooks    = game.getHooks(STEP);
-            this.destinationX = new int[game.getUnits().getCapacity() + 1];
-            this.destinationY = new int[game.getUnits().getCapacity() + 1];
+            this.destinationX = new int[game.getPool(Unit.KIND).getCapacity() + 1];
+            this.destinationY = new int[game.getPool(Unit.KIND).getCapacity() + 1];
         }
 
         @Override
@@ -113,12 +127,12 @@ final class ReplaceableSystemsTest {
         }
 
         @Override
-        public int getDirectionCount() {
-            return DIRECTION_COUNT;
+        public @NotNull MotionState getMotionState() {
+            return requireValue(this.motion);
         }
 
         @Override
-        public void turnTo(@NotNull Unit unit, int direction) {
+        public void turnTo(@NotNull Unit unit, @NotNull Direction direction) {
         }
 
         @Override
@@ -133,6 +147,7 @@ final class ReplaceableSystemsTest {
         @Override
         public void run(@NotNull Game game) {
             EntityPool<Unit> pool = requireValue(this.units);
+
             for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
                 this.step(unit);
             }
@@ -306,9 +321,9 @@ final class ReplaceableSystemsTest {
 
         @Override
         public void attach(@NotNull Game game) {
-            this.units    = game.getUnits();
-            this.movement = game.getMovement();
-            this.economy  = game.getEconomy();
+            this.units    = game.getPool(Unit.KIND);
+            this.movement = game.getSystem(MovementSystem.KEY);
+            this.economy  = game.getSystem(EconomySystem.KEY);
             this.random   = game.getRandom();
         }
 
@@ -328,7 +343,7 @@ final class ReplaceableSystemsTest {
                     Unit unit = pool.allocate();
 
                     if (unit != null) {
-                        unit.setOwner(player);
+                        game.getUnitLifecycle().setOwner(unit, player);
                         unit.setPosition(generator.nextRange(0, MAP_SIZE - 1), generator.nextRange(0, MAP_SIZE - 1));
                         this.giveDestination(unit);
                     }
@@ -384,13 +399,13 @@ final class ReplaceableSystemsTest {
         Game game = createGame(builder -> {
         });
 
-        Assertions.assertInstanceOf(LedgerEconomySystem.class, game.getEconomy());
-        Assertions.assertInstanceOf(GridMovementSystem.class, game.getMovement());
+        Assertions.assertInstanceOf(LedgerEconomySystem.class, game.getSystem(EconomySystem.KEY));
+        Assertions.assertInstanceOf(GridMovementSystem.class, game.getSystem(MovementSystem.KEY));
         Assertions.assertSame(EconomySystem.KEY, game.getSystems().getKey(0));
-        Assertions.assertSame(game.getEconomy(), game.getSystems().get(EconomySystem.KEY));
+        Assertions.assertSame(game.getSystem(EconomySystem.KEY), game.getSystems().get(EconomySystem.KEY));
         Assertions.assertTrue(game.hasSystem(MovementSystem.KEY));
         Assertions.assertFalse(game.hasSystem(PathfindingSystem.KEY));
-        Assertions.assertThrows(IllegalStateException.class, game::getPathfinding);
+        Assertions.assertThrows(IllegalStateException.class, () -> game.getSystem(PathfindingSystem.KEY));
         Assertions.assertTrue(game.getHooks(ARRIVAL).isEmpty());
     }
 
@@ -447,7 +462,7 @@ final class ReplaceableSystemsTest {
     }
 
     private static @NotNull Game createGame(@NotNull Consumer<GameDefinition.@NotNull Builder> hooks) {
-        GameDefinition.Builder builder = new GameDefinition.Builder().setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).build())
+        GameDefinition.Builder builder = new GameDefinition.Builder().setCapacity(Unit.KIND, UNIT_LIMIT)
                                                                      .useSystem(EconomySystem.KEY, context -> new StandardEconomySystem())
                                                                      .useSystem(MovementSystem.KEY, context -> new GridMovementSystem())
                                                                      .useSystem(WORLD, context -> new WorldSystem(context.getSetup()))

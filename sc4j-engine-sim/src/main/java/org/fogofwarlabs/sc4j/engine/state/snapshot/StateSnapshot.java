@@ -1,12 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.state.snapshot;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.entity.Image;
-import org.fogofwarlabs.sc4j.engine.entity.Projectile;
-import org.fogofwarlabs.sc4j.engine.entity.Sprite;
-import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
@@ -15,11 +9,10 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Holds the complete simulation state of one game between two ticks: the values every {@link SnapshotContributor} of the game wrote, in the
- * order of {@link Game#writeSnapshot}, with the tick and the state hash of the tick when it was captured. {@link #restore} reads it into another
+ * order of {@link SnapshotSubject#writeSnapshot}, with the tick and the state hash of the tick when it was captured. {@link #restore} reads it into another
  * game created from the same definition and setup, which then runs every later tick as the captured game would have; a save game and a
  * replay seek are built on it.
  * <p>
@@ -34,13 +27,13 @@ public final class StateSnapshot {
      * @return the created {@link StateSnapshot} instance
      * @throws IllegalStateException if a system of the game contributes to the state hash but writes no snapshot
      */
-    public static @NotNull StateSnapshot capture(@NotNull Game game) {
+    public static @NotNull StateSnapshot capture(@NotNull SnapshotSubject game) {
         StateSnapshotWriter writer = new StateSnapshotWriter();
 
-        writer.reset(game.getContent().getDefinition());
+        writer.reset(game.getTypes());
         game.writeSnapshot(writer);
 
-        return new StateSnapshot(game.getClock().getTick(), game.computeStateHash(), writer.toByteArray());
+        return new StateSnapshot(game.getTick(), game.computeStateHash(), writer.toByteArray());
     }
 
     /**
@@ -75,16 +68,14 @@ public final class StateSnapshot {
      * @param stateHash the state hash of the captured game
      * @throws IOException if the values do not fit the game or the restored game does not reach the captured state hash
      */
-    static void restore(@NotNull Game game, byte @NotNull [] values, int length, long stateHash) throws IOException {
+    static void restore(@NotNull SnapshotSubject game, byte @NotNull [] values, int length, long stateHash) throws IOException {
         List<Player> players = new ArrayList<>(game.getPlayerCount());
-        Map<Class<?>, EntityPool<?>> pools = Map.of(Unit.class, game.getUnits(), Sprite.class, game.getSprites(), Image.class, game.getImages(),
-                                                     Projectile.class, game.getProjectiles());
 
         for (int index = 0; index < game.getPlayerCount(); index++) {
             players.add(game.getPlayer(index));
         }
 
-        StateSnapshotReader reader = new StateSnapshotReader(game.getContent().getDefinition(), players, pools, values, length);
+        StateSnapshotReader reader = new StateSnapshotReader(game.getTypes(), players, values, length);
 
         game.readSnapshot(reader);
 
@@ -144,7 +135,7 @@ public final class StateSnapshot {
      * @throws IOException           if the values do not fit the game or the restored game does not reach the captured state hash
      * @throws IllegalStateException if a system of the game contributes to the state hash but reads no snapshot
      */
-    public void restore(@NotNull Game game) throws IOException {
+    public void restore(@NotNull SnapshotSubject game) throws IOException {
         restore(game, this.values, this.values.length, this.stateHash);
     }
 

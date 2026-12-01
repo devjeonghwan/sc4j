@@ -14,7 +14,7 @@ import java.io.IOException;
  * <p>
  * Determinism contract: a contributor writes the same values in the same order for the same state, iterates arrays and lists by index, and
  * reads exactly what it wrote, in the same order. After {@link #readSnapshot} the part behaves in every later tick as the written part did.
- * Object references are written as their slot or type index ({@link StateSnapshotWriter#writeEntity}, {@link StateSnapshotWriter#writeType},
+ * Object references are written as their slot or type index ({@link StateSnapshotWriter#writeType},
  * {@link StateSnapshotWriter#writePlayer}) and read back as the objects of the reading game.
  */
 public interface SnapshotContributor {

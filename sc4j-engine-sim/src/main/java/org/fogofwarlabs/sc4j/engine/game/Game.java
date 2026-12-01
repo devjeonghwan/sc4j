@@ -1,14 +1,17 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem;
-import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
-import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
-import org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem;
+import org.fogofwarlabs.sc4j.engine.capacity.Capacities;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
-import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
-import org.fogofwarlabs.sc4j.engine.entity.*;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.entity.Entity;
+import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
+import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemSet;
@@ -18,21 +21,14 @@ import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.fogofwarlabs.sc4j.engine.hook.HookTable;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
-import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
-import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
-import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
-import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotSubject;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem;
-import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -41,35 +37,114 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds one running game: the composition root of the simulation. It owns the parts and exposes them; the rules are in
- * the systems and tick phases the mod registered.
+ * Holds one running game: the composition root of the simulation. It owns the parts and exposes them; the rules are in the systems and tick
+ * phases the mod registered.
  * <p>
- * {@link #create} builds a game in this fixed order: the random generator from the setup seed, the game clock, the content
- * tables, one {@link Player} per player slot of the content, the unit, sprite, image and projectile pools with their columns
- * (empty for a kind the mod pools itself), the systems in registration order, the hooks in registration order, the tick
- * phases, the tick runner, then the attach of every system in registration order, the attach of every hook that is a system
- * in registration order, and last the definition's initializers in registration order.
+ * {@link #create} builds a game in this fixed order: the capacities (the definition's, with those of the setup replacing them), the random
+ * generator from the setup seed, the game clock, the content tables, one {@link Player} per player slot of the setup, the systems in
+ * registration order, the column declarations of the systems in registration order ({@link GameSystem#declareColumns}), one pool per entity
+ * kind in kind registration order with the definition's columns of the kind and then the declared ones, the binding of every reference column
+ * to the pool of its target kind, the hooks in registration order, the unit lifecycle, the tick phases, the tick runner, then the attach of
+ * every system in registration order, the attach of every hook that is a system in registration order, and last the definition's initializers
+ * in registration order.
  * <p>
- * The engine systems a mod may register under their keys ({@link MovementSystem#KEY}, {@link PathfindingSystem#KEY} and the
- * others of the getters below) are resolved once, when the game is created, into fields of the game; a system keeps what it
- * needs from them in {@link GameSystem#attach}. A getter of a system the mod did not register fails.
+ * Every system, engine default or the mod's own, is reached by its key ({@link #getSystem}, {@link #findSystem}); a system resolves what it
+ * needs in {@link GameSystem#attach} and keeps it, so nothing looks a system up per tick.
  * <p>
- * {@link #computeStateHash()} mixes, in this order: the game clock, the random generator (its state, not its active flag), the content
- * tables (nothing for an empty content), the unit, sprite, image and projectile pools, then every system that is a
- * {@link StateHashContributor}, in registration order. Taken between ticks with the clock at tick {@code n}, it is the state hash of tick
- * {@code n}, before the tick's commands: the one hash that network sessions, replay checkpoints and state snapshots use.
+ * {@link #computeStateHash()} mixes, in this order: the game clock, the random generator (its state, not its active flag), the content tables
+ * (nothing for an empty content), the pools in kind registration order, then every system that is a {@link StateHashContributor}, in
+ * registration order. Taken between ticks with the clock at tick {@code n}, it is the state hash of tick {@code n}, before the tick's commands:
+ * the one hash that network sessions, replay checkpoints and state snapshots use.
  * <p>
  * {@link #writeSnapshot} writes the state snapshot ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot}) in the same order: the
- * game clock, the random generator's saved state, the content tables, the four pools, then every system that is a
- * {@link SnapshotContributor}, in registration order. A system that contributes to the state hash but not to the snapshot makes the game
- * unable to write or read one.
+ * game clock, the random generator's saved state, the content tables, the pools, then every system that is a {@link SnapshotContributor}, in
+ * registration order. A system that contributes to the state hash but not to the snapshot makes the game unable to write or read one.
  */
-public final class Game implements SnapshotContributor {
+public final class Game implements SnapshotSubject {
+    /**
+     * Collects the columns of the pools of a new game: the columns of the definition, then those the systems declare.
+     */
+    private static final class PoolColumns implements ColumnRegistrar {
+        private final @NotNull ContentDefinition content;
+        private final @NotNull List<@NotNull EntityKind<?>> kinds;
+        private final @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns;
+
+        /**
+         * Creates a {@link PoolColumns} instance with the columns of the definition.
+         *
+         * @param definition the definition of the new game
+         */
+        PoolColumns(@NotNull GameDefinition definition) {
+            this.content = definition.getContent();
+            this.kinds   = definition.getEntityKinds();
+            this.columns = new ArrayList<>(this.kinds.size());
+
+            for (EntityKind<?> kind : this.kinds) {
+                this.columns.add(new ArrayList<>(definition.getColumns(kind)));
+            }
+        }
+
+        /**
+         * @return the content of the new game, for a system whose columns depend on it (such as one column per weapon mount)
+         */
+        @Override
+        public @NotNull ContentDefinition getContent() {
+            return this.content;
+        }
+
+        /**
+         * Checks whether the game definition registers an entity kind.
+         *
+         * @param kind the entity kind
+         * @return {@code true} if the game has a pool of the kind, {@code false} otherwise
+         */
+        @Override
+        public boolean hasKind(@NotNull EntityKind<?> kind) {
+            return this.kinds.contains(kind);
+        }
+
+        /**
+         * Declares a column of an entity kind; the pool creates its columns in declaration order.
+         *
+         * @param kind the entity kind
+         * @param key  the column key
+         * @throws IllegalArgumentException if the kind is not registered or the key is already declared for the kind
+         */
+        @Override
+        public void addColumn(@NotNull EntityKind<?> kind, @NotNull ColumnKey<?> key) {
+            int index = this.kinds.indexOf(kind);
+
+            if (index < 0) {
+                throw Exceptions.newIllegalArgumentException("The entity kind {0} of the column {1} is not registered.", kind, key);
+            }
+
+            List<ColumnKey<?>> kindColumns = this.columns.get(index);
+
+            for (ColumnKey<?> declared : kindColumns) {
+                if (declared == key) {
+                    throw Exceptions.newIllegalArgumentException("The column {0} is already declared for {1}.", key, kind);
+                }
+            }
+
+            kindColumns.add(key);
+        }
+
+        /**
+         * Returns the columns of one kind.
+         *
+         * @param kindIndex the position of the kind in registration order
+         * @return the column keys in declaration order
+         */
+        @NotNull List<@NotNull ColumnKey<?>> getColumns(int kindIndex) {
+            return this.columns.get(kindIndex);
+        }
+    }
+
     /**
      * Creates a {@link Game} instance from a definition and a setup, in the order of the class description, attaches its systems and
      * hooks and runs the definition's initializers ({@link GameInitializer}) in registration order inside an active random range. The setup or
-     * definition is rejected if a phase system is not registered, a player slot index is not below the content's player count or a definition
-     * refers to a type that is not registered in the content.
+     * definition is rejected if a phase system is not registered, a column names an entity kind that is not registered or a definition refers to
+     * a type that is not registered in the content.
      *
      * @param definition the definition the mod registered
      * @param setup      the inputs of this game
@@ -85,14 +160,6 @@ public final class Game implements SnapshotContributor {
         game.runInitializers();
 
         return game;
-    }
-
-    private static <S extends GameSystem> @NotNull S requireSystem(@Nullable S system, @NotNull SystemKey<S> key) {
-        if (system == null) {
-            throw Exceptions.newIllegalStateException("The system {0} is not registered.", key);
-        }
-
-        return system;
     }
 
     /**
@@ -118,17 +185,15 @@ public final class Game implements SnapshotContributor {
 
     private final @NotNull GameDefinition definition;
     private final @NotNull GameSetup setup;
-    private final @NotNull EngineLimits limits;
+    private final @NotNull Capacities capacities;
 
     private final @NotNull DeterministicRandom random;
     private final @NotNull GameClock clock;
     private final @NotNull GameContent content;
     private final @NotNull Player @NotNull [] players;
 
-    private final @NotNull EntityPool<@NotNull Unit> units;
-    private final @NotNull EntityPool<@NotNull Sprite> sprites;
-    private final @NotNull EntityPool<@NotNull Image> images;
-    private final @NotNull EntityPool<@NotNull Projectile> projectiles;
+    private final @NotNull EntityKind<?> @NotNull [] kinds;
+    private final @NotNull EntityPool<?> @NotNull [] pools;
 
     private final @NotNull SystemSet systems;
     private final @NotNull StateHashContributor @NotNull [] systemContributors;
@@ -136,28 +201,12 @@ public final class Game implements SnapshotContributor {
     private final @NotNull UnitLifecycle unitLifecycle;
     private final @NotNull TickRunner tickRunner;
 
-    private final @Nullable MovementSystem movement;
-    private final @Nullable PathfindingSystem pathfinding;
-    private final @Nullable CollisionSystem collision;
-    private final @Nullable SpatialIndex spatialIndex;
-    private final @Nullable VisibilitySystem visibility;
-    private final @Nullable AnimationSystem animation;
-    private final @Nullable CombatSystem combat;
-    private final @Nullable EconomySystem economy;
-    private final @Nullable ProductionSystem production;
-    private final @Nullable RequirementSystem requirements;
-    private final @Nullable OrderSystem orders;
-    private final @Nullable TriggerSystem triggers;
-    private final @Nullable ComputerPlayerSystem computerPlayers;
-
     private final @NotNull StateHash stateHash;
 
     private Game(@NotNull GameDefinition definition, @NotNull GameSetup setup) {
-        EngineLimits setupLimits = setup.getLimits();
-
         this.definition = definition;
         this.setup      = setup;
-        this.limits     = setupLimits != null ? setupLimits : definition.getLimits();
+        this.capacities = definition.getCapacities().with(setup.getCapacities());
 
         this.random = definition.getRandomFactory().create(setup.getSeed());
         this.clock  = new GameClock();
@@ -169,40 +218,53 @@ public final class Game implements SnapshotContributor {
             this.players[index] = new Player(index);
         }
 
-        this.units       = new EntityPool<>(this.getEnginePoolCapacity(EntityKind.UNIT), Unit::new,
-                                            definition.getSlotPolicy(EntityKind.UNIT), definition.getColumns(EntityKind.UNIT));
-        this.sprites     = new EntityPool<>(this.getEnginePoolCapacity(EntityKind.SPRITE), Sprite::new,
-                                            definition.getSlotPolicy(EntityKind.SPRITE), definition.getColumns(EntityKind.SPRITE));
-        this.images      = new EntityPool<>(this.getEnginePoolCapacity(EntityKind.IMAGE), Image::new,
-                                            definition.getSlotPolicy(EntityKind.IMAGE), definition.getColumns(EntityKind.IMAGE));
-        this.projectiles = new EntityPool<>(this.getEnginePoolCapacity(EntityKind.PROJECTILE), Projectile::new,
-                                            definition.getSlotPolicy(EntityKind.PROJECTILE), definition.getColumns(EntityKind.PROJECTILE));
-
         this.systems            = definition.createSystems(setup);
         this.systemContributors = collectContributors(this.systems);
-        this.hooks              = definition.createHooks(setup, this.systems);
-        this.unitLifecycle      = new UnitLifecycle(this.hooks);
-        this.tickRunner         = new TickRunner(this, definition.createTickPhases(this.systems));
 
-        this.movement        = this.systems.find(MovementSystem.KEY);
-        this.pathfinding     = this.systems.find(PathfindingSystem.KEY);
-        this.collision       = this.systems.find(CollisionSystem.KEY);
-        this.spatialIndex    = this.systems.find(SpatialIndex.KEY);
-        this.visibility      = this.systems.find(VisibilitySystem.KEY);
-        this.animation       = this.systems.find(AnimationSystem.KEY);
-        this.combat          = this.systems.find(CombatSystem.KEY);
-        this.economy         = this.systems.find(EconomySystem.KEY);
-        this.production      = this.systems.find(ProductionSystem.KEY);
-        this.requirements    = this.systems.find(RequirementSystem.KEY);
-        this.orders          = this.systems.find(OrderSystem.KEY);
-        this.triggers        = this.systems.find(TriggerSystem.KEY);
-        this.computerPlayers = this.systems.find(ComputerPlayerSystem.KEY);
+        PoolColumns columns = new PoolColumns(definition);
+
+        for (int index = 0; index < this.systems.getCount(); index++) {
+            this.systems.get(index).declareColumns(columns);
+        }
+
+        this.kinds = definition.getEntityKinds().toArray(new EntityKind<?>[0]);
+        this.pools = new EntityPool<?>[this.kinds.length];
+
+        for (int index = 0; index < this.kinds.length; index++) {
+            this.pools[index] = this.createPool(this.kinds[index], columns.getColumns(index));
+        }
+
+        this.bindReferences();
+
+        this.hooks         = definition.createHooks(setup, this.systems);
+        this.unitLifecycle = new UnitLifecycle(this.hooks, definition.getContent().getTypes(UnitType.KIND));
+        this.tickRunner    = new TickRunner(this, definition.createTickPhases(this.systems));
 
         this.stateHash = new StateHash();
     }
 
-    private int getEnginePoolCapacity(@NotNull EntityKind kind) {
-        return this.definition.isModPool(kind) ? 0 : this.limits.getCapacity(kind);
+    private <E extends Entity> @NotNull EntityPool<E> createPool(@NotNull EntityKind<E> kind, @NotNull List<@NotNull ColumnKey<?>> columns) {
+        return new EntityPool<>(this.capacities.get(kind.getCapacityKey()), this.definition.getEntityFactory(kind), this.definition.getSlotPolicy(kind),
+                                columns);
+    }
+
+    /**
+     * Binds every reference column of every pool to the pool of its target kind.
+     */
+    private void bindReferences() {
+        for (EntityPool<?> pool : this.pools) {
+            ColumnTable table = pool.getColumns();
+
+            for (int index = 0; index < table.getCount(); index++) {
+                if (table.getColumn(index) instanceof EntityRefColumn<?> column) {
+                    this.bindReference(column);
+                }
+            }
+        }
+    }
+
+    private <E extends Entity> void bindReference(@NotNull EntityRefColumn<E> column) {
+        column.bind(this.getPool(column.getTarget()));
     }
 
     /**
@@ -241,10 +303,10 @@ public final class Game implements SnapshotContributor {
     }
 
     /**
-     * @return the pool sizes of this game: the setup's limits, or the definition's when the setup sets none
+     * @return the capacities of this game: the definition's, with those of the setup replacing them
      */
-    public @NotNull EngineLimits getLimits() {
-        return this.limits;
+    public @NotNull Capacities getCapacities() {
+        return this.capacities;
     }
 
     /**
@@ -257,6 +319,7 @@ public final class Game implements SnapshotContributor {
     /**
      * @return the number of players: the player slots of the content, setup players and the slots the mod adds
      */
+    @Override
     public int getPlayerCount() {
         return this.players.length;
     }
@@ -269,6 +332,7 @@ public final class Game implements SnapshotContributor {
      * @return the player
      * @throws IndexOutOfBoundsException if no player has the index
      */
+    @Override
     public @NotNull Player getPlayer(int index) {
         if (index < 0 || index >= this.players.length) {
             throw Exceptions.newIndexOutOfBoundsException("No player {0}; the game has {1}.", index, this.players.length);
@@ -292,10 +356,26 @@ public final class Game implements SnapshotContributor {
     }
 
     /**
-     * @return the content of this game: the per-game type tables, the player progress and the stat modifiers
+     * @return the content of this game: the per-game type tables and the player tables
      */
     public @NotNull GameContent getContent() {
         return this.content;
+    }
+
+    /**
+     * @return the tick the game is at: the tick of the game clock ({@link GameClock#getTick()})
+     */
+    @Override
+    public int getTick() {
+        return this.clock.getTick();
+    }
+
+    /**
+     * @return the frozen content definition of the game, whose registries the type references of its state name
+     */
+    @Override
+    public @NotNull ContentDefinition getTypes() {
+        return this.definition.getContent();
     }
 
     /**
@@ -306,31 +386,39 @@ public final class Game implements SnapshotContributor {
     }
 
     /**
-     * @return the unit pool, empty if the mod pools its units itself
+     * Returns the pool of an entity kind. A system calls this in {@link GameSystem#attach} and keeps the result.
+     *
+     * @param <E>  the entity type of the kind
+     * @param kind the entity kind
+     * @return the pool, with the capacity of the kind
+     * @throws IllegalArgumentException if the definition does not register the kind
      */
-    public @NotNull EntityPool<@NotNull Unit> getUnits() {
-        return this.units;
+    @SuppressWarnings("unchecked")
+    public <E extends Entity> @NotNull EntityPool<E> getPool(@NotNull EntityKind<E> kind) {
+        for (int index = 0; index < this.kinds.length; index++) {
+            if (this.kinds[index] == kind) {
+                // The pool at the kind's position holds entities of the kind's factory.
+                return (EntityPool<E>) this.pools[index];
+            }
+        }
+
+        throw Exceptions.newIllegalArgumentException("The entity kind {0} is not registered.", kind);
     }
 
     /**
-     * @return the sprite pool, empty if the mod pools its sprites itself
+     * Checks whether the definition registers an entity kind.
+     *
+     * @param kind the entity kind
+     * @return {@code true} if the game has a pool of the kind, {@code false} otherwise
      */
-    public @NotNull EntityPool<@NotNull Sprite> getSprites() {
-        return this.sprites;
-    }
+    public boolean hasPool(@NotNull EntityKind<?> kind) {
+        for (EntityKind<?> registered : this.kinds) {
+            if (registered == kind) {
+                return true;
+            }
+        }
 
-    /**
-     * @return the image pool, empty if the mod pools its images itself
-     */
-    public @NotNull EntityPool<@NotNull Image> getImages() {
-        return this.images;
-    }
-
-    /**
-     * @return the projectile pool, empty if the mod pools its projectiles itself
-     */
-    public @NotNull EntityPool<@NotNull Projectile> getProjectiles() {
-        return this.projectiles;
+        return false;
     }
 
     /**
@@ -341,107 +429,33 @@ public final class Game implements SnapshotContributor {
     }
 
     /**
-     * @return the movement system, resolved when the game was created
-     * @throws IllegalStateException if the mod registered no system under {@link MovementSystem#KEY}
+     * Returns a system the mod registered. A system calls this in {@link GameSystem#attach} and keeps the result; it is not meant for the
+     * tick.
+     *
+     * @param <S> the system type
+     * @param key the key of the system
+     * @return the system
+     * @throws IllegalStateException if the mod registered no system under the key
      */
-    public @NotNull MovementSystem getMovement() {
-        return requireSystem(this.movement, MovementSystem.KEY);
+    public <S extends GameSystem> @NotNull S getSystem(@NotNull SystemKey<S> key) {
+        S system = this.systems.find(key);
+
+        if (system == null) {
+            throw Exceptions.newIllegalStateException("The system {0} is not registered.", key);
+        }
+
+        return system;
     }
 
     /**
-     * @return the path finding system, resolved when the game was created
-     * @throws IllegalStateException if the mod registered no system under {@link PathfindingSystem#KEY}
+     * Finds a system the mod may have registered.
+     *
+     * @param <S> the system type
+     * @param key the key of the system
+     * @return the system, or {@code null} if the mod registered no system under the key
      */
-    public @NotNull PathfindingSystem getPathfinding() {
-        return requireSystem(this.pathfinding, PathfindingSystem.KEY);
-    }
-
-    /**
-     * @return the collision system, resolved when the game was created
-     * @throws IllegalStateException if the mod registered no system under {@link CollisionSystem#KEY}
-     */
-    public @NotNull CollisionSystem getCollision() {
-        return requireSystem(this.collision, CollisionSystem.KEY);
-    }
-
-    /**
-     * @return the spatial index, resolved when the game was created
-     * @throws IllegalStateException if the mod registered no system under {@link SpatialIndex#KEY}
-     */
-    public @NotNull SpatialIndex getSpatialIndex() {
-        return requireSystem(this.spatialIndex, SpatialIndex.KEY);
-    }
-
-    /**
-     * @return the visibility system, resolved when the game was created
-     * @throws IllegalStateException if the mod registered no system under {@link VisibilitySystem#KEY}
-     */
-    public @NotNull VisibilitySystem getVisibility() {
-        return requireSystem(this.visibility, VisibilitySystem.KEY);
-    }
-
-    /**
-     * @return the animation system, resolved when the game was created
-     * @throws IllegalStateException if the mod registered no system under {@link AnimationSystem#KEY}
-     */
-    public @NotNull AnimationSystem getAnimation() {
-        return requireSystem(this.animation, AnimationSystem.KEY);
-    }
-
-    /**
-     * @return the combat system, resolved when the game was created
-     * @throws IllegalStateException if the mod registered no system under {@link CombatSystem#KEY}
-     */
-    public @NotNull CombatSystem getCombat() {
-        return requireSystem(this.combat, CombatSystem.KEY);
-    }
-
-    /**
-     * @return the economy system, resolved when the game was created
-     * @throws IllegalStateException if the mod registered no system under {@link EconomySystem#KEY}
-     */
-    public @NotNull EconomySystem getEconomy() {
-        return requireSystem(this.economy, EconomySystem.KEY);
-    }
-
-    /**
-     * @return the production system, resolved when the game was created
-     * @throws IllegalStateException if the mod registered no system under {@link ProductionSystem#KEY}
-     */
-    public @NotNull ProductionSystem getProduction() {
-        return requireSystem(this.production, ProductionSystem.KEY);
-    }
-
-    /**
-     * @return the requirement system, resolved when the game was created
-     * @throws IllegalStateException if the mod registered no system under {@link RequirementSystem#KEY}
-     */
-    public @NotNull RequirementSystem getRequirements() {
-        return requireSystem(this.requirements, RequirementSystem.KEY);
-    }
-
-    /**
-     * @return the order system, resolved when the game was created
-     * @throws IllegalStateException if the mod registered no system under {@link OrderSystem#KEY}
-     */
-    public @NotNull OrderSystem getOrders() {
-        return requireSystem(this.orders, OrderSystem.KEY);
-    }
-
-    /**
-     * @return the trigger system, resolved when the game was created
-     * @throws IllegalStateException if the mod registered no system under {@link TriggerSystem#KEY}
-     */
-    public @NotNull TriggerSystem getTriggers() {
-        return requireSystem(this.triggers, TriggerSystem.KEY);
-    }
-
-    /**
-     * @return the computer player system, resolved when the game was created
-     * @throws IllegalStateException if the mod registered no system under {@link ComputerPlayerSystem#KEY}
-     */
-    public @NotNull ComputerPlayerSystem getComputerPlayers() {
-        return requireSystem(this.computerPlayers, ComputerPlayerSystem.KEY);
+    public <S extends GameSystem> @Nullable S findSystem(@NotNull SystemKey<S> key) {
+        return this.systems.find(key);
     }
 
     /**
@@ -455,7 +469,7 @@ public final class Game implements SnapshotContributor {
     }
 
     /**
-     * @return the unit lifecycle of the game, which calls the hooks of its points
+     * @return the unit lifecycle of the game: the owner and type changes of units and the hooks of their points
      */
     public @NotNull UnitLifecycle getUnitLifecycle() {
         return this.unitLifecycle;
@@ -473,30 +487,6 @@ public final class Game implements SnapshotContributor {
         return this.hooks.get(point);
     }
 
-    /**
-     * Returns a system the mod registered. A system calls this in {@link GameSystem#attach} and keeps the result; it is
-     * not meant for the tick.
-     *
-     * @param <S> the system type
-     * @param key the key of the system
-     * @return the system
-     * @throws IllegalArgumentException if the key is not registered
-     */
-    public <S extends GameSystem> @NotNull S getModSystem(@NotNull SystemKey<S> key) {
-        return this.systems.get(key);
-    }
-
-    /**
-     * Finds a system the mod may have registered.
-     *
-     * @param <S> the system type
-     * @param key the key of the system
-     * @return the system, or {@code null} if the key is not registered
-     */
-    public <S extends GameSystem> @Nullable S findModSystem(@NotNull SystemKey<S> key) {
-        return this.systems.find(key);
-    }
-
 
     /**
      * Computes the state hash in the order of the class description. The computation reuses one {@link StateHash} and
@@ -504,16 +494,17 @@ public final class Game implements SnapshotContributor {
      *
      * @return the state hash
      */
+    @Override
     public long computeStateHash() {
         StateHash hash = this.stateHash.reset();
 
         this.clock.contributeStateHash(hash);
         this.random.contributeStateHash(hash);
         this.content.contributeStateHash(hash);
-        this.units.contributeStateHash(hash);
-        this.sprites.contributeStateHash(hash);
-        this.images.contributeStateHash(hash);
-        this.projectiles.contributeStateHash(hash);
+
+        for (EntityPool<?> pool : this.pools) {
+            pool.contributeStateHash(hash);
+        }
 
         for (StateHashContributor contributor : this.systemContributors) {
             contributor.contributeStateHash(hash);
@@ -533,10 +524,10 @@ public final class Game implements SnapshotContributor {
         this.clock.writeSnapshot(writer);
         this.random.writeSnapshot(writer);
         this.content.writeSnapshot(writer);
-        this.units.writeSnapshot(writer);
-        this.sprites.writeSnapshot(writer);
-        this.images.writeSnapshot(writer);
-        this.projectiles.writeSnapshot(writer);
+
+        for (EntityPool<?> pool : this.pools) {
+            pool.writeSnapshot(writer);
+        }
 
         for (int index = 0; index < this.systems.getCount(); index++) {
             GameSystem system = this.systems.get(index);
@@ -561,10 +552,10 @@ public final class Game implements SnapshotContributor {
         this.clock.readSnapshot(reader);
         this.random.readSnapshot(reader);
         this.content.readSnapshot(reader);
-        this.units.readSnapshot(reader);
-        this.sprites.readSnapshot(reader);
-        this.images.readSnapshot(reader);
-        this.projectiles.readSnapshot(reader);
+
+        for (EntityPool<?> pool : this.pools) {
+            pool.readSnapshot(reader);
+        }
 
         for (int index = 0; index < this.systems.getCount(); index++) {
             GameSystem system = this.systems.get(index);

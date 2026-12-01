@@ -8,9 +8,9 @@ import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRef;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
@@ -81,7 +81,7 @@ public final class ConstructBuildingCommandType implements CommandType<Construct
      * @return the created {@link ConstructBuildingCommand} instance
      */
     public @NotNull ConstructBuildingCommand create(@NotNull Game game, @NotNull Unit worker, @NotNull UnitType type, int siteX, int siteY) {
-        return new ConstructBuildingCommand(game.getUnits().createRef(worker), game.getContent().getTable(UnitType.KIND).indexOf(type), siteX, siteY);
+        return new ConstructBuildingCommand(game.getPool(Unit.KIND).createRef(worker), game.getContent().getTable(UnitType.KIND).indexOf(type), siteX, siteY);
     }
 
     /**
@@ -128,7 +128,7 @@ public final class ConstructBuildingCommandType implements CommandType<Construct
      */
     @Override
     public void execute(@NotNull Game game, @NotNull Player player, @NotNull ConstructBuildingCommand command) {
-        EntityPool<Unit> units = game.getUnits();
+        EntityPool<Unit> units = game.getPool(Unit.KIND);
         TypeRegistry<UnitType> unitTypes = game.getContent().getDefinition().getTypes(UnitType.KIND);
         Unit worker = units.resolve(command.getWorker());
 
@@ -140,10 +140,10 @@ public final class ConstructBuildingCommandType implements CommandType<Construct
         UnitType type = unitTypes.get(command.getBuildingTypeIndex());
 
         if (!game.getContent().getTable(UnitType.KIND).has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) ||
-            game.hasSystem(RequirementSystem.KEY) && !game.getRequirements().check(RequirementAction.BUILD_UNIT, type, player, worker).isMet()) {
+            game.hasSystem(RequirementSystem.KEY) && !game.getSystem(RequirementSystem.KEY).check(RequirementAction.BUILD_UNIT, type, player, worker).isMet()) {
             return;
         }
 
-        game.getProduction().orderConstruction(worker, type, command.getSiteX(), command.getSiteY(), this.instructionLimit);
+        game.getSystem(ProductionSystem.KEY).orderConstruction(worker, type, command.getSiteX(), command.getSiteY(), this.instructionLimit);
     }
 }

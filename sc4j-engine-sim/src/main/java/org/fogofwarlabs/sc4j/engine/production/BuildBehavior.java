@@ -3,9 +3,11 @@ package org.fogofwarlabs.sc4j.engine.production;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderBehavior;
 import org.fogofwarlabs.sc4j.engine.order.OrderContext;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.jetbrains.annotations.NotNull;
 
@@ -15,7 +17,7 @@ import org.jetbrains.annotations.NotNull;
  * ({@link StandardProductionSystem.Builder#setBuildOrder}) with the reach of its workers and whether a worker stays at the building until it is
  * complete; the production system issues the order ({@link StandardProductionSystem#orderConstruction}).
  * {@snippet :
- * behaviors.register(build, new BuildBehavior((StandardProductionSystem) game.getProduction(), 8, true));
+ * behaviors.register(build, new BuildBehavior((StandardProductionSystem) game.getSystem(ProductionSystem.KEY), 8, true));
  *}
  * <p>
  * The building type is the worker's construction type ({@link StandardProductionSystem#getConstructionType}) and the site the order's target
@@ -28,7 +30,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */
-public final class BuildBehavior implements OrderBehavior<OrderContext, Unit> {
+public final class BuildBehavior implements OrderBehavior<OrderContext> {
     private final @NotNull StandardProductionSystem production;
     private final int reach;
     private final boolean builderStays;
@@ -73,14 +75,15 @@ public final class BuildBehavior implements OrderBehavior<OrderContext, Unit> {
             return;
         }
 
-        int siteX = unit.getOrderTargetX();
-        int siteY = unit.getOrderTargetY();
-        MovementSystem movement = game.getMovement();
+        int siteX = context.getOrders().getOrderTargetX(unit);
+        int siteY = context.getOrders().getOrderTargetY(unit);
+        MovementSystem movement = game.getSystem(MovementSystem.KEY);
+        MotionState motion = movement.getMotionState();
 
         if (!this.production.isNearSite(unit, type, siteX, siteY, this.reach)) {
-            if (game.hasSystem(PathfindingSystem.KEY) && !game.getPathfinding().isReachable(unit, siteX, siteY)) {
+            if (game.hasSystem(PathfindingSystem.KEY) && !game.getSystem(PathfindingSystem.KEY).isReachable(unit, siteX, siteY)) {
                 this.end(context, unit);
-            } else if (unit.getMovementDestinationX() != siteX || unit.getMovementDestinationY() != siteY) {
+            } else if (motion.getMovementDestinationX(unit) != siteX || motion.getMovementDestinationY(unit) != siteY) {
                 movement.setDestination(unit, siteX, siteY);
             } else if (movement.isAtDestination(unit)) {
                 this.end(context, unit);
@@ -104,6 +107,6 @@ public final class BuildBehavior implements OrderBehavior<OrderContext, Unit> {
 
     private void end(@NotNull OrderContext context, @NotNull Unit unit) {
         this.production.clearConstruction(unit);
-        context.getGame().getOrders().finishOrder(unit, context.getInstructionLimit());
+        context.getOrders().finishOrder(unit, context.getInstructionLimit());
     }
 }

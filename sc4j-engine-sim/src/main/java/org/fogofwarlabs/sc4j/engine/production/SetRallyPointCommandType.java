@@ -4,8 +4,8 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRef;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
@@ -68,7 +68,7 @@ public final class SetRallyPointCommandType implements CommandType<SetRallyPoint
      * @return the created {@link SetRallyPointCommand} instance
      */
     public @NotNull SetRallyPointCommand create(@NotNull Game game, @NotNull Unit producer, int x, int y) {
-        return new SetRallyPointCommand(game.getUnits().createRef(producer), x, y);
+        return new SetRallyPointCommand(game.getPool(Unit.KIND).createRef(producer), x, y);
     }
 
     /**
@@ -113,10 +113,10 @@ public final class SetRallyPointCommandType implements CommandType<SetRallyPoint
      */
     @Override
     public void execute(@NotNull Game game, @NotNull Player player, @NotNull SetRallyPointCommand command) {
-        Unit producer = game.getUnits().resolve(command.getProducer());
+        Unit producer = game.getPool(Unit.KIND).resolve(command.getProducer());
 
         if (producer == null || producer.getOwner() != player || !game.hasSystem(ProductionSystem.KEY) ||
-            !(game.getProduction() instanceof StandardProductionSystem production)) {
+            !(game.getSystem(ProductionSystem.KEY) instanceof StandardProductionSystem production)) {
             return;
         }
 

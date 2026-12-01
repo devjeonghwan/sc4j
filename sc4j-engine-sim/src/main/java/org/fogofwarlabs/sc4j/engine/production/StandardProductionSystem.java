@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.column.BooleanColumn;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.TechProperties;
@@ -17,17 +18,19 @@ import org.fogofwarlabs.sc4j.engine.content.table.*;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.content.value.LevelCost;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
-import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitAccountingUtils;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.movement.MotionModel;
+import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.UnitLayerRules;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
@@ -49,16 +52,14 @@ import java.util.List;
 
 /**
  * Trains units in a queue of each producer and researches techs and upgrades: the engine default {@link ProductionSystem}. A mod registers it
- * under {@link ProductionSystem#KEY} and as a tick phase, adds its unit columns to the game definition ({@link #addColumns}), and uses
- * {@link #createUnit} for the units its map places.
+ * under {@link ProductionSystem#KEY} and as a tick phase and uses {@link #createUnit} for the units its map places; the system declares its unit
+ * columns ({@link #declareColumns}).
  * {@snippet :
- * StandardProductionSystem.addColumns(builder, 5);
  * builder.useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(5).setRallyOrder(move).build())
  *        .addTickPhase(ProductionSystem.KEY, production -> (StandardProductionSystem) production);
  *}
  * <p>
- * A producer queues up to the queue capacity the mod declares ({@link Builder#Builder(int)}) unit types; the game definition needs the entry columns
- * of that capacity ({@link #addColumns(GameDefinition.Builder, int)}). An entry is accepted when the producer has an owner and is not under
+ * A producer queues up to the queue capacity the mod declares ({@link Builder#Builder(int)}) unit types, one entry column each. An entry is accepted when the producer has an owner and is not under
  * construction, the queue has room, the requirement system (if the game has one) allows {@link RequirementAction#BUILD_UNIT} for the owner and the
  * producer, and the owner holds the whole cost of the unit type in every resource kind; the cost is spent at once. The capacity the unit type uses
  * ({@link UnitProperties#CAPACITY_USED}; the free capacity of each kind, if the game has an economy system, {@link EconomySystem#hasCapacityFor}) is
@@ -153,10 +154,10 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
      */
     public static final @NotNull ColumnKey<IntColumn> CONSTRUCTION_TYPE = ColumnKey.ofInt("production.construction-type", 0, ColumnReset.ON_ALLOCATE);
     /**
-     * The unit column holding the reference to the building a worker constructs ({@link EntityPool#encodeRef}), {@code 0} for none.
+     * The unit column holding the reference to the building a worker constructs.
      */
-    public static final @NotNull ColumnKey<IntColumn> CONSTRUCTED_BUILDING = ColumnKey.ofInt("production.constructed-building", 0,
-                                                                                             ColumnReset.ON_ALLOCATE);
+    public static final @NotNull ColumnKey<EntityRefColumn<Unit>> CONSTRUCTED_BUILDING = EntityRefColumn.key("production.constructed-building",
+                                                                                                            Unit.KIND, ColumnReset.ON_ALLOCATE);
     /**
      * The smallest number of ticks a production entry or research takes.
      */
@@ -195,8 +196,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         /**
          * Creates a {@link Builder} instance for a queue capacity, without rally order, build order and terrain, with the neutral shares (a
          * cancelled entry or construction refunds the whole cost, a building starts its construction with its full hit points), the capacity
-         * held from the start of an entry and the phase instruction limit {@code 0}. The game definition needs the entry columns of the queue
-         * capacity ({@link StandardProductionSystem#addColumns(GameDefinition.Builder, int)}).
+         * held from the start of an entry and the phase instruction limit {@code 0}.
          *
          * @param queueCapacity the number of entries a producer's queue holds, {@code 1} up to {@link StandardProductionSystem#MAXIMUM_QUEUE_CAPACITY}
          * @throws IllegalArgumentException if the number is outside {@code 1} to {@link StandardProductionSystem#MAXIMUM_QUEUE_CAPACITY}
@@ -334,36 +334,6 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         QUEUE_ENTRIES = List.copyOf(entries);
     }
 
-    /**
-     * Adds the unit columns of this system with the entry columns of a queue capacity to a game definition; a game that registers this system
-     * with that queue capacity ({@link Builder#Builder(int)}) needs them.
-     *
-     * @param builder       the game definition builder
-     * @param queueCapacity the number of entries a producer's queue holds, {@code 1} up to {@link #MAXIMUM_QUEUE_CAPACITY}
-     * @throws IllegalArgumentException if a column is already added or the capacity is outside {@code 1} to {@link #MAXIMUM_QUEUE_CAPACITY}
-     * @throws IllegalStateException    if the builder is closed
-     */
-    public static void addColumns(@NotNull GameDefinition.Builder builder, int queueCapacity) {
-        requireQueueCapacity(queueCapacity);
-        builder.addColumn(EntityKind.UNIT, QUEUE_LENGTH);
-        builder.addColumn(EntityKind.UNIT, QUEUE_STARTED);
-        builder.addColumn(EntityKind.UNIT, QUEUE_REMAINING_TIME);
-
-        for (int slot = 0; slot < queueCapacity; slot++) {
-            builder.addColumn(EntityKind.UNIT, QUEUE_ENTRIES.get(slot));
-        }
-
-        builder.addColumn(EntityKind.UNIT, RESEARCH_TECH);
-        builder.addColumn(EntityKind.UNIT, RESEARCH_UPGRADE);
-        builder.addColumn(EntityKind.UNIT, RESEARCH_REMAINING_TIME);
-        builder.addColumn(EntityKind.UNIT, RALLY_POINT_SET);
-        builder.addColumn(EntityKind.UNIT, RALLY_POINT_X);
-        builder.addColumn(EntityKind.UNIT, RALLY_POINT_Y);
-        builder.addColumn(EntityKind.UNIT, CONSTRUCTION_REMAINING_TIME);
-        builder.addColumn(EntityKind.UNIT, CONSTRUCTION_TYPE);
-        builder.addColumn(EntityKind.UNIT, CONSTRUCTED_BUILDING);
-    }
-
     private static int requirePercent(int percent) {
         if (percent < 0 || percent > PERCENT) {
             throw Exceptions.newIllegalArgumentException("Invalid share in percent: {0}", percent);
@@ -425,7 +395,10 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
     private @Nullable IntColumn rallyPointsY;
     private @Nullable IntColumn constructionRemainingTimes;
     private @Nullable IntColumn constructionTypes;
-    private @Nullable IntColumn constructedBuildings;
+    private @Nullable EntityRefColumn<Unit> constructedBuildings;
+
+    private @Nullable MovementSystem movement;
+    private @Nullable CombatSystem combat;
 
     private StandardProductionSystem(@NotNull Builder builder) {
         this.rallyOrder                = builder.rallyOrder;
@@ -466,6 +439,9 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         this.constructionRemainingTimes = null;
         this.constructionTypes          = null;
         this.constructedBuildings       = null;
+
+        this.movement = null;
+        this.combat   = null;
     }
 
     /**
@@ -494,17 +470,43 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
 
 
     /**
+     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
+     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
+     * default declares nothing.
+     * <p>
+     * Declares the unit columns of this system: the queue length, start flag, remaining time and one entry column per queue slot of the queue
+     * capacity, the research, the rally point and the construction state.
+     *
+     * @param registrar receives the columns
+     */
+    @Override
+    public void declareColumns(@NotNull ColumnRegistrar registrar) {
+        registrar.addColumn(Unit.KIND, QUEUE_LENGTH);
+        registrar.addColumn(Unit.KIND, QUEUE_STARTED);
+        registrar.addColumn(Unit.KIND, QUEUE_REMAINING_TIME);
+
+        for (int slot = 0; slot < this.queueCapacity; slot++) {
+            registrar.addColumn(Unit.KIND, QUEUE_ENTRIES.get(slot));
+        }
+
+        for (ColumnKey<?> key : List.of(RESEARCH_TECH, RESEARCH_UPGRADE, RESEARCH_REMAINING_TIME, RALLY_POINT_SET, RALLY_POINT_X, RALLY_POINT_Y,
+                                        CONSTRUCTION_REMAINING_TIME, CONSTRUCTION_TYPE, CONSTRUCTED_BUILDING)) {
+            registrar.addColumn(Unit.KIND, key);
+        }
+    }
+
+    /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the content, the resource kinds, the queue hooks and the unit pool with this system's columns
-     * ({@link #addColumns(GameDefinition.Builder, int)}).
+     * Binds the content, the resource kinds, the queue hooks, the unit pool with this system's columns ({@link #declareColumns}) and the
+     * movement and combat systems if the game has them.
      *
      * @param game the game
      * @throws IllegalArgumentException if the unit pool lacks a column of this system or an entry column of its queue capacity
      */
     @Override
     public void attach(@NotNull Game game) {
-        EntityPool<Unit> pool = game.getUnits();
+        EntityPool<Unit> pool = game.getPool(Unit.KIND);
 
         this.game                       = game;
         this.content                    = game.getContent();
@@ -528,6 +530,9 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         this.constructionRemainingTimes = pool.getColumn(CONSTRUCTION_REMAINING_TIME);
         this.constructionTypes          = pool.getColumn(CONSTRUCTION_TYPE);
         this.constructedBuildings       = pool.getColumn(CONSTRUCTED_BUILDING);
+
+        this.movement = game.findSystem(MovementSystem.KEY);
+        this.combat   = game.findSystem(CombatSystem.KEY);
 
         for (int slot = 0; slot < this.queueCapacity; slot++) {
             this.entries[slot] = pool.getColumn(QUEUE_ENTRIES.get(slot));
@@ -972,7 +977,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         Game attachedGame = requireAttached(this.game);
 
         if (attachedGame.hasSystem(SpatialIndex.KEY)) {
-            attachedGame.getSpatialIndex().findInRectangle(left, top, right, bottom, this.placementFilter, this.placementBlockers);
+            attachedGame.getSystem(SpatialIndex.KEY).findInRectangle(left, top, right, bottom, this.placementFilter, this.placementBlockers);
 
             return this.placementBlockers.isEmpty();
         }
@@ -1004,7 +1009,9 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
             return false;
         }
 
-        return requireAttached(this.layerRules).isObstacle(type) || unit.isImmovable();
+        MovementSystem attachedMovement = this.movement;
+
+        return requireAttached(this.layerRules).isObstacle(type) || attachedMovement != null && attachedMovement.getMotionState().isImmovable(unit);
     }
 
     /**
@@ -1053,9 +1060,9 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
             return false;
         }
 
-        attachedGame.getOrders().issue(worker, order, x, y, null, instructionLimit);
+        attachedGame.getSystem(OrderSystem.KEY).issue(worker, order, x, y, null, instructionLimit);
         requireAttached(this.constructionTypes).set(worker.getIndex(), requireAttached(this.content).getTable(UnitType.KIND).indexOf(type) + 1);
-        requireAttached(this.constructedBuildings).set(worker.getIndex(), NONE);
+        requireAttached(this.constructedBuildings).set(worker.getIndex(), null);
 
         return true;
     }
@@ -1081,9 +1088,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
      * @throws IllegalStateException if the system is not attached
      */
     public @Nullable Unit getConstructedBuilding(@NotNull Unit worker) {
-        int handle = requireAttached(this.constructedBuildings).get(worker.getIndex());
-
-        return handle != NONE ? requireAttached(this.units).resolveEncoded(handle) : null;
+        return requireAttached(this.constructedBuildings).get(worker.getIndex());
     }
 
     /**
@@ -1094,7 +1099,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
      * @throws IllegalStateException if the system is not attached
      */
     public void setConstructedBuilding(@NotNull Unit worker, @NotNull Unit building) {
-        requireAttached(this.constructedBuildings).set(worker.getIndex(), requireAttached(this.units).encodeRef(building));
+        requireAttached(this.constructedBuildings).set(worker.getIndex(), building);
     }
 
     /**
@@ -1105,7 +1110,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
      */
     public void clearConstruction(@NotNull Unit worker) {
         requireAttached(this.constructionTypes).set(worker.getIndex(), NONE);
-        requireAttached(this.constructedBuildings).set(worker.getIndex(), NONE);
+        requireAttached(this.constructedBuildings).set(worker.getIndex(), null);
     }
 
     /**
@@ -1221,16 +1226,21 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
             return null;
         }
 
-        unit.setOwner(owner);
-        unit.setType(type);
-        unit.resetMotion();
-        unit.resetOrders();
-        unit.setMotionProfile(unitTypes.get(UnitProperties.MOTION_PROFILE, type));
+        UnitLifecycle lifecycle = attachedGame.getUnitLifecycle();
+        MovementSystem attachedMovement = this.movement;
+        CombatSystem attachedCombat = this.combat;
+
+        lifecycle.setOwner(unit, owner);
+        lifecycle.setType(unit, type);
         unit.setPosition(x, y);
 
+        if (attachedMovement != null) {
+            attachedMovement.getMotionState().setMotionProfile(unit, unitTypes.get(UnitProperties.MOTION_PROFILE, type));
+        }
+
         if (completed && attachedGame.hasSystem(CollisionSystem.KEY)) {
-            if (!attachedGame.getCollision().findFreePosition(unit, x, y, this.freePosition)) {
-                unit.setOwner(null);
+            if (!attachedGame.getSystem(CollisionSystem.KEY).findFreePosition(unit, x, y, this.freePosition)) {
+                lifecycle.setOwner(unit, null);
                 pool.free(unit);
 
                 return null;
@@ -1244,15 +1254,22 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         int hitPoints = this.getHitPoints(owner, type, unit);
         List<DamageLayer> layers = requireAttached(this.rules).getDamageLayers(type);
 
-        unit.setFixedPositionX(positionX << MotionModel.FRACTION_BITS);
-        unit.setFixedPositionY(positionY << MotionModel.FRACTION_BITS);
-        unit.setMovementDestinationX(positionX);
-        unit.setMovementDestinationY(positionY);
-        unit.setMovementWaypointX(positionX);
-        unit.setMovementWaypointY(positionY);
-        unit.setDirectionTargetX(positionX);
-        unit.setDirectionTargetY(positionY);
-        unit.setHitPoints((completed ? hitPoints : hitPoints * this.constructionStartPercent / PERCENT) << StandardCombatSystem.FRACTION_BITS);
+        if (attachedMovement != null) {
+            MotionState motion = attachedMovement.getMotionState();
+
+            motion.setFixedPositionX(unit, positionX << MotionModel.FRACTION_BITS);
+            motion.setFixedPositionY(unit, positionY << MotionModel.FRACTION_BITS);
+            motion.setMovementDestinationX(unit, positionX);
+            motion.setMovementDestinationY(unit, positionY);
+            motion.setMovementWaypointX(unit, positionX);
+            motion.setMovementWaypointY(unit, positionY);
+            motion.setDirectionTargetX(unit, positionX);
+            motion.setDirectionTargetY(unit, positionY);
+        }
+
+        if (attachedCombat != null) {
+            attachedCombat.setHitPoints(unit, (completed ? hitPoints : hitPoints * this.constructionStartPercent / PERCENT) << StandardCombatSystem.FRACTION_BITS);
+        }
 
         for (int index = 0; index < layers.size(); index++) {
             layers.get(index).setPoints(attachedGame, unit, layers.get(index).getMaximumPoints(attachedGame, unit));
@@ -1270,11 +1287,11 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         }
 
         if (attachedGame.hasSystem(MovementSystem.KEY)) {
-            attachedGame.getMovement().recalculateSpeed(unit, instructionLimit);
+            attachedGame.getSystem(MovementSystem.KEY).recalculateSpeed(unit, instructionLimit);
         }
 
         if (attachedGame.hasSystem(SpatialIndex.KEY)) {
-            attachedGame.getSpatialIndex().insert(unit);
+            attachedGame.getSystem(SpatialIndex.KEY).insert(unit);
         }
 
         if (completed) {
@@ -1303,11 +1320,11 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         progress.set(PlayerProperties.COMPLETED_UNIT_COUNT, owner, type, progress.get(PlayerProperties.COMPLETED_UNIT_COUNT, owner, type) + 1);
 
         if (attachedGame.hasSystem(EconomySystem.KEY)) {
-            attachedGame.getEconomy().addCapacityProvided(owner, type, 1);
+            attachedGame.getSystem(EconomySystem.KEY).addCapacityProvided(owner, type, 1);
         }
 
         if (attachedGame.hasSystem(OrderSystem.KEY)) {
-            attachedGame.getOrders().finishOrder(unit, instructionLimit);
+            attachedGame.getSystem(OrderSystem.KEY).finishOrder(unit, instructionLimit);
         }
 
         attachedGame.getUnitLifecycle().notifyCompleted(unit);
@@ -1334,7 +1351,12 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         int buildTime = Math.max(MINIMUM_TIME, unitTypes.get(UnitProperties.BUILD_TIME, type));
         int step = Math.max(1, (fullHitPoints - fullHitPoints * this.constructionStartPercent / PERCENT) / buildTime);
 
-        building.setHitPoints(Math.min(fullHitPoints, building.getHitPoints() + step));
+        CombatSystem attachedCombat = this.combat;
+
+        if (attachedCombat != null) {
+            attachedCombat.setHitPoints(building, Math.min(fullHitPoints, attachedCombat.getHitPoints(building) + step));
+        }
+
         remainingTimes.set(index, remaining - 1);
 
         if (remaining == 1) {
@@ -1422,7 +1444,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         Game attachedGame = requireAttached(this.game);
 
         if (order != null && requireAttached(this.rallyPointsSet).get(index) && attachedGame.hasSystem(OrderSystem.KEY)) {
-            attachedGame.getOrders().issue(unit, order,
+            attachedGame.getSystem(OrderSystem.KEY).issue(unit, order,
                                            requireAttached(this.rallyPointsX).get(index), requireAttached(this.rallyPointsY).get(index), null,
                                            this.phaseInstructionLimit);
         }
@@ -1486,7 +1508,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
                                                       @NotNull Unit producer) {
         Game attachedGame = requireAttached(this.game);
 
-        return !attachedGame.hasSystem(RequirementSystem.KEY) || attachedGame.getRequirements().check(action, type, owner, producer).isMet();
+        return !attachedGame.hasSystem(RequirementSystem.KEY) || attachedGame.getSystem(RequirementSystem.KEY).check(action, type, owner, producer).isMet();
     }
 
     /**
@@ -1500,14 +1522,14 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
     private boolean hasCapacity(@NotNull Player owner, @NotNull UnitType type) {
         Game attachedGame = requireAttached(this.game);
 
-        return !attachedGame.hasSystem(EconomySystem.KEY) || attachedGame.getEconomy().hasCapacityFor(owner, type);
+        return !attachedGame.hasSystem(EconomySystem.KEY) || attachedGame.getSystem(EconomySystem.KEY).hasCapacityFor(owner, type);
     }
 
     private void addCapacityUsed(@NotNull Player owner, @NotNull UnitType type, int count) {
         Game attachedGame = requireAttached(this.game);
 
         if (attachedGame.hasSystem(EconomySystem.KEY)) {
-            attachedGame.getEconomy().addCapacityUsed(owner, type, count);
+            attachedGame.getSystem(EconomySystem.KEY).addCapacityUsed(owner, type, count);
         }
     }
 
@@ -1539,7 +1561,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
             return true;
         }
 
-        EconomySystem economy = attachedGame.getEconomy();
+        EconomySystem economy = attachedGame.getSystem(EconomySystem.KEY);
         List<ResourceKind> kinds = requireAttached(this.resourceKinds);
 
         for (int kind = 0; kind < kinds.size(); kind++) {
@@ -1562,7 +1584,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
             return;
         }
 
-        EconomySystem economy = attachedGame.getEconomy();
+        EconomySystem economy = attachedGame.getSystem(EconomySystem.KEY);
         List<ResourceKind> kinds = requireAttached(this.resourceKinds);
 
         for (int kind = 0; kind < kinds.size(); kind++) {

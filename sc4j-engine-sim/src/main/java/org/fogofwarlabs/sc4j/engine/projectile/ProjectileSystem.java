@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -26,9 +27,9 @@ public interface ProjectileSystem extends GameSystem {
     int getActiveCount();
 
     /**
-     * @return the number of direction steps of a full turn of the projectiles' headings, clockwise from up
+     * @return the motion state of the projectiles, with the direction resolution of this system
      */
-    int getDirectionCount();
+    @NotNull MotionState getMotionState();
 
 
     /**

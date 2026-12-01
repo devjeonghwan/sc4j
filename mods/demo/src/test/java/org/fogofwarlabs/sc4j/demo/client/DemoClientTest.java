@@ -27,10 +27,12 @@ import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
@@ -189,7 +191,7 @@ final class DemoClientTest {
      * Places a larder under construction for a worker's owner on the first free site on a diagonal away from the town hall.
      */
     private static @NotNull Unit placeLarder(@NotNull Game game, @NotNull Unit worker, @NotNull UnitView townHall) {
-        StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
+        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
         UnitType larder = game.getContent().getDefinition().getTypes(UnitType.KIND).getTypes().stream()
                               .filter(type -> type.getId().getName().equals(LARDER)).findFirst().orElseThrow();
 
@@ -333,7 +335,7 @@ final class DemoClientTest {
             Unit townHall = findUnits(view, person, HEARTHSTEAD).getFirst();
             ResourceKind gold = gameScene.getDemo().getContent().getGold();
 
-            game.getEconomy().setAmount(person, gold, QUEUE_GOLD);
+            game.getSystem(EconomySystem.KEY).setAmount(person, gold, QUEUE_GOLD);
             engineScreen.getSelection().select(townHall);
             scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
 
@@ -342,8 +344,8 @@ final class DemoClientTest {
             }
 
             scenario.runUpdate(DemoRules.TICK_MILLISECONDS * QUEUE_PROGRESS_TICKS);
-            Assertions.assertEquals(QUEUED_ENTRIES, game.getProduction().getQueueLength(townHall));
-            Assertions.assertEquals(QUEUE_GOLD - QUEUED_ENTRIES * TILLER_COST, game.getEconomy().getAmount(person, gold));
+            Assertions.assertEquals(QUEUED_ENTRIES, game.getSystem(ProductionSystem.KEY).getQueueLength(townHall));
+            Assertions.assertEquals(QUEUE_GOLD - QUEUED_ENTRIES * TILLER_COST, game.getSystem(EconomySystem.KEY).getAmount(person, gold));
             Assertions.assertTrue(engineScreen.getCommandCard().getButtons().stream().anyMatch(button -> button.getLabel().equals(CANCEL_LABEL)),
                                   "the command card shows the cancel button");
 
@@ -356,8 +358,8 @@ final class DemoClientTest {
             scenario.click(PointerButton.LEFT, secondSlot[0] * scale, secondSlot[1] * scale);
             scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
 
-            Assertions.assertEquals(QUEUED_ENTRIES - 1, game.getProduction().getQueueLength(townHall), "the pressed slot is cancelled");
-            Assertions.assertEquals(QUEUE_GOLD - (QUEUED_ENTRIES - 1) * TILLER_COST, game.getEconomy().getAmount(person, gold),
+            Assertions.assertEquals(QUEUED_ENTRIES - 1, game.getSystem(ProductionSystem.KEY).getQueueLength(townHall), "the pressed slot is cancelled");
+            Assertions.assertEquals(QUEUE_GOLD - (QUEUED_ENTRIES - 1) * TILLER_COST, game.getSystem(EconomySystem.KEY).getAmount(person, gold),
                                     "the full cost comes back");
 
             Unit tiller = findUnits(view, person, TILLER).getFirst();
@@ -375,7 +377,7 @@ final class DemoClientTest {
             scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
 
             Assertions.assertTrue(findUnits(view, person, LARDER).isEmpty(), "the construction is cancelled");
-            Assertions.assertEquals(QUEUE_GOLD - (QUEUED_ENTRIES - 1) * TILLER_COST, game.getEconomy().getAmount(person, gold),
+            Assertions.assertEquals(QUEUE_GOLD - (QUEUED_ENTRIES - 1) * TILLER_COST, game.getSystem(EconomySystem.KEY).getAmount(person, gold),
                                     "the construction's full cost comes back");
         }
     }
@@ -467,7 +469,7 @@ final class DemoClientTest {
 
             scenario.click(PointerButton.RIGHT, viewport.worldToScreenX(mine.getX(), mine.getY()), viewport.worldToScreenY(mine.getX(), mine.getY()));
 
-            for (int tick = 0; tick < GATHER_TICKS && game.getEconomy().getAmount(person, gameScene.getDemo().getContent().getGold()) < LARDER_COST;
+            for (int tick = 0; tick < GATHER_TICKS && game.getSystem(EconomySystem.KEY).getAmount(person, gameScene.getDemo().getContent().getGold()) < LARDER_COST;
                  tick += SimulationPacer.DEFAULT_MAXIMUM_TICKS_PER_UPDATE) {
                 scenario.runUpdate(UPDATE_MILLISECONDS);
             }

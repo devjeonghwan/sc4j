@@ -1,29 +1,45 @@
 package org.fogofwarlabs.sc4j.engine.column;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Identifies one extension column and creates its storage. A mod declares each key once, as a constant, and registers
- * it for an entity kind; keys compare by identity.
+ * Identifies one column and creates its storage. The owner declares each key once, as a constant, and declares it for an entity kind (a
+ * system in its column declaration, a mod in its game definition); keys compare by identity.
  *
  * @param <C> the column type
  */
 public final class ColumnKey<C extends Column> {
     /**
-     * Creates the column of a key for one pool.
+     * Creates the column of a key for one pool or one content table.
      *
      * @param <C> the column type
      */
     @FunctionalInterface
-    private interface ColumnCreator<C extends Column> {
+    public interface ColumnCreator<C extends Column> {
         /**
          * Creates the column.
          *
          * @param key    the key
-         * @param length the number of values, the pool capacity plus one, or the value count of a content table column
+         * @param length the number of entries, the pool capacity plus one, or the value count of a content table column
          * @return the created column
          */
         @NotNull C create(@NotNull ColumnKey<C> key, int length);
+    }
+
+    /**
+     * Creates a {@link ColumnKey} instance of a column family of a mod.
+     *
+     * @param <C>        the column type
+     * @param name       the column name, for diagnostics
+     * @param columnType the column type
+     * @param reset      what happens to the value when the slot is allocated again
+     * @param creator    creates the column of a pool or a content table
+     * @return the created {@link ColumnKey} instance
+     */
+    public static <C extends Column> @NotNull ColumnKey<C> of(@NotNull String name, @NotNull Class<C> columnType, @NotNull ColumnReset reset,
+                                                              @NotNull ColumnCreator<C> creator) {
+        return new ColumnKey<>(name, columnType, reset, creator);
     }
 
     /**
@@ -35,7 +51,25 @@ public final class ColumnKey<C extends Column> {
      * @return the created {@link ColumnKey} instance
      */
     public static @NotNull ColumnKey<IntColumn> ofInt(@NotNull String name, int defaultValue, @NotNull ColumnReset reset) {
-        return new ColumnKey<>(name, IntColumn.class, reset, (key, length) -> new IntColumn(key, defaultValue, length));
+        return new ColumnKey<>(name, IntColumn.class, reset, (key, length) -> new IntColumn(key, defaultValue, 1, length));
+    }
+
+    /**
+     * Creates a {@link ColumnKey} instance of an {@code int} column with a fixed number of values per entity.
+     *
+     * @param name         the column name, for diagnostics
+     * @param width        the number of values per entity, at least {@code 1}
+     * @param defaultValue the default value of every value
+     * @param reset        what happens to the values when the slot is allocated again
+     * @return the created {@link ColumnKey} instance
+     * @throws IllegalArgumentException if the width is below {@code 1}
+     */
+    public static @NotNull ColumnKey<IntColumn> ofInts(@NotNull String name, int width, int defaultValue, @NotNull ColumnReset reset) {
+        if (width < 1) {
+            throw Exceptions.newIllegalArgumentException("Invalid width of the column {0}: {1}", name, width);
+        }
+
+        return new ColumnKey<>(name, IntColumn.class, reset, (key, length) -> new IntColumn(key, defaultValue, width, length));
     }
 
     /**

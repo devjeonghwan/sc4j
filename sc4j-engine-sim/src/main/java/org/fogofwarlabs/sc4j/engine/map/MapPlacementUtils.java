@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -37,7 +38,7 @@ public final class MapPlacementUtils {
      * @throws IllegalStateException if the game's production system is not the engine default
      */
     public static void placeUnits(@NotNull Game game, @NotNull MapModel map) {
-        if (!(game.getProduction() instanceof StandardProductionSystem production)) {
+        if (!(game.getSystem(ProductionSystem.KEY) instanceof StandardProductionSystem production)) {
             throw Exceptions.newIllegalStateException("Placing the units of a map needs the standard production system.");
         }
 
@@ -48,7 +49,7 @@ public final class MapPlacementUtils {
         }
 
         if (data != null && data.getNeutralSlotIndex() < game.getPlayerCount()) {
-            HarvestSystem harvest = game.hasSystem(HarvestSystem.KEY) ? game.getModSystem(HarvestSystem.KEY) : null;
+            HarvestSystem harvest = game.findSystem(HarvestSystem.KEY);
 
             for (MapResource resource : data.getResources()) {
                 Unit container = production.createUnit(game.getPlayer(data.getNeutralSlotIndex()), resource.getType(), resource.getX(),

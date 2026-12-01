@@ -14,9 +14,9 @@ import org.jetbrains.annotations.Nullable;
  * production and computer players issue and finish orders here; what an order does is the {@link OrderBehavior} the mod
  * registers per order type in the order system's {@link OrderRegistry}.
  * <p>
- * The order state lives on the unit: the current order type ({@link Unit#getOrderType()}), its target point and target unit, and the
- * queue of the orders that follow it ({@link Unit#getFirstOrder()}), whose {@link org.fogofwarlabs.sc4j.engine.entity.QueuedOrder}
- * members the order system pools. A target is a point, a unit or both; positions are pixels. The engine default is
+ * The order state of a unit is kept by the order system, in unit columns it declares: the current order type ({@link #getOrderType}), its
+ * target point and target unit, and the queue of the orders that follow it ({@link #getQueuedOrderCount}). A target is a point, a unit or
+ * both; positions are pixels. The engine default is
  * {@link StandardOrderSystem}.
  * <p>
  * An order behavior may run animation programs (for example to return a unit to its idle animation when its order changes); the
@@ -45,6 +45,64 @@ public interface OrderSystem extends GameSystem {
      * the default is that the unit follows). The engine {@link FollowBehavior} asks it in each update.
      */
     @NotNull HookPoint<FollowTargetHook> FOLLOW_TARGET = HookPoint.of("order.follow-target", FollowTargetHook.class, HookComposition.FIRST_ANSWER);
+
+    /**
+     * Returns the current order type of a unit.
+     *
+     * @param unit the unit
+     * @return the order type, or {@code null} if the unit has no order
+     */
+    @Nullable OrderType getOrderType(@NotNull Unit unit);
+
+    /**
+     * Returns the horizontal map position of the target of a unit's current order.
+     *
+     * @param unit the unit
+     * @return the x coordinate of the target point
+     */
+    int getOrderTargetX(@NotNull Unit unit);
+
+    /**
+     * Returns the vertical map position of the target of a unit's current order.
+     *
+     * @param unit the unit
+     * @return the y coordinate of the target point
+     */
+    int getOrderTargetY(@NotNull Unit unit);
+
+    /**
+     * Returns the target unit of a unit's current order.
+     *
+     * @param unit the unit
+     * @return the target unit, or {@code null} for a point target or a target that no longer exists
+     */
+    @Nullable Unit getOrderTargetUnit(@NotNull Unit unit);
+
+    /**
+     * Moves the target point of a unit's current order, for a behavior that retargets its order.
+     *
+     * @param unit    the unit
+     * @param targetX the x coordinate of the new target point
+     * @param targetY the y coordinate of the new target point
+     */
+    void setOrderTarget(@NotNull Unit unit, int targetX, int targetY);
+
+    /**
+     * Sets the target unit of a unit's current order, for a behavior that retargets its order.
+     *
+     * @param unit       the unit
+     * @param targetUnit the new target unit, or {@code null} for the target point
+     */
+    void setOrderTargetUnit(@NotNull Unit unit, @Nullable Unit targetUnit);
+
+    /**
+     * Returns the number of orders queued after a unit's current order.
+     *
+     * @param unit the unit
+     * @return the number of queued orders
+     */
+    int getQueuedOrderCount(@NotNull Unit unit);
+
 
     /**
      * Replaces a unit's orders with one order, which becomes the current order.

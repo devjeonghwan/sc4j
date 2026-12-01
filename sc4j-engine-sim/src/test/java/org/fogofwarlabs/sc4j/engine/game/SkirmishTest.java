@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.trigger.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem;
+import org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -186,7 +187,7 @@ final class SkirmishTest {
     }
 
     private static @Nullable Unit findUnit(@NotNull Game game, @NotNull Player owner) {
-        EntityPool<Unit> units = game.getUnits();
+        EntityPool<Unit> units = game.getPool(Unit.KIND);
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
             if (unit.getOwner() == owner) {
                 return unit;
@@ -240,7 +241,7 @@ final class SkirmishTest {
                 .setSeed(SEED)
                 .build();
         Game game = Game.create(this.scenario.createDefinition(map.getTerrain(), data.getTriggers()).build(), setup);
-        StandardTriggerSystem triggers = (StandardTriggerSystem) game.getTriggers();
+        StandardTriggerSystem triggers = (StandardTriggerSystem) game.getSystem(TriggerSystem.KEY);
         Simulation simulation = new Simulation(game, inputs);
         StateHash tickHashes = new StateHash();
 

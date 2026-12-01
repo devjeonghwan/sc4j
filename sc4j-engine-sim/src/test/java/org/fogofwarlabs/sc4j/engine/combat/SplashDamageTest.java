@@ -60,6 +60,7 @@ final class SplashDamageTest {
                                                           .addRing(OUTER_RADIUS, OUTER_SHARE)
                                                           .build();
         Game game = this.createGame(new StandardCombatSystem.Builder(), splash);
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
         Unit attacker = this.createUnit(game, 0, this.catapult, 0, 0);
         Unit target = this.createUnit(game, 1, this.dummy, 200, 200);
         Unit middle = this.createUnit(game, 1, this.dummy, 200 + MIDDLE_RADIUS - 2, 200);
@@ -67,64 +68,67 @@ final class SplashDamageTest {
         Unit far = this.createUnit(game, 1, this.dummy, 200 + OUTER_RADIUS + 2, 200);
         Unit ally = this.createUnit(game, 0, this.dummy, 205, 200);
 
-        game.getCombat().dealWeaponDamage(this.bomb, attacker, target, 0);
+        combat.dealWeaponDamage(this.bomb, attacker, target, 0);
 
-        Assertions.assertEquals(HIT_POINTS - DAMAGE << StandardCombatSystem.FRACTION_BITS, target.getHitPoints());
-        Assertions.assertEquals(HIT_POINTS - DAMAGE / 2 << StandardCombatSystem.FRACTION_BITS, middle.getHitPoints());
-        Assertions.assertEquals(HIT_POINTS - DAMAGE / 4 << StandardCombatSystem.FRACTION_BITS, outer.getHitPoints());
-        Assertions.assertEquals(HIT_POINTS << StandardCombatSystem.FRACTION_BITS, far.getHitPoints());
-        Assertions.assertEquals(HIT_POINTS << StandardCombatSystem.FRACTION_BITS, ally.getHitPoints());
+        Assertions.assertEquals(HIT_POINTS - DAMAGE << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(target));
+        Assertions.assertEquals(HIT_POINTS - DAMAGE / 2 << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(middle));
+        Assertions.assertEquals(HIT_POINTS - DAMAGE / 4 << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(outer));
+        Assertions.assertEquals(HIT_POINTS << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(far));
+        Assertions.assertEquals(HIT_POINTS << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(ally));
     }
 
     @Test
     void units_inside_a_whole_ring_take_the_whole_damage() {
         Game game = this.createGame(new StandardCombatSystem.Builder(), this.createWholeSplash());
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
         Unit attacker = this.createUnit(game, 0, this.catapult, 0, 0);
         Unit target = this.createUnit(game, 1, this.dummy, 200, 200);
         Unit outer = this.createUnit(game, 1, this.dummy, 200, 200 + OUTER_RADIUS - 2);
 
-        game.getCombat().dealWeaponDamage(this.bomb, attacker, target, 0);
+        combat.dealWeaponDamage(this.bomb, attacker, target, 0);
 
-        Assertions.assertEquals(HIT_POINTS - DAMAGE << StandardCombatSystem.FRACTION_BITS, target.getHitPoints());
-        Assertions.assertEquals(HIT_POINTS - DAMAGE << StandardCombatSystem.FRACTION_BITS, outer.getHitPoints());
+        Assertions.assertEquals(HIT_POINTS - DAMAGE << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(target));
+        Assertions.assertEquals(HIT_POINTS - DAMAGE << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(outer));
     }
 
     @Test
     void splash_reaching_all_units_hits_allies_and_misses_deal_nothing() {
         Game game = this.createGame(new StandardCombatSystem.Builder().setSplashTargets(SplashTargets.ALL), this.createWholeSplash());
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
         Unit attacker = this.createUnit(game, 0, this.catapult, 0, 0);
         Unit target = this.createUnit(game, 1, this.dummy, 200, 200);
         Unit ally = this.createUnit(game, 0, this.dummy, 205, 200);
 
-        game.getCombat().dealWeaponDamageAt(this.bomb, attacker, null, 200, 200, 0);
+        combat.dealWeaponDamageAt(this.bomb, attacker, null, 200, 200, 0);
 
-        Assertions.assertEquals(HIT_POINTS - DAMAGE << StandardCombatSystem.FRACTION_BITS, ally.getHitPoints());
-        Assertions.assertEquals(HIT_POINTS - DAMAGE << StandardCombatSystem.FRACTION_BITS, target.getHitPoints());
+        Assertions.assertEquals(HIT_POINTS - DAMAGE << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(ally));
+        Assertions.assertEquals(HIT_POINTS - DAMAGE << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(target));
 
         this.missing = true;
-        game.getCombat().dealWeaponDamage(this.bomb, attacker, target, 0);
+        combat.dealWeaponDamage(this.bomb, attacker, target, 0);
 
-        Assertions.assertEquals(HIT_POINTS - DAMAGE << StandardCombatSystem.FRACTION_BITS, target.getHitPoints());
+        Assertions.assertEquals(HIT_POINTS - DAMAGE << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(target));
     }
 
     @Test
     void neutral_and_undetected_units_cannot_be_attacked() {
         Game game = this.createGame(new StandardCombatSystem.Builder(), this.createWholeSplash());
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
         Unit attacker = this.createUnit(game, 0, this.catapult, 0, 0);
         Unit neutral = this.createUnit(game, 2, this.dummy, 20, 0);
         Unit enemy = this.createUnit(game, 1, this.dummy, 0, 20);
 
-        Assertions.assertFalse(game.getCombat().isEnemy(attacker, neutral));
-        Assertions.assertFalse(game.getCombat().canAttack(attacker, neutral));
-        Assertions.assertTrue(game.getCombat().canAttack(attacker, enemy));
+        Assertions.assertFalse(combat.isEnemy(attacker, neutral));
+        Assertions.assertFalse(combat.canAttack(attacker, neutral));
+        Assertions.assertTrue(combat.canAttack(attacker, enemy));
 
-        game.getVisibility().setCloaked(enemy, true);
+        game.getSystem(VisibilitySystem.KEY).setCloaked(enemy, true);
 
-        Assertions.assertFalse(game.getCombat().canAttack(attacker, enemy));
+        Assertions.assertFalse(combat.canAttack(attacker, enemy));
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int player, @NotNull UnitType type, int x, int y) {
-        Unit unit = ((StandardProductionSystem) game.getProduction()).createUnit(game.getPlayer(player), type, x, y, 0);
+        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(player), type, x, y, 0);
 
         Assertions.assertNotNull(unit);
 
@@ -137,14 +141,12 @@ final class SplashDamageTest {
 
     private @NotNull Game createGame(StandardCombatSystem.@NotNull Builder combat, @NotNull SplashProfile splash) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setLimits(new EngineLimits.Builder().setUnits(8).build())
+                .setCapacity(Unit.KIND, 8)
                 .useSystem(CombatSystem.KEY, context -> combat.build())
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem(8, 8, 32, 4))
                 .addHook(StandardCombatSystem.MISS, context -> (weapon, attacker, target) -> this.missing ? MissAnswer.MISS : MissAnswer.NONE);
 
-        StandardCombatSystem.addColumns(builder, MOUNT_COUNT);
-        StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
         builder.getContent().register(this.bomb, new TypeDefinition.Builder<>(WeaponType.KIND).set(WeaponProperties.DAMAGE, DAMAGE)
                                                                                               .set(WeaponProperties.DAMAGE_FACTOR, 1)
                                                                                               .set(WeaponProperties.MAXIMUM_RANGE, 400)

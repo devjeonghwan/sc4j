@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -13,20 +14,20 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class StandardProjectileView implements ProjectileView {
     private final @NotNull EntityPool<@NotNull Projectile> pool;
+    private final @NotNull MotionState motion;
     private final @NotNull Projectile projectile;
-    private final int directionCount;
 
     /**
      * Creates a {@link StandardProjectileView} instance.
      *
-     * @param pool           the game's projectile pool
-     * @param projectile     the projectile of one slot of the pool
-     * @param directionCount the number of direction steps of a full turn of the projectiles' headings
+     * @param pool       the game's projectile pool
+     * @param motion     the motion state of the projectiles
+     * @param projectile the projectile of one slot of the pool
      */
-    public StandardProjectileView(@NotNull EntityPool<@NotNull Projectile> pool, @NotNull Projectile projectile, int directionCount) {
-        this.pool           = pool;
-        this.projectile     = projectile;
-        this.directionCount = directionCount;
+    public StandardProjectileView(@NotNull EntityPool<@NotNull Projectile> pool, @NotNull MotionState motion, @NotNull Projectile projectile) {
+        this.pool       = pool;
+        this.motion     = motion;
+        this.projectile = projectile;
     }
 
     /**
@@ -50,7 +51,7 @@ public final class StandardProjectileView implements ProjectileView {
      */
     @Override
     public @Nullable MotionProfile getMotionProfile() {
-        return this.projectile.getMotionProfile();
+        return this.motion.getMotionProfile(this.projectile);
     }
 
     /**
@@ -74,6 +75,6 @@ public final class StandardProjectileView implements ProjectileView {
      */
     @Override
     public int getHeading() {
-        return WorldProjection.toWorldDirection(this.projectile.getHeading(), this.directionCount);
+        return WorldProjection.toWorldDirection(this.motion.getHeading(this.projectile).getStep(), this.motion.getDirectionResolution().getStepCount());
     }
 }

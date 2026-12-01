@@ -1,8 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.collision;
 
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.spatial.SearchCounter;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.engine.game.GameSetup;
+import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.spatial.SortedEdgeIndex;
+import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
+import org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -15,11 +20,12 @@ final class UnitCollisionSearchTest {
     private static final int UNIT_CAPACITY = 3;
     private static final int SMALL_HALF_SIZE = 4;
     private static final int LARGE_HALF_SIZE = 8;
+    private static final int LARGEST_SIZE = 2 * LARGE_HALF_SIZE + 1;
 
     /**
      * Reads square bounds around the engine unit position: the first unit is large, the others small.
      */
-    private static final @NotNull UnitBounds<Unit> SQUARE_BOUNDS = new UnitBounds<>() {
+    private static final @NotNull UnitBounds SQUARE_BOUNDS = new UnitBounds() {
         @Override
         public int getLeft(@NotNull Unit unit) {
             return unit.getPositionX() - getHalfSize(unit);
@@ -68,9 +74,9 @@ final class UnitCollisionSearchTest {
 
     @Test
     void find_step_blocker_should_return_the_first_accepted_unit_in_the_step_direction() {
-        Unit[] units = createUnits();
-        SortedEdgeIndex<Unit> index = createIndex(units);
-        UnitCollisionSearch<Unit> search = new UnitCollisionSearch<>(index, SQUARE_BOUNDS);
+        SortedEdgeIndex index = createIndex();
+        Unit[] units = getUnits(index);
+        UnitCollisionSearch search = new UnitCollisionSearch(index, SQUARE_BOUNDS);
 
         place(index, units[0], 100, 10);
         place(index, units[1], 10, 10);
@@ -84,9 +90,9 @@ final class UnitCollisionSearchTest {
 
     @Test
     void rectangle_searches_return_the_largest_and_the_first_blocker() {
-        Unit[] units = createUnits();
-        SortedEdgeIndex<Unit> index = createIndex(units);
-        UnitCollisionSearch<Unit> search = new UnitCollisionSearch<>(index, SQUARE_BOUNDS);
+        SortedEdgeIndex index = createIndex();
+        Unit[] units = getUnits(index);
+        UnitCollisionSearch search = new UnitCollisionSearch(index, SQUARE_BOUNDS);
 
         place(index, units[0], 30, 10);
         place(index, units[1], 10, 10);
@@ -102,26 +108,31 @@ final class UnitCollisionSearchTest {
         return unit.getIndex() == 1 ? LARGE_HALF_SIZE : SMALL_HALF_SIZE;
     }
 
-    private static Unit @NotNull [] createUnits() {
+    /**
+     * Returns the sorted-edge index of a game whose spatial index system indexes its unit pool.
+     */
+    private static @NotNull SortedEdgeIndex createIndex() {
+        StandardSpatialIndex spatial = new StandardSpatialIndex(SQUARE_BOUNDS, LARGEST_SIZE, LARGEST_SIZE);
+        GameDefinition definition = new GameDefinition.Builder().setCapacity(Unit.KIND, UNIT_CAPACITY)
+                                                                .useSystem(SpatialIndex.KEY, context -> spatial)
+                                                                .build();
+
+        Game.create(definition, new GameSetup.Builder(new MapReference("empty", new byte[0])).build());
+
+        return spatial.getIndex();
+    }
+
+    private static @NotNull Unit @NotNull [] getUnits(@NotNull SortedEdgeIndex index) {
         Unit[] units = new Unit[UNIT_CAPACITY];
 
         for (int slot = 1; slot <= UNIT_CAPACITY; slot++) {
-            units[slot - 1] = new Unit(slot);
+            units[slot - 1] = index.getUnit(slot);
         }
 
         return units;
     }
 
-    private static @NotNull SortedEdgeIndex<Unit> createIndex(@NotNull Unit @NotNull [] units) {
-        SortedEdgeIndex<Unit> index = new SortedEdgeIndex<>(UNIT_CAPACITY, slot -> units[slot - 1], SQUARE_BOUNDS, new SearchCounter());
-        int largestSize = 2 * LARGE_HALF_SIZE + 1;
-
-        index.setMinimumQueryDimensions(largestSize, largestSize);
-
-        return index;
-    }
-
-    private static void place(@NotNull SortedEdgeIndex<Unit> index, @NotNull Unit unit, int x, int y) {
+    private static void place(@NotNull SortedEdgeIndex index, @NotNull Unit unit, int x, int y) {
         unit.setPosition(x, y);
         index.insert(unit);
     }

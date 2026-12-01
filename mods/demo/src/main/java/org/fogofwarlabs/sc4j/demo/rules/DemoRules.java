@@ -6,7 +6,6 @@ import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.collision.StandardCollisionSystem;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
-import org.fogofwarlabs.sc4j.engine.combat.PatrolBehavior;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem;
 import org.fogofwarlabs.sc4j.engine.computer.ComputerSettings;
@@ -16,7 +15,8 @@ import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardHarvestSystem;
-import org.fogofwarlabs.sc4j.engine.game.EngineLimits;
+import org.fogofwarlabs.sc4j.engine.entity.Projectile;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemContext;
@@ -57,7 +57,7 @@ import org.jetbrains.annotations.NotNull;
  * destination; a unit within {@value #BRAKING_CHECK_DISTANCE} pixels of its waypoint brakes for a turn that takes longer than
  * {@value #BRAKING_MARGIN_PERCENT} percent of the way left.
  * <p>
- * Combat: every unit type has at most {@value #MOUNT_COUNT} weapon mount; the splash rings of a weapon are its content; a hit deals at least
+ * Combat: the weapon mounts of the unit types and the splash rings of the weapons are content; a hit deals at least
  * half a point. Harvesting: the gather amounts and times are the content of the resource kinds; a worker gathers and delivers within
  * {@value #HARVEST_REACH} world units.
  * <p>
@@ -98,10 +98,6 @@ public final class DemoRules {
      * The share in percent of the distance covered while turning that the braking before a turn compares with the way left.
      */
     public static final int BRAKING_MARGIN_PERCENT = 150;
-    /**
-     * The largest number of weapon mounts of a unit type of the demo.
-     */
-    public static final int MOUNT_COUNT = 1;
     /**
      * The share in percent of its cost a cancelled queue entry or construction refunds.
      */
@@ -168,7 +164,7 @@ public final class DemoRules {
     }
 
     /**
-     * Defines the demo's games on an open game definition: the tick rate, limits, the extension columns of the engine defaults, every system,
+     * Defines the demo's games on an open game definition: the tick rate, the capacities, every system,
      * the harvest blocking rule, the tick phases and the content.
      *
      * @param builder the open game definition builder of the demo's games
@@ -177,7 +173,9 @@ public final class DemoRules {
         DemoOrders orders = this.content.getOrders();
 
         builder.setTickRate(TICK_RATE)
-               .setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).setOrders(ORDER_LIMIT).setProjectiles(PROJECTILE_LIMIT).build())
+               .setCapacity(Unit.KIND, UNIT_LIMIT)
+               .setCapacity(StandardOrderSystem.QUEUED_ORDERS, ORDER_LIMIT)
+               .setCapacity(Projectile.KIND, PROJECTILE_LIMIT)
                .useSystem(TableUnitBounds.KEY, context -> new TableUnitBounds())
                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(context.require(TableUnitBounds.KEY),
                                                                                 LARGEST_UNIT_SIZE, LARGEST_UNIT_SIZE))
@@ -214,10 +212,6 @@ public final class DemoRules {
                .addTickPhase(VisibilitySystem.KEY, system -> (StandardVisibilitySystem) system)
                .addTickPhase(TriggerSystem.KEY);
 
-        StandardCombatSystem.addColumns(builder, MOUNT_COUNT);
-        StandardProductionSystem.addColumns(builder, QUEUE_CAPACITY);
-        StandardHarvestSystem.addColumns(builder);
-        PatrolBehavior.addColumns(builder);
         this.content.register(builder.getContent());
     }
 

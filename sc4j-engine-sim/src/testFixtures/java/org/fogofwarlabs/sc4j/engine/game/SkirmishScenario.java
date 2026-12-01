@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.game;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.collision.StandardCollisionSystem;
 import org.fogofwarlabs.sc4j.engine.combat.*;
+import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem;
 import org.fogofwarlabs.sc4j.engine.computer.ComputerSettings;
 import org.fogofwarlabs.sc4j.engine.computer.StandardComputerController;
@@ -24,6 +25,8 @@ import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
 import org.fogofwarlabs.sc4j.engine.content.value.Footprint;
 import org.fogofwarlabs.sc4j.engine.economy.*;
+import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
+import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.movement.MotionModel;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
@@ -98,7 +101,6 @@ public final class SkirmishScenario {
     private static final int INNER_SPLASH_RADIUS = 6;
     private static final int MIDDLE_SPLASH_RADIUS = 12;
     private static final int OUTER_SPLASH_RADIUS = 18;
-    private static final int MOUNT_COUNT = 1;
     private static final int MINIMUM_DAMAGE = 1 << (StandardCombatSystem.FRACTION_BITS - 1);
     private static final int CONSTRUCTION_REFUND_PERCENT = 75;
     private static final int CONSTRUCTION_START_PERCENT = 10;
@@ -318,7 +320,9 @@ public final class SkirmishScenario {
         DeclarativeRequirements requirements = this.createRequirements();
         StandardHarvestSystem harvest = new StandardHarvestSystem(this.bounds, REACH);
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).setOrders(ORDER_LIMIT).setProjectiles(PROJECTILE_LIMIT).build())
+                .setCapacity(Unit.KIND, UNIT_LIMIT)
+                .setCapacity(StandardOrderSystem.QUEUED_ORDERS, ORDER_LIMIT)
+                .setCapacity(Projectile.KIND, PROJECTILE_LIMIT)
                 .useSystem(TableUnitBounds.KEY, context -> this.bounds)
                 .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(this.bounds, LARGEST_UNIT_SIZE, LARGEST_UNIT_SIZE))
                 .useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem(terrain, this.bounds))
@@ -350,10 +354,6 @@ public final class SkirmishScenario {
                 .addTickPhase(VisibilitySystem.KEY, visibility -> (StandardVisibilitySystem) visibility)
                 .addTickPhase(TriggerSystem.KEY);
 
-        StandardCombatSystem.addColumns(builder, MOUNT_COUNT);
-        StandardProductionSystem.addColumns(builder, QUEUE_CAPACITY);
-        StandardHarvestSystem.addColumns(builder);
-        PatrolBehavior.addColumns(builder);
         this.registerContent(builder.getContent());
 
         return builder;
@@ -370,7 +370,7 @@ public final class SkirmishScenario {
                 game.getContent().getPlayerTable(UnitType.KIND).set(PlayerProperties.UNIT_AVAILABLE, game.getPlayer(index), type, true);
             }
 
-            game.getEconomy().setAmount(game.getPlayer(index), this.gold, START_GOLD);
+            game.getSystem(EconomySystem.KEY).setAmount(game.getPlayer(index), this.gold, START_GOLD);
         }
     }
 
@@ -523,9 +523,9 @@ public final class SkirmishScenario {
                                                             .set(WeaponProperties.TARGETS, new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build());
     }
 
-    private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext, Unit>> behaviors) {
-        StandardCombatSystem combat = (StandardCombatSystem) game.getCombat();
-        StandardHarvestSystem harvest = (StandardHarvestSystem) game.getModSystem(HarvestSystem.KEY);
+    private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext>> behaviors) {
+        StandardCombatSystem combat = (StandardCombatSystem) game.getSystem(CombatSystem.KEY);
+        StandardHarvestSystem harvest = (StandardHarvestSystem) game.getSystem(HarvestSystem.KEY);
 
         behaviors.register(this.guard, new GuardBehavior(combat, this.attack));
         behaviors.register(this.attack, new AttackBehavior(combat));
@@ -536,6 +536,6 @@ public final class SkirmishScenario {
         behaviors.register(this.holdPosition, new HoldPositionBehavior(combat));
         behaviors.register(this.gather, new GatherBehavior(harvest, this.returnResources, RESOURCE_SEARCH_RANGE));
         behaviors.register(this.returnResources, new ReturnResourcesBehavior(harvest, this.gather));
-        behaviors.register(this.build, new BuildBehavior((StandardProductionSystem) game.getProduction(), REACH, true));
+        behaviors.register(this.build, new BuildBehavior((StandardProductionSystem) game.getSystem(ProductionSystem.KEY), REACH, true));
     }
 }

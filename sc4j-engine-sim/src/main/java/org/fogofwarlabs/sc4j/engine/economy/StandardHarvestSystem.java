@@ -15,11 +15,12 @@ import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
+import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitAccountingUtils;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
@@ -27,13 +28,14 @@ import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+
 /**
  * Holds the resources of containers and workers in unit columns and carries out the gathering and delivery steps of the engine
  * {@link GatherBehavior} and {@link ReturnResourcesBehavior}: the engine default {@link HarvestSystem}. A mod registers it under
- * {@link HarvestSystem#KEY} with the bounds of its units and the reach of its workers, adds its unit columns to the game definition
- * ({@link #addColumns}), and registers the two behaviors for its gather and return orders.
+ * {@link HarvestSystem#KEY} with the bounds of its units and the reach of its workers and registers the two behaviors for its gather and return
+ * orders; the system declares its unit columns ({@link #declareColumns}).
  * {@snippet :
- * StandardHarvestSystem.addColumns(builder);
  * builder.useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(context.require(TableUnitBounds.KEY), 4))
  *        .addHook(CollisionSystem.BLOCKING, context -> (StandardHarvestSystem) context.require(HarvestSystem.KEY));
  *}
@@ -73,9 +75,10 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
      */
     public static final @NotNull ColumnKey<IntColumn> CARRIED_AMOUNT = ColumnKey.ofInt("harvest.carried-amount", 0, ColumnReset.ON_ALLOCATE);
     /**
-     * The unit column holding the reference to the container a worker gathers from ({@link EntityPool#encodeRef}), {@code 0} for none.
+     * The unit column holding the reference to the container a worker gathers from.
      */
-    public static final @NotNull ColumnKey<IntColumn> GATHER_TARGET = ColumnKey.ofInt("harvest.gather-target", 0, ColumnReset.ON_ALLOCATE);
+    public static final @NotNull ColumnKey<EntityRefColumn<Unit>> GATHER_TARGET = EntityRefColumn.key("harvest.gather-target", Unit.KIND,
+                                                                                                     ColumnReset.ON_ALLOCATE);
     /**
      * The unit column holding the ticks a worker's gathering trip still needs, {@code 0} when it gathers nothing.
      */
@@ -83,7 +86,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
                                                                                               ColumnReset.ON_ALLOCATE);
 
     /**
-     * The column value of no kind and no handle.
+     * The column value of no kind.
      */
     private static final int NONE = 0;
     /**
@@ -94,22 +97,6 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
      * The smallest amount of one gathering trip.
      */
     private static final int MINIMUM_GATHER_AMOUNT = 1;
-
-    /**
-     * Adds the unit columns of this system to a game definition; a game that registers this system needs them.
-     *
-     * @param builder the game definition builder
-     * @throws IllegalArgumentException if a column is already added
-     * @throws IllegalStateException    if the builder is closed
-     */
-    public static void addColumns(@NotNull GameDefinition.Builder builder) {
-        builder.addColumn(EntityKind.UNIT, RESOURCE_KIND);
-        builder.addColumn(EntityKind.UNIT, RESOURCE_AMOUNT);
-        builder.addColumn(EntityKind.UNIT, CARRIED_KIND);
-        builder.addColumn(EntityKind.UNIT, CARRIED_AMOUNT);
-        builder.addColumn(EntityKind.UNIT, GATHER_TARGET);
-        builder.addColumn(EntityKind.UNIT, GATHER_REMAINING_TIME);
-    }
 
     private static long squareDistance(long horizontal, long vertical) {
         return horizontal * horizontal + vertical * vertical;
@@ -123,7 +110,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
         return value;
     }
 
-    private final @NotNull UnitBounds<Unit> bounds;
+    private final @NotNull UnitBounds bounds;
     private final int reach;
 
     private @Nullable Game game;
@@ -142,7 +129,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
     private @Nullable IntColumn resourceAmounts;
     private @Nullable IntColumn carriedKinds;
     private @Nullable IntColumn carriedAmounts;
-    private @Nullable IntColumn gatherTargets;
+    private @Nullable EntityRefColumn<Unit> gatherTargets;
     private @Nullable IntColumn gatherRemainingTimes;
 
     /**
@@ -153,7 +140,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
      *               delivers, at least {@code 0}
      * @throws IllegalArgumentException if the reach is negative
      */
-    public StandardHarvestSystem(@NotNull UnitBounds<Unit> bounds, int reach) {
+    public StandardHarvestSystem(@NotNull UnitBounds bounds, int reach) {
         if (reach < 0) {
             throw Exceptions.newIllegalArgumentException("Invalid gathering reach: {0}", reach);
         }
@@ -182,17 +169,33 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
     }
 
     /**
+     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
+     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
+     * default declares nothing.
+     * <p>
+     * Declares the unit columns of this system: the resource and carried kinds and amounts, the gather target and the gathering time.
+     *
+     * @param registrar receives the columns
+     */
+    @Override
+    public void declareColumns(@NotNull ColumnRegistrar registrar) {
+        for (ColumnKey<?> key : List.of(RESOURCE_KIND, RESOURCE_AMOUNT, CARRIED_KIND, CARRIED_AMOUNT, GATHER_TARGET, GATHER_REMAINING_TIME)) {
+            registrar.addColumn(Unit.KIND, key);
+        }
+    }
+
+    /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
      * Binds the unit pool with this system's columns, the unit type table, the resource kinds of the content and the table columns of the harvest
      * rates, tags and accepted resources.
      *
      * @param game the game
-     * @throws IllegalArgumentException if the unit pool lacks a column of this system ({@link #addColumns})
+     * @throws IllegalArgumentException if the unit pool lacks a column of this system ({@link #declareColumns})
      */
     @Override
     public void attach(@NotNull Game game) {
-        EntityPool<Unit> pool = game.getUnits();
+        EntityPool<Unit> pool = game.getPool(Unit.KIND);
         TypeTable<UnitType> unitTable = game.getContent().getTable(UnitType.KIND);
         TypeTable<ResourceKind> kindTable = game.getContent().getTable(ResourceKind.KIND);
 
@@ -349,8 +352,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
      * @throws IllegalStateException if the system is not attached
      */
     public @Nullable Unit getGatherTarget(@NotNull Unit worker) {
-        int handle = requireAttached(this.gatherTargets).get(worker.getIndex());
-        Unit container = handle != NONE ? requireAttached(this.units).resolveEncoded(handle) : null;
+        Unit container = requireAttached(this.gatherTargets).get(worker.getIndex());
 
         return container != null && this.getResourceAmount(container) > 0 ? container : null;
     }
@@ -365,7 +367,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
     public void setGatherTarget(@NotNull Unit worker, @Nullable Unit container) {
         int index = worker.getIndex();
 
-        requireAttached(this.gatherTargets).set(index, container != null ? requireAttached(this.units).encodeRef(container) : NONE);
+        requireAttached(this.gatherTargets).set(index, container);
         requireAttached(this.gatherRemainingTimes).set(index, 0);
     }
 
@@ -434,7 +436,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
             return 0;
         }
 
-        EconomySystem economy = attachedGame.getEconomy();
+        EconomySystem economy = attachedGame.getSystem(EconomySystem.KEY);
 
         economy.setAmount(owner, kind, economy.getAmount(owner, kind) + amount);
 
@@ -456,7 +458,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
         IntColumn acceptedColumn = requireAttached(this.acceptedResources);
         int carriedKindIndex = requireAttached(this.carriedKinds).get(worker.getIndex()) - 1;
         Game attachedGame = requireAttached(this.game);
-        ProductionSystem production = attachedGame.hasSystem(ProductionSystem.KEY) ? attachedGame.getProduction() : null;
+        ProductionSystem production = attachedGame.findSystem(ProductionSystem.KEY);
         Player owner = worker.getOwner();
         Unit nearest = null;
         long nearestDistance = Long.MAX_VALUE;
@@ -489,7 +491,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
     private boolean isHarvesting(@NotNull Unit unit) {
         int index = unit.getIndex();
 
-        return requireAttached(this.gatherTargets).get(index) != NONE || requireAttached(this.carriedAmounts).get(index) > 0;
+        return requireAttached(this.gatherTargets).getEncoded(index) != EntityRef.NONE || requireAttached(this.carriedAmounts).get(index) > 0;
     }
 
     /**

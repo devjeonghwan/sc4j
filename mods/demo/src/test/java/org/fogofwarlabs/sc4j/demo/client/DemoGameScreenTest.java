@@ -19,18 +19,22 @@ import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.client.world.Camera;
 import org.fogofwarlabs.sc4j.engine.client.world.PlacementLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.UnitSpriteLayer;
+import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardHarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
@@ -277,7 +281,7 @@ final class DemoGameScreenTest {
             Player person = game.getPlayer(DemoGames.FIRST_SLOT);
             Unit townHall = findTownHall(game, screen.getView(), person);
 
-            game.getEconomy().setAmount(person, scenario.getMenu().getDemo().getContent().getGold(), GOLD);
+            game.getSystem(EconomySystem.KEY).setAmount(person, scenario.getMenu().getDemo().getContent().getGold(), GOLD);
             engineScreen.getSelection().select(townHall);
             scenario.runUpdate(UPDATE_MILLISECONDS);
 
@@ -302,7 +306,7 @@ final class DemoGameScreenTest {
             UnitType townHallType = screen.getView().getUnitView(townHall).getType();
 
             Assertions.assertNotNull(townHallType);
-            Assertions.assertEquals(QUEUED_ENTRIES, game.getProduction().getQueueLength(townHall), "the town hall trains");
+            Assertions.assertEquals(QUEUED_ENTRIES, game.getSystem(ProductionSystem.KEY).getQueueLength(townHall), "the town hall trains");
             Assertions.assertSame(queue, engineScreen.getQueuePanel(), "the console hosts the queue panel");
             Assertions.assertNotNull(queue.findShownUnit(), "the queue panel shows the town hall's queue");
             Assertions.assertEquals(selection.getX() + selection.getWidth() + GameScreen.SECTION_GAP, queue.getX(),
@@ -339,7 +343,7 @@ final class DemoGameScreenTest {
             Player person = game.getPlayer(DemoGames.FIRST_SLOT);
             Unit townHall = findTownHall(game, screen.getView(), person);
 
-            game.getEconomy().setAmount(person, scenario.getMenu().getDemo().getContent().getGold(), GOLD);
+            game.getSystem(EconomySystem.KEY).setAmount(person, scenario.getMenu().getDemo().getContent().getGold(), GOLD);
             engineScreen.getSelection().select(townHall);
             scenario.runUpdate(UPDATE_MILLISECONDS);
 
@@ -411,7 +415,7 @@ final class DemoGameScreenTest {
             Player person = game.getPlayer(DemoGames.FIRST_SLOT);
             Unit worker = findUnits(game, screen.getView(), person, UnitTag.WORKER).getFirst();
 
-            game.getEconomy().setAmount(person, scenario.getMenu().getDemo().getContent().getGold(), 0);
+            game.getSystem(EconomySystem.KEY).setAmount(person, scenario.getMenu().getDemo().getContent().getGold(), 0);
             engineScreen.getSelection().select(worker);
             scenario.runUpdate(UPDATE_MILLISECONDS);
 
@@ -509,12 +513,12 @@ final class DemoGameScreenTest {
                                     "without a queue the selection panel reaches the command card");
 
             while (view.getCapacityUsed(person, supply) < view.getCapacityProvided(person, supply)) {
-                Assertions.assertNotNull(((StandardProductionSystem) game.getProduction()).createUnit(person, workerType,
+                Assertions.assertNotNull(((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(person, workerType,
                                                                                                       view.getUnitView(townHall).getX(),
                                                                                                       view.getUnitView(townHall).getY(), 0));
             }
 
-            game.getEconomy().setAmount(person, scenario.getMenu().getDemo().getContent().getGold(), GOLD);
+            game.getSystem(EconomySystem.KEY).setAmount(person, scenario.getMenu().getDemo().getContent().getGold(), GOLD);
             engineScreen.getSelection().select(townHall);
             scenario.runUpdate(UPDATE_MILLISECONDS);
 
@@ -527,7 +531,7 @@ final class DemoGameScreenTest {
 
             ProductionQueuePanel queue = screen.getQueuePanel();
 
-            Assertions.assertEquals(1, game.getProduction().getQueueLength(townHall), "the town hall queues the unit");
+            Assertions.assertEquals(1, game.getSystem(ProductionSystem.KEY).getQueueLength(townHall), "the town hall queues the unit");
             Assertions.assertEquals(1, screen.getConsole().getLines().stream().filter(NO_SUPPLY_MESSAGE::equals).count(),
                                     "the wait shows its message once");
 
@@ -574,7 +578,7 @@ final class DemoGameScreenTest {
             Unit worker = findUnits(game, view, person, UnitTag.WORKER).getFirst();
             UnitView hallView = view.getUnitView(townHall);
 
-            game.getEconomy().setAmount(person, scenario.getMenu().getDemo().getContent().getGold(), GOLD);
+            game.getSystem(EconomySystem.KEY).setAmount(person, scenario.getMenu().getDemo().getContent().getGold(), GOLD);
             engineScreen.getSelection().select(worker);
             scenario.runUpdate(UPDATE_MILLISECONDS);
 
@@ -639,13 +643,12 @@ final class DemoGameScreenTest {
             Assertions.assertNotNull(screen);
 
             GameView view = screen.getView();
-            StandardHarvestSystem harvest = (StandardHarvestSystem) game.getModSystem(HarvestSystem.KEY);
+            StandardHarvestSystem harvest = (StandardHarvestSystem) game.getSystem(HarvestSystem.KEY);
             Unit worker = findUnits(game, view, game.getPlayer(DemoGames.FIRST_SLOT), UnitTag.WORKER).getFirst();
             Unit mine = harvest.findResourceContainer(null, view.getUnitView(worker).getX(), view.getUnitView(worker).getY(), MINE_RANGE);
 
             Assertions.assertNotNull(mine);
-            worker.setOrderType(gameScene.getDemo().getContent().getOrders().getGather());
-            worker.setOrderTargetUnit(mine);
+            game.getSystem(OrderSystem.KEY).issue(worker, gameScene.getDemo().getContent().getOrders().getGather(), mine.getPositionX(), mine.getPositionY(), mine, 0);
             screen.getScreen().getSelection().select(worker);
 
             for (int update = 0; update < GATHER_UPDATES && harvest.getCarriedAmount(worker) == 0; update++) {
@@ -690,12 +693,12 @@ final class DemoGameScreenTest {
             Player computer = game.getPlayer(DemoGames.SECOND_SLOT);
             Unit townHall = findTownHall(game, view, person);
             UnitType fighterType = findFighterType(game, faction);
-            StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
+            StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
             Unit fighter = production.createUnit(person, fighterType, view.getUnitView(townHall).getX(), view.getUnitView(townHall).getY(), 0);
             Unit victim = findUnits(game, view, computer, UnitTag.WORKER).getFirst();
 
             Assertions.assertNotNull(fighter);
-            game.getCombat().dealDamage(victim, victim.getHitPoints(), fighter, 0);
+            game.getSystem(CombatSystem.KEY).dealDamage(victim, game.getSystem(CombatSystem.KEY).getHitPoints(victim), fighter, 0);
             screen.getScreen().getSelection().select(fighter);
             scenario.runUpdate(UPDATE_MILLISECONDS);
             scenario.runFrame();
@@ -724,7 +727,7 @@ final class DemoGameScreenTest {
 
             Assertions.assertFalse(screen.getScreen().getMinimap().getPings().isAnyActive(), "no ping before the damage");
 
-            worker.setHitPoints(worker.getHitPoints() / 2);
+            game.getSystem(CombatSystem.KEY).setHitPoints(worker, game.getSystem(CombatSystem.KEY).getHitPoints(worker) / 2);
             scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
 
             Assertions.assertTrue(screen.getScreen().getMinimap().getPings().isAnyActive(), "the damage pings the minimap");

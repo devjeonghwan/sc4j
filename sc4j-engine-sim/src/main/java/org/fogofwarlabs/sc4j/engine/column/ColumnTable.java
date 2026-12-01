@@ -11,7 +11,7 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Holds the extension columns of one pool in registration order.
+ * Holds the columns of one pool in registration order.
  * <p>
  * Determinism contract: allocation resets the {@link ColumnReset#ON_ALLOCATE} columns of the slot and the state hash
  * mixes every column of a slot, both in registration order; the state snapshot holds every column whole, in registration order.
@@ -84,6 +84,16 @@ public final class ColumnTable implements SnapshotContributor {
      */
     public @NotNull ColumnKey<?> getKey(int index) {
         return this.keys[index];
+    }
+
+    /**
+     * Returns one column.
+     *
+     * @param index the column position in registration order
+     * @return the column
+     */
+    public @NotNull Column getColumn(int index) {
+        return this.columns[index];
     }
 
     /**

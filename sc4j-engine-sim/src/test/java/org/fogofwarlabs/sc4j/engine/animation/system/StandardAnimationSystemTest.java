@@ -3,12 +3,12 @@ package org.fogofwarlabs.sc4j.engine.animation.system;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationEffects;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationSet;
+import org.fogofwarlabs.sc4j.engine.animation.Image;
 import org.fogofwarlabs.sc4j.engine.content.definition.ImageProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.ImageType;
 import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
-import org.fogofwarlabs.sc4j.engine.entity.Image;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.pack.StandardPack;
 import org.fogofwarlabs.sc4j.engine.random.PcgRandom;
@@ -183,7 +183,7 @@ final class StandardAnimationSystemTest {
 
             Assertions.assertArrayEquals(expected, restoredHashes);
             Assertions.assertEquals(EXPECTED_POSITIONS[FRAME_COUNT - 1],
-                                    restored.getModSystem(AnimationSystem.KEY).getState().getPosition(restored.getImages().getFirstUsed().getIndex()));
+                                    restored.getSystem(AnimationSystem.KEY).getState().getPosition(restored.getPool(Image.KIND).getFirstUsed().getIndex()));
         }
     }
 
@@ -191,8 +191,8 @@ final class StandardAnimationSystemTest {
         RecordingEffects effects = new RecordingEffects();
         Game game = createGame(pack, effects);
         Simulation simulation = new Simulation(game);
-        AnimationSystem animations = game.getModSystem(AnimationSystem.KEY);
-        Image image = game.getImages().getFirstUsed();
+        AnimationSystem animations = game.getSystem(AnimationSystem.KEY);
+        Image image = game.getPool(Image.KIND).getFirstUsed();
         int[] frames = new int[FRAME_COUNT];
         int[] positions = new int[FRAME_COUNT];
         long[] hashes = new long[FRAME_COUNT];
@@ -228,7 +228,8 @@ final class StandardAnimationSystemTest {
      * animation. Every game registers the same identities of the pack again in its own content.
      */
     private static @NotNull Game createGame(@NotNull StandardPack pack, @NotNull RecordingEffects effects) throws IOException {
-        GameDefinition.Builder builder = new GameDefinition.Builder().setLimits(new EngineLimits.Builder().setImages(IMAGE_LIMIT).build())
+        GameDefinition.Builder builder = new GameDefinition.Builder().addEntityKind(Image.KIND)
+                                                                     .setCapacity(Image.KIND, IMAGE_LIMIT)
                                                                      .useSystem(AnimationSystem.KEY,
                                                                                 setup -> new StandardAnimationSystem(effects, CALL_STACK_CAPACITY))
                                                                      .addTickPhase(AnimationSystem.KEY);
@@ -240,12 +241,12 @@ final class StandardAnimationSystemTest {
                                                                                        .setSeed(SEED)
                                                                                        .build();
         Game game = Game.create(definition, setup);
-        AnimationSystem animations = game.getModSystem(AnimationSystem.KEY);
+        AnimationSystem animations = game.getSystem(AnimationSystem.KEY);
         AnimationLibrary library = game.getContent().getDefinition().getAnimations();
         AnimationKind idle = library.getKinds().find(ContentId.of("test", "idle"));
         ImageType soldierType = game.getContent().getDefinition().getTypes(ImageType.KIND).get(ContentId.of("test", "soldier"));
         AnimationSet soldier = library.getSets().find(ContentId.of("test", "soldier"));
-        Image image = game.getImages().allocate();
+        Image image = game.getPool(Image.KIND).allocate();
 
         Assertions.assertNotNull(idle);
         Assertions.assertNotNull(soldier);

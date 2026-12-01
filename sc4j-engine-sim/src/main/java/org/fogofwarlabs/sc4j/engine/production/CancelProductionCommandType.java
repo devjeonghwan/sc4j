@@ -4,8 +4,8 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRef;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
@@ -82,7 +82,7 @@ public final class CancelProductionCommandType implements CommandType<CancelProd
             throw Exceptions.newIllegalArgumentException("Invalid queue slot: {0}", slot);
         }
 
-        return new CancelProductionCommand(game.getUnits().createRef(producer), slot);
+        return new CancelProductionCommand(game.getPool(Unit.KIND).createRef(producer), slot);
     }
 
     /**
@@ -125,13 +125,13 @@ public final class CancelProductionCommandType implements CommandType<CancelProd
      */
     @Override
     public void execute(@NotNull Game game, @NotNull Player player, @NotNull CancelProductionCommand command) {
-        Unit producer = game.getUnits().resolve(command.getProducer());
+        Unit producer = game.getPool(Unit.KIND).resolve(command.getProducer());
 
         if (producer == null || producer.getOwner() != player || !game.hasSystem(ProductionSystem.KEY)) {
             return;
         }
 
-        ProductionSystem production = game.getProduction();
+        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
 
         if (production.isUnderConstruction(producer)) {
             production.cancelConstruction(producer, this.instructionLimit);

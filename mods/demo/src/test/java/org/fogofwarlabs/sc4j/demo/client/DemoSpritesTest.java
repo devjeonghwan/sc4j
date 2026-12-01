@@ -52,7 +52,7 @@ final class DemoSpritesTest {
     private static final int IMPACT_TICKS = 30;
 
     private static @NotNull GameView createView(@NotNull DemoGameScenario scenario, @NotNull Game game, @NotNull MapModel map) {
-        return new StandardGameView(game, null, map.getTerrain(), game.getModSystem(TableUnitBounds.KEY), StandardCombatSystem.FRACTION_BITS,
+        return new StandardGameView(game, null, map.getTerrain(), game.getSystem(TableUnitBounds.KEY), StandardCombatSystem.FRACTION_BITS,
                                     scenario.getContent().getResourceKinds(), TEAM_COLORS);
     }
 

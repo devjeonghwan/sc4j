@@ -13,8 +13,8 @@ import org.jetbrains.annotations.NotNull;
  * Receives what a mod adds to the engine during {@link Mod#load}. The mod host closes the registration when {@link Mod#load} returns; later
  * calls fail.
  * <p>
- * The mod registers its simulation ({@link #getSimulation()}: random generator, limits, systems, tick phases and
- * extension columns), its content ({@link #getContent()}: types, definitions, table columns and modifiers), how it runs, the
+ * The mod registers its simulation ({@link #getSimulation()}: random generator, entity kinds and capacities, systems, tick phases and
+ * columns), its content ({@link #getContent()}: types, definitions, table columns and modifiers), how it runs, the
  * {@link ResourceProvider} of its resources, the formats of its replays and saved games, the code of the tools its manifest declares, and may add data
  * to its identity.
  * <p>
@@ -102,7 +102,7 @@ public interface ModRegistration {
 
     /**
      * Returns the definition of the mod's games, open while the registration is open: the mod sets its random generator,
-     * limits, slot policies, extension columns, systems and tick phases on it. The mod host builds the definition when
+     * entity kinds, capacities, slot policies, columns, systems and tick phases on it. The mod host builds the definition when
      * the registration is closed and hands it to the mod's run ({@link ModRun#getGameDefinition()}).
      *
      * @return the open definition builder of the mod's games

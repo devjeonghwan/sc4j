@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.demo.order;
 
 import org.fogofwarlabs.sc4j.engine.combat.*;
+import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
@@ -14,6 +15,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.order.*;
 import org.fogofwarlabs.sc4j.engine.pack.PackContent;
 import org.fogofwarlabs.sc4j.engine.production.*;
+import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
 import org.jetbrains.annotations.NotNull;
 
@@ -245,10 +247,10 @@ public final class DemoOrders {
      * @param game      the game
      * @param behaviors the behavior registry of the game's order system
      */
-    public void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext, Unit>> behaviors) {
-        StandardCombatSystem combat = (StandardCombatSystem) game.getCombat();
-        StandardHarvestSystem harvest = (StandardHarvestSystem) game.getModSystem(HarvestSystem.KEY);
-        GroupArrival groupArrival = new GroupArrival(game.getModSystem(TableUnitBounds.KEY), GROUP_ARRIVAL_DISTANCE);
+    public void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext>> behaviors) {
+        StandardCombatSystem combat = (StandardCombatSystem) game.getSystem(CombatSystem.KEY);
+        StandardHarvestSystem harvest = (StandardHarvestSystem) game.getSystem(HarvestSystem.KEY);
+        GroupArrival groupArrival = new GroupArrival(game.getSystem(TableUnitBounds.KEY), GROUP_ARRIVAL_DISTANCE);
 
         behaviors.register(this.guard, new GuardBehavior(combat, this.attack));
         behaviors.register(this.move, new MoveBehavior(ARRIVAL_DISTANCE, groupArrival));
@@ -259,6 +261,6 @@ public final class DemoOrders {
         behaviors.register(this.holdPosition, new HoldPositionBehavior(combat));
         behaviors.register(this.gather, new GatherBehavior(harvest, this.returnResources, RESOURCE_SEARCH_RANGE));
         behaviors.register(this.returnResources, new ReturnResourcesBehavior(harvest, this.gather));
-        behaviors.register(this.build, new BuildBehavior((StandardProductionSystem) game.getProduction(), BUILD_REACH, true));
+        behaviors.register(this.build, new BuildBehavior((StandardProductionSystem) game.getSystem(ProductionSystem.KEY), BUILD_REACH, true));
     }
 }

@@ -6,9 +6,9 @@ import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRef;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
@@ -71,7 +71,7 @@ public final class TrainUnitCommandType implements CommandType<TrainUnitCommand>
      * @return the created {@link TrainUnitCommand} instance
      */
     public @NotNull TrainUnitCommand create(@NotNull Game game, @NotNull Unit producer, @NotNull UnitType type) {
-        return new TrainUnitCommand(game.getUnits().createRef(producer), game.getContent().getTable(UnitType.KIND).indexOf(type));
+        return new TrainUnitCommand(game.getPool(Unit.KIND).createRef(producer), game.getContent().getTable(UnitType.KIND).indexOf(type));
     }
 
     /**
@@ -114,7 +114,7 @@ public final class TrainUnitCommandType implements CommandType<TrainUnitCommand>
      */
     @Override
     public void execute(@NotNull Game game, @NotNull Player player, @NotNull TrainUnitCommand command) {
-        EntityPool<Unit> units = game.getUnits();
+        EntityPool<Unit> units = game.getPool(Unit.KIND);
         TypeRegistry<UnitType> unitTypes = game.getContent().getDefinition().getTypes(UnitType.KIND);
         Unit producer = units.resolve(command.getProducer());
 
@@ -123,6 +123,6 @@ public final class TrainUnitCommandType implements CommandType<TrainUnitCommand>
             return;
         }
 
-        game.getProduction().enqueueUnit(producer, unitTypes.get(command.getUnitTypeIndex()));
+        game.getSystem(ProductionSystem.KEY).enqueueUnit(producer, unitTypes.get(command.getUnitTypeIndex()));
     }
 }

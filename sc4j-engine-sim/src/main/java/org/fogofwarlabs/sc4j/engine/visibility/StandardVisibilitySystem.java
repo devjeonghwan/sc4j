@@ -1,6 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.visibility;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.column.BooleanColumn;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.type.Stat;
@@ -11,6 +15,7 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology;
@@ -47,9 +52,19 @@ import java.io.IOException;
  * between the positions.
  * <p>
  * Determinism contract: the phase visits the units in slot order; the queries read the state of the last update. Nothing draws a random value or
- * allocates. The grid, the cloaked flags and the detection masks, in slot order, are mixed into the state hash.
+ * allocates. The grid is mixed into the state hash; the cloaked flags and the detection masks are unit columns this system declares, part of the
+ * unit pool's hash and snapshot.
  */
 public final class StandardVisibilitySystem implements VisibilitySystem, TickPhase, StateHashContributor, SnapshotContributor {
+    /**
+     * The unit column of whether a unit is cloaked.
+     */
+    private static final @NotNull ColumnKey<BooleanColumn> CLOAKED = ColumnKey.ofBoolean("visibility.cloaked", false, ColumnReset.ON_ALLOCATE);
+    /**
+     * The unit column of the players that detect a cloaked unit through a detector, one bit per player slot index.
+     */
+    private static final @NotNull ColumnKey<IntColumn> DETECTIONS = ColumnKey.ofInt("visibility.detections", 0, ColumnReset.ON_ALLOCATE);
+
     private static @NotNull GridTopology createTiles(int mapWidth, int mapHeight, int tileSize) {
         if (tileSize <= 0) {
             throw Exceptions.newIllegalArgumentException("The standard visibility system requires a positive tile size: {0}", tileSize);
@@ -77,8 +92,8 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
     private @Nullable EntityPool<Unit> units;
     private @Nullable GameContent content;
     private @Nullable StatQuery<UnitType> statQuery;
-    private boolean @NotNull [] cloaked;
-    private int @NotNull [] detections;
+    private @NotNull BooleanColumn cloaked;
+    private @NotNull IntColumn detections;
     private int @NotNull [] allies;
     private @Nullable Game game;
 
@@ -119,8 +134,8 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
         this.units      = null;
         this.content    = null;
         this.statQuery  = null;
-        this.cloaked    = new boolean[0];
-        this.detections = new int[0];
+        this.cloaked    = CLOAKED.createColumn(1);
+        this.detections = DETECTIONS.createColumn(1);
         this.allies     = new int[0];
         this.game       = null;
     }
@@ -134,20 +149,35 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
 
 
     /**
+     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
+     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
+     * default declares nothing.
+     * <p>
+     * Declares the unit columns of the cloaked flag and the detection mask.
+     *
+     * @param registrar receives the columns
+     */
+    @Override
+    public void declareColumns(@NotNull ColumnRegistrar registrar) {
+        registrar.addColumn(Unit.KIND, CLOAKED);
+        registrar.addColumn(Unit.KIND, DETECTIONS);
+    }
+
+    /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit pool and the content, holds one cloaked flag and one detection mask per pool slot, and reads the allies of each player from
+     * Binds the unit pool with the cloaked flag and detection mask columns and the content, and reads the allies of each player from
      * the setup.
      *
      * @param game the game
      */
     @Override
     public void attach(@NotNull Game game) {
-        this.units      = game.getUnits();
+        this.units      = game.getPool(Unit.KIND);
         this.content    = game.getContent();
         this.statQuery  = new StatQuery<>(game.getContent());
-        this.cloaked    = new boolean[game.getUnits().getCapacity() + 1];
-        this.detections = new int[game.getUnits().getCapacity() + 1];
+        this.cloaked    = game.getPool(Unit.KIND).getColumn(CLOAKED);
+        this.detections = game.getPool(Unit.KIND).getColumn(DETECTIONS);
         this.allies     = new int[game.getPlayerCount()];
         this.game       = game;
 
@@ -225,7 +255,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
         int index = unit.getIndex();
         Player owner = unit.getOwner();
 
-        if (!this.cloaked[index] || owner == player || (this.detections[index] & 1 << player.getIndex()) != 0) {
+        if (!this.cloaked.get(index) || owner == player || (this.detections.get(index) & 1 << player.getIndex()) != 0) {
             return true;
         }
 
@@ -315,7 +345,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
     public void setCloaked(@NotNull Unit unit, boolean cloaked) {
         requireAttached(this.units);
 
-        this.cloaked[unit.getIndex()] = cloaked;
+        this.cloaked.set(unit.getIndex(), cloaked);
     }
 
     /**
@@ -339,7 +369,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
         for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
             int index = unit.getIndex();
 
-            this.detections[index] = this.cloaked[index] ? this.findDetectingPlayers(pool, unit) : 0;
+            this.detections.set(index, this.cloaked.get(index) ? this.findDetectingPlayers(pool, unit) : 0);
         }
     }
 
@@ -350,7 +380,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
     private int findDetectingPlayers(@NotNull EntityPool<Unit> pool, @NotNull Unit unit) {
         GameContent attachedContent = requireAttached(this.content);
         Game attachedGame = requireAttached(this.game);
-        ProductionSystem production = attachedGame.hasSystem(ProductionSystem.KEY) ? attachedGame.getProduction() : null;
+        ProductionSystem production = attachedGame.findSystem(ProductionSystem.KEY);
         int mask = 0;
 
         for (Unit detector = pool.getFirstUsed(); detector != null; detector = pool.getNextUsed(detector)) {
@@ -376,19 +406,13 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
     }
 
     /**
-     * Mixes this part of the simulation state into the hash: the grid, then the cloaked flag and then the detection mask of every pool slot.
+     * Mixes this part of the simulation state into the hash: the grid.
      *
      * @param hash the hash being computed
      */
     @Override
     public void contributeStateHash(@NotNull StateHash hash) {
         this.grid.contributeStateHash(hash);
-
-        for (boolean value : this.cloaked) {
-            hash.mixBoolean(value);
-        }
-
-        hash.mixArray(this.detections);
     }
 
     /**
@@ -400,8 +424,6 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         this.grid.writeSnapshot(writer);
-        writer.writeBooleans(this.cloaked);
-        writer.writeInts(this.detections);
     }
 
     /**
@@ -413,8 +435,6 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         this.grid.readSnapshot(reader);
-        reader.readBooleans(this.cloaked);
-        reader.readInts(this.detections);
     }
 
     private int findTileIndex(int x, int y) {

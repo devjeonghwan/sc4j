@@ -1,12 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.animation;
 
-import org.fogofwarlabs.sc4j.engine.entity.Image;
+import org.fogofwarlabs.sc4j.engine.animation.Image;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Represents the owner of the animated images: it applies what a program shows to an image. The engine implements it
- * for its image pool; a mod that pools its own images (subclasses of {@link Image}) implements it for them, and its own
- * instructions reach the rest of its image state through it.
+ * for the image kind ({@link Image#KIND}); a mod whose images are a subclass of {@link Image} or whose animation runs over its own kind
+ * implements it for them, and its own instructions reach the rest of its image state through it.
  * <p>
  * Determinism contract: the target is called inside the simulation tick, changes only the given image and draws no
  * random value.

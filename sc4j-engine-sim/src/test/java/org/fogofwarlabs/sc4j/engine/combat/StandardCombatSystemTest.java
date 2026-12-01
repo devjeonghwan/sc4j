@@ -17,11 +17,11 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
-import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
+import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.*;
@@ -90,7 +90,7 @@ final class StandardCombatSystemTest {
 
         @Override
         public int getPoints(@NotNull Game game, @NotNull Unit unit) {
-            return game.getUnits().getColumn(BARRIER_POINTS).get(unit.getIndex());
+            return game.getPool(Unit.KIND).getColumn(BARRIER_POINTS).get(unit.getIndex());
         }
 
         @Override
@@ -100,7 +100,7 @@ final class StandardCombatSystemTest {
 
         @Override
         public void setPoints(@NotNull Game game, @NotNull Unit unit, int points) {
-            game.getUnits().getColumn(BARRIER_POINTS).set(unit.getIndex(), points);
+            game.getPool(Unit.KIND).getColumn(BARRIER_POINTS).set(unit.getIndex(), points);
         }
 
         @Override
@@ -121,9 +121,9 @@ final class StandardCombatSystemTest {
     }
 
     private static void updateOrders(@NotNull Game game) {
-        EntityPool<Unit> units = game.getUnits();
+        EntityPool<Unit> units = game.getPool(Unit.KIND);
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            game.getOrders().update(unit, INSTRUCTION_LIMIT);
+            game.getSystem(OrderSystem.KEY).update(unit, INSTRUCTION_LIMIT);
         }
     }
 
@@ -167,7 +167,7 @@ final class StandardCombatSystemTest {
     @Test
     void weapon_hits_take_damage_layers_then_armor_and_deal_the_minimum_damage() {
         Game game = this.createGame();
-        StandardCombatSystem combat = (StandardCombatSystem) game.getCombat();
+        StandardCombatSystem combat = (StandardCombatSystem) game.getSystem(CombatSystem.KEY);
         Unit attacker = this.createUnit(game, this.soldier, 0, 10, 10);
         Unit target = this.createUnit(game, this.soldier, 1, 20, 10);
 
@@ -177,49 +177,50 @@ final class StandardCombatSystemTest {
         combat.dealWeaponDamage(this.rifle, attacker, target, INSTRUCTION_LIMIT);
 
         Assertions.assertEquals(0, this.barrier.getPoints(game, target));
-        Assertions.assertEquals(SOLDIER_HIT_POINTS * POINT - ((RIFLE_DAMAGE - SOLDIER_BARRIER - SOLDIER_ARMOR) * POINT), target.getHitPoints());
+        Assertions.assertEquals(SOLDIER_HIT_POINTS * POINT - ((RIFLE_DAMAGE - SOLDIER_BARRIER - SOLDIER_ARMOR) * POINT), combat.getHitPoints(target));
 
-        int hitPoints = target.getHitPoints();
+        int hitPoints = combat.getHitPoints(target);
 
         combat.dealWeaponDamage(this.rifle, attacker, target, INSTRUCTION_LIMIT);
 
-        Assertions.assertEquals(hitPoints - (RIFLE_DAMAGE - SOLDIER_ARMOR) * POINT, target.getHitPoints());
+        Assertions.assertEquals(hitPoints - (RIFLE_DAMAGE - SOLDIER_ARMOR) * POINT, combat.getHitPoints(target));
 
-        hitPoints = target.getHitPoints();
+        hitPoints = combat.getHitPoints(target);
 
         combat.dealWeaponDamage(this.needle, attacker, target, INSTRUCTION_LIMIT);
 
-        Assertions.assertEquals(hitPoints - HALF_POINT, target.getHitPoints());
+        Assertions.assertEquals(hitPoints - HALF_POINT, combat.getHitPoints(target));
     }
 
     @Test
     void damage_scale_hooks_change_the_damage_of_their_kind() {
         Game game = this.createGame();
-        StandardCombatSystem combat = (StandardCombatSystem) game.getCombat();
+        StandardCombatSystem combat = (StandardCombatSystem) game.getSystem(CombatSystem.KEY);
         Unit attacker = this.createUnit(game, this.launcher, 0, 10, 10);
         Unit target = this.createUnit(game, this.soldier, 1, 20, 10);
 
         this.barrier.setPoints(game, target, 0);
         combat.dealWeaponDamage(this.rocket, attacker, target, INSTRUCTION_LIMIT);
 
-        Assertions.assertEquals(SOLDIER_HIT_POINTS * POINT - (RIFLE_DAMAGE - SOLDIER_ARMOR) * POINT / 2, target.getHitPoints());
+        Assertions.assertEquals(SOLDIER_HIT_POINTS * POINT - (RIFLE_DAMAGE - SOLDIER_ARMOR) * POINT / 2, combat.getHitPoints(target));
     }
 
     @Test
     void lethal_damage_kills_the_unit_and_frees_its_slot() {
         Game game = this.createGame();
         Unit target = this.createUnit(game, this.soldier, 1, 20, 10);
-        EconomySystem economy = game.getEconomy();
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
+        EconomySystem economy = game.getSystem(EconomySystem.KEY);
 
-        game.getCombat().dealDamage(target, target.getHitPoints() - 1, null, INSTRUCTION_LIMIT);
+        combat.dealDamage(target, combat.getHitPoints(target) - 1, null, INSTRUCTION_LIMIT);
 
-        Assertions.assertEquals(1, target.getHitPoints());
-        Assertions.assertTrue(game.getUnits().isAllocated(target.getIndex()));
+        Assertions.assertEquals(1, combat.getHitPoints(target));
+        Assertions.assertTrue(game.getPool(Unit.KIND).isAllocated(target.getIndex()));
 
-        game.getCombat().dealDamage(target, 1, null, INSTRUCTION_LIMIT);
+        combat.dealDamage(target, 1, null, INSTRUCTION_LIMIT);
 
-        Assertions.assertEquals(0, target.getHitPoints());
-        Assertions.assertFalse(game.getUnits().isAllocated(target.getIndex()));
+        Assertions.assertEquals(0, combat.getHitPoints(target));
+        Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(target.getIndex()));
         Assertions.assertNull(target.getOwner());
         Assertions.assertEquals(List.of(target), this.removedUnits);
         Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, game.getPlayer(1), this.soldier));
@@ -229,7 +230,7 @@ final class StandardCombatSystemTest {
     @Test
     void enemies_follow_the_teams_and_weapons_the_target_kind() {
         Game game = this.createGame();
-        CombatSystem combat = game.getCombat();
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
         Unit soldier = this.createUnit(game, this.soldier, 0, 10, 10);
         Unit ally = this.createUnit(game, this.soldier, 2, 30, 10);
         Unit enemy = this.createUnit(game, this.soldier, 1, 20, 10);
@@ -252,7 +253,7 @@ final class StandardCombatSystemTest {
     @Test
     void units_attack_with_the_first_mount_for_the_target_and_keep_a_cooldown_per_mount() {
         Game game = this.createGame();
-        StandardCombatSystem combat = (StandardCombatSystem) game.getCombat();
+        StandardCombatSystem combat = (StandardCombatSystem) game.getSystem(CombatSystem.KEY);
         Unit guardian = this.createUnit(game, this.guardian, 0, 10, 10);
         Unit picker = this.createUnit(game, this.picker, 0, 30, 30);
         Unit enemy = this.createUnit(game, this.soldier, 1, 20, 10);
@@ -276,18 +277,18 @@ final class StandardCombatSystemTest {
     void attack_orders_pursue_fire_on_cooldown_and_end_after_the_kill() {
         Game game = this.createGame();
         Simulation simulation = new Simulation(game);
-        StandardCombatSystem combat = (StandardCombatSystem) game.getCombat();
+        StandardCombatSystem combat = (StandardCombatSystem) game.getSystem(CombatSystem.KEY);
         Unit attacker = this.createUnit(game, this.soldier, 0, 10, 40);
         Unit target = this.createUnit(game, this.soldier, 1, 200, 40);
         int shots = 0;
-        int previousHitPoints = target.getHitPoints() + this.barrier.getPoints(game, target);
+        int previousHitPoints = combat.getHitPoints(target) + this.barrier.getPoints(game, target);
 
-        game.getOrders().issue(attacker, this.attack, 0, 0, target, INSTRUCTION_LIMIT);
+        game.getSystem(OrderSystem.KEY).issue(attacker, this.attack, 0, 0, target, INSTRUCTION_LIMIT);
 
-        for (int tick = 0; tick < FRAME_LIMIT && game.getUnits().isAllocated(target.getIndex()); tick++) {
+        for (int tick = 0; tick < FRAME_LIMIT && game.getPool(Unit.KIND).isAllocated(target.getIndex()); tick++) {
             simulation.tick();
 
-            int hitPoints = target.getHitPoints() + this.barrier.getPoints(game, target);
+            int hitPoints = combat.getHitPoints(target) + this.barrier.getPoints(game, target);
 
             if (hitPoints != previousHitPoints) {
                 shots++;
@@ -298,32 +299,34 @@ final class StandardCombatSystemTest {
             previousHitPoints = hitPoints;
         }
 
-        Assertions.assertFalse(game.getUnits().isAllocated(target.getIndex()));
+        Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(target.getIndex()));
         Assertions.assertEquals(4, shots);
         Assertions.assertTrue(attacker.getPositionX() > 10);
         Assertions.assertTrue(200 - attacker.getPositionX() <= RIFLE_RANGE);
 
         simulation.tick();
 
-        Assertions.assertSame(this.guard, attacker.getOrderType());
+        Assertions.assertSame(this.guard, game.getSystem(OrderSystem.KEY).getOrderType(attacker));
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, @NotNull UnitType type, int ownerIndex, int x, int y) {
-        Unit unit = game.getUnits().allocate();
+        Unit unit = game.getPool(Unit.KIND).allocate();
+        MotionState motion = game.getSystem(MovementSystem.KEY).getMotionState();
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
 
         Assertions.assertNotNull(unit);
 
-        unit.setOwner(game.getPlayer(ownerIndex));
-        unit.setType(type);
-        unit.setMotionProfile(this.walker);
+        game.getUnitLifecycle().setOwner(unit, game.getPlayer(ownerIndex));
+        game.getUnitLifecycle().setType(unit, type);
+        motion.setMotionProfile(unit, this.walker);
         unit.setPosition(x, y);
-        unit.setMovementDestinationX(x);
-        unit.setMovementDestinationY(y);
-        unit.setMovementWaypointX(x);
-        unit.setMovementWaypointY(y);
-        unit.setDirectionTargetX(x);
-        unit.setDirectionTargetY(y);
-        unit.setHitPoints(game.getContent().getTable(UnitType.KIND).get(UnitProperties.HIT_POINTS, type) * POINT);
+        motion.setMovementDestinationX(unit, x);
+        motion.setMovementDestinationY(unit, y);
+        motion.setMovementWaypointX(unit, x);
+        motion.setMovementWaypointY(unit, y);
+        motion.setDirectionTargetX(unit, x);
+        motion.setDirectionTargetY(unit, y);
+        combat.setHitPoints(unit, game.getContent().getTable(UnitType.KIND).get(UnitProperties.HIT_POINTS, type) * POINT);
 
         for (DamageLayer layer : game.getContent().getDefinition().getRules().getDamageLayers(type)) {
             layer.setPoints(game, unit, layer.getMaximumPoints(game, unit));
@@ -334,16 +337,17 @@ final class StandardCombatSystemTest {
 
         progress.set(PlayerProperties.UNIT_COUNT, owner, type, progress.get(PlayerProperties.UNIT_COUNT, owner, type) + 1);
         progress.set(PlayerProperties.COMPLETED_UNIT_COUNT, owner, type, progress.get(PlayerProperties.COMPLETED_UNIT_COUNT, owner, type) + 1);
-        game.getEconomy().addCapacityUsed(owner, type, 1);
-        game.getMovement().recalculateSpeed(unit, INSTRUCTION_LIMIT);
-        game.getOrders().finishOrder(unit, INSTRUCTION_LIMIT);
+        game.getSystem(EconomySystem.KEY).addCapacityUsed(owner, type, 1);
+        game.getSystem(MovementSystem.KEY).recalculateSpeed(unit, INSTRUCTION_LIMIT);
+        game.getSystem(OrderSystem.KEY).finishOrder(unit, INSTRUCTION_LIMIT);
 
         return unit;
     }
 
     private @NotNull Game createGame() {
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).setOrders(ORDER_LIMIT).build())
+                .setCapacity(Unit.KIND, UNIT_LIMIT)
+                .setCapacity(StandardOrderSystem.QUEUED_ORDERS, ORDER_LIMIT)
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(EconomySystem.KEY, context -> new StandardEconomySystem())
                 .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setMinimumDamage(HALF_POINT).build())
@@ -353,8 +357,7 @@ final class StandardCombatSystemTest {
                 .addTickPhase(StandardCombatSystemTest::updateOrders)
                 .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
 
-        StandardCombatSystem.addColumns(builder, MOUNT_COUNT);
-        builder.addColumn(EntityKind.UNIT, BARRIER_POINTS);
+        builder.addColumn(Unit.KIND, BARRIER_POINTS);
         builder.getContent().register(this.humans);
         builder.getContent().register(this.supply, new TypeDefinition.Builder<>(CapacityKind.KIND).set(CapacityKindProperties.PER_FACTION, true).build());
         builder.getContent().register(this.explosive);
@@ -402,8 +405,8 @@ final class StandardCombatSystemTest {
                                                           .set(UnitProperties.IDLE_ORDER, this.guard);
     }
 
-    private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext, Unit>> behaviors) {
-        behaviors.register(this.attack, new AttackBehavior((StandardCombatSystem) game.getCombat()));
+    private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext>> behaviors) {
+        behaviors.register(this.attack, new AttackBehavior((StandardCombatSystem) game.getSystem(CombatSystem.KEY)));
     }
 
     private int halveExplosiveDamage(@NotNull DamageKind kind, @NotNull Unit target, int damage) {

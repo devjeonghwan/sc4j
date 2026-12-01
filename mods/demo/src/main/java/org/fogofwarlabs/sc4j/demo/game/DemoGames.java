@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.*;
@@ -21,6 +22,7 @@ import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.trigger.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem;
+import org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -54,7 +56,7 @@ public final class DemoGames {
      * @return {@code true} if every player has an outcome, {@code false} otherwise
      */
     public static boolean isOver(@NotNull Game game) {
-        return ((StandardTriggerSystem) game.getTriggers()).isGameOver();
+        return ((StandardTriggerSystem) game.getSystem(TriggerSystem.KEY)).isGameOver();
     }
 
     /**
@@ -65,7 +67,7 @@ public final class DemoGames {
      * @return the outcome, {@link PlayerOutcome#PLAYING} while the player plays on
      */
     public static @NotNull PlayerOutcome getOutcome(@NotNull Game game, @NotNull Player player) {
-        return ((StandardTriggerSystem) game.getTriggers()).getOutcome(player);
+        return ((StandardTriggerSystem) game.getSystem(TriggerSystem.KEY)).getOutcome(player);
     }
 
     private static @Nullable LobbyMember findMember(@NotNull List<@NotNull LobbyMember> members, int slotIndex) {
@@ -210,7 +212,7 @@ public final class DemoGames {
             }
         }
 
-        EntityPool<Unit> units = game.getUnits();
+        EntityPool<Unit> units = game.getPool(Unit.KIND);
 
         for (Unit unit = units.getFirstUsed(); unit != null && worker != null && target != null; unit = units.getNextUsed(unit)) {
             if (unit.getOwner() == player && unit.getType() == worker) {
@@ -241,7 +243,7 @@ public final class DemoGames {
                 game.getContent().getPlayerTable(UnitType.KIND).set(PlayerProperties.UNIT_AVAILABLE, player, type, true);
             }
 
-            game.getEconomy().setAmount(player, this.content.getGold(), START_GOLD);
+            game.getSystem(EconomySystem.KEY).setAmount(player, this.content.getGold(), START_GOLD);
         }
 
         MapPlacementUtils.placeUnits(game, map);

@@ -105,7 +105,7 @@ final class StandardPathfindingSystemTest {
         Assertions.assertArrayEquals(new int[]{structure.getPositionX(), structure.getPositionY()}, onto.getLast(),
                                      "a destination on a structure is the last waypoint");
 
-        game.getUnits().free(structure);
+        game.getPool(Unit.KIND).free(structure);
         simulation.tick();
         unit.setPosition(2 * TILE_SIZE, 4 * TILE_SIZE);
 
@@ -119,7 +119,7 @@ final class StandardPathfindingSystemTest {
         ArrayTerrainGrid terrain = createWalledTerrain(MAP_TILES);
         Game game = this.createGame(terrain);
         Unit unit = this.createUnit(game, this.soldier, 2 * TILE_SIZE, 2 * TILE_SIZE);
-        PathfindingSystem paths = game.getPathfinding();
+        PathfindingSystem paths = game.getSystem(PathfindingSystem.KEY);
         MutablePoint waypoint = new MutablePoint();
         int wallX = WALL_COLUMN * TILE_SIZE + WALK_CELL_SIZE / 2;
 
@@ -146,7 +146,7 @@ final class StandardPathfindingSystemTest {
     void a_search_around_the_end_of_a_wall_keeps_near_its_way() {
         Game game = this.createGame(createWalledTerrain(WALL_END_ROW));
         Unit unit = this.createUnit(game, this.soldier, 2 * TILE_SIZE, 2 * TILE_SIZE);
-        StandardPathfindingSystem paths = (StandardPathfindingSystem) game.getPathfinding();
+        StandardPathfindingSystem paths = (StandardPathfindingSystem) game.getSystem(PathfindingSystem.KEY);
 
         Assertions.assertTrue(paths.updatePath(unit, (WALL_COLUMN + 4) * TILE_SIZE, 2 * TILE_SIZE));
         Assertions.assertTrue(paths.getSearchedCellCount() <= MAXIMUM_DETOUR_CELLS, "searched cells: " + paths.getSearchedCellCount());
@@ -161,7 +161,7 @@ final class StandardPathfindingSystemTest {
             Game game = this.createGame(terrain);
             Simulation simulation = new Simulation(game);
             Unit unit = this.createUnit(game, this.soldier, 2 * TILE_SIZE, 10 * TILE_SIZE);
-            StandardPathfindingSystem paths = (StandardPathfindingSystem) game.getPathfinding();
+            StandardPathfindingSystem paths = (StandardPathfindingSystem) game.getSystem(PathfindingSystem.KEY);
             MutablePoint waypoint = new MutablePoint();
             int targetX = (WALL_COLUMN + 4) * TILE_SIZE;
             int targetY = 2 * TILE_SIZE;
@@ -223,7 +223,7 @@ final class StandardPathfindingSystemTest {
      * Follows a unit's path by putting the unit on each waypoint in turn, and returns the waypoints up to the destination.
      */
     private @NotNull List<int[]> walkPath(@NotNull Game game, @NotNull Unit unit, int targetX, int targetY) {
-        PathfindingSystem paths = game.getPathfinding();
+        PathfindingSystem paths = game.getSystem(PathfindingSystem.KEY);
         MutablePoint waypoint = new MutablePoint();
         List<int[]> waypoints = new ArrayList<>();
 
@@ -288,12 +288,12 @@ final class StandardPathfindingSystemTest {
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, @NotNull UnitType type, int x, int y) {
-        Unit unit = game.getUnits().allocate();
+        Unit unit = game.getPool(Unit.KIND).allocate();
 
         Assertions.assertNotNull(unit);
 
-        unit.setOwner(game.getPlayer(0));
-        unit.setType(type);
+        game.getUnitLifecycle().setOwner(unit, game.getPlayer(0));
+        game.getUnitLifecycle().setType(unit, type);
         unit.setPosition(x, y);
 
         return unit;
@@ -301,7 +301,7 @@ final class StandardPathfindingSystemTest {
 
     private @NotNull Game createGame(@NotNull ArrayTerrainGrid terrain) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).build())
+                .setCapacity(Unit.KIND, UNIT_LIMIT)
                 .useSystem(TableUnitBounds.KEY, context -> this.bounds)
                 .useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem(terrain, this.bounds));
 

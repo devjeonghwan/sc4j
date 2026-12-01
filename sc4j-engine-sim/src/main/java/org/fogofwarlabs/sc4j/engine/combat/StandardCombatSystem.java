@@ -17,13 +17,12 @@ import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
-import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
@@ -54,14 +53,14 @@ import java.util.List;
 
 /**
  * Attacks and deals damage with the weapon mounts of the unit types: the engine default {@link CombatSystem}. A mod registers it under
- * {@link CombatSystem#KEY}, adds its unit columns to the game definition for the largest mount count of its unit types ({@link #addColumns}) and
- * registers an {@link AttackBehavior} for its attack order and a {@link GuardBehavior} for the idle order of its fighting units.
+ * {@link CombatSystem#KEY} and registers an {@link AttackBehavior} for its attack order and a {@link GuardBehavior} for the idle order of its
+ * fighting units. The system declares its unit columns ({@link #declareColumns}): hit points, kill counts, one ready tick per weapon mount up to
+ * the largest mount count of the unit types, and the patrol origin of {@link PatrolBehavior}.
  * {@snippet :
- * StandardCombatSystem.addColumns(builder, 2);
  * builder.useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setSplashTargets(SplashTargets.ALL).build());
  *}
  * <p>
- * Hit points are the engine {@link Unit} field with eight fraction bits ({@link #FRACTION_BITS}), as are the points of the damage layers; the table
+ * Hit points are a unit column of this system with eight fraction bits ({@link #FRACTION_BITS}), as are the points of the damage layers; the table
  * values are whole points. Two units are enemies when both owners have a player slot in the setup that is not {@link ControllerKind#NEUTRAL} and the
  * slots' teams differ. A unit can attack only a target its owner detects ({@link VisibilitySystem#isDetected}), when the game has a visibility
  * system. A unit attacks a target with the first mount of its type ({@link UnitProperties#WEAPONS}) whose weapon filter
@@ -113,6 +112,10 @@ public final class StandardCombatSystem implements CombatSystem {
      * The unit column holding the number of units a unit killed, {@code 0} for a new unit.
      */
     public static final @NotNull ColumnKey<IntColumn> KILL_COUNT = ColumnKey.ofInt("combat.kill-count", 0, ColumnReset.ON_ALLOCATE);
+    /**
+     * The unit column of the hit points, in the fixed-point unit of this system.
+     */
+    private static final @NotNull ColumnKey<IntColumn> HIT_POINTS = ColumnKey.ofInt("combat.hit-points", 0, ColumnReset.ON_ALLOCATE);
 
     /**
      * The name of the unit column of a mount's ready tick, before the mount index.
@@ -212,27 +215,6 @@ public final class StandardCombatSystem implements CombatSystem {
         return READY_TICK_COLUMNS.get(mountIndex);
     }
 
-    /**
-     * Adds the unit columns of this system to a game definition: the kill count and one ready tick column per mount index; a game that
-     * registers this system needs them.
-     *
-     * @param builder    the game definition builder
-     * @param mountCount the largest number of weapon mounts of a unit type of the mod, at least {@code 0}
-     * @throws IllegalArgumentException if a column is already added or the mount count is negative
-     * @throws IllegalStateException    if the builder is closed
-     */
-    public static void addColumns(@NotNull GameDefinition.Builder builder, int mountCount) {
-        if (mountCount < 0) {
-            throw Exceptions.newIllegalArgumentException("Invalid mount count: {0}", mountCount);
-        }
-
-        for (int mountIndex = 0; mountIndex < mountCount; mountIndex++) {
-            builder.addColumn(EntityKind.UNIT, getReadyTickColumn(mountIndex));
-        }
-
-        builder.addColumn(EntityKind.UNIT, KILL_COUNT);
-    }
-
     private static <T> @NotNull T requireAttached(@Nullable T value) {
         if (value == null) {
             throw Exceptions.newIllegalStateException("The standard combat system is not attached.");
@@ -265,6 +247,7 @@ public final class StandardCombatSystem implements CombatSystem {
     private @NotNull SplashProfile @NotNull [] splashProfiles;
     private @NotNull IntColumn @NotNull [] readyTicks;
     private @Nullable IntColumn killCounts;
+    private @Nullable IntColumn hitPoints;
 
     private @Nullable HookList<DamageScaleHook> damageScaleHooks;
     private @Nullable HookList<MissHook> missHooks;
@@ -310,6 +293,7 @@ public final class StandardCombatSystem implements CombatSystem {
         this.splashProfiles = new SplashProfile[0];
         this.readyTicks     = new IntColumn[0];
         this.killCounts     = null;
+        this.hitPoints      = null;
 
         this.damageScaleHooks = null;
         this.missHooks        = null;
@@ -326,6 +310,38 @@ public final class StandardCombatSystem implements CombatSystem {
     }
 
     /**
+     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
+     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
+     * default declares nothing.
+     * <p>
+     * Declares the unit columns of this system: the hit points, the kill count, one ready tick column per mount index up to the largest number of
+     * weapon mounts of a unit type of the content, and the patrol origin of {@link PatrolBehavior}.
+     *
+     * @param registrar receives the columns
+     */
+    @Override
+    public void declareColumns(@NotNull ColumnRegistrar registrar) {
+        ContentDefinition definition = registrar.getContent();
+        TypeRegistry<UnitType> unitRegistry = definition.getTypes(UnitType.KIND);
+        int mountCount = 0;
+
+        for (int typeIndex = 0; typeIndex < unitRegistry.getCount(); typeIndex++) {
+            List<WeaponMount> mounts = definition.getDefinition(UnitType.KIND, typeIndex).get(UnitProperties.WEAPONS);
+
+            mountCount = Math.max(mountCount, mounts != null ? mounts.size() : 0);
+        }
+
+        registrar.addColumn(Unit.KIND, HIT_POINTS);
+        registrar.addColumn(Unit.KIND, KILL_COUNT);
+
+        for (int mountIndex = 0; mountIndex < mountCount; mountIndex++) {
+            registrar.addColumn(Unit.KIND, getReadyTickColumn(mountIndex));
+        }
+
+        PatrolBehavior.declareColumns(registrar);
+    }
+
+    /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
      * Binds the content, the rule set, the unit pool with this system's columns, the miss and damage scale hooks and the visibility system if
@@ -333,7 +349,7 @@ public final class StandardCombatSystem implements CombatSystem {
      * list of the units a splash reaches, and reads the team of each player slot that is not neutral.
      *
      * @param game the game
-     * @throws IllegalArgumentException if the unit pool lacks a column of this system ({@link #addColumns}), also for a unit type with more mounts
+     * @throws IllegalArgumentException if the unit pool lacks a column of this system ({@link #declareColumns}), also for a unit type with more mounts
      *                                  than the ready tick columns, or a filter names a type that is not registered
      */
     @Override
@@ -380,13 +396,13 @@ public final class StandardCombatSystem implements CombatSystem {
         IntColumn[] mountReadyTicks = new IntColumn[mountCount];
 
         for (int mountIndex = 0; mountIndex < mountCount; mountIndex++) {
-            mountReadyTicks[mountIndex] = game.getUnits().getColumn(getReadyTickColumn(mountIndex));
+            mountReadyTicks[mountIndex] = game.getPool(Unit.KIND).getColumn(getReadyTickColumn(mountIndex));
         }
 
         this.game  = game;
         this.rules = definition.getRules();
 
-        this.units       = game.getUnits();
+        this.units       = game.getPool(Unit.KIND);
         this.unitTypes   = unitRegistry;
         this.weaponTypes = weaponRegistry;
 
@@ -402,15 +418,16 @@ public final class StandardCombatSystem implements CombatSystem {
         this.weaponFilters  = filters;
         this.splashProfiles = profiles;
         this.readyTicks     = mountReadyTicks;
-        this.killCounts     = game.getUnits().getColumn(KILL_COUNT);
+        this.killCounts     = game.getPool(Unit.KIND).getColumn(KILL_COUNT);
+        this.hitPoints      = game.getPool(Unit.KIND).getColumn(HIT_POINTS);
 
         this.damageScaleHooks = game.getHooks(DAMAGE_SCALE);
         this.missHooks        = game.getHooks(MISS);
-        this.visibility       = game.hasSystem(VisibilitySystem.KEY) ? game.getVisibility() : null;
+        this.visibility       = game.findSystem(VisibilitySystem.KEY);
 
         this.unitQuery   = new StatQuery<>(gameContent);
         this.weaponQuery = new StatQuery<>(gameContent);
-        this.splashUnits = new UnitList(game.getUnits().getCapacity());
+        this.splashUnits = new UnitList(game.getPool(Unit.KIND).getCapacity());
         this.teams       = new int[game.getPlayerCount()];
 
         Arrays.fill(this.teams, NO_TEAM);
@@ -420,6 +437,30 @@ public final class StandardCombatSystem implements CombatSystem {
                 this.teams[slot.getSlotIndex()] = slot.getTeam();
             }
         }
+    }
+
+    /**
+     * Returns the hit points of a unit, which this system keeps per unit.
+     *
+     * @param unit the unit
+     * @return the hit points with eight fraction bits ({@link #FRACTION_BITS})
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public int getHitPoints(@NotNull Unit unit) {
+        return requireAttached(this.hitPoints).get(unit.getIndex());
+    }
+
+    /**
+     * Sets the hit points of a unit, for a unit that is placed, built or healed; damage goes through {@link #dealDamage}.
+     *
+     * @param unit      the unit
+     * @param hitPoints the hit points with eight fraction bits ({@link #FRACTION_BITS})
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void setHitPoints(@NotNull Unit unit, int hitPoints) {
+        requireAttached(this.hitPoints).set(unit.getIndex(), hitPoints);
     }
 
     /**
@@ -451,7 +492,7 @@ public final class StandardCombatSystem implements CombatSystem {
      */
     @Override
     public boolean canAttack(@NotNull Unit unit, @Nullable Unit targetUnit) {
-        if (targetUnit == null || targetUnit == unit || targetUnit.getHitPoints() <= 0 || !this.isEnemy(unit, targetUnit)) {
+        if (targetUnit == null || targetUnit == unit || this.getHitPoints(targetUnit) <= 0 || !this.isEnemy(unit, targetUnit)) {
             return false;
         }
 
@@ -575,11 +616,11 @@ public final class StandardCombatSystem implements CombatSystem {
     @Override
     public boolean pursueTarget(@NotNull Unit unit, @NotNull Unit targetUnit, int instructionLimit) {
         Game attachedGame = requireAttached(this.game);
-        MovementSystem movement = attachedGame.getMovement();
+        MovementSystem movement = attachedGame.getSystem(MovementSystem.KEY);
 
         if (this.isInRange(unit, targetUnit)) {
             if (attachedGame.hasSystem(CollisionSystem.KEY)) {
-                attachedGame.getCollision().makeImmovable(unit);
+                attachedGame.getSystem(CollisionSystem.KEY).makeImmovable(unit);
             } else {
                 movement.stop(unit);
             }
@@ -587,7 +628,7 @@ public final class StandardCombatSystem implements CombatSystem {
             return true;
         }
 
-        if (unit.getTopSpeed() == 0) {
+        if (movement.getMotionState().getTopSpeed(unit) == 0) {
             return false;
         }
 
@@ -610,19 +651,19 @@ public final class StandardCombatSystem implements CombatSystem {
      */
     @Override
     public void dealDamage(@NotNull Unit targetUnit, int amount, @Nullable Unit attackerUnit, int instructionLimit) {
-        if (targetUnit.getHitPoints() <= 0) {
+        if (this.getHitPoints(targetUnit) <= 0) {
             return;
         }
 
-        if (amount < targetUnit.getHitPoints()) {
-            targetUnit.setHitPoints(targetUnit.getHitPoints() - amount);
+        if (amount < this.getHitPoints(targetUnit)) {
+            this.setHitPoints(targetUnit, this.getHitPoints(targetUnit) - amount);
 
             return;
         }
 
-        targetUnit.setHitPoints(0);
+        this.setHitPoints(targetUnit, 0);
 
-        if (attackerUnit != null && attackerUnit != targetUnit && attackerUnit.getHitPoints() > 0) {
+        if (attackerUnit != null && attackerUnit != targetUnit && this.getHitPoints(attackerUnit) > 0) {
             IntColumn kills = requireAttached(this.killCounts);
 
             kills.set(attackerUnit.getIndex(), kills.get(attackerUnit.getIndex()) + 1);
@@ -705,7 +746,7 @@ public final class StandardCombatSystem implements CombatSystem {
             this.searchingUnit = unit;
 
             try {
-                return attachedGame.getSpatialIndex().findNearest(unit.getPositionX(), unit.getPositionY(), range, this.targetFilter);
+                return attachedGame.getSystem(SpatialIndex.KEY).findNearest(unit.getPositionX(), unit.getPositionY(), range, this.targetFilter);
             } finally {
                 this.searchingUnit = null;
             }
@@ -790,7 +831,7 @@ public final class StandardCombatSystem implements CombatSystem {
 
         this.getReadyTicks(mountIndex).set(unit.getIndex(), clock.getGameTime() + Math.max(MINIMUM_COOLDOWN, cooldown));
 
-        ProjectileSystem projectiles = attachedGame.findModSystem(ProjectileSystem.KEY);
+        ProjectileSystem projectiles = attachedGame.findSystem(ProjectileSystem.KEY);
 
         if (projectiles == null || weaponTable.get(WeaponProperties.PROJECTILE, weapon) == null ||
             !projectiles.launch(weapon, unit, targetUnit, instructionLimit)) {
@@ -899,7 +940,7 @@ public final class StandardCombatSystem implements CombatSystem {
     private boolean isSplashTarget(int weaponIndex, @Nullable Unit attackerUnit, @NotNull Unit unit) {
         int typeIndex = this.getTypeIndex(unit);
 
-        if (unit == attackerUnit || unit.getHitPoints() <= 0 || typeIndex == TypeRegistry.NO_INDEX) {
+        if (unit == attackerUnit || this.getHitPoints(unit) <= 0 || typeIndex == TypeRegistry.NO_INDEX) {
             return false;
         }
 
@@ -928,7 +969,7 @@ public final class StandardCombatSystem implements CombatSystem {
      * Deals one hit's share of a weapon's damage to a unit, reduced by its damage layers and armor and changed by the damage scale hooks.
      */
     private void dealHit(@NotNull WeaponType weapon, @Nullable Unit attackerUnit, @NotNull Unit targetUnit, int share, int instructionLimit) {
-        if (targetUnit.getHitPoints() <= 0) {
+        if (this.getHitPoints(targetUnit) <= 0) {
             return;
         }
 

@@ -80,7 +80,7 @@ final class TickRunnerTest {
         new Simulation(game).tick();
 
         Assertions.assertEquals(List.of("second 1", "first 1"), log);
-        Assertions.assertSame(game.getModSystem(key).second, game.getTickRunner().getPhases().get(0));
+        Assertions.assertSame(game.getSystem(key).second, game.getTickRunner().getPhases().get(0));
     }
 
     @Test

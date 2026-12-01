@@ -11,8 +11,8 @@ import org.jetbrains.annotations.NotNull;
  * Moves units: destinations, target following, stopping, turning and the speed of a unit. Orders and other systems ask it to move a unit; it
  * asks the path finding and collision systems how.
  * <p>
- * Units are engine {@link Unit}s: the units of the engine pool, or those of a mod that pools its units itself in a subclass of {@link Unit}.
- * Positions are pixels.
+ * Units are the entities of the unit pool ({@link Unit#KIND}), of the mod's subclass if it sets one. Positions are pixels. The motion of the
+ * units is the motion state ({@link MotionState}) the implementation declares as unit columns; other systems and the client read it there.
  * <p>
  * The motion step of a tick is not an operation of the interface: the tick phase that owns the unit loop runs the motion of its movement
  * implementation (an implementation may be that phase itself), so no other system advances a unit's motion.
@@ -35,9 +35,9 @@ public interface MovementSystem extends GameSystem {
                                                                             HookComposition.FIRST_ANSWER);
 
     /**
-     * @return the number of direction steps of a full turn of the directions and headings of this system's units, clockwise from up
+     * @return the motion state of the units, with the direction resolution of this system
      */
-    int getDirectionCount();
+    @NotNull MotionState getMotionState();
 
 
     /**
@@ -68,9 +68,9 @@ public interface MovementSystem extends GameSystem {
      * Turns a unit towards a direction without moving it.
      *
      * @param unit      the unit
-     * @param direction the direction, {@code 0} up to the direction count less one ({@link #getDirectionCount})
+     * @param direction the direction, of the resolution of the motion state ({@link MotionState#getDirectionResolution()})
      */
-    void turnTo(@NotNull Unit unit, int direction);
+    void turnTo(@NotNull Unit unit, @NotNull Direction direction);
 
     /**
      * Checks whether a unit stands at its destination.

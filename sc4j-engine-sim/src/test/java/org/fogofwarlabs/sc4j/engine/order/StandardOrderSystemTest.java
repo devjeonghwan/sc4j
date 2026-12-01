@@ -45,7 +45,7 @@ final class StandardOrderSystemTest {
     @Test
     void issued_orders_replace_the_queue_and_become_current() {
         Game game = this.createGame();
-        OrderSystem orders = game.getOrders();
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
         Unit unit = this.createUnit(game, HUMAN_PLAYER);
         Unit target = this.createUnit(game, COMPUTER_PLAYER);
 
@@ -53,19 +53,18 @@ final class StandardOrderSystemTest {
 
         orders.issue(unit, this.move, 30, 40, target, INSTRUCTION_LIMIT);
 
-        Assertions.assertSame(this.move, unit.getOrderType());
-        Assertions.assertEquals(30, unit.getOrderTargetX());
-        Assertions.assertEquals(40, unit.getOrderTargetY());
-        Assertions.assertSame(target, unit.getOrderTargetUnit());
-        Assertions.assertNull(unit.getFirstOrder());
-        Assertions.assertNull(unit.getLastOrder());
+        Assertions.assertSame(this.move, orders.getOrderType(unit));
+        Assertions.assertEquals(30, orders.getOrderTargetX(unit));
+        Assertions.assertEquals(40, orders.getOrderTargetY(unit));
+        Assertions.assertSame(target, orders.getOrderTargetUnit(unit));
+        Assertions.assertEquals(0, orders.getQueuedOrderCount(unit));
         Assertions.assertEquals(ORDER_LIMIT, ((StandardOrderSystem) orders).getFreeOrderCount());
     }
 
     @Test
     void queued_orders_follow_in_order_until_the_pool_is_empty() {
         Game game = this.createGame();
-        OrderSystem orders = game.getOrders();
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
         Unit unit = this.createUnit(game, HUMAN_PLAYER);
 
         orders.issue(unit, this.move, 0, 0, null, INSTRUCTION_LIMIT);
@@ -76,28 +75,28 @@ final class StandardOrderSystemTest {
 
         orders.finishOrder(unit, INSTRUCTION_LIMIT);
 
-        Assertions.assertSame(this.stop, unit.getOrderType());
-        Assertions.assertEquals(5, unit.getOrderTargetX());
-        Assertions.assertEquals(6, unit.getOrderTargetY());
+        Assertions.assertSame(this.stop, orders.getOrderType(unit));
+        Assertions.assertEquals(5, orders.getOrderTargetX(unit));
+        Assertions.assertEquals(6, orders.getOrderTargetY(unit));
         Assertions.assertTrue(orders.queue(unit, this.stop, 9, 10, null));
 
         orders.finishOrder(unit, INSTRUCTION_LIMIT);
 
-        Assertions.assertSame(this.move, unit.getOrderType());
-        Assertions.assertEquals(7, unit.getOrderTargetX());
+        Assertions.assertSame(this.move, orders.getOrderType(unit));
+        Assertions.assertEquals(7, orders.getOrderTargetX(unit));
 
         orders.finishOrder(unit, INSTRUCTION_LIMIT);
 
-        Assertions.assertSame(this.stop, unit.getOrderType());
-        Assertions.assertEquals(9, unit.getOrderTargetX());
-        Assertions.assertNull(unit.getFirstOrder());
+        Assertions.assertSame(this.stop, orders.getOrderType(unit));
+        Assertions.assertEquals(9, orders.getOrderTargetX(unit));
+        Assertions.assertEquals(0, orders.getQueuedOrderCount(unit));
         Assertions.assertEquals(ORDER_LIMIT, ((StandardOrderSystem) orders).getFreeOrderCount());
     }
 
     @Test
     void finished_orders_return_to_the_idle_order_of_the_unit_type_for_every_owner() {
         Game game = this.createGame();
-        OrderSystem orders = game.getOrders();
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
         Unit human = this.createUnit(game, HUMAN_PLAYER);
         Unit computer = this.createUnit(game, COMPUTER_PLAYER);
 
@@ -106,17 +105,17 @@ final class StandardOrderSystemTest {
         orders.finishOrder(human, INSTRUCTION_LIMIT);
         orders.finishOrder(computer, INSTRUCTION_LIMIT);
 
-        Assertions.assertSame(this.guard, human.getOrderType());
-        Assertions.assertEquals(11, human.getOrderTargetX());
-        Assertions.assertEquals(12, human.getOrderTargetY());
-        Assertions.assertNull(human.getOrderTargetUnit());
-        Assertions.assertSame(this.guard, computer.getOrderType());
+        Assertions.assertSame(this.guard, orders.getOrderType(human));
+        Assertions.assertEquals(11, orders.getOrderTargetX(human));
+        Assertions.assertEquals(12, orders.getOrderTargetY(human));
+        Assertions.assertNull(orders.getOrderTargetUnit(human));
+        Assertions.assertSame(this.guard, orders.getOrderType(computer));
     }
 
     @Test
     void the_update_runs_the_behavior_of_the_current_order_type() {
         Game game = this.createGame();
-        OrderSystem orders = game.getOrders();
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
         Unit unit = this.createUnit(game, HUMAN_PLAYER);
 
         orders.update(unit, INSTRUCTION_LIMIT);
@@ -131,23 +130,24 @@ final class StandardOrderSystemTest {
 
         Assertions.assertEquals(2, this.moveUpdates);
         Assertions.assertEquals(INSTRUCTION_LIMIT, this.lastInstructionLimit);
-        Assertions.assertSame(this.stop, unit.getOrderType());
+        Assertions.assertSame(this.stop, orders.getOrderType(unit));
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int playerIndex) {
-        Unit unit = game.getUnits().allocate();
+        Unit unit = game.getPool(Unit.KIND).allocate();
 
         Assertions.assertNotNull(unit);
 
-        unit.setOwner(game.getPlayer(playerIndex));
-        unit.setType(this.soldier);
+        game.getUnitLifecycle().setOwner(unit, game.getPlayer(playerIndex));
+        game.getUnitLifecycle().setType(unit, this.soldier);
 
         return unit;
     }
 
     private @NotNull Game createGame() {
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).setOrders(ORDER_LIMIT).build())
+                .setCapacity(Unit.KIND, UNIT_LIMIT)
+                .setCapacity(StandardOrderSystem.QUEUED_ORDERS, ORDER_LIMIT)
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors));
 
         builder.getContent().register(this.move);
@@ -163,13 +163,13 @@ final class StandardOrderSystemTest {
         return Game.create(builder.build(), setup);
     }
 
-    private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext, Unit>> behaviors) {
+    private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext>> behaviors) {
         behaviors.register(this.move, (context, unit) -> {
             this.moveUpdates++;
             this.lastInstructionLimit = context.getInstructionLimit();
 
             if (this.moveUpdates == 2) {
-                context.getGame().getOrders().issue(unit, this.stop, 0, 0, null, context.getInstructionLimit());
+                context.getGame().getSystem(OrderSystem.KEY).issue(unit, this.stop, 0, 0, null, context.getInstructionLimit());
             }
         });
     }

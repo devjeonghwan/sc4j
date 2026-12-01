@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.collision;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
@@ -8,27 +11,22 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
+import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.UnitLayerRules;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitList;
-import org.fogofwarlabs.sc4j.engine.state.StateHash;
-import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
-import java.io.IOException;
 
 /**
  * Keeps the units of the game apart over the game's spatial index and movement system: the engine default {@link CollisionSystem}. A mod
@@ -73,9 +71,23 @@ import java.io.IOException;
  * ({@link MovementSystem#stop}), so it does not walk back.
  * <p>
  * Determinism contract: the operations and the phase draw no random value and allocate nothing; candidates are visited in spatial index order,
- * pushed units in slot order. The remembered slides and the positions of the previous phase end, in slot order, are mixed into the state hash.
+ * pushed units in slot order. The remembered slides and the positions of the previous phase end are unit columns this system declares, part of
+ * the unit pool's hash and snapshot.
  */
-public final class StandardCollisionSystem implements CollisionSystem, TickPhase, StateHashContributor, SnapshotContributor {
+public final class StandardCollisionSystem implements CollisionSystem, TickPhase {
+    /**
+     * The unit column of the remembered slide of each unit ({@link #NO_SLIDE} for none).
+     */
+    private static final @NotNull ColumnKey<IntColumn> SLIDE = ColumnKey.ofInt("collision.slide", 0, ColumnReset.ON_ALLOCATE);
+    /**
+     * The unit column of the horizontal position of each unit when the previous phase ended.
+     */
+    private static final @NotNull ColumnKey<IntColumn> ORIGIN_X = ColumnKey.ofInt("collision.origin-x", 0, ColumnReset.ON_ALLOCATE);
+    /**
+     * The unit column of the vertical position of each unit when the previous phase ended.
+     */
+    private static final @NotNull ColumnKey<IntColumn> ORIGIN_Y = ColumnKey.ofInt("collision.origin-y", 0, ColumnReset.ON_ALLOCATE);
+
     /**
      * The distance in pixels overlapping units are pushed apart per tick when the mod names none.
      */
@@ -133,7 +145,7 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
     }
 
 
-    private final @NotNull UnitBounds<Unit> bounds;
+    private final @NotNull UnitBounds bounds;
     private final int searchDistance;
     private final @Nullable TerrainGrid terrain;
     private final int pushDistance;
@@ -156,9 +168,9 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
     private int pushChangeX;
     private int pushChangeY;
 
-    private int @NotNull [] slides;
-    private int @NotNull [] originX;
-    private int @NotNull [] originY;
+    private @Nullable IntColumn slides;
+    private @Nullable IntColumn originsX;
+    private @Nullable IntColumn originsY;
 
     /**
      * Creates a {@link StandardCollisionSystem} instance without terrain; it serves nothing until it is attached.
@@ -166,7 +178,7 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
      * @param bounds         reads the bounds of a unit
      * @param searchDistance the largest distance in pixels from the requested position at which a free position is searched
      */
-    public StandardCollisionSystem(@NotNull UnitBounds<Unit> bounds, int searchDistance) {
+    public StandardCollisionSystem(@NotNull UnitBounds bounds, int searchDistance) {
         this(bounds, searchDistance, null);
     }
 
@@ -178,7 +190,7 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
      * @param searchDistance the largest distance in pixels from the requested position at which a free position is searched
      * @param terrain        the terrain a free position must be walkable on, or {@code null} for none
      */
-    public StandardCollisionSystem(@NotNull UnitBounds<Unit> bounds, int searchDistance, @Nullable TerrainGrid terrain) {
+    public StandardCollisionSystem(@NotNull UnitBounds bounds, int searchDistance, @Nullable TerrainGrid terrain) {
         this(bounds, searchDistance, terrain, DEFAULT_PUSH_DISTANCE);
     }
 
@@ -191,7 +203,7 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
      * @param pushDistance   the largest distance in pixels overlapping units are pushed apart per tick, at least {@code 1}
      * @throws IllegalArgumentException if the push distance is below {@code 1}
      */
-    public StandardCollisionSystem(@NotNull UnitBounds<Unit> bounds, int searchDistance, @Nullable TerrainGrid terrain, int pushDistance) {
+    public StandardCollisionSystem(@NotNull UnitBounds bounds, int searchDistance, @Nullable TerrainGrid terrain, int pushDistance) {
         if (pushDistance < 1) {
             throw Exceptions.newIllegalArgumentException("The push distance {0} is below 1.", pushDistance);
         }
@@ -219,32 +231,46 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
         this.pushChangeX  = 0;
         this.pushChangeY  = 0;
 
-        this.slides  = new int[0];
-        this.originX = new int[0];
-        this.originY = new int[0];
+        this.slides   = null;
+        this.originsX = null;
+        this.originsY = null;
+    }
+
+    /**
+     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
+     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
+     * default declares nothing.
+     * <p>
+     * Declares the unit columns of the remembered slide and of the position at the previous phase end.
+     *
+     * @param registrar receives the columns
+     */
+    @Override
+    public void declareColumns(@NotNull ColumnRegistrar registrar) {
+        registrar.addColumn(Unit.KIND, SLIDE);
+        registrar.addColumn(Unit.KIND, ORIGIN_X);
+        registrar.addColumn(Unit.KIND, ORIGIN_Y);
     }
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the {@link CollisionSystem#BLOCKING} hooks, the spatial index, the movement system, the unit pool and the unit type table, and holds
-     * the remembered slide and the position at the previous phase end of each pool slot.
+     * Binds the {@link CollisionSystem#BLOCKING} hooks, the spatial index, the movement system, the unit pool with the columns of the remembered
+     * slide and the position at the previous phase end of each unit, and the unit type table.
      *
      * @param game the game
      */
     @Override
     public void attach(@NotNull Game game) {
-        int slotCount = game.getUnits().getCapacity() + 1;
-
         this.blockingHooks = game.getHooks(CollisionSystem.BLOCKING);
-        this.spatialIndex  = game.getSpatialIndex();
-        this.movement      = game.getMovement();
-        this.units         = game.getUnits();
+        this.spatialIndex  = game.getSystem(SpatialIndex.KEY);
+        this.movement      = game.getSystem(MovementSystem.KEY);
+        this.units         = game.getPool(Unit.KIND);
         this.layerRules    = new UnitLayerRules(game.getContent());
 
-        this.slides  = new int[slotCount];
-        this.originX = new int[slotCount];
-        this.originY = new int[slotCount];
+        this.slides   = this.units.getColumn(SLIDE);
+        this.originsX = this.units.getColumn(ORIGIN_X);
+        this.originsY = this.units.getColumn(ORIGIN_Y);
     }
 
     /**
@@ -311,7 +337,7 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
      * Makes a unit immovable for other units: pushing does not move it until it moves again by itself.
      * <p>
      * The unit stops: its next speed becomes {@code 0}, the movement system stops it (its speed becomes {@code 0}) and sets its destination to
-     * its position, then it is marked immovable ({@link Unit#isImmovable()}).
+     * its position, then it is marked immovable ({@link MotionState#isImmovable}).
      *
      * @param unit the unit
      * @throws IllegalStateException if the system is not attached
@@ -320,10 +346,10 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
     public void makeImmovable(@NotNull Unit unit) {
         MovementSystem attachedMovement = requireAttached(this.movement);
 
-        unit.setNextSpeed(0);
+        this.getMotion().setNextSpeed(unit, 0);
         attachedMovement.stop(unit);
         attachedMovement.setDestination(unit, unit.getPositionX(), unit.getPositionY());
-        unit.setImmovable(true);
+        this.getMotion().setImmovable(unit, true);
     }
 
     /**
@@ -343,11 +369,11 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
 
         for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
             int slot = unit.getIndex();
-            int reach = (Math.max(unit.getTopSpeed(), MINIMUM_PUSH_SPEED) >> SPEED_FRACTION_BITS) + RELOCATION_MARGIN;
+            int reach = (Math.max(this.getMotion().getTopSpeed(unit), MINIMUM_PUSH_SPEED) >> SPEED_FRACTION_BITS) + RELOCATION_MARGIN;
 
-            if (Math.abs(unit.getPositionX() - this.originX[slot]) > reach || Math.abs(unit.getPositionY() - this.originY[slot]) > reach) {
-                this.originX[slot] = unit.getPositionX();
-                this.originY[slot] = unit.getPositionY();
+            if (Math.abs(unit.getPositionX() - requireAttached(this.originsX).get(slot)) > reach || Math.abs(unit.getPositionY() - requireAttached(this.originsY).get(slot)) > reach) {
+                requireAttached(this.originsX).set(slot, unit.getPositionX());
+                requireAttached(this.originsY).set(slot, unit.getPositionY());
             }
         }
 
@@ -361,50 +387,9 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
         for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
             int slot = unit.getIndex();
 
-            this.originX[slot] = unit.getPositionX();
-            this.originY[slot] = unit.getPositionY();
+            requireAttached(this.originsX).set(slot, unit.getPositionX());
+            requireAttached(this.originsY).set(slot, unit.getPositionY());
         }
-    }
-
-    /**
-     * Mixes this part of the simulation state into the hash: the remembered slide of every pool slot in slot order, then the positions at the
-     * previous phase end.
-     *
-     * @param hash the hash being computed
-     */
-    @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
-        for (int slide : this.slides) {
-            hash.mix(slide);
-        }
-
-        hash.mixArray(this.originX);
-        hash.mixArray(this.originY);
-    }
-
-    /**
-     * Writes this part of the simulation state: the slide direction and the position at the previous phase end of every unit slot.
-     *
-     * @param writer the writer of the snapshot
-     */
-    @Override
-    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-        writer.writeInts(this.slides);
-        writer.writeInts(this.originX);
-        writer.writeInts(this.originY);
-    }
-
-    /**
-     * Reads this part of the simulation state back, replacing the current values.
-     *
-     * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or holds another number of values
-     */
-    @Override
-    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        reader.readInts(this.slides);
-        reader.readInts(this.originX);
-        reader.readInts(this.originY);
     }
 
     /**
@@ -416,7 +401,7 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
      * @throws IllegalStateException if the system is not attached
      */
     public boolean isPushable(@NotNull Unit unit) {
-        if (!this.bounds.isPlaced(unit) || unit.isImmovable() || unit.getTopSpeed() == 0) {
+        if (!this.bounds.isPlaced(unit) || this.getMotion().isImmovable(unit) || this.getMotion().getTopSpeed(unit) == 0) {
             return false;
         }
 
@@ -429,9 +414,9 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
     private void separate(@NotNull SpatialIndex index, @NotNull Unit unit) {
         UnitList found = this.contacts;
         int slot = unit.getIndex();
-        int previousSlide = this.slides[slot];
+        int previousSlide = requireAttached(this.slides).get(slot);
 
-        this.slides[slot] = NO_SLIDE;
+        requireAttached(this.slides).set(slot, NO_SLIDE);
 
         this.searchedUnit = unit;
 
@@ -473,7 +458,7 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
                 int slide = unitIdle ? NO_SLIDE : this.slideAround(unit, other, horizontal, previousSlide);
 
                 if (slide != NO_SLIDE) {
-                    this.slides[slot] = slide;
+                    requireAttached(this.slides).set(slot, slide);
                 }
 
                 continue;
@@ -494,7 +479,7 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
                 int slide = this.slideAround(unit, other, horizontal, previousSlide);
 
                 if (slide != NO_SLIDE) {
-                    this.slides[slot] = slide;
+                    requireAttached(this.slides).set(slot, slide);
                 }
             } else if (!unitIdle && this.isFollowing(unit, other)) {
                 this.push(unit, horizontal, sign * push, other);
@@ -522,9 +507,9 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
      * Checks whether a moving unit follows another moving unit: both go the same way and the follower's velocity points at the other unit.
      */
     private boolean isFollowing(@NotNull Unit follower, @NotNull Unit leader) {
-        long sameWay = (long) follower.getVelocityX() * leader.getVelocityX() + (long) follower.getVelocityY() * leader.getVelocityY();
-        long towardsLeader = (long) follower.getVelocityX() * (leader.getPositionX() - follower.getPositionX()) +
-                             (long) follower.getVelocityY() * (leader.getPositionY() - follower.getPositionY());
+        long sameWay = (long) this.getMotion().getVelocityX(follower) * this.getMotion().getVelocityX(leader) + (long) this.getMotion().getVelocityY(follower) * this.getMotion().getVelocityY(leader);
+        long towardsLeader = (long) this.getMotion().getVelocityX(follower) * (leader.getPositionX() - follower.getPositionX()) +
+                             (long) this.getMotion().getVelocityY(follower) * (leader.getPositionY() - follower.getPositionY());
 
         return sameWay > 0 && towardsLeader > 0;
     }
@@ -543,7 +528,7 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
         }
 
         int axis = pushHorizontal ? SLIDE_VERTICAL : SLIDE_HORIZONTAL;
-        int crossVelocity = pushHorizontal ? unit.getVelocityY() : unit.getVelocityX();
+        int crossVelocity = pushHorizontal ? this.getMotion().getVelocityY(unit) : this.getMotion().getVelocityX(unit);
         int unitCenter = pushHorizontal ? unit.getPositionY() : unit.getPositionX();
         int otherCenter = pushHorizontal ? other.getPositionY() : other.getPositionX();
         int sign;
@@ -573,13 +558,13 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
         }
 
         // The right-hand side of a velocity (x, y) with y downward is (-y, x).
-        int sign = pushHorizontal ? Integer.signum(unit.getVelocityX()) : -Integer.signum(unit.getVelocityY());
+        int sign = pushHorizontal ? Integer.signum(this.getMotion().getVelocityX(unit)) : -Integer.signum(this.getMotion().getVelocityY(unit));
 
         this.slide(unit, other, pushHorizontal, sign);
     }
 
     private boolean isHeadOn(@NotNull Unit unit, @NotNull Unit other, boolean pushHorizontal) {
-        int velocity = pushHorizontal ? unit.getVelocityX() : unit.getVelocityY();
+        int velocity = pushHorizontal ? this.getMotion().getVelocityX(unit) : this.getMotion().getVelocityY(unit);
         int towardsOther = pushHorizontal ? other.getPositionX() - unit.getPositionX() : other.getPositionY() - unit.getPositionY();
 
         return (long) velocity * towardsOther > 0;
@@ -591,7 +576,7 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
      */
     private void slide(@NotNull Unit unit, @NotNull Unit other, boolean pushHorizontal, int sign) {
         int slot = unit.getIndex();
-        int progress = pushHorizontal ? unit.getPositionX() - this.originX[slot] : unit.getPositionY() - this.originY[slot];
+        int progress = pushHorizontal ? unit.getPositionX() - requireAttached(this.originsX).get(slot) : unit.getPositionY() - requireAttached(this.originsY).get(slot);
         int towardsOther = pushHorizontal ? other.getPositionX() - unit.getPositionX() : other.getPositionY() - unit.getPositionY();
 
         if ((long) progress * towardsOther > 0) {
@@ -643,10 +628,10 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
      */
     private int limitToSpeed(@NotNull Unit unit, boolean horizontal, int distance) {
         int slot = unit.getIndex();
-        long speed = Math.max(unit.getTopSpeed(), MINIMUM_PUSH_SPEED);
-        int along = horizontal ? unit.getPositionX() - this.originX[slot] : unit.getPositionY() - this.originY[slot];
-        long across = (long) (horizontal ? unit.getPositionY() - this.originY[slot]
-                                         : unit.getPositionX() - this.originX[slot]) << SPEED_FRACTION_BITS;
+        long speed = Math.max(this.getMotion().getTopSpeed(unit), MINIMUM_PUSH_SPEED);
+        int along = horizontal ? unit.getPositionX() - requireAttached(this.originsX).get(slot) : unit.getPositionY() - requireAttached(this.originsY).get(slot);
+        long across = (long) (horizontal ? unit.getPositionY() - requireAttached(this.originsY).get(slot)
+                                         : unit.getPositionX() - requireAttached(this.originsX).get(slot)) << SPEED_FRACTION_BITS;
         long remaining = speed * speed - across * across;
         int limit = remaining > 0 ? (int) (IntegerMathUtils.squareRoot(remaining) >> SPEED_FRACTION_BITS) : 0;
 
@@ -832,5 +817,9 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
         }
 
         return requireAttached(this.layerRules).isColliding(unit.getType(), otherUnit.getType());
+    }
+
+    private @NotNull MotionState getMotion() {
+        return requireAttached(this.movement).getMotionState();
     }
 }

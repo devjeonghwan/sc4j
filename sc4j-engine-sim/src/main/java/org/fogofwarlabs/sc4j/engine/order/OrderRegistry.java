@@ -21,7 +21,7 @@ import java.util.List;
  *
  * @param <B> the behavior type of the order system
  */
-public final class OrderRegistry<B extends OrderBehavior<?, ?>> {
+public final class OrderRegistry<B extends OrderBehavior<?>> {
     private final @NotNull TypeRegistry<OrderType> types;
 
     private final @Nullable Object @NotNull [] behaviors;

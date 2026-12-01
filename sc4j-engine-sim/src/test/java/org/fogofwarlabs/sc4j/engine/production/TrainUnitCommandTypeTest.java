@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
+import org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -62,20 +63,20 @@ final class TrainUnitCommandTypeTest {
 
         this.train.execute(game, game.getPlayer(1), this.train.create(game, producer, this.soldier));
 
-        Assertions.assertEquals(0, game.getProduction().getQueueLength(producer));
+        Assertions.assertEquals(0, game.getSystem(ProductionSystem.KEY).getQueueLength(producer));
 
         this.train.execute(game, game.getPlayer(0), this.train.create(game, producer, this.soldier));
 
-        Assertions.assertEquals(1, game.getProduction().getQueueLength(producer));
-        Assertions.assertSame(this.soldier, game.getProduction().getQueuedType(producer, 0));
+        Assertions.assertEquals(1, game.getSystem(ProductionSystem.KEY).getQueueLength(producer));
+        Assertions.assertSame(this.soldier, game.getSystem(ProductionSystem.KEY).getQueuedType(producer, 0));
 
-        this.train.execute(game, game.getPlayer(0), new TrainUnitCommand(game.getUnits().createRef(producer), 99));
+        this.train.execute(game, game.getPlayer(0), new TrainUnitCommand(game.getPool(Unit.KIND).createRef(producer), 99));
 
-        Assertions.assertEquals(1, game.getProduction().getQueueLength(producer));
+        Assertions.assertEquals(1, game.getSystem(ProductionSystem.KEY).getQueueLength(producer));
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int player, @NotNull UnitType type) {
-        Unit unit = ((StandardProductionSystem) game.getProduction()).createUnit(game.getPlayer(player), type, 20, 20, 0);
+        Unit unit = ((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).createUnit(game.getPlayer(player), type, 20, 20, 0);
 
         Assertions.assertNotNull(unit);
 
@@ -84,11 +85,11 @@ final class TrainUnitCommandTypeTest {
 
     private @NotNull Game createGame() {
         GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setLimits(new EngineLimits.Builder().setUnits(4).setOrders(4).build())
+                .setCapacity(Unit.KIND, 4)
+                .setCapacity(StandardOrderSystem.QUEUED_ORDERS, 4)
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build());
 
-        StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
         builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 512).build());
         builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
                                                                                                .set(UnitProperties.HIT_POINTS, 10)

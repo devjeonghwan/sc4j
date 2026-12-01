@@ -1,6 +1,5 @@
-package org.fogofwarlabs.sc4j.engine.entity.pool;
+package org.fogofwarlabs.sc4j.engine.entity;
 
-import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.jetbrains.annotations.NotNull;
 
 /**

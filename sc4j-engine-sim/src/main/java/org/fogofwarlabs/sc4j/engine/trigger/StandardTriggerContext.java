@@ -159,7 +159,7 @@ public final class StandardTriggerContext implements TriggerContext {
      * @return the number of units
      */
     public int countUnits(@NotNull Player player, @Nullable UnitType unitType, @Nullable UnitTag unitTag, @Nullable TriggerArea area) {
-        EntityPool<Unit> units = this.game.getUnits();
+        EntityPool<Unit> units = this.game.getPool(Unit.KIND);
         int count = 0;
 
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {

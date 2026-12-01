@@ -2,11 +2,12 @@ package org.fogofwarlabs.sc4j.launcher.peer;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientBeaconLink;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientConfiguration;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientSetup;
-import org.fogofwarlabs.sc4j.beaconlink.client.mapping.MappingProtocol;
 import org.fogofwarlabs.sc4j.beaconlink.peer.MeshPeer;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountStore;
@@ -23,12 +24,13 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.Envelope;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.NodeEndpoint;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
-import org.fogofwarlabs.sc4j.beaconlink.test.mapping.GatewayScenario;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.ChatChannel;
-import org.fogofwarlabs.sc4j.engine.net.udp.DatagramEndpoint;
-import org.fogofwarlabs.sc4j.engine.net.udp.UdpDatagramEndpoint;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
+import org.fogofwarlabs.sc4j.net.nat.mapping.MappingProtocol;
+import org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario;
+import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
+import org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -76,7 +78,7 @@ final class LauncherNodeTest {
     private static final @NotNull InetAddress MAPPED_ADDRESS = InetAddress.ofLiteral("203.0.113.7");
     private static final int MAPPING_LEASE_SECONDS = 3_600;
     private static final long QUIET_MILLIS = 1_500L;
-    private static final @NotNull RoomSettings SETTINGS = new RoomSettings("Evening game", "Ashen Ford", 1, 4);
+    private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Ashen Ford", 1, 4);
 
     /**
      * Runs a peer on its own 127.0.0.1 socket behind a firewall that drops everything it sends to one address: as a third peer it accepts
@@ -483,11 +485,11 @@ final class LauncherNodeTest {
 
         clock.advanceUntil(sessions, () -> room.getState() == HostedRoomState.PUBLISHED, "the host's room is published");
 
-        RoomSearch search = searcher.searchRooms();
+        LinkRoomSearch search = searcher.searchRooms();
 
         clock.advanceUntil(sessions, search::isComplete, "the other player's search completes");
 
-        List<LinkParticipant> hosts = search.getRooms().stream().map(FoundRoom::getHost).toList();
+        List<LinkParticipant> hosts = search.getRooms().stream().map(FoundRoom<LinkParticipant>::getHost).toList();
 
         Assertions.assertEquals(List.of(host.getParticipant()), hosts, "the other player lists the host's room");
         room.withdraw();

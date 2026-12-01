@@ -15,7 +15,10 @@ Every `public` or `protected` class, interface, constructor, method and field (c
 | `sc4j-mod-manifest` | mod manifest `sc4j-mod.json`, validation, typed settings (`SettingDefinition<T>`, `SettingKey<T>`, `SettingsSchema`, `SettingValues`) and the engine settings, versions | `sc4j-mod-manifest/api/sc4j-mod-manifest.api` |
 | `sc4j-engine-core` | JSON, fixed-point math, map grid, terrain, players, state hash, content types, session identity, resource models | `sc4j-engine-core/api/sc4j-engine-core.api` |
 | `sc4j-engine-sim` | game, units, default systems, content, animation programs, orders, commands, computer players, triggers, data pack, maps, lockstep, replays, saves | `sc4j-engine-sim/api/sc4j-engine-sim.api` |
-| `sc4j-engine-net` | datagram links, lockstep transport, payload transfer, LAN discovery, network lobby, Beacon.Link and community interfaces, channel chat | `sc4j-engine-net/api/sc4j-engine-net.api` |
+| `sc4j-net` | network layer without the simulation: datagram links and ports, game network contract, local network, room key tag, reliable stream, payload transfer, room directory | `sc4j-net/api/sc4j-net.api` |
+| `sc4j-beaconlink-api` | Beacon.Link interfaces (sessions, rooms, channels, overlay network and room directory) and community interfaces | `sc4j-beaconlink-api/api/sc4j-beaconlink-api.api` |
+| `sc4j-beaconlink-chat` | channel chat presenter and community texts by translation key with their catalog | `sc4j-beaconlink-chat/api/sc4j-beaconlink-chat.api` |
+| `sc4j-engine-net` | network game layer: lockstep transport, room model and lobby, headless network game | `sc4j-engine-net/api/sc4j-engine-net.api` |
 | `sc4j-engine-client` | client platform contracts and the headless platform, host, scenes, input, render API, projections, text, HUD, command card, console, dialogs, cursors, skins, world view, audio, video | `sc4j-engine-client/api/sc4j-engine-client.api` |
 | `sc4j-engine-client-lwjgl` | the desktop client platform `LwjglPlatform` (GLFW, OpenGL, OpenAL, Ogg Vorbis, Windows extras); its implementations are internal | `sc4j-engine-client-lwjgl/api/sc4j-engine-client-lwjgl.api` |
 | `sc4j-engine-client-ffmpeg` | the FFmpeg video decoder `FfmpegVideoDecoder` | `sc4j-engine-client-ffmpeg/api/sc4j-engine-client-ffmpeg.api` |
@@ -25,7 +28,7 @@ Every `public` or `protected` class, interface, constructor, method and field (c
 
 The mod plugin compiles a mod against these modules, the mod API that the runtime provides ([mod author guide, chapter 7.1](mod-guide.md#71-the-mods-own-build)).
 
-Published test fixtures are API too (`testImplementation testFixtures('org.fogofwarlabs.sc4j:<module>:<version>')`, listed in `<module>/api/<module>-test-fixtures.api`): `FakeInstallationRecords` (`sc4j-install`), `TestJarUtils` (`sc4j-mod-manifest`), `TestModHost` (`sc4j-engine`), `RecordingBeaconLink` and `RecordingCommunitySession` (`sc4j-engine-net`), `ManualProtocolClock` (`sc4j-beaconlink-protocol`), `ClientScenario` and the loopback NAT emulator (`sc4j-beaconlink`). Other modules publish no test fixtures.
+Published test fixtures are API too (`testImplementation testFixtures('org.fogofwarlabs.sc4j:<module>:<version>')`, listed in `<module>/api/<module>-test-fixtures.api`): `FakeInstallationRecords` (`sc4j-install`), `TestJarUtils` (`sc4j-mod-manifest`), `TestModHost` (`sc4j-engine`), `ManualNetworkClock` (`sc4j-net`), `GatewayScenario` (`sc4j-net-nat`), `RecordingBeaconLink` and `RecordingCommunitySession` (`sc4j-beaconlink-api`), `ManualProtocolClock` (`sc4j-beaconlink-protocol`), `ClientScenario` and the loopback NAT emulator (`sc4j-beaconlink`). Other modules publish no test fixtures.
 
 A listing is the `javap -protected -constants` output of the module's compiled classes, one block per class, classes and members sorted. A class is listed when it and every enclosing class are `public` or `protected`. Declaration order does not change it; compiler bridge methods appear in it. Annotations do not, so a nullability change is a contract change that review must catch (section 3.2).
 
@@ -85,8 +88,8 @@ Each format has its own version. Before 1.0 every number is 1 and a format may c
 | Format | Version | Where |
 |---|---|---|
 | Lockstep transport over datagrams: turns, resends, departures, drop agreement | 1 | `DatagramLockstepTransport.PROTOCOL_VERSION` (`sc4j-engine-net`) |
-| LAN room discovery | 1 | `LanRoomDiscovery.PROTOCOL_VERSION` (`sc4j-engine-net`) |
-| Network lobby | 1 | `NetworkLobby.PROTOCOL_VERSION` (`sc4j-engine-net`) |
+| LAN room directory | 1 | `LanRoomDirectory.PROTOCOL_VERSION` (`sc4j-net`) |
+| Network lobby, room key of the game datagrams | 1 | `JoinCheck.PROTOCOL_VERSION` (`sc4j-engine-net`, wire format in `LobbyHost`, tag in `AuthenticatedDatagramLink`) |
 | Beacon.Link protocol: envelope, messages, records, channel signals and datagrams | 1 | `Envelope.PROTOCOL_VERSION` (`sc4j-beaconlink-protocol`, [protocol reference](beaconlink/protocol.md)) |
 | Beacon.Link files: node list, learned peers, key file, account, friends and ignored players | 1 | `NodeListFile.FORMAT`, `PeerStore.FORMAT`, `IdentityKeyFileUtils.VERSION`, `AccountStore`, `PlayerListStore.FORMAT` ([protocol reference, "Files"](beaconlink/protocol.md#files)) |
 | Beacon.Link account backup (`.sc4jaccount`) | 1 | `AccountBackup.VERSION` (`sc4j-beaconlink-peer`) |

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientBeaconLink;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientConfiguration;
@@ -15,7 +16,6 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.NodeEndpoint;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.peer.LauncherNode;
 import org.fogofwarlabs.sc4j.launcher.peer.NodeRole;

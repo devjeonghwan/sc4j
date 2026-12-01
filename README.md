@@ -39,7 +39,9 @@ This repository holds the engine, the runtime, the launcher, Beacon.Link and the
 | `sc4j-mod-manifest` | mod manifest `sc4j-mod.json`, settings, versions |
 | `sc4j-engine-core` | fixed-point math, map grid, terrain, players, state hash, content types, session identity |
 | `sc4j-engine-sim` | game, units, default systems, orders, commands, data pack, maps, replays, saves |
-| `sc4j-engine-net` | datagram links, lockstep transport, LAN discovery, network lobby, Beacon.Link and community interfaces, channel chat |
+| `sc4j-net` | network layer without the simulation: datagram links and ports, local network, room key tag, reliable stream, payload transfer, room directory |
+| `sc4j-net-nat` | port mapping (PCP, NAT-PMP, UPnP) and the read-only firewall check |
+| `sc4j-engine-net` | network game layer: lockstep transport, room and lobby, headless network game |
 | `sc4j-engine-client` | platform contracts, headless platform, host, scenes, input, render API, projections, HUD, console, audio, video |
 | `sc4j-engine-client-lwjgl` | desktop platform: GLFW, OpenGL, OpenAL, Ogg Vorbis |
 | `sc4j-engine-client-ffmpeg` | FFmpeg video decoder |
@@ -51,6 +53,7 @@ This repository holds the engine, the runtime, the launcher, Beacon.Link and the
 | `sc4j-translate-service` | chat translation: model presets and their download, the Index-Translate-2B preset (llama.cpp through llama-java, GPU or CPU), the NLLB presets (SentencePiece, CTranslate2), the fastText language identifier, the service and its cache, the service on the launcher link |
 | `sc4j-catalog` | what is published: GitHub releases, the check for a newer release, the mod catalog; used by the launcher, shipped by the runtime for mods |
 | `sc4j-beaconlink-protocol`, `-peer`, `-node`, `sc4j-beaconlink` | Beacon.Link wire protocol, peer library, headless node, client |
+| `sc4j-beaconlink-api`, `sc4j-beaconlink-chat` | Beacon.Link and community interfaces; channel chat and community texts (no simulation) |
 | [`mods/`](mods/) | the demo mod |
 | [`tools/`](tools/) | `api-check` (API listings), `windows-manifest` (UTF-8 code page of the Windows programs) |
 | [`docs/`](docs/README.md) | guides; [`docs/branding/`](docs/branding/README.md): logos and the demo's launcher art |

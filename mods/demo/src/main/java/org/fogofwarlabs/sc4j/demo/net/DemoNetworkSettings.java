@@ -2,11 +2,11 @@ package org.fogofwarlabs.sc4j.demo.net;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
-import org.fogofwarlabs.sc4j.engine.net.DatagramLink;
-import org.fogofwarlabs.sc4j.engine.net.DelayedDatagramLink;
-import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
 import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
-import org.fogofwarlabs.sc4j.engine.net.udp.LanNetwork;
+import org.fogofwarlabs.sc4j.net.DatagramLink;
+import org.fogofwarlabs.sc4j.net.DelayedDatagramLink;
+import org.fogofwarlabs.sc4j.net.NetworkClock;
+import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
 import org.jetbrains.annotations.NotNull;
 
 import java.net.InetSocketAddress;

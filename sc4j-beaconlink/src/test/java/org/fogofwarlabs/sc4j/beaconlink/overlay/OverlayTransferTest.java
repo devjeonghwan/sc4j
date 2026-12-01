@@ -1,14 +1,14 @@
 package org.fogofwarlabs.sc4j.beaconlink.overlay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
-import org.fogofwarlabs.sc4j.engine.net.DatagramLink;
-import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
-import org.fogofwarlabs.sc4j.engine.net.transfer.*;
+import org.fogofwarlabs.sc4j.net.DatagramLink;
+import org.fogofwarlabs.sc4j.net.NetworkClock;
+import org.fogofwarlabs.sc4j.net.transfer.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;

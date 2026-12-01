@@ -4,6 +4,6 @@
  * controls drawn with a {@link org.fogofwarlabs.sc4j.engine.client.dialog.DialogTheme}: a chat log
  * ({@link org.fogofwarlabs.sc4j.engine.client.community.ChatLogBox}) and a table of players, channels or rooms with latency bars
  * ({@link org.fogofwarlabs.sc4j.engine.client.community.TableBox}). The channel chat is in
- * {@link org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat}. A mod with its own look keeps its drawing and uses the headless parts.
+ * {@link org.fogofwarlabs.sc4j.beaconlink.chat}. A mod with its own look keeps its drawing and uses the headless parts.
  */
 package org.fogofwarlabs.sc4j.engine.client.community;

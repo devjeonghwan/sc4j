@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.net.transport;
 
-import org.fogofwarlabs.sc4j.engine.net.reliable.RoundTripEstimator;
+import org.fogofwarlabs.sc4j.net.reliable.RoundTripEstimator;
 
 import java.io.IOException;
 

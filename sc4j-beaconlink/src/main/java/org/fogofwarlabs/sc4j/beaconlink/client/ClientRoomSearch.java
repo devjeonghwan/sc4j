@@ -1,13 +1,14 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.*;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.ModFingerprint;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomAdvertisement;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomDescription;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomKey;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
-import org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -21,7 +22,7 @@ import java.util.*;
  * estimated round trip time to its host, from the host's coordinate in the advertisement and the client's coordinate at the call. The client
  * remembers the home nodes of every room's host, which a join registers at. The number of pages per node and of rooms is bounded.
  */
-final class ClientRoomSearch implements RoomSearch, RequestOwner {
+final class ClientRoomSearch implements LinkRoomSearch, RequestOwner {
     private static final long NO_REQUEST = -1L;
     private static final int MAXIMUM_PAGES = 64;
     private static final int MAXIMUM_ROOMS = 1024;
@@ -86,7 +87,7 @@ final class ClientRoomSearch implements RoomSearch, RequestOwner {
      * @return the rooms, ordered by host and room number
      */
     @Override
-    public @NotNull List<@NotNull FoundRoom> getRooms() {
+    public @NotNull List<@NotNull FoundRoom<LinkParticipant>> getRooms() {
         return this.findRooms(true);
     }
 
@@ -97,12 +98,12 @@ final class ClientRoomSearch implements RoomSearch, RequestOwner {
      * @return the rooms, ordered by host and room number
      */
     @Override
-    public @NotNull List<@NotNull FoundRoom> getOtherRooms() {
+    public @NotNull List<@NotNull FoundRoom<LinkParticipant>> getOtherRooms() {
         return this.findRooms(false);
     }
 
-    private @NotNull List<@NotNull FoundRoom> findRooms(boolean joinable) {
-        List<FoundRoom> rooms = new ArrayList<>();
+    private @NotNull List<@NotNull FoundRoom<LinkParticipant>> findRooms(boolean joinable) {
+        List<FoundRoom<LinkParticipant>> rooms = new ArrayList<>();
 
         for (RoomAdvertisement advertisement : this.newest.values()) {
             RoomDescription description = advertisement.getDescription();
@@ -113,12 +114,13 @@ final class ClientRoomSearch implements RoomSearch, RequestOwner {
                 RoomKey key = advertisement.getKey();
                 SessionIdentity identity = BeaconLinkClient.readIdentity(fingerprint);
 
-                rooms.add(new FoundRoom(LinkParticipant.of(LinkPlayer.of(key.getHost().getBytes()), key.getConnection()), key.getNumber(),
-                                        new RoomSettings(description.getRoomName(), description.getMapName(), description.getPlayers(),
-                                                         description.getCapacity(), description.isStarted(), description.getModData()),
-                                        identity == null ? "" : identity.getModId(),
-                                        identity == null ? "" : identity.getModVersion().toString(),
-                                        description.getJoinKey(), refusal, this.client.estimateLatency(advertisement.getCoordinate())));
+                byte[] joinKey = description.getJoinKey();
+
+                rooms.add(new FoundRoom<>(LinkParticipant.of(LinkPlayer.of(key.getHost().getBytes()), key.getConnection()), key.getNumber(),
+                                          new org.fogofwarlabs.sc4j.net.discovery.RoomDescription(description.getRoomName(), "", description.getMapName(),
+                                                 description.getPlayers(), description.getCapacity(),
+                                                 description.isStarted(), joinKey != null, description.getModData()),
+                                          identity, joinKey, refusal, this.client.estimateLatency(advertisement.getCoordinate())));
             }
         }
 

@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.app;
 
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
-import org.fogofwarlabs.sc4j.beaconlink.client.firewall.FirewallState;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.NodeListProblem;
@@ -10,7 +10,6 @@ import org.fogofwarlabs.sc4j.catalog.github.ReleaseException;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseProblem;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository;
 import org.fogofwarlabs.sc4j.catalog.mods.ModRelease;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkConnectivity;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModCatalog;
@@ -36,6 +35,7 @@ import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile;
+import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationDevice;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

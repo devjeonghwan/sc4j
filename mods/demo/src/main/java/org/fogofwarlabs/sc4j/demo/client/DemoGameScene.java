@@ -23,7 +23,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
-import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMember;
+import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
@@ -92,8 +92,8 @@ public final class DemoGameScene implements ClientScene {
     /**
      * Finds the name of the room member a participant is; a participant without member is named by its number.
      */
-    private static @NotNull String findMemberName(@NotNull List<@NotNull LobbyMember> members, @NotNull LockstepPeer peer) {
-        for (LobbyMember member : members) {
+    private static @NotNull String findMemberName(@NotNull List<@NotNull RoomMember> members, @NotNull LockstepPeer peer) {
+        for (RoomMember member : members) {
             if (member.getPeer().getNumber() == peer.getNumber()) {
                 return member.getName();
             }
@@ -249,7 +249,7 @@ public final class DemoGameScene implements ClientScene {
         WaitingDialog waitingDialog = startedScreen.getScreen().getWaitingDialog();
 
         if (networkGame != null && waitingDialog != null) {
-            List<LobbyMember> members = networkGame.getStart().getMembers();
+            List<RoomMember> members = networkGame.getStart().getRoom().getMembers();
 
             waitingDialog.setPeerNames(peer -> findMemberName(members, peer));
         }

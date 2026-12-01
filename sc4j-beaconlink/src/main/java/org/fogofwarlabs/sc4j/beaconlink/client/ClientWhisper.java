@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
+import org.fogofwarlabs.sc4j.beaconlink.api.community.Whisper;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.WhisperResult;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.NodeEndpoint;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.SealedMessage;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.Whisper;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.WhisperResult;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

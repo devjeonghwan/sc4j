@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.beaconlink.overlay;
 
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
@@ -9,12 +10,15 @@ import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
-import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
-import org.fogofwarlabs.sc4j.engine.net.PeerRoute;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.engine.net.transport.DatagramLockstepTransport;
+import org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute;
 import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
+import org.fogofwarlabs.sc4j.engine.session.SessionRules;
+import org.fogofwarlabs.sc4j.net.NetworkClock;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
+import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -28,14 +32,16 @@ import java.util.List;
 import java.util.SplittableRandom;
 
 /**
- * Tests the engine's network lobby over the Beacon.Link overlay on 127.0.0.1 behind emulated NATs: a published room is the lobby, three
- * members whose symmetric pair has no direct path hold channels to each other through the host, a joiner without the map receives it over
- * the lobby port, the host starts only once the members are ready and connected, every member's start names the same session and
+ * Tests the engine's room lobby over the Beacon.Link overlay on 127.0.0.1 behind emulated NATs: the host publishes its room in the
+ * Beacon.Link room directory, which accepts the joiners into the overlay, three members whose symmetric pair has no direct path hold channels
+ * to each other through the host, a joiner without the map receives it over the transfer port, the host starts only once the members are
+ * ready and connected, every member's start names the same session and
  * participants, and the lockstep transports of the start carry the same turns in the same order at every member, also when two members are
  * connections of one account; a join the host refuses ends with its reason, and a join of a pair that cannot connect ends with the failure.
  */
 final class OverlayLobbyTest {
     private static final @NotNull SessionIdentity IDENTITY = ClientScenario.createIdentity("1.0.0");
+    private static final @NotNull SessionIdentity NEWER_IDENTITY = ClientScenario.createIdentity("1.0.1");
     private static final long CHANNEL_STEP_MILLIS = 100L;
     private static final long CONNECT_MILLIS = 30_000L;
     private static final long GAME_MILLIS = 60_000L;
@@ -131,7 +137,7 @@ final class OverlayLobbyTest {
         return turn;
     }
 
-    private static @NotNull NetworkGameStart<LinkParticipant> requireStart(@NotNull NetworkLobby<LinkParticipant> lobby) {
+    private static @NotNull NetworkGameStart<LinkParticipant> requireStart(@NotNull GameLobby<LinkParticipant> lobby) {
         NetworkGameStart<LinkParticipant> start = lobby.getStart();
 
         Assertions.assertNotNull(start, "the member's lobby started");
@@ -145,7 +151,7 @@ final class OverlayLobbyTest {
     private final @NotNull GameSetupCodec codec;
     private final @NotNull MemoryMaps hostMaps;
     private final @NotNull MapReference map;
-    private final @NotNull List<@NotNull NetworkLobby<LinkParticipant>> lobbies;
+    private final @NotNull List<@NotNull GameLobby<LinkParticipant>> lobbies;
 
     OverlayLobbyTest() {
         byte[] mapContents = new byte[MAP_LENGTH];
@@ -164,7 +170,7 @@ final class OverlayLobbyTest {
 
     @AfterEach
     void closeScenario() {
-        for (NetworkLobby<LinkParticipant> lobby : this.lobbies) {
+        for (GameLobby<LinkParticipant> lobby : this.lobbies) {
             lobby.close();
         }
 
@@ -180,15 +186,15 @@ final class OverlayLobbyTest {
         return client;
     }
 
-    private @NotNull NetworkLobby<LinkParticipant> host(@NotNull BeaconLinkClient host) throws IOException {
-        HostedRoom room = host.publishRoom(new RoomSettings("Evening game", this.map.getName(), 1, ROOM_CAPACITY));
-
-        this.scenario.await(() -> room.getState() == HostedRoomState.PUBLISHED, "the room is published");
-
-        NetworkLobby<LinkParticipant> lobby = NetworkLobby.host(room, new LinkNetwork(host), this.clock, "host", IDENTITY, this.codec, this.hostMaps,
-                                                                this.map, new int[]{FIRST_SLOT, SECOND_SLOT}, ROOM_CAPACITY);
+    private @NotNull LobbyHost<LinkParticipant> host(@NotNull BeaconLinkClient host) throws IOException {
+        LinkNetwork network = new LinkNetwork(host);
+        RoomState room = RoomState.create(this.map, List.of(RoomSlot.open(FIRST_SLOT, FIRST_SLOT, FIRST_SLOT), RoomSlot.open(SECOND_SLOT, SECOND_SLOT, SECOND_SLOT)),
+                                          ROOM_CAPACITY, GameOptions.DEFAULTS, SessionRules.turnBased(new TurnSchedule(FRAMES_PER_TURN, LATENCY_TURNS)));
+        LobbyHost<LinkParticipant> lobby = new LobbyHost<>(network, this.clock, IDENTITY, this.codec, this.hostMaps, new StandardRoomRules(), room, "host", "");
+        HostedRoom published = (HostedRoom) lobby.publish(new LinkRoomDirectory(network), "Evening game");
 
         this.lobbies.add(lobby);
+        this.scenario.await(() -> published.getState() == HostedRoomState.PUBLISHED, "the room is published");
         this.scenario.addPollAction(lobby::poll);
 
         return lobby;
@@ -197,14 +203,16 @@ final class OverlayLobbyTest {
     /**
      * Joins the room of a host found by the host's own search, which lists the rooms of the host's mod identity.
      */
-    private @NotNull NetworkLobby<LinkParticipant> join(@NotNull BeaconLinkClient host, @NotNull BeaconLinkClient joiner, @NotNull String name) throws IOException {
-        RoomSearch search = host.searchRooms();
+    private @NotNull LobbyGuest<LinkParticipant> join(@NotNull BeaconLinkClient host, @NotNull BeaconLinkClient joiner, @NotNull String name) throws IOException {
+        LinkRoomSearch search = host.searchRooms();
 
         this.scenario.await(search::isComplete, "the search completes");
 
-        FoundRoom found = search.getRooms().getFirst();
-        NetworkLobby<LinkParticipant> lobby = NetworkLobby.join(joiner.joinRoom(found), new LinkNetwork(joiner), this.clock, name, IDENTITY, this.codec,
-                                                                new MemoryMaps());
+        FoundRoom<LinkParticipant> found = search.getRooms().getFirst();
+        LinkNetwork network = new LinkNetwork(joiner);
+        RoomJoin<LinkParticipant> join = new LinkRoomDirectory(network).join(found, "");
+        LobbyGuest<LinkParticipant> lobby = new LobbyGuest<>(network, join, this.clock, name.equals("newer") ? NEWER_IDENTITY : IDENTITY, this.codec,
+                                                             new MemoryMaps(), name);
 
         this.lobbies.add(lobby);
         this.scenario.addPollAction(lobby::poll);
@@ -212,9 +220,9 @@ final class OverlayLobbyTest {
         return lobby;
     }
 
-    private void awaitMapPresent(@NotNull NetworkLobby<LinkParticipant> lobby) throws IOException {
+    private void awaitMapPresent(@NotNull GameLobby<LinkParticipant> lobby) throws IOException {
         this.scenario.advanceUntil(() -> {
-            LobbyMember local = lobby.getLocalMember();
+            RoomMember local = lobby.getLocalMember();
 
             return local != null && local.getMapState() == LobbyMapState.PRESENT;
         }, CONNECT_MILLIS, CHANNEL_STEP_MILLIS, "the joiner has the room's map");
@@ -251,30 +259,25 @@ final class OverlayLobbyTest {
      * the start reaches everybody with the same session and participants, and the lockstep transports carry every turn to every member.
      */
     private void playGame(@NotNull BeaconLinkClient host, @NotNull BeaconLinkClient first, @NotNull BeaconLinkClient second) throws IOException {
-        NetworkLobby<LinkParticipant> hostLobby = this.host(host);
-        NetworkLobby<LinkParticipant> firstLobby = this.join(host, first, "first");
+        LobbyHost<LinkParticipant> hostLobby = this.host(host);
+        LobbyGuest<LinkParticipant> firstLobby = this.join(host, first, "first");
 
         this.awaitMapPresent(firstLobby);
 
-        NetworkLobby<LinkParticipant> secondLobby = this.join(host, second, "second");
+        LobbyGuest<LinkParticipant> secondLobby = this.join(host, second, "second");
 
         this.awaitMapPresent(secondLobby);
 
-        for (NetworkLobby<LinkParticipant> lobby : List.of(firstLobby, secondLobby, hostLobby)) {
-            lobby.setReady(true);
+        for (GameLobby<LinkParticipant> lobby : List.of(firstLobby, secondLobby, hostLobby)) {
+            lobby.request(RoomChange.ready(true));
         }
 
         this.scenario.advanceUntil(hostLobby::isReadyToStart, CONNECT_MILLIS, CHANNEL_STEP_MILLIS, "every member is ready and connected");
 
-        Assertions.assertEquals(ROOM_CAPACITY, hostLobby.getMembers().size());
+        Assertions.assertEquals(ROOM_CAPACITY, hostLobby.getRoom().getMembers().size());
         Assertions.assertTrue(first.getOverlay().getParticipants().contains(second.getParticipant()), "the joiners hold a channel to each other");
 
-        GameSetup setup = new GameSetup.Builder(this.map)
-                .addPlayer(new PlayerSlot(FIRST_SLOT, ControllerKind.HUMAN, 0, 0, null))
-                .addPlayer(new PlayerSlot(SECOND_SLOT, ControllerKind.HUMAN, 1, 1, null))
-                .setSeed(SEED)
-                .build();
-        NetworkGameStart<LinkParticipant> hostStart = hostLobby.start(setup, new TurnSchedule(FRAMES_PER_TURN, LATENCY_TURNS));
+        NetworkGameStart<LinkParticipant> hostStart = hostLobby.start(SEED);
 
         this.scenario.advanceUntil(() -> firstLobby.getLobbyState() == LobbyState.STARTED && secondLobby.getLobbyState() == LobbyState.STARTED,
                                    CONNECT_MILLIS, CHANNEL_STEP_MILLIS, "the start reaches every member");
@@ -288,6 +291,7 @@ final class OverlayLobbyTest {
             NetworkGameStart<LinkParticipant> start = starts.get(index);
 
             Assertions.assertEquals(hostStart.getSessionId(), start.getSessionId());
+            Assertions.assertFalse(start.isAuthenticatedByRoomKey(), "the channels of Beacon.Link authenticate the game datagrams");
             Assertions.assertEquals(participants, start.getRoutes().stream().map(PeerRoute::getAddress).toList());
             Assertions.assertEquals(index, start.getLocalPeer().getNumber());
 
@@ -319,8 +323,8 @@ final class OverlayLobbyTest {
         PeerSocket node = this.scenario.openNode(ClientScenario.createNodeConfiguration());
         BeaconLinkClient host = this.openClient(node, NatType.FULL_CONE, IDENTITY);
         BeaconLinkClient joiner = this.openClient(node, NatType.PORT_RESTRICTED, ClientScenario.createIdentity("1.0.1"));
-        NetworkLobby<LinkParticipant> hostLobby = this.host(host);
-        NetworkLobby<LinkParticipant> lobby = this.join(host, joiner, "newer");
+        LobbyHost<LinkParticipant> hostLobby = this.host(host);
+        LobbyGuest<LinkParticipant> lobby = this.join(host, joiner, "newer");
 
         this.scenario.advanceUntil(() -> lobby.getLobbyState() != LobbyState.JOINING, CONNECT_MILLIS, CHANNEL_STEP_MILLIS, "the join ends");
 
@@ -330,7 +334,7 @@ final class OverlayLobbyTest {
         Assertions.assertEquals(JoinRefusal.MOD_VERSION, lobby.getRefusal());
         Assertions.assertNotNull(failure);
         Assertions.assertEquals(LobbyFailureKind.REFUSED, failure.getKind());
-        Assertions.assertEquals(1, hostLobby.getMembers().size());
+        Assertions.assertEquals(1, hostLobby.getRoom().getMembers().size());
     }
 
     @Test
@@ -341,7 +345,7 @@ final class OverlayLobbyTest {
 
         this.host(host);
 
-        NetworkLobby<LinkParticipant> lobby = this.join(host, joiner, "joiner");
+        LobbyGuest<LinkParticipant> lobby = this.join(host, joiner, "joiner");
 
         this.scenario.advanceUntil(() -> lobby.getLobbyState() != LobbyState.JOINING, CONNECT_MILLIS, CHANNEL_STEP_MILLIS, "the join ends");
 

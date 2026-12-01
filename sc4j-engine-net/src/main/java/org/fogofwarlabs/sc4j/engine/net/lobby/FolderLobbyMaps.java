@@ -14,7 +14,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Gives a {@link NetworkLobby} the maps of the {@link MapFolders} of a mod, the engine's default {@link LobbyMaps}: a map is any file in the
+ * Gives a lobby the maps of the {@link MapFolders} of a mod, the engine's default {@link LobbyMaps}: a map is any file in the
  * read folders whose contents have the reference's digest, whatever the file's name, and a received map is saved in the save folder under the
  * reference's name and the mod's map file extension ({@link MapFolders#saveFile}). A mod's files give its default folders
  * ({@link MapFolders#of(org.fogofwarlabs.sc4j.install.ModFiles)}).

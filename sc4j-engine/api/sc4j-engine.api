@@ -124,25 +124,25 @@ public final class org.fogofwarlabs.sc4j.engine.client.community.ChatLogBox exte
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.community.RoomFilter {
+  public <A> java.util.List<org.fogofwarlabs.sc4j.net.discovery.FoundRoom<A>> select(java.util.List<org.fogofwarlabs.sc4j.net.discovery.FoundRoom<A>>);
+  public <A> java.util.List<org.fogofwarlabs.sc4j.net.discovery.FoundRoom<A>> select(java.util.List<org.fogofwarlabs.sc4j.net.discovery.FoundRoom<A>>, org.fogofwarlabs.sc4j.engine.client.community.RoomFilter$ModFilter);
   public boolean isClosedRoomsShown();
   public int getMaximumCapacity();
   public java.lang.String getQuery();
-  public java.util.List<org.fogofwarlabs.sc4j.engine.net.beaconlink.FoundRoom> select(java.util.List<org.fogofwarlabs.sc4j.engine.net.beaconlink.FoundRoom>);
-  public java.util.List<org.fogofwarlabs.sc4j.engine.net.beaconlink.FoundRoom> select(java.util.List<org.fogofwarlabs.sc4j.engine.net.beaconlink.FoundRoom>, org.fogofwarlabs.sc4j.engine.client.community.RoomFilter$ModFilter);
   public org.fogofwarlabs.sc4j.engine.client.community.RoomFilter();
-  public org.fogofwarlabs.sc4j.engine.net.beaconlink.LatencyClass getWorstLatency();
+  public org.fogofwarlabs.sc4j.net.LatencyClass getWorstLatency();
   public static final int ANY_CAPACITY = 0;
   public void copy(org.fogofwarlabs.sc4j.engine.client.community.RoomFilter);
   public void reset();
   public void setClosedRoomsShown(boolean);
   public void setMaximumCapacity(int);
   public void setQuery(java.lang.String);
-  public void setWorstLatency(org.fogofwarlabs.sc4j.engine.net.beaconlink.LatencyClass);
+  public void setWorstLatency(org.fogofwarlabs.sc4j.net.LatencyClass);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.community.RoomFilter$ModFilter {
-  public default boolean accepts(org.fogofwarlabs.sc4j.engine.net.beaconlink.FoundRoom);
-  public default java.util.List<java.lang.String> getSearchTexts(org.fogofwarlabs.sc4j.engine.net.beaconlink.FoundRoom);
+  public default boolean accepts(org.fogofwarlabs.sc4j.net.discovery.FoundRoom<?>);
+  public default java.util.List<java.lang.String> getSearchTexts(org.fogofwarlabs.sc4j.net.discovery.FoundRoom<?>);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.community.TableBox extends org.fogofwarlabs.sc4j.engine.client.dialog.Control {
@@ -169,8 +169,8 @@ public final class org.fogofwarlabs.sc4j.engine.client.community.TableRow {
   public int hashCode();
   public java.lang.String toString();
   public java.util.List<java.lang.String> getCells();
-  public org.fogofwarlabs.sc4j.engine.client.community.TableRow(java.util.List<java.lang.String>, int, org.fogofwarlabs.sc4j.engine.net.beaconlink.LatencyClass);
-  public org.fogofwarlabs.sc4j.engine.net.beaconlink.LatencyClass getLatency();
+  public org.fogofwarlabs.sc4j.engine.client.community.TableRow(java.util.List<java.lang.String>, int, org.fogofwarlabs.sc4j.net.LatencyClass);
+  public org.fogofwarlabs.sc4j.net.LatencyClass getLatency();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.lobby.RecentMaps {
@@ -278,13 +278,13 @@ public final class org.fogofwarlabs.sc4j.engine.mod.ModRun {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.mod.ModServices {
-  public org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink findBeaconLink();
+  public org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink findBeaconLink();
   public static final org.fogofwarlabs.sc4j.engine.mod.ModServices NONE;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.mod.ModServices$Builder {
   public org.fogofwarlabs.sc4j.engine.mod.ModServices build();
-  public org.fogofwarlabs.sc4j.engine.mod.ModServices$Builder setBeaconLink(org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink);
+  public org.fogofwarlabs.sc4j.engine.mod.ModServices$Builder setBeaconLink(org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink);
   public org.fogofwarlabs.sc4j.engine.mod.ModServices$Builder();
 }
 
@@ -337,7 +337,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions {
 }
 
 public interface org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$BeaconLinkFactory {
-  public abstract org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink create(org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity);
+  public abstract org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink create(org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder {
@@ -376,7 +376,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity impleme
 public final class org.fogofwarlabs.sc4j.engine.mod.task.NetworkTestTask implements org.fogofwarlabs.sc4j.engine.mod.HeadlessTask {
   public java.lang.String getName();
   public org.fogofwarlabs.sc4j.engine.mod.task.NetworkTestTask();
-  public static <A> java.util.List<java.lang.Long> play(org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.engine.net.GameNetwork<A>, org.fogofwarlabs.sc4j.engine.net.GameNetwork<A>, A, org.fogofwarlabs.sc4j.engine.game.MapReference, long, int, org.fogofwarlabs.sc4j.engine.session.SessionRules) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
+  public static <A> java.util.List<java.lang.Long> play(org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.net.GameNetwork<A>, org.fogofwarlabs.sc4j.net.GameNetwork<A>, A, org.fogofwarlabs.sc4j.engine.game.MapReference, long, int, org.fogofwarlabs.sc4j.engine.session.SessionRules) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
   public static final int DEFAULT_TICKS = 1000;
   public static final int LATENCY_TURNS = 2;
   public static final int TICKS_PER_TURN = 2;
@@ -387,7 +387,6 @@ public final class org.fogofwarlabs.sc4j.engine.mod.task.NetworkTestTask impleme
   public static final java.lang.String TICKS_OPTION = "--ticks";
   public static final java.lang.String TICK_HASHES_OPTION = "--tick-hashes";
   public static final long DEFAULT_SEED = 1l;
-  public static final long DEPARTURE_MILLIS = 2000l;
   public static final long TIMEOUT_MILLIS = 60000l;
   public void run(org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.engine.mod.LaunchRequest) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
 }

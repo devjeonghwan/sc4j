@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.mod.host;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.engine.client.app.ClientFactory;
 import org.fogofwarlabs.sc4j.engine.client.app.ClientShell;
 import org.fogofwarlabs.sc4j.engine.client.ffmpeg.FfmpegVideoDecoder;
@@ -15,7 +16,6 @@ import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.mod.task.NetworkTestTask;
 import org.fogofwarlabs.sc4j.engine.mod.task.PlayReplayTask;
 import org.fogofwarlabs.sc4j.engine.mod.task.SimulateTask;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;

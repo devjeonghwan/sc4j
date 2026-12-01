@@ -1,13 +1,13 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkNode;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkNodeState;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.coordinate.CoordinateReport;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKey;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.*;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkNode;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkNodeState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

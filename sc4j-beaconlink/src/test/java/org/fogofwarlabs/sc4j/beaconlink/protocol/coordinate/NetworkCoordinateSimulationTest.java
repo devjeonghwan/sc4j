@@ -1,13 +1,16 @@
 package org.fogofwarlabs.sc4j.beaconlink.protocol.coordinate;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientConfiguration;
 import org.fogofwarlabs.sc4j.beaconlink.peer.configuration.PeerConfiguration;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.test.ManualProtocolClock;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
 import org.fogofwarlabs.sc4j.beaconlink.test.simulation.*;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
+import org.fogofwarlabs.sc4j.net.LatencyEstimate;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -46,7 +49,7 @@ final class NetworkCoordinateSimulationTest {
     private static final double MEDIAN = 0.5;
     private static final double NINETIETH = 0.9;
     private static final long NANOS_PER_MILLI = 1_000_000L;
-    private static final @NotNull RoomSettings SETTINGS = new RoomSettings("Latency room", "Ashen Ford", 1, 4);
+    private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Latency room", "Ashen Ford", 1, 4);
     private static final @Nullable NatType @NotNull [] PEER_NAT_MIX = {null, null, null, null, null, NatType.FULL_CONE, NatType.ADDRESS_RESTRICTED,
                                                                        NatType.PORT_RESTRICTED, NatType.PORT_RESTRICTED, NatType.SYMMETRIC};
     private static final @Nullable NatType @NotNull [] CLIENT_NAT_MIX = {null, NatType.PORT_RESTRICTED, NatType.ADDRESS_RESTRICTED,
@@ -128,7 +131,7 @@ final class NetworkCoordinateSimulationTest {
 
         network.run(ROOM_SETTLE_MILLIS);
 
-        List<RoomSearch> searches = new ArrayList<>();
+        List<LinkRoomSearch> searches = new ArrayList<>();
 
         for (SimulatedClient searcher : clients.subList(HOST_COUNT, CLIENT_COUNT)) {
             searches.add(searcher.getClient().searchRooms());
@@ -152,7 +155,7 @@ final class NetworkCoordinateSimulationTest {
         for (int index = 0; index < searches.size(); index++) {
             SimulatedClient searcher = clients.get(HOST_COUNT + index);
 
-            for (FoundRoom room : searches.get(index).getRooms()) {
+            for (FoundRoom<LinkParticipant> room : searches.get(index).getRooms()) {
                 SimulatedClient host = hosts.get(room.getHost());
                 LatencyEstimate estimate = room.getLatencyEstimate();
 

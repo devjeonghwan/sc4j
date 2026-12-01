@@ -370,7 +370,7 @@ for (String file : List.of("maps/first-field.json")) {
 |---|---|---|
 | `simulate` | `--map`, `--seed`, `--ticks`, `--tick-hashes <file>`, `--outcome <file>`, `--record <file>` | 끝나거나 틱 수에 이를 때까지 컴퓨터 플레이어 게임 |
 | `play-replay` | 런타임 `--replay`, `--tick-hashes`, `--outcome` | 엔진 리플레이를 재생하고 체크포인트가 다르면 실패 |
-| `network-test` | `--map`, `--seed`, `--ticks`, `--rollback`, `--tick-hashes` | 한 프로세스에서 루프백 LAN 네트워크 둘로 호스트와 손님(`NetworkTestTask.play`는 어떤 `GameNetwork`든), 해시가 다르면 실패 |
+| `network-test` | `--map`, `--seed`, `--ticks`, `--rollback`, `--tick-hashes` | 한 프로세스에서 루프백 LAN 네트워크 둘로 호스트(`LobbyHost`)와 손님(`LobbyGuest`)을 `NetworkGame` 둘로 실행(`NetworkTestTask.play`는 어떤 `GameNetwork`든), 해시가 다르면 실패 |
 
 데모: [`DemoNetworkTask`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/DemoNetworkTask.java)(`network-game`). `--host`와 런타임의 `--join`, 그리고 `--seed <host:port>`와 함께 `--beaconlink-host`, `--beaconlink-join`은 런타임 둘의 데모 네트워크 게임을 진행합니다.
 
@@ -421,26 +421,30 @@ for (String file : List.of("maps/first-field.json")) {
 
 `sc4j-engine-net`은 락스텝 게임을 실행합니다. 모든 컴퓨터가 시뮬레이션을 실행하고 턴마다 커맨드를 주고받습니다.
 
+모듈: `sc4j-net`은 시뮬레이션 없는 네트워크 계층입니다(패키지 `org.fogofwarlabs.sc4j.net`: 링크, 포트, `udp`, `reliable`, `transfer`, `discovery`). `sc4j-engine-net`은 그 위의 게임 계층입니다(`engine.net.transport`, `engine.net.lobby`, `engine.net.game`). `sc4j-beaconlink-api`에는 Beacon.Link와 커뮤니티 인터페이스(`beaconlink.api`, `beaconlink.api.community`)가, `sc4j-beaconlink-chat`에는 채널 채팅(`beaconlink.chat`)이 있습니다. `sc4j-net-nat`은 Beacon.Link 클라이언트와 런처를 위해 포트를 매핑하고 방화벽을 확인합니다. 모드는 이 모두를 `sc4j-engine`을 통해 받습니다.
+
 - `GameNetwork<A>`: 포트로 나눠 쓰는 데이터그램 링크 하나(`DatagramPorts`), 주소의 와이어 형식(`AddressCodec`), 피어 도달 가능 여부(`PeerReachability`). `LanNetwork`는 UDP 소켓 하나입니다(호스트는 포트 6120, `LanNetwork.DEFAULT_PORT`). `LinkNetwork`는 Beacon.Link 세션입니다. 포트: 1 로비, 2 게임, 3 전송, 4 방 탐색. 16부터 255(`GameNetwork.FIRST_MOD_PORT`)는 모드의 것입니다.
+- LAN의 게임 데이터그램: `GameNetwork.isAuthenticated()`는 `LanNetwork`에서 `false`, `LinkNetwork`에서 `true`입니다(채널이 암호화됨). 자체 인증이 없는 네트워크에서는 호스트가 시작할 때 32바이트 방 키를 뽑아 시작 메시지와 함께 보냅니다. 그 뒤 모든 게임 데이터그램 끝에 16바이트 태그(키로 만든 HMAC-SHA256의 앞부분, `AuthenticatedDatagramLink`)가 붙고, 올바른 태그가 없는 데이터그램은 버려집니다. 태그는 `NetworkGameStart.createTransport`가 붙이며, `isAuthenticatedByRoomKey()`로 확인합니다. 태그는 로비에 참여하지 않은 컴퓨터를 막을 뿐이며, 로비 자체는 암호화되지 않습니다.
 - `ReliableStream`, `ReliablePort`, `MessageFraming`: 어떤 링크 위에서든 순서와 확인 응답이 있는 메시지(로비가 사용). `RoundTripEstimator`가 재전송 시간을 정합니다.
-- `NetworkLobby.host(network, ...)`, `NetworkLobby.join(network, hostAddress, ...)`: 멤버, 슬롯, 진영, 준비 표시, 맵 전송(`LobbyMaps`. 기본 `FolderLobbyMaps`는 `MapFolders.of(context.getFiles())` 위에서 `maps/`의 맵을 다이제스트로 찾고 받은 맵을 `maps/downloads/`에 저장), 시작(`NetworkGameStart`). 다른 정체성은 거부합니다. `getFailure()`(`LobbyFailure`)는 참가가 끝난 이유를 클라이언트가 표시할 값으로 줍니다.
-- `NetworkLobby.start(setup, SessionRules)`: 세션 규칙(`SessionRules.turnBased` 또는 `tickStamped`). `NetworkGameStart.createTransport(network, clock, timeouts)`와 `createNetworkSession`이 전송과 규칙이 정한 세션을 만듭니다.
+- `RoomDirectory<A>`(패키지 `discovery`): `publish(RoomDescription, password)`는 `PublishedRoom`을, `search()`는 `RoomSearch<A>`를(`getRooms()` 자기 정체성, `getOtherRooms()` 다른 버전과 `FoundRoom.getJoinRefusal()`, `isComplete()`), `join(room, password)`는 `RoomJoin<A>`를 반환합니다. 소유자가 `poll()`을 호출합니다. `LanRoomDirectory(network, clock, identity)`는 루프백과 모든 브로드캐스트 주소의 포트 6120(또는 주어진 대상)에 스스로 질의합니다. `LinkRoomDirectory(linkNetwork)`는 Beacon.Link 위의 같은 것입니다. 입력한 주소에는 `RoomJoin.direct(address, password)`로 참가합니다. `RoomDescription`: 방, 호스트, 맵 이름, 멤버 수, 정원, 시작 여부, 비공개 여부, 최대 64바이트의 모드 데이터.
+- `RoomState`(패키지 `lobby`): `GameSetup`의 초안이며 모든 멤버에게 같습니다: 맵, `RoomSlot`(`SlotState` `OPEN`, `CLOSED`, `HUMAN`, `COMPUTER`. 팀, 색, 진영), `RoomMember`(슬롯이 없는 멤버는 관전), 정원, `GameOptions`, `SessionRules`. `RoomChange.takeSlot`, `observe`, `ready`, `faction`, `team`, `color`. 호스트만: `slotState`, `map`, `option`, `options`, `rules`. `RoomRules`(기본 `StandardRoomRules`, 모드가 확장)가 `allows`, `isReadyToStart`, `createSetup(room, seed)`, 게시할 모드 데이터(`describe`)를 정합니다. 모드의 옵션(턴 속도, 게임 속도)은 방으로 전하며 네트워크의 방 데이터로 전하지 않습니다.
+- `LobbyHost(network, clock, identity, setupCodec, maps, rules, room, name, password)`와 `LobbyGuest(network, join, clock, identity, setupCodec, maps, name)`: 네트워크 로비 포트 위의 `GameLobby<A>`. `request(RoomChange)`, `sendChat(text)`, `getChat()`, 호스트의 `kick(peer)`, `publish(directory, roomName)`(설명을 최신으로 유지하고 시작 때 철회), `isReadyToStart()`, `start(seed)`(`NetworkGameStart`). `JoinCheck`는 다른 프로토콜, 다른 정체성, 시작했거나 가득 찬 방, 틀린 비밀번호를 거부합니다(`JoinRefusal`). `getFailure()`(`LobbyFailure`: `REFUSED`, `HOST_UNREACHABLE`, `MEMBER_UNREACHABLE`, `CONNECTION_LOST`, `KICKED`)는 참가가 끝난 이유를 줍니다. `MapExchange`는 없는 맵을 전송 포트로 보냅니다(`LobbyMaps`. 기본 `FolderLobbyMaps`는 `MapFolders.of(context.getFiles())` 위에서 `maps/`의 맵을 다이제스트로 찾고 받은 맵을 `maps/downloads/`에 저장). `MeshCheck`(멤버끼리 연결하고 닿는 멤버를 보고하며, 호스트는 모든 쌍이 닿으면 시작)는 모드 자체 로비에서도 쓸 수 있도록 공개입니다.
+- `NetworkGame<A>(lobby, clock, NetworkGameFactory)`(패키지 `game`): 헤드리스 구동기. `poll()`은 네트워크, 로비, 전송을 순서대로 실행하고 시작 때 게임, 전송, 세션을 만듭니다. 호스트의 `start(seed)`, `runTick()`, `update()`, `leave()`, `isFinished()`, `finish()`(이탈이 확인될 때까지 최대 2초 응답). 팩터리는 `createGame(setup)`, `getCommands()`와 선택적으로 게임 링크와 시간 제한을 줍니다.
 - `DatagramLockstepTransport`(턴 방식 `ResendDelivery`, 틱 스탬프 방식 `RedundantDelivery`), `NetworkSession`(`LockstepSession`, `RollbackSession`): 입력. `SessionFactory.createNetwork`가 게임을 실행합니다. 이탈, 대기, 탈락은 락스텝 코어의 `TurnBarrier`가 정하며 `InMemoryLockstepNetwork`에서도 같습니다.
 - `TransferService.open(network, clock)`: 이어받기와 다이제스트 확인이 있는 페이로드(맵, 리플레이) 전송.
-- 방 탐색 포트의 `LanRoomDiscovery`: LAN 방.
 - Beacon.Link(`ModRun.getServices().findBeaconLink()`): 인터넷 방과 커뮤니티. 실패 값(`JoinRefusal`, `ChannelFailure`, `LinkFailure`)에는 번역 키(`getTranslationKey()`)가 있습니다.
 - `LockstepTransport.receiveTurns()`는 다음 수신까지 목록과 턴을 다시 쓸 수 있습니다. `sendTurn`은 바이트를 복사합니다.
 
-데모: [`DemoLobby`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/DemoLobby.java), [`DemoNetworkGame`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/DemoNetworkGame.java), [`DemoNetworkSettings`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/DemoNetworkSettings.java). 네트워크 코드는 127.0.0.1에서만 테스트합니다.
+데모: [`DemoLobby`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/DemoLobby.java), [`DemoRoomRules`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/DemoRoomRules.java), [`DemoNetworkGame`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/DemoNetworkGame.java), [`DemoNetworkSettings`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/DemoNetworkSettings.java). 네트워크 코드는 127.0.0.1에서만 테스트합니다.
 
 ### 14.1 Beacon.Link 방
 
 명령줄에 시드 출처(`--seeds <file>`, `--seed <host:port>`, `--peers <file>`)가 없으면 `ModServices.findBeaconLink()`는 `null`입니다. `--account <dir>`는 계정을 정하며, 없으면 게스트 `Guest`(`BeaconLink.GUEST_NAME`)입니다. 런처는 이 모두를 넘깁니다. `BeaconLink.open()`은 계정의 연결 하나인 `BeaconLinkSession`을 반환합니다(`getParticipant()`: `LinkParticipant`, 플레이어와 연결 번호). 호출은 작업을 시작하기만 하며, 세션의 스레드가 루프에서 `poll()`을, 끝에 `close()`를 호출합니다. `getFailure()`(`LinkFailure`)는 노드에 닿지 못한 이유를, `getNodes()`는 노드마다의 상태를 줍니다. `getConnectivity()`(`LinkConnectivity`)는 다른 플레이어와의 직접 연결이 될 만한지 알려 주며, 노드가 세션을 서로 다른 포트로 관찰하면 `RESTRICTED`입니다([프로토콜](beaconlink/protocol.ko.md#등록과-관찰된-주소)).
 
-- **호스트**: `publishRoom(settings, password)`(빈 비밀번호는 공개 방)는 `HostedRoom`을 반환합니다: `getState()`(`PUBLISHING`, `PUBLISHED`, `WITHDRAWN`, `FAILED`), `update(settings)`, 확인을 통과한 참가자마다 `acceptChannel()`, `withdraw()`. `RoomSettings`: 방 이름과 맵 이름(각각 UTF-8 최대 48바이트), 플레이어 수, 정원, 시작 여부, 최대 64바이트의 모드 데이터(데모: 턴 속도).
-- **검색**: `searchRooms()`는 `RoomSearch`를 반환합니다: `getRooms()`(자기 정체성), `getOtherRooms()`(다른 버전, `FoundRoom.getJoinRefusal()`과 함께), `isComplete()`. `FoundRoom`은 호스트, 설정, `isJoinable()`, `isPrivate()`, 모드 id와 버전, `getLatencyEstimate()`(`LatencyEstimate.getLatencyClass()`: 100 ms까지 `GOOD`, 200 ms까지 `FAIR`, `POOR`, `UNKNOWN`)를 줍니다.
+- **호스트**: `publishRoom(description, password)`(빈 비밀번호는 공개 방)는 `HostedRoom`(`PublishedRoom`)을 반환합니다: `getState()`(`PUBLISHING`, `PUBLISHED`, `WITHDRAWN`, `FAILED`), `update(description)`, 확인을 통과한 참가자마다 `acceptChannel()`, `withdraw()`. 방 이름과 맵 이름은 각각 UTF-8 최대 48바이트이며, 광고에는 호스트 이름이 없습니다.
+- **검색**: `searchRooms()`는 `LinkRoomSearch`(`getFailure()`가 있는 `RoomSearch<LinkParticipant>`)를 반환합니다. `FoundRoom`은 호스트, 설명, `isJoinable()`, `isPrivate()`, `getIdentity()`(모드 id와 버전), `getLatencyEstimate()`(`LatencyEstimate.getLatencyClass()`: 100 ms까지 `GOOD`, 200 ms까지 `FAIR`, `POOR`, `UNKNOWN`)를 줍니다.
 - **참가**: `joinRoom(room, password)`는 `ParticipantChannel`을 엽니다: `CONNECTING` 다음 `OPEN`, 또는 `ChannelFailure`와 함께 `CLOSED`. `JOIN_REFUSED`에는 `JoinRefusal`이 따릅니다.
-- **플레이**: `new LinkNetwork(session)`은 세션의 `GameNetwork`입니다(`LinkOverlay` 위의 참가자 단위 데이터그램, 포트당 최대 1023바이트, 신뢰성 없음). 포트는 LAN과 같습니다. `NetworkLobby.host(room, network, ...)`와 `NetworkLobby.join(channel, network, ...)`는 LAN과 같은 로비와 게임을 줍니다.
+- **플레이**: `new LinkNetwork(session)`은 세션의 `GameNetwork`입니다(`LinkOverlay` 위의 참가자 단위 데이터그램, 포트당 최대 1023바이트, 신뢰성 없음). 포트는 LAN과 같습니다. `LinkRoomDirectory`는 확인을 통과한 참가자를 오버레이에 넣고 채널의 거부를 참가의 거부로 바꿉니다. `LobbyHost`, `LobbyGuest`, `NetworkGame`은 LAN에서와 같이 동작합니다.
 
 데모: `DemoLobby`, [`BeaconLinkScene`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/BeaconLinkScene.java), `DemoNetworkTask`.
 
@@ -454,7 +458,7 @@ for (String file : List.of("maps/first-field.json")) {
 - **친구와 무시한 플레이어**: `addFriend`, `removeFriend`(친구 최대 16명), `ignore`, `unignore`, `isIgnored`. 목록은 계정에 속하며, 무시한 플레이어의 줄과 귓속말은 버리고 그 방은 모드가 숨깁니다.
 - **리스너**: `addListener(CommunityListener)`: `onChatLine`, `onMembersChanged`, `onWhisper`, `onWhisperResult`. `poll()` 안에서 호출됩니다.
 
-`BeaconLinkSession.signOutOtherDevices()`는 계정의 다른 연결을 끝냅니다. `ChannelChat`(`engine.net.beaconlink.community.chat`, `sc4j-engine-net`)이 채널 채팅을 실행합니다. `engine.client.community`(`sc4j-engine`)에는 커뮤니티 화면 부품 `RoomFilter`, `ChatLogBox`, `TableBox`가 있고, `engine.client.lobby`에는 `RecentMaps`가 있습니다. 와이어: [프로토콜 참조](beaconlink/protocol.ko.md). 공개 피어: [운영 가이드](beaconlink/operator.ko.md).
+`BeaconLinkSession.signOutOtherDevices()`는 계정의 다른 연결을 끝냅니다. `ChannelChat`(`beaconlink.chat`, `sc4j-beaconlink-chat`)이 채널 채팅을 실행합니다. `CommunityText`는 커뮤니티 텍스트를 번역 키(`community.*`, `getTranslationKey()`)로 가리키고 카탈로그(`community.properties`, `_ko`, `_zh`. 다른 언어는 영어)에서 읽습니다. `engine.client.community`(`sc4j-engine`)에는 커뮤니티 화면 부품 `RoomFilter`, `ChatLogBox`, `TableBox`가 있고, `engine.client.lobby`에는 `RecentMaps`가 있습니다. 와이어: [프로토콜 참조](beaconlink/protocol.ko.md). 공개 피어: [운영 가이드](beaconlink/operator.ko.md).
 
 ## 15. 빌드, 설치, 실행
 
@@ -481,7 +485,7 @@ for (String file : List.of("maps/first-field.json")) {
 
 - 테스트 프로세스 안: `testImplementation testFixtures('org.fogofwarlabs.sc4j:sc4j-engine:<version>')`이 `TestModHost`를 줍니다. `TestModHost.open(TestModHost.readManifest(MyMod.class), new MyMod(), folder, arguments...)`는 임시 폴더를 설치본으로 삼아 엔진의 `ModHost`로 모드를 띄웁니다(jar도 가짜 구현도 없음). 그다음 `host.launch(...)`, `host.runTool(...)`이나 화면 밖 클라이언트(10장)를 씁니다. `ModHost.open(JarModSource.read(jar), TestModHost.createOptions(folder).build())`는 빌드한 jar를 런타임처럼 자체 클래스 로더에서 띄웁니다.
 - 테스트 프로세스 밖: jar를 임시 설치본에 설치하고 `--task simulate`를 두 번(`--record` 한 번), 그 리플레이로 `--task play-replay`를 실행해 틱 해시를 비교합니다. `--task network-test`는 한 프로세스에서 네트워크 게임을 확인합니다.
-- 배포되는 테스트 픽스처([API 정책](api-policy.ko.md#1-api란)): `TestModHost`(`sc4j-engine`), `RecordingCommunitySession`, `RecordingBeaconLink`(`sc4j-engine-net`), 127.0.0.1에서 NAT를 에뮬레이션하는 `ClientScenario`(`sc4j-beaconlink`), `FakeInstallationRecords`(`sc4j-install`).
+- 배포되는 테스트 픽스처([API 정책](api-policy.ko.md#1-api란)): `TestModHost`(`sc4j-engine`), `ManualNetworkClock`(`sc4j-net`), `RecordingCommunitySession`, `RecordingBeaconLink`(`sc4j-beaconlink-api`), 127.0.0.1에서 NAT를 에뮬레이션하는 `ClientScenario`(`sc4j-beaconlink`), `FakeInstallationRecords`(`sc4j-install`).
 - 이 저장소 안: `TestModHost`로 띄운 데모와 그 jar(`DemoModTest`), 화면 밖 클라이언트(`DemoClientScenario`), 런타임 JVM 둘(`determinismCheck`).
 
 ## 19. 하나의 애플리케이션 모델

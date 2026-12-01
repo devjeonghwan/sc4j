@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.demo.net;
 
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkFailure;
-import org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyFailure;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -35,6 +35,7 @@ public final class DemoNetworkTexts {
             case HOST_UNREACHABLE -> "The host did not answer.";
             case MEMBER_UNREACHABLE -> "No connection to " + failure.getMemberName() + ".";
             case CONNECTION_LOST -> "The connection to the host was lost.";
+            case KICKED -> "The host removed you from the room.";
         };
     }
 

@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.beaconlink.client;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.*;
 import org.fogofwarlabs.sc4j.beaconlink.channel.EphemeralKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.channel.WhisperSealUtils;
 import org.fogofwarlabs.sc4j.beaconlink.peer.DropReason;
@@ -25,8 +27,8 @@ import org.fogofwarlabs.sc4j.beaconlink.test.simulation.CommunityScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.simulation.SimulatedClient;
 import org.fogofwarlabs.sc4j.beaconlink.test.simulation.SimulatedPeer;
 import org.fogofwarlabs.sc4j.beaconlink.test.simulation.TopicFlooder;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.*;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -69,7 +71,7 @@ final class ClientCommunityTest {
     private static final long QUIET_MILLIS = 20_000L;
     private static final @NotNull String CHANNEL = "General";
     private static final @NotNull String WHISPER_TEXT = "meet me in the room at nine";
-    private static final @NotNull RoomSettings SETTINGS = new RoomSettings("Evening game", "Ashen Ford", 1, 4);
+    private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Ashen Ford", 1, 4);
     private static final @Nullable NatType @NotNull [] NAT_MIX = {null, NatType.PORT_RESTRICTED, NatType.ADDRESS_RESTRICTED, NatType.SYMMETRIC};
     private static final long SETTLE_MILLIS = 60_000L;
     private static final long UNREGISTER_MILLIS = 2_000L;
@@ -543,18 +545,19 @@ final class ClientCommunityTest {
                           STEP_MILLIS, "both clients register");
 
         HostedRoom room = host.getClient().publishRoom(SETTINGS);
-        FoundRoom[] found = new FoundRoom[1];
+        List<FoundRoom<LinkParticipant>> found = new ArrayList<>(List.of());
 
         scenario.runUntil(() -> {
-            RoomSearch search = joiner.getClient().searchRooms();
+            LinkRoomSearch search = joiner.getClient().searchRooms();
 
             scenario.run(STEP_MILLIS * 2);
-            found[0] = search.getRooms().isEmpty() ? null : search.getRooms().getFirst();
+            found.clear();
+            found.addAll(search.getRooms());
 
-            return found[0] != null;
+            return !found.isEmpty();
         }, JOIN_MILLIS, STEP_MILLIS, "the joiner finds the room at its own node");
 
-        ParticipantChannel channel = joiner.getClient().joinRoom(found[0]);
+        ParticipantChannel channel = joiner.getClient().joinRoom(found.getFirst());
         ParticipantChannel[] accepted = new ParticipantChannel[1];
 
         scenario.runUntil(() -> {
@@ -634,18 +637,19 @@ final class ClientCommunityTest {
 
         Assertions.assertEquals(WhisperResult.NOT_ONLINE, recorder.results.get("are you there"));
 
-        FoundRoom[] found = new FoundRoom[1];
+        List<FoundRoom<LinkParticipant>> found = new ArrayList<>(List.of());
 
         scenario.runUntil(() -> {
-            RoomSearch search = watcher.getClient().searchRooms();
+            LinkRoomSearch search = watcher.getClient().searchRooms();
 
             scenario.run(STEP_MILLIS * 2);
-            found[0] = search.getRooms().isEmpty() ? null : search.getRooms().getFirst();
+            found.clear();
+            found.addAll(search.getRooms());
 
-            return found[0] != null;
+            return !found.isEmpty();
         }, JOIN_MILLIS, STEP_MILLIS, "the hidden player's room is found");
 
-        Assertions.assertEquals(hiderPlayer, found[0].getHost().getPlayer());
+        Assertions.assertEquals(hiderPlayer, found.getFirst().getHost().getPlayer());
         Assertions.assertNotNull(room);
         Assertions.assertNull(watcher.getClient().getCommunity().getPresence(hiderPlayer), "the room shows no presence");
 

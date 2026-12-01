@@ -39,7 +39,9 @@ SC4J(Simulation Core for Java)는 실시간 전략 게임 엔진입니다. 게�
 | `sc4j-mod-manifest` | 모드 매니페스트 `sc4j-mod.json`, 설정, 버전 |
 | `sc4j-engine-core` | 고정소수점 연산, 맵 격자, 지형, 플레이어, 상태 해시, 콘텐츠 타입, 세션 정체성 |
 | `sc4j-engine-sim` | 게임, 유닛, 기본 시스템, 명령, 커맨드, 데이터 팩, 맵, 리플레이, 저장 |
-| `sc4j-engine-net` | 데이터그램 링크, 락스텝 전송, LAN 탐색, 네트워크 로비, Beacon.Link와 커뮤니티 인터페이스, 채널 채팅 |
+| `sc4j-net` | 시뮬레이션 없는 네트워크 계층: 데이터그램 링크와 포트, 로컬 네트워크, 방 키 태그, 신뢰 스트림, 페이로드 전송, 방 디렉터리 |
+| `sc4j-net-nat` | 포트 매핑(PCP, NAT-PMP, UPnP)과 읽기 전용 방화벽 확인 |
+| `sc4j-engine-net` | 네트워크 게임 계층: 락스텝 전송, 방과 로비, 헤드리스 네트워크 게임 |
 | `sc4j-engine-client` | 플랫폼 계약, 헤드리스 플랫폼, 호스트, 씬, 입력, 렌더 API, 투영, HUD, 콘솔, 오디오, 동영상 |
 | `sc4j-engine-client-lwjgl` | 데스크톱 플랫폼: GLFW, OpenGL, OpenAL, Ogg Vorbis |
 | `sc4j-engine-client-ffmpeg` | FFmpeg 동영상 디코더 |
@@ -51,6 +53,7 @@ SC4J(Simulation Core for Java)는 실시간 전략 게임 엔진입니다. 게�
 | `sc4j-translate-service` | 채팅 번역: 모델 프리셋과 내려받기, Index-Translate-2B 프리셋(llama-java를 통한 llama.cpp, GPU 또는 CPU), NLLB 프리셋(SentencePiece, CTranslate2), fastText 언어 식별기, 서비스와 캐시, 런처 링크의 서비스 |
 | `sc4j-catalog` | 공개된 정보: GitHub 릴리즈, 새 릴리즈 확인, 모드 목록. 런처가 사용하고 런타임이 모드용으로 포함 |
 | `sc4j-beaconlink-protocol`, `-peer`, `-node`, `sc4j-beaconlink` | Beacon.Link 와이어 프로토콜, 피어 라이브러리, 헤드리스 노드, 클라이언트 |
+| `sc4j-beaconlink-api`, `sc4j-beaconlink-chat` | Beacon.Link와 커뮤니티 인터페이스, 채널 채팅과 커뮤니티 텍스트(시뮬레이션 없음) |
 | [`mods/`](mods/) | 데모 모드 |
 | [`tools/`](tools/) | `api-check`(API 목록), `windows-manifest`(Windows 프로그램의 UTF-8 코드 페이지) |
 | [`docs/`](docs/README.ko.md) | 가이드. [`docs/branding/`](docs/branding/README.ko.md): 로고와 데모의 런처 그림 |

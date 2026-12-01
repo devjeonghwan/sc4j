@@ -1,16 +1,16 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.beaconlink.chat.CommunityText;
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
 import org.fogofwarlabs.sc4j.engine.client.dialog.ListBox;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
-import org.fogofwarlabs.sc4j.engine.net.GameNetwork;
-import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.CommunityText;
-import org.fogofwarlabs.sc4j.engine.net.discovery.DiscoveredRoom;
-import org.fogofwarlabs.sc4j.engine.net.discovery.LanRoomDiscovery;
-import org.fogofwarlabs.sc4j.engine.net.udp.LanNetwork;
+import org.fogofwarlabs.sc4j.net.NetworkClock;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.LanRoomDirectory;
+import org.fogofwarlabs.sc4j.net.discovery.RoomSearch;
+import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -22,8 +22,9 @@ import java.util.List;
 /**
  * Shows the demo's network screen on its tab of games on this computer: network games of two people on this computer, every socket on the
  * loopback address. Host opens a room with the first map, Join joins the room selected in the list of rooms or at the typed address, Refresh
- * asks the room discovery for the rooms again (the list fills from the answers), the Beacon.Link tab shows the games of the Beacon.Link
- * nodes ({@link BeaconLinkScene}), and Back returns to the main menu. A room shows on the room screen ({@link NetworkRoomScene}).
+ * searches the rooms again (the list shows the rooms of the last complete search, and a new search starts when one completes), the
+ * Beacon.Link tab shows the games of the Beacon.Link nodes ({@link BeaconLinkScene}), and Back returns to the main menu. A room shows on
+ * the room screen ({@link NetworkRoomScene}).
  */
 public final class NetworkScene extends DemoMenuScene {
     /**
@@ -80,8 +81,9 @@ public final class NetworkScene extends DemoMenuScene {
     private final @NotNull DemoNetworkSettings settings;
 
     private @Nullable LanNetwork discoveryNetwork;
-    private @Nullable LanRoomDiscovery discovery;
-    private @NotNull List<@NotNull DiscoveredRoom> shownRooms;
+    private @Nullable LanRoomDirectory directory;
+    private @Nullable RoomSearch<InetSocketAddress> search;
+    private @NotNull List<@NotNull FoundRoom<InetSocketAddress>> shownRooms;
 
     /**
      * Creates a {@link NetworkScene} instance.
@@ -97,21 +99,22 @@ public final class NetworkScene extends DemoMenuScene {
         this.settings = settings;
 
         this.discoveryNetwork = null;
-        this.discovery        = null;
+        this.directory        = null;
+        this.search           = null;
         this.shownRooms       = List.of();
     }
 
     /**
      * @return the rooms the list shows, in its order
      */
-    public @NotNull List<@NotNull DiscoveredRoom> getShownRooms() {
+    public @NotNull List<@NotNull FoundRoom<InetSocketAddress>> getShownRooms() {
         return this.shownRooms;
     }
 
     /**
      * Called when the scene opened and its dialog is built: fills the dialog's controls. The default fills nothing.
      * <p>
-     * Fills the player's name and the address of the default lobby, opens the room discovery and asks for the rooms. A run without an
+     * Fills the player's name and the address of the default lobby, opens the room directory and searches the rooms. A run without an
      * account has no Beacon.Link tab.
      */
     @Override
@@ -127,8 +130,8 @@ public final class NetworkScene extends DemoMenuScene {
             LanNetwork network = LanNetwork.open(this.settings.getJoinAddress());
 
             this.discoveryNetwork = network;
-            this.discovery        = new LanRoomDiscovery(network.openPort(GameNetwork.DISCOVERY_PORT), NetworkClock.SYSTEM,
-                                                         this.getDemo().getClient().getRun().getIdentity());
+            this.directory        = new LanRoomDirectory(network, NetworkClock.SYSTEM, this.getDemo().getClient().getRun().getIdentity(),
+                                                         List.of(this.settings.getHostAddress()));
             this.refresh();
         } catch (IOException exception) {
             this.showStatus("The room list is not available: " + exception.getMessage());
@@ -138,15 +141,16 @@ public final class NetworkScene extends DemoMenuScene {
     /**
      * Updates the scene at the supplied time.
      * <p>
-     * Takes the room discovery's answers and shows the rooms.
+     * Carries out the room search, shows the rooms of a complete search and starts the next search.
      *
      * @param time the client time in milliseconds
      */
     @Override
     public void update(long time) {
-        LanRoomDiscovery current = this.discovery;
+        LanRoomDirectory current = this.directory;
+        RoomSearch<InetSocketAddress> running = this.search;
 
-        if (current == null) {
+        if (current == null || running == null) {
             return;
         }
 
@@ -158,16 +162,23 @@ public final class NetworkScene extends DemoMenuScene {
             return;
         }
 
-        List<DiscoveredRoom> rooms = current.getRooms();
+        if (!running.isComplete()) {
+            return;
+        }
+
+        List<FoundRoom<InetSocketAddress>> rooms = new ArrayList<>(running.getRooms());
+
+        rooms.addAll(running.getOtherRooms());
+        this.search = current.search();
 
         if (!rooms.equals(this.shownRooms)) {
             List<String> entries = new ArrayList<>(rooms.size());
             ListBox list = (ListBox) this.requireControl(ROOMS_ID);
             int selection = list.getSelection();
 
-            for (DiscoveredRoom room : rooms) {
-                entries.add(room.getRoom().getName() + "  " + room.getRoom().getMemberCount() + '/' + room.getRoom().getCapacity() +
-                            (room.isJoinable() ? "" : "  (closed)"));
+            for (FoundRoom<InetSocketAddress> room : rooms) {
+                entries.add(room.getDescription().getRoomName() + "  " + room.getDescription().getMemberCount() + '/' +
+                            room.getDescription().getCapacity() + (room.isJoinable() ? "" : "  (closed)"));
             }
 
             this.shownRooms = rooms;
@@ -203,9 +214,9 @@ public final class NetworkScene extends DemoMenuScene {
         MapReference map = demo.getMaps().getReferences().getFirst();
 
         try {
-            DemoLobby<InetSocketAddress> lobby = DemoLobby.host(this.settings, demo.getClient().getRun().getIdentity(), demo.getContent().createSetupCodec(),
-                                             demo.getMaps(), demo.getTaggedPlayerName(), DemoLobby.createRoomName(demo.getPlayerName()), map,
-                                             NetworkClock.SYSTEM);
+            DemoLobby<InetSocketAddress> lobby = DemoLobby.host(this.settings, demo.getClient().getRun().getIdentity(), demo.getGames(),
+                                                                demo.getTaggedPlayerName(), DemoLobby.createRoomName(demo.getPlayerName()), map,
+                                                                NetworkClock.SYSTEM);
 
             demo.getClient().getScenes().replace(new NetworkRoomScene(demo, this.menu, this.settings, lobby));
         } catch (IOException | IllegalArgumentException exception) {
@@ -219,7 +230,7 @@ public final class NetworkScene extends DemoMenuScene {
         InetSocketAddress address;
 
         try {
-            address = selection >= 0 && selection < this.shownRooms.size() ? this.shownRooms.get(selection).getHostAddress()
+            address = selection >= 0 && selection < this.shownRooms.size() ? this.shownRooms.get(selection).getHost()
                                                                            : DemoLobby.parseAddress(this.requireControl(ADDRESS_ID).getText());
         } catch (IllegalArgumentException exception) {
             this.showStatus(exception.getMessage());
@@ -228,8 +239,8 @@ public final class NetworkScene extends DemoMenuScene {
         }
 
         try {
-            DemoLobby<InetSocketAddress> lobby = DemoLobby.join(this.settings, demo.getClient().getRun().getIdentity(), demo.getContent().createSetupCodec(),
-                                             demo.getMaps(), demo.getTaggedPlayerName(), address, NetworkClock.SYSTEM);
+            DemoLobby<InetSocketAddress> lobby = DemoLobby.join(this.settings, demo.getClient().getRun().getIdentity(), demo.getGames(),
+                                                                demo.getTaggedPlayerName(), address, NetworkClock.SYSTEM);
 
             demo.getClient().getScenes().replace(new NetworkRoomScene(demo, this.menu, this.settings, lobby));
         } catch (IOException exception) {
@@ -238,16 +249,10 @@ public final class NetworkScene extends DemoMenuScene {
     }
 
     private void refresh() {
-        LanRoomDiscovery current = this.discovery;
+        LanRoomDirectory current = this.directory;
 
-        if (current == null) {
-            return;
-        }
-
-        try {
-            current.query(this.settings.getHostAddress());
-        } catch (IOException exception) {
-            this.showStatus("The room list is not available: " + exception.getMessage());
+        if (current != null) {
+            this.search = current.search();
         }
     }
 
@@ -256,14 +261,20 @@ public final class NetworkScene extends DemoMenuScene {
     }
 
     /**
-     * Closes the scene: releases what it holds, the room discovery's socket.
+     * Closes the scene: releases what it holds, the room directory and its socket.
      */
     @Override
     public void close() {
+        LanRoomDirectory current = this.directory;
         LanNetwork network = this.discoveryNetwork;
 
         this.discoveryNetwork = null;
-        this.discovery        = null;
+        this.directory        = null;
+        this.search           = null;
+
+        if (current != null) {
+            current.close();
+        }
 
         if (network != null) {
             network.close();

@@ -1,7 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.client.community;
 
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
-import org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal;
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
+import org.fogofwarlabs.sc4j.net.LatencyClass;
+import org.fogofwarlabs.sc4j.net.LatencyEstimate;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -22,7 +26,7 @@ final class RoomFilterTest {
     private static final int FOUR_PLAYERS = 4;
     private static final int EIGHT_PLAYERS = 8;
 
-    private static final @NotNull List<@NotNull FoundRoom> ROOMS = List.of(
+    private static final @NotNull List<@NotNull FoundRoom<LinkParticipant>> ROOMS = List.of(
             createRoom(1, "beta", EIGHT_PLAYERS, null, LatencyEstimate.of(POOR_MILLISECONDS)),
             createRoom(2, "Duel", TWO_PLAYERS, null, LatencyEstimate.UNKNOWN),
             createRoom(3, "Old version", FOUR_PLAYERS, JoinRefusal.MOD_VERSION, LatencyEstimate.of(GOOD_MILLISECONDS)),
@@ -35,50 +39,50 @@ final class RoomFilterTest {
      */
     private static final RoomFilter.@NotNull ModFilter SMALL_ROOMS = new RoomFilter.ModFilter() {
         @Override
-        public boolean accepts(@NotNull FoundRoom room) {
-            return room.getSettings().getCapacity() <= FOUR_PLAYERS;
+        public boolean accepts(@NotNull FoundRoom<?> room) {
+            return room.getDescription().getCapacity() <= FOUR_PLAYERS;
         }
 
         @Override
-        public @NotNull List<@NotNull String> getSearchTexts(@NotNull FoundRoom room) {
-            return room.getSettings().getRoomName().equals("Duel") ? List.of("Rowan#1a2b3c") : List.of();
+        public @NotNull List<@NotNull String> getSearchTexts(@NotNull FoundRoom<?> room) {
+            return room.getDescription().getRoomName().equals("Duel") ? List.of("Rowan#1a2b3c") : List.of();
         }
     };
 
-    private static @NotNull FoundRoom createRoom(int key, @NotNull String name, int capacity, @Nullable JoinRefusal refusal,
-                                                 @NotNull LatencyEstimate latency) {
+    private static @NotNull FoundRoom<LinkParticipant> createRoom(int key, @NotNull String name, int capacity, @Nullable JoinRefusal refusal,
+                                                                  @NotNull LatencyEstimate latency) {
         byte[] bytes = new byte[LinkPlayer.KEY_LENGTH];
 
         Arrays.fill(bytes, (byte) key);
 
-        return new FoundRoom(LinkParticipant.of(LinkPlayer.of(bytes), 1L), 1, new RoomSettings(name, "Ashen Ford", 1, capacity), refusal, latency);
+        return new FoundRoom<>(LinkParticipant.of(LinkPlayer.of(bytes), 1L), 1, new RoomDescription(name, "Ashen Ford", 1, capacity), refusal, latency);
     }
 
     private static @NotNull List<String> select(@NotNull RoomFilter filter) {
-        return filter.select(ROOMS).stream().map(room -> room.getSettings().getRoomName()).toList();
+        return filter.select(ROOMS).stream().map(room -> room.getDescription().getRoomName()).toList();
     }
 
     @Test
     void select_should_list_full_and_started_rooms_as_closed_rooms_after_the_joinable_ones() {
         LinkParticipant host = LinkParticipant.of(LinkPlayer.of(new byte[LinkPlayer.KEY_LENGTH]), 1L);
-        FoundRoom open = new FoundRoom(host, 1, new RoomSettings("Open", "Ashen Ford", 1, TWO_PLAYERS), null,
-                                       LatencyEstimate.of(POOR_MILLISECONDS));
-        FoundRoom full = new FoundRoom(host, 2, new RoomSettings("Full", "Ashen Ford", TWO_PLAYERS, TWO_PLAYERS), null,
-                                       LatencyEstimate.of(GOOD_MILLISECONDS));
-        FoundRoom started = new FoundRoom(host, 3, new RoomSettings("Started", "Ashen Ford", 1, TWO_PLAYERS, true, new byte[0]),
-                                          null, LatencyEstimate.of(GOOD_MILLISECONDS));
+        FoundRoom<LinkParticipant> open = new FoundRoom<>(host, 1, new RoomDescription("Open", "Ashen Ford", 1, TWO_PLAYERS), null,
+                                                          LatencyEstimate.of(POOR_MILLISECONDS));
+        FoundRoom<LinkParticipant> full = new FoundRoom<>(host, 2, new RoomDescription("Full", "Ashen Ford", TWO_PLAYERS, TWO_PLAYERS), null,
+                                                          LatencyEstimate.of(GOOD_MILLISECONDS));
+        FoundRoom<LinkParticipant> started = new FoundRoom<>(host, 3, new RoomDescription("Started", "Ashen Ford", 1, TWO_PLAYERS, true, new byte[0]),
+                                                             null, LatencyEstimate.of(GOOD_MILLISECONDS));
         RoomFilter filter = new RoomFilter();
 
         Assertions.assertTrue(open.isJoinable());
         Assertions.assertFalse(full.isJoinable());
         Assertions.assertFalse(started.isJoinable());
         Assertions.assertEquals(List.of("Open", "Full", "Started"),
-                                filter.select(List.of(started, full, open)).stream().map(room -> room.getSettings().getRoomName()).toList());
+                                filter.select(List.of(started, full, open)).stream().map(room -> room.getDescription().getRoomName()).toList());
 
         filter.setClosedRoomsShown(false);
 
         Assertions.assertEquals(List.of("Open"),
-                                filter.select(List.of(started, full, open)).stream().map(room -> room.getSettings().getRoomName()).toList());
+                                filter.select(List.of(started, full, open)).stream().map(room -> room.getDescription().getRoomName()).toList());
     }
 
     @Test
@@ -101,7 +105,7 @@ final class RoomFilterTest {
         filter.setQuery("rowan");
 
         Assertions.assertEquals(List.of(), select(filter));
-        Assertions.assertEquals(List.of("Duel"), filter.select(ROOMS, SMALL_ROOMS).stream().map(room -> room.getSettings().getRoomName()).toList());
+        Assertions.assertEquals(List.of("Duel"), filter.select(ROOMS, SMALL_ROOMS).stream().map(room -> room.getDescription().getRoomName()).toList());
     }
 
     @Test
@@ -129,6 +133,6 @@ final class RoomFilterTest {
         filter.setQuery("");
 
         Assertions.assertEquals(List.of("Alpha", "alpha two", "Duel", "Old version"),
-                                filter.select(ROOMS, SMALL_ROOMS).stream().map(room -> room.getSettings().getRoomName()).toList());
+                                filter.select(ROOMS, SMALL_ROOMS).stream().map(room -> room.getDescription().getRoomName()).toList());
     }
 }

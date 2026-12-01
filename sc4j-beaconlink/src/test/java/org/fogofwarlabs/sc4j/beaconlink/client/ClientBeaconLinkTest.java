@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.beaconlink.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.*;
 import org.fogofwarlabs.sc4j.beaconlink.peer.MeshPeer;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
@@ -17,8 +19,8 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.NodeEndpoint;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.*;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -75,7 +77,7 @@ final class ClientBeaconLinkTest {
     private static final long LIST_RELOAD_MILLIS = 30_000L;
     private static final long QUIET_MILLIS = 5_000L;
     private static final @NotNull String CHANNEL = "General";
-    private static final @NotNull RoomSettings SETTINGS = new RoomSettings("Evening game", "Ashen Ford", 1, 4);
+    private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Ashen Ford", 1, 4);
 
     /**
      * Records the lines a session's listener gets and when, in nanoseconds of the test's clock.
@@ -394,11 +396,11 @@ final class ClientBeaconLinkTest {
 
             this.scenario.await(() -> room.getState() == HostedRoomState.PUBLISHED, "the first run's room is published");
 
-            RoomSearch search = second.searchRooms();
+            LinkRoomSearch search = second.searchRooms();
 
             this.scenario.await(search::isComplete, "the second run's search completes");
 
-            List<LinkParticipant> hosts = search.getRooms().stream().map(FoundRoom::getHost).toList();
+            List<LinkParticipant> hosts = search.getRooms().stream().map(FoundRoom<LinkParticipant>::getHost).toList();
 
             Assertions.assertFalse(hosts.contains(second.getParticipant()), "the second run hosts no room");
             Assertions.assertEquals(List.of(first.getParticipant()), hosts, "the second run lists the first run's room");

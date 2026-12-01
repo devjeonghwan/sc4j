@@ -15,7 +15,9 @@ import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapPlacementUtils;
 import org.fogofwarlabs.sc4j.engine.map.StandardMapData;
 import org.fogofwarlabs.sc4j.engine.map.StartLocation;
-import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMember;
+import org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot;
+import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
+import org.fogofwarlabs.sc4j.engine.net.lobby.SlotState;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.trigger.PlayerOutcome;
@@ -67,16 +69,6 @@ public final class DemoGames {
         return ((StandardTriggerSystem) game.getTriggers()).getOutcome(player);
     }
 
-    private static @Nullable LobbyMember findMember(@NotNull List<@NotNull LobbyMember> members, int slotIndex) {
-        for (LobbyMember member : members) {
-            if (member.getSlotIndex() == slotIndex) {
-                return member;
-            }
-        }
-
-        return null;
-    }
-
 
     private final @NotNull GameDefinition definition;
     private final @NotNull DemoContent content;
@@ -100,6 +92,20 @@ public final class DemoGames {
      */
     public @NotNull GameDefinition getDefinition() {
         return this.definition;
+    }
+
+    /**
+     * @return the demo's content
+     */
+    public @NotNull DemoContent getContent() {
+        return this.content;
+    }
+
+    /**
+     * @return the demo's maps
+     */
+    public @NotNull DemoMaps getMaps() {
+        return this.maps;
     }
 
     /**
@@ -145,38 +151,38 @@ public final class DemoGames {
     }
 
     /**
-     * Creates the setup of a network game on a two-player map from the members of its room: each member with a slot plays it with the faction
-     * it chose (Dawnhold in the first slot and Cindermaw in the second if it chose none), a slot no member takes is a computer player of its
-     * slot's faction, and the map's neutral slot. The members' slots are {@link ControllerKind#HUMAN} for people, or
+     * Creates the setup of a network game on a two-player map from its room: the slot a member plays is a player of the given controller
+     * kind with the faction it chose (Dawnhold in the first slot and Cindermaw in the second if it chose none), a slot no member plays is a
+     * computer player of its slot's faction, and the map's neutral slot. The members' slots are {@link ControllerKind#HUMAN} for people, or
      * {@link ControllerKind#COMPUTER} for computer players every machine runs.
      *
-     * @param map     the map reference, one of {@link DemoMaps#getReferences()}
-     * @param members the room's members; observers take no slot
-     * @param kind    the controller kind of the members' slots
-     * @param seed    the seed of the game's random generator
+     * @param room       the room, on one of {@link DemoMaps#getReferences()}, with the first and the second slot
+     * @param memberKind the controller kind of the members' slots
+     * @param seed       the seed of the game's random generator
      * @return the created {@link GameSetup} instance
-     * @throws IllegalArgumentException if the demo has no such map, or a member takes another slot than the first or the second
+     * @throws IllegalArgumentException if the demo has no such map, or the room lacks the first or the second slot
      */
-    public @NotNull GameSetup createNetworkSetup(@NotNull MapReference map, @NotNull List<@NotNull LobbyMember> members, @NotNull ControllerKind kind,
-                                                 long seed) {
+    public @NotNull GameSetup createNetworkSetup(@NotNull RoomState room, @NotNull ControllerKind memberKind, long seed) {
+        MapReference map = room.getMap();
         int neutralSlot = this.maps.require(map).requireModData(StandardMapData.class).getNeutralSlotIndex();
         GameSetup.Builder builder = new GameSetup.Builder(map);
         Faction[] defaultFactions = {this.content.getDawnhold(), this.content.getCindermaw()};
 
-        for (LobbyMember member : members) {
-            if (!member.isObserver() && member.getSlotIndex() != FIRST_SLOT && member.getSlotIndex() != SECOND_SLOT) {
-                throw Exceptions.newIllegalArgumentException("{0} takes no slot of a two-player game.", member);
+        for (int index = FIRST_SLOT; index <= SECOND_SLOT; index++) {
+            RoomSlot slot = room.findSlot(index);
+
+            if (slot == null) {
+                throw Exceptions.newIllegalArgumentException("The room has no slot {0} of a two-player game.", index);
             }
-        }
 
-        for (int slot = FIRST_SLOT; slot <= SECOND_SLOT; slot++) {
-            LobbyMember member = findMember(members, slot);
-            Faction faction = member != null && member.getFaction() != null ? member.getFaction() : defaultFactions[slot];
+            Faction faction = slot.getFaction() != null ? slot.getFaction() : defaultFactions[index];
+            ControllerKind kind = slot.getState() == SlotState.HUMAN ? memberKind : ControllerKind.COMPUTER;
 
-            builder.addPlayer(new PlayerSlot(slot, member != null ? kind : ControllerKind.COMPUTER, slot, slot, faction));
+            builder.addPlayer(new PlayerSlot(index, kind, slot.getTeam(), slot.getColorIndex(), faction));
         }
 
         return builder.addPlayer(new PlayerSlot(neutralSlot, ControllerKind.NEUTRAL, neutralSlot, neutralSlot, null))
+                      .setOptions(room.getOptions())
                       .setSeed(seed)
                       .build();
     }

@@ -1,11 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.mod.host;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.catalog.ReleaseCheck;
 import org.fogofwarlabs.sc4j.engine.mod.Mod;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
+import org.fogofwarlabs.sc4j.net.GameNetwork;
 import org.fogofwarlabs.sc4j.testmod.ExampleMod;
 import org.fogofwarlabs.sc4j.testmod.NotAMod;
 import org.fogofwarlabs.sc4j.translate.Translator;
@@ -28,10 +30,12 @@ final class ModClassLoaderTest {
     private static final @NotNull String INJECTED_CLASS_NAME = "InjectedType";
     private static final @NotNull List<@NotNull String> MOD_API_PACKAGES = List.of(
             "org.fogofwarlabs.sc4j.base.",
+            "org.fogofwarlabs.sc4j.beaconlink.",
             "org.fogofwarlabs.sc4j.catalog.",
             "org.fogofwarlabs.sc4j.engine.",
             "org.fogofwarlabs.sc4j.install.",
             "org.fogofwarlabs.sc4j.manifest.",
+            "org.fogofwarlabs.sc4j.net.",
             "org.fogofwarlabs.sc4j.translate."
     );
     /**
@@ -39,10 +43,12 @@ final class ModClassLoaderTest {
      */
     private static final @NotNull List<@NotNull Class<?>> MOD_API_CLASSES = List.of(
             Exceptions.class,
+            BeaconLink.class,
             ReleaseCheck.class,
             Mod.class,
             InstallLayout.class,
             ModManifest.class,
+            GameNetwork.class,
             Translator.class
     );
 

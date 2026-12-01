@@ -1,9 +1,17 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.ChannelSummary;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntry;
+import org.fogofwarlabs.sc4j.beaconlink.chat.CommunityText;
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkTexts;
+import org.fogofwarlabs.sc4j.demo.net.DemoRoomRules;
 import org.fogofwarlabs.sc4j.engine.client.community.ChatLogBox;
 import org.fogofwarlabs.sc4j.engine.client.community.RoomFilter;
 import org.fogofwarlabs.sc4j.engine.client.community.TableBox;
@@ -14,14 +22,11 @@ import org.fogofwarlabs.sc4j.engine.client.dialog.Control;
 import org.fogofwarlabs.sc4j.engine.client.dialog.Dialog;
 import org.fogofwarlabs.sc4j.engine.client.lobby.RecentMaps;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
-import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.ChannelSummary;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.ChatChannel;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.PlayerPresence;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChannelChat;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChatEntry;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.CommunityText;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
+import org.fogofwarlabs.sc4j.net.LatencyClass;
+import org.fogofwarlabs.sc4j.net.NetworkClock;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -260,8 +265,8 @@ public final class BeaconLinkScene extends DemoMenuScene {
     private final @NotNull String reason;
 
     private @Nullable BeaconLinkSession session;
-    private @Nullable RoomSearch search;
-    private @NotNull List<@NotNull FoundRoom> shownRooms;
+    private @Nullable LinkRoomSearch search;
+    private @NotNull List<@NotNull FoundRoom<LinkParticipant>> shownRooms;
     private final @NotNull RoomFilter filter;
 
     private @Nullable ChannelChat chat;
@@ -307,7 +312,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
     /**
      * @return the rooms the room table shows, in its order
      */
-    public @NotNull List<@NotNull FoundRoom> getShownRooms() {
+    public @NotNull List<@NotNull FoundRoom<LinkParticipant>> getShownRooms() {
         return this.shownRooms;
     }
 
@@ -449,7 +454,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
         this.showPresence();
 
-        RoomSearch running = this.search;
+        LinkRoomSearch running = this.search;
 
         if (running == null) {
             this.search = current.searchRooms();
@@ -625,15 +630,15 @@ public final class BeaconLinkScene extends DemoMenuScene {
         }
 
         try {
-            DemoLobby<LinkParticipant> lobby = DemoLobby.host(current, demo.getClient().getRun().getIdentity(), demo.getContent().createSetupCodec(),
-                                             demo.getMaps(), demo.getTaggedPlayerName(), roomName, map,
-                                             DemoNetworkSettings.ROOM_CAPACITY, turnRate, password, NetworkClock.SYSTEM);
+            DemoLobby<LinkParticipant> lobby = DemoLobby.host(current, demo.getClient().getRun().getIdentity(), demo.getGames(),
+                                                              demo.getTaggedPlayerName(), roomName, map, DemoNetworkSettings.ROOM_CAPACITY, turnRate,
+                                                              password, NetworkClock.SYSTEM);
 
             RecentMaps.read(this.getRecentMapsFile()).add(map.getName());
             this.leaveChat();
             this.session = null;
             demo.getClient().getScenes().replace(new NetworkRoomScene(demo, this.menu, this.settings, lobby));
-        } catch (IllegalArgumentException | IllegalStateException exception) {
+        } catch (IOException | IllegalArgumentException | IllegalStateException exception) {
             this.showStatus("Cannot host: " + exception.getMessage());
         }
     }
@@ -650,7 +655,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
             return;
         }
 
-        FoundRoom room = this.shownRooms.get(selection);
+        FoundRoom<LinkParticipant> room = this.shownRooms.get(selection);
 
         if (!room.isPrivate()) {
             this.join(room, "");
@@ -659,7 +664,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
         }
 
         try {
-            this.popup = DemoPopup.openPrompt(this.getDemo(), PASSWORD_TEXT, room.getSettings().getRoomName(), true, (prompt, id) -> {
+            this.popup = DemoPopup.openPrompt(this.getDemo(), PASSWORD_TEXT, room.getDescription().getRoomName(), true, (prompt, id) -> {
                 prompt.close();
 
                 if (id == DemoPopup.OK_ID) {
@@ -667,11 +672,11 @@ public final class BeaconLinkScene extends DemoMenuScene {
                 }
             });
         } catch (IOException exception) {
-            this.showStatus("Cannot join " + room.getSettings().getRoomName() + ": " + exception.getMessage());
+            this.showStatus("Cannot join " + room.getDescription().getRoomName() + ": " + exception.getMessage());
         }
     }
 
-    private void join(@NotNull FoundRoom room, @NotNull String password) {
+    private void join(@NotNull FoundRoom<LinkParticipant> room, @NotNull String password) {
         DemoClient demo = this.getDemo();
         BeaconLinkSession current = this.session;
 
@@ -680,14 +685,14 @@ public final class BeaconLinkScene extends DemoMenuScene {
         }
 
         try {
-            DemoLobby<LinkParticipant> lobby = DemoLobby.join(current, room, demo.getClient().getRun().getIdentity(), demo.getContent().createSetupCodec(),
-                                             demo.getMaps(), demo.getTaggedPlayerName(), password, NetworkClock.SYSTEM);
+            DemoLobby<LinkParticipant> lobby = DemoLobby.join(current, room, demo.getClient().getRun().getIdentity(), demo.getGames(),
+                                                              demo.getTaggedPlayerName(), password, NetworkClock.SYSTEM);
 
             this.leaveChat();
             this.session = null;
             demo.getClient().getScenes().replace(new NetworkRoomScene(demo, this.menu, this.settings, lobby));
         } catch (IllegalArgumentException | IllegalStateException exception) {
-            this.showStatus("Cannot join " + room.getSettings().getRoomName() + ": " + exception.getMessage());
+            this.showStatus("Cannot join " + room.getDescription().getRoomName() + ": " + exception.getMessage());
         }
     }
 
@@ -750,7 +755,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
      */
     private void refresh() {
         BeaconLinkSession current = this.session;
-        RoomSearch running = this.search;
+        LinkRoomSearch running = this.search;
 
         if (current != null && current.getObservedAddress() != null && (running == null || running.isComplete())) {
             this.search = current.searchRooms();
@@ -937,8 +942,8 @@ public final class BeaconLinkScene extends DemoMenuScene {
         }
     }
 
-    private void showRooms(@NotNull RoomSearch running, @NotNull BeaconLinkSession current) {
-        List<FoundRoom> found = new ArrayList<>(running.getRooms());
+    private void showRooms(@NotNull LinkRoomSearch running, @NotNull BeaconLinkSession current) {
+        List<FoundRoom<LinkParticipant>> found = new ArrayList<>(running.getRooms());
         TableBox table = (TableBox) this.requireControl(ROOMS_ID);
         PlayerPresence self = current.getCommunity().getSelf();
         String ownMod = self.getModId() + MOD_SEPARATOR + self.getModVersion();
@@ -947,17 +952,18 @@ public final class BeaconLinkScene extends DemoMenuScene {
         found.addAll(running.getOtherRooms());
         this.applyFilter();
 
-        List<FoundRoom> rooms = this.filter.select(found);
+        List<FoundRoom<LinkParticipant>> rooms = this.filter.select(found);
 
-        for (FoundRoom room : rooms) {
-            RoomSettings roomSettings = room.getSettings();
+        for (FoundRoom<LinkParticipant> room : rooms) {
+            RoomDescription description = room.getDescription();
+            SessionIdentity identity = room.getIdentity();
             boolean ownVersion = room.getJoinRefusal() == null;
-            String mod = room.getModId().isEmpty() ? ownVersion ? ownMod : CommunityText.OTHER_VERSION.get(this.getDemo().getLocale())
-                                                   : room.getModId() + MOD_SEPARATOR + room.getModVersion();
+            String mod = identity == null ? ownVersion ? ownMod : CommunityText.OTHER_VERSION.get(this.getDemo().getLocale())
+                                          : identity.getModId() + MOD_SEPARATOR + identity.getModVersion();
 
-            rows.add(new TableRow(List.of(roomSettings.getRoomName(), roomSettings.getMapName(),
-                                          roomSettings.getPlayers() + "/" + roomSettings.getCapacity(),
-                                          Integer.toString(DemoLobby.readTurnRate(roomSettings)), mod, describeState(room)),
+            rows.add(new TableRow(List.of(description.getRoomName(), description.getMapName(),
+                                          description.getMemberCount() + "/" + description.getCapacity(),
+                                          Integer.toString(DemoRoomRules.readTurnRate(description)), mod, describeState(room)),
                                   room.isJoinable() ? PLAIN_COLOR : GREY_COLOR, room.getLatencyEstimate().getLatencyClass()));
         }
 
@@ -971,18 +977,18 @@ public final class BeaconLinkScene extends DemoMenuScene {
     /**
      * Describes a room's state: closed for another version of the mod, started, full, private or open.
      */
-    private static @NotNull String describeState(@NotNull FoundRoom room) {
-        RoomSettings roomSettings = room.getSettings();
+    private static @NotNull String describeState(@NotNull FoundRoom<?> room) {
+        RoomDescription description = room.getDescription();
 
         if (room.getJoinRefusal() != null) {
             return CLOSED_STATE;
         }
 
-        if (roomSettings.isStarted()) {
+        if (description.isStarted()) {
             return STARTED_STATE;
         }
 
-        if (roomSettings.getPlayers() >= roomSettings.getCapacity()) {
+        if (description.getMemberCount() >= description.getCapacity()) {
             return FULL_STATE;
         }
 

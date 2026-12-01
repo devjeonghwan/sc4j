@@ -15,7 +15,10 @@
 | `sc4j-mod-manifest` | 모드 매니페스트 `sc4j-mod.json`, 검증, 타입이 있는 설정(`SettingDefinition<T>`, `SettingKey<T>`, `SettingsSchema`, `SettingValues`)과 엔진 설정, 버전 | `sc4j-mod-manifest/api/sc4j-mod-manifest.api` |
 | `sc4j-engine-core` | JSON, 고정소수점 연산, 맵 격자, 지형, 플레이어, 상태 해시, 콘텐츠 타입, 세션 정체성, 리소스 모델 | `sc4j-engine-core/api/sc4j-engine-core.api` |
 | `sc4j-engine-sim` | 게임, 유닛, 기본 시스템, 콘텐츠, 애니메이션 프로그램, 명령, 커맨드, 컴퓨터 플레이어, 트리거, 데이터 팩, 맵, 락스텝, 리플레이, 저장 | `sc4j-engine-sim/api/sc4j-engine-sim.api` |
-| `sc4j-engine-net` | 데이터그램 링크, 락스텝 전송, 페이로드 전송, LAN 탐색, 네트워크 로비, Beacon.Link와 커뮤니티 인터페이스, 채널 채팅 | `sc4j-engine-net/api/sc4j-engine-net.api` |
+| `sc4j-net` | 시뮬레이션 없는 네트워크 계층: 데이터그램 링크와 포트, 게임 네트워크 계약, 로컬 네트워크, 방 키 태그, 신뢰 스트림, 페이로드 전송, 방 디렉터리 | `sc4j-net/api/sc4j-net.api` |
+| `sc4j-beaconlink-api` | Beacon.Link 인터페이스(세션, 방, 채널, 오버레이 네트워크와 방 디렉터리)와 커뮤니티 인터페이스 | `sc4j-beaconlink-api/api/sc4j-beaconlink-api.api` |
+| `sc4j-beaconlink-chat` | 채널 채팅 프레젠터와 번역 키로 된 커뮤니티 텍스트, 그 카탈로그 | `sc4j-beaconlink-chat/api/sc4j-beaconlink-chat.api` |
+| `sc4j-engine-net` | 네트워크 게임 계층: 락스텝 전송, 방 모델과 로비, 헤드리스 네트워크 게임 | `sc4j-engine-net/api/sc4j-engine-net.api` |
 | `sc4j-engine-client` | 클라이언트 플랫폼 계약과 헤드리스 플랫폼, 호스트, 씬, 입력, 렌더 API, 투영, 텍스트, HUD, 커맨드 카드, 콘솔, 대화 상자, 커서, 스킨, 월드 뷰, 오디오, 동영상 | `sc4j-engine-client/api/sc4j-engine-client.api` |
 | `sc4j-engine-client-lwjgl` | 데스크톱 클라이언트 플랫폼 `LwjglPlatform`(GLFW, OpenGL, OpenAL, Ogg Vorbis, Windows 부가 기능). 구현은 내부 요소입니다 | `sc4j-engine-client-lwjgl/api/sc4j-engine-client-lwjgl.api` |
 | `sc4j-engine-client-ffmpeg` | FFmpeg 동영상 디코더 `FfmpegVideoDecoder` | `sc4j-engine-client-ffmpeg/api/sc4j-engine-client-ffmpeg.api` |
@@ -25,7 +28,7 @@
 
 모드 플러그인은 런타임이 제공하는 모드 API인 이 모듈들을 대상으로 모드를 컴파일합니다([모드 제작 가이드 7.1장](mod-guide.ko.md#71-모드-자체의-빌드)).
 
-배포되는 테스트 픽스처도 API입니다(`testImplementation testFixtures('org.fogofwarlabs.sc4j:<module>:<version>')`, 목록은 `<module>/api/<module>-test-fixtures.api`): `FakeInstallationRecords`(`sc4j-install`), `TestJarUtils`(`sc4j-mod-manifest`), `TestModHost`(`sc4j-engine`), `RecordingBeaconLink`와 `RecordingCommunitySession`(`sc4j-engine-net`), `ManualProtocolClock`(`sc4j-beaconlink-protocol`), `ClientScenario`와 루프백 NAT 에뮬레이터(`sc4j-beaconlink`). 다른 모듈은 테스트 픽스처를 배포하지 않습니다.
+배포되는 테스트 픽스처도 API입니다(`testImplementation testFixtures('org.fogofwarlabs.sc4j:<module>:<version>')`, 목록은 `<module>/api/<module>-test-fixtures.api`): `FakeInstallationRecords`(`sc4j-install`), `TestJarUtils`(`sc4j-mod-manifest`), `TestModHost`(`sc4j-engine`), `ManualNetworkClock`(`sc4j-net`), `GatewayScenario`(`sc4j-net-nat`), `RecordingBeaconLink`와 `RecordingCommunitySession`(`sc4j-beaconlink-api`), `ManualProtocolClock`(`sc4j-beaconlink-protocol`), `ClientScenario`와 루프백 NAT 에뮬레이터(`sc4j-beaconlink`). 다른 모듈은 테스트 픽스처를 배포하지 않습니다.
 
 목록은 모듈의 컴파일된 클래스에 대한 `javap -protected -constants` 출력이며, 클래스마다 블록 하나, 클래스와 멤버는 정렬되어 있습니다. 클래스와 그 클래스를 감싸는 모든 클래스가 `public` 또는 `protected`일 때 목록에 들어갑니다. 선언 순서는 목록을 바꾸지 않고, 컴파일러의 브리지 메서드는 목록에 보입니다. 애너테이션은 보이지 않으므로 null 여부 변경은 리뷰에서 잡아야 하는 계약 변경입니다(3.2절).
 
@@ -85,8 +88,8 @@ SC4J 버전은 0.x입니다(엔진 API 버전 `0.MINOR`). 0.x에서는 안정성
 | 형식 | 버전 | 위치 |
 |---|---|---|
 | 데이터그램 위의 락스텝 전송: 턴, 재전송, 이탈, 탈락 합의 | 1 | `DatagramLockstepTransport.PROTOCOL_VERSION`(`sc4j-engine-net`) |
-| LAN 방 탐색 | 1 | `LanRoomDiscovery.PROTOCOL_VERSION`(`sc4j-engine-net`) |
-| 네트워크 로비 | 1 | `NetworkLobby.PROTOCOL_VERSION`(`sc4j-engine-net`) |
+| LAN 방 디렉터리 | 1 | `LanRoomDirectory.PROTOCOL_VERSION`(`sc4j-net`) |
+| 네트워크 로비, 게임 데이터그램의 방 키 | 1 | `JoinCheck.PROTOCOL_VERSION`(`sc4j-engine-net`, 와이어 형식은 `LobbyHost`, 태그는 `AuthenticatedDatagramLink`) |
 | Beacon.Link 프로토콜: 엔벨로프, 메시지, 레코드, 채널 신호와 데이터그램 | 1 | `Envelope.PROTOCOL_VERSION`(`sc4j-beaconlink-protocol`, [프로토콜 참조](beaconlink/protocol.ko.md)) |
 | Beacon.Link 파일: 노드 목록, 학습한 피어, 키 파일, 계정, 친구와 무시한 플레이어 | 1 | `NodeListFile.FORMAT`, `PeerStore.FORMAT`, `IdentityKeyFileUtils.VERSION`, `AccountStore`, `PlayerListStore.FORMAT`([프로토콜 참조, "파일"](beaconlink/protocol.ko.md#파일)) |
 | Beacon.Link 계정 백업(`.sc4jaccount`) | 1 | `AccountBackup.VERSION`(`sc4j-beaconlink-peer`) |

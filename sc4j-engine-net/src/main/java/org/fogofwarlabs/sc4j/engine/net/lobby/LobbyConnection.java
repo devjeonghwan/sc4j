@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
-import org.fogofwarlabs.sc4j.engine.net.reliable.MessageFraming;
-import org.fogofwarlabs.sc4j.engine.net.reliable.ReliableStream;
+import org.fogofwarlabs.sc4j.net.reliable.MessageFraming;
+import org.fogofwarlabs.sc4j.net.reliable.ReliableStream;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;

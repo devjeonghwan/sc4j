@@ -10,9 +10,14 @@ include 'sc4j-base'
 // The folders of an install (programs, mods, user data and the files of each owner) and the computer's installation records.
 include 'sc4j-install'
 include 'sc4j-mod-manifest'
-// The engine modules: core (leaf models), sim (simulation), net (network layer), client (client framework without native libraries), the
-// client platform on LWJGL (GLFW, OpenGL, OpenAL, stb_vorbis), the FFmpeg video decoder, and sc4j-engine (the mod API and the client
-// application, which selects the platform) that mods compile against.
+// The network layer below the game, without the simulation: datagram links and ports, the local network, the room key tag, the reliable
+// stream, the transfer of payloads and the room directory.
+include 'sc4j-net'
+// Port mapping (PCP, NAT-PMP, UPnP) and the read-only firewall check that the Beacon.Link client and the launcher's node use (no engine).
+include 'sc4j-net-nat'
+// The engine modules: core (leaf models), sim (simulation), net (the game layer of the network: lockstep transport, lobby, network game),
+// client (client framework without native libraries), the client platform on LWJGL (GLFW, OpenGL, OpenAL, stb_vorbis), the FFmpeg video
+// decoder, and sc4j-engine (the mod API and the client application, which selects the platform) that mods compile against.
 include 'sc4j-engine-core'
 include 'sc4j-engine-sim'
 include 'sc4j-engine-net'
@@ -32,6 +37,10 @@ include 'sc4j-catalog'
 include 'sc4j-beaconlink-protocol'
 include 'sc4j-beaconlink-peer'
 include 'sc4j-beaconlink-node'
+// The Beacon.Link interfaces that the launcher, the runtime and a mod share, and the client side of the community: the channel chat and its
+// texts (no simulation).
+include 'sc4j-beaconlink-api'
+include 'sc4j-beaconlink-chat'
 // The Beacon.Link client that the runtime gives a mod, with the loopback NAT emulator of the network tests (test fixtures).
 include 'sc4j-beaconlink'
 // Chat translation: the contract that every side sees (no implementation), and the service behind it: model presets and their

@@ -7,8 +7,8 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
-import org.fogofwarlabs.sc4j.engine.net.*;
 import org.fogofwarlabs.sc4j.engine.net.transport.*;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy;
 import org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy;
 import org.fogofwarlabs.sc4j.engine.rollback.InputPrediction;
@@ -19,6 +19,7 @@ import org.fogofwarlabs.sc4j.engine.session.SessionKind;
 import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.engine.session.TickInputTransport;
+import org.fogofwarlabs.sc4j.net.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -26,19 +27,21 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds a network game as its lobby started it, the same on every machine: the session id, the session rules, the game setup (with its seed),
- * the members with their slots, and every participant's address on the network in execution order (peer number order). It creates this
- * machine's transport (the engine's lockstep transport on the network's game port, with a {@link RedundantDelivery} for a tick-stamped game
- * and a {@link ResendDelivery} otherwise) and the network session the rules name ({@link #createNetworkSession}); the mod creates the game
- * from the setup.
+ * Holds a network game as its lobby started it, the same on every machine: the session id, the room key of a network that does not
+ * authenticate its datagrams itself, the session rules, the game setup (with its seed), the room with its members and slots, and every
+ * participant's address on the network in execution order (peer number order). It creates this machine's transport (the engine's lockstep
+ * transport on the network's game port, with a {@link RedundantDelivery} for a tick-stamped game and a {@link ResendDelivery} otherwise, its
+ * datagrams tagged with the room key if there is one) and the network session the rules name ({@link #createNetworkSession}); the mod creates
+ * the game from the setup.
  *
  * @param <A> the type of the network's addresses
  */
 public final class NetworkGameStart<A> {
     private final int sessionId;
+    private final byte @Nullable [] roomKey;
     private final @NotNull SessionRules rules;
     private final @NotNull GameSetup setup;
-    private final @NotNull List<@NotNull LobbyMember> members;
+    private final @NotNull RoomState room;
     private final @NotNull List<@NotNull PeerRoute<A>> routes;
     private final @NotNull LockstepPeer localPeer;
 
@@ -46,18 +49,21 @@ public final class NetworkGameStart<A> {
      * Creates a {@link NetworkGameStart} instance.
      *
      * @param sessionId the session id of the game's transport
+     * @param roomKey   the key that authenticates the game's datagrams ({@link AuthenticatedDatagramLink}), or {@code null} on a network that
+     *                  authenticates them itself
      * @param rules     the rules of the game's session
      * @param setup     the game setup
-     * @param members   the members in peer number order; copied
+     * @param room      the room as it started
      * @param routes    the participants' addresses on the network in the members' order; copied
      * @param localPeer the local participant
      */
-    NetworkGameStart(int sessionId, @NotNull SessionRules rules, @NotNull GameSetup setup, @NotNull List<@NotNull LobbyMember> members,
+    NetworkGameStart(int sessionId, byte @Nullable [] roomKey, @NotNull SessionRules rules, @NotNull GameSetup setup, @NotNull RoomState room,
                      @NotNull List<@NotNull PeerRoute<A>> routes, @NotNull LockstepPeer localPeer) {
         this.sessionId = sessionId;
+        this.roomKey   = roomKey;
         this.rules     = rules;
         this.setup     = setup;
-        this.members   = List.copyOf(members);
+        this.room      = room;
         this.routes    = List.copyOf(routes);
         this.localPeer = localPeer;
     }
@@ -67,6 +73,14 @@ public final class NetworkGameStart<A> {
      */
     public int getSessionId() {
         return this.sessionId;
+    }
+
+    /**
+     * @return {@code true} if the game's datagrams carry a tag of the room key ({@link AuthenticatedDatagramLink}), {@code false} on a network
+     *         that authenticates them itself
+     */
+    public boolean isAuthenticatedByRoomKey() {
+        return this.roomKey != null;
     }
 
     /**
@@ -84,10 +98,10 @@ public final class NetworkGameStart<A> {
     }
 
     /**
-     * @return the members in peer number order
+     * @return the room as it started: its members, slots, options and rules
      */
-    public @NotNull List<@NotNull LobbyMember> getMembers() {
-        return this.members;
+    public @NotNull RoomState getRoom() {
+        return this.room;
     }
 
     /**
@@ -130,7 +144,7 @@ public final class NetworkGameStart<A> {
 
     /**
      * Creates this machine's transport of the game over a link of the network's addresses, for example the game port wrapped by a
-     * {@link DelayedDatagramLink}.
+     * {@link DelayedDatagramLink}. With a room key the transport's datagrams carry its tag ({@link AuthenticatedDatagramLink}).
      *
      * @param link         the link of the game, which the caller closes after the game
      * @param reachability the reachability of the network's peers
@@ -141,8 +155,34 @@ public final class NetworkGameStart<A> {
      */
     public @NotNull DatagramLockstepTransport<A> createTransport(@NotNull DatagramLink<A> link, @NotNull PeerReachability<A> reachability,
                                                                  @NotNull NetworkClock clock, @NotNull TransportTimeouts timeouts) {
-        return new DatagramLockstepTransport<>(link, reachability, clock, timeouts, this.createDelivery(), this.sessionId, this.routes,
+        DatagramLink<A> gameLink = this.roomKey == null ? link : new AuthenticatedDatagramLink<>(link, this.roomKey);
+
+        return new DatagramLockstepTransport<>(gameLink, reachability, clock, timeouts, this.createDelivery(), this.sessionId, this.routes,
                                                this.localPeer);
+    }
+
+    /**
+     * Finds the player a participant plays in the game: the game's player of the member's slot.
+     *
+     * @param game this machine's game, created from the setup
+     * @param peer the participant
+     * @return the player, or {@code null} for an observer
+     */
+    public @Nullable Player findPlayer(@NotNull Game game, @NotNull LockstepPeer peer) {
+        RoomMember member = this.room.findMember(peer);
+        RoomSlot slot = member == null ? null : this.room.findSlot(member);
+
+        return slot == null ? null : game.getPlayer(slot.getIndex());
+    }
+
+    /**
+     * Finds the player the person at this machine plays.
+     *
+     * @param game this machine's game, created from the setup
+     * @return the player, or {@code null} for an observer
+     */
+    public @Nullable Player findLocalPlayer(@NotNull Game game) {
+        return this.findPlayer(game, this.localPeer);
     }
 
     /**
@@ -153,10 +193,10 @@ public final class NetworkGameStart<A> {
      * @return the created {@link SessionRoster} instance
      */
     public @NotNull SessionRoster createRoster(@NotNull Game game) {
-        List<Participant> participants = new ArrayList<>(this.members.size());
+        List<Participant> participants = new ArrayList<>(this.routes.size());
 
-        for (LobbyMember member : this.members) {
-            participants.add(new Participant(member.getPeer(), member.isObserver() ? null : game.getPlayer(member.getSlotIndex())));
+        for (PeerRoute<A> route : this.routes) {
+            participants.add(new Participant(route.getPeer(), this.findPlayer(game, route.getPeer())));
         }
 
         return new SessionRoster(participants, this.localPeer);

@@ -1,11 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds why a {@link NetworkLobby} ended for a joiner before the start, as values the client formats: the kind, the host's refusal with the
+ * Holds why a {@link LobbyGuest} ended for a joiner before the start, as values the client formats: the kind, the host's refusal with the
  * identity the host runs, or the name of a member that could not be reached.
  */
 public final class LobbyFailure {

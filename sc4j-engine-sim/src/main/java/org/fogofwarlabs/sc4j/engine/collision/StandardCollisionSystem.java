@@ -27,7 +27,7 @@ import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitList;
-import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
+import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -35,47 +35,27 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Keeps the units of the game apart over the game's spatial index, unit bounds ({@link Game#getUnitBounds()}) and movement system: the engine
  * default {@link CollisionSystem}. A mod registers it under {@link CollisionSystem#KEY} with the largest distance a free position is searched
- * at and the distance overlapping units are pushed apart per tick, and lists it as a tick phase after the movement; it reads the terrain of the
- * game's map, and a game without a map has none.
+ * at and the distance overlapping units are pushed apart per tick, and lists it as a tick phase after the movement; it reads the game's terrain
+ * ({@link Game#findTerrain()}), and a game without a map has none.
  * {@snippet :
  * builder.useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(searchDistance, pushDistance))
  *        .addTickPhase(CollisionSystem.KEY);
  *}
  * <p>
- * The general blocking rule: a placed unit other than the moving unit collides with it; the {@link CollisionSystem#BLOCKING} hooks then decide
- * in registration order, and without an answer the other unit blocks. The free position search tries the requested position, then the
- * positions on the rings of the map's topology around it ({@link GridTopology#getRingColumn}), ring by ring in the topology's ring order up to
- * the search distance: ring cell {@code (column, row)} lies at the world offset of the centre of cell {@code (column, row)} from the centre of
- * cell {@code (0, 0)}, scaled from the cell's width and height to the unit's, so that the positions of a ring lie one unit size apart along the
- * cell axes; a game without a map searches the square lattice of the unit's size. A position is free when no unit that blocks the unit
- * overlaps its bounds there and, over a terrain, every walk cell under its bounds is passable for the unit's movement layer (a layer without
- * pathing ignores the terrain).
+ * Blocking: a placed unit other than the moving unit blocks it unless a {@link CollisionSystem#BLOCKING} hook answers otherwise, in registration
+ * order. A position is free for a unit when no unit that blocks it overlaps its bounds there and, over a terrain, every walk cell under its
+ * bounds is passable for the unit's movement layer (a layer without pathing ignores the terrain). The free position search tries the requested
+ * position, then the positions on the rings of the map's topology around it ({@link GridTopology#getRingColumn}), scaled to the unit's size, up
+ * to the search distance; a game without a map searches the square lattice of the unit's size.
  * <p>
- * The phase separates overlapping ground units, which is also how moving units avoid each other locally: they slide off what they run into. A unit is
- * pushable when it is placed, can move (top speed above {@code 0}), is not immovable and its type moves on a movement layer with collision and is no
- * structure ({@link UnitLayerRules}); units collide only with the units of their own layer. For every pushable unit in slot order, the ground units
- * that block it and overlap its bounds (in spatial index order, at most {@value #MAXIMUM_CONTACTS}) are pushed apart along the axis of the smaller
- * overlap, by at most the push distance per tick: a unit that cannot be pushed stays and the pushable one takes the whole push; two idle units (ones
- * that stand at their destinations) that overlap by at most {@value #IDLE_OVERLAP_TOLERANCE} world units along the axis are not pushed, so that a settled
- * crowd stands still; of two pushable units an idle unit gives way to a moving one, of two moving units that go the same way the one behind (whose
- * velocity points at the other) gives way, so that a column queues through a narrow gap, and otherwise each takes half, the unit of the lower slot
- * the larger half. A pair of pushable units is resolved once, from its lower slot. The push goes away from the other unit's position, for equal
- * positions towards the lower coordinate for the lower slot.
- * <p>
- * A moving unit that runs head-on (its velocity along that axis points at the other unit) into a unit that cannot be pushed, into an idle unit
- * or into a moving unit that comes the other way also steers around it: it gives back its move towards the other unit along the axis in this
- * tick and moves by the push distance across the axis. Around a unit that cannot be pushed or an idle unit it goes the way it slid in the
- * previous tick if it slid across this axis then, otherwise the way its velocity goes across the axis, or for a velocity straight along it
- * away from the other unit's position by the same tie rule; it keeps that side while it keeps running into one across the same axis, so that it
- * does not turn back into the obstacle. Two moving units that meet each go to their right-hand side, so that they pass.
- * <p>
- * Every push is bounded by the pushed unit's speed: over the tick, a unit's position stays within its top speed (at least one world unit) of where
- * it stood when the previous phase ended, its own motion step included; a push that would carry it farther is shortened, and a push back
- * towards that point is never shortened. So no crowd, wall or structure speeds a unit up. A push does not happen that would put the unit's
- * position on a walk cell of the terrain that its movement layer does not pass, or move it towards a unit that cannot be pushed whose bounds it
- * would then overlap (other than the one it is pushed away from). Before its pushes, a pushable unit whose position lies on a walk cell it does
- * not pass (a straight step cut a corner) is moved to the center of the nearest passable walk cell on the rings of the walk grid. A pushed idle unit stops where it is pushed to
- * ({@link MovementSystem#stop}), so it does not walk back.
+ * The phase separates overlapping units of one movement layer with collision, which is also how moving units avoid each other locally. A unit
+ * is pushable when it is placed, can move, is not immovable and is no structure ({@link UnitLayerRules}). For every pushable unit in slot
+ * order, the units that block it and overlap its bounds (at most {@value #MAXIMUM_CONTACTS}) are pushed apart along the axis of the smaller
+ * overlap by at most the push distance per tick; idle pairs within {@value #IDLE_OVERLAP_TOLERANCE} world units stay, an idle unit gives way to
+ * a moving one, and a moving unit that runs head-on into an obstacle steers around it. A push never carries a unit farther than its top speed
+ * from where it stood when the previous phase ended, onto a walk cell its layer does not pass, or into a unit that cannot be pushed; a unit on
+ * such a cell first moves to the nearest passable one. Every position change goes through {@link MovementSystem#place}, and a pushed idle unit
+ * stops where it is pushed to ({@link MovementSystem#stop}).
  * <p>
  * Determinism contract: the operations and the phase draw no random value and allocate nothing; candidates are visited in spatial index order,
  * pushed units in slot order. The remembered slides and the positions of the previous phase end are unit columns this system declares, part of
@@ -95,6 +75,10 @@ public final class StandardCollisionSystem implements CollisionSystem {
      */
     private static final @NotNull ColumnKey<IntColumn> ORIGIN_Y = ColumnKey.ofInt("collision.origin-y", 0, ColumnReset.ON_ALLOCATE);
 
+    /**
+     * The distance in world units a free position for a new or blocked unit is searched at in the standard ruleset.
+     */
+    public static final int DEFAULT_SEARCH_DISTANCE = 128;
     /**
      * The distance in world units overlapping units are pushed apart per tick when the mod names none.
      */
@@ -168,7 +152,7 @@ public final class StandardCollisionSystem implements CollisionSystem {
     private final @NotNull CellRange walkCells;
 
     private @Nullable UnitBounds bounds;
-    private @Nullable TerrainGrid terrain;
+    private @Nullable GameTerrain terrain;
     private @NotNull GridTopology searchLattice;
     private @Nullable TerrainLayer @NotNull [] passabilities;
 
@@ -260,7 +244,7 @@ public final class StandardCollisionSystem implements CollisionSystem {
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit bounds, the terrain and topology of the map and the passability of every movement layer, the
+     * Binds the unit bounds, the topology of the map, the game's terrain and the passability of every movement layer, the
      * {@link CollisionSystem#BLOCKING} hooks, the spatial index, the movement system, the unit pool with the columns of the remembered slide and
      * the position at the previous phase end of each unit, and the unit type table.
      *
@@ -269,17 +253,17 @@ public final class StandardCollisionSystem implements CollisionSystem {
     @Override
     public void attach(@NotNull Game game) {
         MapModel map = game.findMap();
-        TerrainGrid mapTerrain = map != null ? map.getTerrain() : null;
+        GameTerrain gameTerrain = game.findTerrain();
         TypeRegistry<MovementLayer> layers = game.getContent().getDefinition().getTypes(MovementLayer.KIND);
 
         this.bounds        = game.getUnitBounds();
-        this.terrain       = mapTerrain;
+        this.terrain       = gameTerrain;
         this.searchLattice = map != null ? map.getTopology() : PLAIN_LATTICE;
         this.passabilities = new TerrainLayer[layers.getCount()];
 
-        if (mapTerrain != null) {
+        if (gameTerrain != null) {
             for (int index = 0; index < layers.getCount(); index++) {
-                this.passabilities[index] = mapTerrain.findPassability(layers.get(index));
+                this.passabilities[index] = gameTerrain.findPassability(layers.get(index));
             }
         }
 
@@ -386,9 +370,9 @@ public final class StandardCollisionSystem implements CollisionSystem {
     /**
      * Runs this phase of the current tick.
      * <p>
-     * Pushes the overlapping ground units apart, as the class description says, then keeps every unit's position as the point that bounds its
-     * pushes in the next tick. A unit that stands farther from its kept point than its top speed allows was put there (created, or moved by a
-     * rule), so its current position bounds its pushes instead.
+     * Pushes the overlapping ground units apart, every pushable unit in slot order, then keeps every unit's position as the point that bounds its
+     * pushes in the next tick. A unit that stands farther from its kept point than its top speed allows was put there (created, or moved by a rule),
+     * so its current position bounds its pushes instead.
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached
@@ -402,7 +386,8 @@ public final class StandardCollisionSystem implements CollisionSystem {
             int slot = unit.getIndex();
             int reach = (Math.max(this.getMotion().getTopSpeed(unit), MINIMUM_PUSH_SPEED) >> FixedPointUtils.FRACTION_BITS) + RELOCATION_MARGIN;
 
-            if (Math.abs(unit.getPositionX() - requireAttached(this.originsX).get(slot)) > reach || Math.abs(unit.getPositionY() - requireAttached(this.originsY).get(slot)) > reach) {
+            if (Math.abs(unit.getPositionX() - requireAttached(this.originsX).get(slot)) > reach ||
+                Math.abs(unit.getPositionY() - requireAttached(this.originsY).get(slot)) > reach) {
                 requireAttached(this.originsX).set(slot, unit.getPositionX());
                 requireAttached(this.originsY).set(slot, unit.getPositionY());
             }
@@ -442,6 +427,16 @@ public final class StandardCollisionSystem implements CollisionSystem {
         return rules.hasCollision(type) && !rules.hasTag(type, UnitTag.STRUCTURE);
     }
 
+    /**
+     * Pushes a pushable unit and the units that block it and overlap its bounds apart, in spatial index order, along the axis of the smaller
+     * overlap, by at most the push distance: a unit that cannot be pushed stays and the pushable one takes the whole push; two idle units (ones
+     * that stand at their destinations) that overlap by at most {@value #IDLE_OVERLAP_TOLERANCE} world units along the axis are not pushed; of two
+     * pushable units an idle unit gives way to a moving one, of two moving units that go the same way the one behind gives way, and otherwise each
+     * takes half, the unit of the lower slot the larger half. A pair of pushable units is resolved once, from its lower slot. The push goes away
+     * from the other unit's position, for equal positions towards the lower coordinate for the lower slot. A moving unit that runs head-on into a
+     * unit that cannot be pushed, an idle unit or a unit that comes the other way gives back its move towards it and steers around it
+     * ({@link #slideAround}); two moving units that meet each go to their right-hand side.
+     */
     private void separate(@NotNull SpatialIndex index, @NotNull Unit unit) {
         UnitList found = this.contacts;
         int slot = unit.getIndex();
@@ -452,8 +447,8 @@ public final class StandardCollisionSystem implements CollisionSystem {
         this.searchedUnit = unit;
 
         try {
-            index.findInRectangle(this.getBounds().getLeft(unit), this.getBounds().getTop(unit), this.getBounds().getRight(unit), this.getBounds().getBottom(unit),
-                                  this.contactFilter, found);
+            index.findInRectangle(this.getBounds().getLeft(unit), this.getBounds().getTop(unit),
+                                  this.getBounds().getRight(unit), this.getBounds().getBottom(unit), this.contactFilter, found);
         } finally {
             this.searchedUnit = null;
         }
@@ -538,7 +533,8 @@ public final class StandardCollisionSystem implements CollisionSystem {
      * Checks whether a moving unit follows another moving unit: both go the same way and the follower's velocity points at the other unit.
      */
     private boolean isFollowing(@NotNull Unit follower, @NotNull Unit leader) {
-        long sameWay = (long) this.getMotion().getVelocityX(follower) * this.getMotion().getVelocityX(leader) + (long) this.getMotion().getVelocityY(follower) * this.getMotion().getVelocityY(leader);
+        long sameWay = (long) this.getMotion().getVelocityX(follower) * this.getMotion().getVelocityX(leader) +
+                       (long) this.getMotion().getVelocityY(follower) * this.getMotion().getVelocityY(leader);
         long towardsLeader = (long) this.getMotion().getVelocityX(follower) * (leader.getPositionX() - follower.getPositionX()) +
                              (long) this.getMotion().getVelocityY(follower) * (leader.getPositionY() - follower.getPositionY());
 
@@ -546,10 +542,10 @@ public final class StandardCollisionSystem implements CollisionSystem {
     }
 
     /**
-     * Steers a moving unit that runs head-on into another unit along the push axis around it, as the class description says: the same way as in
-     * the previous tick if it slid across this axis then, otherwise the way its velocity goes across the axis, or for a velocity straight along
-     * the axis away from the other unit's position (for equal positions towards the lower coordinate for the lower slot). A slide is its sign
-     * times {@link #SLIDE_VERTICAL} or {@link #SLIDE_HORIZONTAL}.
+     * Steers a moving unit that runs head-on into another unit along the push axis around it, by the push distance across the axis: the same way as
+     * in the previous tick if it slid across this axis then, otherwise the way its velocity goes across the axis, or for a velocity straight along
+     * the axis away from the other unit's position (for equal positions towards the lower coordinate for the lower slot). A slide is its sign times
+     * {@link #SLIDE_VERTICAL} or {@link #SLIDE_HORIZONTAL}.
      *
      * @return the slide of this tick, {@link #NO_SLIDE} if the unit does not run head-on into the other unit
      */
@@ -607,7 +603,8 @@ public final class StandardCollisionSystem implements CollisionSystem {
      */
     private void slide(@NotNull Unit unit, @NotNull Unit other, boolean pushHorizontal, int sign) {
         int slot = unit.getIndex();
-        int progress = pushHorizontal ? unit.getPositionX() - requireAttached(this.originsX).get(slot) : unit.getPositionY() - requireAttached(this.originsY).get(slot);
+        int progress = pushHorizontal ? unit.getPositionX() - requireAttached(this.originsX).get(slot)
+                                      : unit.getPositionY() - requireAttached(this.originsY).get(slot);
         int towardsOther = pushHorizontal ? other.getPositionX() - unit.getPositionX() : other.getPositionY() - unit.getPositionY();
 
         if ((long) progress * towardsOther > 0) {
@@ -618,7 +615,7 @@ public final class StandardCollisionSystem implements CollisionSystem {
     }
 
     /**
-     * Moves a pushable unit along one axis, shortened to the speed bound of the class description; a push onto unwalkable terrain or towards a
+     * Moves a pushable unit along one axis, shortened to its speed bound ({@link #limitToSpeed}); a push onto unwalkable terrain or towards a
      * unit that cannot be pushed in its way, other than the source of the push, does not happen.
      *
      * @param unit       the pushed unit
@@ -641,13 +638,13 @@ public final class StandardCollisionSystem implements CollisionSystem {
             return;
         }
 
+        MovementSystem attachedMovement = requireAttached(this.movement);
         boolean idle = this.isIdle(unit);
 
-        unit.setPosition(unit.getPositionX() + changeX, unit.getPositionY() + changeY);
-        requireAttached(this.spatialIndex).relocate(unit, changeX, changeY);
+        attachedMovement.place(unit, unit.getPositionX() + changeX, unit.getPositionY() + changeY);
 
         if (idle) {
-            requireAttached(this.movement).stop(unit);
+            attachedMovement.stop(unit);
         }
     }
 
@@ -660,7 +657,8 @@ public final class StandardCollisionSystem implements CollisionSystem {
     private int limitToSpeed(@NotNull Unit unit, boolean horizontal, int distance) {
         int slot = unit.getIndex();
         long speed = Math.max(this.getMotion().getTopSpeed(unit), MINIMUM_PUSH_SPEED);
-        int along = horizontal ? unit.getPositionX() - requireAttached(this.originsX).get(slot) : unit.getPositionY() - requireAttached(this.originsY).get(slot);
+        int along = horizontal ? unit.getPositionX() - requireAttached(this.originsX).get(slot)
+                               : unit.getPositionY() - requireAttached(this.originsY).get(slot);
         long across = (long) (horizontal ? unit.getPositionY() - requireAttached(this.originsY).get(slot)
                                          : unit.getPositionX() - requireAttached(this.originsX).get(slot)) << FixedPointUtils.FRACTION_BITS;
         long remaining = speed * speed - across * across;
@@ -734,7 +732,7 @@ public final class StandardCollisionSystem implements CollisionSystem {
      * order.
      */
     private void leaveUnwalkableCell(@NotNull Unit unit) {
-        TerrainGrid attachedTerrain = this.terrain;
+        GameTerrain attachedTerrain = this.terrain;
 
         if (attachedTerrain == null || this.isPassable(unit, unit.getPositionX(), unit.getPositionY())) {
             return;
@@ -752,11 +750,7 @@ public final class StandardCollisionSystem implements CollisionSystem {
                 int centerY = walkGrid.getCenterY(ringColumn, ringRow);
 
                 if (walkGrid.contains(ringColumn, ringRow) && this.isPassable(unit, centerX, centerY)) {
-                    int changeX = centerX - unit.getPositionX();
-                    int changeY = centerY - unit.getPositionY();
-
-                    unit.setPosition(centerX, centerY);
-                    requireAttached(this.spatialIndex).relocate(unit, changeX, changeY);
+                    requireAttached(this.movement).place(unit, centerX, centerY);
 
                     return;
                 }
@@ -784,7 +778,7 @@ public final class StandardCollisionSystem implements CollisionSystem {
      * Checks whether the movement layer of a unit passes the walk cell of a position; a layer the terrain has no passability for passes none.
      */
     private boolean isPassable(@NotNull Unit unit, int x, int y) {
-        TerrainGrid attachedTerrain = this.terrain;
+        GameTerrain attachedTerrain = this.terrain;
 
         if (attachedTerrain == null || !requireAttached(this.layerRules).hasPathing(unit.getType())) {
             return true;
@@ -800,7 +794,7 @@ public final class StandardCollisionSystem implements CollisionSystem {
      * Checks whether the movement layer of a unit passes every walk cell under a rectangle.
      */
     private boolean isPassable(@NotNull Unit unit, int left, int top, int right, int bottom) {
-        TerrainGrid attachedTerrain = this.terrain;
+        GameTerrain attachedTerrain = this.terrain;
 
         if (attachedTerrain == null || !requireAttached(this.layerRules).hasPathing(unit.getType())) {
             return true;

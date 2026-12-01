@@ -12,7 +12,6 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.map.StartLocation;
-import org.fogofwarlabs.sc4j.engine.map.format.json.StandardMapData;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
 import org.fogofwarlabs.sc4j.engine.net.lobby.SlotState;
@@ -87,14 +86,11 @@ public final class DemoGames {
      * @throws IllegalArgumentException if the demo has no such map
      */
     public @NotNull GameSetup createComputerSetup(@NotNull MapReference map, long seed) {
-        int neutralSlot = this.maps.require(map).get(StandardMapData.KEY).getNeutralSlotIndex();
-
-        return new GameSetup.Builder(map)
+        GameSetup.Builder builder = new GameSetup.Builder(map)
                 .addPlayer(new PlayerSlot(FIRST_SLOT, ControllerKind.COMPUTER, FIRST_SLOT, FIRST_SLOT, this.content.getDawnhold()))
-                .addPlayer(new PlayerSlot(SECOND_SLOT, ControllerKind.COMPUTER, SECOND_SLOT, SECOND_SLOT, this.content.getCindermaw()))
-                .addPlayer(new PlayerSlot(neutralSlot, ControllerKind.NEUTRAL, neutralSlot, neutralSlot, null))
-                .setSeed(seed)
-                .build();
+                .addPlayer(new PlayerSlot(SECOND_SLOT, ControllerKind.COMPUTER, SECOND_SLOT, SECOND_SLOT, this.content.getCindermaw()));
+
+        return this.addNeutralSlots(builder, map).setSeed(seed).build();
     }
 
     /**
@@ -109,14 +105,11 @@ public final class DemoGames {
      * @throws IllegalArgumentException if the demo has no such map
      */
     public @NotNull GameSetup createPersonSetup(@NotNull MapReference map, @NotNull Faction faction, @NotNull Faction opponentFaction, long seed) {
-        int neutralSlot = this.maps.require(map).get(StandardMapData.KEY).getNeutralSlotIndex();
-
-        return new GameSetup.Builder(map)
+        GameSetup.Builder builder = new GameSetup.Builder(map)
                 .addPlayer(new PlayerSlot(FIRST_SLOT, ControllerKind.HUMAN, FIRST_SLOT, FIRST_SLOT, faction))
-                .addPlayer(new PlayerSlot(SECOND_SLOT, ControllerKind.COMPUTER, SECOND_SLOT, SECOND_SLOT, opponentFaction))
-                .addPlayer(new PlayerSlot(neutralSlot, ControllerKind.NEUTRAL, neutralSlot, neutralSlot, null))
-                .setSeed(seed)
-                .build();
+                .addPlayer(new PlayerSlot(SECOND_SLOT, ControllerKind.COMPUTER, SECOND_SLOT, SECOND_SLOT, opponentFaction));
+
+        return this.addNeutralSlots(builder, map).setSeed(seed).build();
     }
 
     /**
@@ -133,7 +126,6 @@ public final class DemoGames {
      */
     public @NotNull GameSetup createNetworkSetup(@NotNull RoomState room, @NotNull ControllerKind memberKind, long seed) {
         MapReference map = room.getMap();
-        int neutralSlot = this.maps.require(map).get(StandardMapData.KEY).getNeutralSlotIndex();
         GameSetup.Builder builder = new GameSetup.Builder(map);
         Faction[] defaultFactions = {this.content.getDawnhold(), this.content.getCindermaw()};
 
@@ -150,10 +142,18 @@ public final class DemoGames {
             builder.addPlayer(new PlayerSlot(index, kind, slot.getTeam(), slot.getColorIndex(), faction));
         }
 
-        return builder.addPlayer(new PlayerSlot(neutralSlot, ControllerKind.NEUTRAL, neutralSlot, neutralSlot, null))
-                      .setOptions(room.getOptions())
-                      .setSeed(seed)
-                      .build();
+        return this.addNeutralSlots(builder, map).setOptions(room.getOptions()).setSeed(seed).build();
+    }
+
+    /**
+     * Adds a neutral player for every neutral slot of a map, with the slot as its team and colour.
+     */
+    private @NotNull GameSetup.Builder addNeutralSlots(@NotNull GameSetup.Builder builder, @NotNull MapReference map) {
+        for (int slotIndex : this.maps.require(map).getNeutralSlots()) {
+            builder.addPlayer(new PlayerSlot(slotIndex, ControllerKind.NEUTRAL, slotIndex, slotIndex, null));
+        }
+
+        return builder;
     }
 
     /**
@@ -174,7 +174,7 @@ public final class DemoGames {
             }
         }
 
-        TypeDefinition<Faction> definition = faction == null ? null : this.definition.getContent().getDefinition(faction);
+        TypeDefinition<Faction> definition = faction == null ? null : this.definition.getContentDefinition().getDefinition(faction);
         UnitType worker = definition == null ? null : definition.get(FactionProperties.WORKER);
         StartLocation target = null;
 

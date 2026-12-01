@@ -776,24 +776,6 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen implement
   public void update(long);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.game.GameTimeUtils {
-  public static int parse(java.lang.String, org.fogofwarlabs.sc4j.engine.game.TickRate);
-  public static java.lang.String format(int, org.fogofwarlabs.sc4j.engine.game.TickRate);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.client.game.ReplayAutosave {
-  public java.nio.file.Path getLastWritten();
-  public org.fogofwarlabs.sc4j.engine.client.game.ReplayAutosave();
-  public static boolean saveCopy(java.nio.file.Path, java.nio.file.Path);
-  public void saveAtEnd(java.nio.file.Path, org.fogofwarlabs.sc4j.engine.client.game.ReplayAutosave$ReplayWriter);
-  public void saveStalled(java.nio.file.Path, org.fogofwarlabs.sc4j.engine.client.game.ReplayAutosave$ReplayWriter);
-  public void startGame();
-}
-
-public interface org.fogofwarlabs.sc4j.engine.client.game.ReplayAutosave$ReplayWriter {
-  public abstract void write(java.nio.file.Path) throws java.io.IOException;
-}
-
 public final class org.fogofwarlabs.sc4j.engine.client.game.ScreenInput {
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public boolean hasPointer();
@@ -825,17 +807,6 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.ScreenSelection {
   public org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker getPicker();
   public static final int DEFAULT_CAPACITY = 24;
   public void update();
-}
-
-public final class org.fogofwarlabs.sc4j.engine.client.game.SimulationWatchdog implements java.lang.AutoCloseable {
-  public org.fogofwarlabs.sc4j.engine.client.game.SimulationWatchdog();
-  public org.fogofwarlabs.sc4j.engine.client.game.SimulationWatchdog(long, long);
-  public static final long DEFAULT_CHECK_MILLISECONDS = 1000l;
-  public static final long DEFAULT_STALL_MILLISECONDS = 5000l;
-  public synchronized void close();
-  public void begin(long);
-  public void end();
-  public void setStallListener(java.lang.Runnable);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.host.AspectRange {

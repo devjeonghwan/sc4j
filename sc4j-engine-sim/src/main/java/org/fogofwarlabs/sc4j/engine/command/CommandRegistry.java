@@ -30,7 +30,8 @@ public final class CommandRegistry<T extends CommandType<?>> {
      * @param input  the payload of the command
      * @throws IOException if the payload is not a command of the type
      */
-    public static <C> void readAndExecute(@NotNull CommandType<C> type, @NotNull Game game, @NotNull Player player, @NotNull CommandInput input) throws IOException {
+    public static <C> void readAndExecute(@NotNull CommandType<C> type, @NotNull Game game, @NotNull Player player,
+                                          @NotNull CommandInput input) throws IOException {
         type.execute(game, player, type.read(input));
     }
 
@@ -65,7 +66,7 @@ public final class CommandRegistry<T extends CommandType<?>> {
     private final @NotNull FrozenSlotTable<T> types;
 
     /**
-     * Creates an empty {@link CommandRegistry} instance.
+     * Creates a {@link CommandRegistry} instance without command types.
      *
      * @param idCount the number of ids, {@code 0} to {@code idCount - 1}
      * @throws IllegalArgumentException if the count is negative

@@ -172,14 +172,14 @@ public final class StandardGameView implements GameView {
             views[index] = new PlayerView(game.getPlayer(index), null, index, ControllerKind.NEUTRAL, index, color);
         }
 
-        for (PlayerSlot slot : game.getPlayers()) {
-            int index = slot.getSlotIndex();
-            Faction faction = slot.getFaction();
+        for (Player player : game.getPlayers()) {
+            PlayerSlot slot = game.findSlot(player);
 
-            if (index >= 0 && index < views.length) {
+            if (slot != null) {
                 int color = teamColors[Math.floorMod(slot.getColorIndex(), teamColors.length)];
 
-                views[index] = new PlayerView(game.getPlayer(index), faction, slot.getTeam(), slot.getControllerKind(), slot.getColorIndex(), color);
+                views[player.getIndex()] = new PlayerView(player, slot.getFaction(), slot.getTeam(), slot.getControllerKind(), slot.getColorIndex(),
+                                                          color);
             }
         }
 

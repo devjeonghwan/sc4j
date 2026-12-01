@@ -32,7 +32,7 @@ final class TypeIndexTable {
     private int size;
 
     /**
-     * Creates an empty {@link TypeIndexTable} instance.
+     * Creates a {@link TypeIndexTable} instance without entries.
      */
     TypeIndexTable() {
         this.keys   = new ContentType[INITIAL_SLOT_COUNT];

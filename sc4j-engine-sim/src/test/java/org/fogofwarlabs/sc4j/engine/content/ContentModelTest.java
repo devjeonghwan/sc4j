@@ -154,7 +154,7 @@ final class ContentModelTest {
                                                                                 .add(FactionProperties.START_UNITS, this.townHall)
                                                                                 .add(FactionProperties.START_UNITS, this.peasant).build());
         content.register(this.orcs, new TypeDefinition.Builder<>(Faction.KIND).add(FactionProperties.RESOURCE_KINDS, this.gold).build());
-        content.register(this.clash, new TypeDefinition.Builder<>(SoundType.KIND).set(SoundProperties.VOLUME, 100).build());
+        content.register(this.clash, new TypeDefinition.Builder<>(SoundType.KIND).build());
         content.register(this.footmanVisual, new TypeDefinition.Builder<>(VisualType.KIND).set(VisualProperties.FACINGS, 8).build());
         content.register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 4).build());
         content.register(this.shields, new TypeDefinition.Builder<>(UpgradeType.KIND).set(UpgradeProperties.FACTION, this.humans)

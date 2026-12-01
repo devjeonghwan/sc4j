@@ -11,7 +11,7 @@ import org.fogofwarlabs.sc4j.engine.client.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.command.RallyAction;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
-import org.fogofwarlabs.sc4j.engine.client.game.GameTimeUtils;
+import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys;
 import org.fogofwarlabs.sc4j.engine.client.hud.OrderButton;
 import org.fogofwarlabs.sc4j.engine.client.hud.StandardCommandCardSource;

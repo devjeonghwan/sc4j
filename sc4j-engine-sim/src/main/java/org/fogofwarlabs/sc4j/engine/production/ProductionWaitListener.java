@@ -1,0 +1,107 @@
+package org.fogofwarlabs.sc4j.engine.production;
+
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
+import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Tells the presentation of each producer whose front entry started to wait ({@link ProductionSystem#getWaitStarts()}) through the tick effect
+ * journal of a simulation: each wait is an effect keyed by its tick and its producer, so a tick that a rollback runs again tells no wait twice. A
+ * client adds it to the simulation that runs its game ({@code simulation.addTickListener(new ProductionWaitListener(simulation.getEffects(),
+ * handler))}) instead of scanning the producers every frame.
+ * <p>
+ * The listener finds the production system of a game once and keeps it while the game stays the same.
+ */
+public final class ProductionWaitListener implements TickListener {
+    /**
+     * The kind of the effects in the journal.
+     */
+    private static final @NotNull String EFFECT_KIND = "production.wait-started";
+
+    /**
+     * Receives a producer whose front entry started to wait.
+     */
+    @FunctionalInterface
+    public interface Handler {
+        /**
+         * Called once for each producer whose front entry started to wait, when the journal plays the effect.
+         *
+         * @param producer the producer
+         * @param verdict  the verdict the entry waits on, such as the capacity its owner lacks
+         */
+        void onWaitStarted(@NotNull Unit producer, @NotNull ActionVerdict verdict);
+    }
+
+    private final @NotNull TickEffects journal;
+    private final @NotNull Handler handler;
+
+    private @Nullable Game game;
+    private @Nullable ProductionWaits waits;
+
+    /**
+     * Creates a {@link ProductionWaitListener} instance.
+     *
+     * @param journal the tick effect journal of the simulation
+     * @param handler receives the producers whose front entry started to wait
+     */
+    public ProductionWaitListener(@NotNull TickEffects journal, @NotNull Handler handler) {
+        this.journal = journal;
+        this.handler = handler;
+
+        this.game  = null;
+        this.waits = null;
+    }
+
+
+    /**
+     * Called after a tick ran, for the first time or again after a restore.
+     * <p>
+     * Submits every wait that started in the tick to the journal and drops them.
+     *
+     * @param game the game in its state after the tick
+     * @param tick the tick, {@code 0} for the first
+     */
+    @Override
+    public void onTick(@NotNull Game game, int tick) {
+        ProductionWaits gameWaits = this.findWaitsOf(game);
+
+        for (int index = 0; index < gameWaits.getCount(); index++) {
+            Unit producer = gameWaits.getProducer(index);
+            ActionVerdict verdict = gameWaits.getVerdict(index);
+
+            this.journal.submit(tick, producer, EFFECT_KIND, () -> this.handler.onWaitStarted(producer, verdict));
+        }
+
+        gameWaits.clear();
+    }
+
+    /**
+     * Called after the game was restored to its state before a tick, which runs next: state derived from the later ticks is stale.
+     * <p>
+     * Drops the waits of the run the restore discarded.
+     *
+     * @param game the game in its restored state
+     * @param tick the tick that runs next
+     */
+    @Override
+    public void onRestore(@NotNull Game game, int tick) {
+        this.findWaitsOf(game).clear();
+    }
+
+    private @NotNull ProductionWaits findWaitsOf(@NotNull Game game) {
+        ProductionWaits gameWaits = this.waits;
+
+        if (this.game != game || gameWaits == null) {
+            gameWaits = game.getSystem(ProductionSystem.KEY).getWaitStarts();
+
+            this.game  = game;
+            this.waits = gameWaits;
+        }
+
+        return gameWaits;
+    }
+}

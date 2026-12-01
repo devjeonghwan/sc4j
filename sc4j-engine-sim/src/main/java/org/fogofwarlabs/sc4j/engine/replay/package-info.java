@@ -6,6 +6,7 @@
  * ({@link org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder}), the tick inputs that hand a replay's commands over and compare its
  * checkpoints ({@link org.fogofwarlabs.sc4j.engine.replay.ReplayInputs}) and the refusal of a replay of another session identity
  * ({@link org.fogofwarlabs.sc4j.engine.identity.SessionIdentityException}). A replay plays back, pauses and seeks in a
- * {@link org.fogofwarlabs.sc4j.engine.session.ReplayPlayer}.
+ * {@link org.fogofwarlabs.sc4j.engine.session.ReplayPlayer}. A {@link org.fogofwarlabs.sc4j.engine.replay.ReplayAutosave} writes a live game's
+ * replay at its end or while a tick stalls.
  */
 package org.fogofwarlabs.sc4j.engine.replay;

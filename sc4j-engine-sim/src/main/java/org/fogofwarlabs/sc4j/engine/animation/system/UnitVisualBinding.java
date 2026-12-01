@@ -21,7 +21,7 @@ import org.jetbrains.annotations.Nullable;
  * plays, in this order of precedence, {@link AnimationKind#DEATH} while it is dying ({@link UnitLifecycleState#DYING}),
  * {@link AnimationKind#CONSTRUCT} while it is under construction, {@link AnimationKind#ATTACK} while the target unit of its order is one it can
  * attack in its range, {@link AnimationKind#WALK} while it moves (its current speed is above {@code 0}) and {@link AnimationKind#IDLE} otherwise.
- * A game without combat or order system has no attacking units, one without movement system no walking units. A removed unit
+ * A game without combat system has no attacking units, one without movement system no walking units. A removed unit
  * ({@link UnitLifecycleState#REMOVED}) shows nothing.
  */
 public final class UnitVisualBinding implements VisualBinding<Unit> {
@@ -52,7 +52,7 @@ public final class UnitVisualBinding implements VisualBinding<Unit> {
     /**
      * Resolves what the binding uses from the game. The animation system calls it once, when it is attached.
      * <p>
-     * Takes the unit type table and the movement, combat and order systems if the game has them.
+     * Takes the unit type table, the order system, and the movement and combat systems if the game has them.
      *
      * @param game the game
      */
@@ -61,7 +61,7 @@ public final class UnitVisualBinding implements VisualBinding<Unit> {
         this.unitTypes = game.getContent().getTable(UnitType.KIND);
         this.movement  = game.findSystem(MovementSystem.KEY);
         this.combat    = game.findSystem(CombatSystem.KEY);
-        this.orders    = game.findSystem(OrderSystem.KEY);
+        this.orders    = game.getSystem(OrderSystem.KEY);
     }
 
     /**

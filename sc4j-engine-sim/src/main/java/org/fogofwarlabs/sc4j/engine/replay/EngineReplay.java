@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.replay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
@@ -22,7 +23,7 @@ import java.util.List;
  * A replay is immutable. It names players by their slot index, which {@link Game#getPlayer} decodes, so it is not bound to the game that
  * recorded it.
  */
-public final class EngineReplay {
+public final class EngineReplay implements GamePlayback {
     private final @NotNull SessionIdentity identity;
     private final @NotNull GameSetup setup;
     private final @Nullable StateSnapshot startSnapshot;
@@ -58,8 +59,9 @@ public final class EngineReplay {
     }
 
     /**
-     * @return the setup the game was created from; a replay player creates its game from it
+     * @return the setup of the recorded game, which the replayed game is created from
      */
+    @Override
     public @NotNull GameSetup getSetup() {
         return this.setup;
     }
@@ -81,8 +83,9 @@ public final class EngineReplay {
     }
 
     /**
-     * @return the tick the recording ended at: the first tick it did not record, paused ticks included
+     * @return the tick the recording ended at, the first tick it did not record, paused ticks included
      */
+    @Override
     public int getEndTick() {
         return this.endTick;
     }
@@ -117,13 +120,17 @@ public final class EngineReplay {
 
 
     /**
-     * Brings a game created from {@link #getSetup()}, before its first tick, to the replay's start: restores the start snapshot into it if the
-     * replay has one ({@link StateSnapshot#restore}); a replay from the first tick leaves the game as it is.
+     * Brings a game created from {@link #getSetup()}, before its first tick, to the replay's start, such as the state a recording of a resumed
+     * game started from.
+     * <p>
+     * Restores the start snapshot into the game if the replay has one ({@link StateSnapshot#restore}); a replay from the first tick leaves the
+     * game as it is.
      *
      * @param game the game
      * @throws IllegalStateException if the game ran a tick already
      * @throws IOException           if the start snapshot does not fit the game or does not reach its state hash
      */
+    @Override
     public void restoreStart(@NotNull Game game) throws IOException {
         int tick = game.getClock().getTick();
 
@@ -136,6 +143,17 @@ public final class EngineReplay {
         if (start != null) {
             start.restore(game);
         }
+    }
+
+    /**
+     * Creates the tick inputs that play the replay back in the simulation of a game brought to the replay's start, counting the state hash
+     * checkpoints the replayed game does not reach.
+     *
+     * @return the created inputs
+     */
+    @Override
+    public @NotNull ReplayInputs createInputs() {
+        return this.createInputs(null);
     }
 
     /**

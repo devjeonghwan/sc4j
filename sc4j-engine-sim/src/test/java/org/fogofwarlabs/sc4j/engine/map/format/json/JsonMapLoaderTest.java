@@ -100,11 +100,11 @@ final class JsonMapLoaderTest {
         Assertions.assertTrue(terrain.isBuildable(5, 5));
         Assertions.assertEquals(2, map.getStartLocations().size());
         Assertions.assertEquals(1, map.getStartLocations().get(1).getSlotIndex());
-        Assertions.assertEquals(2, data.getNeutralSlotIndex());
+        Assertions.assertEquals(List.of(2), map.getNeutralSlots());
         Assertions.assertEquals(5, units.size());
         Assertions.assertEquals(4, units.stream().filter(unit -> unit.getResourceKind() != null).count());
         Assertions.assertSame(this.gold, units.getFirst().getResourceKind());
-        Assertions.assertEquals(data.getNeutralSlotIndex(), units.getFirst().getOwnerSlotIndex());
+        Assertions.assertEquals(2, units.getFirst().getOwnerSlotIndex());
         Assertions.assertSame(this.scout, units.getLast().getType());
         Assertions.assertNull(units.getLast().getResourceKind());
         Assertions.assertNotNull(data.findLocation("center"));

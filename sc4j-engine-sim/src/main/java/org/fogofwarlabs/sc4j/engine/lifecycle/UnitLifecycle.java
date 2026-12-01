@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
@@ -29,7 +30,7 @@ import java.util.List;
  * <p>
  * A unit that dies may stay a while to play its death: the {@link UnitProperties#DYING_TIME} of its type, or the dying time of the removal. It
  * leaves the game at once (every listener hears {@link UnitLifecycleListener#onRemoved}) and becomes {@link UnitLifecycleState#DYING} with its
- * owner, type and position kept; its slot is retired ({@link EntityPool#retire}), so no iteration of the used units and no reference sees it,
+ * owner, type and position kept; its slot is retired ({@link EntityAllocator#retire}), so no iteration of the used units and no reference sees it,
  * while the animation system and the presentation still find it ({@link EntityPool#getFirstRetired()}). Its slot is freed at the end of the
  * running tick in which its release time is reached ({@link #releaseDyingUnits}), or earlier by {@link #release}.
  * <p>
@@ -42,7 +43,7 @@ import java.util.List;
  * the lifecycle draws no random value itself.
  */
 public final class UnitLifecycle {
-    private final @NotNull EntityPool<Unit> units;
+    private final @NotNull EntityAllocator<Unit> units;
     private final @NotNull TypeRegistry<UnitType> unitTypes;
     private final @NotNull TypeTable<UnitType> unitTable;
     private final @NotNull GameClock clock;
@@ -53,13 +54,13 @@ public final class UnitLifecycle {
     /**
      * Creates a {@link UnitLifecycle} instance for a game. The game creates its unit lifecycle when it is created.
      *
-     * @param units     the unit pool of the game
+     * @param units     the allocator of the unit pool of the game
      * @param content   the content of the game, whose player table of the unit types holds the unit counts
      * @param clock     the clock of the game, whose game time the release times count in
      * @param listeners the systems of the game that implement {@link UnitLifecycleListener}, in system registration order
      */
     @ApiStatus.Internal
-    public UnitLifecycle(@NotNull EntityPool<Unit> units, @NotNull GameContent content, @NotNull GameClock clock,
+    public UnitLifecycle(@NotNull EntityAllocator<Unit> units, @NotNull GameContent content, @NotNull GameClock clock,
                          @NotNull List<@NotNull UnitLifecycleListener> listeners) {
         List<UnitLifecycleListener> subscribed = new ArrayList<>(listeners.size() + 1);
 
@@ -192,7 +193,7 @@ public final class UnitLifecycle {
     /**
      * Removes a unit from the game: announces the removal ({@link UnitLifecycleListener#onRemoved}) while the unit still has its owner, type and
      * lifecycle state. With a dying time above {@code 0} the unit then becomes {@link UnitLifecycleState#DYING}, keeps its owner, type and
-     * position, gets the release time of the current game time plus the dying time and its slot is retired ({@link EntityPool#retire});
+     * position, gets the release time of the current game time plus the dying time and its slot is retired ({@link EntityAllocator#retire});
      * otherwise it becomes {@link UnitLifecycleState#REMOVED} without owner and its slot is freed.
      *
      * @param unit      the unit, in the game
@@ -222,7 +223,7 @@ public final class UnitLifecycle {
 
     /**
      * Ends the dying of a unit before its release time, for example when its death animation ended: it becomes
-     * {@link UnitLifecycleState#REMOVED} without owner and its slot is freed ({@link EntityPool#release}). No listener is called; they heard the
+     * {@link UnitLifecycleState#REMOVED} without owner and its slot is freed ({@link EntityAllocator#release}). No listener is called; they heard the
      * removal when the unit died.
      *
      * @param unit the dying unit
@@ -245,10 +246,10 @@ public final class UnitLifecycle {
     @ApiStatus.Internal
     public void releaseDyingUnits() {
         int gameTime = this.clock.getGameTime();
-        Unit unit = this.units.getFirstRetired();
+        Unit unit = this.units.getPool().getFirstRetired();
 
         while (unit != null) {
-            Unit next = this.units.getNextRetired(unit);
+            Unit next = this.units.getPool().getNextRetired(unit);
 
             if (unit.getReleaseTime() <= gameTime) {
                 this.release(unit);

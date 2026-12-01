@@ -7,7 +7,7 @@ import org.fogofwarlabs.sc4j.engine.animation.AnimationSet;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
-import org.fogofwarlabs.sc4j.engine.rules.RuleSet;
+import org.fogofwarlabs.sc4j.engine.rules.ContentRules;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -71,7 +71,7 @@ public final class ContentDefinition implements ContentSchema {
 
     private final @NotNull List<@NotNull KindEntry<?>> kinds;
     private final @NotNull List<@NotNull ContentKind<?>> kindList;
-    private final @NotNull RuleSet rules;
+    private final @NotNull ContentRules rules;
     private final @NotNull AnimationLibrary animations;
 
     /**
@@ -81,7 +81,7 @@ public final class ContentDefinition implements ContentSchema {
      * @param rules      the rule set
      * @param animations the animation library
      */
-    ContentDefinition(@NotNull List<@NotNull KindEntry<?>> kinds, @NotNull RuleSet rules, @NotNull AnimationLibrary animations) {
+    ContentDefinition(@NotNull List<@NotNull KindEntry<?>> kinds, @NotNull ContentRules rules, @NotNull AnimationLibrary animations) {
         List<ContentKind<?>> kindList = new ArrayList<>(kinds.size());
 
         for (KindEntry<?> entry : kinds) {
@@ -201,7 +201,7 @@ public final class ContentDefinition implements ContentSchema {
     /**
      * @return the rule set: the modifiers of each stat and the damage layers of each unit type
      */
-    public @NotNull RuleSet getRules() {
+    public @NotNull ContentRules getRules() {
         return this.rules;
     }
 

@@ -56,7 +56,9 @@ public final class MoveBehavior implements OrderBehavior<OrderContext> {
      */
     @Override
     public void start(@NotNull OrderContext context, @NotNull Unit unit) {
-        context.getGame().getSystem(MovementSystem.KEY).setDestination(unit, context.getOrders().getOrderTargetX(unit), context.getOrders().getOrderTargetY(unit));
+        OrderSystem orders = context.getOrders();
+
+        context.getGame().getSystem(MovementSystem.KEY).setDestination(unit, orders.getOrderTargetX(unit), orders.getOrderTargetY(unit));
     }
 
     /**
@@ -69,9 +71,10 @@ public final class MoveBehavior implements OrderBehavior<OrderContext> {
     public void update(@NotNull OrderContext context, @NotNull Unit unit) {
         MovementSystem movement = context.getGame().getSystem(MovementSystem.KEY);
         GroupArrival group = this.groupArrival;
-        boolean arrived = IntegerMathUtils.isWithinDistance(unit.getPositionX(), unit.getPositionY(), context.getOrders().getOrderTargetX(unit), context.getOrders().getOrderTargetY(unit),
-                                                            this.arrivalDistance) ||
-                          group != null && group.hasArrived(context.getGame(), unit, context.getOrders().getOrderTargetX(unit), context.getOrders().getOrderTargetY(unit));
+        int targetX = context.getOrders().getOrderTargetX(unit);
+        int targetY = context.getOrders().getOrderTargetY(unit);
+        boolean arrived = IntegerMathUtils.isWithinDistance(unit.getPositionX(), unit.getPositionY(), targetX, targetY, this.arrivalDistance) ||
+                          group != null && group.hasArrived(context.getGame(), unit, targetX, targetY);
 
         if (arrived || movement.isAtDestination(unit)) {
             movement.stop(unit);

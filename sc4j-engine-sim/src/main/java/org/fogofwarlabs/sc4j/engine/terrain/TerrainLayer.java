@@ -7,6 +7,9 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Stores one small value per cell of a grid: a layer of a terrain, such as whether a cell is buildable ({@code 0} or {@code 1}) or how high it
  * lies ({@code 0} up to {@value #MAXIMUM_VALUE}). A new layer is {@code 0} everywhere; a cell outside the grid reads as {@code 0}.
+ * <p>
+ * A layer is filled while its map is loaded and sealed with the map's terrain ({@link TerrainGrid#seal()}); a sealed layer changes no more. The
+ * layers of a running game are the game's own copies ({@link GameTerrain}), which change only through the game terrain.
  */
 public final class TerrainLayer {
     /**
@@ -19,6 +22,7 @@ public final class TerrainLayer {
     private final @NotNull GridTopology grid;
 
     private final byte @NotNull [] values;
+    private boolean sealed;
 
     /**
      * Creates a {@link TerrainLayer} instance that is {@code 0} in every cell.
@@ -29,6 +33,20 @@ public final class TerrainLayer {
         this.grid = grid;
 
         this.values = new byte[grid.getColumnCount() * grid.getRowCount()];
+        this.sealed = false;
+    }
+
+    /**
+     * Creates a {@link TerrainLayer} instance with the grid and values of another layer, sealed: a game terrain changes it through
+     * {@link #writeCell}.
+     *
+     * @param source the layer whose grid and values the copy takes
+     */
+    TerrainLayer(@NotNull TerrainLayer source) {
+        this.grid = source.grid;
+
+        this.values = source.values.clone();
+        this.sealed = true;
     }
 
     /**
@@ -36,6 +54,13 @@ public final class TerrainLayer {
      */
     public @NotNull GridTopology getGrid() {
         return this.grid;
+    }
+
+    /**
+     * @return {@code true} if the layer is sealed and {@link #set} fails, {@code false} otherwise
+     */
+    public boolean isSealed() {
+        return this.sealed;
     }
 
 
@@ -62,15 +87,41 @@ public final class TerrainLayer {
     }
 
     /**
-     * Sets the value of a cell.
+     * Sets the value of a cell while the map is loaded.
      *
      * @param column the column
      * @param row    the row
      * @param value  the value, {@code 0} up to {@value #MAXIMUM_VALUE}
      * @throws IndexOutOfBoundsException if the cell is outside the grid
      * @throws IllegalArgumentException  if the value is outside its range
+     * @throws IllegalStateException     if the layer is sealed
      */
     public void set(int column, int row, int value) {
+        if (this.sealed) {
+            throw Exceptions.newIllegalStateException("The terrain layer is sealed; the cell {0}, {1} cannot be set.", column, row);
+        }
+
+        this.writeCell(this.findCell(column, row, value), value);
+    }
+
+    /**
+     * Seals the layer: later calls of {@link #set} fail. Sealing again has no effect.
+     */
+    void seal() {
+        this.sealed = true;
+    }
+
+    /**
+     * Returns the index of a cell after checking the cell and the value.
+     *
+     * @param column the column
+     * @param row    the row
+     * @param value  the value the cell is set to
+     * @return the cell index, {@code row * columnCount + column}
+     * @throws IndexOutOfBoundsException if the cell is outside the grid
+     * @throws IllegalArgumentException  if the value is outside its range
+     */
+    int findCell(int column, int row, int value) {
         if (!this.grid.contains(column, row)) {
             throw Exceptions.newIndexOutOfBoundsException("The cell is outside the terrain layer: {0}, {1}", column, row);
         }
@@ -79,6 +130,24 @@ public final class TerrainLayer {
             throw Exceptions.newIllegalArgumentException("A terrain layer value is outside its range: {0}", value);
         }
 
-        this.values[row * this.grid.getColumnCount() + column] = (byte) value;
+        return row * this.grid.getColumnCount() + column;
+    }
+
+    /**
+     * @param cell the cell index
+     * @return the value of the cell
+     */
+    int readCell(int cell) {
+        return this.values[cell] & BYTE_MASK;
+    }
+
+    /**
+     * Writes the value of a cell, sealed or not.
+     *
+     * @param cell  the cell index
+     * @param value the value, {@code 0} up to {@value #MAXIMUM_VALUE}
+     */
+    void writeCell(int cell, int value) {
+        this.values[cell] = (byte) value;
     }
 }

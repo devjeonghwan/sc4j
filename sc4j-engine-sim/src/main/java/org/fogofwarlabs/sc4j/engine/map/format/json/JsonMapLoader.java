@@ -55,7 +55,7 @@ import java.util.Set;
  * {@value TerrainLayer#MAXIMUM_VALUE}, default {@code 0}); and {@code rows}, one string of {@code columns} codes per grid row, the first row first.
  * Every walk cell of a tile gets the tile's passability and elevation; the codes are kept as the map data's {@link StandardMapData#getTileCodes()},
  * which a {@link org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend} gives pictures.</li> <li>{@code neutralSlot}: the player slot
- * that owns the resources.</li>
+ * that owns the resources, the map's neutral slot ({@link MapModel#getNeutralSlots()}).</li>
  * <li>{@code startLocations}: objects with {@code slot}, {@code x}, {@code y}.</li> <li>{@code units}: preplaced units, objects with {@code type},
  * {@code slot}, {@code x}, {@code y}.</li> <li>{@code resources}: resource containers, objects with {@code type}, {@code kind}, {@code amount},
  * {@code x}, {@code y}, preplaced units of the neutral slot that come before the {@code units}.</li> <li>{@code locations}: objects with
@@ -183,8 +183,9 @@ public final class JsonMapLoader implements MapLoader {
         }
 
         TileCodeGrid tileCodes = new TileCodeGrid(map.getObject("terrain").getTextList("rows"));
-        StandardMapData data = new StandardMapData(map.getText("tileset"), tileCodes, neutralSlot, locations, triggers);
+        StandardMapData data = new StandardMapData(map.getText("tileset"), tileCodes, locations, triggers);
         MapModel.Builder builder = new MapModel.Builder(map.getText("name"), terrain).setContentSettings(this.readContentSettings(map))
+                                                                                     .addNeutralSlot(neutralSlot)
                                                                                      .set(StandardMapData.KEY, data);
 
         this.readStartLocations(map, topology, builder);

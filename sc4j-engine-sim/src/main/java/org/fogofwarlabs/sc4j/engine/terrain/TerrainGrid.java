@@ -20,8 +20,12 @@ import java.util.List;
  * A new terrain passes no cell, takes no building and is at elevation {@code 0} everywhere until the map loader fills it. The systems find a cell
  * through the grids ({@link #getTileGrid()}, {@link #getWalkGrid()}), so the cell layout is stated in one place.
  * <p>
- * Determinism contract: a loaded map is shared by every game of it, so its terrain does not change after loading; the queries change nothing and
- * allocate nothing. A cell outside the map passes nothing, takes no building and is at elevation {@code 0}.
+ * A loaded map is shared by every game of it, so its terrain is sealed when the map is built ({@link #seal()},
+ * {@link org.fogofwarlabs.sc4j.engine.map.MapModel.Builder#build()}): every later set fails. A game that changes its terrain while it runs changes
+ * its own copy ({@link GameTerrain}, {@link org.fogofwarlabs.sc4j.engine.game.Game#getTerrain()}).
+ * <p>
+ * Determinism contract: the queries change nothing and allocate nothing. A cell outside the map passes nothing, takes no building and is at
+ * elevation {@code 0}.
  */
 public final class TerrainGrid {
     private final @NotNull GridTopology tileGrid;
@@ -31,6 +35,8 @@ public final class TerrainGrid {
     private final @NotNull TerrainLayer elevations;
     private final @NotNull List<@NotNull MovementLayer> movementLayers;
     private final @NotNull List<@NotNull TerrainLayer> passabilities;
+
+    private boolean sealed;
 
     /**
      * Creates a {@link TerrainGrid} instance that passes no walk cell, takes no building and is at elevation {@code 0} everywhere.
@@ -53,6 +59,8 @@ public final class TerrainGrid {
         this.elevations     = new TerrainLayer(walkGrid);
         this.movementLayers = new ArrayList<>();
         this.passabilities  = new ArrayList<>();
+
+        this.sealed = false;
     }
 
     /**
@@ -88,6 +96,13 @@ public final class TerrainGrid {
      */
     public @NotNull List<@NotNull MovementLayer> getMovementLayers() {
         return List.copyOf(this.movementLayers);
+    }
+
+    /**
+     * @return {@code true} if the terrain is sealed and every set fails, {@code false} otherwise
+     */
+    public boolean isSealed() {
+        return this.sealed;
     }
 
 
@@ -126,8 +141,13 @@ public final class TerrainGrid {
      * @param row      the row of the walk cell
      * @param passable whether the walk cell is passable for the layer
      * @throws IndexOutOfBoundsException if the walk cell is outside the map
+     * @throws IllegalStateException     if the terrain is sealed
      */
     public void setPassable(@NotNull MovementLayer layer, int column, int row, boolean passable) {
+        if (this.sealed) {
+            throw Exceptions.newIllegalStateException("The terrain is sealed; the passability of {0} cannot be set.", layer);
+        }
+
         TerrainLayer passability = this.findPassability(layer);
 
         if (passability == null) {
@@ -158,6 +178,7 @@ public final class TerrainGrid {
      * @param row       the row of the tile
      * @param buildable whether the tile is buildable
      * @throws IndexOutOfBoundsException if the tile is outside the map
+     * @throws IllegalStateException     if the terrain is sealed
      */
     public void setBuildable(int column, int row, boolean buildable) {
         this.buildability.set(column, row, buildable ? 1 : 0);
@@ -182,8 +203,23 @@ public final class TerrainGrid {
      * @param elevation the elevation level, {@code 0} up to {@value TerrainLayer#MAXIMUM_VALUE}
      * @throws IndexOutOfBoundsException if the walk cell is outside the map
      * @throws IllegalArgumentException  if the elevation is outside its range
+     * @throws IllegalStateException     if the terrain is sealed
      */
     public void setElevation(int column, int row, int elevation) {
         this.elevations.set(column, row, elevation);
+    }
+
+    /**
+     * Seals the terrain and its layers once the map is loaded: every later set fails. Sealing again has no effect.
+     */
+    public void seal() {
+        this.sealed = true;
+
+        this.buildability.seal();
+        this.elevations.seal();
+
+        for (TerrainLayer passability : this.passabilities) {
+            passability.seal();
+        }
     }
 }

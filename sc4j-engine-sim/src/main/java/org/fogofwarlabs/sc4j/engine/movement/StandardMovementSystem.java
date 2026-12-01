@@ -21,7 +21,7 @@ import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.rules.RuleSet;
+import org.fogofwarlabs.sc4j.engine.rules.ContentRules;
 import org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.jetbrains.annotations.NotNull;
@@ -30,7 +30,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Moves the units of the game's unit pool by a motion model ({@link MotionModel}) the mod declares: the engine default {@link MovementSystem}. A
  * mod registers it under {@link MovementSystem#KEY} and lists it as a tick phase; it reads the motion profile values from the game's motion
- * profile table ({@link TableMotionProfileProperties}).
+ * profile table ({@link TableMotionProfileSource}).
  * {@snippet :
  * MotionModel motionModel = new MotionModel.Builder(64).build();
  *
@@ -51,11 +51,10 @@ import org.jetbrains.annotations.Nullable;
  * destination without braking ({@link MovementFlag#MOVING}) and brakes for its destination. A ground unit whose destination cannot be reached stops
  * where it is ({@link #stop}). Units on a layer without pathing move straight.
  * <p>
- * The motion step of a tick follows a followed unit's position while it lives, follows the path, resynchronizes the exact position of a unit that
- * was put elsewhere since its last step, calculates the prospective step and commits it: the target heading becomes the movement direction, the
- * movement flags and the position those of the step, the speed it accelerates from its current speed; then the unit turns, and a moved unit is
- * relocated in the game's spatial index (moving units must be indexed there). A unit stops at its destination by the motion
- * model's rules.
+ * The motion step of a tick follows a followed unit's position while it lives, follows the path, calculates the prospective step and commits it:
+ * the target heading becomes the movement direction, the movement flags and the position those of the step, the speed it accelerates from its
+ * current speed; then the unit turns, and a moved unit is relocated in the game's spatial index (moving units must be indexed there). A unit
+ * stops at its destination by the motion model's rules. A unit put elsewhere between its steps is put there with {@link #place}.
  * <p>
  * Determinism contract: the motion step runs once per running tick for every unit of the pool in slot order, draws no random value and
  * allocates nothing; the path updates run in that order too. The operations change only the given unit and its path and allocate nothing. The
@@ -90,10 +89,10 @@ public final class StandardMovementSystem implements MovementSystem, UnitLifecyc
     private @Nullable EntityRefColumn<Unit> targetUnits;
 
     private @Nullable GameContent content;
-    private @Nullable RuleSet rules;
+    private @Nullable ContentRules rules;
     private @Nullable StatQuery<UnitType> statQuery;
     private @Nullable UnitLayerRules layerRules;
-    private @Nullable MotionProfileProperties properties;
+    private @Nullable MotionProfileSource properties;
 
     private @Nullable SpatialIndex spatialIndex;
     private @Nullable PathfindingSystem pathfinding;
@@ -167,10 +166,33 @@ public final class StandardMovementSystem implements MovementSystem, UnitLifecyc
         this.rules      = gameContent.getDefinition().getRules();
         this.statQuery  = new StatQuery<>(gameContent);
         this.layerRules = new UnitLayerRules(gameContent);
-        this.properties = new TableMotionProfileProperties(gameContent.getTable(MotionProfile.KIND));
+        this.properties = new TableMotionProfileSource(gameContent.getTable(MotionProfile.KIND));
 
         this.spatialIndex = game.getSystem(SpatialIndex.KEY);
         this.pathfinding  = game.getSystem(PathfindingSystem.KEY);
+    }
+
+    /**
+     * Puts a unit at a position at once, without a motion step: its position, its place in the spatial index and its exact position in the
+     * motion state change together. Every system that sets the position of a unit in the game uses it, such as a collision push or an
+     * animation step. The destination, the speed and the heading stay.
+     *
+     * @param unit the unit in the game
+     * @param x    the x coordinate in world units
+     * @param y    the y coordinate in world units
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void place(@NotNull Unit unit, int x, int y) {
+        MotionState state = requireAttached(this.motion);
+        int changeX = x - unit.getPositionX();
+        int changeY = y - unit.getPositionY();
+
+        unit.setPosition(x, y);
+        state.setFixedPositionX(unit, x << FixedPointUtils.FRACTION_BITS);
+        state.setFixedPositionY(unit, y << FixedPointUtils.FRACTION_BITS);
+
+        requireAttached(this.spatialIndex).relocate(unit, changeX, changeY);
     }
 
     /**
@@ -297,7 +319,7 @@ public final class StandardMovementSystem implements MovementSystem, UnitLifecyc
             UnitType type = unit.getType();
 
             if (owner != null && type != null) {
-                RuleSet attachedRules = requireAttached(this.rules);
+                ContentRules attachedRules = requireAttached(this.rules);
                 StatQuery<UnitType> query = requireAttached(this.statQuery).set(owner, type, type, unit);
 
                 topSpeed     = attachedRules.apply(Stat.TOP_SPEED, query, topSpeed);
@@ -394,7 +416,7 @@ public final class StandardMovementSystem implements MovementSystem, UnitLifecyc
     public void run(@NotNull Game game) {
         EntityPool<Unit> pool = requireAttached(this.units);
         MotionState state = requireAttached(this.motion);
-        MotionProfileProperties attachedProperties = requireAttached(this.properties);
+        MotionProfileSource attachedProperties = requireAttached(this.properties);
         EntityRefColumn<Unit> attachedTargets = requireAttached(this.targetUnits);
 
         for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
@@ -416,7 +438,7 @@ public final class StandardMovementSystem implements MovementSystem, UnitLifecyc
         state.setImmovable(unit, false);
     }
 
-    private void update(@NotNull MotionState state, @NotNull MotionProfileProperties attachedProperties, @NotNull EntityRefColumn<Unit> targets,
+    private void update(@NotNull MotionState state, @NotNull MotionProfileSource attachedProperties, @NotNull EntityRefColumn<Unit> targets,
                         @NotNull Unit unit) {
         Unit targetUnit = targets.get(unit.getIndex());
 
@@ -431,12 +453,6 @@ public final class StandardMovementSystem implements MovementSystem, UnitLifecyc
 
         if (requireAttached(this.layerRules).hasPathing(unit.getType())) {
             this.followPath(state, unit, requireAttached(this.pathfinding));
-        }
-
-        if (state.getFixedPositionX(unit) >> FixedPointUtils.FRACTION_BITS != unit.getPositionX() ||
-            state.getFixedPositionY(unit) >> FixedPointUtils.FRACTION_BITS != unit.getPositionY()) {
-            state.setFixedPositionX(unit, unit.getPositionX() << FixedPointUtils.FRACTION_BITS);
-            state.setFixedPositionY(unit, unit.getPositionY() << FixedPointUtils.FRACTION_BITS);
         }
 
         int previousX = unit.getPositionX();

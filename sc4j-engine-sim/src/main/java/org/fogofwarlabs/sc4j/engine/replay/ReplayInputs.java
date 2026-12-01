@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.file.PlaybackInputs;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
@@ -26,7 +27,7 @@ import java.util.List;
  * <p>
  * Determinism contract: what the inputs hand over at a tick depends only on the replay.
  */
-public final class ReplayInputs implements TickInputs {
+public final class ReplayInputs implements PlaybackInputs {
     private static <C> void submit(@NotNull CommandType<C> type, @NotNull CommandInput input, @NotNull Player player,
                                    @NotNull CommandSink sink) throws IOException {
         sink.submit(player, type, type.read(input));
@@ -66,8 +67,10 @@ public final class ReplayInputs implements TickInputs {
     }
 
     /**
-     * @return the checkpoints the replayed game did not reach so far
+     * @return the checkpoints the replayed game did not reach so far: it runs differently from the recorded game, {@code 0} for a format without
+     *         checkpoints
      */
+    @Override
     public int getMismatchCount() {
         return this.mismatchCount;
     }

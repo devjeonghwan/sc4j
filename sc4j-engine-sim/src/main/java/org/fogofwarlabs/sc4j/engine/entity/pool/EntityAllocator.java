@@ -1,0 +1,182 @@
+package org.fogofwarlabs.sc4j.engine.entity.pool;
+
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.entity.Entity;
+import org.fogofwarlabs.sc4j.engine.entity.EntityFactory;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
+import java.util.List;
+
+/**
+ * Changes which slots of one entity pool are allocated: the handle of the owner of an entity kind, apart from the read view every system has
+ * ({@link EntityPool}). The game creates one allocator per entity kind and hands it once to the kind's owner
+ * ({@link org.fogofwarlabs.sc4j.engine.game.Game#claimAllocator}): the unit lifecycle for the units, the projectile system for the projectiles,
+ * a mod's system for a kind of its own. A system that keeps a private pool, such as the queued orders of the order system, creates its own
+ * allocator. The operations and their order are those of the pool's lifecycle ({@link EntityPool}).
+ * <p>
+ * The allocator also writes and reads the pool's part of a state snapshot, since a restore replaces the allocation state.
+ *
+ * @param <E> the entity type
+ */
+public final class EntityAllocator<E extends Entity> implements SnapshotContributor {
+    private final @NotNull EntityPool<E> pool;
+
+    /**
+     * Creates an {@link EntityAllocator} instance over a new pool with every slot free.
+     *
+     * @param capacity the number of slots, {@code 0} up to {@link EntityPool#MAXIMUM_CAPACITY}
+     * @param factory  creates the entity object of each slot
+     * @param policy   decides the order of the free slots and the generation rule
+     * @param columns  the column keys in declaration order
+     * @throws IllegalArgumentException if the capacity is out of range, a column is listed twice or the factory creates an entity with another index
+     */
+    public EntityAllocator(int capacity, @NotNull EntityFactory<? extends E> factory, @NotNull SlotPolicy policy,
+                           @NotNull List<@NotNull ColumnKey<?>> columns) {
+        this.pool = new EntityPool<>(capacity, factory, policy, columns);
+    }
+
+    /**
+     * @return the pool whose slots this allocator changes
+     */
+    public @NotNull EntityPool<E> getPool() {
+        return this.pool;
+    }
+
+
+    /**
+     * Allocates the first free slot: advances its generation with {@link GenerationTiming#ON_INITIALIZE}, then commits it.
+     *
+     * @return the allocated entity, or {@code null} if the free list is empty
+     */
+    public @Nullable E allocate() {
+        return this.pool.allocate();
+    }
+
+    /**
+     * Advances the generation of the first free slot, which the allocating system initializes and has not committed yet.
+     *
+     * @param entity the entity of the first free slot
+     * @throws IllegalArgumentException if the entity does not belong to the pool
+     * @throws IllegalStateException    if the policy advances generations on free, or the entity is not the first free slot
+     */
+    public void advanceGeneration(@NotNull E entity) {
+        this.pool.advanceGeneration(entity);
+    }
+
+    /**
+     * Commits the allocation of the first free slot after the allocating system initialized it: the policy unlinks it
+     * from the free list, the slot is marked allocated and linked after the last used slot, and its
+     * {@link org.fogofwarlabs.sc4j.engine.column.ColumnReset#ON_ALLOCATE} columns are reset.
+     *
+     * @param entity the entity of the first free slot
+     * @throws IllegalArgumentException if the entity does not belong to the pool
+     * @throws IllegalStateException    if the entity is not the first free slot
+     */
+    public void commit(@NotNull E entity) {
+        this.pool.commit(entity);
+    }
+
+    /**
+     * Frees the slot of an allocated entity.
+     *
+     * @param entity the allocated entity of the pool
+     * @throws IllegalArgumentException if the entity does not belong to the pool
+     * @throws IllegalStateException    if the slot is already free
+     */
+    public void free(@NotNull E entity) {
+        this.pool.free(entity);
+    }
+
+    /**
+     * Retires the slot of an allocated entity: the first step of a free that keeps the slot until {@link #release}. The slot leaves the used
+     * slots and is no longer allocated, so no iteration of the used slots visits it and no reference resolves to it; its generation advances
+     * with {@link GenerationTiming#ON_FREE}, and it is linked after the last retired slot. Entity fields and columns keep their values.
+     *
+     * @param entity the allocated entity of the pool
+     * @throws IllegalArgumentException if the entity does not belong to the pool
+     * @throws IllegalStateException    if the slot is not allocated
+     */
+    public void retire(@NotNull E entity) {
+        this.pool.retire(entity);
+    }
+
+    /**
+     * Releases a retired slot: it leaves the retired slots and the policy links it into the free list. The generation advanced when it was
+     * retired.
+     *
+     * @param entity the retired entity of the pool
+     * @throws IllegalArgumentException if the entity does not belong to the pool
+     * @throws IllegalStateException    if the slot is not retired
+     */
+    public void release(@NotNull E entity) {
+        this.pool.release(entity);
+    }
+
+    /**
+     * Frees every slot without the policy, for example before a saved game is restored: every slot is unallocated and not retired with
+     * generation {@code 0}, and the free, used and retired lists are empty. Entity fields and column values keep their values. The caller then
+     * marks the restored slots ({@link #restoreAllocated}) and links the free slots ({@link #restoreFree}).
+     */
+    public void clear() {
+        this.pool.clear();
+    }
+
+    /**
+     * Sets the generation of a slot as it is, for example when a saved game is restored.
+     *
+     * @param index      the slot index, {@code 1} up to the capacity
+     * @param generation the generation, masked to {@code 16} bits
+     */
+    public void setGeneration(int index, int generation) {
+        this.pool.setGeneration(index, generation);
+    }
+
+    /**
+     * Marks a slot allocated as it is, for example when a saved game is restored: the slot is linked after the last used
+     * slot; the free list, the generation and the columns are not changed.
+     *
+     * @param index the slot index, {@code 1} up to the capacity
+     * @throws IllegalStateException if the slot is already allocated
+     */
+    public void restoreAllocated(int index) {
+        this.pool.restoreAllocated(index);
+    }
+
+    /**
+     * Links a free slot after the last free slot as it is, for example when a saved game is restored; the used list, the generation and
+     * the columns are not changed.
+     *
+     * @param index the slot index, {@code 1} up to the capacity
+     * @throws IllegalStateException if the slot is allocated or retired
+     */
+    public void restoreFree(int index) {
+        this.pool.restoreFree(index);
+    }
+
+    /**
+     * Writes this part of the simulation state: the pool's capacity, the allocation and retired flags and generations, the free, the used and
+     * the retired slot lists, every entity in slot order, then the columns.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        this.pool.writeSnapshot(writer);
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values: the pool's slot state, every entity and the columns.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or holds another capacity, another column or an unknown reference
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.pool.readSnapshot(reader);
+    }
+}

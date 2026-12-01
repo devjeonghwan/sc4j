@@ -10,24 +10,27 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Plays the sounds the animations of each tick asked for ({@link StandardSoundEffects}) through the tick effect journal of a simulation: each
- * sound is an effect keyed by its tick, its source entity and its sound type, so a tick that a rollback runs again plays no sound twice and
- * cancels the sounds its new run no longer has. A client adds it to the simulation that runs its game
+ * Plays the sounds the animations of each tick asked for ({@link SoundEffects}) through the tick effect journal of a simulation: each sound is
+ * an effect keyed by its tick, its source entity and its sound type, so a tick that a rollback runs again plays no sound twice and cancels the
+ * sounds its new run no longer has. A client adds it to the simulation that runs its game
  * ({@code simulation.addTickListener(new SoundEffectListener(simulation.getEffects(), player))}).
  * <p>
- * A game whose animation system has no {@link StandardSoundEffects} plays nothing through it.
+ * A game without animation system or without sound effects plays nothing through it. The listener finds the sound effects of a game once and
+ * keeps them while the game stays the same.
  */
 public final class SoundEffectListener implements TickListener {
-    private static @Nullable StandardSoundEffects findSounds(@NotNull Game game) {
+    private static @Nullable SoundEffects findSounds(@NotNull Game game) {
         AnimationSystem animation = game.findSystem(AnimationSystem.KEY);
-        SoundEffects sounds = animation != null ? animation.findService(SoundEffects.class) : null;
 
-        return sounds instanceof StandardSoundEffects standard ? standard : null;
+        return animation != null ? animation.findService(SoundEffects.class) : null;
     }
 
 
     private final @NotNull TickEffects journal;
     private final @NotNull SoundPlayer player;
+
+    private @Nullable Game game;
+    private @Nullable SoundEffects sounds;
 
     /**
      * Creates a {@link SoundEffectListener} instance.
@@ -38,6 +41,9 @@ public final class SoundEffectListener implements TickListener {
     public SoundEffectListener(@NotNull TickEffects journal, @NotNull SoundPlayer player) {
         this.journal = journal;
         this.player  = player;
+
+        this.game   = null;
+        this.sounds = null;
     }
 
 
@@ -51,22 +57,22 @@ public final class SoundEffectListener implements TickListener {
      */
     @Override
     public void onTick(@NotNull Game game, int tick) {
-        StandardSoundEffects sounds = findSounds(game);
+        SoundEffects gameSounds = this.findSoundsOf(game);
 
-        if (sounds == null) {
+        if (gameSounds == null) {
             return;
         }
 
-        for (int index = 0; index < sounds.getCount(); index++) {
-            Entity source = sounds.getSource(index);
-            SoundType sound = sounds.getSound(index);
-            int x = sounds.getX(index);
-            int y = sounds.getY(index);
+        for (int index = 0; index < gameSounds.getCount(); index++) {
+            Entity source = gameSounds.getSource(index);
+            SoundType sound = gameSounds.getSound(index);
+            int x = gameSounds.getX(index);
+            int y = gameSounds.getY(index);
 
             this.journal.submit(tick, source, sound, () -> this.player.play(sound, x, y));
         }
 
-        sounds.clear();
+        gameSounds.clear();
     }
 
     /**
@@ -79,10 +85,19 @@ public final class SoundEffectListener implements TickListener {
      */
     @Override
     public void onRestore(@NotNull Game game, int tick) {
-        StandardSoundEffects sounds = findSounds(game);
+        SoundEffects gameSounds = this.findSoundsOf(game);
 
-        if (sounds != null) {
-            sounds.clear();
+        if (gameSounds != null) {
+            gameSounds.clear();
         }
+    }
+
+    private @Nullable SoundEffects findSoundsOf(@NotNull Game game) {
+        if (this.game != game) {
+            this.game   = game;
+            this.sounds = findSounds(game);
+        }
+
+        return this.sounds;
     }
 }

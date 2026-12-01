@@ -24,15 +24,15 @@ import org.jetbrains.annotations.Nullable;
  * a resource container filled with its resources through the harvest system if the game has one; then, for every player slot of the setup in
  * ascending order that has a faction and a start location on the map, the faction's town hall at the start location and each start unit of the
  * faction at the free position nearest to it ({@link FactionProperties#TOWN_HALL}, {@link FactionProperties#START_UNITS}). Every unit is spawned
- * complete at the free position nearest to its map position that the collision system finds (at its map position if the game has none). A unit
- * whose slot the game does not have, or that finds no free position, is not placed.
+ * complete at the free position nearest to its map position that the collision system finds (its map position in a game without collision). A
+ * unit whose slot the game does not have, or that finds no free position, is not placed.
  */
 public final class StandardMapPopulator implements MapPopulator {
     /**
      * Spawns a complete unit at the free position the placement finds near a point.
      */
     private static @Nullable Unit spawnUnit(@NotNull Game game, @NotNull Player owner, @NotNull UnitType type, int x, int y,
-                                            @Nullable UnitPlacement placement) {
+                                            @NotNull UnitPlacement placement) {
         UnitLifecycle lifecycle = game.getUnitLifecycle();
         Unit unit = lifecycle.spawn(owner, type, x, y, placement);
 
@@ -57,7 +57,7 @@ public final class StandardMapPopulator implements MapPopulator {
      */
     @Override
     public void populate(@NotNull Game game, @NotNull MapModel map) {
-        UnitPlacement placement = game.findSystem(CollisionSystem.KEY);
+        UnitPlacement placement = game.getSystem(CollisionSystem.KEY);
         HarvestSystem harvest = game.findSystem(HarvestSystem.KEY);
 
         map.getContentSettings().apply(game.getContent());
@@ -76,15 +76,15 @@ public final class StandardMapPopulator implements MapPopulator {
             }
         }
 
-        for (PlayerSlot slot : game.getPlayers()) {
-            Faction faction = slot.getFaction();
-            StartLocation start = map.findStartLocation(slot.getSlotIndex());
+        for (Player owner : game.getPlayers()) {
+            PlayerSlot slot = game.findSlot(owner);
+            Faction faction = slot != null ? slot.getFaction() : null;
+            StartLocation start = map.findStartLocation(owner.getIndex());
 
-            if (faction == null || start == null || slot.getSlotIndex() >= game.getPlayerCount()) {
+            if (faction == null || start == null) {
                 continue;
             }
 
-            Player owner = game.getPlayer(slot.getSlotIndex());
             TypeDefinition<Faction> definition = game.getContent().getDefinition().getDefinition(faction);
             UnitType townHall = definition.get(FactionProperties.TOWN_HALL);
 

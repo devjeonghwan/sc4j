@@ -8,7 +8,8 @@
  * the owed time its game's schedule asks for ({@link org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy}), or runs them unpaced. A
  * {@link org.fogofwarlabs.sc4j.engine.session.ReplayPlayer} drives a replay up to its {@link org.fogofwarlabs.sc4j.engine.session.ReplayEnd}:
  * play, pause (no ticks or paused ticks), speed and seek to any tick over a {@link org.fogofwarlabs.sc4j.engine.timeline.Timeline}, or
- * forward only for a game that cannot snapshot. A client shows a session on top; a headless run, a server or a test uses it alone.
+ * forward only for a game that cannot snapshot. A client shows a session on top; a headless run, a server or a test uses it alone. A
+ * {@link org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog} reports a tick that does not return.
  * <p>
  * A {@link org.fogofwarlabs.sc4j.engine.session.NetworkSession} runs one machine's part of a network game under its
  * {@link org.fogofwarlabs.sc4j.engine.session.SessionRules} ({@link org.fogofwarlabs.sc4j.engine.session.SessionKind}); every kind is driven

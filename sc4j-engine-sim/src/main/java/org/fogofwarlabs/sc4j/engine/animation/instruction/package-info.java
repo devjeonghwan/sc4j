@@ -11,7 +11,6 @@
  *     <li>the picture: {@link org.fogofwarlabs.sc4j.engine.animation.instruction.ShowFrame};</li>
  *     <li>requests to other systems, through the effect services of the game ({@code animation.effect}):
  *     {@link org.fogofwarlabs.sc4j.engine.animation.instruction.PlaySound},
- *     {@link org.fogofwarlabs.sc4j.engine.animation.instruction.SpawnOverlay},
  *     {@link org.fogofwarlabs.sc4j.engine.animation.instruction.FireWeapon},
  *     {@link org.fogofwarlabs.sc4j.engine.animation.instruction.Move}.</li>
  * </ul>

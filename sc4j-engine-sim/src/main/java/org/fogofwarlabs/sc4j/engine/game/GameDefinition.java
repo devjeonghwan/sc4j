@@ -105,7 +105,7 @@ public final class GameDefinition {
         private @Nullable GameDefinition definition;
 
         /**
-         * Creates an open {@link Builder} instance with the engine defaults.
+         * Creates a {@link Builder} instance, open for registrations, with the engine defaults.
          */
         public Builder() {
             this.tickRate       = TickRate.DEFAULT;
@@ -702,7 +702,7 @@ public final class GameDefinition {
     /**
      * @return the frozen content every game creates its tables from
      */
-    public @NotNull ContentDefinition getContent() {
+    public @NotNull ContentDefinition getContentDefinition() {
         return this.content;
     }
 

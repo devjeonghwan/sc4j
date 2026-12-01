@@ -1,18 +1,20 @@
 package org.fogofwarlabs.sc4j.engine.movement;
 
-import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
-import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
+import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
+import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
-import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
-import org.fogofwarlabs.sc4j.engine.projectile.StandardProjectileSystem;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -33,9 +35,61 @@ final class MotionModelTest {
     private static final int PROJECTILE_CAPACITY = 2;
 
     /**
+     * Owns the projectile pool of the test game: declares the motion columns of the projectiles and allocates the moved objects.
+     */
+    private static final class Movers implements GameSystem {
+        private static final @NotNull SystemKey<Movers> KEY = SystemKey.of("test.movers", Movers.class);
+
+        private final @NotNull DirectionResolution directions;
+
+        private @Nullable EntityAllocator<Projectile> projectiles;
+        private @Nullable MotionState motion;
+
+        private Movers(@NotNull DirectionResolution directions) {
+            this.directions = directions;
+
+            this.projectiles = null;
+            this.motion      = null;
+        }
+
+        private @NotNull MotionState getMotionState() {
+            MotionState attachedMotion = this.motion;
+
+            Assertions.assertNotNull(attachedMotion);
+
+            return attachedMotion;
+        }
+
+        @Override
+        public void declareColumns(@NotNull ColumnRegistrar registrar) {
+            MotionState.declareColumns(registrar, Projectile.KIND);
+        }
+
+        @Override
+        public void attach(@NotNull Game game) {
+            EntityAllocator<Projectile> allocator = game.claimAllocator(Projectile.KIND);
+
+            this.projectiles = allocator;
+            this.motion      = new MotionState(allocator.getPool(), game.getContentDefinition().getTypes(MotionProfile.KIND), this.directions);
+        }
+
+        private @NotNull Projectile allocate() {
+            EntityAllocator<Projectile> allocator = this.projectiles;
+
+            Assertions.assertNotNull(allocator);
+
+            Projectile object = allocator.allocate();
+
+            Assertions.assertNotNull(object);
+
+            return object;
+        }
+    }
+
+    /**
      * Reads the motion profile values of a projectile from the test constants: no stopping distance of its own and no accelerating turn.
      */
-    private static final @NotNull MotionProfileProperties PROPERTIES = new MotionProfileProperties() {
+    private static final @NotNull MotionProfileSource PROPERTIES = new MotionProfileSource() {
         @Override
         public int getTopSpeed(@NotNull MotionState motion, @NotNull Entity object) {
             return TOP_SPEED;
@@ -80,7 +134,7 @@ final class MotionModelTest {
     void the_neutral_model_brakes_to_a_halt_on_the_destination() {
         MotionModel model = new MotionModel.Builder(DIRECTION_COUNT).build();
         Game game = createGame(model);
-        MotionState motion = game.getSystem(ProjectileSystem.KEY).getMotionState();
+        MotionState motion = game.getSystem(Movers.KEY).getMotionState();
         Projectile object = createObject(game, 0);
 
         int ticks = moveTo(model, motion, object, TRAVEL);
@@ -95,7 +149,7 @@ final class MotionModelTest {
         MotionModel neutral = new MotionModel.Builder(DIRECTION_COUNT).build();
         MotionModel instant = new MotionModel.Builder(DIRECTION_COUNT).setInstantStopSpeed(TOP_SPEED).build();
         Game game = createGame(neutral);
-        MotionState motion = game.getSystem(ProjectileSystem.KEY).getMotionState();
+        MotionState motion = game.getSystem(Movers.KEY).getMotionState();
         Projectile braking = createArrivedObject(game);
         Projectile stopping = createArrivedObject(game);
 
@@ -110,7 +164,7 @@ final class MotionModelTest {
     void positions_beyond_sixteen_bits_move() {
         MotionModel model = new MotionModel.Builder(DIRECTION_COUNT).build();
         Game game = createGame(model);
-        MotionState motion = game.getSystem(ProjectileSystem.KEY).getMotionState();
+        MotionState motion = game.getSystem(Movers.KEY).getMotionState();
         Projectile object = createObject(game, FAR_POSITION);
 
         moveTo(model, motion, object, FAR_POSITION + TRAVEL);
@@ -120,26 +174,21 @@ final class MotionModelTest {
     }
 
     /**
-     * Creates a game whose projectile system moves the projectiles with a motion model.
+     * Creates a game whose projectiles are moved by the test, with the direction resolution of a motion model.
      */
     private static @NotNull Game createGame(@NotNull MotionModel model) {
         GameDefinition definition = new GameDefinition.Builder().setPoolCapacity(Projectile.KIND, PROJECTILE_CAPACITY)
                                                                 .setPoolCapacity(Unit.KIND, 1)
-                                                                .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(model))
-                                                                .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
-                                                                .useSystem(ProjectileSystem.KEY,
-                                                                           context -> new StandardProjectileSystem(FRAME_LIMIT, model))
+                                                                .useSystem(Movers.KEY, context -> new Movers(model.getDirectionResolution()))
                                                                 .build();
 
         return Game.create(definition, new GameSetup.Builder(new MapReference("empty", new byte[0])).build());
     }
 
     private static @NotNull Projectile createObject(@NotNull Game game, int positionX) {
-        MotionState motion = game.getSystem(ProjectileSystem.KEY).getMotionState();
+        MotionState motion = game.getSystem(Movers.KEY).getMotionState();
         Direction east = motion.getDirectionResolution().get(QUARTER_TURN);
-        Projectile object = game.getPool(Projectile.KIND).allocate();
-
-        Assertions.assertNotNull(object);
+        Projectile object = game.getSystem(Movers.KEY).allocate();
 
         object.setPosition(positionX, 0);
         motion.setFixedPositionX(object, positionX << FixedPointUtils.FRACTION_BITS);
@@ -155,7 +204,7 @@ final class MotionModelTest {
     }
 
     private static @NotNull Projectile createArrivedObject(@NotNull Game game) {
-        MotionState motion = game.getSystem(ProjectileSystem.KEY).getMotionState();
+        MotionState motion = game.getSystem(Movers.KEY).getMotionState();
         Projectile object = createObject(game, TRAVEL);
 
         motion.setMovementDestinationX(object, TRAVEL);

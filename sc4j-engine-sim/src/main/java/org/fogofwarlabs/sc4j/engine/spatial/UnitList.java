@@ -17,7 +17,7 @@ public final class UnitList {
     private int size;
 
     /**
-     * Creates an empty {@link UnitList} instance.
+     * Creates a {@link UnitList} instance without units.
      *
      * @param capacity the largest number of units a query collects, at least {@code 1}
      * @throws IllegalArgumentException if the capacity is below {@code 1}

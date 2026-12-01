@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderBehavior;
 import org.fogofwarlabs.sc4j.engine.order.OrderContext;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.jetbrains.annotations.NotNull;
 
@@ -78,7 +79,9 @@ public final class GatherBehavior implements OrderBehavior<OrderContext> {
         Unit container = this.harvest.getGatherTarget(unit);
 
         if (container == null) {
-            container = this.harvest.findResourceContainer(null, context.getOrders().getOrderTargetX(unit), context.getOrders().getOrderTargetY(unit), this.searchRange);
+            OrderSystem orders = context.getOrders();
+
+            container = this.harvest.findResourceContainer(null, orders.getOrderTargetX(unit), orders.getOrderTargetY(unit), this.searchRange);
 
             if (container == null) {
                 context.getOrders().finishOrder(unit);

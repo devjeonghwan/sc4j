@@ -22,9 +22,9 @@ import java.util.List;
  * Determinism contract: {@link #apply} applies the modifiers of a stat in registration order and allocates nothing; the damage layers of a
  * unit type keep the order they were added in.
  */
-public final class RuleSet {
+public final class ContentRules {
     /**
-     * Builds {@link RuleSet} instances; the content registry fills one while a mod registers.
+     * Builds {@link ContentRules} instances; the content registry fills one while a mod registers.
      */
     public static final class Builder {
         private final @NotNull List<@NotNull Stat<?>> modifierStats;
@@ -72,13 +72,13 @@ public final class RuleSet {
         }
 
         /**
-         * Builds a {@link RuleSet} instance over the registries of a content, which own the stat and unit type indices.
+         * Builds a {@link ContentRules} instance over the registries of a content, which own the stat and unit type indices.
          *
          * @param content the content
-         * @return the built {@link RuleSet} instance
+         * @return the built {@link ContentRules} instance
          * @throws IllegalArgumentException if a rule names a stat or a unit type that is not registered in the content
          */
-        public @NotNull RuleSet build(@NotNull TypeResolver content) {
+        public @NotNull ContentRules build(@NotNull TypeResolver content) {
             TypeRegistry<Stat<?>> stats = content.getTypes(Stat.KIND);
             TypeRegistry<UnitType> unitTypes = content.getTypes(UnitType.KIND);
             List<List<StatModifier<?>>> statModifiers = new ArrayList<>(stats.getCount());
@@ -111,7 +111,7 @@ public final class RuleSet {
                 builtLayers.add(List.copyOf(chain));
             }
 
-            return new RuleSet(stats, builtModifiers, unitTypes, Collections.unmodifiableList(builtLayers));
+            return new ContentRules(stats, builtModifiers, unitTypes, Collections.unmodifiableList(builtLayers));
         }
     }
 
@@ -120,7 +120,7 @@ public final class RuleSet {
     private final @NotNull TypeRegistry<UnitType> unitTypes;
     private final @NotNull List<@NotNull List<@NotNull DamageLayer>> damageLayers;
 
-    private RuleSet(@NotNull TypeRegistry<Stat<?>> stats, @NotNull StatModifier<?> @NotNull [] @NotNull [] modifiers,
+    private ContentRules(@NotNull TypeRegistry<Stat<?>> stats, @NotNull StatModifier<?> @NotNull [] @NotNull [] modifiers,
                     @NotNull TypeRegistry<UnitType> unitTypes, @NotNull List<@NotNull List<@NotNull DamageLayer>> damageLayers) {
         this.stats        = stats;
         this.modifiers    = modifiers;

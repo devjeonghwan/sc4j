@@ -19,6 +19,7 @@ import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
+import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
@@ -61,6 +62,10 @@ import java.util.List;
  */
 public final class StandardProductionSystem implements ProductionSystem, UnitLifecycleListener {
     /**
+     * The number of entries of a producer's queue in the standard ruleset.
+     */
+    public static final int DEFAULT_QUEUE_CAPACITY = 5;
+    /**
      * The largest number of entries a producer's queue can hold.
      */
     public static final int MAXIMUM_QUEUE_CAPACITY = 16;
@@ -83,6 +88,11 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
      * {@link #MAXIMUM_QUEUE_CAPACITY}; a game adds those of its queue capacity.
      */
     public static final @NotNull List<@NotNull ColumnKey<IntColumn>> QUEUE_ENTRIES;
+    /**
+     * The unit column holding whether the front entry of a producer's queue waits, so that the start of a wait is told once.
+     */
+    private static final @NotNull ColumnKey<BooleanColumn> QUEUE_WAITING = ColumnKey.ofBoolean("production.queue-waiting", false,
+                                                                                                ColumnReset.ON_ALLOCATE);
     /**
      * The smallest number of ticks a production entry takes.
      */
@@ -203,6 +213,7 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
     private final boolean capacityHeldWhenQueued;
 
     private final @NotNull IntColumn @NotNull [] entries;
+    private final @NotNull ProductionWaits waitStarts;
 
     private @Nullable UnitLifecycle lifecycle;
     private @Nullable ProductionRules rules;
@@ -213,8 +224,10 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
     private @Nullable HookList<QueueSlotMovedHook> slotMovedHooks;
     private @Nullable IntColumn lengths;
     private @Nullable BooleanColumn started;
+    private @Nullable BooleanColumn waiting;
     private @Nullable IntColumn remainingTimes;
 
+    private @Nullable GameClock clock;
     private @Nullable CollisionSystem placement;
     private @Nullable RallyPoints rallyPoints;
 
@@ -223,7 +236,8 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
         this.queueRefundPercent     = builder.queueRefundPercent;
         this.capacityHeldWhenQueued = builder.capacityHeldWhenQueued;
 
-        this.entries = new IntColumn[builder.queueCapacity];
+        this.entries    = new IntColumn[builder.queueCapacity];
+        this.waitStarts = new ProductionWaits();
 
         this.lifecycle        = null;
         this.rules            = null;
@@ -234,8 +248,10 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
         this.slotMovedHooks   = null;
         this.lengths          = null;
         this.started          = null;
+        this.waiting          = null;
         this.remainingTimes   = null;
 
+        this.clock       = null;
         this.placement   = null;
         this.rallyPoints = null;
     }
@@ -355,6 +371,19 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
     }
 
     /**
+     * Returns the producers whose front entry started to wait in the latest tick, for the presentation ({@link ProductionWaitListener}); the
+     * default has none.
+     * <p>
+     * A front entry starts to wait in the tick its phase first finds the owner lacking the capacity of its unit type; it waits until it starts.
+     *
+     * @return the waits that started in the latest tick, which the caller drops once it took them
+     */
+    @Override
+    public @NotNull ProductionWaits getWaitStarts() {
+        return this.waitStarts;
+    }
+
+    /**
      * Returns what training a unit type costs.
      *
      * @param type the unit type
@@ -384,8 +413,8 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
      * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
      * default declares nothing.
      * <p>
-     * Declares the unit columns of this system: the queue length, start flag, remaining time and one entry column per queue slot of the queue
-     * capacity.
+     * Declares the unit columns of this system: the queue length, start and wait flags, remaining time and one entry column per queue slot of the
+     * queue capacity.
      *
      * @param registrar receives the columns
      */
@@ -393,6 +422,7 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
     public void declareColumns(@NotNull ColumnRegistrar registrar) {
         registrar.addColumn(Unit.KIND, QUEUE_LENGTH);
         registrar.addColumn(Unit.KIND, QUEUE_STARTED);
+        registrar.addColumn(Unit.KIND, QUEUE_WAITING);
         registrar.addColumn(Unit.KIND, QUEUE_REMAINING_TIME);
 
         for (int slot = 0; slot < this.queueCapacity; slot++) {
@@ -422,8 +452,10 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
         this.slotMovedHooks   = game.getHooks(QUEUE_SLOT_MOVED);
         this.lengths          = pool.getColumn(QUEUE_LENGTH);
         this.started          = pool.getColumn(QUEUE_STARTED);
+        this.waiting          = pool.getColumn(QUEUE_WAITING);
         this.remainingTimes   = pool.getColumn(QUEUE_REMAINING_TIME);
 
+        this.clock       = game.getClock();
         this.placement   = game.getSystem(CollisionSystem.KEY);
         this.rallyPoints = game.getSystem(RallyPoints.KEY);
 
@@ -646,11 +678,29 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
         }
     }
 
+    /**
+     * Marks the front entry of a producer waiting and records the start of the wait, once per wait.
+     */
+    private void startWaiting(@NotNull Unit producer, @NotNull ActionVerdict verdict) {
+        BooleanColumn waitingEntries = requireAttached(this.waiting);
+
+        if (waitingEntries.get(producer.getIndex())) {
+            return;
+        }
+
+        waitingEntries.set(producer.getIndex(), true);
+        this.waitStarts.record(requireAttached(this.clock).getTick(), producer, verdict);
+    }
+
     private void updateQueue(@NotNull Unit producer) {
         int index = producer.getIndex();
         Player owner = producer.getOwner();
 
+        BooleanColumn waitingEntries = requireAttached(this.waiting);
+
         if (owner == null || requireAttached(this.lengths).get(index) == 0) {
+            waitingEntries.set(index, false);
+
             return;
         }
 
@@ -661,7 +711,11 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
 
         if (!startedEntries.get(index)) {
             if (!this.capacityHeldWhenQueued) {
-                if (!attachedRules.checkCapacity(owner, type).isAllowed()) {
+                ActionVerdict capacity = attachedRules.checkCapacity(owner, type);
+
+                if (!capacity.isAllowed()) {
+                    this.startWaiting(producer, capacity);
+
                     return;
                 }
 
@@ -669,6 +723,7 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
             }
 
             startedEntries.set(index, true);
+            waitingEntries.set(index, false);
             remaining.set(index, this.getBuildTime(type));
         }
 

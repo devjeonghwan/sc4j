@@ -83,7 +83,7 @@ public final class DemoClient implements AutoCloseable {
      */
     public static @NotNull DemoClient open(@NotNull SceneClient client, @NotNull DemoContent content, @NotNull DemoMaps maps) throws IOException {
         DemoGames games = new DemoGames(client.getRun().getGameDefinition(), content, maps);
-        DemoSprites sprites = DemoSprites.load(content, client.getRun().getGameDefinition().getContent());
+        DemoSprites sprites = DemoSprites.load(content, client.getRun().getGameDefinition().getContentDefinition());
         BitmapFont font = BitmapFont.load(client.getCanvas(), content.getPack(), ResourceKey.of(FONT), TextColorHook.NONE);
         DemoSounds sounds;
 

@@ -13,9 +13,8 @@ import java.util.Arrays;
 
 /**
  * Keeps the sounds the animations of one tick ask for, the engine default {@link SoundEffects}: each with its source entity and the world
- * position the source had. The sounds are output of the tick, not game state: they are neither hashed nor snapshotted. A {@link SoundEffectListener}
- * takes them after every tick and plays them through the tick effect journal; the first sound of a later tick drops the sounds no listener took,
- * so a game without a listener keeps at most the sounds of one tick.
+ * position the source had. A {@link SoundEffectListener} takes them after every tick and plays them through the tick effect journal; the first
+ * sound of a later tick drops the sounds no listener took, so a game without a listener keeps at most the sounds of one tick.
  * <p>
  * Recording allocates nothing once the arrays hold the largest number of sounds of a tick so far.
  */
@@ -65,6 +64,7 @@ public final class StandardSoundEffects implements SoundEffects {
     /**
      * @return the number of sounds held
      */
+    @Override
     public int getCount() {
         return this.count;
     }
@@ -76,6 +76,7 @@ public final class StandardSoundEffects implements SoundEffects {
      * @return the entity
      * @throws IndexOutOfBoundsException if no sound has the index
      */
+    @Override
     public @NotNull Entity getSource(int index) {
         return requireHeld(this.sources[this.checkIndex(index)], index);
     }
@@ -87,6 +88,7 @@ public final class StandardSoundEffects implements SoundEffects {
      * @return the sound type
      * @throws IndexOutOfBoundsException if no sound has the index
      */
+    @Override
     public @NotNull SoundType getSound(int index) {
         return requireHeld(this.sounds[this.checkIndex(index)], index);
     }
@@ -98,6 +100,7 @@ public final class StandardSoundEffects implements SoundEffects {
      * @return the world x
      * @throws IndexOutOfBoundsException if no sound has the index
      */
+    @Override
     public int getX(int index) {
         return this.positionsX[this.checkIndex(index)];
     }
@@ -109,6 +112,7 @@ public final class StandardSoundEffects implements SoundEffects {
      * @return the world y
      * @throws IndexOutOfBoundsException if no sound has the index
      */
+    @Override
     public int getY(int index) {
         return this.positionsY[this.checkIndex(index)];
     }
@@ -175,6 +179,7 @@ public final class StandardSoundEffects implements SoundEffects {
     /**
      * Drops every held sound.
      */
+    @Override
     public void clear() {
         Arrays.fill(this.sources, 0, this.count, null);
         Arrays.fill(this.sounds, 0, this.count, null);

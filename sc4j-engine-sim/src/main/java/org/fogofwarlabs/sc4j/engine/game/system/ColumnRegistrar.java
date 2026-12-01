@@ -13,7 +13,7 @@ public interface ColumnRegistrar {
     /**
      * @return the content of the new game, for a system whose columns depend on it (such as one column per weapon mount)
      */
-    @NotNull ContentDefinition getContent();
+    @NotNull ContentDefinition getContentDefinition();
 
     /**
      * Checks whether the game definition registers an entity kind.

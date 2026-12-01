@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.file;
 
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -10,7 +11,8 @@ import java.util.List;
  * Describes the format of a kind of a mod's game files, the one a client lists, opens and writes: replays and saved games. The engine
  * formats ({@link org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat}, {@link org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat}) serve
  * a mod without its own; a mod with its own format implements this interface. What a file holds and how a game is played back or resumed from
- * it belongs to the format's implementation.
+ * it belongs to the format's implementation. A replay format records a game ({@link #createRecording}) and plays a file back
+ * ({@link #readPlayback}), so the default tasks and scenes record and play replays of any format.
  *
  * @param <S> the summary class the format reads
  */
@@ -59,4 +61,28 @@ public interface GameFileFormat<S extends GameFileSummary> {
      * @throws IOException if the contents are no readable file of this format for the running mod
      */
     @NotNull S readSummary(byte @NotNull [] contents) throws IOException;
+
+    /**
+     * Creates the recording of a game from its tick on, set as the recorder of the game's simulation before the next tick; a format that
+     * records no games, such as a saved game format, has none.
+     *
+     * @param game               the game, between ticks
+     * @param checkpointInterval the ticks between two state hash checkpoints, {@code 0} for none; a format without checkpoints ignores it
+     * @return the created recording, or {@code null} if the format records no games
+     * @throws IllegalArgumentException if the interval is negative
+     */
+    default @Nullable GameRecording createRecording(@NotNull Game game, int checkpointInterval) {
+        return null;
+    }
+
+    /**
+     * Reads a replay file for playback; a format that records no games, such as a saved game format, plays none back.
+     *
+     * @param contents the file contents
+     * @return the created playback, or {@code null} if the format plays no games back
+     * @throws IOException if the contents are no readable replay of this format for the running mod
+     */
+    default @Nullable GamePlayback readPlayback(byte @NotNull [] contents) throws IOException {
+        return null;
+    }
 }

@@ -87,7 +87,7 @@ final class DemoSpritesTest {
             Game game = scenario.getGames().createGame(setup);
             Simulation simulation = new Simulation(game);
             GameView view = createView(scenario, game);
-            DemoSprites sprites = DemoSprites.load(scenario.getContent(), game.getDefinition().getContent());
+            DemoSprites sprites = DemoSprites.load(scenario.getContent(), game.getDefinition().getContentDefinition());
             UnitView building = null;
 
             for (int frame = 0; frame < FRAME_LIMIT && building == null && !game.getOutcome().isGameOver(); frame++) {
@@ -135,7 +135,7 @@ final class DemoSpritesTest {
             Simulation simulation = new Simulation(game);
             MapModel map = scenario.getMaps().require(setup);
             GameView view = createView(scenario, game);
-            DemoSprites sprites = DemoSprites.load(scenario.getContent(), game.getDefinition().getContent());
+            DemoSprites sprites = DemoSprites.load(scenario.getContent(), game.getDefinition().getContentDefinition());
             DetailSet<TileGraphics> tiles = DemoWorldUtils.loadTileGraphics(scenario.getContent(), map);
             WorldProjection projection = DemoWorldUtils.createProjection(map, tiles);
             ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);

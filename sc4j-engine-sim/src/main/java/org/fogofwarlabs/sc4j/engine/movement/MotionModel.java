@@ -318,7 +318,7 @@ public final class MotionModel {
      * @param object     the moving object
      * @param properties reads the motion profile values of the object
      */
-    public void update(@NotNull MotionStep step, @NotNull MotionState motion, @NotNull PositionedEntity object, @NotNull MotionProfileProperties properties) {
+    public void update(@NotNull MotionStep step, @NotNull MotionState motion, @NotNull PositionedEntity object, @NotNull MotionProfileSource properties) {
         MovementFlags originalFlags = motion.getMovementFlags(object);
 
         step.setPreMovementFlags(originalFlags);
@@ -339,8 +339,7 @@ public final class MotionModel {
 
     /**
      * Updates the accelerating flag and the animation requests of a step without moving the object: an object away from its destination starts
-     * to accelerate (an animation-controlled object not while an attack starts) and starts its walking animation, an object at its destination
-     * stops accelerating and stops its walking animation; neither request is made while an attack starts.
+     * to accelerate and starts its walking animation, an object at its destination stops accelerating and stops its walking animation.
      *
      * @param step   receives the animation requests
      * @param motion the motion state of the object
@@ -354,20 +353,12 @@ public final class MotionModel {
 
         if (!this.isAtMovementDestination(motion, object)) {
             if (!flags.contains(MovementFlag.ACCELERATING)) {
-                if (motion.getMovementControl(object) != MovementControl.ANIMATION || !flags.contains(MovementFlag.STARTING_ATTACK)) {
-                    motion.setMovementFlags(object, flags.with(MovementFlag.ACCELERATING));
-                }
-
-                if (!flags.contains(MovementFlag.STARTING_ATTACK)) {
-                    step.setStartingMovement(true);
-                }
+                motion.setMovementFlags(object, flags.with(MovementFlag.ACCELERATING));
+                step.setStartingMovement(true);
             }
         } else if (flags.contains(MovementFlag.ACCELERATING)) {
             motion.setMovementFlags(object, flags.without(MovementFlag.ACCELERATING));
-
-            if (!flags.contains(MovementFlag.STARTING_ATTACK)) {
-                step.setStoppingMovement(true);
-            }
+            step.setStoppingMovement(true);
         }
     }
 
@@ -466,7 +457,7 @@ public final class MotionModel {
      * @param object     the turning object
      * @param properties reads the motion profile values of the object
      */
-    public void updateFacing(@NotNull MotionState motion, @NotNull PositionedEntity object, @NotNull MotionProfileProperties properties) {
+    public void updateFacing(@NotNull MotionState motion, @NotNull PositionedEntity object, @NotNull MotionProfileSource properties) {
         MovementFlags movementFlags = motion.getMovementFlags(object);
 
         if (movementFlags.contains(MovementFlag.ACCELERATING) && !movementFlags.contains(MovementFlag.ORDERED)) {
@@ -496,7 +487,7 @@ public final class MotionModel {
      * @param object     the moving object
      * @param properties reads the motion profile values of the object
      */
-    public void updateSpeed(@NotNull MotionState motion, @NotNull PositionedEntity object, @NotNull MotionProfileProperties properties) {
+    public void updateSpeed(@NotNull MotionState motion, @NotNull PositionedEntity object, @NotNull MotionProfileSource properties) {
         MovementControl control = motion.getMovementControl(object);
         boolean atTarget = this.isAtMovementDestination(motion, object);
         MovementFlags flags = motion.getMovementFlags(object);
@@ -515,7 +506,7 @@ public final class MotionModel {
         }
 
         if (control == MovementControl.MOTION_PROFILE && atTarget && motion.getNextSpeed(object) < this.instantStopSpeed &&
-            !flags.contains(MovementFlag.MOVING) && !flags.contains(MovementFlag.PASSING_THROUGH)) {
+            !flags.contains(MovementFlag.MOVING)) {
             motion.setMovementFlags(object, flags.without(MovementFlag.BRAKING));
             this.setSpeed(motion, object, 0);
 
@@ -526,10 +517,7 @@ public final class MotionModel {
 
         boolean decelerate = this.mustBrakeForTurn(motion, object);
 
-        if (!decelerate && control == MovementControl.MOTION_PROFILE &&
-            (!flags.contains(MovementFlag.MOVING) || flags.contains(MovementFlag.BRAKE_ON_PATH_STEP)) &&
-            (!flags.contains(MovementFlag.PASSING_THROUGH) || motion.getMovementWaypointX(object) != motion.getMovementDestinationX(object) ||
-             motion.getMovementWaypointY(object) != motion.getMovementDestinationY(object))) {
+        if (!decelerate && control == MovementControl.MOTION_PROFILE && !flags.contains(MovementFlag.MOVING)) {
             int remaining = IntegerMathUtils.getDistance(motion.getFixedPositionX(object), motion.getFixedPositionY(object),
                                                          motion.getMovementWaypointX(object) << FixedPointUtils.FRACTION_BITS,
                                                          motion.getMovementWaypointY(object) << FixedPointUtils.FRACTION_BITS);
@@ -624,7 +612,7 @@ public final class MotionModel {
      * @param object     the moving object
      * @return the stopping distance, fixed-point
      */
-    public int calculateStoppingDistance(@NotNull MotionProfileProperties properties, @NotNull MotionState motion, @NotNull PositionedEntity object) {
+    public int calculateStoppingDistance(@NotNull MotionProfileSource properties, @NotNull MotionState motion, @NotNull PositionedEntity object) {
         int speed = motion.getNextSpeed(object);
         int acceleration = motion.getAcceleration(object);
 

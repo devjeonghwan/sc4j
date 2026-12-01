@@ -25,7 +25,7 @@ public final class MapCatalog implements MapSource {
     private final @NotNull List<@NotNull MapModel> maps;
 
     /**
-     * Creates an empty {@link MapCatalog} instance.
+     * Creates a {@link MapCatalog} instance without maps.
      */
     public MapCatalog() {
         this.references = new ArrayList<>();

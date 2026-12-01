@@ -212,7 +212,8 @@ final class PackAnimationReader {
     }
 
     private @NotNull AnimationProgram readProgram(@NotNull JsonObjectReader definition, @NotNull ContentId id,
-                                                  @NotNull Map<@NotNull String, @NotNull AnimationKind> kinds, @NotNull AnimationSet.Builder set) throws IOException {
+                                                  @NotNull Map<@NotNull String, @NotNull AnimationKind> kinds,
+                                                  @NotNull AnimationSet.Builder set) throws IOException {
         JsonObjectReader animations = definition.getObject(ANIMATIONS_FIELD);
         int frameLimit = definition.getInt(COLUMNS_FIELD);
         Map<String, Integer> labels = new LinkedHashMap<>();
@@ -282,7 +283,8 @@ final class PackAnimationReader {
         return program;
     }
 
-    private void addLabel(@NotNull Map<@NotNull String, @NotNull Integer> labels, @NotNull String label, int position, @NotNull String location) throws IOException {
+    private void addLabel(@NotNull Map<@NotNull String, @NotNull Integer> labels, @NotNull String label, int position,
+                          @NotNull String location) throws IOException {
         if (label.isEmpty() || labels.putIfAbsent(label, position) != null) {
             throw Exceptions.newIOException("{0}: the label {1} is empty or defined twice.", location, label);
         }

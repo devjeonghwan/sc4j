@@ -229,7 +229,7 @@ final class UnitLifecycleTest {
         Assertions.assertSame(UnitLifecycleState.REMOVED, unit.getLifecycleState());
         Assertions.assertNull(unit.getOwner());
         Assertions.assertNull(units.getFirstRetired());
-        Assertions.assertNotNull(units.allocate(), "the slot is free again");
+        Assertions.assertSame(unit, units.getFirstFree(), "the slot is free again");
     }
 
     @Test

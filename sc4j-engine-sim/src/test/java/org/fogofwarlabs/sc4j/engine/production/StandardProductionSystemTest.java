@@ -302,8 +302,16 @@ final class StandardProductionSystemTest {
         Assertions.assertSame(this.supply, production.checkWaiting(producer, this.soldier).getCapacityKind(), "the entry would wait for supply");
         Assertions.assertSame(ActionVerdict.ALLOWED, production.enqueueUnit(producer, this.soldier));
 
+        this.runTicks(game, 1);
+
+        Assertions.assertEquals(1, production.getWaitStarts().getCount(), "the wait starts in the first tick");
+        Assertions.assertSame(producer, production.getWaitStarts().getProducer(0));
+        Assertions.assertSame(this.supply, production.getWaitStarts().getVerdict(0).getCapacityKind());
+
+        production.getWaitStarts().clear();
         this.runTicks(game, 2 * SOLDIER_TIME);
 
+        Assertions.assertEquals(0, production.getWaitStarts().getCount(), "a wait starts once");
         Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.soldier));
         Assertions.assertEquals(0, production.getQueueRemainingTime(producer));
         Assertions.assertTrue(production.isWaitingForCapacity(producer), "the front entry waits for supply");

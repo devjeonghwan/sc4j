@@ -29,7 +29,7 @@ public final class SlotList {
     private int size;
 
     /**
-     * Creates an empty {@link SlotList} instance.
+     * Creates a {@link SlotList} instance without slots.
      *
      * @param capacity the highest slot index
      */

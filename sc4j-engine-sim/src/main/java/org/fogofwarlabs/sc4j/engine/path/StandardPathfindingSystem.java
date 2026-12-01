@@ -22,7 +22,7 @@ import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
-import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
+import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -39,12 +39,11 @@ import java.util.List;
  * <p>
  * The search works on the walk grid of the terrain through its {@link org.fogofwarlabs.sc4j.engine.map.grid.GridTopology} (cells, centres,
  * neighbours), so it serves any grid layout, square or isometric, and any client projection. Every movement layer with pathing
- * ({@link UnitLayerRules#hasPathing}) has its own clearance over the walk cells, and a unit paths over the clearance of its type's layer: how
- * many neighbour steps each cell lies from the nearest blocked cell. A cell is blocked by terrain the layer does not pass
- * ({@link TerrainGrid#isPassable}; ground units over land, naval units over water) and, while they stand, by the bounds of the obstacles: placed
- * units whose type is a structure on a movement layer with collision ({@link UnitLayerRules#isObstacle}). The obstacles are read again once per
- * tick, at the first path query of the tick, and a change recomputes the clearances. A unit on a layer without pathing finds no path and reaches
- * every point.
+ * ({@link UnitLayerRules#hasPathing}) has its own clearance over the walk cells, and a unit paths over the clearance of its type's layer: how many
+ * neighbour steps each cell lies from the nearest blocked cell. A cell is blocked by terrain the layer does not pass ({@link GameTerrain#isPassable};
+ * ground units over land, naval units over water) and, while they stand, by the bounds of the obstacles: placed units whose type is a structure on a
+ * movement layer with collision ({@link UnitLayerRules#isObstacle}). The terrain of the game and the obstacles are read again once per tick, at the
+ * first path query of the tick, and a change recomputes the clearances. A unit on a layer without pathing finds no path and reaches every point.
  * <p>
  * A path is an A* search over the cells from the unit's cell to the destination's cell, where a cell narrower than the unit (a clearance below
  * the unit's requirement, from the unit's bounds and the cell size) costs more, then string pulled into at most {@value #WAYPOINT_CAPACITY}
@@ -131,6 +130,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
     }
 
     private @Nullable UnitBounds bounds;
+    private @Nullable GameTerrain terrain;
     private @Nullable WalkClearance @NotNull [] clearances;
     private @Nullable GridPathSearch @NotNull [] searches;
     private @Nullable EntityPool<Unit> units;
@@ -154,6 +154,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
     private final int @NotNull [] joinedY;
 
     private int structureTick;
+    private int terrainChangeCount;
     private boolean @NotNull [] structurePlaced;
     private int @NotNull [] structureLeft;
     private int @NotNull [] structureTop;
@@ -177,6 +178,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
      */
     public StandardPathfindingSystem() {
         this.bounds            = null;
+        this.terrain           = null;
         this.clearances        = new WalkClearance[0];
         this.searches          = new GridPathSearch[0];
         this.units             = null;
@@ -199,12 +201,13 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
         this.joinedX           = new int[WAYPOINT_CAPACITY];
         this.joinedY           = new int[WAYPOINT_CAPACITY];
 
-        this.structureTick   = NO_TICK;
-        this.structurePlaced = new boolean[0];
-        this.structureLeft   = new int[0];
-        this.structureTop    = new int[0];
-        this.structureRight  = new int[0];
-        this.structureBottom = new int[0];
+        this.structureTick      = NO_TICK;
+        this.terrainChangeCount = 0;
+        this.structurePlaced    = new boolean[0];
+        this.structureLeft      = new int[0];
+        this.structureTop       = new int[0];
+        this.structureRight     = new int[0];
+        this.structureBottom    = new int[0];
 
         this.pathX = new int[WAYPOINT_CAPACITY];
         this.pathY = new int[WAYPOINT_CAPACITY];
@@ -247,15 +250,16 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
      */
     @Override
     public void attach(@NotNull Game game) {
-        TerrainGrid terrain = game.getMap().getTerrain();
+        GameTerrain gameTerrain = game.getTerrain();
         TypeRegistry<MovementLayer> layers = game.getContent().getDefinition().getTypes(MovementLayer.KIND);
         BooleanColumn pathing = game.getContent().getTable(MovementLayer.KIND).getColumn(MovementLayerProperties.PATHING);
         EntityPool<Unit> pool = game.getPool(Unit.KIND);
         int slotCount = pool.getCapacity() + 1;
-        GridTopology walkGrid = terrain.getWalkGrid();
+        GridTopology walkGrid = gameTerrain.getWalkGrid();
         int cellSize = Math.min(walkGrid.getCellWidth(), walkGrid.getCellHeight());
 
         this.bounds            = game.getUnitBounds();
+        this.terrain           = gameTerrain;
         this.clearances        = new WalkClearance[layers.getCount()];
         this.searches          = new GridPathSearch[layers.getCount()];
         this.units             = game.getPool(Unit.KIND);
@@ -266,19 +270,20 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
 
         for (int index = 0; index < layers.getCount(); index++) {
             if (pathing.get(index)) {
-                this.clearances[index] = new WalkClearance(terrain, layers.get(index));
+                this.clearances[index] = new WalkClearance(gameTerrain, layers.get(index));
                 this.searches[index]   = new GridPathSearch(this.clearances[index]);
             }
         }
 
         this.sharedTick = NO_TICK;
 
-        this.structureTick   = NO_TICK;
-        this.structurePlaced = new boolean[slotCount];
-        this.structureLeft   = new int[slotCount];
-        this.structureTop    = new int[slotCount];
-        this.structureRight  = new int[slotCount];
-        this.structureBottom = new int[slotCount];
+        this.structureTick      = NO_TICK;
+        this.terrainChangeCount = gameTerrain.getChangeCount();
+        this.structurePlaced    = new boolean[slotCount];
+        this.structureLeft      = new int[slotCount];
+        this.structureTop       = new int[slotCount];
+        this.structureRight     = new int[slotCount];
+        this.structureBottom    = new int[slotCount];
 
         this.hasPath         = pool.getColumn(HAS_PATH);
         this.pathFlags       = pool.getColumn(PATH_FLAGS);
@@ -692,8 +697,9 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
     }
 
     /**
-     * Reads the structures of the unit pool once per tick: adds the bounds of new and moved structures to the clearance of every layer, removes
-     * those of structures that are gone, and recomputes the clearances after a change.
+     * Reads the terrain and the structures of the unit pool once per tick: reads the blocked cells of every layer again if the terrain changed,
+     * adds the bounds of new and moved structures to the clearance of every layer, removes those of structures that are gone, and recomputes the
+     * clearances after a change.
      */
     private void updateStructures() {
         GameClock attachedClock = requireAttached(this.clock);
@@ -704,8 +710,19 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
 
         EntityPool<Unit> pool = requireAttached(this.units);
         UnitBounds attachedBounds = requireAttached(this.bounds);
+        GameTerrain attachedTerrain = requireAttached(this.terrain);
 
         this.structureTick = attachedClock.getTick();
+
+        if (attachedTerrain.getChangeCount() != this.terrainChangeCount) {
+            this.terrainChangeCount = attachedTerrain.getChangeCount();
+
+            for (WalkClearance layerClearance : this.clearances) {
+                if (layerClearance != null) {
+                    layerClearance.readTerrain(attachedTerrain);
+                }
+            }
+        }
 
         for (int slot = 1; slot < this.structurePlaced.length; slot++) {
             Unit unit = pool.isAllocated(slot) ? pool.get(slot) : null;

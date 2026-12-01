@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.content.property.ConstantProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.CostProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.FootprintProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
+import org.fogofwarlabs.sc4j.engine.content.property.ReferenceListProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeSetProperty;
@@ -15,8 +16,10 @@ import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.content.type.TechType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
 import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.jetbrains.annotations.NotNull;
@@ -78,14 +81,6 @@ public final class UnitProperties {
      */
     public static final @NotNull AmountsProperty<CapacityKind> CAPACITY_USED = new AmountsProperty<>("capacityUsed", CapacityKind.KIND);
     /**
-     * The transport space the unit takes.
-     */
-    public static final @NotNull IntProperty SPACE_REQUIRED = new IntProperty("spaceRequired");
-    /**
-     * The transport space the unit offers.
-     */
-    public static final @NotNull IntProperty SPACE_PROVIDED = new IntProperty("spaceProvided");
-    /**
      * The cells the unit stands on when it is placed on the grid; none by default.
      */
     public static final @NotNull FootprintProperty FOOTPRINT = new FootprintProperty("footprint");
@@ -118,12 +113,30 @@ public final class UnitProperties {
      * The ticks a unit of the type that died stays dying, playing its death, before its slot is freed; {@code 0} by default, freed at once.
      */
     public static final @NotNull IntProperty DYING_TIME = new IntProperty("dyingTime");
+    /**
+     * The unit types a unit of the type trains in its production queue, a constant list; none by default. The command card offers them
+     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#getTrainingOffers}); the production system and the requirements decide whether a
+     * command is accepted.
+     */
+    public static final @NotNull ReferenceListProperty<UnitType> TRAINS = new ReferenceListProperty<>("trains", UnitType.KIND);
+    /**
+     * The building types a worker of the type constructs, a constant list; none by default.
+     */
+    public static final @NotNull ReferenceListProperty<UnitType> BUILDS = new ReferenceListProperty<>("builds", UnitType.KIND);
+    /**
+     * The techs a unit of the type researches, a constant list; none by default.
+     */
+    public static final @NotNull ReferenceListProperty<TechType> RESEARCHES = new ReferenceListProperty<>("researches", TechType.KIND);
+    /**
+     * The upgrades a unit of the type researches the levels of, a constant list; none by default.
+     */
+    public static final @NotNull ReferenceListProperty<UpgradeType> UPGRADES = new ReferenceListProperty<>("upgrades", UpgradeType.KIND);
 
     private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(FACTION, MOTION_PROFILE, MOVEMENT_LAYER, HIT_POINTS, ARMOR,
                                                                                       SIGHT_RANGE, TARGET_ACQUISITION_RANGE, WEAPONS, COST,
-                                                                                      BUILD_TIME, CAPACITY_PROVIDED, CAPACITY_USED, SPACE_REQUIRED,
-                                                                                      SPACE_PROVIDED, FOOTPRINT, COLLISION, TAGS, IDLE_ORDER,
-                                                                                      GATHER_AMOUNTS, ACCEPTED_RESOURCES, VISUAL, DYING_TIME);
+                                                                                      BUILD_TIME, CAPACITY_PROVIDED, CAPACITY_USED, FOOTPRINT,
+                                                                                      COLLISION, TAGS, IDLE_ORDER, GATHER_AMOUNTS, ACCEPTED_RESOURCES,
+                                                                                      VISUAL, DYING_TIME, TRAINS, BUILDS, RESEARCHES, UPGRADES);
 
     /**
      * @return the engine properties of the kind in registration order

@@ -18,22 +18,9 @@ public enum MovementFlag {
      */
     BRAKING,
     /**
-     * An attack animation is starting: the motion neither starts nor stops the walking animation, and an animation-controlled object does not
-     * accelerate.
+     * The object heads through a waypoint short of its destination without braking.
      */
-    STARTING_ATTACK,
-    /**
-     * The object follows a path step.
-     */
-    MOVING,
-    /**
-     * The motion continues through the destination: the next order moves the object on, so it does not stop there.
-     */
-    PASSING_THROUGH,
-    /**
-     * The object brakes on its next path step.
-     */
-    BRAKE_ON_PATH_STEP;
+    MOVING;
 
     /**
      * @return the bit of the flag in {@link MovementFlags#getBits()}

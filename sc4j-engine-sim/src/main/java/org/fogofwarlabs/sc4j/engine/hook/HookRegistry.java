@@ -18,7 +18,7 @@ public final class HookRegistry {
     private final @NotNull List<@NotNull HookFactory<?>> factories;
 
     /**
-     * Creates an empty {@link HookRegistry} instance.
+     * Creates a {@link HookRegistry} instance without registrations.
      */
     public HookRegistry() {
         this.points    = new ArrayList<>();

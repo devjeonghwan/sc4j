@@ -246,7 +246,7 @@ final class GameDefinitionTest {
                                                                 .build();
         Game game = Game.create(definition, createSetup().build());
         EntityPool<Marker> markers = game.getPool(MARKER_KIND);
-        Marker marker = markers.allocate();
+        Marker marker = game.claimAllocator(MARKER_KIND).allocate();
 
         Assertions.assertTrue(game.hasPool(MARKER_KIND));
         Assertions.assertEquals(List.of(Unit.KIND, Projectile.KIND, MARKER_KIND), definition.getEntityKinds());

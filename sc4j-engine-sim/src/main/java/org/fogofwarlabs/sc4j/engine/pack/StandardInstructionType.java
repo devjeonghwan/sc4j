@@ -184,24 +184,6 @@ enum StandardInstructionType implements PackInstructionType {
         }
     },
     /**
-     * {@code {"spawnOverlay": id, "x": dx, "y": dy}}: {@link SpawnOverlay} of a visual type by content id; the offsets are pixels on the
-     * parent's picture and default to {@code 0}.
-     */
-    SPAWN_OVERLAY("spawnOverlay") {
-        /**
-         * Creates the instruction of one instruction object.
-         *
-         * @param reader the instruction object, its keyword value, arguments and the names the pack resolves
-         * @return the created instruction
-         * @throws IOException if the object is not a valid instruction of this type
-         */
-        @Override
-        public @NotNull AnimationInstruction read(@NotNull PackInstructionReader reader) throws IOException {
-            return new SpawnOverlay(reader.resolveVisual(reader.getTextValue()),
-                                    reader.getInt(OFFSET_X_FIELD, 0), reader.getInt(OFFSET_Y_FIELD, 0));
-        }
-    },
-    /**
      * {@code {"attack": mount}}: {@link FireWeapon} of the weapon mount of an index among the unit's mounts.
      */
     ATTACK("attack") {
@@ -248,14 +230,6 @@ enum StandardInstructionType implements PackInstructionType {
      * The field of the chance of a random jump.
      */
     private static final @NotNull String CHANCE_FIELD = "chance";
-    /**
-     * The field of the horizontal offset of an overlay.
-     */
-    private static final @NotNull String OFFSET_X_FIELD = "x";
-    /**
-     * The field of the vertical offset of an overlay.
-     */
-    private static final @NotNull String OFFSET_Y_FIELD = "y";
 
     private final @NotNull String keyword;
 

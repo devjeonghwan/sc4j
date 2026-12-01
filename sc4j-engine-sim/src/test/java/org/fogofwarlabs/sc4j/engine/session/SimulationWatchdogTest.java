@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.engine.client.game;
+package org.fogofwarlabs.sc4j.engine.session;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;

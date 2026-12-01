@@ -42,14 +42,14 @@ public final class ProjectileVisualBinding implements VisualBinding<Projectile> 
     /**
      * Resolves what the binding uses from the game. The animation system calls it once, when it is attached.
      * <p>
-     * Takes the motion profile table and the projectile system if the game has one.
+     * Takes the motion profile table and the projectile system.
      *
      * @param game the game
      */
     @Override
     public void attach(@NotNull Game game) {
         this.motionProfiles = game.getContent().getTable(MotionProfile.KIND);
-        this.projectiles    = game.findSystem(ProjectileSystem.KEY);
+        this.projectiles    = game.getSystem(ProjectileSystem.KEY);
     }
 
     /**
@@ -58,7 +58,7 @@ public final class ProjectileVisualBinding implements VisualBinding<Projectile> 
      * Returns the visual of the projectile's motion profile.
      *
      * @param projectile the allocated projectile
-     * @return the visual type, or {@code null} for a projectile without motion profile or without visual, or a game without projectile system
+     * @return the visual type, or {@code null} for a projectile without motion profile or without visual
      * @throws IllegalStateException if the binding is not attached
      */
     @Override
@@ -66,11 +66,11 @@ public final class ProjectileVisualBinding implements VisualBinding<Projectile> 
         TypeTable<MotionProfile> attachedMotionProfiles = this.motionProfiles;
         ProjectileSystem attachedProjectiles = this.projectiles;
 
-        if (attachedMotionProfiles == null) {
+        if (attachedMotionProfiles == null || attachedProjectiles == null) {
             throw Exceptions.newIllegalStateException("The projectile visual binding is not attached.");
         }
 
-        MotionProfile motionProfile = attachedProjectiles != null ? attachedProjectiles.getMotionState().getMotionProfile(projectile) : null;
+        MotionProfile motionProfile = attachedProjectiles.getMotionState().getMotionProfile(projectile);
 
         return motionProfile != null ? attachedMotionProfiles.get(MotionProperties.VISUAL, motionProfile) : null;
     }

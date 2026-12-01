@@ -15,6 +15,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.Arrays;
 
 /**
  * Holds one reference per entity to an entity of the pool of a target kind: the one storage of entity references in the state. A value is the
@@ -47,7 +48,7 @@ public final class EntityRefColumn<E extends Entity> extends Column {
 
     private final @NotNull EntityKind<E> target;
 
-    private final int @NotNull [] values;
+    private int @NotNull [] values;
 
     private @Nullable EntityPool<E> pool;
 
@@ -135,6 +136,25 @@ public final class EntityRefColumn<E extends Entity> extends Column {
     @Override
     public void reset(int index) {
         this.values[index] = EntityRef.NONE;
+
+        this.recordWrite();
+    }
+
+    /**
+     * Changes the number of entries of a pool column when its pool changes its capacity (a growable pool grows, or reads a snapshot of another
+     * capacity): the entries both lengths have keep their values, the added entries get the column default; counts one write.
+     *
+     * @param length the number of entries, the highest entity index of the pool plus one
+     */
+    @Override
+    public void resize(int length) {
+        int previousLength = this.values.length;
+
+        this.values = Arrays.copyOf(this.values, length);
+
+        if (length > previousLength) {
+            Arrays.fill(this.values, previousLength, length, EntityRef.NONE);
+        }
 
         this.recordWrite();
     }

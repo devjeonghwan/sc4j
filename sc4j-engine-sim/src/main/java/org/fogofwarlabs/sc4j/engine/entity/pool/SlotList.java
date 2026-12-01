@@ -8,7 +8,8 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Links slot indices {@code 1} up to the capacity into one doubly linked list; {@link #NONE} ends the list.
+ * Links slot indices {@code 1} up to the capacity into one doubly linked list; {@link #NONE} ends the list. A slot index of a list is the slot's
+ * position in its pool: the entity index in a one-based pool, the entity index plus one in a zero-based pool ({@link EntityPool#getIndexBase()}).
  * <p>
  * A pool keeps its free and used slots in two lists and hands the free list only to its {@link SlotPolicy}; no other caller sees a list.
  * The list keeps no membership flag: the owner of the list adds an index only when it is not linked and removes it only
@@ -21,8 +22,8 @@ public final class SlotList {
      */
     public static final int NONE = 0;
 
-    private final int @NotNull [] nextIndices;
-    private final int @NotNull [] previousIndices;
+    private int @NotNull [] nextIndices;
+    private int @NotNull [] previousIndices;
 
     private int firstIndex;
     private int lastIndex;
@@ -229,6 +230,17 @@ public final class SlotList {
         this.firstIndex = NONE;
         this.lastIndex  = NONE;
         this.size       = 0;
+    }
+
+    /**
+     * Changes the highest slot index the list can link when its pool changes its capacity: the links of the indices both capacities have keep
+     * their values, the added indices are not linked. The pool reads or clears the list after it shrinks it.
+     *
+     * @param capacity the highest slot index
+     */
+    void resize(int capacity) {
+        this.nextIndices     = Arrays.copyOf(this.nextIndices, capacity + 1);
+        this.previousIndices = Arrays.copyOf(this.previousIndices, capacity + 1);
     }
 
     /**

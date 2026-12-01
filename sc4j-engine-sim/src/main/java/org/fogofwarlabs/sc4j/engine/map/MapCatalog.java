@@ -97,12 +97,15 @@ public final class MapCatalog implements MapSource {
     }
 
     /**
-     * Returns the map of a game setup.
+     * Returns the map of a new game.
+     * <p>
+     * The catalog answers by the setup's map reference.
      *
-     * @param setup the game setup
+     * @param setup the setup of the game
      * @return the map of the setup's map reference
      * @throws IllegalArgumentException if the catalog has no map of the same name and digest
      */
+    @Override
     public @NotNull MapModel require(@NotNull GameSetup setup) {
         return this.require(setup.getMap());
     }
@@ -112,9 +115,8 @@ public final class MapCatalog implements MapSource {
      *
      * @param reference the reference, for example of a game setup
      * @return the map of the same name and digest
-     * @throws IllegalArgumentException if the source has no map of the reference's name and digest
+     * @throws IllegalArgumentException if the catalog has no map of the reference's name and digest
      */
-    @Override
     public @NotNull MapModel require(@NotNull MapReference reference) {
         MapModel map = this.find(reference);
 

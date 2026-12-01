@@ -92,7 +92,7 @@ final class StandardGameViewTest {
 
     private static @NotNull Game createDefaultGame(@NotNull UnitType post) {
         GameDefinition.Builder builder = new GameDefinition.Builder().setPoolCapacity(Unit.KIND, 1)
-                                                                     .setMaps(reference -> SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES));
+                                                                     .setMaps(setup -> SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES));
 
         builder.getContent().register(post, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 10).build());
 

@@ -285,9 +285,7 @@ public final class VisualState {
      * @return {@code true} if the entity is the pool's entity of its slot, {@code false} otherwise
      */
     public boolean contains(@NotNull Entity entity) {
-        int index = entity.getIndex();
-
-        return index >= 1 && index <= this.pool.getCapacity() && this.pool.get(index) == entity;
+        return this.pool.contains(entity);
     }
 
     /**

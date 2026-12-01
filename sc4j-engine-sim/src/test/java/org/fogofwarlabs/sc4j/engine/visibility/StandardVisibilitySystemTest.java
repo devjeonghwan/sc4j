@@ -165,7 +165,7 @@ final class StandardVisibilitySystemTest {
     private static @NotNull Game createGame(@NotNull MapModel map, int playerCount) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
-                .setMaps(reference -> map)
+                .setMaps(setup -> map)
                 .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem())
                 .addTickPhase(VisibilitySystem.KEY);
 

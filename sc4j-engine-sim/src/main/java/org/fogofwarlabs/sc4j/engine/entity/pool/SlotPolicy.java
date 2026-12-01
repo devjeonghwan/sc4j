@@ -10,8 +10,9 @@ import org.jetbrains.annotations.NotNull;
  * Determinism contract: a policy depends only on its arguments and the list; it draws no random value. A policy the definition shares between its
  * games keeps no state of its own; a policy a pool layout creates for one game ({@code engine.game.PoolLayout}) may keep the list it is given and
  * write its raw links, which the pool hashes and snapshots with the list. The pool calls {@link #initialize} once, when it is created, {@link #unlink} once per committed
- * allocation, before the slot is marked allocated, and {@link #release} once per freed slot, after the slot was unlinked
- * from the used slots.
+ * allocation, before the slot is marked allocated, {@link #release} once per freed slot, after the slot was unlinked
+ * from the used slots, and {@link #append} once per growth of a growable pool ({@link PoolGrowth}). The slots are named by their position
+ * ({@link SlotList}).
  */
 public interface SlotPolicy {
     /**
@@ -59,4 +60,18 @@ public interface SlotPolicy {
      * @param index     the freed slot, not linked
      */
     void release(@NotNull SlotList freeSlots, int index);
+
+    /**
+     * Links the slots a growth of the pool adds into the free list ({@link PoolGrowth}). By default they are linked after the last free slot, in
+     * ascending order.
+     *
+     * @param freeSlots  the free list
+     * @param firstIndex the first added slot, the previous capacity plus one
+     * @param lastIndex  the last added slot, the new capacity
+     */
+    default void append(@NotNull SlotList freeSlots, int firstIndex, int lastIndex) {
+        for (int index = firstIndex; index <= lastIndex; index++) {
+            freeSlots.addLast(index);
+        }
+    }
 }

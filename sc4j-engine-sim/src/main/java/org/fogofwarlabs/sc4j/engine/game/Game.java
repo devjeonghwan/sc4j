@@ -8,11 +8,13 @@ import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
+import org.fogofwarlabs.sc4j.engine.entity.EntityFactory;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
+import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemContext;
@@ -52,15 +54,20 @@ import java.util.List;
  * <p>
  * {@link #create} builds a game in this fixed order: the pool capacities (the definition's, with those of the setup replacing them), the random
  * generator from the setup seed, the game clock, the content tables, one {@link Player} per player slot of the setup, the player relations from the
- * teams of the setup ({@link #getRelations}), the map the setup names from the definition's maps ({@link #findMap}) with the game's copy of its
- * terrain and the definition's terrain layers ({@link #getTerrain}), the systems in registration order with every system that is a
- * {@link TerrainChangeListener} subscribed to the terrain in registration order, the unit bounds ({@link #getUnitBounds}), the column
+ * teams of the setup ({@link #getRelations}), the map of the setup from the definition's maps ({@link #findMap},
+ * {@link org.fogofwarlabs.sc4j.engine.map.MapSource}), the systems in registration order, the game's copy of the map's terrain with the
+ * definition's terrain layers ({@link #getTerrain}) and every system that is a {@link TerrainChangeListener} subscribed to it in registration
+ * order, the unit bounds ({@link #getUnitBounds}), the column
  * declarations of the systems in registration order ({@link GameSystem#declareColumns}), one pool per entity kind in kind registration order with the
  * definition's columns of the kind and then the declared ones (through the kind's {@link PoolLayout} when the definition sets one), the binding of every reference column to the pool of its target kind, the hooks in
  * registration order, the game outcome ({@link #getOutcome}), the unit lifecycle with every system that is a {@link UnitLifecycleListener} subscribed
  * in registration order, the player actions ({@link #getPlayerActions}), the tick phases, the tick runner, then the attach of every system in
  * registration order, the attach of every hook that is a system in registration order, the definition's initializers in registration order, and last,
  * for a game with a map, the definition's map populator ({@link org.fogofwarlabs.sc4j.engine.map.MapPopulator}).
+ * <p>
+ * A game that builds its map from its own setup or systems, after they are created, attaches it while it is created ({@link #attachMap}): a system
+ * or hook does so in its attach, before the initializers run, and the game then has its terrain, its terrain listeners and its map populator as if
+ * the definition's maps had served the map.
  * <p>
  * The player relations start from the setup: two players whose setup slots are not neutral are allies sharing their vision when the slots'
  * teams are equal and enemies otherwise; every other pair is neutral. The participants of the game outcome are the players of the setup slots
@@ -237,8 +244,8 @@ public final class Game implements SnapshotSubject {
     private final @NotNull List<@NotNull Player> players;
     private final @Nullable PlayerSlot @NotNull [] playerSlots;
     private final @NotNull PlayerRelations relations;
-    private final @Nullable MapModel map;
-    private final @Nullable GameTerrain terrain;
+    private @Nullable MapModel map;
+    private @Nullable GameTerrain terrain;
     private final @NotNull UnitBounds unitBounds;
 
     private final @NotNull EntityKind<?> @NotNull [] kinds;
@@ -254,6 +261,8 @@ public final class Game implements SnapshotSubject {
     private final @NotNull TickRunner tickRunner;
 
     private final @NotNull StateHash stateHash;
+
+    private boolean creating;
 
     private Game(@NotNull GameDefinition definition, @NotNull GameSetup setup) {
         this.definition     = definition;
@@ -277,16 +286,12 @@ public final class Game implements SnapshotSubject {
 
         this.setRelations(setup.getPlayers());
 
-        this.map        = definition.findMap(setup);
-        this.terrain    = this.map != null ? new GameTerrain(this.map.getTerrain(), definition.getTerrainLayers()) : null;
+        this.map = definition.findMap(setup);
 
         this.systems            = definition.createSystems(setup, this.map);
         this.systemContributors = collectContributors(this.systems);
 
-        if (this.terrain != null) {
-            this.subscribeTerrainListeners(this.terrain);
-        }
-
+        this.terrain    = this.map != null ? this.createTerrain(this.map) : null;
         this.unitBounds = definition.getUnitBounds().create(this);
 
         PoolColumns columns = new PoolColumns(definition);
@@ -314,6 +319,8 @@ public final class Game implements SnapshotSubject {
         this.tickRunner    = new TickRunner(this, definition.createTickPhases(this.systems));
 
         this.stateHash = new StateHash();
+
+        this.creating = true;
     }
 
     /**
@@ -338,14 +345,19 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Subscribes every system that hears the terrain changes, in registration order.
+     * Creates the game's copy of the terrain of a map with the definition's terrain layers and subscribes every system that hears the terrain
+     * changes, in registration order.
      */
-    private void subscribeTerrainListeners(@NotNull GameTerrain gameTerrain) {
+    private @NotNull GameTerrain createTerrain(@NotNull MapModel gameMap) {
+        GameTerrain gameTerrain = new GameTerrain(gameMap.getTerrain(), this.definition.getTerrainLayers());
+
         for (int index = 0; index < this.systems.getCount(); index++) {
             if (this.systems.get(index) instanceof TerrainChangeListener listener) {
                 gameTerrain.addListener(listener);
             }
         }
+
+        return gameTerrain;
     }
 
     private @NotNull PlayerSet findParticipants(@NotNull List<@NotNull PlayerSlot> slots) {
@@ -380,7 +392,9 @@ public final class Game implements SnapshotSubject {
             return new EntityAllocator<>(capacity, this.definition.getEntityFactory(kind), this.definition.getSlotPolicy(kind), columns);
         }
 
-        EntityAllocator<E> allocator = new EntityAllocator<>(capacity, layout.createFactory(layoutContext), layout.createPolicy(layoutContext), columns);
+        EntityFactory<? extends E> factory = layout.createFactory(layoutContext);
+        SlotPolicy policy = layout.createPolicy(layoutContext);
+        EntityAllocator<E> allocator = new EntityAllocator<>(capacity, layout.getIndexBase(), factory, policy, layout.getGrowth(), columns);
 
         layout.onPoolCreated(layoutContext, allocator);
 
@@ -407,11 +421,14 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Runs the definition's initializers in registration order, then the map populator for a game with a map, inside an active random range.
+     * Runs the definition's initializers in registration order, then the map populator for a game with a map, inside an active random range. The
+     * map can no longer be attached ({@link #attachMap}).
      */
     private void runInitializers() {
         List<GameInitializer> initializers = this.definition.getInitializers();
         MapModel attachedMap = this.map;
+
+        this.creating = false;
 
         if (initializers.isEmpty() && attachedMap == null) {
             return;
@@ -667,7 +684,7 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * @return the map of the game, or {@code null} if the game definition has no maps
+     * @return the map of the game, or {@code null} if the game definition has no maps and the game attached none
      */
     public @Nullable MapModel findMap() {
         return this.map;
@@ -676,22 +693,21 @@ public final class Game implements SnapshotSubject {
     /**
      * Returns the map of the game.
      *
-     * @return the map the setup names
-     * @throws IllegalStateException if the game definition has no maps
+     * @return the map of the setup, or the map the game attached
+     * @throws IllegalStateException if the game definition has no maps and the game attached none
      */
     public @NotNull MapModel getMap() {
         MapModel attachedMap = this.map;
 
         if (attachedMap == null) {
-            throw Exceptions.newIllegalStateException("The game has no map; its definition sets no maps.");
+            throw Exceptions.newIllegalStateException("The game has no map; its definition sets no maps and it attached none.");
         }
 
         return attachedMap;
     }
 
     /**
-     * @return the terrain of the game, its own copy of the map's terrain that changes while it runs, or {@code null} if the game definition has
-     *         no maps
+     * @return the terrain of the game, its own copy of the map's terrain that changes while it runs, or {@code null} if the game has no map
      */
     public @Nullable GameTerrain findTerrain() {
         return this.terrain;
@@ -701,16 +717,38 @@ public final class Game implements SnapshotSubject {
      * Returns the terrain of the game: its own copy of the map's terrain, which every system reads and which changes while the game runs.
      *
      * @return the terrain of the game
-     * @throws IllegalStateException if the game definition has no maps
+     * @throws IllegalStateException if the game has no map
      */
     public @NotNull GameTerrain getTerrain() {
         GameTerrain attachedTerrain = this.terrain;
 
         if (attachedTerrain == null) {
-            throw Exceptions.newIllegalStateException("The game has no terrain; its definition sets no maps.");
+            throw Exceptions.newIllegalStateException("The game has no terrain; it has no map.");
         }
 
         return attachedTerrain;
+    }
+
+    /**
+     * Attaches the map of a game that builds its map from its own setup or systems: the game takes the map, creates its own copy of the map's
+     * terrain with the definition's terrain layers ({@link #getTerrain}), subscribes every system that is a {@link TerrainChangeListener} to it in
+     * registration order and runs the definition's map populator after its initializers. A system or hook calls this in its attach, while the game
+     * is created and before the initializers run; the systems attached before it see no map.
+     *
+     * @param map the map of the game
+     * @throws IllegalStateException if the game has a map already or its initializers ran
+     */
+    public void attachMap(@NotNull MapModel map) {
+        if (!this.creating) {
+            throw Exceptions.newIllegalStateException("The map of a game is attached while the game is created, before its initializers run.");
+        }
+
+        if (this.map != null) {
+            throw Exceptions.newIllegalStateException("The game has a map already.");
+        }
+
+        this.map     = map;
+        this.terrain = this.createTerrain(map);
     }
 
     /**

@@ -15,7 +15,7 @@ public final class IntColumn extends Column {
     private final int defaultValue;
     private final int width;
 
-    private final int @NotNull [] values;
+    private int @NotNull [] values;
 
     /**
      * Creates an {@link IntColumn} instance with every value at the default.
@@ -108,6 +108,26 @@ public final class IntColumn extends Column {
         int start = index * this.width;
 
         Arrays.fill(this.values, start, start + this.width, this.defaultValue);
+
+        this.recordWrite();
+    }
+
+    /**
+     * Changes the number of entries of a pool column when its pool changes its capacity (a growable pool grows, or reads a snapshot of another
+     * capacity): the entries both lengths have keep their values, the added entries get the column default; counts one write.
+     *
+     * @param length the number of entries, the highest entity index of the pool plus one
+     */
+    @Override
+    public void resize(int length) {
+        int previousLength = this.values.length;
+        int valueCount = Math.multiplyExact(length, this.width);
+
+        this.values = Arrays.copyOf(this.values, valueCount);
+
+        if (valueCount > previousLength) {
+            Arrays.fill(this.values, previousLength, valueCount, this.defaultValue);
+        }
 
         this.recordWrite();
     }

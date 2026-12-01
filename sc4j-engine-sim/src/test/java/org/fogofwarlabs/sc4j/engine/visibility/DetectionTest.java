@@ -65,7 +65,7 @@ final class DetectionTest {
     private @NotNull Game createGame() {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, 4)
-                .setMaps(reference -> SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES))
+                .setMaps(setup -> SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES))
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem())
                 .addTickPhase(VisibilitySystem.KEY);

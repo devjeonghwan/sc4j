@@ -13,7 +13,7 @@ import java.util.Arrays;
  */
 public final class BooleanColumn extends Column {
     private final boolean defaultValue;
-    private final boolean @NotNull [] values;
+    private boolean @NotNull [] values;
 
     /**
      * Creates a {@link BooleanColumn} instance with every value at the default.
@@ -70,6 +70,25 @@ public final class BooleanColumn extends Column {
     @Override
     public void reset(int index) {
         this.values[index] = this.defaultValue;
+
+        this.recordWrite();
+    }
+
+    /**
+     * Changes the number of entries of a pool column when its pool changes its capacity (a growable pool grows, or reads a snapshot of another
+     * capacity): the entries both lengths have keep their values, the added entries get the column default; counts one write.
+     *
+     * @param length the number of entries, the highest entity index of the pool plus one
+     */
+    @Override
+    public void resize(int length) {
+        int previousLength = this.values.length;
+
+        this.values = Arrays.copyOf(this.values, length);
+
+        if (length > previousLength) {
+            Arrays.fill(this.values, previousLength, length, this.defaultValue);
+        }
 
         this.recordWrite();
     }

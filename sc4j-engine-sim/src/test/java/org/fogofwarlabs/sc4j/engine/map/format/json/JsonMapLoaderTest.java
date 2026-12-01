@@ -112,12 +112,12 @@ final class JsonMapLoaderTest {
         List<Trigger> triggers = data.getTriggers();
 
         Assertions.assertEquals(4, triggers.size());
-        Assertions.assertInstanceOf(UnitCountCondition.class, triggers.getFirst().getConditions().getFirst());
-        Assertions.assertInstanceOf(DisplayTextAction.class, triggers.get(2).getActions().getFirst());
+        Assertions.assertInstanceOf(UnitCountCondition.class, triggers.getFirst().getRecords().getCondition(0));
+        Assertions.assertInstanceOf(DisplayTextAction.class, triggers.get(2).getRecords().getAction(0));
         Assertions.assertTrue(triggers.get(3).isRepeating());
         Assertions.assertEquals(List.of(0, 1), triggers.get(3).getPlayerSlots());
 
-        UnitCountCondition center = Assertions.assertInstanceOf(UnitCountCondition.class, triggers.get(3).getConditions().getFirst());
+        UnitCountCondition center = Assertions.assertInstanceOf(UnitCountCondition.class, triggers.get(3).getRecords().getCondition(0));
 
         Assertions.assertSame(data.findLocation("center"), center.getUnits().getRegion());
     }
@@ -130,7 +130,7 @@ final class JsonMapLoaderTest {
                                         .getFirst();
 
         Assertions.assertTrue(trigger.isRepeating());
-        Assertions.assertSame(RepeatTriggerAction.INSTANCE, trigger.getActions().getFirst());
+        Assertions.assertSame(RepeatTriggerAction.INSTANCE, trigger.getRecords().getAction(0));
     }
 
     @Test
@@ -213,8 +213,8 @@ final class JsonMapLoaderTest {
         Assertions.assertFalse(terrain.isBuildable(1, 0));
         Assertions.assertEquals(0, map.findStartLocation(0).getSlotIndex());
 
-        ElapsedTimeCondition elapsed = Assertions.assertInstanceOf(ElapsedTimeCondition.class, trigger.getConditions().getFirst());
-        OutcomeAction victory = Assertions.assertInstanceOf(OutcomeAction.class, trigger.getActions().getFirst());
+        ElapsedTimeCondition elapsed = Assertions.assertInstanceOf(ElapsedTimeCondition.class, trigger.getRecords().getCondition(0));
+        OutcomeAction victory = Assertions.assertInstanceOf(OutcomeAction.class, trigger.getRecords().getAction(0));
 
         Assertions.assertSame(Comparison.AT_MOST, elapsed.getComparison());
         Assertions.assertEquals(5, elapsed.getTicks());

@@ -20,14 +20,15 @@ public abstract class Entity implements StateHashContributor, SnapshotContributo
     /**
      * Creates an {@link Entity} instance for one pool slot.
      *
-     * @param index the slot index, {@code 1} up to the pool capacity
+     * @param index the entity index in its pool, from the pool's index base ({@code 1} by default) up to the base plus the capacity minus one
      */
     protected Entity(int index) {
         this.index = index;
     }
 
     /**
-     * @return the slot index, {@code 1} up to the pool capacity; {@code 0} never names an entity
+     * @return the entity index in its pool, from the pool's index base up to the base plus the capacity minus one
+     *         ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#getIndexBase()}); {@code 0} names no entity of a one-based pool
      */
     public final int getIndex() {
         return this.index;

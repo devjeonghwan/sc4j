@@ -1,5 +1,6 @@
 /**
- * Defines the entity pools: fixed-capacity slot storage with a documented allocation order.
+ * Defines the entity pools: slot storage with a documented allocation order, of a fixed capacity unless a growth adds slots while the game runs
+ * ({@link org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth}), with one-based or zero-based entity indices.
  * <p>
  * An {@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool} creates every entity object and every column array when the game is created;
  * allocation and release only relink slot indices ({@link org.fogofwarlabs.sc4j.engine.entity.pool.SlotList}). Which free slot the next allocation
@@ -9,6 +10,7 @@
  * slot list. A slot may be retired before it is freed (a dying unit): no iteration of the used slots and no reference sees it, while the presentation
  * iterates the retired slots. Other code names an entity that outlives a tick by an {@link org.fogofwarlabs.sc4j.engine.entity.EntityRef}; an entity
  * stores a reference to another in a reference column ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn}), which the pool hashes, its
- * allocator snapshots and which reads a reference to a freed entity as {@code null}.
+ * allocator snapshots and which reads a reference to a freed entity as {@code null}. A temporary stand-in entity that is no game state stays outside
+ * every pool ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool}).
  */
 package org.fogofwarlabs.sc4j.engine.entity.pool;

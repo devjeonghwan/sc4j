@@ -19,9 +19,13 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Holds a fixed number of entity slots, {@code 1} up to the capacity, with their generations and columns: the read view of the entities of one
- * kind. Every system reads a pool ({@link org.fogofwarlabs.sc4j.engine.game.Game#getPool}); only the owner of the kind changes which slots are
- * allocated, through the {@link EntityAllocator} it holds, so no caller frees a unit past its lifecycle.
+ * Holds a number of entity slots, the capacity, with their generations and columns: the read view of the entities of one kind. Every system reads
+ * a pool ({@link org.fogofwarlabs.sc4j.engine.game.Game#getPool}); only the owner of the kind changes which slots are allocated, through the
+ * {@link EntityAllocator} it holds, so no caller frees a unit past its lifecycle.
+ * <p>
+ * The entities of the slots have the indices from the index base up ({@link #getIndexBase()}): {@code 1} up to the capacity by default, {@code 0}
+ * up to the capacity minus one in a zero-based pool. The capacity is fixed unless the pool grows ({@link PoolGrowth}): a growable pool adds slots
+ * while its game runs, and its capacity is part of its state hash and snapshot.
  * <p>
  * Lifecycle, in this fixed order (the operations are those of the allocator):
  * <ul>
@@ -49,8 +53,14 @@ import java.util.List;
  * A reference ({@link EntityRef}) names a slot and its generation, so a reference kept after the entity was freed resolves to nothing.
  * <p>
  * The slot accessors that take an index ({@link #get(int)}, {@link #isAllocated(int)}, the generation accessors) are the
- * documented {@code int} form of the pool: the slot index identifies a slot inside its pool, as a saved game or a mod's
+ * documented {@code int} form of the pool: the entity index identifies a slot inside its pool, as a saved game or a mod's
  * view of the pool in its own memory layout reads it; every other engine API names the entity.
+ * <p>
+ * A pool holds game state only. A temporary stand-in of a kind that is no game state, such as a unit object a game fills to ask a type question or
+ * to preview a placement, stays outside the pool: the game creates it with the kind's factory under an index no slot of the pool has or gets (for
+ * example {@code 0} in a one-based pool, or an index above the largest capacity of a growable one) and keeps it itself. No iteration, reference,
+ * state hash or snapshot sees it, the
+ * slot order the policy steers stays untouched, and it does not read or write the pool's columns, whose entries belong to the slots.
  *
  * @param <E> the entity type
  */
@@ -65,21 +75,25 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
      */
     private static final int GENERATION_MASK = EntityRef.GENERATION_MASK;
 
-    private final int capacity;
+    private final int indexBase;
+    private final @NotNull EntityFactory<? extends E> factory;
     private final @NotNull SlotPolicy policy;
+    private final @NotNull PoolGrowth growth;
 
-    private final @NotNull E @NotNull [] entities;
+    private int capacity;
+    private @NotNull E @NotNull [] entities;
     private final @NotNull ColumnTable columns;
 
-    private final boolean @NotNull [] allocated;
-    private final boolean @NotNull [] retired;
-    private final int @NotNull [] generations;
+    private boolean @NotNull [] allocated;
+    private boolean @NotNull [] retired;
+    private int @NotNull [] generations;
     private final @NotNull SlotList freeSlots;
     private final @NotNull SlotList usedSlots;
     private final @NotNull SlotList retiredSlots;
 
     /**
-     * Creates an {@link EntityPool} instance with every slot free; its {@link EntityAllocator} creates it.
+     * Creates an {@link EntityPool} instance of a fixed capacity with one-based indices and every slot free; its {@link EntityAllocator} creates
+     * it.
      *
      * @param capacity the number of slots, {@code 0} up to {@link #MAXIMUM_CAPACITY}
      * @param factory  creates the entity object of each slot
@@ -87,18 +101,42 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
      * @param columns  the column keys in declaration order
      * @throws IllegalArgumentException if the capacity is out of range, a column is listed twice or the factory creates an entity with another index
      */
-    @SuppressWarnings("unchecked")
     EntityPool(int capacity, @NotNull EntityFactory<? extends E> factory, @NotNull SlotPolicy policy, @NotNull List<@NotNull ColumnKey<?>> columns) {
+        this(capacity, 1, factory, policy, PoolGrowth.FIXED, columns);
+    }
+
+    /**
+     * Creates an {@link EntityPool} instance with every slot free; its {@link EntityAllocator} creates it.
+     *
+     * @param capacity  the number of slots, {@code 0} up to {@link #MAXIMUM_CAPACITY}
+     * @param indexBase the index of the first slot's entity, {@code 0} or {@code 1}
+     * @param factory   creates the entity object of each slot
+     * @param policy    decides the order of the free slots and the generation rule
+     * @param growth    decides how the pool grows, {@link PoolGrowth#FIXED} for a pool that never grows
+     * @param columns   the column keys in declaration order
+     * @throws IllegalArgumentException if the capacity or the index base is out of range, a column is listed twice or the factory creates an entity
+     *                                  with another index
+     */
+    @SuppressWarnings("unchecked")
+    EntityPool(int capacity, int indexBase, @NotNull EntityFactory<? extends E> factory, @NotNull SlotPolicy policy, @NotNull PoolGrowth growth,
+               @NotNull List<@NotNull ColumnKey<?>> columns) {
         if (capacity < 0 || capacity > MAXIMUM_CAPACITY) {
             throw Exceptions.newIllegalArgumentException("The pool capacity must be 0..{0}: {1}", MAXIMUM_CAPACITY, capacity);
         }
 
-        this.capacity = capacity;
-        this.policy   = policy;
+        if (indexBase != 0 && indexBase != 1) {
+            throw Exceptions.newIllegalArgumentException("The index base of a pool must be 0 or 1: {0}", indexBase);
+        }
 
+        this.indexBase = indexBase;
+        this.factory   = factory;
+        this.policy    = policy;
+        this.growth    = growth;
+
+        this.capacity = capacity;
         // The array holds only objects of the factory, all of type E.
         this.entities = (E[]) new Entity[capacity];
-        this.columns  = new ColumnTable(columns, capacity + 1);
+        this.columns  = new ColumnTable(columns, capacity + indexBase);
 
         this.allocated    = new boolean[capacity + 1];
         this.retired      = new boolean[capacity + 1];
@@ -107,24 +145,31 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
         this.usedSlots    = new SlotList(capacity);
         this.retiredSlots = new SlotList(capacity);
 
-        for (int index = 1; index <= capacity; index++) {
-            E entity = factory.create(index);
-
-            if (entity.getIndex() != index) {
-                throw Exceptions.newIllegalArgumentException("The entity factory created index {0} for slot {1}.", entity.getIndex(), index);
-            }
-
-            this.entities[index - 1] = entity;
-        }
+        this.createEntities(1, capacity);
 
         policy.initialize(this.freeSlots, capacity);
     }
 
     /**
-     * @return the number of slots
+     * @return the number of slots; a growable pool's capacity changes while its game runs ({@link PoolGrowth})
      */
     public int getCapacity() {
         return this.capacity;
+    }
+
+    /**
+     * @return the index of the first slot's entity: {@code 1} by default, {@code 0} for a zero-based pool; the slots' entities have the indices from
+     *         the base up to the base plus the capacity minus one
+     */
+    public int getIndexBase() {
+        return this.indexBase;
+    }
+
+    /**
+     * @return how the pool grows, {@link PoolGrowth#FIXED} for a pool that never grows
+     */
+    public @NotNull PoolGrowth getGrowth() {
+        return this.growth;
     }
 
     /**
@@ -144,53 +189,65 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
     /**
      * Returns the entity object of a slot, allocated or not.
      *
-     * @param index the slot index, {@code 1} up to the capacity
+     * @param index the entity index, the index base up to the base plus the capacity minus one
      * @return the entity object
      * @throws IndexOutOfBoundsException if the index names no slot
      */
     public @NotNull E get(int index) {
-        return this.entities[index - 1];
+        return this.entities[index - this.indexBase];
+    }
+
+    /**
+     * Checks whether an entity is the entity of a slot of this pool.
+     *
+     * @param entity the entity
+     * @return {@code true} if the entity is this pool's entity of its index, {@code false} otherwise
+     */
+    public boolean contains(@NotNull Entity entity) {
+        int slot = this.toSlot(entity.getIndex());
+
+        return slot >= 1 && slot <= this.capacity && this.entities[slot - 1] == entity;
     }
 
     /**
      * Checks whether a slot is allocated.
      *
-     * @param index the slot index, {@code 1} up to the capacity
+     * @param index the entity index, the index base up to the base plus the capacity minus one
      * @return {@code true} if the slot is allocated, {@code false} otherwise
      */
     public boolean isAllocated(int index) {
-        return this.allocated[index];
+        return this.allocated[this.toSlot(index)];
     }
 
     /**
      * Checks whether a slot is retired: freed for the game but kept until it is released ({@link EntityAllocator#retire}).
      *
-     * @param index the slot index, {@code 1} up to the capacity
+     * @param index the entity index, the index base up to the base plus the capacity minus one
      * @return {@code true} if the slot is retired, {@code false} otherwise
      */
     public boolean isRetired(int index) {
-        return this.retired[index];
+        return this.retired[this.toSlot(index)];
     }
 
     /**
      * Returns the generation of a slot: {@code 0} for a new slot, then advanced by the generation rule of the policy and
      * kept to {@code 16} bits.
      *
-     * @param index the slot index, {@code 1} up to the capacity
+     * @param index the entity index, the index base up to the base plus the capacity minus one
      * @return the generation
      */
     public int getGeneration(int index) {
-        return this.generations[index];
+        return this.generations[this.toSlot(index)];
     }
 
     /**
      * Sets the generation of a slot as it is, for example when a saved game is restored.
      *
-     * @param index      the slot index, {@code 1} up to the capacity
+     * @param index      the entity index, the index base up to the base plus the capacity minus one
      * @param generation the generation, masked to {@code 16} bits
      */
     void setGeneration(int index, int generation) {
-        this.generations[index] = generation & GENERATION_MASK;
+        this.generations[this.toSlot(index)] = generation & GENERATION_MASK;
     }
 
     /**
@@ -211,7 +268,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
      * @return the entity of the next free slot, or {@code null} after the last one
      */
     public @Nullable E getNextFree(@NotNull E entity) {
-        int index = this.freeSlots.getNext(entity.getIndex());
+        int index = this.freeSlots.getNext(this.toSlot(entity.getIndex()));
 
         return index == SlotList.NONE ? null : this.entities[index - 1];
     }
@@ -235,7 +292,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
      * @return the entity of the next allocated slot, or {@code null} after the last one
      */
     public @Nullable E getNextUsed(@NotNull E entity) {
-        int index = this.usedSlots.getNext(entity.getIndex());
+        int index = this.usedSlots.getNext(this.toSlot(entity.getIndex()));
 
         return index == SlotList.NONE ? null : this.entities[index - 1];
     }
@@ -260,7 +317,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
      * @return the entity of the next retired slot, or {@code null} after the last one
      */
     public @Nullable E getNextRetired(@NotNull E entity) {
-        int index = this.retiredSlots.getNext(entity.getIndex());
+        int index = this.retiredSlots.getNext(this.toSlot(entity.getIndex()));
 
         return index == SlotList.NONE ? null : this.entities[index - 1];
     }
@@ -286,12 +343,17 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
 
 
     /**
-     * Allocates the first free slot: advances its generation with {@link GenerationTiming#ON_INITIALIZE}, then commits it.
+     * Allocates the first free slot: grows the pool by its growth when no slot is free ({@link #grow()}), advances the slot's generation with
+     * {@link GenerationTiming#ON_INITIALIZE}, then commits it.
      *
-     * @return the allocated entity, or {@code null} if the free list is empty
+     * @return the allocated entity, or {@code null} if the free list is empty and the pool does not grow
      */
     @Nullable E allocate() {
         E entity = this.getFirstFree();
+
+        if (entity == null && this.grow()) {
+            entity = this.getFirstFree();
+        }
 
         if (entity == null) {
             return null;
@@ -338,7 +400,32 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
         this.policy.unlink(this.freeSlots, index);
         this.allocated[index] = true;
         this.usedSlots.addLast(index);
-        this.columns.resetSlot(index);
+        this.columns.resetSlot(entity.getIndex());
+    }
+
+    /**
+     * Grows the pool once by its growth ({@link PoolGrowth#getGrownCapacity}): the added slots get new entities from the factory and the column
+     * defaults, and the policy links them into the free list ({@link SlotPolicy#append}).
+     *
+     * @return {@code true} if the pool grew, {@code false} if its growth adds no slot
+     * @throws IllegalStateException if the growth exceeds {@link #MAXIMUM_CAPACITY}
+     */
+    boolean grow() {
+        int previousCapacity = this.capacity;
+        int grownCapacity = this.growth.getGrownCapacity(previousCapacity);
+
+        if (grownCapacity <= previousCapacity) {
+            return false;
+        }
+
+        if (grownCapacity > MAXIMUM_CAPACITY) {
+            throw Exceptions.newIllegalStateException("The pool growth to {0} slots exceeds the largest capacity {1}.", grownCapacity, MAXIMUM_CAPACITY);
+        }
+
+        this.resize(grownCapacity);
+        this.policy.append(this.freeSlots, previousCapacity + 1, grownCapacity);
+
+        return true;
     }
 
     /**
@@ -431,43 +518,47 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
      * Marks a slot allocated as it is, for example when a saved game is restored: the slot is linked after the last used
      * slot; the free list, the generation and the columns are not changed.
      *
-     * @param index the slot index, {@code 1} up to the capacity
+     * @param index the entity index, the index base up to the base plus the capacity minus one
      * @throws IllegalStateException if the slot is already allocated
      */
     void restoreAllocated(int index) {
-        if (this.allocated[index]) {
+        int slot = this.toSlot(index);
+
+        if (this.allocated[slot]) {
             throw Exceptions.newIllegalStateException("The slot {0} is already allocated.", index);
         }
 
-        this.allocated[index] = true;
-        this.usedSlots.addLast(index);
+        this.allocated[slot] = true;
+        this.usedSlots.addLast(slot);
     }
 
     /**
      * Links a free slot after the last free slot as it is, for example when a saved game is restored; the used list, the generation and
      * the columns are not changed.
      *
-     * @param index the slot index, {@code 1} up to the capacity
+     * @param index the entity index, the index base up to the base plus the capacity minus one
      * @throws IllegalStateException if the slot is allocated or retired
      */
     void restoreFree(int index) {
-        if (this.allocated[index] || this.retired[index]) {
+        int slot = this.toSlot(index);
+
+        if (this.allocated[slot] || this.retired[slot]) {
             throw Exceptions.newIllegalStateException("The slot {0} is allocated.", index);
         }
 
-        this.freeSlots.addLast(index);
+        this.freeSlots.addLast(slot);
     }
 
     /**
-     * Creates a reference to an entity: its slot and the slot's current generation.
+     * Creates a reference to an entity: the position of its slot ({@link SlotList}) and the slot's current generation.
      *
      * @param entity the entity of this pool
      * @return the created reference
      */
     public @NotNull EntityRef<E> createRef(@NotNull E entity) {
-        int index = entity.getIndex();
+        int slot = this.toSlot(entity.getIndex());
 
-        return new EntityRef<>(index, this.generations[index]);
+        return new EntityRef<>(slot, this.generations[slot]);
     }
 
     /**
@@ -492,9 +583,9 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
             return EntityRef.NONE;
         }
 
-        int index = entity.getIndex();
+        int slot = this.toSlot(entity.getIndex());
 
-        return EntityRef.encode(index, this.generations[index]);
+        return EntityRef.encode(slot, this.generations[slot]);
     }
 
     /**
@@ -507,12 +598,12 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
         return encoded != EntityRef.NONE ? this.resolve(EntityRef.decodeSlotIndex(encoded), EntityRef.decodeGeneration(encoded)) : null;
     }
 
-    private @Nullable E resolve(int index, int generation) {
-        if (index < 1 || index > this.capacity || !this.allocated[index] || this.generations[index] != generation) {
+    private @Nullable E resolve(int slot, int generation) {
+        if (slot < 1 || slot > this.capacity || !this.allocated[slot] || this.generations[slot] != generation) {
             return null;
         }
 
-        return this.entities[index - 1];
+        return this.entities[slot - 1];
     }
 
     /**
@@ -543,7 +634,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
             hash.mix(this.retiredSlots.getNext(index));
 
             this.entities[index - 1].contributeStateHash(hash);
-            this.columns.contributeStateHash(hash, index);
+            this.columns.contributeStateHash(hash, index - 1 + this.indexBase);
         }
     }
 
@@ -570,13 +661,26 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
     }
 
     /**
-     * Reads the pool back, replacing the slot state, every entity and the columns.
+     * Reads the pool back, replacing the slot state, every entity and the columns. A growable pool takes the capacity of the snapshot: the slots
+     * above a smaller capacity and their entities are dropped, and the slots up to a larger one get new entities from the factory before their
+     * values are read.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or holds another capacity, another column or an unknown reference
+     * @throws IOException if the snapshot ends early or holds another capacity than a fixed pool's, another column or an unknown reference
      */
     void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        reader.readLength(this.capacity);
+        if (this.growth == PoolGrowth.FIXED) {
+            reader.readLength(this.capacity);
+        } else {
+            int snapshotCapacity = reader.readInt();
+
+            if (snapshotCapacity < 0 || snapshotCapacity > MAXIMUM_CAPACITY) {
+                throw Exceptions.newIOException("The state snapshot holds the pool capacity {0}, out of 0..{1}.", snapshotCapacity, MAXIMUM_CAPACITY);
+            }
+
+            this.resize(snapshotCapacity);
+        }
+
         reader.readBooleans(this.allocated);
         reader.readBooleans(this.retired);
         reader.readInts(this.generations);
@@ -591,14 +695,56 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
         this.columns.readSnapshot(reader);
     }
 
-    private int checkEntity(@NotNull E entity) {
-        int index = entity.getIndex();
+    /**
+     * Changes the capacity: the slot arrays, the slot lists and the columns follow it, and the added slots get new entities from the factory. The
+     * caller links the added slots ({@link #grow()}) or reads every slot state ({@link #readSnapshot}).
+     */
+    private void resize(int newCapacity) {
+        int previousCapacity = this.capacity;
 
-        if (index < 1 || index > this.capacity || this.entities[index - 1] != entity) {
-            throw Exceptions.newIllegalArgumentException("The entity of slot {0} does not belong to this pool.", index);
+        this.capacity = newCapacity;
+        this.entities = Arrays.copyOf(this.entities, newCapacity);
+        this.columns.resize(newCapacity + this.indexBase);
+
+        this.allocated   = Arrays.copyOf(this.allocated, newCapacity + 1);
+        this.retired     = Arrays.copyOf(this.retired, newCapacity + 1);
+        this.generations = Arrays.copyOf(this.generations, newCapacity + 1);
+        this.freeSlots.resize(newCapacity);
+        this.usedSlots.resize(newCapacity);
+        this.retiredSlots.resize(newCapacity);
+
+        this.createEntities(previousCapacity + 1, newCapacity);
+    }
+
+    /**
+     * Creates the entities of the slots from the first to the last slot position with the factory.
+     */
+    private void createEntities(int firstSlot, int lastSlot) {
+        for (int slot = firstSlot; slot <= lastSlot; slot++) {
+            int index = slot - 1 + this.indexBase;
+            E entity = this.factory.create(index);
+
+            if (entity.getIndex() != index) {
+                throw Exceptions.newIllegalArgumentException("The entity factory created index {0} for slot {1}.", entity.getIndex(), index);
+            }
+
+            this.entities[slot - 1] = entity;
+        }
+    }
+
+    /**
+     * Returns the position of a slot in the slot arrays and lists, {@code 1} up to the capacity, from its entity index.
+     */
+    private int toSlot(int index) {
+        return index - this.indexBase + 1;
+    }
+
+    private int checkEntity(@NotNull E entity) {
+        if (!this.contains(entity)) {
+            throw Exceptions.newIllegalArgumentException("The entity of index {0} does not belong to this pool.", entity.getIndex());
         }
 
-        return index;
+        return this.toSlot(entity.getIndex());
     }
 
     private int checkFirstFree(@NotNull E entity) {

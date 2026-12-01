@@ -450,6 +450,7 @@ public final class org.fogofwarlabs.sc4j.engine.column.BooleanColumn extends org
   public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int);
   public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public void reset(int);
+  public void resize(int);
   public void set(int, boolean);
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
@@ -460,6 +461,7 @@ public final class org.fogofwarlabs.sc4j.engine.column.ByteColumn extends org.fo
   public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int);
   public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public void reset(int);
+  public void resize(int);
   public void set(int, byte);
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
@@ -471,6 +473,7 @@ public abstract class org.fogofwarlabs.sc4j.engine.column.Column {
   public abstract void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int);
   public abstract void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public abstract void reset(int);
+  public abstract void resize(int);
   public abstract void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
   public final long getWriteCount();
   public org.fogofwarlabs.sc4j.engine.column.ColumnKey<?> getKey();
@@ -513,6 +516,7 @@ public final class org.fogofwarlabs.sc4j.engine.column.ColumnTable implements or
   public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int);
   public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public void resetSlot(int);
+  public void resize(int);
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
 
@@ -524,6 +528,7 @@ public final class org.fogofwarlabs.sc4j.engine.column.IntColumn extends org.fog
   public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int);
   public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public void reset(int);
+  public void resize(int);
   public void set(int, int);
   public void set(int, int, int);
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
@@ -542,6 +547,7 @@ public final class org.fogofwarlabs.sc4j.engine.column.ValueColumn<V> extends or
   public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int);
   public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public void reset(int);
+  public void resize(int);
   public void set(int, V);
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
@@ -1776,6 +1782,8 @@ public final class org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState extend
 
 public final class org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator<E extends org.fogofwarlabs.sc4j.engine.entity.Entity> implements org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public E allocate();
+  public boolean grow();
+  public org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator(int, int, org.fogofwarlabs.sc4j.engine.entity.EntityFactory<? extends E>, org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy, org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth, java.util.List<org.fogofwarlabs.sc4j.engine.column.ColumnKey<?>>);
   public org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator(int, org.fogofwarlabs.sc4j.engine.entity.EntityFactory<? extends E>, org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy, java.util.List<org.fogofwarlabs.sc4j.engine.column.ColumnKey<?>>);
   public org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool<E> getPool();
   public void advanceGeneration(E);
@@ -1802,14 +1810,17 @@ public final class org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool<E extends
   public E getNextUsed(E);
   public E resolve(org.fogofwarlabs.sc4j.engine.entity.EntityRef<? extends E>);
   public E resolveEncoded(int);
+  public boolean contains(org.fogofwarlabs.sc4j.engine.entity.Entity);
   public boolean isAllocated(int);
   public boolean isRetired(int);
   public int encodeRef(E);
   public int getAllocatedCount();
   public int getCapacity();
   public int getGeneration(int);
+  public int getIndexBase();
   public org.fogofwarlabs.sc4j.engine.column.ColumnTable getColumns();
   public org.fogofwarlabs.sc4j.engine.entity.EntityRef<E> createRef(E);
+  public org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth getGrowth();
   public org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy getPolicy();
   public static final int MAXIMUM_CAPACITY = 65535;
   public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash);
@@ -1826,6 +1837,7 @@ public final class org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn<E ex
   public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int);
   public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public void reset(int);
+  public void resize(int);
   public void set(int, E);
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
@@ -1835,6 +1847,12 @@ public final class org.fogofwarlabs.sc4j.engine.entity.pool.GenerationTiming ext
   public static final org.fogofwarlabs.sc4j.engine.entity.pool.GenerationTiming ON_INITIALIZE;
   public static org.fogofwarlabs.sc4j.engine.entity.pool.GenerationTiming valueOf(java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.entity.pool.GenerationTiming[] values();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth {
+  public abstract int getGrownCapacity(int);
+  public static final org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth FIXED;
+  public static org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth ofStep(int, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.entity.pool.SlotList {
@@ -1861,6 +1879,7 @@ public interface org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy {
   public abstract void release(org.fogofwarlabs.sc4j.engine.entity.pool.SlotList, int);
   public default int advanceGeneration(int);
   public default org.fogofwarlabs.sc4j.engine.entity.pool.GenerationTiming getGenerationTiming();
+  public default void append(org.fogofwarlabs.sc4j.engine.entity.pool.SlotList, int, int);
   public default void unlink(org.fogofwarlabs.sc4j.engine.entity.pool.SlotList, int);
 }
 
@@ -1967,6 +1986,7 @@ public final class org.fogofwarlabs.sc4j.engine.game.Game implements org.fogofwa
   public org.fogofwarlabs.sc4j.engine.terrain.GameTerrain findTerrain();
   public org.fogofwarlabs.sc4j.engine.terrain.GameTerrain getTerrain();
   public static org.fogofwarlabs.sc4j.engine.game.Game create(org.fogofwarlabs.sc4j.engine.game.GameDefinition, org.fogofwarlabs.sc4j.engine.game.GameSetup);
+  public void attachMap(org.fogofwarlabs.sc4j.engine.map.MapModel);
   public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
@@ -2161,6 +2181,8 @@ public final class org.fogofwarlabs.sc4j.engine.game.PlayerSlot {
 public interface org.fogofwarlabs.sc4j.engine.game.PoolLayout<E extends org.fogofwarlabs.sc4j.engine.entity.Entity> {
   public abstract org.fogofwarlabs.sc4j.engine.entity.EntityFactory<? extends E> createFactory(org.fogofwarlabs.sc4j.engine.game.system.SystemContext);
   public abstract org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy createPolicy(org.fogofwarlabs.sc4j.engine.game.system.SystemContext);
+  public default int getIndexBase();
+  public default org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth getGrowth();
   public default void onPoolCreated(org.fogofwarlabs.sc4j.engine.game.system.SystemContext, org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator<E>);
 }
 
@@ -2346,12 +2368,15 @@ public final class org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle {
   public org.fogofwarlabs.sc4j.engine.entity.Unit spawn(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
   public org.fogofwarlabs.sc4j.engine.entity.Unit spawn(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int, org.fogofwarlabs.sc4j.engine.lifecycle.UnitPlacement);
   public org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle(org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator<org.fogofwarlabs.sc4j.engine.entity.Unit>, org.fogofwarlabs.sc4j.engine.content.table.GameContent, org.fogofwarlabs.sc4j.engine.game.tick.GameClock, java.util.List<org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener>);
+  public static final int NO_RELEASE_TIME = 2147483647;
+  public void announceSpawn(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public void beginConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public void complete(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public void release(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public void releaseDyingUnits();
   public void remove(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause);
   public void remove(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause, int);
+  public void removeUntilReleased(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause);
   public void setType(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public void transfer(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.player.Player);
 }
@@ -2661,7 +2686,7 @@ public interface org.fogofwarlabs.sc4j.engine.map.MapPopulator {
 }
 
 public interface org.fogofwarlabs.sc4j.engine.map.MapSource {
-  public abstract org.fogofwarlabs.sc4j.engine.map.MapModel require(org.fogofwarlabs.sc4j.engine.game.MapReference);
+  public abstract org.fogofwarlabs.sc4j.engine.map.MapModel require(org.fogofwarlabs.sc4j.engine.game.GameSetup);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.map.PreplacedUnit {
@@ -5056,7 +5081,19 @@ public final class org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem$Bu
   public org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem$Builder addTriggers(java.util.List<org.fogofwarlabs.sc4j.engine.trigger.Trigger>);
   public org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem$Builder setInterval(int);
   public org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem$Builder setTimerCount(int);
+  public org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem$Builder setTimers(org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers);
   public org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem$Builder();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerTimers implements org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
+  public int get(int);
+  public int getCount();
+  public org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerTimers(int);
+  public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash);
+  public void countDown(int);
+  public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
+  public void set(int, int);
+  public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerUtils {
@@ -5068,8 +5105,7 @@ public final class org.fogofwarlabs.sc4j.engine.trigger.Trigger {
   public boolean isForAllPlayers();
   public boolean isRepeating();
   public java.util.List<java.lang.Integer> getPlayerSlots();
-  public java.util.List<org.fogofwarlabs.sc4j.engine.trigger.TriggerAction> getActions();
-  public java.util.List<org.fogofwarlabs.sc4j.engine.trigger.TriggerCondition> getConditions();
+  public org.fogofwarlabs.sc4j.engine.trigger.TriggerRecords getRecords();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.trigger.Trigger$Builder {
@@ -5078,6 +5114,7 @@ public final class org.fogofwarlabs.sc4j.engine.trigger.Trigger$Builder {
   public org.fogofwarlabs.sc4j.engine.trigger.Trigger$Builder addCondition(org.fogofwarlabs.sc4j.engine.trigger.TriggerCondition);
   public org.fogofwarlabs.sc4j.engine.trigger.Trigger$Builder addPlayer(int);
   public org.fogofwarlabs.sc4j.engine.trigger.Trigger$Builder forAllPlayers();
+  public org.fogofwarlabs.sc4j.engine.trigger.Trigger$Builder setRecords(org.fogofwarlabs.sc4j.engine.trigger.TriggerRecords);
   public org.fogofwarlabs.sc4j.engine.trigger.Trigger$Builder setRepeating(boolean);
   public org.fogofwarlabs.sc4j.engine.trigger.Trigger$Builder();
 }
@@ -5107,19 +5144,22 @@ public interface org.fogofwarlabs.sc4j.engine.trigger.TriggerMessages {
   public abstract void displayMessage(org.fogofwarlabs.sc4j.engine.player.Player, java.lang.String);
 }
 
+public interface org.fogofwarlabs.sc4j.engine.trigger.TriggerRecords {
+  public abstract int getActionCount();
+  public abstract int getConditionCount();
+  public abstract org.fogofwarlabs.sc4j.engine.trigger.TriggerAction getAction(int);
+  public abstract org.fogofwarlabs.sc4j.engine.trigger.TriggerCondition getCondition(int);
+}
+
 public interface org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem {
   public static final org.fogofwarlabs.sc4j.engine.game.system.SystemKey<org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem> KEY;
 }
 
-public final class org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers implements org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
-  public int get(int);
-  public int getCount();
-  public org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers(int);
-  public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash);
-  public void countDown(int);
-  public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
-  public void set(int, int);
-  public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
+public interface org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers {
+  public abstract int get(int);
+  public abstract int getCount();
+  public abstract void countDown(int);
+  public abstract void set(int, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.trigger.TriggerUnitFilter {

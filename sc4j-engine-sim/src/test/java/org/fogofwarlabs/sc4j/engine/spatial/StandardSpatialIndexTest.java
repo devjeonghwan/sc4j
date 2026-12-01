@@ -125,7 +125,7 @@ final class StandardSpatialIndexTest {
         MapModel map = SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES);
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
-                .setMaps(reference -> map)
+                .setMaps(setup -> map)
                 .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(BUCKET_SIZE));
 
         builder.getContent().register(BOX, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.COLLISION, CollisionShape.box(UNIT_EXTENT))

@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.trigger.action.*;
+import org.fogofwarlabs.sc4j.engine.trigger.condition.ConstantCondition;
 import org.fogofwarlabs.sc4j.engine.trigger.condition.ElapsedTimeCondition;
 import org.fogofwarlabs.sc4j.engine.trigger.condition.TimerCondition;
 import org.fogofwarlabs.sc4j.engine.trigger.condition.UnitCountCondition;
@@ -29,7 +30,8 @@ import java.util.List;
 /**
  * Tests the engine default trigger system in an engine-only game: annihilation defeats a player without units and makes the last player win,
  * elimination counts buildings only, timers, waits and messages run in order, repeating triggers run again, units are created, given away
- * and removed in an area, and the mod's own conditions and actions run with their own fields.
+ * and removed in an area, the mod's own conditions and actions run with their own fields, a game supplies its own timers, and records the game
+ * changes take effect on the next run.
  */
 final class StandardTriggerSystemTest {
     private static final int UNIT_LIMIT = 16;
@@ -69,6 +71,73 @@ final class StandardTriggerSystemTest {
             this.events.add("mod " + trigger.getPlayer().getIndex() + " " + this.text);
 
             return true;
+        }
+    }
+
+    /**
+     * Timers that live in the game's own state, outside the trigger system.
+     */
+    private static final class MemoryTimers implements TriggerTimers {
+        private final int @NotNull [] memory;
+
+        private MemoryTimers(int count) {
+            this.memory = new int[count];
+        }
+
+        @Override
+        public int getCount() {
+            return this.memory.length;
+        }
+
+        @Override
+        public int get(int timer) {
+            return this.memory[timer];
+        }
+
+        @Override
+        public void set(int timer, int ticks) {
+            this.memory[timer] = Math.max(0, ticks);
+        }
+
+
+        @Override
+        public void countDown(int ticks) {
+            for (int timer = 0; timer < this.memory.length; timer++) {
+                this.memory[timer] = Math.max(0, this.memory[timer] - ticks);
+            }
+        }
+    }
+
+    /**
+     * One condition and one action that the game rewrites while it runs.
+     */
+    private static final class GameRecords implements TriggerRecords {
+        private @NotNull TriggerCondition condition;
+        private @NotNull TriggerAction action;
+
+        private GameRecords(@NotNull TriggerCondition condition, @NotNull TriggerAction action) {
+            this.condition = condition;
+            this.action    = action;
+        }
+
+        @Override
+        public int getConditionCount() {
+            return 1;
+        }
+
+        @Override
+        public @NotNull TriggerCondition getCondition(int index) {
+            return this.condition;
+        }
+
+        @Override
+        public int getActionCount() {
+            return 1;
+        }
+
+        @Override
+        public @NotNull TriggerAction getAction(int index) {
+            return this.action;
         }
     }
 
@@ -215,6 +284,43 @@ final class StandardTriggerSystemTest {
         Assertions.assertEquals(List.of("mod 0 held"), this.events);
     }
 
+    @Test
+    void a_game_supplies_its_own_timers() {
+        MemoryTimers timers = new MemoryTimers(2);
+        Trigger timed = new Trigger.Builder().addPlayer(0).addAction(new SetTimerAction(1, 5)).build();
+        Game game = this.createGame(new StandardTriggerSystem.Builder().addTrigger(timed).setTimers(timers));
+        StandardTriggerSystem triggers = (StandardTriggerSystem) game.getSystem(TriggerSystem.KEY);
+
+        this.runTicks(game, 1);
+
+        Assertions.assertSame(timers, triggers.getTimers());
+        Assertions.assertEquals(5, timers.get(1));
+
+        this.runTicks(game, 2);
+
+        Assertions.assertEquals(3, timers.get(1));
+    }
+
+    @Test
+    void records_the_game_changes_take_effect_on_the_next_run() {
+        GameRecords records = new GameRecords(ConstantCondition.NEVER, new DisplayTextAction(PlayerSelector.CURRENT, "fired"));
+        Trigger rewritten = new Trigger.Builder().addPlayer(0).setRepeating(true).setRecords(records).build();
+        Game game = this.createGame(List.of(rewritten));
+
+        this.runTicks(game, 2);
+
+        Assertions.assertEquals(List.of(), this.events);
+
+        records.condition = ConstantCondition.ALWAYS;
+        this.runTicks(game, 1);
+        records.action = new DisplayTextAction(PlayerSelector.CURRENT, "changed");
+        this.runTicks(game, 1);
+
+        Assertions.assertEquals(List.of("message 0 fired", "message 0 changed"), this.events);
+        Assertions.assertThrows(IllegalStateException.class,
+                                () -> new Trigger.Builder().setRecords(records).addCondition(ConstantCondition.ALWAYS).build());
+    }
+
     private void runTicks(@NotNull Game game, int count) {
         Simulation simulation = new Simulation(game);
 
@@ -232,11 +338,15 @@ final class StandardTriggerSystemTest {
     }
 
     private @NotNull Game createGame(@NotNull List<@NotNull Trigger> triggers) {
+        return this.createGame(new StandardTriggerSystem.Builder().addTriggers(triggers));
+    }
+
+    private @NotNull Game createGame(StandardTriggerSystem.@NotNull Builder triggers) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                 .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
-                .useSystem(TriggerSystem.KEY, context -> new StandardTriggerSystem.Builder().addTriggers(triggers).build())
+                .useSystem(TriggerSystem.KEY, context -> triggers.build())
                 .addHook(StandardTriggerSystem.MESSAGE, context -> (player, text) -> this.events.add("message " + player.getIndex() + " " + text))
                 .addHook(GameOutcome.PLAYER_DECIDED, context -> (player, outcome) -> this.events.add("outcome " + player.getIndex() + " " + outcome))
                 .addTickPhase(TriggerSystem.KEY);

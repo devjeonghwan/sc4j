@@ -1,0 +1,52 @@
+package org.fogofwarlabs.sc4j.engine.entity.pool;
+
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.jetbrains.annotations.NotNull;
+
+/**
+ * Decides how a pool grows while its game runs: a game whose own lists of a kind grow at run time keeps those entities in a growable pool instead
+ * of reserving the largest capacity up front ({@code engine.game.PoolLayout#getGrowth}). A pool grows when an allocation finds no free slot
+ * ({@link EntityAllocator#allocate()}) or when its owner asks for it ({@link EntityAllocator#grow()}); the added slots get new entities from the
+ * pool's factory and the column defaults, and the slot policy links them into the free list ({@link SlotPolicy#append}). The capacity is part of the
+ * pool's state hash and snapshot; a snapshot restores the capacity it was taken with.
+ * <p>
+ * Every per-entity state of a growable kind is a column of its pool or a field of its entities, which grow with the pool; a system that sizes
+ * arrays of its own by the pool capacity when it attaches does not follow a growth.
+ * <p>
+ * Determinism contract: the grown capacity depends only on the current capacity.
+ */
+@FunctionalInterface
+public interface PoolGrowth {
+    /**
+     * A pool that never grows: the engine default.
+     */
+    @NotNull PoolGrowth FIXED = capacity -> capacity;
+
+    /**
+     * Creates a {@link PoolGrowth} instance that adds a fixed number of slots per growth, up to a largest capacity.
+     *
+     * @param step            the slots one growth adds, at least {@code 1}
+     * @param maximumCapacity the largest capacity, up to {@link EntityPool#MAXIMUM_CAPACITY}
+     * @return the created {@link PoolGrowth} instance
+     * @throws IllegalArgumentException if the step is below {@code 1} or the largest capacity is out of range
+     */
+    static @NotNull PoolGrowth ofStep(int step, int maximumCapacity) {
+        if (step < 1) {
+            throw Exceptions.newIllegalArgumentException("The pool growth step {0} is below 1.", step);
+        }
+
+        if (maximumCapacity < 0 || maximumCapacity > EntityPool.MAXIMUM_CAPACITY) {
+            throw Exceptions.newIllegalArgumentException("The largest pool capacity must be 0..{0}: {1}", EntityPool.MAXIMUM_CAPACITY, maximumCapacity);
+        }
+
+        return capacity -> (int) Math.max(capacity, Math.min(maximumCapacity, (long) capacity + step));
+    }
+
+    /**
+     * Returns the capacity of a pool after one growth.
+     *
+     * @param capacity the current capacity
+     * @return the capacity after the growth, up to {@link EntityPool#MAXIMUM_CAPACITY}; the current capacity or less if the pool does not grow
+     */
+    int getGrownCapacity(int capacity);
+}

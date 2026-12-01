@@ -241,7 +241,7 @@ final class BuildBehaviorTest {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                 .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, ORDER_LIMIT)
-                .setMaps(reference -> this.map)
+                .setMaps(setup -> this.map)
                 .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex())
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(EconomySystem.KEY, context -> new StandardEconomySystem())

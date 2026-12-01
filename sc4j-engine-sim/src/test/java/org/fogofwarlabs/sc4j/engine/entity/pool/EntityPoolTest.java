@@ -15,7 +15,7 @@ import java.util.List;
 
 /**
  * Tests the entity pool lifecycle: slot order of both standard policies and of a mod policy, two-step allocation, both
- * generation rules, used-slot order, handles, clearing for a restore and the reset of columns.
+ * generation rules, used-slot order, handles, clearing for a restore, the reset of columns, growth and zero-based indices.
  */
 final class EntityPoolTest {
     private static final @NotNull ColumnKey<IntColumn> RESET_COLUMN = ColumnKey.ofInt("energy", 50, ColumnReset.ON_ALLOCATE);
@@ -266,6 +266,46 @@ final class EntityPoolTest {
         Assertions.assertThrows(IllegalStateException.class, () -> pool.restoreAllocated(3));
         Assertions.assertEquals(List.of(3, 1), readUsed(pool));
         Assertions.assertEquals(List.of(2), readIndices(pool, 1));
+    }
+
+    @Test
+    void allocate_should_grow_a_growable_pool_by_its_step_up_to_its_largest_capacity() {
+        EntityPool<Unit> pool = new EntityPool<>(2, 1, Unit::new, StandardSlotPolicy.REUSE_RECENT, PoolGrowth.ofStep(2, 5),
+                                                 List.of(RESET_COLUMN, KEPT_COLUMN));
+
+        Assertions.assertEquals(List.of(1, 2, 3), readIndices(pool, 3));
+        Assertions.assertEquals(4, pool.getCapacity());
+        Assertions.assertSame(pool.get(4), pool.getFirstFree());
+        Assertions.assertEquals(-1, pool.getColumn(KEPT_COLUMN).get(4));
+        Assertions.assertEquals(List.of(4, 5), readIndices(pool, 2));
+        Assertions.assertEquals(5, pool.getCapacity());
+        Assertions.assertNull(pool.allocate());
+        Assertions.assertFalse(pool.grow());
+        Assertions.assertEquals(List.of(1, 2, 3, 4, 5), readUsed(pool));
+    }
+
+    @Test
+    void a_zero_based_pool_names_its_first_entity_zero() {
+        EntityPool<Unit> pool = new EntityPool<>(2, 0, Unit::new, StandardSlotPolicy.REUSE_RECENT, PoolGrowth.FIXED, List.of(RESET_COLUMN, KEPT_COLUMN));
+        Unit first = pool.allocate();
+
+        Assertions.assertNotNull(first);
+        Assertions.assertEquals(0, first.getIndex());
+        Assertions.assertSame(first, pool.get(0));
+        Assertions.assertTrue(pool.isAllocated(0));
+        Assertions.assertEquals(50, pool.getColumn(RESET_COLUMN).get(0));
+
+        EntityRef<Unit> reference = pool.createRef(first);
+
+        Assertions.assertNotEquals(EntityRef.NONE, pool.encodeRef(first));
+        Assertions.assertSame(first, pool.resolve(reference));
+
+        pool.free(first);
+
+        Assertions.assertNull(pool.resolve(reference));
+        Assertions.assertEquals(List.of(0, 1), readIndices(pool, 2));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> pool.get(2));
+        Assertions.assertFalse(pool.contains(new Unit(0)));
     }
 
     @Test

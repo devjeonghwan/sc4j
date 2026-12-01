@@ -9,7 +9,7 @@ import java.io.IOException;
 
 /**
  * Holds the values of one column of a pool, indexed by the entity index, or of one property of a content table, indexed by the row (and
- * the value within a row of a property of several values per row). In a pool, index {@code 0} exists but names no entity.
+ * the value within a row of a property of several values per row). In a one-based pool, index {@code 0} exists but names no entity.
  * <p>
  * The engine families are {@link IntColumn}, {@link ByteColumn}, {@link BooleanColumn}, {@link ValueColumn} (immutable value objects with
  * their {@link ValueCodec}) and the entity reference column of the pools ({@code engine.entity.pool.EntityRefColumn}); a mod may add a family
@@ -60,6 +60,14 @@ public abstract class Column {
      * @param index the entity index
      */
     public abstract void reset(int index);
+
+    /**
+     * Changes the number of entries of a pool column when its pool changes its capacity (a growable pool grows, or reads a snapshot of another
+     * capacity): the entries both lengths have keep their values, the added entries get the column default; counts one write.
+     *
+     * @param length the number of entries, the highest entity index of the pool plus one
+     */
+    public abstract void resize(int length);
 
     /**
      * Mixes the value of one entity into the hash.

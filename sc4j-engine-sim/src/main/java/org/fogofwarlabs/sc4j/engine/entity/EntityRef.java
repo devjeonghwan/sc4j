@@ -10,7 +10,8 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * Commands, events and other APIs that outlive a tick name entities by reference. The {@code int} form ({@link #encode()},
  * {@link #decode(int)}) is the wire and storage encoding of the codecs and reference columns: the low {@code 16} bits hold the slot index
- * and the high {@code 16} bits the generation; {@link #NONE} encodes no reference.
+ * and the high {@code 16} bits the generation; {@link #NONE} encodes no reference. The slot index is the slot's position in its pool, {@code 1} up
+ * to the capacity: the entity index in a one-based pool, the entity index plus one in a zero-based pool.
  *
  * @param <E> the entity type
  */

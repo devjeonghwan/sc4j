@@ -354,7 +354,7 @@ final class StandardPathfindingSystemTest {
         MapModel map = new MapModel.Builder("walled", terrain).build();
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
-                .setMaps(reference -> map)
+                .setMaps(setup -> map)
                 .useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem());
 
         builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.COLLISION, CollisionShape.box(UNIT_EXTENT))

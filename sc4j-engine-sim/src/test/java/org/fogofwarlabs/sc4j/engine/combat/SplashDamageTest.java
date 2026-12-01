@@ -143,7 +143,7 @@ final class SplashDamageTest {
     private @NotNull Game createGame(StandardCombatSystem.@NotNull Builder combat, @NotNull SplashProfile splash) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, 8)
-                .setMaps(reference -> SkirmishScenario.createOpenMap(8, 8))
+                .setMaps(setup -> SkirmishScenario.createOpenMap(8, 8))
                 .useSystem(CombatSystem.KEY, context -> combat.build())
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem())

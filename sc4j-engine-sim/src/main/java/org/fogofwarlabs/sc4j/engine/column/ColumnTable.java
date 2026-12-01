@@ -20,13 +20,14 @@ public final class ColumnTable implements SnapshotContributor {
     private final @NotNull ColumnKey<?> @NotNull [] keys;
     private final @NotNull Column @NotNull [] columns;
     private final @NotNull Column @NotNull [] resetColumns;
-    private final int length;
+
+    private int length;
 
     /**
      * Creates a {@link ColumnTable} instance with one column per key.
      *
      * @param keys   the keys in registration order
-     * @param length the number of values of each column, the pool capacity plus one
+     * @param length the number of values of each column, the highest entity index of the pool plus one
      * @throws IllegalArgumentException if a key is listed twice
      */
     public ColumnTable(@NotNull List<@NotNull ColumnKey<?>> keys, int length) {
@@ -50,7 +51,8 @@ public final class ColumnTable implements SnapshotContributor {
         }
 
         this.resetColumns = new Column[resetCount];
-        this.length       = length;
+
+        this.length = length;
 
         int resetIndex = 0;
 
@@ -140,6 +142,19 @@ public final class ColumnTable implements SnapshotContributor {
         for (Column column : this.resetColumns) {
             column.reset(index);
         }
+    }
+
+    /**
+     * Changes the number of values of every column when the pool changes its capacity ({@link Column#resize}).
+     *
+     * @param length the number of values of each column, the highest entity index of the pool plus one
+     */
+    public void resize(int length) {
+        for (Column column : this.columns) {
+            column.resize(length);
+        }
+
+        this.length = length;
     }
 
     /**

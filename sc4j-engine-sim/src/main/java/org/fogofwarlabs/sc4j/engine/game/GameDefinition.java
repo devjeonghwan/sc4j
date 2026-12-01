@@ -168,8 +168,9 @@ public final class GameDefinition {
         }
 
         /**
-         * Sets the maps the games are played on: every game resolves the map its setup names ({@link GameSetup#getMap()}) once, before its
-         * systems, and reads it through {@link Game#getMap()}.
+         * Sets the maps the games are played on: every game resolves the map of its setup once, before its systems ({@link MapSource#require}),
+         * and reads it through {@link Game#getMap()}. A game whose map is built from its own systems sets no maps and attaches its map while it is
+         * created ({@link Game#attachMap}).
          *
          * @param maps the source of the maps, such as a {@link org.fogofwarlabs.sc4j.engine.map.MapCatalog}
          * @return this instance for chaining
@@ -784,13 +785,13 @@ public final class GameDefinition {
      * Finds the map of a new game.
      *
      * @param setup the game setup
-     * @return the map the setup names, or {@code null} if the games have no map
-     * @throws IllegalArgumentException if the maps have no map of the setup's name and digest
+     * @return the map of the setup, or {@code null} if the games have no map
+     * @throws IllegalArgumentException if the maps have no map of the setup
      */
     @Nullable MapModel findMap(@NotNull GameSetup setup) {
         MapSource source = this.maps;
 
-        return source != null ? source.require(setup.getMap()) : null;
+        return source != null ? source.require(setup) : null;
     }
 
     /**

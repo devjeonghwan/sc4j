@@ -334,7 +334,7 @@ final class StandardMovementSystemTest {
         if (terrain != null) {
             MapModel map = new MapModel.Builder("walled", terrain).build();
 
-            builder.setMaps(reference -> map);
+            builder.setMaps(setup -> map);
         }
 
         builder.getContent().register(WALKER, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, TOP_SPEED)

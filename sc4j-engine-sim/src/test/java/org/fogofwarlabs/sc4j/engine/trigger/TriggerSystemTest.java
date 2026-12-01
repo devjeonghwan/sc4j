@@ -103,22 +103,22 @@ final class TriggerSystemTest {
         }
 
         private void runTrigger(@NotNull RunningTrigger running) {
-            List<TriggerAction> actions = running.getTrigger().getActions();
+            TriggerRecords records = running.getTrigger().getRecords();
 
             if (running.isDone()) {
                 return;
             }
 
             if (running.getActionIndex() == 0) {
-                for (TriggerCondition condition : running.getTrigger().getConditions()) {
-                    if (!condition.test(this.context)) {
+                for (int index = 0; index < records.getConditionCount(); index++) {
+                    if (!records.getCondition(index).test(this.context)) {
                         return;
                     }
                 }
             }
 
-            while (running.getActionIndex() < actions.size()) {
-                if (!actions.get(running.getActionIndex()).execute(this.context, running)) {
+            while (running.getActionIndex() < records.getActionCount()) {
+                if (!records.getAction(running.getActionIndex()).execute(this.context, running)) {
                     return;
                 }
 

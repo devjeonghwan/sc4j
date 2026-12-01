@@ -510,7 +510,7 @@ public final class SkirmishScenario {
      * @return the builder, ready to build
      */
     public @NotNull GameDefinition.Builder createDefinition(@NotNull MapModel map, @NotNull StandardRulesetSettings settings) {
-        GameDefinition.Builder builder = new GameDefinition.Builder().setMaps(reference -> map);
+        GameDefinition.Builder builder = new GameDefinition.Builder().setMaps(setup -> map);
         OrderType build = settings.getOrders().getBuild();
 
         new StandardRuleset(settings).define(builder);

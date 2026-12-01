@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.client.view;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem;
+import org.fogofwarlabs.sc4j.engine.animation.system.VisualState;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
@@ -10,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -53,6 +56,7 @@ public final class StandardUnitView implements UnitView {
     private final @Nullable MotionState motion;
     private final @Nullable OrderSystem orders;
     private final @Nullable CombatSystem combat;
+    private final @Nullable VisualState visuals;
     private final int directionCount;
 
     private final @NotNull MutablePoint rallyPoint;
@@ -73,10 +77,12 @@ public final class StandardUnitView implements UnitView {
         this.fractionBits   = fractionBits;
 
         MovementSystem movement = game.findSystem(MovementSystem.KEY);
+        AnimationSystem animation = game.findSystem(AnimationSystem.KEY);
 
         this.motion         = movement != null ? movement.getMotionState() : null;
         this.orders         = game.findSystem(OrderSystem.KEY);
         this.combat         = game.findSystem(CombatSystem.KEY);
+        this.visuals        = animation != null ? animation.findVisuals(Unit.KIND) : null;
         this.directionCount = this.motion != null ? this.motion.getDirectionResolution().getStepCount() : WorldProjection.DIRECTION_COUNT;
 
         this.rallyPoint = new MutablePoint();
@@ -277,7 +283,37 @@ public final class StandardUnitView implements UnitView {
     }
 
     /**
-     * Returns whether the unit moves, for its picture: its current speed is above {@code 0}.
+     * Returns the visual type the unit shows, from the visual state of the animation system. The default shows none, a unit drawn as its
+     * footprint.
+     * <p>
+     * Reads the visual state of the game's animation system; a game without one shows none.
+     *
+     * @return the visual type, or {@code null} for none
+     */
+    @Override
+    public @Nullable VisualType getVisualType() {
+        VisualState attachedVisuals = this.visuals;
+
+        return attachedVisuals != null ? attachedVisuals.getVisualType(this.unit) : null;
+    }
+
+    /**
+     * Returns the frame the unit's visual shows, from the visual state of the animation system; the picture's facing row comes from the
+     * heading. The default shows frame {@code 0}.
+     * <p>
+     * Reads the visual state of the game's animation system.
+     *
+     * @return the frame number
+     */
+    @Override
+    public int getVisualFrame() {
+        VisualState attachedVisuals = this.visuals;
+
+        return attachedVisuals != null ? attachedVisuals.getFrame(this.unit) : 0;
+    }
+
+    /**
+     * Returns whether the unit moves: its current speed is above {@code 0}.
      *
      * @return {@code true} if the unit moves, {@code false} otherwise
      */
@@ -289,7 +325,7 @@ public final class StandardUnitView implements UnitView {
     }
 
     /**
-     * Returns whether the unit attacks a target in its range, for its picture: its order's target unit is one it can attack and in range.
+     * Returns whether the unit attacks a target in its range: its order's target unit is one it can attack and in range.
      *
      * @return {@code true} if the unit attacks, {@code false} otherwise
      */

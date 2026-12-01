@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.view;
 
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
+import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -22,9 +23,19 @@ public interface ProjectileView {
     int getFlight();
 
     /**
-     * @return the motion profile of the projectile, which names its picture, or {@code null} if it has none
+     * @return the motion profile of the projectile, which names its visual, or {@code null} if it has none
      */
     @Nullable MotionProfile getMotionProfile();
+
+    /**
+     * @return the visual type the projectile shows, from the visual state of the animation system, or {@code null} for none
+     */
+    @Nullable VisualType getVisualType();
+
+    /**
+     * @return the frame the projectile's visual shows, from the visual state of the animation system; the facing row comes from the heading
+     */
+    int getVisualFrame();
 
     /**
      * @return the world x of the projectile's ground position

@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.jetbrains.annotations.NotNull;
 
@@ -109,12 +110,16 @@ public final class UnitProperties {
      * The resource kinds a resource depot of the type accepts; none accepts every kind.
      */
     public static final @NotNull TypeSetProperty<ResourceKind> ACCEPTED_RESOURCES = new TypeSetProperty<>("acceptedResources", ResourceKind.KIND);
+    /**
+     * The visual a unit of the type shows; none by default, a unit without picture.
+     */
+    public static final @NotNull ReferenceProperty<VisualType> VISUAL = new ReferenceProperty<>("visual", VisualType.KIND);
 
     private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(FACTION, MOTION_PROFILE, MOVEMENT_LAYER, HIT_POINTS, ARMOR,
                                                                                       SIGHT_RANGE, TARGET_ACQUISITION_RANGE, WEAPONS, COST,
                                                                                       BUILD_TIME, CAPACITY_PROVIDED, CAPACITY_USED, SPACE_REQUIRED,
                                                                                       SPACE_PROVIDED, FOOTPRINT, COLLISION, TAGS, IDLE_ORDER,
-                                                                                      GATHER_AMOUNTS, ACCEPTED_RESOURCES);
+                                                                                      GATHER_AMOUNTS, ACCEPTED_RESOURCES, VISUAL);
 
     /**
      * @return the engine properties of the kind in registration order

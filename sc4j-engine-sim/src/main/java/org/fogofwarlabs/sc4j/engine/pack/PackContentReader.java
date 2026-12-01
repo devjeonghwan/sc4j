@@ -25,7 +25,7 @@ import java.util.*;
  * ({@link PackAnimationReader}). The package description gives the file format.
  * <p>
  * The reader creates the identities of every section first, so a definition may name a type that comes later in the file (a faction names its
- * worker, which is a unit type after it, an animation plays a sound type, an image type names its animation set); a content id the file does
+ * worker, which is a unit type after it, an animation plays a sound type, a visual type names its animation set); a content id the file does
  * not declare names a type registered in the schema before the file was read.
  */
 public final class PackContentReader implements PropertyReadContext {

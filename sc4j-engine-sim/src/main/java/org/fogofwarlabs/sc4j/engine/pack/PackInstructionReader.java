@@ -5,8 +5,8 @@ import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
-import org.fogofwarlabs.sc4j.engine.content.type.ImageType;
 import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
+import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -16,7 +16,7 @@ import java.util.Map;
 
 /**
  * Gives a {@link PackInstructionType} one instruction object of a pack animation: the value of its keyword, its other
- * fields, and the names the content file resolves (labels of the same program, and content ids such as sound and image types). Every
+ * fields, and the names the content file resolves (labels of the same program, and content ids such as sound and visual types). Every
  * failure is an {@link IOException} that names the instruction.
  */
 public final class PackInstructionReader {
@@ -159,7 +159,7 @@ public final class PackInstructionReader {
     }
 
     /**
-     * Resolves a content id that the instruction names, such as a sound type or an image type: a type the content file declares, or one
+     * Resolves a content id that the instruction names, such as a sound type or a visual type: a type the content file declares, or one
      * registered before the file was read.
      *
      * @param <T>  the identity type
@@ -184,14 +184,14 @@ public final class PackInstructionReader {
     }
 
     /**
-     * Resolves the content id of an image type.
+     * Resolves the content id of a visual type.
      *
-     * @param imageId the content id of the image type
-     * @return the image type
-     * @throws IOException if the id is invalid or names no image type
+     * @param visualId the content id of the visual type
+     * @return the visual type
+     * @throws IOException if the id is invalid or names no visual type
      */
-    public @NotNull ImageType resolveImage(@NotNull String imageId) throws IOException {
-        return this.resolve(ImageType.KIND, imageId);
+    public @NotNull VisualType resolveVisual(@NotNull String visualId) throws IOException {
+        return this.resolve(VisualType.KIND, visualId);
     }
 
     /**

@@ -20,7 +20,7 @@ import java.util.List;
  * {@link #build()} freezes every registry, builds the rule set and closes the registration.
  * <p>
  * Every content starts with the engine kinds ({@link UnitType#KIND}, {@link WeaponType#KIND}, {@link MotionProfile#KIND},
- * {@link SpriteType#KIND}, {@link ImageType#KIND}, {@link UpgradeType#KIND}, {@link TechType#KIND}, {@link OrderType#KIND},
+ * {@link VisualType#KIND}, {@link UpgradeType#KIND}, {@link TechType#KIND}, {@link OrderType#KIND},
  * {@link SoundType#KIND}, {@link Faction#KIND}, {@link ResourceKind#KIND}, {@link DamageKind#KIND}, {@link Stat#KIND}, {@link UnitTag#KIND},
  * {@link MovementLayer#KIND}, {@link CapacityKind#KIND}, in this order), their engine properties ({@link UnitProperties} and the other property
  * declarations of {@code content.definition}), the engine per-player properties ({@link PlayerProperties}) and the engine types: the stats
@@ -49,8 +49,7 @@ public final class ContentRegistry implements ContentSchema {
         this.addEngineKind(UnitType.KIND, UnitProperties.getProperties());
         this.addEngineKind(WeaponType.KIND, WeaponProperties.getProperties());
         this.addEngineKind(MotionProfile.KIND, MotionProperties.getProperties());
-        this.addEngineKind(SpriteType.KIND, SpriteProperties.getProperties());
-        this.addEngineKind(ImageType.KIND, ImageProperties.getProperties());
+        this.addEngineKind(VisualType.KIND, VisualProperties.getProperties());
         this.addEngineKind(UpgradeType.KIND, UpgradeProperties.getProperties());
         this.addEngineKind(TechType.KIND, TechProperties.getProperties());
         this.addEngineKind(OrderType.KIND, OrderProperties.getProperties());
@@ -265,8 +264,8 @@ public final class ContentRegistry implements ContentSchema {
     }
 
     /**
-     * Sets the animation library of the content: the animation sets the image types name, with the kinds and programs they use. The content
-     * starts with an empty library.
+     * Sets the animation library of the content: the animation sets the visual types name, with the kinds and programs they use. The content
+     * starts with an empty library, which holds the engine animation kinds.
      *
      * @param animations the animation library
      * @throws IllegalStateException if the registration is closed

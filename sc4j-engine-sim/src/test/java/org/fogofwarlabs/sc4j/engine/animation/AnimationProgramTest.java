@@ -14,11 +14,12 @@ import java.util.List;
 
 /**
  * Tests the checks of the animation model: resolved labels, branch targets and successor tables of a program, the entries
- * of a set and the references of a library.
+ * of a set and the kinds, with the engine kinds first, and references of a library.
  */
 final class AnimationProgramTest {
     private static final @NotNull AnimationKind IDLE = new AnimationKind(ContentId.of("test", "idle"));
     private static final @NotNull AnimationKind WALK = new AnimationKind(ContentId.of("test", "walk"));
+    private static final int ENGINE_KIND_COUNT = AnimationKind.getEngineKinds().size();
 
     @Test
     void program_resolves_labels_and_keeps_branch_targets_inside() {
@@ -87,11 +88,15 @@ final class AnimationProgramTest {
         AnimationLibrary library = new AnimationLibrary(List.of(IDLE, WALK), List.of(program), List.of(set));
 
         AnimationLibrary reordered = new AnimationLibrary(List.of(WALK, IDLE), List.of(program), List.of(set));
+        AnimationLibrary engineNamed = new AnimationLibrary(List.of(AnimationKind.IDLE, WALK), List.of(), List.of());
 
         Assertions.assertSame(WALK, library.getKinds().find(ContentId.of("test", "walk")));
         Assertions.assertSame(set, library.getSets().find(ContentId.of("test", "unit")));
-        Assertions.assertEquals(1, library.getKinds().indexOf(WALK));
-        Assertions.assertEquals(0, reordered.getKinds().indexOf(WALK));
+        Assertions.assertEquals(AnimationKind.getEngineKinds(), AnimationLibrary.EMPTY.getKinds().getTypes());
+        Assertions.assertEquals(AnimationKind.getEngineKinds(), library.getKinds().getTypes().subList(0, ENGINE_KIND_COUNT));
+        Assertions.assertEquals(ENGINE_KIND_COUNT + 1, library.getKinds().indexOf(WALK));
+        Assertions.assertEquals(ENGINE_KIND_COUNT, reordered.getKinds().indexOf(WALK));
+        Assertions.assertEquals(ENGINE_KIND_COUNT, engineNamed.getKinds().indexOf(WALK));
         Assertions.assertEquals(0, library.getPrograms().indexOf(program));
         Assertions.assertThrows(IllegalArgumentException.class, () -> new AnimationLibrary(List.of(WALK), List.of(program), List.of(set)));
         Assertions.assertThrows(IllegalArgumentException.class, () -> new AnimationLibrary(List.of(IDLE, IDLE), List.of(program), List.of()));

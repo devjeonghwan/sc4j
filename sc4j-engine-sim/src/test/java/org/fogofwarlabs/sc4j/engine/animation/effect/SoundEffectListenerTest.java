@@ -1,0 +1,83 @@
+package org.fogofwarlabs.sc4j.engine.animation.effect;
+
+import org.fogofwarlabs.sc4j.engine.animation.AnimationScenario;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationServices;
+import org.fogofwarlabs.sc4j.engine.animation.instruction.End;
+import org.fogofwarlabs.sc4j.engine.animation.instruction.PlaySound;
+import org.fogofwarlabs.sc4j.engine.animation.instruction.Wait;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Tests the sound effect listener: it submits each sound of a tick to the simulation's effect journal, which plays it once also when a restore runs
+ * the tick again, and clears the sounds after each tick and on a restore.
+ */
+final class SoundEffectListenerTest {
+    private static final int CALL_STACK_CAPACITY = 1;
+    private static final int UNIT_X = 10;
+    private static final int UNIT_Y = 20;
+    private static final int WAIT_TICKS = 5;
+    private static final @NotNull SoundType CLICK = new SoundType(ContentId.of("test", "click"));
+
+    @Test
+    void on_tick_should_submit_each_sound_once_when_a_restore_runs_the_tick_again() throws IOException {
+        StandardSoundEffects sounds = new StandardSoundEffects();
+        AnimationScenario scenario = createScenario(sounds);
+        Simulation simulation = new Simulation(scenario.getGame());
+        TickEffects journal = simulation.getEffects();
+        List<String> played = new ArrayList<>();
+        StateSnapshotBuffer snapshot = new StateSnapshotBuffer();
+
+        scenario.spawnUnit(UNIT_X, UNIT_Y);
+        simulation.addTickListener(new SoundEffectListener(journal, (sound, x, y) -> played.add(sound.getId().getName() + " " + x + " " + y)));
+        snapshot.capture(scenario.getGame());
+        simulation.tick();
+
+        Assertions.assertEquals(List.of("click " + UNIT_X + " " + UNIT_Y), played);
+        Assertions.assertEquals(0, sounds.getCount());
+
+        simulation.restore(snapshot);
+        simulation.tick();
+        simulation.tick();
+
+        Assertions.assertEquals(List.of("click " + UNIT_X + " " + UNIT_Y), played);
+        Assertions.assertEquals(1, journal.getPlayedCount());
+        Assertions.assertEquals(1, journal.getSkippedCount());
+        Assertions.assertEquals(0, journal.getCancelledCount());
+        Assertions.assertEquals(0, sounds.getCount());
+    }
+
+    @Test
+    void on_restore_should_clear_the_sounds_of_the_rolled_back_tick() {
+        StandardSoundEffects sounds = new StandardSoundEffects();
+        AnimationScenario scenario = createScenario(sounds);
+        Simulation simulation = new Simulation(scenario.getGame());
+        SoundEffectListener listener = new SoundEffectListener(simulation.getEffects(), (sound, x, y) -> Assertions.fail("played " + sound));
+
+        scenario.spawnUnit(UNIT_X, UNIT_Y);
+        simulation.tick();
+
+        Assertions.assertEquals(1, sounds.getCount());
+
+        listener.onRestore(scenario.getGame(), 0);
+
+        Assertions.assertEquals(0, sounds.getCount());
+    }
+
+    private static @NotNull AnimationScenario createScenario(@NotNull StandardSoundEffects sounds) {
+        AnimationServices services = new AnimationServices.Builder().add(SoundEffects.class, sounds).build();
+
+        return new AnimationScenario(AnimationScenario.createProgram(List.of(new PlaySound(CLICK), new Wait(WAIT_TICKS), End.INSTANCE)), services,
+                                     CALL_STACK_CAPACITY);
+    }
+}

@@ -2,8 +2,10 @@ package org.fogofwarlabs.sc4j.engine.content.definition;
 
 import org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
+import org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
+import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -33,9 +35,13 @@ public final class MotionProperties {
      * Whether the entity accelerates while it turns.
      */
     public static final @NotNull BooleanProperty ACCELERATING_TURN = new BooleanProperty("acceleratingTurn", false);
+    /**
+     * The visual a projectile that the profile moves shows; none by default. A unit shows the visual of its unit type.
+     */
+    public static final @NotNull ReferenceProperty<VisualType> VISUAL = new ReferenceProperty<>("visual", VisualType.KIND);
 
     private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(TOP_SPEED, ACCELERATION, STOPPING_DISTANCE, TURN_RATE,
-                                                                                      ACCELERATING_TURN);
+                                                                                      ACCELERATING_TURN, VISUAL);
 
     /**
      * @return the engine properties of the kind in registration order

@@ -19,9 +19,10 @@ import java.util.*;
  * sets of its {@code animationSets} section, each set with the JSON animations of its sprite sheet.
  * <p>
  * A set with animations is also one program of the same id: the sheet's animations in file order, each a label at its first instruction. An
- * animation whose name is the name of a kind of the file is that kind's animation of the set; others are blocks to jump to or call. An object
+ * animation whose name is the name of a kind of the file or of an engine kind ({@link AnimationKind#getEngineKinds()}) is that kind's animation
+ * of the set; others are blocks to jump to or call. A bare name of an engine kind in {@code animationKinds} names the engine kind. An object
  * {@code {"label": name}} in an animation labels the next instruction and is no instruction itself. Labels are resolved in a first pass, so an
- * instruction may name a label that comes later; content ids that an instruction names, such as sound and image types, resolve through the
+ * instruction may name a label that comes later; content ids that an instruction names, such as sound and visual types, resolve through the
  * content reader.
  */
 final class PackAnimationReader {
@@ -42,6 +43,22 @@ final class PackAnimationReader {
      * The field of the frame columns of a sprite sheet definition: the number of frame numbers of its animations.
      */
     private static final @NotNull String COLUMNS_FIELD = "columns";
+
+    /**
+     * Finds the engine kind of a bare name in {@code animationKinds}.
+     *
+     * @param name the listed name
+     * @return the engine kind, or {@code null} if the name is qualified or names no engine kind
+     */
+    private static @Nullable AnimationKind findEngineKind(@NotNull String name) {
+        for (AnimationKind kind : AnimationKind.getEngineKinds()) {
+            if (kind.getId().getName().equals(name)) {
+                return kind;
+            }
+        }
+
+        return null;
+    }
 
     /**
      * Collects the instruction types of a pack reader: the engine types and the mod's.
@@ -102,6 +119,16 @@ final class PackAnimationReader {
             return new AnimationLibrary(kinds, programs, sets);
         }
 
+        Map<String, AnimationKind> kindsByName = new LinkedHashMap<>();
+
+        for (AnimationKind kind : AnimationKind.getEngineKinds()) {
+            kindsByName.put(kind.getId().getName(), kind);
+        }
+
+        for (AnimationKind kind : kinds) {
+            kindsByName.put(kind.getId().getName(), kind);
+        }
+
         JsonObjectReader objects = file.get(section) instanceof List<?> ? null : file.getObject(section);
         List<String> names = PackContentReader.getDeclaredNames(file, section);
 
@@ -119,7 +146,7 @@ final class PackAnimationReader {
             JsonObjectReader definition = JsonObjectReader.parse(this.pack.getSource().read(definitionPath), definitionPath);
 
             if (definition.has(ANIMATIONS_FIELD)) {
-                programs.add(this.readProgram(definition, id, kinds, set));
+                programs.add(this.readProgram(definition, id, kindsByName, set));
             }
 
             sets.add(set.build());
@@ -140,10 +167,10 @@ final class PackAnimationReader {
         for (int index = 0; index < names.size(); index++) {
             String name = names.get(index);
             String location = JsonObjectReader.getElementLocation(file.getLocation(section), index);
-            AnimationKind kind;
+            AnimationKind kind = findEngineKind(name);
 
             try {
-                kind = new AnimationKind(ContentId.parse(name, this.content.getNamespace()));
+                kind = kind != null ? kind : new AnimationKind(ContentId.parse(name, this.content.getNamespace()));
             } catch (IllegalArgumentException exception) {
                 throw Exceptions.newIOException(exception, "{0}: invalid animation kind {1}.", location, name);
             }
@@ -185,7 +212,7 @@ final class PackAnimationReader {
     }
 
     private @NotNull AnimationProgram readProgram(@NotNull JsonObjectReader definition, @NotNull ContentId id,
-                                                  @NotNull List<@NotNull AnimationKind> kinds, @NotNull AnimationSet.Builder set) throws IOException {
+                                                  @NotNull Map<@NotNull String, @NotNull AnimationKind> kinds, @NotNull AnimationSet.Builder set) throws IOException {
         JsonObjectReader animations = definition.getObject(ANIMATIONS_FIELD);
         int frameLimit = definition.getInt(COLUMNS_FIELD);
         Map<String, Integer> labels = new LinkedHashMap<>();
@@ -244,12 +271,11 @@ final class PackAnimationReader {
 
         AnimationProgram program = new AnimationProgram(id, instructions, programLabels);
 
-        for (AnimationKind kind : kinds) {
-            String kindName = kind.getId().getName();
-            Integer start = labels.get(kindName);
+        for (Map.Entry<String, AnimationKind> kind : kinds.entrySet()) {
+            Integer start = labels.get(kind.getKey());
 
-            if (start != null && animations.has(kindName)) {
-                set.setAnimation(kind, program, start);
+            if (start != null && animations.has(kind.getKey())) {
+                set.setAnimation(kind.getValue(), program, start);
             }
         }
 

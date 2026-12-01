@@ -7,7 +7,7 @@ import org.fogofwarlabs.sc4j.engine.client.projection.IsometricProjection;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.StandardGameView;
-import org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitSprite;
+import org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprite;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -76,7 +76,7 @@ final class DemoWorldUtilsTest {
 
             Assertions.assertNotNull(townHallType);
 
-            UnitSprite townHallSprite = sprites.findSprite(townHallType);
+            VisualSprite townHallSprite = sprites.getVisuals().findUnitSprite(townHallType);
 
             Assertions.assertNotNull(townHallSprite);
             Assertions.assertEquals(1, tiles.getDetailCount());

@@ -4,18 +4,22 @@
  * library, whose animations are the JSON animations of the pack's sprite sheets. The pack files, the manifest and the resources are read by
  * {@code resource.pack} ({@link org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets}); this package reads no picture or sound.
  * <p>
- * The animation library of a content file is its {@code animationKinds} section, an array of kind names (bare in the pack's namespace or a
- * qualified {@code other:name}), and its {@code animationSets} section, which maps the name of each set to an object with the
- * {@code spriteSheet} that holds its animations (default the set's own name), or is an array of set names. The image types of the file
- * ({@code images}) name a set by its content id ({@code animationSet}), and an animation names sound and image types by content id, so every
- * link is an id and the order of the sections is free:
+ * The animation library of a content file is its {@code animationKinds} section, an array of the names of the kinds the file adds to the
+ * engine kinds {@code idle}, {@code walk}, {@code attack} and {@code construct} (bare in the pack's namespace or a qualified
+ * {@code other:name}; a bare engine kind name names the engine kind), and its {@code animationSets} section, which maps the name of each set
+ * to an object with the {@code spriteSheet} that holds its animations (default the set's own name), or is an array of set names. The visual
+ * types of the file ({@code visuals}) name their sprite sheet ({@code spriteSheet}, default the visual's own name), its facing rows
+ * ({@code facings}, default {@code 1}) and their set by its content id ({@code animationSet}); a unit type and the motion profile of a projectile
+ * name their visual ({@code visual}). An animation names sound and visual types by content id, so every link is an id and the order of the
+ * sections is free:
  * {@snippet lang = "json":
  * {
  *   "format": 1,
- *   "animationKinds": ["idle", "walk", "attack", "death"],
+ *   "animationKinds": ["death"],
  *   "animationSets": {"footman": {}, "guard": {"spriteSheet": "footman"}, "fx_smoke": {}},
  *   "sounds": ["sword_hit"],
- *   "images": {"footman": {"animationSet": "footman"}, "fx_smoke": {"animationSet": "fx_smoke"}}
+ *   "visuals": {"footman": {"facings": 8, "animationSet": "footman"}, "fx_smoke": {"animationSet": "fx_smoke"}},
+ *   "units": {"footman": {"visual": "footman"}}
  * }
  *}
  * A set whose sprite sheet definition has {@code animations} is also one animation program of the set's id, the sheet's animations in file
@@ -29,12 +33,13 @@
  *   }
  * }
  *}
- * An animation whose name is the name of a kind of the file is that kind's animation of the set. A {@code frame} number is a column
- * ({@code 0} up to {@code columns - 1}); which row is shown, for example the facing, is up to the content. One instruction is one object with
+ * An animation whose name is the name of an engine kind or of a kind of the file is that kind's animation of the set. A {@code frame} number
+ * is a column ({@code 0} up to {@code columns - 1}); the row is the facing, which the client picks from the entity's heading when the visual
+ * has more than one facing row. One instruction is one object with
  * one keyword: {@code frame}, {@code wait}, {@code waitRandom} {@code [a, b]}, {@code jump} label, {@code randomJump} label with
  * {@code chance} (in {@code 256}), {@code call} label, {@code return true}, {@code end true}, {@code sound} sound type id,
- * {@code spawnOverlay} image type id with optional {@code x} and {@code y}, {@code attack} slot number or {@code "primary"} or
- * {@code "secondary"}, and {@code move} distance. A label is the name of an animation of the same sheet or an inline
+ * {@code spawnOverlay} visual type id with optional {@code x} and {@code y}, {@code attack} weapon mount index (among the unit's
+ * {@code weapons}), and {@code move} distance in world units. A label is the name of an animation of the same sheet or an inline
  * {@code {"label": name}}. A mod adds keywords with {@link org.fogofwarlabs.sc4j.engine.pack.PackInstructionType}.
  * <p>
  * The content definitions file ({@link org.fogofwarlabs.sc4j.engine.pack.PackContentReader#read}, format {@code 1}) defines content types,
@@ -65,7 +70,7 @@
  *   "requirements": {"farmer": [{"actor": "hall"}], "barracks": [{"actor": "farmer"}, {"completed": "hall"}]}
  * }
  *}
- * The engine sections are {@code units}, {@code weapons}, {@code motionProfiles}, {@code sprites}, {@code images}, {@code upgrades}, {@code techs},
+ * The engine sections are {@code units}, {@code weapons}, {@code motionProfiles}, {@code visuals}, {@code upgrades}, {@code techs},
  * {@code orders}, {@code sounds}, {@code factions}, {@code resourceKinds}, {@code damageKinds}, {@code unitTags}, {@code movementLayers} and
  * {@code capacityKinds}, beside the animation sections {@code animationKinds} and {@code animationSets} above; their fields are the engine properties
  * ({@code UnitProperties} and the other property declarations of {@code content.definition}). A value is written by the family of its property: an

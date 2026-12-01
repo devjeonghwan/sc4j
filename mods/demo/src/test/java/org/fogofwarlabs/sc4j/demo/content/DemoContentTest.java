@@ -3,9 +3,16 @@ package org.fogofwarlabs.sc4j.demo.content;
 import org.fogofwarlabs.sc4j.engine.animation.*;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.PlaySound;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.ShowFrame;
+import org.fogofwarlabs.sc4j.engine.animation.instruction.Wait;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.VisualProperties;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
@@ -16,6 +23,7 @@ import org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -26,8 +34,9 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 /**
- * Tests the demo's standard data pack as the game reads it: every sprite sheet with its layers, the animations of every sheet, the
- * synthesized sound effects and music, the body font, and a shadow on every frame of a sheet with a shadow layer.
+ * Tests the demo's standard data pack as the game reads it: every sprite sheet with its layers, the animations of every sheet with the
+ * engine kinds their names bind, the construct stages of the buildings over their build time, the synthesized sound effects and music, the
+ * body font, and a shadow on every frame of a sheet with a shadow layer.
  */
 final class DemoContentTest {
     private static final @NotNull List<@NotNull String> UNITS = List.of("tiller", "pikeward", "longeye", "grubber", "cleaver", "stonehurler");
@@ -59,6 +68,7 @@ final class DemoContentTest {
     private static final int FACINGS = 8;
     private static final int UNIT_FRAMES = 8;
     private static final int BUILDING_FRAMES = 5;
+    private static final int CONSTRUCT_STAGES = 3;
     private static final int FIRST_PRINTABLE = 0x20;
     private static final int LAST_PRINTABLE = 0x7E;
     private static final int LINE_HEIGHT = 20;
@@ -120,7 +130,7 @@ final class DemoContentTest {
                 String role = UNITS.contains(id) ? "unit" : BUILDINGS.contains(id) ? "building" : "other";
 
                 for (String kindName : KINDS.get(role)) {
-                    AnimationKind kind = library.getKinds().find(ContentId.of(set.getId().getNamespace(), kindName));
+                    AnimationKind kind = findKind(library, set.getId().getNamespace(), kindName);
 
                     Assertions.assertNotNull(kind, kindName);
 
@@ -146,6 +156,43 @@ final class DemoContentTest {
 
                     Assertions.assertTrue(shownFrames > 0, id + " " + kindName);
                 }
+            }
+        }
+    }
+
+    @Test
+    void building_construct_animations_wait_a_third_of_the_build_time_per_stage() throws IOException {
+        try (DemoContent content = DemoContent.open(DemoContentTest.class.getClassLoader())) {
+            ContentRegistry registry = new ContentRegistry();
+
+            content.register(registry);
+
+            ContentDefinition definition = registry.build();
+
+            for (String id : BUILDINGS) {
+                TypeDefinition<UnitType> buildingDefinition = definition.getDefinition(content.requireUnitType(id));
+                VisualType visual = buildingDefinition.get(UnitProperties.VISUAL);
+                Integer buildTime = buildingDefinition.get(UnitProperties.BUILD_TIME);
+
+                Assertions.assertNotNull(visual, id);
+                Assertions.assertNotNull(buildTime, id);
+
+                AnimationSet set = definition.getDefinition(visual).get(VisualProperties.ANIMATION_SET);
+
+                Assertions.assertNotNull(set, id);
+
+                AnimationProgram program = set.getProgram(AnimationKind.CONSTRUCT);
+                List<Integer> waits = new ArrayList<>();
+
+                Assertions.assertNotNull(program, id);
+
+                for (int position = set.getStartPosition(AnimationKind.CONSTRUCT); waits.size() < CONSTRUCT_STAGES - 1; position++) {
+                    if (program.get(position) instanceof Wait wait) {
+                        waits.add(wait.getTicks());
+                    }
+                }
+
+                Assertions.assertEquals(List.of(buildTime / CONSTRUCT_STAGES, buildTime / CONSTRUCT_STAGES), waits, id);
             }
         }
     }
@@ -264,5 +311,14 @@ final class DemoContentTest {
         }
 
         return covered;
+    }
+
+    /**
+     * Finds the kind an animation name of the pack binds: the engine kind of a bare engine kind name, else the kind of the pack's namespace.
+     */
+    private static @Nullable AnimationKind findKind(@NotNull AnimationLibrary library, @NotNull String namespace, @NotNull String name) {
+        AnimationKind engineKind = library.getKinds().find(ContentId.of(ContentId.ENGINE_NAMESPACE, name));
+
+        return engineKind != null ? engineKind : library.getKinds().find(ContentId.of(namespace, name));
     }
 }

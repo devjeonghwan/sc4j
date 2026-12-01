@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
@@ -148,7 +149,27 @@ public interface UnitView {
     }
 
     /**
-     * Returns whether the unit moves, for its picture. The default does not move.
+     * Returns the visual type the unit shows, from the visual state of the animation system. The default shows none, a unit drawn as its
+     * footprint.
+     *
+     * @return the visual type, or {@code null} for none
+     */
+    default @Nullable VisualType getVisualType() {
+        return null;
+    }
+
+    /**
+     * Returns the frame the unit's visual shows, from the visual state of the animation system; the picture's facing row comes from the
+     * heading. The default shows frame {@code 0}.
+     *
+     * @return the frame number
+     */
+    default int getVisualFrame() {
+        return 0;
+    }
+
+    /**
+     * Returns whether the unit moves. The default does not move.
      *
      * @return {@code true} if the unit moves, {@code false} otherwise
      */
@@ -157,7 +178,7 @@ public interface UnitView {
     }
 
     /**
-     * Returns whether the unit attacks a target in its range, for its picture. The default does not attack.
+     * Returns whether the unit attacks a target in its range. The default does not attack.
      *
      * @return {@code true} if the unit attacks, {@code false} otherwise
      */

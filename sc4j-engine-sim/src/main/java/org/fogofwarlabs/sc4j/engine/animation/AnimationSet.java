@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds the animations of one visual: for each {@link AnimationKind} it has, the program and the position the animation starts at. An image
+ * Holds the animations of one visual: for each {@link AnimationKind} it has, the program and the position the animation starts at. A visual
  * type names its set by the set's content id; the library that registers a set owns its index.
  * <p>
  * A set has few animations; the lookups by kind compare the kinds of the set in the order they were added and run when an animation starts,

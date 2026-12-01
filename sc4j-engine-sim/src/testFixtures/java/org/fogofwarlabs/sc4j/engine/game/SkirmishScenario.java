@@ -1,5 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
+import org.fogofwarlabs.sc4j.engine.animation.AnimationInstruction;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationSet;
+import org.fogofwarlabs.sc4j.engine.animation.instruction.Jump;
+import org.fogofwarlabs.sc4j.engine.animation.instruction.ShowFrame;
+import org.fogofwarlabs.sc4j.engine.animation.instruction.Wait;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.collision.StandardCollisionSystem;
 import org.fogofwarlabs.sc4j.engine.combat.*;
@@ -12,6 +19,7 @@ import org.fogofwarlabs.sc4j.engine.content.definition.*;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
+import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
@@ -21,6 +29,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
 import org.fogofwarlabs.sc4j.engine.content.value.Footprint;
@@ -58,6 +67,7 @@ import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -65,7 +75,8 @@ import java.util.List;
  * has a worker, a town hall that is the drop-off and provides supply, a supply building, a production building, a melee and a ranged fighting
  * unit; both gather gold from neutral gold mines. The requirement graph: the production building needs a completed town hall, a building needs
  * a worker as its builder, a worker needs the town hall and a fighting unit the production building of its faction as its producer. A scout
- * without faction or weapon serves the commands of a person.
+ * without faction or weapon serves the commands of a person. The workers, buildings and fighting units show the figure visual, whose animation
+ * set has an animation of each engine animation kind that shows its own frame; the scout and the gold mine have no visual.
  */
 public final class SkirmishScenario {
     /**
@@ -89,6 +100,22 @@ public final class SkirmishScenario {
      * The number of entries a producer's queue holds.
      */
     public static final int QUEUE_CAPACITY = 5;
+    /**
+     * The frame the figure visual shows in its {@link AnimationKind#IDLE} animation.
+     */
+    public static final int IDLE_FRAME = 0;
+    /**
+     * The frame the figure visual shows in its {@link AnimationKind#WALK} animation.
+     */
+    public static final int WALK_FRAME = 1;
+    /**
+     * The frame the figure visual shows in its {@link AnimationKind#ATTACK} animation.
+     */
+    public static final int ATTACK_FRAME = 2;
+    /**
+     * The frame the figure visual shows in its {@link AnimationKind#CONSTRUCT} animation.
+     */
+    public static final int CONSTRUCT_FRAME = 3;
 
     private static final int UNIT_LIMIT = 400;
     private static final int ORDER_LIMIT = 800;
@@ -115,6 +142,8 @@ public final class SkirmishScenario {
     private static final int REACH = 6;
     private static final int RESOURCE_SEARCH_RANGE = 640;
     private static final int ARRIVAL_DISTANCE = 24;
+    private static final int FIGURE_WAIT = 4;
+    private static final int FIGURE_BLOCK_LENGTH = 3;
 
     static {
         MOTION_MODEL = new MotionModel.Builder(DIRECTION_COUNT).setInstantStopSpeed(INSTANT_STOP_SPEED)
@@ -143,6 +172,33 @@ public final class SkirmishScenario {
         }
 
         return unit;
+    }
+
+    /**
+     * Creates the program of the figure visual: for each frame a block that shows it, waits and loops.
+     */
+    private static @NotNull AnimationProgram createFigureProgram() {
+        List<AnimationInstruction> instructions = new ArrayList<>();
+
+        for (int frame : new int[]{IDLE_FRAME, WALK_FRAME, ATTACK_FRAME, CONSTRUCT_FRAME}) {
+            instructions.add(new ShowFrame(frame));
+            instructions.add(new Wait(FIGURE_WAIT));
+            instructions.add(new Jump(frame * FIGURE_BLOCK_LENGTH));
+        }
+
+        return new AnimationProgram(ContentId.of("test", "figure"), instructions, List.of());
+    }
+
+    /**
+     * Creates the animation set of the figure visual: each engine animation kind starts at the block of its frame.
+     */
+    private static @NotNull AnimationSet createFigureSet(@NotNull AnimationProgram program) {
+        return new AnimationSet.Builder(ContentId.of("test", "figure"))
+                .setAnimation(AnimationKind.IDLE, program, IDLE_FRAME * FIGURE_BLOCK_LENGTH)
+                .setAnimation(AnimationKind.WALK, program, WALK_FRAME * FIGURE_BLOCK_LENGTH)
+                .setAnimation(AnimationKind.ATTACK, program, ATTACK_FRAME * FIGURE_BLOCK_LENGTH)
+                .setAnimation(AnimationKind.CONSTRUCT, program, CONSTRUCT_FRAME * FIGURE_BLOCK_LENGTH)
+                .build();
     }
 
     private final @NotNull ResourceKind gold;
@@ -181,6 +237,9 @@ public final class SkirmishScenario {
     private final @NotNull UnitType brute;
     private final @NotNull UnitType slinger;
     private final @NotNull UnitType scout;
+    private final @NotNull AnimationProgram figureProgram;
+    private final @NotNull AnimationSet figureSet;
+    private final @NotNull VisualType figure;
     private final @NotNull TableUnitBounds bounds;
 
     /**
@@ -223,6 +282,9 @@ public final class SkirmishScenario {
         this.brute           = new UnitType(ContentId.of("test", "brute"));
         this.slinger         = new UnitType(ContentId.of("test", "slinger"));
         this.scout           = new UnitType(ContentId.of("test", "scout"));
+        this.figureProgram   = createFigureProgram();
+        this.figureSet       = createFigureSet(this.figureProgram);
+        this.figure          = new VisualType(ContentId.of("test", "figure"));
         this.bounds          = new TableUnitBounds();
     }
 
@@ -333,6 +395,55 @@ public final class SkirmishScenario {
     }
 
     /**
+     * @return the melee fighting unit of the wardens, whose weapon has no projectile
+     */
+    public @NotNull UnitType getSpearman() {
+        return this.spearman;
+    }
+
+    /**
+     * @return the ranged fighting unit of the wardens, whose weapon launches a projectile
+     */
+    public @NotNull UnitType getArcher() {
+        return this.archer;
+    }
+
+    /**
+     * @return the melee fighting unit of the raiders
+     */
+    public @NotNull UnitType getBrute() {
+        return this.brute;
+    }
+
+    /**
+     * @return the scout, which has no visual
+     */
+    public @NotNull UnitType getScout() {
+        return this.scout;
+    }
+
+    /**
+     * @return the figure visual of the workers, buildings and fighting units
+     */
+    public @NotNull VisualType getFigure() {
+        return this.figure;
+    }
+
+    /**
+     * @return the program of the figure visual, which an animation library of the content holds
+     */
+    public @NotNull AnimationProgram getFigureProgram() {
+        return this.figureProgram;
+    }
+
+    /**
+     * @return the animation set of the figure visual, which an animation library of the content holds
+     */
+    public @NotNull AnimationSet getFigureSet() {
+        return this.figureSet;
+    }
+
+    /**
      * Creates the game definition builder of a skirmish on a terrain: the content, every engine default system and the tick phases. The
      * definition serves one game, since its systems are created with it.
      *
@@ -423,6 +534,8 @@ public final class SkirmishScenario {
                                                                                    .set(ResourceKindProperties.GATHER_TIME, GATHER_TIME)
                                                                                    .build());
         content.register(this.supply, new TypeDefinition.Builder<>(CapacityKind.KIND).set(CapacityKindProperties.PER_FACTION, true).build());
+        content.setAnimations(new AnimationLibrary(List.of(), List.of(this.figureProgram), List.of(this.figureSet)));
+        content.register(this.figure, new TypeDefinition.Builder<>(VisualType.KIND).set(VisualProperties.ANIMATION_SET, this.figureSet).build());
 
         for (OrderType order : List.of(this.idle, this.guard, this.move, this.stop, this.attack, this.attackMove, this.patrol, this.holdPosition,
                                        this.gather, this.returnResources, this.build)) {
@@ -519,7 +632,8 @@ public final class SkirmishScenario {
                    .set(UnitProperties.SIGHT_RANGE, 7)
                    .set(UnitProperties.COST, ResourceCost.of(this.gold, cost))
                    .set(UnitProperties.BUILD_TIME, buildTime)
-                   .set(UnitProperties.CAPACITY_USED, TypeAmounts.of(this.supply, 1));
+                   .set(UnitProperties.CAPACITY_USED, TypeAmounts.of(this.supply, 1))
+                   .set(UnitProperties.VISUAL, this.figure);
     }
 
     private @NotNull TypeDefinition.Builder<UnitType> createFighter(@NotNull Faction faction, @NotNull MotionProfile motionProfile, int hitPoints,
@@ -537,7 +651,8 @@ public final class SkirmishScenario {
                    .set(UnitProperties.SIGHT_RANGE, 8)
                    .set(UnitProperties.COST, ResourceCost.of(this.gold, cost))
                    .set(UnitProperties.BUILD_TIME, buildTime)
-                   .set(UnitProperties.FOOTPRINT, Footprint.of(tiles, tiles));
+                   .set(UnitProperties.FOOTPRINT, Footprint.of(tiles, tiles))
+                   .set(UnitProperties.VISUAL, this.figure);
     }
 
     private @NotNull TypeDefinition.Builder<WeaponType> createWeapon(int damage, int cooldown, int range) {

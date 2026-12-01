@@ -3,6 +3,17 @@ package org.fogofwarlabs.sc4j.demo.rules;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationServices;
+import org.fogofwarlabs.sc4j.engine.animation.effect.MovementEffects;
+import org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffects;
+import org.fogofwarlabs.sc4j.engine.animation.effect.StandardMovementEffects;
+import org.fogofwarlabs.sc4j.engine.animation.effect.StandardSoundEffects;
+import org.fogofwarlabs.sc4j.engine.animation.effect.StandardWeaponEffects;
+import org.fogofwarlabs.sc4j.engine.animation.effect.WeaponEffects;
+import org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem;
+import org.fogofwarlabs.sc4j.engine.animation.system.ProjectileVisualBinding;
+import org.fogofwarlabs.sc4j.engine.animation.system.StandardAnimationSystem;
+import org.fogofwarlabs.sc4j.engine.animation.system.UnitVisualBinding;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.collision.StandardCollisionSystem;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
@@ -63,7 +74,10 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * The demo's games run {@value #TICK_MILLISECONDS} milliseconds per tick at normal speed ({@link #TICK_RATE}).
  * <p>
- * Tick phases in order: computer players, orders, production, movement, collision, projectiles, visibility, triggers.
+ * Animations: the engine animation system plays the animations of the unit and projectile visuals by what the units do, with the engine
+ * default effects.
+ * <p>
+ * Tick phases in order: computer players, orders, production, movement, collision, projectiles, visibility, triggers, animations.
  */
 public final class DemoRules {
     /**
@@ -202,6 +216,7 @@ public final class DemoRules {
                .useSystem(TriggerSystem.KEY, this::createTriggers)
                .useSystem(ComputerPlayerSystem.KEY,
                           context -> new StandardComputerPlayerSystem(StandardComputerController.createFactory(this.computerSettings)))
+               .useSystem(AnimationSystem.KEY, context -> this.createAnimations())
                .addHook(CollisionSystem.BLOCKING, context -> (StandardHarvestSystem) context.require(HarvestSystem.KEY))
                .addTickPhase(ComputerPlayerSystem.KEY)
                .addTickPhase(OrderSystem.KEY, system -> (StandardOrderSystem) system)
@@ -210,9 +225,22 @@ public final class DemoRules {
                .addTickPhase(CollisionSystem.KEY, system -> (StandardCollisionSystem) system)
                .addTickPhase(ProjectileSystem.KEY, system -> (StandardProjectileSystem) system)
                .addTickPhase(VisibilitySystem.KEY, system -> (StandardVisibilitySystem) system)
-               .addTickPhase(TriggerSystem.KEY);
+               .addTickPhase(TriggerSystem.KEY)
+               .addTickPhase(AnimationSystem.KEY);
 
         this.content.register(builder.getContent());
+    }
+
+    private @NotNull StandardAnimationSystem createAnimations() {
+        AnimationServices services = new AnimationServices.Builder().add(SoundEffects.class, new StandardSoundEffects())
+                                                                    .add(MovementEffects.class, new StandardMovementEffects(this.motionModel))
+                                                                    .add(WeaponEffects.class, new StandardWeaponEffects())
+                                                                    .build();
+
+        return new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding())
+                                                    .addBinding(new ProjectileVisualBinding())
+                                                    .setServices(services)
+                                                    .build();
     }
 
     private @NotNull StandardTriggerSystem createTriggers(@NotNull SystemContext context) {

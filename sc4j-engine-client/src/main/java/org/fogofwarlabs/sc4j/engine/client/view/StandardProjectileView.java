@@ -1,7 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.client.view;
 
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
+import org.fogofwarlabs.sc4j.engine.animation.system.VisualState;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
+import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
@@ -15,6 +17,7 @@ import org.jetbrains.annotations.Nullable;
 public final class StandardProjectileView implements ProjectileView {
     private final @NotNull EntityPool<@NotNull Projectile> pool;
     private final @NotNull MotionState motion;
+    private final @Nullable VisualState visuals;
     private final @NotNull Projectile projectile;
 
     /**
@@ -22,11 +25,14 @@ public final class StandardProjectileView implements ProjectileView {
      *
      * @param pool       the game's projectile pool
      * @param motion     the motion state of the projectiles
+     * @param visuals    the visual state of the projectiles, or {@code null} for a game whose animation system does not animate them
      * @param projectile the projectile of one slot of the pool
      */
-    public StandardProjectileView(@NotNull EntityPool<@NotNull Projectile> pool, @NotNull MotionState motion, @NotNull Projectile projectile) {
+    public StandardProjectileView(@NotNull EntityPool<@NotNull Projectile> pool, @NotNull MotionState motion, @Nullable VisualState visuals,
+                                  @NotNull Projectile projectile) {
         this.pool       = pool;
         this.motion     = motion;
+        this.visuals    = visuals;
         this.projectile = projectile;
     }
 
@@ -47,11 +53,31 @@ public final class StandardProjectileView implements ProjectileView {
     }
 
     /**
-     * @return the motion profile of the projectile, which names its picture, or {@code null} if it has none
+     * @return the motion profile of the projectile, which names its visual, or {@code null} if it has none
      */
     @Override
     public @Nullable MotionProfile getMotionProfile() {
         return this.motion.getMotionProfile(this.projectile);
+    }
+
+    /**
+     * @return the visual type the projectile shows, from the visual state of the animation system, or {@code null} for none
+     */
+    @Override
+    public @Nullable VisualType getVisualType() {
+        VisualState attachedVisuals = this.visuals;
+
+        return attachedVisuals != null ? attachedVisuals.getVisualType(this.projectile) : null;
+    }
+
+    /**
+     * @return the frame the projectile's visual shows, from the visual state of the animation system; the facing row comes from the heading
+     */
+    @Override
+    public int getVisualFrame() {
+        VisualState attachedVisuals = this.visuals;
+
+        return attachedVisuals != null ? attachedVisuals.getFrame(this.projectile) : 0;
     }
 
     /**

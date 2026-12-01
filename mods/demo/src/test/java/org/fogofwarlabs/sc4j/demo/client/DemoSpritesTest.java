@@ -14,7 +14,7 @@ import org.fogofwarlabs.sc4j.engine.client.world.layer.ProjectileSpriteLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.TilesetLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.UnitSpriteLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView;
-import org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitSprite;
+import org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprite;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
@@ -36,8 +36,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the demo's sprites in a computer game drawn offscreen: a building under construction shows the foundation, the timber frame and the
- * half walls over the thirds of its build time, then the done building; a projectile's flight ends in its impact effect.
+ * Tests the demo's sprites in a computer game drawn offscreen: the construct animation of a building shows the foundation, the timber frame
+ * and the half walls over the thirds of its build time, then the done building; a projectile's flight ends in its impact effect.
  */
 final class DemoSpritesTest {
     private static final int WIDTH = 960;
@@ -101,17 +101,17 @@ final class DemoSpritesTest {
 
             Assertions.assertNotNull(type);
 
-            UnitSprite sprite = sprites.findSprite(type);
+            VisualSprite sprite = sprites.getVisuals().findUnitSprite(type);
             List<Integer> columns = new ArrayList<>();
 
             Assertions.assertNotNull(sprite);
 
             while (building.getConstructionProgress() < UnitView.COMPLETE && building.isPlaced() && building.getType() == type) {
-                columns.add(sprite.selectFrame(building, UP, view.getGameTime()));
+                columns.add(sprite.selectFrame(building.getVisualFrame(), UP));
                 simulation.tick();
             }
 
-            Assertions.assertEquals(DONE_COLUMN, sprite.selectFrame(building, UP, view.getGameTime()), "the done building");
+            Assertions.assertEquals(DONE_COLUMN, sprite.selectFrame(building.getVisualFrame(), UP), "the done building");
 
             for (int column = 0; column < STAGES; column++) {
                 int stage = column;
@@ -154,8 +154,8 @@ final class DemoSpritesTest {
             camera.centerOn(flying.getX(), flying.getY());
 
             try (TilesetLayer terrain = DemoWorldUtils.createTerrainLayer(canvas, view, scenario.getContent(), map, tiles);
-                 UnitSpriteLayer units = new UnitSpriteLayer(canvas, view, sprites::findSprite);
-                 ProjectileSpriteLayer projectiles = new ProjectileSpriteLayer(canvas, view, sprites::findProjectileSprite)) {
+                 UnitSpriteLayer units = new UnitSpriteLayer(canvas, view, sprites.getVisuals());
+                 ProjectileSpriteLayer projectiles = new ProjectileSpriteLayer(canvas, view, sprites.getVisuals(), sprites::findImpact)) {
                 WorldView world = new WorldView(List.of(terrain, units, projectiles));
 
                 draw(canvas, viewport, world);

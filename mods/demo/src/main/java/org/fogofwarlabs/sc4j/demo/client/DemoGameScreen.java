@@ -210,8 +210,8 @@ public final class DemoGameScreen implements AutoCloseable {
         this.focus   = focus;
 
         this.terrain     = DemoWorldUtils.createTerrainLayer(canvas, view, demo.getContent(), map, tiles);
-        this.units       = new UnitSpriteLayer(canvas, view, demo.getSprites()::findSprite);
-        this.projectiles = new ProjectileSpriteLayer(canvas, view, demo.getSprites()::findProjectileSprite);
+        this.units       = new UnitSpriteLayer(canvas, view, demo.getSprites().getVisuals());
+        this.projectiles = new ProjectileSpriteLayer(canvas, view, demo.getSprites().getVisuals(), demo.getSprites()::findImpact);
         this.screen      = new GameScreen(session, view, canvas, layers, demo.getFont(), projection, new TerrainColors(), this.terrain, viewport -> {
             this.units.draw(viewport);
             this.projectiles.draw(viewport);

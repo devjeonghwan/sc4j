@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.client.view;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem;
+import org.fogofwarlabs.sc4j.engine.animation.system.VisualState;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
@@ -55,6 +57,7 @@ public final class StandardGameView implements GameView {
     private final @NotNull List<@NotNull Unit> unitList;
 
     private final @Nullable MotionState projectileMotion;
+    private final @Nullable VisualState projectileVisuals;
     private final @Nullable StandardProjectileView @NotNull [] projectileViews;
     private final @NotNull List<@NotNull ProjectileView> projectiles;
     private final @NotNull List<@NotNull ProjectileView> projectileList;
@@ -116,11 +119,13 @@ public final class StandardGameView implements GameView {
         this.unitList  = Collections.unmodifiableList(this.units);
 
         ProjectileSystem projectileSystem = game.findSystem(ProjectileSystem.KEY);
+        AnimationSystem animation = game.findSystem(AnimationSystem.KEY);
 
-        this.projectileMotion = projectileSystem != null ? projectileSystem.getMotionState() : null;
-        this.projectileViews  = new StandardProjectileView[game.getPool(Projectile.KIND).getCapacity() + 1];
-        this.projectiles      = new ArrayList<>();
-        this.projectileList   = Collections.unmodifiableList(this.projectiles);
+        this.projectileMotion  = projectileSystem != null ? projectileSystem.getMotionState() : null;
+        this.projectileVisuals = animation != null ? animation.findVisuals(Projectile.KIND) : null;
+        this.projectileViews   = new StandardProjectileView[game.getPool(Projectile.KIND).getCapacity() + 1];
+        this.projectiles       = new ArrayList<>();
+        this.projectileList    = Collections.unmodifiableList(this.projectiles);
     }
 
     /**
@@ -213,7 +218,7 @@ public final class StandardGameView implements GameView {
             StandardProjectileView view = this.projectileViews[index];
 
             if (view == null) {
-                view = new StandardProjectileView(pool, motion, projectile);
+                view = new StandardProjectileView(pool, motion, this.projectileVisuals, projectile);
 
                 this.projectileViews[index] = view;
             }

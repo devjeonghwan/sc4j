@@ -192,7 +192,7 @@ public final class ContentDefinition implements ContentSchema {
     }
 
     /**
-     * @return the animation library: the sets the image types name, with their kinds and programs
+     * @return the animation library: the sets the visual types name, with their kinds and programs
      */
     public @NotNull AnimationLibrary getAnimations() {
         return this.animations;

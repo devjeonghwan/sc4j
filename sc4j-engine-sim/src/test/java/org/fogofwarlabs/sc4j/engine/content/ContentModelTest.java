@@ -59,8 +59,7 @@ final class ContentModelTest {
     private final @NotNull UnitType grunt;
     private final @NotNull WeaponType sword;
     private final @NotNull MotionProfile walker;
-    private final @NotNull SpriteType footmanSprite;
-    private final @NotNull ImageType footmanImage;
+    private final @NotNull VisualType footmanVisual;
     private final @NotNull UpgradeType shields;
     private final @NotNull TechType rally;
     private final @NotNull OrderType attack;
@@ -77,8 +76,7 @@ final class ContentModelTest {
         this.grunt         = new UnitType(ContentId.of("test", "grunt"));
         this.sword         = new WeaponType(ContentId.of("test", "sword"));
         this.walker        = new MotionProfile(ContentId.of("test", "walker"));
-        this.footmanSprite = new SpriteType(ContentId.of("test", "footman-sprite"));
-        this.footmanImage  = new ImageType(ContentId.of("test", "footman-image"));
+        this.footmanVisual = new VisualType(ContentId.of("test", "footman-visual"));
         this.shields       = new UpgradeType(ContentId.of("test", "shields"));
         this.rally         = new TechType(ContentId.of("test", "rally"));
         this.attack        = new OrderType(ContentId.of("test", "attack"));
@@ -157,8 +155,7 @@ final class ContentModelTest {
                                                                                 .add(FactionProperties.START_UNITS, this.peasant).build());
         content.register(this.orcs, new TypeDefinition.Builder<>(Faction.KIND).add(FactionProperties.RESOURCE_KINDS, this.gold).build());
         content.register(this.clash, new TypeDefinition.Builder<>(SoundType.KIND).set(SoundProperties.VOLUME, 100).build());
-        content.register(this.footmanImage);
-        content.register(this.footmanSprite, new TypeDefinition.Builder<>(SpriteType.KIND).set(SpriteProperties.IMAGE, this.footmanImage).build());
+        content.register(this.footmanVisual, new TypeDefinition.Builder<>(VisualType.KIND).set(VisualProperties.FACINGS, 8).build());
         content.register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 4).build());
         content.register(this.shields, new TypeDefinition.Builder<>(UpgradeType.KIND).set(UpgradeProperties.FACTION, this.humans)
                                                                                      .set(UpgradeProperties.MAXIMUM_LEVEL, 1)
@@ -182,6 +179,7 @@ final class ContentModelTest {
                                                                                                      .set(UnitProperties.SIGHT_RANGE, footmanSightRange)
                                                                                                      .set(UnitProperties.WEAPONS, List.of(WeaponMount.of(this.sword)))
                                                                                                      .set(UnitProperties.COST, ResourceCost.of(this.gold, FOOTMAN_GOLD))
+                                                                                                     .set(UnitProperties.VISUAL, this.footmanVisual)
                                                                                                      .build();
 
         content.register(this.footman, footmanDefinition);

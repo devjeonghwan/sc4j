@@ -1,123 +1,182 @@
 package org.fogofwarlabs.sc4j.engine.animation.system;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.animation.AnimationEffects;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationService;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationServices;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationSet;
-import org.fogofwarlabs.sc4j.engine.animation.AnimationTarget;
-import org.fogofwarlabs.sc4j.engine.animation.Image;
-import org.fogofwarlabs.sc4j.engine.content.definition.ImageProperties;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.definition.VisualProperties;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
-import org.fogofwarlabs.sc4j.engine.content.type.ImageType;
+import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
+import org.fogofwarlabs.sc4j.engine.entity.Entity;
+import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.state.StateHash;
-import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * Runs the animation programs of the engine image pool. It is the engine default {@link AnimationSystem} and its own
- * tick phase: a mod registers it under {@link AnimationSystem#KEY} and adds the phase where the animations run in its
- * tick.
+ * Gives the entities of the bound kinds their visuals and runs their animations, the engine default {@link AnimationSystem} and its own tick
+ * phase: a game registers it under {@link AnimationSystem#KEY} and adds the phase where the animations run in its tick, usually after every
+ * phase that changes what the units do.
  * {@snippet :
- * builder.useSystem(AnimationSystem.KEY, context -> new StandardAnimationSystem(effects, 1, AnimationRunner.DEFAULT_INSTRUCTION_LIMIT));
+ * AnimationServices services = new AnimationServices.Builder()
+ *         .add(SoundEffects.class, new StandardSoundEffects())
+ *         .add(MovementEffects.class, new StandardMovementEffects(motionModel))
+ *         .add(WeaponEffects.class, new StandardWeaponEffects())
+ *         .build();
+ *
+ * builder.useSystem(AnimationSystem.KEY, context -> new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding())
+ *                                                                                         .addBinding(new ProjectileVisualBinding())
+ *                                                                                         .setServices(services)
+ *                                                                                         .build());
  * builder.addTickPhase(AnimationSystem.KEY);
  *}
+ * The services belong to one game, so the system factory creates them for each game.
  * <p>
- * The animations come from the content's animation library; an image runs the set its image type names in the image type table
- * ({@link ImageProperties#ANIMATION_SET}). A shown frame sets {@link Image#setFrameIndex}. The state holds one entry per image index
- * ({@code 0} unused) and is created when the system is attached. A system that allocates an image starts its animation ({@link #play}) or stops it
- * ({@link #stop}) before the image's first tick, because a reused slot keeps the running animation of its previous
- * use.
+ * Each {@link VisualBinding} names a kind the system animates; the system declares the visual columns of that kind ({@link VisualState}) when
+ * the game has a pool of it. Every tick the phase goes through the bound kinds in binding order and the used slots of each pool in pool order,
+ * taking the next slot before each entity, so an update may free its own entity. For each entity it gives the entity the visual type the binding
+ * finds (a new visual type starts at frame {@code 0} without animation, which is how a new or reused slot gets its visual), starts the
+ * animation the binding selects when it differs from the started one ({@link AnimationKind#IDLE} for a kind the entity's set does not have), and
+ * updates the entity's program. The set of an entity is the set its visual type names ({@link VisualProperties#ANIMATION_SET}).
  * <p>
- * Determinism contract: the phase updates the used image slots in pool order, taking the next slot before each update,
- * so an update may free its own image; the system mixes the whole animation state into the state hash.
+ * Determinism contract: the bindings read game state only; the programs draw from the game generator and change the game only through the
+ * effect services; the visual state is columns of the pools, hashed and snapshotted with them.
  */
-public final class StandardAnimationSystem implements AnimationSystem, StateHashContributor, SnapshotContributor {
+public final class StandardAnimationSystem implements AnimationSystem {
     /**
-     * Shows frames on the images of the engine pool.
+     * The number of return positions each call stack holds unless the builder sets another capacity.
      */
-    private static final class ImageTarget implements AnimationTarget {
+    public static final int DEFAULT_CALL_STACK_CAPACITY = 1;
+
+    /**
+     * Builds {@link StandardAnimationSystem} instances.
+     */
+    public static final class Builder {
+        private final @NotNull List<@NotNull VisualBinding<?>> bindings;
+        private @NotNull AnimationServices services;
+
+        private int callStackCapacity;
+        private int instructionLimit;
+
         /**
-         * Shows a frame on an animated image.
-         *
-         * @param image the animated image
-         * @param frame the frame number of the animation; how it maps to a picture (direction, mirroring) is up to the owner
+         * Creates a {@link Builder} instance of a system that animates no kind, without effect services, with call stacks of
+         * {@value StandardAnimationSystem#DEFAULT_CALL_STACK_CAPACITY} and updates of at most {@value AnimationRunner#DEFAULT_INSTRUCTION_LIMIT}
+         * instructions.
          */
-        @Override
-        public void showFrame(@NotNull Image image, int frame) {
-            image.setFrameIndex(frame);
+        public Builder() {
+            this.bindings = new ArrayList<>();
+            this.services = new AnimationServices.Builder().build();
+
+            this.callStackCapacity = DEFAULT_CALL_STACK_CAPACITY;
+            this.instructionLimit  = AnimationRunner.DEFAULT_INSTRUCTION_LIMIT;
+        }
+
+        /**
+         * Adds a kind the system animates; the kinds are updated in the order they are added.
+         *
+         * @param binding the binding of the kind
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if the kind is already bound
+         */
+        public @NotNull Builder addBinding(@NotNull VisualBinding<?> binding) {
+            for (VisualBinding<?> added : this.bindings) {
+                if (added.getKind() == binding.getKind()) {
+                    throw Exceptions.newIllegalArgumentException("The entity kind {0} is bound twice.", binding.getKind());
+                }
+            }
+
+            this.bindings.add(binding);
+
+            return this;
+        }
+
+        /**
+         * Sets the effect services the instructions use.
+         *
+         * @param services the services of the game
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setServices(@NotNull AnimationServices services) {
+            this.services = services;
+
+            return this;
+        }
+
+        /**
+         * Sets the number of return positions each call stack holds.
+         *
+         * @param callStackCapacity the capacity, at least {@code 1}
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if the capacity is below {@code 1}
+         */
+        public @NotNull Builder setCallStackCapacity(int callStackCapacity) {
+            if (callStackCapacity < 1) {
+                throw Exceptions.newIllegalArgumentException("The call stack capacity must be positive: {0}", callStackCapacity);
+            }
+
+            this.callStackCapacity = callStackCapacity;
+
+            return this;
+        }
+
+        /**
+         * Sets the number of instructions one update of an entity may run, the nested updates its instructions start included.
+         *
+         * @param instructionLimit the limit, at least {@code 1}
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if the limit is below {@code 1}
+         */
+        public @NotNull Builder setInstructionLimit(int instructionLimit) {
+            if (instructionLimit < 1) {
+                throw Exceptions.newIllegalArgumentException("The instruction limit must be positive: {0}", instructionLimit);
+            }
+
+            this.instructionLimit = instructionLimit;
+
+            return this;
+        }
+
+
+        /**
+         * Builds a {@link StandardAnimationSystem} instance of the bindings, services and limits.
+         *
+         * @return the built {@link StandardAnimationSystem} instance
+         */
+        public @NotNull StandardAnimationSystem build() {
+            return new StandardAnimationSystem(this);
         }
     }
 
-    private final @NotNull AnimationEffects effects;
-    private final int callStackCapacity;
+    private final @NotNull VisualBinding<?> @NotNull [] bindings;
+    private final @NotNull AnimationServices services;
+    private final @NotNull ColumnKey<IntColumn> callStack;
     private final int instructionLimit;
 
-    private @Nullable EntityPool<@NotNull Image> images;
-    private @Nullable TypeTable<ImageType> imageTypes;
+    private final @Nullable VisualState @NotNull [] visuals;
+    private @Nullable Game game;
+    private @Nullable TypeTable<VisualType> visualTypes;
     private @Nullable AnimationRunner runner;
 
-    /**
-     * Creates a {@link StandardAnimationSystem} instance for one game whose updates run at most {@link AnimationRunner#DEFAULT_INSTRUCTION_LIMIT}
-     * instructions.
-     *
-     * @param effects           the effects of this game
-     * @param callStackCapacity the number of return positions each call stack holds, at least {@code 0}
-     * @throws IllegalArgumentException if the call stack capacity is negative
-     */
-    public StandardAnimationSystem(@NotNull AnimationEffects effects, int callStackCapacity) {
-        this(effects, callStackCapacity, AnimationRunner.DEFAULT_INSTRUCTION_LIMIT);
-    }
+    private StandardAnimationSystem(@NotNull Builder builder) {
+        this.bindings         = builder.bindings.toArray(new VisualBinding<?>[0]);
+        this.services         = builder.services;
+        this.callStack        = VisualState.createCallStackKey(builder.callStackCapacity);
+        this.instructionLimit = builder.instructionLimit;
 
-    /**
-     * Creates a {@link StandardAnimationSystem} instance for one game.
-     *
-     * @param effects           the effects of this game
-     * @param callStackCapacity the number of return positions each call stack holds, at least {@code 0}
-     * @param instructionLimit  the number of instructions one update of an image may run, at least {@code 1}
-     * @throws IllegalArgumentException if the call stack capacity is negative or the instruction limit is below {@code 1}
-     */
-    public StandardAnimationSystem(@NotNull AnimationEffects effects, int callStackCapacity, int instructionLimit) {
-        if (callStackCapacity < 0) {
-            throw Exceptions.newIllegalArgumentException("The call stack capacity must not be negative: {0}", callStackCapacity);
-        }
-
-        if (instructionLimit < 1) {
-            throw Exceptions.newIllegalArgumentException("The instruction limit must be positive: {0}", instructionLimit);
-        }
-
-        this.effects           = effects;
-        this.callStackCapacity = callStackCapacity;
-        this.instructionLimit  = instructionLimit;
-
-        this.images     = null;
-        this.imageTypes = null;
-        this.runner     = null;
-    }
-
-    /**
-     * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Creates the animation state over the content's animation library for the image pool and the runner with the game generator.
-     *
-     * @param game the game
-     */
-    @Override
-    public void attach(@NotNull Game game) {
-        EntityPool<Image> pool = game.getPool(Image.KIND);
-        AnimationState state = new AnimationState(game.getContent().getDefinition().getAnimations(), pool.getCapacity() + 1, this.callStackCapacity);
-
-        this.images     = pool;
-        this.imageTypes = game.getContent().getTable(ImageType.KIND);
-        this.runner     = new AnimationRunner(state, new ImageTarget(), this.effects, game.getRandom(), this.instructionLimit);
+        this.visuals     = new VisualState[this.bindings.length];
+        this.game        = null;
+        this.visualTypes = null;
+        this.runner      = null;
     }
 
     /**
@@ -126,21 +185,11 @@ public final class StandardAnimationSystem implements AnimationSystem, StateHash
      */
     @Override
     public @NotNull AnimationLibrary getLibrary() {
-        return this.requireRunner().getState().getLibrary();
+        return this.requireGame().getContent().getDefinition().getAnimations();
     }
 
     /**
-     * @return the running animation of every image, indexed by the image index
-     * @throws IllegalStateException if the system is not attached
-     */
-    @Override
-    public @NotNull AnimationState getState() {
-        return this.requireRunner().getState();
-    }
-
-
-    /**
-     * @return the number of instructions one update of an image may run, the nested runs its instructions start included
+     * @return the number of instructions one update of an entity may run, the nested updates its instructions start included
      */
     @Override
     public int getInstructionLimit() {
@@ -149,123 +198,226 @@ public final class StandardAnimationSystem implements AnimationSystem, StateHash
 
 
     /**
-     * Starts an animation of an image's set; the first instruction runs in the next update of the image.
+     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
+     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
+     * default declares nothing.
+     * <p>
+     * Declares the visual columns of every bound kind the game has a pool of.
      *
-     * @param image the allocated image
-     * @param kind  the kind
-     * @return {@code true} if the image's set has the animation and it was started, {@code false} if the image type has no set or the set
-     * has no animation of the kind
-     * @throws IllegalStateException if the system is not attached or the image has no type
+     * @param registrar receives the columns
      */
     @Override
-    public boolean play(@NotNull Image image, @NotNull AnimationKind kind) {
-        AnimationRunner attachedRunner = this.requireRunner();
-        ImageType type = image.getType();
+    public void declareColumns(@NotNull ColumnRegistrar registrar) {
+        for (VisualBinding<?> binding : this.bindings) {
+            if (registrar.hasKind(binding.getKind())) {
+                VisualState.declareColumns(registrar, binding.getKind(), this.callStack);
+            }
+        }
+    }
 
-        if (type == null) {
-            throw Exceptions.newIllegalStateException("The image {0} has no type.", image.getIndex());
+    /**
+     * Resolves what this system uses from the game. Called once, after every system exists.
+     * <p>
+     * Creates the visual state of every bound kind the game has a pool of, attaches its binding and the effect services, and creates the
+     * runner with the game generator.
+     *
+     * @param game the game
+     */
+    @Override
+    public void attach(@NotNull Game game) {
+        ContentDefinition definition = game.getContent().getDefinition();
+
+        for (int index = 0; index < this.bindings.length; index++) {
+            VisualBinding<?> binding = this.bindings[index];
+
+            if (game.hasPool(binding.getKind())) {
+                this.visuals[index] = new VisualState(game.getPool(binding.getKind()), definition.getTypes(VisualType.KIND), definition.getAnimations(),
+                                                      this.callStack);
+
+                binding.attach(game);
+            }
         }
 
-        TypeTable<ImageType> attachedImageTypes = this.imageTypes;
-        AnimationSet set = attachedImageTypes != null ? attachedImageTypes.get(ImageProperties.ANIMATION_SET, type) : null;
+        this.services.attach(game);
 
-        return set != null && attachedRunner.start(image, set, kind);
+        this.game        = game;
+        this.visualTypes = game.getContent().getTable(VisualType.KIND);
+        this.runner      = new AnimationRunner(this.services, game.getRandom(), this.instructionLimit);
     }
 
     /**
-     * Stops the animation of an image; it keeps the frame it shows.
+     * Finds an effect service the system gives its instructions.
      *
-     * @param image the image
-     * @throws IllegalStateException if the system is not attached
+     * @param <S>  the service interface
+     * @param type the service interface
+     * @return the service, or {@code null} if the system has none of the interface
      */
     @Override
-    public void stop(@NotNull Image image) {
-        this.requireRunner().getState().setRunning(image.getIndex(), false);
+    public <S extends AnimationService> @Nullable S findService(@NotNull Class<S> type) {
+        return this.services.find(type);
     }
 
     /**
-     * Checks whether an image runs its animation program.
+     * Finds the visual component of an entity kind, which the client draws from.
      *
-     * @param image the image
+     * @param kind the entity kind
+     * @return the visual state of the kind's pool, or {@code null} if the system does not animate the kind or is not attached
+     */
+    @Override
+    public @Nullable VisualState findVisuals(@NotNull EntityKind<?> kind) {
+        for (int index = 0; index < this.bindings.length; index++) {
+            if (this.bindings[index].getKind() == kind) {
+                return this.visuals[index];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Starts an animation of the set of an entity's visual; the first instruction runs in the next update of the entity.
+     *
+     * @param entity the allocated entity of an animated kind
+     * @param kind   the kind
+     * @return {@code true} if the entity's set has the animation and it was started, {@code false} if the entity has no visual, its visual no
+     * set or the set no animation of the kind
+     * @throws IllegalArgumentException if the system does not animate the entity's kind
+     * @throws IllegalStateException    if the system is not attached
+     */
+    @Override
+    public boolean play(@NotNull Entity entity, @NotNull AnimationKind kind) {
+        VisualState state = this.requireVisuals(entity);
+        AnimationSet set = this.findAnimationSet(state.getVisualType(entity));
+
+        return set != null && this.requireRunner().start(state, entity, set, kind);
+    }
+
+    /**
+     * Stops the animation of an entity; it keeps the frame it shows.
+     *
+     * @param entity the entity of an animated kind
+     * @throws IllegalArgumentException if the system does not animate the entity's kind
+     */
+    @Override
+    public void stop(@NotNull Entity entity) {
+        this.requireVisuals(entity).stop(entity);
+    }
+
+    /**
+     * Checks whether an entity runs its animation program.
+     *
+     * @param entity the entity of an animated kind
      * @return {@code true} if the program runs, {@code false} if it ended, was stopped or never started
-     * @throws IllegalStateException if the system is not attached
+     * @throws IllegalArgumentException if the system does not animate the entity's kind
      */
     @Override
-    public boolean isPlaying(@NotNull Image image) {
-        return this.requireRunner().getState().isRunning(image.getIndex());
+    public boolean isPlaying(@NotNull Entity entity) {
+        return this.requireVisuals(entity).isRunning(entity);
     }
 
     /**
-     * Updates the animation of one image outside the tick phase, for example right after it is started.
+     * Updates the animation of one entity outside the tick phase, for example right after it is started; an update that an instruction starts
+     * runs inside the budget of the instruction's update.
      *
-     * @param image the image
-     * @throws IllegalStateException if the system is not attached, the update reaches the instruction limit or the end of the program, or an instruction fails
+     * @param entity the entity of an animated kind
+     * @throws IllegalArgumentException if the system does not animate the entity's kind
+     * @throws IllegalStateException    if the system is not attached, the update uses up its budget or runs past the end of the program, or an
+     *                                  instruction fails
      */
     @Override
-    public void update(@NotNull Image image) {
-        this.requireRunner().update(image);
+    public void update(@NotNull Entity entity) {
+        this.requireRunner().update(this.requireVisuals(entity), entity);
     }
 
     /**
      * Runs this phase of the current tick.
      * <p>
-     * Updates every used image slot in pool order.
+     * Gives every used slot of every bound kind its visual and animation and updates its program, as the class description says.
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached, or an update fails
      */
     @Override
     public void run(@NotNull Game game) {
-        AnimationRunner animationRunner = this.requireRunner();
-        EntityPool<Image> pool = this.images;
+        for (int index = 0; index < this.bindings.length; index++) {
+            VisualState state = this.visuals[index];
 
-        if (pool == null) {
+            if (state != null) {
+                this.animate(this.bindings[index], state);
+            }
+        }
+    }
+
+    private <E extends Entity> void animate(@NotNull VisualBinding<E> binding, @NotNull VisualState state) {
+        AnimationRunner attachedRunner = this.requireRunner();
+        EntityPool<E> pool = this.requireGame().getPool(binding.getKind());
+        E entity = pool.getFirstUsed();
+
+        while (entity != null) {
+            E next = pool.getNextUsed(entity);
+            VisualType type = binding.findVisualType(entity);
+
+            if (type != state.getVisualType(entity)) {
+                state.setVisualType(entity, type);
+            }
+
+            if (type != null) {
+                AnimationKind selected = binding.selectAnimation(entity);
+
+                if (selected != null) {
+                    this.select(attachedRunner, state, entity, type, selected);
+                }
+
+                attachedRunner.update(state, entity);
+            }
+
+            entity = next;
+        }
+    }
+
+    private void select(@NotNull AnimationRunner attachedRunner, @NotNull VisualState state, @NotNull Entity entity, @NotNull VisualType type,
+                        @NotNull AnimationKind selected) {
+        AnimationSet set = this.findAnimationSet(type);
+
+        if (set == null) {
+            return;
+        }
+
+        AnimationKind wanted = set.contains(selected) ? selected : AnimationKind.IDLE;
+
+        if (wanted != state.getAnimationKind(entity)) {
+            attachedRunner.start(state, entity, set, wanted);
+        }
+    }
+
+    private @Nullable AnimationSet findAnimationSet(@Nullable VisualType type) {
+        TypeTable<VisualType> attachedVisualTypes = this.visualTypes;
+
+        if (attachedVisualTypes == null) {
             throw Exceptions.newIllegalStateException("The animation system is not attached.");
         }
 
-        Image image = pool.getFirstUsed();
+        return type != null ? attachedVisualTypes.get(VisualProperties.ANIMATION_SET, type) : null;
+    }
 
-        while (image != null) {
-            Image next = pool.getNextUsed(image);
-
-            animationRunner.update(image);
-
-            image = next;
+    private @NotNull VisualState requireVisuals(@NotNull Entity entity) {
+        for (VisualState state : this.visuals) {
+            if (state != null && state.contains(entity)) {
+                return state;
+            }
         }
+
+        throw Exceptions.newIllegalArgumentException("The animation system does not animate the entity {0}.", entity.getIndex());
     }
 
-    /**
-     * Mixes this part of the simulation state into the hash: the animation state of every image index.
-     *
-     * @param hash the hash being computed
-     * @throws IllegalStateException if the system is not attached
-     */
-    @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
-        this.requireRunner().getState().contributeStateHash(hash);
-    }
+    private @NotNull Game requireGame() {
+        Game attached = this.game;
 
-    /**
-     * Writes this part of the simulation state: the running animation of every image ({@link AnimationState#writeSnapshot}).
-     *
-     * @param writer the writer of the snapshot
-     * @throws IllegalStateException if the system is not attached
-     */
-    @Override
-    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-        this.requireRunner().getState().writeSnapshot(writer);
-    }
+        if (attached == null) {
+            throw Exceptions.newIllegalStateException("The animation system is not attached.");
+        }
 
-    /**
-     * Reads this part of the simulation state back, replacing the current values.
-     *
-     * @param reader the reader of the snapshot
-     * @throws IOException           if the snapshot ends early, holds another number of images or names no set or program of the library
-     * @throws IllegalStateException if the system is not attached
-     */
-    @Override
-    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        this.requireRunner().getState().readSnapshot(reader);
+        return attached;
     }
 
     private @NotNull AnimationRunner requireRunner() {

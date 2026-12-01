@@ -3053,9 +3053,11 @@ public interface org.fogofwarlabs.sc4j.engine.client.view.GameView {
 public interface org.fogofwarlabs.sc4j.engine.client.view.ProjectileView {
   public abstract int getFlight();
   public abstract int getHeading();
+  public abstract int getVisualFrame();
   public abstract int getX();
   public abstract int getY();
   public abstract org.fogofwarlabs.sc4j.engine.content.type.MotionProfile getMotionProfile();
+  public abstract org.fogofwarlabs.sc4j.engine.content.type.VisualType getVisualType();
   public abstract org.fogofwarlabs.sc4j.engine.entity.Projectile getProjectile();
 }
 
@@ -3086,10 +3088,12 @@ public final class org.fogofwarlabs.sc4j.engine.client.view.StandardGameView imp
 public final class org.fogofwarlabs.sc4j.engine.client.view.StandardProjectileView implements org.fogofwarlabs.sc4j.engine.client.view.ProjectileView {
   public int getFlight();
   public int getHeading();
+  public int getVisualFrame();
   public int getX();
   public int getY();
-  public org.fogofwarlabs.sc4j.engine.client.view.StandardProjectileView(org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool<org.fogofwarlabs.sc4j.engine.entity.Projectile>, org.fogofwarlabs.sc4j.engine.movement.MotionState, org.fogofwarlabs.sc4j.engine.entity.Projectile);
+  public org.fogofwarlabs.sc4j.engine.client.view.StandardProjectileView(org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool<org.fogofwarlabs.sc4j.engine.entity.Projectile>, org.fogofwarlabs.sc4j.engine.movement.MotionState, org.fogofwarlabs.sc4j.engine.animation.system.VisualState, org.fogofwarlabs.sc4j.engine.entity.Projectile);
   public org.fogofwarlabs.sc4j.engine.content.type.MotionProfile getMotionProfile();
+  public org.fogofwarlabs.sc4j.engine.content.type.VisualType getVisualType();
   public org.fogofwarlabs.sc4j.engine.entity.Projectile getProjectile();
 }
 
@@ -3120,6 +3124,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.view.StandardUnitView imp
   public int getResourceAmount();
   public int getRight();
   public int getTop();
+  public int getVisualFrame();
   public int getWeaponDamage();
   public int getX();
   public int getY();
@@ -3130,6 +3135,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.view.StandardUnitView imp
   public org.fogofwarlabs.sc4j.engine.content.type.ResourceKind getResourceKind();
   public org.fogofwarlabs.sc4j.engine.content.type.UnitType getQueuedType(int);
   public org.fogofwarlabs.sc4j.engine.content.type.UnitType getType();
+  public org.fogofwarlabs.sc4j.engine.content.type.VisualType getVisualType();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getOrderTarget();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
   public org.fogofwarlabs.sc4j.engine.player.Player getOwner();
@@ -3168,11 +3174,13 @@ public interface org.fogofwarlabs.sc4j.engine.client.view.UnitView {
   public default int getRallyPointX();
   public default int getRallyPointY();
   public default int getResourceAmount();
+  public default int getVisualFrame();
   public default int getWeaponDamage();
   public default java.lang.String getDamageLayerName(int);
   public default org.fogofwarlabs.sc4j.engine.content.type.ResourceKind getCarriedKind();
   public default org.fogofwarlabs.sc4j.engine.content.type.ResourceKind getResourceKind();
   public default org.fogofwarlabs.sc4j.engine.content.type.UnitType getQueuedType(int);
+  public default org.fogofwarlabs.sc4j.engine.content.type.VisualType getVisualType();
   public default org.fogofwarlabs.sc4j.engine.entity.Unit getOrderTarget();
   public static final int COMPLETE = 1000;
 }
@@ -3209,7 +3217,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLaye
 
 public final class org.fogofwarlabs.sc4j.engine.client.world.layer.ProjectileSpriteLayer implements org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer,java.lang.AutoCloseable {
   public int getImpactCount();
-  public org.fogofwarlabs.sc4j.engine.client.world.layer.ProjectileSpriteLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.MotionProfile, org.fogofwarlabs.sc4j.engine.client.world.sprite.ProjectileSprite>);
+  public org.fogofwarlabs.sc4j.engine.client.world.layer.ProjectileSpriteLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprites, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.VisualType, org.fogofwarlabs.sc4j.engine.client.world.sprite.ImpactSprite>);
   public void close();
   public void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform);
 }
@@ -3272,7 +3280,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.UnitLayer imp
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.world.layer.UnitSpriteLayer implements org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer,org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementGhost,java.lang.AutoCloseable {
-  public org.fogofwarlabs.sc4j.engine.client.world.layer.UnitSpriteLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitSprite>);
+  public org.fogofwarlabs.sc4j.engine.client.world.layer.UnitSpriteLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprites);
   public void close();
   public void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform);
   public void drawGhost(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int, int);
@@ -3329,15 +3337,11 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker im
   public void outlineOnScreen(float, float, float, float, float[]);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.world.sprite.ProjectileSprite {
-  public int getImpactStepTicks();
+public final class org.fogofwarlabs.sc4j.engine.client.world.sprite.ImpactSprite {
   public int getStepTicks();
-  public int selectFrame(int, int);
-  public int selectImpactFrame(int);
-  public org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet> getImpactSheets();
+  public int selectFrame(int);
   public org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet> getSheets();
-  public org.fogofwarlabs.sc4j.engine.client.world.sprite.ProjectileSprite(org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet>, int, int, org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet>, int);
-  public org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet getImpactSheet();
+  public org.fogofwarlabs.sc4j.engine.client.world.sprite.ImpactSprite(org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet>, int);
   public org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet getSheet();
 }
 
@@ -3346,30 +3350,18 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitDrawOrde
   public org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitDrawOrder();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitPose extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitPose> {
-  public static final org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitPose ATTACKING;
-  public static final org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitPose CONSTRUCTING;
-  public static final org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitPose IDLE;
-  public static final org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitPose MOVING;
-  public static org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitPose valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitPose[] values();
-}
-
-public final class org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitSprite {
+public final class org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprite {
   public int getColumnCount();
   public int getRowCount();
-  public int getStepTicks();
-  public int selectFrame(org.fogofwarlabs.sc4j.engine.client.view.UnitView, int, int);
-  public int selectIdleFrame();
+  public int selectFrame(int, int);
+  public int selectStandingFrame();
   public org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet> getSheets();
-  public org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitPose findPose(org.fogofwarlabs.sc4j.engine.client.view.UnitView);
+  public org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprite(org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet>, int, int);
   public org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet getSheet();
-  public static final int DEFAULT_STEP_TICKS = 4;
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitSprite$Builder {
-  public org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitSprite build();
-  public org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitSprite$Builder setColumns(org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitPose, int...);
-  public org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitSprite$Builder setStepTicks(int);
-  public org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitSprite$Builder(org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet>, int);
+public final class org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprites {
+  public org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprite findSprite(org.fogofwarlabs.sc4j.engine.content.type.VisualType);
+  public org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprite findUnitSprite(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
+  public static org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprites load(org.fogofwarlabs.sc4j.engine.resource.ResourceProvider, org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition) throws java.io.IOException;
 }

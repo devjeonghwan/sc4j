@@ -2,13 +2,12 @@ package org.fogofwarlabs.sc4j.engine.net.transport;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
-import org.fogofwarlabs.sc4j.engine.net.DatagramLink;
-import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
-import org.fogofwarlabs.sc4j.engine.net.PeerReachability;
-import org.fogofwarlabs.sc4j.engine.net.PeerRoute;
-import org.fogofwarlabs.sc4j.engine.net.reliable.RoundTripEstimator;
 import org.fogofwarlabs.sc4j.engine.session.PeerTiming;
 import org.fogofwarlabs.sc4j.engine.session.TickInputTransport;
+import org.fogofwarlabs.sc4j.net.DatagramLink;
+import org.fogofwarlabs.sc4j.net.NetworkClock;
+import org.fogofwarlabs.sc4j.net.PeerReachability;
+import org.fogofwarlabs.sc4j.net.reliable.RoundTripEstimator;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -51,6 +50,8 @@ import java.util.List;
  *     milliseconds since it received it (four), the number of the receiver's turns it holds without gap (four), the sequence number of the
  *     first carried turn (four), the number of carried turns (two) and for each turn its length (two) and its bytes.</li>
  * </ul>
+ * On a network that does not authenticate its datagrams itself, the lobby's start gives the transport a link that adds the room key tag after
+ * these bytes ({@link org.fogofwarlabs.sc4j.net.AuthenticatedDatagramLink}); the transport does not see it.
  * <p>
  * The transport is not thread-safe and never blocks: the client calls it from its update loop; {@link #poll()} answers the other participants
  * between turn steps. Sending and receiving reuse the transport's buffers and the barrier's turn arrays.

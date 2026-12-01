@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.channel.ChannelOffer;
 import org.fogofwarlabs.sc4j.beaconlink.channel.EphemeralKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.channel.JoinProofUtils;
@@ -8,7 +9,6 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKey;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.*;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomAdvertisement;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomDescription;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -70,7 +70,7 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
     private final @NotNull String password;
     private final @Nullable EphemeralKeyPair joinKeyPair;
 
-    private @NotNull org.fogofwarlabs.sc4j.engine.net.discovery.RoomDescription settings;
+    private @NotNull org.fogofwarlabs.sc4j.net.discovery.RoomDescription settings;
     private @NotNull RoomDescription description;
     private long sequence;
     private @NotNull List<@NotNull NodeEndpoint> homePeers;
@@ -89,7 +89,7 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
      * @param nowMillis the protocol clock time
      * @throws IllegalArgumentException if a name is longer than the room advertisement allows
      */
-    ClientHostedRoom(@NotNull BeaconLinkClient client, long number, @NotNull org.fogofwarlabs.sc4j.engine.net.discovery.RoomDescription settings, @NotNull String password,
+    ClientHostedRoom(@NotNull BeaconLinkClient client, long number, @NotNull org.fogofwarlabs.sc4j.net.discovery.RoomDescription settings, @NotNull String password,
                      @Nullable EphemeralKeyPair joinKey, long nowMillis) {
         this.client         = client;
         this.number         = number;
@@ -149,7 +149,7 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
      * @return the room's current description; it says the room is private if the room has a password
      */
     @Override
-    public @NotNull org.fogofwarlabs.sc4j.engine.net.discovery.RoomDescription getDescription() {
+    public @NotNull org.fogofwarlabs.sc4j.net.discovery.RoomDescription getDescription() {
         return this.settings;
     }
 
@@ -244,13 +244,13 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
      * @throws IllegalStateException    if the room was withdrawn
      */
     @Override
-    public void update(@NotNull org.fogofwarlabs.sc4j.engine.net.discovery.RoomDescription description) {
+    public void update(@NotNull org.fogofwarlabs.sc4j.net.discovery.RoomDescription description) {
         if (this.withdrawal != null) {
             throw Exceptions.newIllegalStateException("The room {0} was withdrawn.", this.settings);
         }
 
         long nowMillis = this.client.getEpochMillis();
-        org.fogofwarlabs.sc4j.engine.net.discovery.RoomDescription published = description.withPrivate(this.joinKeyPair != null);
+        org.fogofwarlabs.sc4j.net.discovery.RoomDescription published = description.withPrivate(this.joinKeyPair != null);
 
         this.description = this.client.createDescription(published, this.getJoinKey());
         this.settings    = published;

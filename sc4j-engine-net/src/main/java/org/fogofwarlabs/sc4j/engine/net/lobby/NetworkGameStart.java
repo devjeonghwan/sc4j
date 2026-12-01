@@ -7,7 +7,6 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
-import org.fogofwarlabs.sc4j.engine.net.*;
 import org.fogofwarlabs.sc4j.engine.net.transport.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy;
@@ -20,6 +19,7 @@ import org.fogofwarlabs.sc4j.engine.session.SessionKind;
 import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.engine.session.TickInputTransport;
+import org.fogofwarlabs.sc4j.net.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -27,16 +27,18 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds a network game as its lobby started it, the same on every machine: the session id, the session rules, the game setup (with its seed),
- * the room with its members and slots, and every participant's address on the network in execution order (peer number order). It creates this
- * machine's transport (the engine's lockstep transport on the network's game port, with a {@link RedundantDelivery} for a tick-stamped game
- * and a {@link ResendDelivery} otherwise) and the network session the rules name ({@link #createNetworkSession}); the mod creates the game
- * from the setup.
+ * Holds a network game as its lobby started it, the same on every machine: the session id, the room key of a network that does not
+ * authenticate its datagrams itself, the session rules, the game setup (with its seed), the room with its members and slots, and every
+ * participant's address on the network in execution order (peer number order). It creates this machine's transport (the engine's lockstep
+ * transport on the network's game port, with a {@link RedundantDelivery} for a tick-stamped game and a {@link ResendDelivery} otherwise, its
+ * datagrams tagged with the room key if there is one) and the network session the rules name ({@link #createNetworkSession}); the mod creates
+ * the game from the setup.
  *
  * @param <A> the type of the network's addresses
  */
 public final class NetworkGameStart<A> {
     private final int sessionId;
+    private final byte @Nullable [] roomKey;
     private final @NotNull SessionRules rules;
     private final @NotNull GameSetup setup;
     private final @NotNull RoomState room;
@@ -47,15 +49,18 @@ public final class NetworkGameStart<A> {
      * Creates a {@link NetworkGameStart} instance.
      *
      * @param sessionId the session id of the game's transport
+     * @param roomKey   the key that authenticates the game's datagrams ({@link AuthenticatedDatagramLink}), or {@code null} on a network that
+     *                  authenticates them itself
      * @param rules     the rules of the game's session
      * @param setup     the game setup
      * @param room      the room as it started
      * @param routes    the participants' addresses on the network in the members' order; copied
      * @param localPeer the local participant
      */
-    NetworkGameStart(int sessionId, @NotNull SessionRules rules, @NotNull GameSetup setup, @NotNull RoomState room,
+    NetworkGameStart(int sessionId, byte @Nullable [] roomKey, @NotNull SessionRules rules, @NotNull GameSetup setup, @NotNull RoomState room,
                      @NotNull List<@NotNull PeerRoute<A>> routes, @NotNull LockstepPeer localPeer) {
         this.sessionId = sessionId;
+        this.roomKey   = roomKey;
         this.rules     = rules;
         this.setup     = setup;
         this.room      = room;
@@ -68,6 +73,14 @@ public final class NetworkGameStart<A> {
      */
     public int getSessionId() {
         return this.sessionId;
+    }
+
+    /**
+     * @return {@code true} if the game's datagrams carry a tag of the room key ({@link AuthenticatedDatagramLink}), {@code false} on a network
+     *         that authenticates them itself
+     */
+    public boolean isAuthenticatedByRoomKey() {
+        return this.roomKey != null;
     }
 
     /**
@@ -131,7 +144,7 @@ public final class NetworkGameStart<A> {
 
     /**
      * Creates this machine's transport of the game over a link of the network's addresses, for example the game port wrapped by a
-     * {@link DelayedDatagramLink}.
+     * {@link DelayedDatagramLink}. With a room key the transport's datagrams carry its tag ({@link AuthenticatedDatagramLink}).
      *
      * @param link         the link of the game, which the caller closes after the game
      * @param reachability the reachability of the network's peers
@@ -142,7 +155,9 @@ public final class NetworkGameStart<A> {
      */
     public @NotNull DatagramLockstepTransport<A> createTransport(@NotNull DatagramLink<A> link, @NotNull PeerReachability<A> reachability,
                                                                  @NotNull NetworkClock clock, @NotNull TransportTimeouts timeouts) {
-        return new DatagramLockstepTransport<>(link, reachability, clock, timeouts, this.createDelivery(), this.sessionId, this.routes,
+        DatagramLink<A> gameLink = this.roomKey == null ? link : new AuthenticatedDatagramLink<>(link, this.roomKey);
+
+        return new DatagramLockstepTransport<>(gameLink, reachability, clock, timeouts, this.createDelivery(), this.sessionId, this.routes,
                                                this.localPeer);
     }
 

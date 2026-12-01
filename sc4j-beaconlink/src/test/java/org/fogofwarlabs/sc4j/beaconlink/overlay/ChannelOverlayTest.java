@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.beaconlink.overlay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
@@ -9,15 +10,14 @@ import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
-import org.fogofwarlabs.sc4j.engine.net.DatagramLink;
-import org.fogofwarlabs.sc4j.engine.net.DatagramPorts;
-import org.fogofwarlabs.sc4j.engine.net.GameNetwork;
-import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
-import org.fogofwarlabs.sc4j.engine.net.PeerRoute;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
 import org.fogofwarlabs.sc4j.engine.net.transport.DatagramLockstepTransport;
+import org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute;
 import org.fogofwarlabs.sc4j.engine.net.transport.ResendDelivery;
 import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
+import org.fogofwarlabs.sc4j.net.DatagramLink;
+import org.fogofwarlabs.sc4j.net.DatagramPorts;
+import org.fogofwarlabs.sc4j.net.GameNetwork;
+import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;

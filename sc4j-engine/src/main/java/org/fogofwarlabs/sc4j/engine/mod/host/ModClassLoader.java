@@ -19,10 +19,10 @@ import java.util.List;
  * {@code requires}) are its layers below, and its parent is the runtime's class loader.
  * <p>
  * The packages of the JDK, of the annotations and of the mod API (every package of the engine modules that mods compile against: base,
- * install, manifest, engine, translate, catalog) are protected: they come only from the parent, so a mod that ships a class in one of them neither
- * replaces nor extends it, and the types the engine and the mod share stay one type. The build writes the mod API packages into this
- * module from the list of the API modules. Every other class and resource is looked up in the mod jar first and then in the parent, which
- * provides the runtime's libraries.
+ * install, manifest, net, beaconlink, engine, translate, catalog) are protected: they come only from the parent, so a mod that ships a class in
+ * one of them neither replaces nor extends it, and the types the engine and the mod share stay one type. The build writes the mod API packages
+ * into this module from the list of the API modules. Every other class and resource is looked up in the mod jar first and then in the parent,
+ * which provides the runtime's libraries.
  * <p>
  * A class outside the protected packages comes from the required mods first, in the order of the requirements, each of them searched with its
  * own requirements; then from the mod jar, then from the parent. So a mod that builds on another sees that mod's types as they are and cannot

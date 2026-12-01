@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.launcher.session;
 
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChatEntryKind;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntryKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

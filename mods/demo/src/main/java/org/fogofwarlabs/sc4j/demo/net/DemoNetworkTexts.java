@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.demo.net;
 
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkFailure;
-import org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyFailure;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.jetbrains.annotations.NotNull;
 
 /**

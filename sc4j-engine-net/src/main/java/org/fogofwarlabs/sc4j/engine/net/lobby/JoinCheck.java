@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.net.lobby;
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

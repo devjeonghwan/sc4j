@@ -7,8 +7,8 @@ import org.fogofwarlabs.sc4j.engine.client.dialog.ListModel;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextCutUtils;
-import org.fogofwarlabs.sc4j.engine.net.LatencyClass;
 import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.net.LatencyClass;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;

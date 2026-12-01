@@ -9,13 +9,15 @@ import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
-import org.fogofwarlabs.sc4j.engine.net.*;
-import org.fogofwarlabs.sc4j.engine.net.discovery.RoomJoin;
-import org.fogofwarlabs.sc4j.engine.net.reliable.ReliableStream;
 import org.fogofwarlabs.sc4j.engine.net.transport.DatagramLockstepTransport;
 import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
-import org.fogofwarlabs.sc4j.engine.net.udp.LanNetwork;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
+import org.fogofwarlabs.sc4j.net.*;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
+import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
+import org.fogofwarlabs.sc4j.net.reliable.ReliableStream;
+import org.fogofwarlabs.sc4j.net.test.ManualNetworkClock;
+import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -190,6 +192,11 @@ final class LobbyTest {
         }
 
         @Override
+        public boolean isAuthenticated() {
+            return this.network.isAuthenticated();
+        }
+
+        @Override
         public @NotNull DatagramLink<InetSocketAddress> openPort(int port) {
             return this.network.openPort(port);
         }
@@ -275,6 +282,8 @@ final class LobbyTest {
 
         Assertions.assertNotNull(guestStart);
         Assertions.assertEquals(hostStart.getSessionId(), guestStart.getSessionId());
+        Assertions.assertTrue(hostStart.isAuthenticatedByRoomKey(), "the game datagrams of a local network carry the room key tag");
+        Assertions.assertTrue(guestStart.isAuthenticatedByRoomKey());
         Assertions.assertEquals(LockstepGameScenario.SEED, guestStart.getSetup().getSeed());
         Assertions.assertEquals(hostStart.getSetup().getPlayers(), guestStart.getSetup().getPlayers());
         Assertions.assertEquals(host.getNetwork().getLocalAddress(), guestStart.getRoutes().getFirst().getAddress());

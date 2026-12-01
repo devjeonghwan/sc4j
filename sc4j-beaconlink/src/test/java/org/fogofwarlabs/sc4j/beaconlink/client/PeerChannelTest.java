@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.channel.ChannelOffer;
 import org.fogofwarlabs.sc4j.beaconlink.channel.EphemeralKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
@@ -10,7 +11,6 @@ import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.LoopbackNat;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatEndpoint;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;

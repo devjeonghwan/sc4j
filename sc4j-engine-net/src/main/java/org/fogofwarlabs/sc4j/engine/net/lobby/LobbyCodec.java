@@ -8,10 +8,11 @@ import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
-import org.fogofwarlabs.sc4j.engine.net.AddressCodec;
-import org.fogofwarlabs.sc4j.engine.net.PeerRoute;
+import org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute;
 import org.fogofwarlabs.sc4j.engine.session.InputMode;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
+import org.fogofwarlabs.sc4j.net.AddressCodec;
+import org.fogofwarlabs.sc4j.net.AuthenticatedDatagramLink;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -226,6 +227,41 @@ final class LobbyCodec<A> {
         input.readFully(digest);
 
         return digest;
+    }
+
+    /**
+     * Writes the room key of a start: its length (one byte, {@code 0} for none) and its bytes.
+     */
+    void writeRoomKey(byte @Nullable [] roomKey, @NotNull DataOutput output) throws IOException {
+        if (roomKey == null) {
+            output.writeByte(0);
+        } else {
+            output.writeByte(roomKey.length);
+            output.write(roomKey);
+        }
+    }
+
+    /**
+     * Reads the room key of a start.
+     *
+     * @throws IOException if the key is neither absent nor {@value AuthenticatedDatagramLink#KEY_LENGTH} bytes long
+     */
+    byte @Nullable [] readRoomKey(@NotNull DataInput input) throws IOException {
+        int length = input.readUnsignedByte();
+
+        if (length == 0) {
+            return null;
+        }
+
+        if (length != AuthenticatedDatagramLink.KEY_LENGTH) {
+            throw Exceptions.newIOException("Invalid room key length: {0}", length);
+        }
+
+        byte[] roomKey = new byte[length];
+
+        input.readFully(roomKey);
+
+        return roomKey;
     }
 
     /**

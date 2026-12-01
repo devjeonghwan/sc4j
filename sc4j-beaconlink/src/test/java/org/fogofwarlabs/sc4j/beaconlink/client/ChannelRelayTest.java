@@ -1,13 +1,13 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
+import org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure;
+import org.fogofwarlabs.sc4j.beaconlink.api.ChannelState;
+import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel;
+import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.LoopbackNat;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.ChannelFailure;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.ChannelState;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantChannel;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantIdentity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;

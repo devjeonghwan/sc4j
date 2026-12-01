@@ -44,7 +44,7 @@ public interface RoomRules {
      * room.
      *
      * @param room the room
-     * @return the data, at most {@value org.fogofwarlabs.sc4j.engine.net.discovery.RoomDescription#MAXIMUM_MOD_DATA_LENGTH} bytes
+     * @return the data, at most {@value org.fogofwarlabs.sc4j.net.discovery.RoomDescription#MAXIMUM_MOD_DATA_LENGTH} bytes
      */
     byte @NotNull [] describe(@NotNull RoomState room);
 }

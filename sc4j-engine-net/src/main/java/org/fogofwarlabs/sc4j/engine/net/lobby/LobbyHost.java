@@ -6,12 +6,14 @@ import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
-import org.fogofwarlabs.sc4j.engine.net.*;
-import org.fogofwarlabs.sc4j.engine.net.discovery.PublishedRoom;
-import org.fogofwarlabs.sc4j.engine.net.discovery.RoomDescription;
-import org.fogofwarlabs.sc4j.engine.net.discovery.RoomDirectory;
-import org.fogofwarlabs.sc4j.engine.net.reliable.ReliablePort;
-import org.fogofwarlabs.sc4j.engine.net.reliable.ReliableStream;
+import org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute;
+import org.fogofwarlabs.sc4j.net.*;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
+import org.fogofwarlabs.sc4j.net.discovery.PublishedRoom;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDirectory;
+import org.fogofwarlabs.sc4j.net.reliable.ReliablePort;
+import org.fogofwarlabs.sc4j.net.reliable.ReliableStream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -32,13 +34,18 @@ import java.util.List;
  * ({@link #request}), and announces the room to every member after each change. It offers the room's map to the members that miss it
  * ({@link MapExchange}), relays chat lines, removes a member on request ({@link #kick}), tells every member the network addresses of the others
  * so that they connect each other, and starts the game only once the rules say the room is ready and every pair of members reach each other
- * ({@link MeshCheck}). The start sends every member the session id, the participants' addresses and the setup the rules build from the room
- * ({@link NetworkGameStart}).
+ * ({@link MeshCheck}). The start sends every member the session id, the room key, the participants' addresses and the setup the rules build from
+ * the room ({@link NetworkGameStart}).
+ * <p>
+ * The room key is {@value AuthenticatedDatagramLink#KEY_LENGTH} random bytes the host draws at the start on a network that does not
+ * authenticate its datagrams itself ({@link GameNetwork#isAuthenticated()}, a local network); every game datagram then carries a tag of it
+ * ({@link AuthenticatedDatagramLink}), so that only the room's members play on the game port. The lobby stream is not encrypted: the key keeps
+ * out the machines that did not take part in the lobby, not those that see its traffic.
  * <p>
  * A host may publish its room in a {@link RoomDirectory} ({@link #publish}): the host keeps the published description up to date with the room
  * and withdraws it at the start, and polls the directory, which makes the joiners reachable.
  * <p>
- * Wire format, every message framed on a {@link ReliableStream} ({@link org.fogofwarlabs.sc4j.engine.net.reliable.MessageFraming}),
+ * Wire format, every message framed on a {@link ReliableStream} ({@link org.fogofwarlabs.sc4j.net.reliable.MessageFraming}),
  * big-endian, starting with its type (one byte); rooms, changes, maps, factions and options as {@link LobbyCodec} writes them:
  * <ul>
  *     <li>greeting (1, guest): the lobby protocol version (two bytes), the guest's {@link SessionIdentity}, its name (modified UTF-8) and the
@@ -53,7 +60,8 @@ import java.util.List;
  *     <li>kick (9, host): no body; the host closes the connection;</li>
  *     <li>participants (10, host): the members' peer numbers and addresses;</li>
  *     <li>reached (11, guest): the addresses of the other members it reaches;</li>
- *     <li>start (12, host): the session id (four bytes), the participants' peer numbers and addresses, the setup's length (four bytes) and the
+ *     <li>start (12, host): the session id (four bytes), the room key (a one-byte length, {@code 0} on a network that authenticates its
+ *     datagrams itself, and the bytes), the participants' peer numbers and addresses, the setup's length (four bytes) and the
  *     setup in the wire form of the {@link GameSetupCodec}.</li>
  * </ul>
  * The host is not thread-safe and never blocks; its owner polls it ({@link #poll()}) and the network.
@@ -413,8 +421,10 @@ public final class LobbyHost<A> implements GameLobby<A> {
         this.codec.getSetupCodec().write(setup, new DataOutputStream(setupBytes));
 
         int sessionId = new SecureRandom().nextInt();
+        byte[] roomKey = this.network.isAuthenticated() ? null : AuthenticatedDatagramLink.createKey();
         byte[] message = this.codec.createMessage(LobbyCodec.MessageType.START, output -> {
             output.writeInt(sessionId);
+            this.codec.writeRoomKey(roomKey, output);
             this.codec.writeRoutes(routes, output);
             output.writeInt(setupBytes.size());
             output.write(setupBytes.toByteArray());
@@ -428,7 +438,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
             }
         }
 
-        NetworkGameStart<A> started = new NetworkGameStart<>(sessionId, this.room.getRules(), setup, this.room, routes, this.localPeer);
+        NetworkGameStart<A> started = new NetworkGameStart<>(sessionId, roomKey, this.room.getRules(), setup, this.room, routes, this.localPeer);
 
         this.start = started;
         this.state = LobbyState.STARTED;

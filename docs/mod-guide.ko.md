@@ -397,7 +397,10 @@ for (String file : List.of("maps/first-field.json")) {
 
 `sc4j-engine-net`은 락스텝 게임을 실행합니다. 모든 컴퓨터가 시뮬레이션을 실행하고 턴마다 커맨드를 주고받습니다.
 
+모듈: `sc4j-net`은 시뮬레이션 없는 네트워크 계층입니다(패키지 `org.fogofwarlabs.sc4j.net`: 링크, 포트, `udp`, `reliable`, `transfer`, `discovery`). `sc4j-engine-net`은 그 위의 게임 계층입니다(`engine.net.transport`, `engine.net.lobby`, `engine.net.game`). `sc4j-beaconlink-api`에는 Beacon.Link와 커뮤니티 인터페이스(`beaconlink.api`, `beaconlink.api.community`)가, `sc4j-beaconlink-chat`에는 채널 채팅(`beaconlink.chat`)이 있습니다. `sc4j-net-nat`은 Beacon.Link 클라이언트와 런처를 위해 포트를 매핑하고 방화벽을 확인합니다. 모드는 이 모두를 `sc4j-engine`을 통해 받습니다.
+
 - `GameNetwork<A>`: 포트로 나눠 쓰는 데이터그램 링크 하나(`DatagramPorts`), 주소의 와이어 형식(`AddressCodec`), 피어 도달 가능 여부(`PeerReachability`). `LanNetwork`는 UDP 소켓 하나입니다(호스트는 포트 6120, `LanNetwork.DEFAULT_PORT`). `LinkNetwork`는 Beacon.Link 세션입니다. 포트: 1 로비, 2 게임, 3 전송, 4 방 탐색. 16부터 255(`GameNetwork.FIRST_MOD_PORT`)는 모드의 것입니다.
+- LAN의 게임 데이터그램: `GameNetwork.isAuthenticated()`는 `LanNetwork`에서 `false`, `LinkNetwork`에서 `true`입니다(채널이 암호화됨). 자체 인증이 없는 네트워크에서는 호스트가 시작할 때 32바이트 방 키를 뽑아 시작 메시지와 함께 보냅니다. 그 뒤 모든 게임 데이터그램 끝에 16바이트 태그(키로 만든 HMAC-SHA256의 앞부분, `AuthenticatedDatagramLink`)가 붙고, 올바른 태그가 없는 데이터그램은 버려집니다. 태그는 `NetworkGameStart.createTransport`가 붙이며, `isAuthenticatedByRoomKey()`로 확인합니다. 태그는 로비에 참여하지 않은 컴퓨터를 막을 뿐이며, 로비 자체는 암호화되지 않습니다.
 - `ReliableStream`, `ReliablePort`, `MessageFraming`: 어떤 링크 위에서든 순서와 확인 응답이 있는 메시지(로비가 사용). `RoundTripEstimator`가 재전송 시간을 정합니다.
 - `RoomDirectory<A>`(패키지 `discovery`): `publish(RoomDescription, password)`는 `PublishedRoom`을, `search()`는 `RoomSearch<A>`를(`getRooms()` 자기 정체성, `getOtherRooms()` 다른 버전과 `FoundRoom.getJoinRefusal()`, `isComplete()`), `join(room, password)`는 `RoomJoin<A>`를 반환합니다. 소유자가 `poll()`을 호출합니다. `LanRoomDirectory(network, clock, identity)`는 루프백과 모든 브로드캐스트 주소의 포트 6120(또는 주어진 대상)에 스스로 질의합니다. `LinkRoomDirectory(linkNetwork)`는 Beacon.Link 위의 같은 것입니다. 입력한 주소에는 `RoomJoin.direct(address, password)`로 참가합니다. `RoomDescription`: 방, 호스트, 맵 이름, 멤버 수, 정원, 시작 여부, 비공개 여부, 최대 64바이트의 모드 데이터.
 - `RoomState`(패키지 `lobby`): `GameSetup`의 초안이며 모든 멤버에게 같습니다: 맵, `RoomSlot`(`SlotState` `OPEN`, `CLOSED`, `HUMAN`, `COMPUTER`. 팀, 색, 진영), `RoomMember`(슬롯이 없는 멤버는 관전), 정원, `GameOptions`, `SessionRules`. `RoomChange.takeSlot`, `observe`, `ready`, `faction`, `team`, `color`. 호스트만: `slotState`, `map`, `option`, `options`, `rules`. `RoomRules`(기본 `StandardRoomRules`, 모드가 확장)가 `allows`, `isReadyToStart`, `createSetup(room, seed)`, 게시할 모드 데이터(`describe`)를 정합니다. 모드의 옵션(턴 속도, 게임 속도)은 방으로 전하며 네트워크의 방 데이터로 전하지 않습니다.
@@ -431,7 +434,7 @@ for (String file : List.of("maps/first-field.json")) {
 - **친구와 무시한 플레이어**: `addFriend`, `removeFriend`(친구 최대 16명), `ignore`, `unignore`, `isIgnored`. 목록은 계정에 속하며, 무시한 플레이어의 줄과 귓속말은 버리고 그 방은 모드가 숨깁니다.
 - **리스너**: `addListener(CommunityListener)`: `onChatLine`, `onMembersChanged`, `onWhisper`, `onWhisperResult`. `poll()` 안에서 호출됩니다.
 
-`BeaconLinkSession.signOutOtherDevices()`는 계정의 다른 연결을 끝냅니다. `ChannelChat`(`engine.net.beaconlink.community.chat`, `sc4j-engine-net`)이 채널 채팅을 실행합니다. `engine.client.community`(`sc4j-engine`)에는 커뮤니티 화면 부품 `RoomFilter`, `ChatLogBox`, `TableBox`가 있고, `engine.client.lobby`에는 `RecentMaps`가 있습니다. 와이어: [프로토콜 참조](beaconlink/protocol.ko.md). 공개 피어: [운영 가이드](beaconlink/operator.ko.md).
+`BeaconLinkSession.signOutOtherDevices()`는 계정의 다른 연결을 끝냅니다. `ChannelChat`(`beaconlink.chat`, `sc4j-beaconlink-chat`)이 채널 채팅을 실행합니다. `CommunityText`는 커뮤니티 텍스트를 번역 키(`community.*`, `getTranslationKey()`)로 가리키고 카탈로그(`community.properties`, `_ko`, `_zh`. 다른 언어는 영어)에서 읽습니다. `engine.client.community`(`sc4j-engine`)에는 커뮤니티 화면 부품 `RoomFilter`, `ChatLogBox`, `TableBox`가 있고, `engine.client.lobby`에는 `RecentMaps`가 있습니다. 와이어: [프로토콜 참조](beaconlink/protocol.ko.md). 공개 피어: [운영 가이드](beaconlink/operator.ko.md).
 
 ## 15. 빌드, 설치, 실행
 
@@ -458,7 +461,7 @@ for (String file : List.of("maps/first-field.json")) {
 
 - 테스트 프로세스 안: `testImplementation testFixtures('org.fogofwarlabs.sc4j:sc4j-engine:<version>')`이 `TestModHost`를 줍니다. `TestModHost.open(TestModHost.readManifest(MyMod.class), new MyMod(), folder, arguments...)`는 임시 폴더를 설치본으로 삼아 엔진의 `ModHost`로 모드를 띄웁니다(jar도 가짜 구현도 없음). 그다음 `host.launch(...)`, `host.runTool(...)`이나 화면 밖 클라이언트(10장)를 씁니다. `ModHost.open(JarModSource.read(jar), TestModHost.createOptions(folder).build())`는 빌드한 jar를 런타임처럼 자체 클래스 로더에서 띄웁니다.
 - 테스트 프로세스 밖: jar를 임시 설치본에 설치하고, 런타임을 헤드리스로 두 번, 리플레이로 한 번 실행해 틱 해시를 비교합니다.
-- 배포되는 테스트 픽스처([API 정책](api-policy.ko.md#1-api란)): `TestModHost`(`sc4j-engine`), `RecordingCommunitySession`, `RecordingBeaconLink`(`sc4j-engine-net`), 127.0.0.1에서 NAT를 에뮬레이션하는 `ClientScenario`(`sc4j-beaconlink`), `FakeInstallationRecords`(`sc4j-install`).
+- 배포되는 테스트 픽스처([API 정책](api-policy.ko.md#1-api란)): `TestModHost`(`sc4j-engine`), `ManualNetworkClock`(`sc4j-net`), `RecordingCommunitySession`, `RecordingBeaconLink`(`sc4j-beaconlink-api`), 127.0.0.1에서 NAT를 에뮬레이션하는 `ClientScenario`(`sc4j-beaconlink`), `FakeInstallationRecords`(`sc4j-install`).
 - 이 저장소 안: `TestModHost`로 띄운 데모와 그 jar(`DemoModTest`), 화면 밖 클라이언트(`DemoClientScenario`), 런타임 JVM 둘(`determinismCheck`).
 
 ## 19. 모드가 실행되는 두 방식

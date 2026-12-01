@@ -1,16 +1,16 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.beaconlink.chat.CommunityText;
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
 import org.fogofwarlabs.sc4j.engine.client.dialog.ListBox;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
-import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.CommunityText;
-import org.fogofwarlabs.sc4j.engine.net.discovery.FoundRoom;
-import org.fogofwarlabs.sc4j.engine.net.discovery.LanRoomDirectory;
-import org.fogofwarlabs.sc4j.engine.net.discovery.RoomSearch;
-import org.fogofwarlabs.sc4j.engine.net.udp.LanNetwork;
+import org.fogofwarlabs.sc4j.net.NetworkClock;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.LanRoomDirectory;
+import org.fogofwarlabs.sc4j.net.discovery.RoomSearch;
+import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

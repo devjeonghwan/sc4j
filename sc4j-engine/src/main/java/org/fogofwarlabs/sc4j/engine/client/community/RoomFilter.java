@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.community;
 
-import org.fogofwarlabs.sc4j.engine.net.LatencyClass;
-import org.fogofwarlabs.sc4j.engine.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.LatencyClass;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

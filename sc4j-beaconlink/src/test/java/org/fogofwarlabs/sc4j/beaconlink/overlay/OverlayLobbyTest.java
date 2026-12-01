@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.beaconlink.overlay;
 
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
@@ -9,15 +10,15 @@ import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
-import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
-import org.fogofwarlabs.sc4j.engine.net.PeerRoute;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
-import org.fogofwarlabs.sc4j.engine.net.discovery.FoundRoom;
-import org.fogofwarlabs.sc4j.engine.net.discovery.RoomJoin;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.engine.net.transport.DatagramLockstepTransport;
+import org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute;
 import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
+import org.fogofwarlabs.sc4j.net.NetworkClock;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
+import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -290,6 +291,7 @@ final class OverlayLobbyTest {
             NetworkGameStart<LinkParticipant> start = starts.get(index);
 
             Assertions.assertEquals(hostStart.getSessionId(), start.getSessionId());
+            Assertions.assertFalse(start.isAuthenticatedByRoomKey(), "the channels of Beacon.Link authenticate the game datagrams");
             Assertions.assertEquals(participants, start.getRoutes().stream().map(PeerRoute::getAddress).toList());
             Assertions.assertEquals(index, start.getLocalPeer().getNumber());
 

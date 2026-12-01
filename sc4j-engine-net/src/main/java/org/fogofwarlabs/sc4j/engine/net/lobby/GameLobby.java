@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
-import org.fogofwarlabs.sc4j.engine.net.GameNetwork;
+import org.fogofwarlabs.sc4j.net.GameNetwork;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

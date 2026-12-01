@@ -1,8 +1,11 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
-import org.fogofwarlabs.sc4j.beaconlink.client.firewall.InboundFirewall;
-import org.fogofwarlabs.sc4j.beaconlink.client.mapping.PortMappingConfiguration;
+import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
+import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkAccount;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer;
+import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.KnownNodes;
 import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.LearnedPeer;
@@ -11,12 +14,9 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.ProtocolClock;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLinkSession;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkAccount;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkPlayer;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantIdentity;
-import org.fogofwarlabs.sc4j.engine.net.udp.UdpDatagramEndpoint;
+import org.fogofwarlabs.sc4j.net.nat.firewall.InboundFirewall;
+import org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingConfiguration;
+import org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

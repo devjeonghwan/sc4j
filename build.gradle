@@ -148,8 +148,10 @@ configure([project(':sc4j-engine-core'), project(':sc4j-engine-sim')]) { module 
 // public for the engine's own modules and the runtime. apiDump writes it with the JDK's javap to api/<module>.api
 // (checked in); apiCheck, which "check" (and so "build") runs, fails when the compiled classes differ from that file. The base, the install
 // layout and the manifest are listed too: mods compile against them through the engine. The catalog is the part of the mod API that a mod declares itself;
-// the translation contract is what the engine's mod context gives.
-def apiModules = ['sc4j-base', 'sc4j-install', 'sc4j-mod-manifest', 'sc4j-engine-core', 'sc4j-engine-sim', 'sc4j-engine-net', 'sc4j-engine-client',
+// the translation contract is what the engine's mod context gives. The network layer, the Beacon.Link interfaces and the channel chat reach mods
+// through the engine's network modules.
+def apiModules = ['sc4j-base', 'sc4j-install', 'sc4j-mod-manifest', 'sc4j-engine-core', 'sc4j-net', 'sc4j-beaconlink-api', 'sc4j-beaconlink-chat',
+                  'sc4j-engine-sim', 'sc4j-engine-net', 'sc4j-engine-client',
                   'sc4j-engine-client-lwjgl', 'sc4j-engine-client-ffmpeg',
                   'sc4j-engine', 'sc4j-catalog', 'sc4j-translate']
 def apiToolMainClass = 'org.fogofwarlabs.sc4j.tools.api.ApiTool'
@@ -164,7 +166,8 @@ def createApiToolConfiguration = { module ->
 
 // The modules whose test fixtures are published (the testFixtures variants of their component), with the API listing
 // api/<module>-test-fixtures.api of the tasks testFixturesApiDump and testFixturesApiCheck; check also builds their Javadoc.
-def publishedTestFixtureModules = ['sc4j-install', 'sc4j-mod-manifest', 'sc4j-engine-net', 'sc4j-engine', 'sc4j-beaconlink-protocol', 'sc4j-beaconlink']
+def publishedTestFixtureModules = ['sc4j-install', 'sc4j-mod-manifest', 'sc4j-net', 'sc4j-net-nat', 'sc4j-beaconlink-api', 'sc4j-engine',
+                                   'sc4j-beaconlink-protocol', 'sc4j-beaconlink']
 // The listing file suffix, the task names and the report of each listed source set.
 def apiListings = [
     main        : [suffix: '', dump: 'apiDump', check: 'apiCheck', report: 'api-check'],
@@ -741,7 +744,11 @@ def publishedModules = [
                                  'resource models.',
     'sc4j-engine-sim'          : 'SC4J engine simulation: games, units, default systems, content, orders, commands, computer players, triggers, ' +
                                  'maps, lockstep, replays and saves.',
-    'sc4j-engine-net'          : 'SC4J engine network layer: datagram links, the lockstep transport, LAN room discovery and the network lobby.',
+    'sc4j-net'                 : 'SC4J network layer: datagram links and ports, the local network, the reliable stream, the transfer of ' +
+                                 'payloads and the room directory.',
+    'sc4j-net-nat'             : 'SC4J port mapping (PCP, NAT-PMP, UPnP IGD) and the read-only inbound firewall check.',
+    'sc4j-engine-net'          : 'SC4J engine network game layer: the lockstep transport, the room model and lobby, and the headless network ' +
+                                 'game.',
     'sc4j-engine-client'       : 'SC4J engine client framework: platform contracts, headless platform, render API, scenes, input, text, HUD, ' +
                                  'dialogs, world view and audio.',
     'sc4j-engine-client-lwjgl' : 'SC4J engine client platform on LWJGL: GLFW windows and input, the OpenGL graphics device, OpenAL audio and ' +
@@ -750,6 +757,8 @@ def publishedModules = [
     'sc4j-engine'              : 'SC4J engine that mods compile against: the mod API and the client application over the engine modules.',
     'sc4j-beaconlink-protocol' : 'Beacon.Link wire protocol of SC4J: identities, the wire reader and writer, signed rooms and messages.',
     'sc4j-beaconlink-peer'     : 'Beacon.Link peer library of SC4J: the node roles that the launcher, the runtime and the node program run.',
+    'sc4j-beaconlink-api'      : 'Beacon.Link interfaces of SC4J: sessions, rooms, participant channels, the overlay network and the community.',
+    'sc4j-beaconlink-chat'     : 'Beacon.Link channel chat of SC4J: the chat presenter and the community texts by translation key.',
     'sc4j-beaconlink'          : 'Beacon.Link client of SC4J: node sessions, rooms, participant channels and the overlay that a mod plays over.',
     'sc4j-catalog'             : 'SC4J catalog reader: GitHub releases, release versions, the check for a newer release and the mod catalog.',
     'sc4j-launcher-link'       : 'SC4J launcher link: the local channel between the launcher and the runtimes it starts, with named services.',

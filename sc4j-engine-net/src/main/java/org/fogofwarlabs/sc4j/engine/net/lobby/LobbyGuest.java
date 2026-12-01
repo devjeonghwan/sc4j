@@ -7,9 +7,11 @@ import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
-import org.fogofwarlabs.sc4j.engine.net.*;
-import org.fogofwarlabs.sc4j.engine.net.discovery.RoomJoin;
-import org.fogofwarlabs.sc4j.engine.net.reliable.ReliablePort;
+import org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute;
+import org.fogofwarlabs.sc4j.net.*;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
+import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
+import org.fogofwarlabs.sc4j.net.reliable.ReliablePort;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -417,6 +419,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
 
     private @NotNull NetworkGameStart<A> readStart(@NotNull LobbyConnection<A> current, @NotNull DataInputStream input) throws IOException {
         int sessionId = input.readInt();
+        byte[] roomKey = this.codec.readRoomKey(input);
         List<PeerRoute<A>> named = this.codec.readRoutes(input, this::getPeer);
         List<PeerRoute<A>> routes = new ArrayList<>(named.size());
         byte[] setupBytes = new byte[input.readInt()];
@@ -442,7 +445,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
             }
         }
 
-        return new NetworkGameStart<>(sessionId, started.getRules(), setup, started, routes, local);
+        return new NetworkGameStart<>(sessionId, roomKey, started.getRules(), setup, started, routes, local);
     }
 
     private @NotNull LockstepPeer getPeer(int number) {

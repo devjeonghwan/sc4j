@@ -1,14 +1,14 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.*;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.ModFingerprint;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomAdvertisement;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomDescription;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.RoomKey;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
-import org.fogofwarlabs.sc4j.engine.net.discovery.FoundRoom;
-import org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -117,7 +117,7 @@ final class ClientRoomSearch implements LinkRoomSearch, RequestOwner {
                 byte[] joinKey = description.getJoinKey();
 
                 rooms.add(new FoundRoom<>(LinkParticipant.of(LinkPlayer.of(key.getHost().getBytes()), key.getConnection()), key.getNumber(),
-                                          new org.fogofwarlabs.sc4j.engine.net.discovery.RoomDescription(description.getRoomName(), "", description.getMapName(),
+                                          new org.fogofwarlabs.sc4j.net.discovery.RoomDescription(description.getRoomName(), "", description.getMapName(),
                                                  description.getPlayers(), description.getCapacity(),
                                                  description.isStarted(), joinKey != null, description.getModData()),
                                           identity, joinKey, refusal, this.client.estimateLatency(advertisement.getCoordinate())));

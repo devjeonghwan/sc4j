@@ -1,5 +1,5 @@
 /**
- * Defines the engine's room and lobby on a {@link org.fogofwarlabs.sc4j.engine.net.GameNetwork}, the same on every network: the room as the
+ * Defines the engine's room and lobby on a {@link org.fogofwarlabs.sc4j.net.GameNetwork}, the same on every network: the room as the
  * draft of the game setup ({@link org.fogofwarlabs.sc4j.engine.net.lobby.RoomState}: map, player slots, members, options, session rules),
  * changes of it ({@link org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange}) that the host's rules check
  * ({@link org.fogofwarlabs.sc4j.engine.net.lobby.RoomRules}, by default {@link org.fogofwarlabs.sc4j.engine.net.lobby.StandardRoomRules}),
@@ -9,7 +9,8 @@
  * the room's map sent over the transfer port to a member that misses it
  * ({@link org.fogofwarlabs.sc4j.engine.net.lobby.MapExchange}; by default {@link org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps} over
  * the {@link org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders} of a mod), the check that every member reaches every other
- * ({@link org.fogofwarlabs.sc4j.engine.net.lobby.MeshCheck}), and the start that hands every machine the same setup, seed, session rules
- * and participant addresses ({@link org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart}).
+ * ({@link org.fogofwarlabs.sc4j.engine.net.lobby.MeshCheck}), and the start that hands every machine the same setup, seed, session rules,
+ * participant addresses and, on a network that does not authenticate its datagrams itself, the room key of the game datagrams
+ * ({@link org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart}).
  */
 package org.fogofwarlabs.sc4j.engine.net.lobby;

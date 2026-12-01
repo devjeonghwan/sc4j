@@ -2,12 +2,9 @@ package org.fogofwarlabs.sc4j.engine.net.transport;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
-import org.fogofwarlabs.sc4j.engine.net.LossyDatagramEndpoint;
-import org.fogofwarlabs.sc4j.engine.net.ManualNetworkClock;
-import org.fogofwarlabs.sc4j.engine.net.PeerReachability;
-import org.fogofwarlabs.sc4j.engine.net.PeerRoute;
-import org.fogofwarlabs.sc4j.engine.net.SteppedUdpNetwork;
-import org.fogofwarlabs.sc4j.engine.net.udp.DatagramEndpoint;
+import org.fogofwarlabs.sc4j.net.PeerReachability;
+import org.fogofwarlabs.sc4j.net.test.ManualNetworkClock;
+import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;

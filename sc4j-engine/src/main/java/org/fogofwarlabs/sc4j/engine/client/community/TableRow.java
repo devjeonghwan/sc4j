@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.community;
 
-import org.fogofwarlabs.sc4j.engine.net.LatencyClass;
+import org.fogofwarlabs.sc4j.net.LatencyClass;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

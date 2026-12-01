@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
-import org.fogofwarlabs.sc4j.engine.net.PeerReachability;
-import org.fogofwarlabs.sc4j.engine.net.Reachability;
+import org.fogofwarlabs.sc4j.net.PeerReachability;
+import org.fogofwarlabs.sc4j.net.Reachability;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.*;

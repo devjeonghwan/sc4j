@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.beaconlink.test.nat;
 
-import org.fogofwarlabs.sc4j.engine.net.udp.DatagramEndpoint;
-import org.fogofwarlabs.sc4j.engine.net.udp.UdpDatagramEndpoint;
+import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
+import org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

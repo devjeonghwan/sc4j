@@ -118,7 +118,7 @@ final class SelectionPanelTest {
 
     private static @NotNull SelectionPanel createPanel(@NotNull GameView view, @NotNull OrderedSelection selection, @NotNull Font font,
                                                        float width) {
-        SelectionPanel panel = new SelectionPanel(view, selection, font, type -> type.getId().getName(), type -> type.getId().getName());
+        SelectionPanel panel = new SelectionPanel(view, selection, font, type -> type.getId().getName());
 
         panel.setBounds(PANEL_LEFT, PANEL_TOP, width, PANEL_HEIGHT);
 
@@ -431,7 +431,8 @@ final class SelectionPanelTest {
 
         RecordingFont font = new RecordingFont();
         String longName = "keeper of the long and winding road through the hills";
-        SelectionPanel panel = new SelectionPanel(skirmish.getView(), selection, font, type -> longName, type -> type.getId().getName());
+        SelectionPanel panel = new SelectionPanel(skirmish.getView(), selection, font,
+                                                  type -> type instanceof UnitType ? longName : type.getId().getName());
 
         panel.setBounds(PANEL_LEFT, PANEL_TOP, WIDE_PANEL_WIDTH, PANEL_HEIGHT);
         selection.select(group);

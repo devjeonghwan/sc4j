@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.command;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
@@ -157,7 +158,7 @@ final class CommandTranslatorTest {
         CommandTranslator translator = new CommandTranslator(new Player(0), new FailingSink(), new OrderedSelection(CAPACITY), new KeyBindingTable<>(),
                                                              (x, y) -> null);
         RecordingAction move = new RecordingAction("move", true, new ArrayList<>());
-        Consumer<CommandRefusal> listener = refusal -> {
+        Consumer<ActionVerdict> listener = refusal -> {
         };
 
         Assertions.assertNull(translator.getDefaultAction());

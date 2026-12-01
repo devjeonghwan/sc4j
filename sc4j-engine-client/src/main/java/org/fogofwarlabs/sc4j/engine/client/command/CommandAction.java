@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.command;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
@@ -8,10 +9,11 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Turns the player's input into commands: a key binding or a button of the command card runs an action, which submits commands for the
- * selected units to the translator's {@link org.fogofwarlabs.sc4j.engine.command.CommandSink}. A targeted action first waits for the player to
- * point at its target ({@link CommandTranslator}). An action that costs something states its cost ({@link #getCost}, {@link #getCapacityCost}) and
- * why it cannot run now ({@link #findRefusal}); the translator does not run a refused action, and the command card shows it disabled. An
- * action that may run but whose result will wait says why ({@link #findWarning}), for example a unit queued without the capacity it needs.
+ * selected units through the translator ({@link CommandTranslator#submit}). A targeted action first waits for the player to point at its target.
+ * An action that costs something states its cost ({@link #getCost}, {@link #getCapacityCost}) and why it cannot run now ({@link #findRefusal}): the
+ * verdict of the game's rules ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions}), never a check of its own; the translator does not run a
+ * refused action, and the command card shows it disabled. An action that may run but whose result will wait says why ({@link #findWarning}), for
+ * example a unit queued without the capacity it needs.
  */
 public interface CommandAction {
     /**
@@ -49,24 +51,25 @@ public interface CommandAction {
     }
 
     /**
-     * Finds why the action cannot run now for the translator's player and selection, for example a missing requirement or resource. The
-     * default is never refused.
+     * Finds why the action cannot run now for the translator's player and selection, for example a missing requirement or resource: the verdict
+     * of the game's rules. The default is never refused.
      *
      * @param translator the translator: the local player and the selection
-     * @return the refusal, or {@code null} if the action may run
+     * @return the refused verdict, or {@code null} if the action may run
      */
-    default @Nullable CommandRefusal findRefusal(@NotNull CommandTranslator translator) {
+    default @Nullable ActionVerdict findRefusal(@NotNull CommandTranslator translator) {
         return null;
     }
 
     /**
      * Finds why the result of the action, which may run now, will wait, for example the missing capacity of a unit that a production queues
-     * without holding the capacity first. The command card shows it in the button's tooltip. The default never warns.
+     * without holding the capacity first: the verdict of the game's rules. The command card shows it in the button's tooltip. The default never
+     * warns.
      *
      * @param translator the translator: the local player and the selection
-     * @return the reason of the wait, or {@code null} if the result will not wait for it
+     * @return the refused verdict of the wait, or {@code null} if the result will not wait
      */
-    default @Nullable CommandRefusal findWarning(@NotNull CommandTranslator translator) {
+    default @Nullable ActionVerdict findWarning(@NotNull CommandTranslator translator) {
         return null;
     }
 }

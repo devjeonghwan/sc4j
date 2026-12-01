@@ -121,7 +121,10 @@ public final class DemoClient implements AutoCloseable {
      * @return the created {@link GameView} instance
      */
     public static @NotNull GameView createView(@NotNull DemoContent content, @NotNull Game game, @Nullable Player localPlayer) {
-        return new StandardGameView(game, localPlayer, content.getResourceKinds(), TEAM_COLORS);
+        return new StandardGameView.Builder(game).setLocalPlayer(localPlayer)
+                                                 .setResourceKinds(content.getResourceKinds())
+                                                 .setTeamColors(TEAM_COLORS)
+                                                 .build();
     }
 
     /**
@@ -192,7 +195,7 @@ public final class DemoClient implements AutoCloseable {
 
         this.controlKinds  = ControlKindRegistry.createStandard();
         this.dialogFormats = DialogFormatRegistry.createStandard();
-        this.dialogBuilder = new DialogBuilder(font.getLineHeight());
+        this.dialogBuilder = new DialogBuilder();
     }
 
     /**

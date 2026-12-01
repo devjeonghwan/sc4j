@@ -6,9 +6,11 @@ import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
+import org.fogofwarlabs.sc4j.engine.client.view.ConstructionView;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.ProjectileView;
 import org.fogofwarlabs.sc4j.engine.client.view.StandardGameView;
+import org.fogofwarlabs.sc4j.engine.client.view.UnitFacets;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.ProjectileSpriteLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.TilesetLayer;
@@ -45,7 +47,7 @@ final class DemoSpritesTest {
     private static final int OPAQUE_BLACK = 0x000000FF;
     private static final int FRAME_LIMIT = 40000;
     private static final int STAGES = 3;
-    private static final int EARLY_PROGRESS = UnitView.COMPLETE / 20;
+    private static final float EARLY_PROGRESS = 0.05f;
     private static final int DONE_COLUMN = 3;
     private static final int UP = 0;
     private static final double MINIMUM_STAGE_SHARE = 0.25;
@@ -53,16 +55,17 @@ final class DemoSpritesTest {
     private static final int IMPACT_TICKS = 30;
 
     private static @NotNull GameView createView(@NotNull DemoGameScenario scenario, @NotNull Game game) {
-        return new StandardGameView(game, null, scenario.getContent().getResourceKinds(), TEAM_COLORS);
+        return new StandardGameView.Builder(game).setResourceKinds(scenario.getContent().getResourceKinds()).setTeamColors(TEAM_COLORS).build();
     }
 
     private static @Nullable UnitView findNewConstruction(@NotNull Game game, @NotNull GameView view) {
         for (Unit unit : view.getUnits()) {
             UnitView unitView = view.getUnitView(unit);
             UnitType type = unitView.getType();
+            ConstructionView construction = unitView.find(UnitFacets.CONSTRUCTION);
 
-            if (type != null && game.getContent().getTable(UnitType.KIND).has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) &&
-                unitView.getConstructionProgress() < EARLY_PROGRESS) {
+            if (type != null && game.getContent().getTable(UnitType.KIND).has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) && construction != null &&
+                construction.getProgress() < EARLY_PROGRESS) {
                 return unitView;
             }
         }
@@ -103,7 +106,7 @@ final class DemoSpritesTest {
 
             Assertions.assertNotNull(sprite);
 
-            while (building.getConstructionProgress() < UnitView.COMPLETE && building.isPlaced() && building.getType() == type) {
+            while (building.find(UnitFacets.CONSTRUCTION) != null && building.isPlaced() && building.getType() == type) {
                 columns.add(sprite.selectFrame(building.getVisualFrame(), UP));
                 simulation.tick();
             }

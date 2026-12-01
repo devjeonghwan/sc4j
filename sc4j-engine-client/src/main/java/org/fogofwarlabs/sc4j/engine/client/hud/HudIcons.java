@@ -4,7 +4,9 @@ import org.fogofwarlabs.sc4j.engine.client.ui.theme.IconKind;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.content.type.TechType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -24,6 +26,14 @@ public final class HudIcons {
      * The portrait of a unit type, shown with its owner's team colour in the selection panel.
      */
     public static final @NotNull IconKind<UnitType> PORTRAIT = IconKind.of("portrait");
+    /**
+     * The icon of a tech: the picture of the command buttons that research it and of its research in the queue panel.
+     */
+    public static final @NotNull IconKind<TechType> TECH = IconKind.of("tech");
+    /**
+     * The icon of an upgrade: the picture of the command buttons that research its next level and of its research in the queue panel.
+     */
+    public static final @NotNull IconKind<UpgradeType> UPGRADE = IconKind.of("upgrade");
     /**
      * The icon of a resource kind in the resource bar.
      */

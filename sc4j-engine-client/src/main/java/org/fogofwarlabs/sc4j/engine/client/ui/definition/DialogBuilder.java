@@ -17,38 +17,26 @@ import java.io.IOException;
  * Builds the widgets of a {@link DialogDefinition} into a {@link UiLayer}: the definition layer over the code-first toolkit. Each control
  * becomes the widget its kind's {@link WidgetFactory} creates; the builder then applies the rest of the definition through the widget's code
  * API: id, name, bounds, text and alignment when the definition has them, the common properties ({@link ControlProperties#COMMON}: hotkey,
- * default and cancel flags, hidden, disabled) and the children, in a container. Factories read the row height of lists and the pictures of the
- * builder.
+ * default and cancel flags, hidden, disabled) and the children, in a container. Factories read the pictures of the builder; lists take their
+ * row height from their theme.
  */
 public final class DialogBuilder {
-    private final int rowHeight;
     private final @Nullable PictureRenderer pictures;
 
     /**
      * Creates a {@link DialogBuilder} instance without pictures: a control with a picture fails to build.
-     *
-     * @param rowHeight the row height of lists and combo boxes, usually the line height of the theme's font
      */
-    public DialogBuilder(int rowHeight) {
-        this(rowHeight, null);
+    public DialogBuilder() {
+        this(null);
     }
 
     /**
      * Creates a {@link DialogBuilder} instance.
      *
-     * @param rowHeight the row height of lists and combo boxes, usually the line height of the theme's font
-     * @param pictures  the renderer whose provider holds the pictures of controls, or {@code null} for none
+     * @param pictures the renderer whose provider holds the pictures of controls, or {@code null} for none
      */
-    public DialogBuilder(int rowHeight, @Nullable PictureRenderer pictures) {
-        this.rowHeight = rowHeight;
-        this.pictures  = pictures;
-    }
-
-    /**
-     * @return the row height of lists and combo boxes
-     */
-    public int getRowHeight() {
-        return this.rowHeight;
+    public DialogBuilder(@Nullable PictureRenderer pictures) {
+        this.pictures = pictures;
     }
 
 

@@ -3,22 +3,25 @@ package org.fogofwarlabs.sc4j.engine.client.view;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem;
 import org.fogofwarlabs.sc4j.engine.animation.system.VisualState;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
+import org.fogofwarlabs.sc4j.engine.production.PlacementRules;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
-import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
+import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
+import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
+import org.fogofwarlabs.sc4j.engine.spatial.UnitList;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.jetbrains.annotations.NotNull;
@@ -30,29 +33,179 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Shows an engine {@link Game} to the client: the engine default {@link GameView}. Units come from the game's unit pool, visibility from its
- * {@link org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem}, resources and capacities from its
- * {@link org.fogofwarlabs.sc4j.engine.economy.EconomySystem}, the terrain from its map ({@link Game#getMap()}) and the unit bounds from the game
- * ({@link Game#getUnitBounds()}); the mod supplies the resource kinds and the team colours by colour index. A player's faction and colour come
- * from the setup's slot of the same index; a player without setup slot has no faction and the colour of its own index.
+ * Shows an engine {@link Game} to the client: the engine default {@link GameView}. It reads the game only through the interfaces of its systems:
+ * units and dying units from the unit pool, areas from the {@link SpatialIndex}, visibility from the {@link VisibilitySystem}, resources and
+ * capacities from the {@link EconomySystem}, the placement rules from the {@link ConstructionSystem}, relations from the game, the terrain from
+ * its map ({@link Game#getMap()}) and the unit bounds from the game ({@link Game#getUnitBounds()}). The unit views give the engine facets
+ * ({@link UnitFacets}) and the facets the {@link Builder} adds. A player's view comes from the setup's slot of the same index; a player without
+ * setup slot has no faction, its own index as team and colour index, and is neutral.
  * <p>
  * The view keeps one {@link StandardUnitView} per pool slot, created on first use, so reading units every frame allocates nothing.
  */
 public final class StandardGameView implements GameView {
+    /**
+     * The team colours of a view whose builder sets none, by colour index, packed {@code 0xRRGGBB}.
+     */
+    public static final int @NotNull [] DEFAULT_TEAM_COLORS = {0x3C78D8, 0xD8503C, 0x48B048, 0xD8C83C, 0x8C50D8, 0x3CC8D8, 0xD8883C, 0xC8C8C8};
+
+    /**
+     * Builds {@link StandardGameView} instances.
+     */
+    public static final class Builder {
+        private final @NotNull Game game;
+
+        private @Nullable Player localPlayer;
+        private @NotNull List<@NotNull ResourceKind> resourceKinds;
+        private int @NotNull [] teamColors;
+
+        private final @NotNull List<@NotNull ViewFacet<?>> facets;
+        private final @NotNull List<@NotNull UnitFacetFactory<?>> factories;
+
+        /**
+         * Creates a {@link Builder} instance for a game: no local player, every resource kind of the content, the
+         * {@link #DEFAULT_TEAM_COLORS} and the engine facets.
+         *
+         * @param game the game
+         */
+        public Builder(@NotNull Game game) {
+            this.game = game;
+
+            this.localPlayer   = null;
+            this.resourceKinds = game.getContent().getDefinition().getTypes(ResourceKind.KIND).getTypes();
+            this.teamColors    = DEFAULT_TEAM_COLORS.clone();
+
+            this.facets    = new ArrayList<>();
+            this.factories = new ArrayList<>();
+
+            UnitFacets.addStandardFacets(this);
+        }
+
+        /**
+         * Sets the player this client plays.
+         *
+         * @param localPlayer the player, or {@code null} for an observer or a replay viewer
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setLocalPlayer(@Nullable Player localPlayer) {
+            this.localPlayer = localPlayer;
+
+            return this;
+        }
+
+        /**
+         * Sets the resource kinds the resource bar shows.
+         *
+         * @param resourceKinds the resource kinds in their order, copied
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setResourceKinds(@NotNull List<@NotNull ResourceKind> resourceKinds) {
+            this.resourceKinds = List.copyOf(resourceKinds);
+
+            return this;
+        }
+
+        /**
+         * Sets the team colours by colour index.
+         *
+         * @param teamColors the colours, packed {@code 0xRRGGBB}, copied
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if no colour is given
+         */
+        public @NotNull Builder setTeamColors(int @NotNull [] teamColors) {
+            if (teamColors.length == 0) {
+                throw Exceptions.newIllegalArgumentException("A game view needs at least one team colour.");
+            }
+
+            this.teamColors = teamColors.clone();
+
+            return this;
+        }
+
+        /**
+         * Sets the factory of a facet: adds a game's own facet, or replaces the factory of a facet already set, for example an engine facet.
+         *
+         * @param <T>     the facet interface
+         * @param facet   the facet
+         * @param factory the factory of the facet of each unit
+         * @return this instance for chaining
+         */
+        public <T extends UnitFacet> @NotNull Builder setFacet(@NotNull ViewFacet<T> facet, @NotNull UnitFacetFactory<T> factory) {
+            int index = this.facets.indexOf(facet);
+
+            if (index >= 0) {
+                this.factories.set(index, factory);
+            } else {
+                this.facets.add(facet);
+                this.factories.add(factory);
+            }
+
+            return this;
+        }
+
+        /**
+         * Builds a {@link StandardGameView} instance.
+         *
+         * @return the built {@link StandardGameView} instance
+         * @throws IllegalStateException if the game has no map
+         */
+        public @NotNull StandardGameView build() {
+            return new StandardGameView(this);
+        }
+    }
+
+    private static @NotNull List<@NotNull Player> createPlayers(@NotNull Game game) {
+        List<Player> players = new ArrayList<>(game.getPlayerCount());
+
+        for (int index = 0; index < game.getPlayerCount(); index++) {
+            players.add(game.getPlayer(index));
+        }
+
+        return List.copyOf(players);
+    }
+
+    private static @NotNull PlayerView @NotNull [] createPlayerViews(@NotNull Game game, int @NotNull [] teamColors) {
+        PlayerView[] views = new PlayerView[game.getPlayerCount()];
+
+        for (int index = 0; index < views.length; index++) {
+            int color = teamColors[Math.floorMod(index, teamColors.length)];
+
+            views[index] = new PlayerView(game.getPlayer(index), null, index, ControllerKind.NEUTRAL, index, color);
+        }
+
+        for (PlayerSlot slot : game.getPlayers()) {
+            int index = slot.getSlotIndex();
+            Faction faction = slot.getFaction();
+
+            if (index >= 0 && index < views.length) {
+                int color = teamColors[Math.floorMod(slot.getColorIndex(), teamColors.length)];
+
+                views[index] = new PlayerView(game.getPlayer(index), faction, slot.getTeam(), slot.getControllerKind(), slot.getColorIndex(), color);
+            }
+        }
+
+        return views;
+    }
+
+
     private final @NotNull Game game;
     private final @Nullable Player localPlayer;
     private final @NotNull TerrainGrid terrain;
-    private final @NotNull UnitBounds bounds;
     private final @NotNull List<@NotNull ResourceKind> resourceKinds;
-    private final int @NotNull [] teamColors;
 
-    private final @Nullable Faction @NotNull [] factions;
-    private final int @NotNull [] playerColors;
     private final @NotNull List<@NotNull Player> players;
+    private final @NotNull PlayerView @NotNull [] playerViews;
+
+    private final @NotNull ViewFacet<?> @NotNull [] facets;
+    private final @NotNull UnitFacetFactory<?> @NotNull [] factories;
+
+    private final @NotNull SpatialIndex spatialIndex;
+    private final @NotNull UnitList foundUnits;
 
     private final @Nullable StandardUnitView @NotNull [] unitViews;
     private final @NotNull List<@NotNull Unit> units;
     private final @NotNull List<@NotNull Unit> unitList;
+    private final @NotNull List<@NotNull Unit> dyingUnits;
+    private final @NotNull List<@NotNull Unit> dyingUnitList;
 
     private final @Nullable MotionState projectileMotion;
     private final @Nullable VisualState projectileVisuals;
@@ -60,57 +213,30 @@ public final class StandardGameView implements GameView {
     private final @NotNull List<@NotNull ProjectileView> projectiles;
     private final @NotNull List<@NotNull ProjectileView> projectileList;
 
-    /**
-     * Creates a {@link StandardGameView} instance.
-     *
-     * @param game          the game
-     * @param localPlayer   the player this client plays, or {@code null} for an observer or a replay viewer
-     * @param resourceKinds the resource kinds of the game in their order, copied
-     * @param teamColors    the team colours by colour index, packed {@code 0xRRGGBB}, copied
-     * @throws IllegalArgumentException if no team colour is given
-     * @throws IllegalStateException    if the game has no map
-     */
-    public StandardGameView(@NotNull Game game,
-                            @Nullable Player localPlayer,
-                            @NotNull List<@NotNull ResourceKind> resourceKinds,
-                            int @NotNull [] teamColors) {
-        if (teamColors.length == 0) {
-            throw Exceptions.newIllegalArgumentException("A game view needs at least one team colour.");
-        }
+    private StandardGameView(@NotNull Builder builder) {
+        Game game = builder.game;
+        int unitCapacity = game.getPool(Unit.KIND).getCapacity();
+        AnimationSystem animation = game.findSystem(AnimationSystem.KEY);
 
         this.game          = game;
-        this.localPlayer   = localPlayer;
+        this.localPlayer   = builder.localPlayer;
         this.terrain       = game.getMap().getTerrain();
-        this.bounds        = game.getUnitBounds();
-        this.resourceKinds = List.copyOf(resourceKinds);
-        this.teamColors    = teamColors.clone();
+        this.resourceKinds = builder.resourceKinds;
 
-        List<Player> gamePlayers = new ArrayList<>(game.getPlayerCount());
+        this.players     = createPlayers(game);
+        this.playerViews = createPlayerViews(game, builder.teamColors);
 
-        this.factions     = new Faction[game.getPlayerCount()];
-        this.playerColors = new int[game.getPlayerCount()];
+        this.facets    = builder.facets.toArray(new ViewFacet<?>[0]);
+        this.factories = builder.factories.toArray(new UnitFacetFactory<?>[0]);
 
-        for (int index = 0; index < game.getPlayerCount(); index++) {
-            gamePlayers.add(game.getPlayer(index));
-            this.playerColors[index] = index;
-        }
+        this.spatialIndex = game.getSystem(SpatialIndex.KEY);
+        this.foundUnits   = new UnitList(unitCapacity + 1);
 
-        for (PlayerSlot slot : game.getPlayers()) {
-            int index = slot.getSlotIndex();
-
-            if (index >= 0 && index < this.factions.length) {
-                this.factions[index]     = slot.getFaction();
-                this.playerColors[index] = slot.getColorIndex();
-            }
-        }
-
-        this.players = List.copyOf(gamePlayers);
-
-        this.unitViews = new StandardUnitView[game.getPool(Unit.KIND).getCapacity() + 1];
-        this.units     = new ArrayList<>();
-        this.unitList  = Collections.unmodifiableList(this.units);
-
-        AnimationSystem animation = game.findSystem(AnimationSystem.KEY);
+        this.unitViews     = new StandardUnitView[unitCapacity + 1];
+        this.units         = new ArrayList<>();
+        this.unitList      = Collections.unmodifiableList(this.units);
+        this.dyingUnits    = new ArrayList<>();
+        this.dyingUnitList = Collections.unmodifiableList(this.dyingUnits);
 
         this.projectileMotion  = game.getSystem(ProjectileSystem.KEY).getMotionState();
         this.projectileVisuals = animation != null ? animation.findVisuals(Projectile.KIND) : null;
@@ -144,6 +270,25 @@ public final class StandardGameView implements GameView {
     }
 
     /**
+     * Returns the presentation of a player: faction, team, colour and controller.
+     *
+     * @param player the player
+     * @return the player's view
+     */
+    @Override
+    public @NotNull PlayerView getPlayerView(@NotNull Player player) {
+        return this.playerViews[player.getIndex()];
+    }
+
+    /**
+     * @return the relations of the players (allies, enemies, shared vision), which the client reads and never changes
+     */
+    @Override
+    public @NotNull PlayerRelations getRelations() {
+        return this.game.getRelations();
+    }
+
+    /**
      * @return the terrain of the map
      */
     @Override
@@ -152,7 +297,16 @@ public final class StandardGameView implements GameView {
     }
 
     /**
-     * Returns the units of the game in pool order. The view refills one list at each call, so reading the units every frame allocates nothing.
+     * @return the rules of where buildings may stand: those of the game's construction system
+     */
+    @Override
+    public @NotNull PlacementRules getPlacementRules() {
+        return this.game.getSystem(ConstructionSystem.KEY).getPlacementRules();
+    }
+
+    /**
+     * Returns the units of the game in pool order, for the layers that draw them all. The view refills one list at each call, so reading the
+     * units every frame allocates nothing.
      *
      * @return the units at the time of the call, a read-only list the next call refills
      */
@@ -170,6 +324,27 @@ public final class StandardGameView implements GameView {
     }
 
     /**
+     * Returns the dying units in the order they died, for the layers that draw their death: the retired slots of the unit pool
+     * ({@link EntityPool#getFirstRetired()}). They are not among {@link #getUnits()}, and the spatial index no longer holds them, so
+     * {@link #findUnits} and {@link #findUnitAt} never find them. The view refills one list at each call, so reading them every frame allocates
+     * nothing.
+     *
+     * @return the dying units at the time of the call, a read-only list the next call refills
+     */
+    @Override
+    public @NotNull List<@NotNull Unit> getDyingUnits() {
+        EntityPool<Unit> pool = this.game.getPool(Unit.KIND);
+
+        this.dyingUnits.clear();
+
+        for (Unit unit = pool.getFirstRetired(); unit != null; unit = pool.getNextRetired(unit)) {
+            this.dyingUnits.add(unit);
+        }
+
+        return this.dyingUnitList;
+    }
+
+    /**
      * Returns the read-only state of a unit: the view of its pool slot, created on first use.
      *
      * @param unit the unit
@@ -180,7 +355,7 @@ public final class StandardGameView implements GameView {
         StandardUnitView view = this.unitViews[unit.getIndex()];
 
         if (view == null || view.getUnit() != unit) {
-            view = new StandardUnitView(this.game, unit);
+            view = new StandardUnitView(this.game, unit, this.facets, this.factories);
 
             this.unitViews[unit.getIndex()] = view;
         }
@@ -221,7 +396,7 @@ public final class StandardGameView implements GameView {
     }
 
     /**
-     * Finds the placed units whose bounds overlap a world rectangle, edges inclusive, in pool order.
+     * Finds the placed units whose bounds overlap a world rectangle, edges inclusive, through the game's spatial index, in its order.
      *
      * @param left   the left edge
      * @param top    the top edge
@@ -231,20 +406,18 @@ public final class StandardGameView implements GameView {
      */
     @Override
     public void findUnits(int left, int top, int right, int bottom, @NotNull Collection<@NotNull Unit> result) {
-        EntityPool<Unit> pool = this.game.getPool(Unit.KIND);
+        UnitList found = this.foundUnits;
 
-        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
-            if (this.bounds.isPlaced(unit) &&
-                this.bounds.getLeft(unit) <= right && this.bounds.getRight(unit) >= left &&
-                this.bounds.getTop(unit) <= bottom && this.bounds.getBottom(unit) >= top) {
-                result.add(unit);
-            }
+        this.spatialIndex.findInRectangle(left, top, right, bottom, UnitFilter.ANY, found);
+
+        for (int index = 0; index < found.size(); index++) {
+            result.add(found.get(index));
         }
     }
 
     /**
      * Finds the unit shown at a world position: of the placed units whose bounds hold the position, the one with the lowest bottom edge
-     * (drawn last), the first in pool order among equals.
+     * (drawn last), the first in pool order among equals. The candidates come from the game's spatial index.
      *
      * @param x the world x
      * @param y the world y
@@ -252,26 +425,23 @@ public final class StandardGameView implements GameView {
      */
     @Override
     public @Nullable Unit findUnitAt(int x, int y) {
-        EntityPool<Unit> pool = this.game.getPool(Unit.KIND);
-        Unit found = null;
-        int foundBottom = Integer.MIN_VALUE;
+        UnitList found = this.foundUnits;
+        Unit shown = null;
+        int shownBottom = Integer.MIN_VALUE;
 
-        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
-            if (!this.bounds.isPlaced(unit) ||
-                x < this.bounds.getLeft(unit) || x > this.bounds.getRight(unit) ||
-                y < this.bounds.getTop(unit) || y > this.bounds.getBottom(unit)) {
-                continue;
-            }
+        this.spatialIndex.findInRectangle(x, y, x, y, UnitFilter.ANY, found);
 
-            int bottom = this.bounds.getBottom(unit);
+        for (int index = 0; index < found.size(); index++) {
+            Unit unit = found.get(index);
+            int bottom = this.game.getUnitBounds().getBottom(unit);
 
-            if (found == null || bottom > foundBottom) {
-                found       = unit;
-                foundBottom = bottom;
+            if (shown == null || bottom > shownBottom || bottom == shownBottom && unit.getIndex() < shown.getIndex()) {
+                shown       = unit;
+                shownBottom = bottom;
             }
         }
 
-        return found;
+        return shown;
     }
 
     /**
@@ -313,7 +483,7 @@ public final class StandardGameView implements GameView {
     }
 
     /**
-     * @return the resource kinds of the game in their order
+     * @return the resource kinds the resource bar shows, in their order
      */
     @Override
     public @NotNull List<@NotNull ResourceKind> getResourceKinds() {
@@ -333,17 +503,6 @@ public final class StandardGameView implements GameView {
     }
 
     /**
-     * Returns the faction a player plays.
-     *
-     * @param player the player
-     * @return the faction, or {@code null} for a player without faction (for example neutral)
-     */
-    @Override
-    public @Nullable Faction getFaction(@NotNull Player player) {
-        return this.factions[player.getIndex()];
-    }
-
-    /**
      * @return the capacity kinds of the content in content order, the capacities the resource bar shows
      */
     @Override
@@ -352,7 +511,8 @@ public final class StandardGameView implements GameView {
     }
 
     /**
-     * Returns the capacity of a kind a player's units use, of the player's faction for a kind that counts per faction.
+     * Returns the capacity of a kind a player's units use, as the game's economy counts it for the player: of the player's faction for a kind
+     * that counts per faction.
      *
      * @param player the player
      * @param kind   the capacity kind
@@ -360,11 +520,12 @@ public final class StandardGameView implements GameView {
      */
     @Override
     public int getCapacityUsed(@NotNull Player player, @NotNull CapacityKind kind) {
-        return this.game.getSystem(EconomySystem.KEY).getCapacityUsed(player, kind, this.getFaction(player));
+        return this.game.getSystem(EconomySystem.KEY).getCapacityUsed(player, kind, this.getPlayerView(player).getFaction());
     }
 
     /**
-     * Returns the capacity of a kind a player's units provide, of the player's faction for a kind that counts per faction.
+     * Returns the capacity of a kind a player's units provide, as the game's economy counts it for the player: of the player's faction for a kind
+     * that counts per faction.
      *
      * @param player the player
      * @param kind   the capacity kind
@@ -372,41 +533,6 @@ public final class StandardGameView implements GameView {
      */
     @Override
     public int getCapacityProvided(@NotNull Player player, @NotNull CapacityKind kind) {
-        return this.game.getSystem(EconomySystem.KEY).getCapacityProvided(player, kind, this.getFaction(player));
-    }
-
-    /**
-     * Finds the first capacity kind of which a player lacks the free capacity one more unit of a type uses.
-     *
-     * @param player the player
-     * @param type   the unit type
-     * @return the capacity kind, or {@code null} if the player has the capacity of every kind the type uses
-     */
-    @Override
-    public @Nullable CapacityKind findMissingCapacity(@NotNull Player player, @NotNull UnitType type) {
-        EconomySystem economy = this.game.getSystem(EconomySystem.KEY);
-        TypeTable<UnitType> unitTypes = this.game.getContent().getTable(UnitType.KIND);
-        Faction faction = unitTypes.get(UnitProperties.FACTION, type);
-
-        for (CapacityKind kind : this.getCapacityKinds()) {
-            int amount = unitTypes.get(UnitProperties.CAPACITY_USED, type, kind);
-
-            if (amount > 0 && economy.getCapacityUsed(player, kind, faction) + amount > economy.getCapacityProvided(player, kind, faction)) {
-                return kind;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Returns the team colour of a player: the colour of its slot's colour index, wrapped into the colour table.
-     *
-     * @param player the player
-     * @return the colour, packed {@code 0xRRGGBB}
-     */
-    @Override
-    public int getTeamColor(@NotNull Player player) {
-        return this.teamColors[Math.floorMod(this.playerColors[player.getIndex()], this.teamColors.length)];
+        return this.game.getSystem(EconomySystem.KEY).getCapacityProvided(player, kind, this.getPlayerView(player).getFaction());
     }
 }

@@ -159,10 +159,9 @@ final class WaitingDialogTest {
         UiLayerStack layers = new UiLayerStack();
 
         try (GameScreen localScreen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), new FixedFont(),
-                                                     new SquareProjection(), new TerrainColors(),
-                                                     type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName());
+                                                     new SquareProjection(), new TerrainColors(), type -> type.getId().getName());
              GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, layers, new FixedFont(), new SquareProjection(),
-                                                new TerrainColors(), type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
+                                                new TerrainColors(), type -> type.getId().getName())) {
             WaitingDialog dialog = screen.getWaitingDialog();
 
             Assertions.assertNull(localScreen.getWaitingDialog(), "a local game has no waiting dialog");
@@ -184,7 +183,7 @@ final class WaitingDialogTest {
             Assertions.assertEquals(COUNTDOWN_SECONDS, dialog.getCountdownSeconds());
             Assertions.assertEquals(WIDTH / HALF_DIVISOR, dialog.getX() + dialog.getWidth() / HALF_DIVISOR,
                                     "the dialog stands at the world's centre");
-            Assertions.assertEquals((GameScreen.RESOURCE_BAR_HEIGHT + HEIGHT - GameScreen.PANEL_HEIGHT) / HALF_DIVISOR,
+            Assertions.assertEquals((StandardHudLayout.RESOURCE_BAR_HEIGHT + HEIGHT - StandardHudLayout.PANEL_HEIGHT) / HALF_DIVISOR,
                                     dialog.getY() + dialog.getHeight() / HALF_DIVISOR);
             Assertions.assertTrue(dialog.getWidth() >=
                                   REMOTE_NAME.length() * CHARACTER_WIDTH + 2 * dialog.getTheme().getSize(HudStyles.DIALOG_PADDING));
@@ -224,9 +223,9 @@ final class WaitingDialogTest {
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
         try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new FixedFont(), new SquareProjection(),
-                                                new TerrainColors(), type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
+                                                new TerrainColors(), type -> type.getId().getName())) {
             WaitingDialog dialog = screen.getWaitingDialog();
-            Minimap minimap = screen.getMinimap();
+            Minimap minimap = screen.getHud().getMinimap();
             Camera camera = screen.getCamera();
 
             Assertions.assertNotNull(dialog);

@@ -27,6 +27,7 @@ import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
@@ -105,6 +106,27 @@ final class BuildBehaviorTest {
         Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkSite(this.farm, 110, 110));
         Assertions.assertSame(PlacementVerdict.NOT_BUILDABLE, rules.checkSite(this.farm, MAP_TILES / 2 * TILE_SIZE, 200));
         Assertions.assertSame(PlacementVerdict.NOT_BUILDABLE, rules.checkSite(this.farm, 10, 200));
+    }
+
+    @Test
+    void check_cell_should_give_the_verdict_of_each_cell_of_the_footprint() {
+        Game game = this.createGame();
+        PlacementRules rules = game.getSystem(ConstructionSystem.KEY).getPlacementRules();
+        GridTopology grid = rules.findSiteGrid();
+        int siteX = MAP_TILES / 2 * TILE_SIZE;
+        int siteY = 200;
+        int lastBuildableColumn = MAP_TILES / 2 - 1;
+        int row = (siteY - FARM_TILES * TILE_SIZE / 2) / TILE_SIZE;
+
+        this.createUnit(game, this.hall, 100, 100);
+
+        Assertions.assertNotNull(grid);
+        Assertions.assertEquals(TILE_SIZE, grid.getCellWidth());
+        Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkCell(this.farm, siteX, siteY, lastBuildableColumn, row, null));
+        Assertions.assertSame(PlacementVerdict.NOT_BUILDABLE, rules.checkCell(this.farm, siteX, siteY, lastBuildableColumn + 1, row, null));
+        Assertions.assertSame(PlacementVerdict.NOT_BUILDABLE, rules.checkSite(this.farm, siteX, siteY, null));
+        Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkSite(this.farm, 110, 110, game.getPlayer(0)), "the player sees the hall");
+        Assertions.assertSame(PlacementVerdict.NOT_BUILDABLE, rules.checkCell(this.farm, siteX, siteY, MAP_TILES, row, null), "a cell off the map");
     }
 
     @Test

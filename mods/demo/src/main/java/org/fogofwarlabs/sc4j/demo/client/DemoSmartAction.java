@@ -69,7 +69,7 @@ public final class DemoSmartAction implements CommandAction {
             return false;
         }
 
-        Player player = translator.getPlayer();
+        Player player = translator.requirePlayer();
         IssueOrderCommandType command = this.orders.getOrderCommand();
         TypeTable<UnitType> table = this.game.getContent().getTable(UnitType.KIND);
         boolean building = false;
@@ -89,11 +89,9 @@ public final class DemoSmartAction implements CommandAction {
 
             Unit targetUnit = target.getUnit();
             OrderType order = this.chooseOrder(unit, type, targetUnit);
-
             Unit orderUnit = order == this.orders.getMove() ? null : targetUnit;
 
-            translator.getSink().submit(player, command, command.create(this.game, unit, order, OrderTarget.of(target.getX(), target.getY(), orderUnit),
-                                                                        queued));
+            translator.submit(command, command.create(this.game, unit, order, OrderTarget.of(target.getX(), target.getY(), orderUnit), queued));
         }
 
         if (building) {

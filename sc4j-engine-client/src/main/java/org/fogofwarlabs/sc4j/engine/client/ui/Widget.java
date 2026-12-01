@@ -92,8 +92,13 @@ public abstract class Widget {
      * The box under the selected entry of lists, tables and open drop-down lists, or none for the selection colour.
      */
     public static final @NotNull StyleKey<BoxStyle> SELECTION = StyleKey.of("selection", null);
+    /**
+     * The height of one row of lists and open drop-down lists in logical units, or none for the line height of the theme's font.
+     */
+    public static final @NotNull StyleKey<Float> ROW_HEIGHT = StyleKey.of("row-height", null);
 
     private static final float HALF = 2;
+    private static final float DEFAULT_ROW_HEIGHT = 16;
 
     /**
      * Draws the ground of a field: the theme's field box, or its fill colour without one.
@@ -153,6 +158,24 @@ public abstract class Widget {
         } else if (theme.find(FIELD) == null) {
             canvas.drawRectangle(x, y, width, height, theme.getSize(FRAME_THICKNESS), theme.getColor(FRAME_COLOR));
         }
+    }
+
+    /**
+     * Returns the height of one row of a list or an open drop-down list in a theme: the theme's {@link #ROW_HEIGHT}, else the line height of its
+     * font, else {@code 16}.
+     *
+     * @param theme the theme
+     * @return the row height in logical units, at least {@code 1}
+     */
+    public static float getRowHeight(@NotNull Theme theme) {
+        Float rowHeight = theme.find(ROW_HEIGHT);
+        Font font = theme.find(FONT);
+
+        if (rowHeight != null) {
+            return Math.max(rowHeight, 1);
+        }
+
+        return font != null ? Math.max(font.getLineHeight(), 1) : DEFAULT_ROW_HEIGHT;
     }
 
     /**

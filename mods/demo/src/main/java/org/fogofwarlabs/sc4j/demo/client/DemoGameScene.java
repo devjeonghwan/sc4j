@@ -126,7 +126,7 @@ public final class DemoGameScene implements ClientScene {
         CommandHotkeys hotkeys = new CommandHotkeys();
 
         for (UnitType type : content.getUnitTypes()) {
-            hotkeys.setUnitKey(type, UNIT_HOTKEYS.get(type.getId().getName()));
+            hotkeys.setKey(type, UNIT_HOTKEYS.get(type.getId().getName()));
         }
 
         hotkeys.setRallyKey(Key.R);
@@ -259,23 +259,27 @@ public final class DemoGameScene implements ClientScene {
         }
 
         DemoGameScreen startedScreen = new DemoGameScreen(this.demo, session, map, person);
-        List<OrderButton> buttons = List.of(new OrderButton(orders.getMove(), "Move", Key.M, true),
-                                            new OrderButton(orders.getStop(), "Stop", Key.S, false),
-                                            new OrderButton(orders.getAttack(), orders.getAttackMove(), "Attack", Key.A, true, null),
-                                            new OrderButton(orders.getPatrol(), "Patrol", Key.P, true),
-                                            new OrderButton(orders.getHoldPosition(), "Hold", Key.H, false),
-                                            new OrderButton(orders.getGather(), "Gather", Key.G, true, UnitTag.WORKER));
+        List<OrderButton> buttons = List.of(new OrderButton(orders.getMove(), null, "Move", Key.M, true, null, UnitTag.STRUCTURE),
+                                            new OrderButton(orders.getStop(), null, "Stop", Key.S, false, null, UnitTag.STRUCTURE),
+                                            new OrderButton(orders.getAttack(), orders.getAttackMove(), "Attack", Key.A, true, null, UnitTag.STRUCTURE),
+                                            new OrderButton(orders.getPatrol(), null, "Patrol", Key.P, true, null, UnitTag.STRUCTURE),
+                                            new OrderButton(orders.getHoldPosition(), null, "Hold", Key.H, false, null, UnitTag.STRUCTURE),
+                                            new OrderButton(orders.getGather(), null, "Gather", Key.G, true, UnitTag.WORKER, null));
 
-        StandardCommandCardSource commandCard = new StandardCommandCardSource(created, orders.getOrderCommand(), orders.getTrainCommand(),
-                                                                              orders.getConstructCommand(), orders.getCancelCommand(),
-                                                                              orders.getRallyCommand(), buttons, DemoClient::getName, CARD_CELLS);
+        StandardCommandCardSource commandCard = new StandardCommandCardSource.Builder(created, orders.getOrderCommand(), orders.getCancelCommand(),
+                                                                                      DemoClient::getName)
+                .setProduction(orders.getTrainCommand(), orders.getConstructCommand())
+                .setRallying(orders.getRallyCommand())
+                .setOrderButtons(buttons)
+                .setHotkeys(createHotkeys(this.demo.getContent()))
+                .setLocale(this.demo.getLocale())
+                .build();
         RallyAction rally = commandCard.getRallyAction();
 
         if (rally == null) {
             throw Exceptions.newIllegalStateException("The demo's command card has no rally action.");
         }
 
-        commandCard.setHotkeys(createHotkeys(this.demo.getContent()));
         startedScreen.getScreen().setCommandCardSource(commandCard, new DemoSmartAction(created, orders, rally));
         startedScreen.getQueuePanel().setCancelAction(commandCard.getCancelAction());
 
@@ -430,7 +434,7 @@ public final class DemoGameScene implements ClientScene {
      */
     private void openOptions() {
         try {
-            OptionsPopup.open(this.demo, () -> this.demo.getOptions().applyTo(this.requireScreen().getScreen().getScrollRate()));
+            OptionsPopup.open(this.demo, () -> this.demo.getOptions().applyTo(this.requireScreen().getScreen().getCameraDriver().getScrollRate()));
         } catch (IOException exception) {
             LOGGER.warning("OPTIONS: {0}", exception.getMessage());
         }
@@ -500,7 +504,7 @@ public final class DemoGameScene implements ClientScene {
     private void end(@NotNull Player person) {
         Game current = this.requireGame();
         PlayerOutcome outcome = current.getOutcome().getOutcome(person);
-        Faction faction = this.requireScreen().getView().getFaction(person);
+        Faction faction = this.requireScreen().getView().getPlayerView(person).getFaction();
         String replay = this.storeReplay();
 
         this.ended = true;

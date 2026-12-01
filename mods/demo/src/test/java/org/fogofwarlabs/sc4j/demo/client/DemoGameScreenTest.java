@@ -2,8 +2,8 @@ package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal;
 import org.fogofwarlabs.sc4j.engine.client.command.ConstructAction;
 import org.fogofwarlabs.sc4j.engine.client.command.RallyAction;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
@@ -16,7 +16,10 @@ import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.view.CombatView;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
+import org.fogofwarlabs.sc4j.engine.client.view.ResourceView;
+import org.fogofwarlabs.sc4j.engine.client.view.UnitFacets;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.UnitSpriteLayer;
@@ -159,14 +162,15 @@ final class DemoGameScreenTest {
     }
 
     /**
-     * Measures the side of a queue slot: the columns of the panel whose rows show the slot.
+     * Measures the side of a queue slot: the columns of the HUD's queue region whose rows show the slot.
      */
-    private static float measureSlot(@NotNull ProductionQueuePanel panel, int slot) {
+    private static float measureSlot(@NotNull GameScreen screen, @NotNull ProductionQueuePanel panel, int slot) {
+        Widget region = screen.getHud().getQueueRegion();
         float smallestX = Float.MAX_VALUE;
         float largestX = -1;
 
-        for (float y = panel.getTop(); y < panel.getTop() + panel.getHeight(); y++) {
-            for (float x = panel.getLeft(); x < panel.getLeft() + panel.getWidth(); x++) {
+        for (float y = region.getTop(); y < region.getTop() + region.getHeight(); y++) {
+            for (float x = region.getLeft(); x < region.getLeft() + region.getWidth(); x++) {
                 if (panel.findSlotAt(x, y) == slot) {
                     smallestX = Math.min(smallestX, x);
                     largestX  = Math.max(largestX, x);
@@ -304,7 +308,7 @@ final class DemoGameScreenTest {
             engineScreen.getSelection().select(townHall);
             scenario.runUpdate(UPDATE_MILLISECONDS);
 
-            Key train = engineScreen.getCommandCard().getButtons().getFirst().getHotkey();
+            Key train = engineScreen.getHud().getCommandCard().getButtons().getFirst().getHotkey();
 
             Assertions.assertNotNull(train, "the town hall's first button trains a unit");
 
@@ -317,23 +321,28 @@ final class DemoGameScreenTest {
 
             float logicalWidth = width / scale;
 
-            Assertions.assertEquals(logicalWidth, engineScreen.getConsolePlate().getWidth(), "the console spans the logical width");
+            Assertions.assertEquals(logicalWidth, engineScreen.getHud().getConsolePlate().getWidth(), "the console spans the logical width");
 
-            Widget selection = engineScreen.getSelectionPanel();
+            Widget selection = engineScreen.getHud().getSelectionPanel();
             ProductionQueuePanel queue = screen.getQueuePanel();
-            Widget card = engineScreen.getCommandCard();
+            Widget region = engineScreen.getHud().getQueueRegion();
+            Widget card = engineScreen.getHud().getCommandCard();
             UnitType townHallType = screen.getView().getUnitView(townHall).getType();
 
             Assertions.assertNotNull(townHallType);
             Assertions.assertEquals(QUEUED_ENTRIES, game.getSystem(ProductionSystem.KEY).getQueueLength(townHall), "the town hall trains");
-            Assertions.assertSame(queue, engineScreen.getQueuePanel(), "the console hosts the queue panel");
+            Assertions.assertSame(queue, engineScreen.getHud().getQueuePanel(), "the console hosts the queue panel");
             Assertions.assertNotNull(queue.findShownUnit(), "the queue panel shows the town hall's queue");
-            Assertions.assertEquals(selection.getLeft() + selection.getWidth() + GameScreen.SECTION_GAP, queue.getLeft(),
+            Assertions.assertEquals(selection.getLeft() + selection.getWidth() + StandardHudLayout.SECTION_GAP, region.getLeft(),
                                     "the selection panel reaches the queue panel");
-            Assertions.assertEquals(queue.getLeft() + queue.getWidth() + GameScreen.SECTION_GAP, card.getLeft(),
+            Assertions.assertEquals(region.getLeft() + region.getWidth() + StandardHudLayout.SECTION_GAP, card.getLeft(),
                                     "the queue panel reaches the command card");
-            Assertions.assertEquals(logicalWidth - GameScreen.SECTION_GAP, card.getLeft() + card.getWidth(), "the command card ends a gap inside");
-            Assertions.assertTrue(measureSlot(queue, 0) >= SMALLEST_QUEUE_SLOT, "a queue slot is " + measureSlot(queue, 0) + " wide");
+            Assertions.assertEquals(logicalWidth - StandardHudLayout.SECTION_GAP, card.getLeft() + card.getWidth(),
+                                    "the command card ends a gap inside");
+
+            float slot = measureSlot(engineScreen, queue, 0);
+
+            Assertions.assertTrue(slot >= SMALLEST_QUEUE_SLOT, "a queue slot is " + slot + " wide");
             Assertions.assertTrue(font.measure(DemoClient.getName(townHallType)) <= selection.getWidth() - 2 * SELECTION_PADDING,
                                   "the selected unit's name fits the selection panel");
         }
@@ -366,7 +375,7 @@ final class DemoGameScreenTest {
             engineScreen.getSelection().select(townHall);
             scenario.runUpdate(UPDATE_MILLISECONDS);
 
-            Key train = engineScreen.getCommandCard().getButtons().getFirst().getHotkey();
+            Key train = engineScreen.getHud().getCommandCard().getButtons().getFirst().getHotkey();
 
             Assertions.assertNotNull(train, "the town hall's first button trains a unit");
 
@@ -378,26 +387,27 @@ final class DemoGameScreenTest {
             scenario.runFrame();
 
             int logicalHeight = scenario.getClient().getHeight();
-            Widget console = engineScreen.getConsolePlate();
-            Widget minimap = engineScreen.getMinimap();
-            Widget selection = engineScreen.getSelectionPanel();
+            Widget console = engineScreen.getHud().getConsolePlate();
+            Widget minimap = engineScreen.getHud().getMinimap();
+            Widget selection = engineScreen.getHud().getSelectionPanel();
             ProductionQueuePanel queue = screen.getQueuePanel();
-            CommandCard card = engineScreen.getCommandCard();
+            Widget region = engineScreen.getHud().getQueueRegion();
+            CommandCard card = engineScreen.getHud().getCommandCard();
             UnitType townHallType = screen.getView().getUnitView(townHall).getType();
-            float worldRows = console.getTop() - GameScreen.RESOURCE_BAR_HEIGHT;
+            float worldRows = console.getTop() - StandardHudLayout.RESOURCE_BAR_HEIGHT;
 
             Assertions.assertNotNull(townHallType);
             Assertions.assertEquals(logicalHeight, console.getTop() + console.getHeight(), "the console stands on the bottom edge");
             Assertions.assertTrue(worldRows >= logicalHeight * SMALLEST_WORLD_SHARE,
                                   "the world view keeps " + worldRows + " of " + logicalHeight + " logical rows");
 
-            for (Widget section : List.of(minimap, selection, queue, card)) {
+            for (Widget section : List.of(minimap, selection, region, card)) {
                 Assertions.assertTrue(section.getTop() >= console.getTop() && section.getTop() + section.getHeight() <= logicalHeight,
                                       section.getClass().getSimpleName() + " lies on the console");
             }
 
             Camera camera = engineScreen.getCamera();
-            Minimap engineMinimap = engineScreen.getMinimap();
+            Minimap engineMinimap = engineScreen.getHud().getMinimap();
             float mapAspect = (camera.getBoundsRight() - camera.getBoundsLeft()) / (camera.getBoundsBottom() - camera.getBoundsTop());
 
             Assertions.assertEquals(mapAspect, engineMinimap.getMapAreaWidth() / engineMinimap.getMapAreaHeight(), ASPECT_TOLERANCE,
@@ -406,7 +416,10 @@ final class DemoGameScreenTest {
                                   engineMinimap.getMapAreaHeight() >= engineMinimap.getHeight() - 1, "the map fills its well along one side");
             Assertions.assertTrue(minimap.getWidth() > minimap.getHeight(), "the well is wider than high for the isometric map");
             Assertions.assertNotNull(queue.findShownUnit(), "the queue panel shows the town hall's queue");
-            Assertions.assertTrue(measureSlot(queue, 0) >= SMALLEST_QUEUE_SLOT, "a queue slot is " + measureSlot(queue, 0) + " wide");
+
+            float slot = measureSlot(engineScreen, queue, 0);
+
+            Assertions.assertTrue(slot >= SMALLEST_QUEUE_SLOT, "a queue slot is " + slot + " wide");
             Assertions.assertTrue(font.measure(DemoClient.getName(townHallType)) <= selection.getWidth() - 2 * SELECTION_PADDING,
                                   "the selected unit's name fits the selection panel");
 
@@ -438,11 +451,11 @@ final class DemoGameScreenTest {
             engineScreen.getSelection().select(worker);
             scenario.runUpdate(UPDATE_MILLISECONDS);
 
-            CommandButton build = engineScreen.getCommandCard().getButtons().stream()
+            CommandButton build = engineScreen.getHud().getCommandCard().getButtons().stream()
                                               .filter(button -> button.getAction() instanceof ConstructAction)
                                               .findFirst()
                                               .orElseThrow();
-            float[] point = findButtonPoint(engineScreen.getCommandCard(), build);
+            float[] point = findButtonPoint(engineScreen.getHud().getCommandCard(), build);
             Key hotkey = build.getHotkey();
 
             Assertions.assertNotNull(hotkey, "the build button has a hotkey");
@@ -520,15 +533,15 @@ final class DemoGameScreenTest {
             Unit townHall = findTownHall(game, view, person);
             Unit worker = findUnits(game, view, person, UnitTag.WORKER).getFirst();
             UnitType workerType = view.getUnitView(worker).getType();
-            Widget selection = engineScreen.getSelectionPanel();
-            Widget card = engineScreen.getCommandCard();
+            Widget selection = engineScreen.getHud().getSelectionPanel();
+            Widget card = engineScreen.getHud().getCommandCard();
 
             Assertions.assertNotNull(workerType);
             engineScreen.getSelection().select(worker);
             scenario.runUpdate(UPDATE_MILLISECONDS);
             scenario.runFrame();
 
-            Assertions.assertEquals(selection.getLeft() + selection.getWidth() + GameScreen.SECTION_GAP, card.getLeft(),
+            Assertions.assertEquals(selection.getLeft() + selection.getWidth() + StandardHudLayout.SECTION_GAP, card.getLeft(),
                                     "without a queue the selection panel reaches the command card");
 
             while (view.getCapacityUsed(person, supply) < view.getCapacityProvided(person, supply)) {
@@ -539,14 +552,14 @@ final class DemoGameScreenTest {
             engineScreen.getSelection().select(townHall);
             scenario.runUpdate(UPDATE_MILLISECONDS);
 
-            Key train = engineScreen.getCommandCard().getButtons().getFirst().getHotkey();
+            Key train = engineScreen.getHud().getCommandCard().getButtons().getFirst().getHotkey();
 
             Assertions.assertNotNull(train, "the town hall's first button trains a unit");
             scenario.press(train);
             scenario.runUpdate(UPDATE_MILLISECONDS);
             scenario.runUpdate(UPDATE_MILLISECONDS);
 
-            ProductionQueuePanel queue = screen.getQueuePanel();
+            Widget region = engineScreen.getHud().getQueueRegion();
 
             Assertions.assertEquals(1, game.getSystem(ProductionSystem.KEY).getQueueLength(townHall), "the town hall queues the unit");
             Assertions.assertEquals(1, screen.getConsole().getLines().stream().filter(NO_SUPPLY_MESSAGE::equals).count(),
@@ -554,16 +567,16 @@ final class DemoGameScreenTest {
 
             scenario.runFrame();
 
-            Assertions.assertEquals(queue.getLeft() + queue.getWidth() + GameScreen.SECTION_GAP, card.getLeft(), "the queue region is back");
+            Assertions.assertEquals(region.getLeft() + region.getWidth() + StandardHudLayout.SECTION_GAP, card.getLeft(), "the queue region is back");
 
-            CommandButton trainButton = engineScreen.getCommandCard().getButtons().getFirst();
-            float[] trainPoint = findButtonPoint(engineScreen.getCommandCard(), trainButton);
+            CommandButton trainButton = engineScreen.getHud().getCommandCard().getButtons().getFirst();
+            float[] trainPoint = findButtonPoint(engineScreen.getHud().getCommandCard(), trainButton);
 
             Assertions.assertNull(trainButton.getAction().findRefusal(engineScreen.getTranslator()), "the train button stays enabled at the cap");
-            CommandRefusal warning = trainButton.getAction().findWarning(engineScreen.getTranslator());
+            ActionVerdict warning = trainButton.getAction().findWarning(engineScreen.getTranslator());
 
             Assertions.assertNotNull(warning, "the train button's tooltip warns that a further unit waits for supply too");
-            Assertions.assertSame(CommandRefusal.Reason.MISSING_CAPACITY, warning.getReason());
+            Assertions.assertSame(ActionVerdict.Reason.MISSING_CAPACITY, warning.getReason());
             Assertions.assertSame(supply, warning.getCapacityKind());
             scenario.getClient().handleInput(InputEvent.createPointerMoved(trainPoint[0] * scale, trainPoint[1] * scale));
             scenario.runFrame();
@@ -599,7 +612,7 @@ final class DemoGameScreenTest {
             engineScreen.getSelection().select(worker);
             scenario.runUpdate(UPDATE_MILLISECONDS);
 
-            CommandButton build = engineScreen.getCommandCard().getButtons().stream()
+            CommandButton build = engineScreen.getHud().getCommandCard().getButtons().stream()
                                               .filter(button -> button.getAction() instanceof ConstructAction)
                                               .findFirst()
                                               .orElseThrow();
@@ -631,8 +644,9 @@ final class DemoGameScreenTest {
             engineScreen.getSelection().select(townHall);
             scenario.runUpdate(UPDATE_MILLISECONDS);
 
-            Assertions.assertTrue(engineScreen.getCommandCard().getButtons().stream().anyMatch(button -> button.getAction() instanceof RallyAction),
-                                  "the town hall's card has a rally button");
+            List<CommandButton> hallButtons = engineScreen.getHud().getCommandCard().getButtons();
+
+            Assertions.assertTrue(hallButtons.stream().anyMatch(button -> button.getAction() instanceof RallyAction), "the town hall's card has a rally button");
 
             // Right of the town hall on the screen, towards the gold mines.
             float[] rally = toFramePixels(engineScreen, hallView.getX() + SITE_DISTANCE, hallView.getY() - SITE_DISTANCE, scale);
@@ -641,7 +655,7 @@ final class DemoGameScreenTest {
             scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
             scenario.runFrame();
 
-            Assertions.assertTrue(hallView.hasRallyPoint(), "a right press sets the town hall's rally point");
+            Assertions.assertNotNull(hallView.find(UnitFacets.RALLY_POINT), "a right press sets the town hall's rally point");
         }
     }
 
@@ -676,17 +690,22 @@ final class DemoGameScreenTest {
             scenario.runFrame();
 
             UnitView workerView = view.getUnitView(worker);
-            OrderTexts texts = screen.getScreen().getSelectionPanel().getOrderTexts();
+            ResourceView carried = workerView.find(UnitFacets.RESOURCES);
+            OrderTexts texts = screen.getScreen().getHud().getSelectionPanel().getOrderTexts();
 
             Assertions.assertNotNull(texts);
-            Assertions.assertTrue(workerView.getCarriedAmount() > 0, "the worker carries gold");
+            Assertions.assertNotNull(carried, "the worker carries gold");
+            Assertions.assertTrue(carried.getCarriedAmount() > 0, "the worker carries gold");
             Assertions.assertNotNull(texts.findText(workerView.getOrderType()), "the worker's order has a text: " + workerView.getOrderType());
 
             screen.getScreen().getSelection().select(mine);
             scenario.runUpdate(UPDATE_MILLISECONDS);
             scenario.runFrame();
 
-            Assertions.assertTrue(view.getUnitView(mine).getResourceAmount() > 0, "the mine shows the gold it holds");
+            ResourceView held = view.getUnitView(mine).find(UnitFacets.RESOURCES);
+
+            Assertions.assertNotNull(held, "the mine shows the gold it holds");
+            Assertions.assertTrue(held.getHeldAmount() > 0, "the mine shows the gold it holds");
         }
     }
 
@@ -720,7 +739,10 @@ final class DemoGameScreenTest {
             scenario.runUpdate(UPDATE_MILLISECONDS);
             scenario.runFrame();
 
-            Assertions.assertEquals(1, view.getUnitView(fighter).getKillCount(), "the fighter counts its kill");
+            CombatView combat = view.getUnitView(fighter).find(UnitFacets.COMBAT);
+
+            Assertions.assertNotNull(combat);
+            Assertions.assertEquals(1, combat.getKillCount(), "the fighter counts its kill");
         }
     }
 
@@ -742,12 +764,12 @@ final class DemoGameScreenTest {
 
             scenario.runUpdate(UPDATE_MILLISECONDS);
 
-            Assertions.assertFalse(screen.getScreen().getMinimap().getPings().isAnyActive(), "no ping before the damage");
+            Assertions.assertFalse(screen.getScreen().getHud().getMinimap().getPings().isAnyActive(), "no ping before the damage");
 
             game.getSystem(CombatSystem.KEY).setHitPoints(worker, game.getSystem(CombatSystem.KEY).getHitPoints(worker) / 2);
             scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
 
-            Assertions.assertTrue(screen.getScreen().getMinimap().getPings().isAnyActive(), "the damage pings the minimap");
+            Assertions.assertTrue(screen.getScreen().getHud().getMinimap().getPings().isAnyActive(), "the damage pings the minimap");
         }
     }
 }

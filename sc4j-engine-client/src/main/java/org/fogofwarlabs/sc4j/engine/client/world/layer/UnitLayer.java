@@ -18,8 +18,9 @@ import java.util.List;
  * Draws the units the local player sees as the footprints of their bounds in the owner's team colour, outlined darker: the engine default
  * unit {@link WorldLayer} for mods without sprites (a mod with sprite sheets draws them through a
  * {@link UnitSpriteLayer} instead). The footprint is the screen outline of the bounds through the
- * projection, a box from above and a diamond in the isometric projection. Units draw in the depth order of the projection
- * ({@link UnitDrawOrder}); units whose footprint lies outside the shown area are skipped. An observer without local player sees every unit.
+ * projection, a box from above and a diamond in the isometric projection. Units and dying units ({@link GameView#getDyingUnits()}) draw in the
+ * depth order of the projection ({@link UnitDrawOrder}); units whose footprint lies outside the shown area are skipped. An observer without
+ * local player sees every unit.
  */
 public final class UnitLayer implements WorldLayer {
     private static final int FILL_ALPHA = 0xC0;
@@ -48,7 +49,7 @@ public final class UnitLayer implements WorldLayer {
     }
 
     /**
-     * Draws the layer for a frame: the footprint of every shown unit the local player sees, in depth order.
+     * Draws the layer for a frame: the footprint of every shown unit and dying unit the local player sees, in depth order.
      *
      * @param viewport the frame's viewport
      */
@@ -66,7 +67,7 @@ public final class UnitLayer implements WorldLayer {
                 continue;
             }
 
-            this.drawFootprint(viewport, unitView, this.view.getTeamColor(owner));
+            this.drawFootprint(viewport, unitView, this.view.getPlayerView(owner).getColor());
         }
     }
 

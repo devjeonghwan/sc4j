@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
+import org.fogofwarlabs.sc4j.engine.client.view.CombatView;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
+import org.fogofwarlabs.sc4j.engine.client.view.UnitFacets;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -119,9 +121,11 @@ public final class DemoNotifications implements TickListener {
 
             this.seen.add(unit);
 
-            boolean complete = unitView.getConstructionProgress() >= UnitView.COMPLETE;
+            CombatView combat = unitView.find(UnitFacets.COMBAT);
+            int hitPoints = combat != null ? combat.getHitPoints() : 0;
+            boolean complete = unitView.find(UnitFacets.CONSTRUCTION) == null;
             UnitType known = this.types.put(unit, type);
-            Integer previousHitPoints = this.hitPoints.put(unit, unitView.getHitPoints());
+            Integer previousHitPoints = this.hitPoints.put(unit, hitPoints);
 
             if (known != type) {
                 if (!complete) {
@@ -137,7 +141,7 @@ public final class DemoNotifications implements TickListener {
                 this.notify(tick, unit, DemoSounds.CONSTRUCTION_DONE, DemoClient.getName(type) + " built.");
             }
 
-            if (attacked == null && previousHitPoints != null && unitView.getHitPoints() < previousHitPoints && complete) {
+            if (attacked == null && previousHitPoints != null && hitPoints < previousHitPoints && complete) {
                 attacked = unitView;
             }
         }
@@ -154,7 +158,7 @@ public final class DemoNotifications implements TickListener {
             this.previousAttackTick = this.lastAttackTick;
             this.lastAttackTick     = gameView.getGameTime();
             this.effects.submit(tick, attacked.getUnit(), DemoSounds.UNDER_ATTACK, () -> {
-                this.screen.getScreen().getMinimap().addPing(pingX, pingY, ATTACK_PING_COLOR);
+                this.screen.getScreen().getHud().getMinimap().addPing(pingX, pingY, ATTACK_PING_COLOR);
                 this.play(DemoSounds.UNDER_ATTACK, "Under attack!");
             });
         }

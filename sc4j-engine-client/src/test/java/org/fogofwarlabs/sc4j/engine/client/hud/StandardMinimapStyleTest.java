@@ -25,7 +25,7 @@ final class StandardMinimapStyleTest {
         Player owner = view.getUnitView(unit).getOwner();
 
         Assertions.assertNotNull(owner);
-        Assertions.assertEquals(view.getTeamColor(owner) << Byte.SIZE | OPAQUE_ALPHA, style.getUnitColor(view, unit, owner));
+        Assertions.assertEquals(view.getPlayerView(owner).getColor() << Byte.SIZE | OPAQUE_ALPHA, style.getUnitColor(view, unit, owner));
         Assertions.assertEquals(FogLayer.DEFAULT_FOG_COLOR, style.getFogColor(true));
         Assertions.assertEquals(FogLayer.DEFAULT_UNEXPLORED_COLOR, style.getFogColor(false));
         Assertions.assertEquals(StandardMinimapStyle.CAMERA_COLOR, style.getCameraColor());

@@ -92,18 +92,19 @@ public class ComboBox extends Widget {
             }
 
             Font font = theme.get(FONT);
+            float rowHeight = getRowHeight(theme);
             float listTop = y + box.getHeight();
-            float listHeight = model.getItemCount() * box.rowHeight;
+            float listHeight = model.getItemCount() * rowHeight;
             float inset = getFieldInset(theme, TEXT_INSET);
 
             canvas.fillRectangle(x, listTop, box.getWidth(), listHeight, theme.getColor(FILL_COLOR));
             drawFieldBackground(canvas, theme, x, listTop, box.getWidth(), listHeight);
 
             for (int row = 0; row < model.getItemCount(); row++) {
-                float rowTop = listTop + row * box.rowHeight;
+                float rowTop = listTop + row * rowHeight;
 
                 if (row == model.getSelection()) {
-                    drawSelection(canvas, theme, x, rowTop, box.getWidth(), box.rowHeight);
+                    drawSelection(canvas, theme, x, rowTop, box.getWidth(), rowHeight);
                 }
 
                 font.draw(canvas, model.getItem(row), x + inset, rowTop, theme.getColor(TEXT_COLOR));
@@ -114,20 +115,16 @@ public class ComboBox extends Widget {
     }
 
 
-    private final int rowHeight;
     private final @NotNull ComboBoxModel<String> model;
 
     private boolean listPressed;
     private boolean selectionChanged;
 
     /**
-     * Creates an empty, closed {@link ComboBox} instance.
-     *
-     * @param rowHeight the height of one row of the open list, at least {@code 1}
+     * Creates an empty, closed {@link ComboBox} instance, the row height of its open list from its theme ({@link Widget#ROW_HEIGHT}).
      */
-    public ComboBox(int rowHeight) {
-        this.rowHeight = rowHeight;
-        this.model     = new ComboBoxModel<>();
+    public ComboBox() {
+        this.model = new ComboBoxModel<>();
 
         this.listPressed      = false;
         this.selectionChanged = false;
@@ -223,7 +220,7 @@ public class ComboBox extends Widget {
         this.selectionChanged = false;
 
         if (this.listPressed) {
-            int item = this.model.findItem(x, y - this.getHeight(), this.getWidth(), this.rowHeight);
+            int item = this.model.findItem(x, y - this.getHeight(), this.getWidth(), getRowHeight(this.getTheme()));
 
             this.selectionChanged = this.model.chooseItem(item);
 

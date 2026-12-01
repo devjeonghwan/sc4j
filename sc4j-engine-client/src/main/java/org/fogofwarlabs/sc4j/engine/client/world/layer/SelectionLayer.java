@@ -5,7 +5,9 @@ import org.fogofwarlabs.sc4j.engine.client.command.Selection;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.QuadrilateralUtils;
+import org.fogofwarlabs.sc4j.engine.client.view.CombatView;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
+import org.fogofwarlabs.sc4j.engine.client.view.UnitFacets;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.pick.SelectionBox;
@@ -84,14 +86,20 @@ public final class SelectionLayer implements WorldLayer {
             float barY = QuadrilateralUtils.getBottom(this.corners) + BAR_GAP;
 
             this.canvas.drawQuadrilateral(this.corners, OUTLINE_THICKNESS, SELECTION_COLOR);
-            this.statusBar.draw(this.canvas, x, barY, width, BAR_HEIGHT,
-                                unitView.getHitPoints(), unitView.getMaximumHitPoints(),
-                                this.statusBar.findHitPointColor(unitView.getHitPoints(), unitView.getMaximumHitPoints()),
+
+            CombatView combat = unitView.find(UnitFacets.COMBAT);
+
+            if (combat == null) {
+                continue;
+            }
+
+            this.statusBar.draw(this.canvas, x, barY, width, BAR_HEIGHT, combat.getHitPoints(), combat.getMaximumHitPoints(),
+                                this.statusBar.findHitPointColor(combat.getHitPoints(), combat.getMaximumHitPoints()),
                                 this.statusBar.getEmptyColor());
 
-            for (int layer = 0; layer < unitView.getDamageLayerCount(); layer++) {
+            for (int layer = 0; layer < combat.getDamageLayerCount(); layer++) {
                 this.statusBar.draw(this.canvas, x, barY + BAR_HEIGHT * (layer + 1), width, BAR_HEIGHT,
-                                    unitView.getDamageLayerPoints(layer), unitView.getMaximumDamageLayerPoints(layer),
+                                    combat.getDamageLayerPoints(layer), combat.getMaximumDamageLayerPoints(layer),
                                     this.statusBar.getDamageLayerColor(), this.statusBar.getEmptyColor());
             }
         }

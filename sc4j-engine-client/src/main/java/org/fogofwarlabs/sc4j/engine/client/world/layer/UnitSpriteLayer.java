@@ -31,6 +31,9 @@ import java.util.List;
  * depth order of the projection ({@link UnitDrawOrder}); a unit without sprite is drawn as its footprint like {@link UnitLayer}, and units whose
  * picture lies outside the shown area are skipped. An observer without local player sees every unit.
  * <p>
+ * Dying units ({@link GameView#getDyingUnits()}) draw the same way among the units, at the frame of the death animation the simulation plays
+ * ({@link org.fogofwarlabs.sc4j.engine.content.type.AnimationKind#DEATH}).
+ * <p>
  * A sheet with detail sheets ({@link VisualSprite#getSheets}) is placed by its own frame and drawn from the same frame of the detail of the
  * canvas's pixel scale times the zoom; a sheet without details is scaled.
  * <p>
@@ -68,7 +71,7 @@ public final class UnitSpriteLayer implements WorldLayer, PlacementGhost, AutoCl
     }
 
     /**
-     * Draws the layer for a frame: the picture of every shown unit the local player sees, in depth order.
+     * Draws the layer for a frame: the picture of every shown unit and dying unit the local player sees, in depth order.
      *
      * @param viewport the frame's viewport
      */
@@ -94,7 +97,7 @@ public final class UnitSpriteLayer implements WorldLayer, PlacementGhost, AutoCl
             VisualSprite sprite = visual != null ? this.sprites.findSprite(visual) : this.sprites.findUnitSprite(type);
 
             if (sprite == null || sprite.getSheet().getColor().getFormat() != PixelFormat.RGBA_8888) {
-                this.footprints.drawFootprint(viewport, unitView, this.view.getTeamColor(owner));
+                this.footprints.drawFootprint(viewport, unitView, this.view.getPlayerView(owner).getColor());
 
                 continue;
             }
@@ -122,7 +125,7 @@ public final class UnitSpriteLayer implements WorldLayer, PlacementGhost, AutoCl
 
             SpriteSheet drawn = sprite.getSheets().find(pixelsPerUnit);
 
-            this.canvas.drawTexture(this.textures.getTexture(drawn, frameIndex, this.view.getTeamColor(owner)),
+            this.canvas.drawTexture(this.textures.getTexture(drawn, frameIndex, this.view.getPlayerView(owner).getColor()),
                                     left, top, width, height, OPAQUE_WHITE);
         }
     }
@@ -163,7 +166,7 @@ public final class UnitSpriteLayer implements WorldLayer, PlacementGhost, AutoCl
         float top = viewport.toScreenY(projection.toProjectedY(x, y) - sheet.getAnchorY() + frame.getY());
         SpriteSheet drawn = sprite.getSheets().find(this.canvas.getPixelScale() * zoom);
 
-        this.canvas.drawTexture(this.textures.getTexture(drawn, frameIndex, this.view.getTeamColor(owner)),
+        this.canvas.drawTexture(this.textures.getTexture(drawn, frameIndex, this.view.getPlayerView(owner).getColor()),
                                 left, top, frame.getWidth() * zoom, frame.getHeight() * zoom, color);
     }
 

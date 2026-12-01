@@ -196,6 +196,24 @@ public final class ActionVerdict {
     }
 
     /**
+     * Returns whether the action is allowed or refused only for now: a requirement the player may still meet
+     * ({@link RequirementResult#isAttainable}), a missing resource or capacity, a full queue, a busy or incomplete actor, a site that does not take
+     * the building. A client offers the action of an attainable verdict and shows it refused until it is allowed.
+     *
+     * @return {@code true} if the action is allowed or may be allowed later, {@code false} if the actor can never do it: not owned, unsupported,
+     *         an invalid target or a requirement that is never met for the actor
+     */
+    public boolean isAttainable() {
+        RequirementResult missing = this.requirement;
+
+        return switch (this.reason) {
+            case NOT_OWNED, UNSUPPORTED, INVALID_TARGET -> false;
+            case MISSING_REQUIREMENT -> missing != null && missing.isAttainable();
+            default -> true;
+        };
+    }
+
+    /**
      * @return the result of the requirement that is not met, or {@code null} if the verdict is not about a requirement
      */
     public @Nullable RequirementResult getRequirement() {

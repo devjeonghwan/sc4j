@@ -120,7 +120,7 @@ final class CursorControllerTest {
         screen.handleInput(InputEvent.createPointerMoved(x, y));
         screen.update(0);
 
-        return screen.findCursorContext();
+        return screen.getCursorResolver().findContext();
     }
 
     @Test
@@ -180,9 +180,8 @@ final class CursorControllerTest {
         controller.setCursors(cursors);
 
         try (GameScreen screen = new GameScreen(session, skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT), new UiLayerStack(), new EmptyFont(),
-                                                new SquareProjection(), new TerrainColors(),
-                                                type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
-            Assertions.assertEquals(CursorContext.NORMAL, screen.findCursorContext(), "no pointer yet");
+                                                new SquareProjection(), new TerrainColors(), type -> type.getId().getName())) {
+            Assertions.assertEquals(CursorContext.NORMAL, screen.getCursorResolver().findContext(), "no pointer yet");
 
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
             screen.setCursor(controller);

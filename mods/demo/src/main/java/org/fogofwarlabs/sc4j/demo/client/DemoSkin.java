@@ -37,6 +37,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Holds the look of the demo's client made of the pictures of its pack: the screen pictures (the menu background, the loading picture of each
@@ -159,11 +160,12 @@ public final class DemoSkin implements AutoCloseable {
                                .set(Button.STYLE, createButtonStyle(pictures, menuFaction))
                                .set(UiLayer.MODAL_BACKDROP_COLOR, MODAL_BACKDROP_COLOR)
                                .build();
-            ThemeTable hudThemes = new ThemeTable(createHudTheme(pictures, content, menuFaction, font));
+            Locale locale = client.getRun().getContext().getLocale();
+            ThemeTable hudThemes = new ThemeTable(createHudTheme(pictures, content, menuFaction, font, locale));
             CursorController cursor = new CursorController(client.getCursor());
 
             for (Faction faction : factions) {
-                Theme factionTheme = faction == menuFaction ? hudThemes.getDefaultTheme() : createHudTheme(pictures, content, faction, font);
+                Theme factionTheme = faction == menuFaction ? hudThemes.getDefaultTheme() : createHudTheme(pictures, content, faction, font, locale);
 
                 hudThemes.setFactionTheme(faction, factionTheme);
             }
@@ -173,7 +175,7 @@ public final class DemoSkin implements AutoCloseable {
             BoxStyle backdrop = new PictureBoxStyle(pictures, null, pictures.getPicture(ResourceKey.of(BACKDROP)), SliceFill.TILE,
                                                     PictureRenderer.OPAQUE_WHITE);
 
-            return new DemoSkin(pictures, theme, hudThemes, backdrop, cursor);
+            return new DemoSkin(pictures, theme, factions, hudThemes, backdrop, cursor);
         } catch (IOException | RuntimeException exception) {
             IgnoreException.execute(
                     pictures::close
@@ -184,18 +186,19 @@ public final class DemoSkin implements AutoCloseable {
     }
 
     /**
-     * Creates the HUD theme of a faction: the faction's tiled wells and frames for the HUD panels, slots, buttons, tooltips and dialogs, and the
-     * catalog of its icons and portraits.
+     * Creates the HUD theme of a faction: the faction's tiled wells and frames for the HUD panels, slots, buttons, tooltips and dialogs, the
+     * catalog of its icons and portraits, and the player's locale for the engine's HUD texts.
      *
      * @param pictures the picture renderer of the skin
      * @param content  the demo content
      * @param faction  the faction
      * @param font     the font of the HUD texts
+     * @param locale   the player's locale
      * @return the created {@link Theme} instance
      * @throws IOException if a picture of the theme cannot be read
      */
     private static @NotNull Theme createHudTheme(@NotNull PictureRenderer pictures, @NotNull DemoContent content, @NotNull Faction faction,
-                                                 @NotNull Font font) throws IOException {
+                                                 @NotNull Font font, @NotNull Locale locale) throws IOException {
         Picture plate = pictures.getPicture(createFactionKey(faction, CONSOLE_PLATE));
         Picture well = pictures.getPicture(createFactionKey(faction, CONSOLE_WELL));
         IconCatalog icons = new IconCatalog(pictures);
@@ -258,6 +261,7 @@ public final class DemoSkin implements AutoCloseable {
                     .set(HudStyles.DIALOG, createTiledBox(pictures, well, faction, PANEL))
                     .set(HudStyles.DIALOG_PADDING, DIALOG_PADDING)
                     .set(HudStyles.ICONS, icons)
+                    .set(HudStyles.LOCALE, locale)
                     .build();
     }
 
@@ -306,14 +310,16 @@ public final class DemoSkin implements AutoCloseable {
 
     private final @NotNull PictureRenderer pictures;
     private final @NotNull Theme theme;
+    private final @NotNull List<@NotNull Faction> factions;
     private final @NotNull ThemeTable hudThemes;
     private final @NotNull BoxStyle backdrop;
     private final @NotNull CursorController cursor;
 
-    private DemoSkin(@NotNull PictureRenderer pictures, @NotNull Theme theme, @NotNull ThemeTable hudThemes, @NotNull BoxStyle backdrop,
-                     @NotNull CursorController cursor) {
+    private DemoSkin(@NotNull PictureRenderer pictures, @NotNull Theme theme, @NotNull List<@NotNull Faction> factions, @NotNull ThemeTable hudThemes,
+                     @NotNull BoxStyle backdrop, @NotNull CursorController cursor) {
         this.pictures  = pictures;
         this.theme     = theme;
+        this.factions  = List.copyOf(factions);
         this.hudThemes = hudThemes;
         this.backdrop  = backdrop;
         this.cursor    = cursor;
@@ -331,6 +337,23 @@ public final class DemoSkin implements AutoCloseable {
      */
     public @NotNull ThemeTable getHudThemes() {
         return this.hudThemes;
+    }
+
+    /**
+     * Creates HUD themes like {@link #getHudThemes} whose queue region is wider, for a hosted panel with more content than a production queue
+     * (for example the replay panel).
+     *
+     * @param queuePanelWidth the width of the queue region in logical units ({@link HudStyles#QUEUE_PANEL_WIDTH})
+     * @return the created {@link ThemeTable} instance
+     */
+    public @NotNull ThemeTable createHudThemes(float queuePanelWidth) {
+        ThemeTable themes = new ThemeTable(this.hudThemes.getDefaultTheme().toBuilder().set(HudStyles.QUEUE_PANEL_WIDTH, queuePanelWidth).build());
+
+        for (Faction faction : this.factions) {
+            themes.setFactionTheme(faction, this.hudThemes.findTheme(faction).toBuilder().set(HudStyles.QUEUE_PANEL_WIDTH, queuePanelWidth).build());
+        }
+
+        return themes;
     }
 
     /**

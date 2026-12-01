@@ -9,7 +9,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Describes the command card button of one order type for a {@link StandardCommandCardSource}: the order, the order of a target point without
  * a unit if it differs (an attack button orders attack-move there), its label and hotkey, whether it waits for a target, and which units show
- * it: units that are not structures, or units of a tag (for example gathering for workers).
+ * it: every unit the game's rules let take the order now or later, narrowed by a tag the unit needs (for example gathering for workers) and a
+ * tag the unit must not have (for example moving for structures).
  */
 public final class OrderButton {
     private final @NotNull OrderType orderType;
@@ -17,10 +18,12 @@ public final class OrderButton {
     private final @NotNull String label;
     private final @Nullable Key hotkey;
     private final boolean targeted;
+
     private final @Nullable UnitTag requiredTag;
+    private final @Nullable UnitTag excludedTag;
 
     /**
-     * Creates an {@link OrderButton} instance shown for every selected unit that is not a structure.
+     * Creates an {@link OrderButton} instance with the same order for every target, shown for every unit that may take the order.
      *
      * @param orderType the order type
      * @param label     the shown label
@@ -28,24 +31,7 @@ public final class OrderButton {
      * @param targeted  whether the order waits for a target the player points at
      */
     public OrderButton(@NotNull OrderType orderType, @NotNull String label, @Nullable Key hotkey, boolean targeted) {
-        this(orderType, label, hotkey, targeted, null);
-    }
-
-    /**
-     * Creates an {@link OrderButton} instance with the same order for every target.
-     *
-     * @param orderType     the order type
-     * @param label         the shown label
-     * @param hotkey        the hotkey, or {@code null} for none
-     * @param targeted      whether the order waits for a target the player points at
-     * @param requiredTag the tag a selected unit needs to show the button, or {@code null} for every unit that is not a structure
-     */
-    public OrderButton(@NotNull OrderType orderType,
-                       @NotNull String label,
-                       @Nullable Key hotkey,
-                       boolean targeted,
-                       @Nullable UnitTag requiredTag) {
-        this(orderType, null, label, hotkey, targeted, requiredTag);
+        this(orderType, null, label, hotkey, targeted, null, null);
     }
 
     /**
@@ -56,20 +42,24 @@ public final class OrderButton {
      * @param label          the shown label
      * @param hotkey         the hotkey, or {@code null} for none
      * @param targeted       whether the order waits for a target the player points at
-     * @param requiredTag  the tag a selected unit needs to show the button, or {@code null} for every unit that is not a structure
+     * @param requiredTag    the tag a selected unit needs to show the button, or {@code null} for none
+     * @param excludedTag    the tag a selected unit must not have to show the button, or {@code null} for none
      */
     public OrderButton(@NotNull OrderType orderType,
                        @Nullable OrderType pointOrderType,
                        @NotNull String label,
                        @Nullable Key hotkey,
                        boolean targeted,
-                       @Nullable UnitTag requiredTag) {
+                       @Nullable UnitTag requiredTag,
+                       @Nullable UnitTag excludedTag) {
         this.orderType      = orderType;
         this.pointOrderType = pointOrderType;
         this.label          = label;
         this.hotkey         = hotkey;
         this.targeted       = targeted;
-        this.requiredTag  = requiredTag;
+
+        this.requiredTag = requiredTag;
+        this.excludedTag = excludedTag;
     }
 
     /**
@@ -108,9 +98,16 @@ public final class OrderButton {
     }
 
     /**
-     * @return the tag a selected unit needs to show the button, or {@code null} for every unit that is not a structure
+     * @return the tag a selected unit needs to show the button, or {@code null} for none
      */
     public @Nullable UnitTag getRequiredTag() {
         return this.requiredTag;
+    }
+
+    /**
+     * @return the tag a selected unit must not have to show the button, or {@code null} for none
+     */
+    public @Nullable UnitTag getExcludedTag() {
+        return this.excludedTag;
     }
 }

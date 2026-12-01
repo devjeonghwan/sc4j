@@ -43,7 +43,7 @@ public final class StandardMinimapStyle implements MinimapStyle {
      */
     @Override
     public int getUnitColor(@NotNull GameView view, @NotNull Unit unit, @NotNull Player owner) {
-        return view.getTeamColor(owner) << Byte.SIZE | OPAQUE_ALPHA;
+        return view.getPlayerView(owner).getColor() << Byte.SIZE | OPAQUE_ALPHA;
     }
 
     /**

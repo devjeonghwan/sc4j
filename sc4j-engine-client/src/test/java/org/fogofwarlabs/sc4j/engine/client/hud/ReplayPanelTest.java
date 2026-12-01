@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Tests the engine default replay panel over an engine replay player: it shows the game time reached and the replay's end time with the
@@ -182,7 +183,8 @@ final class ReplayPanelTest {
         layerOf(panel).draw(canvas);
         canvas.end();
 
-        Assertions.assertEquals(List.of("1:15 / 4:43", "x1", ReplayPanel.PAUSE_LABEL, ReplayPanel.SLOWER_LABEL, ReplayPanel.FASTER_LABEL, "Dawnhold"),
+        Assertions.assertEquals(List.of("1:15 / 4:43", "x1", HudText.REPLAY_PAUSE.get(Locale.ENGLISH), HudText.REPLAY_SLOWER.get(Locale.ENGLISH),
+                                        HudText.REPLAY_FASTER.get(Locale.ENGLISH), "Dawnhold"),
                                 font.lines);
 
         long middle = panel.findTickAt(PANEL_LEFT + PANEL_WIDTH / HALF_DIVISOR, PANEL_TOP + PADDING + LINE_HEIGHT + PADDING);
@@ -208,6 +210,6 @@ final class ReplayPanelTest {
         canvas.end();
 
         Assertions.assertEquals("Paused", font.lines.get(1), "a paused playback says so instead of its speed");
-        Assertions.assertEquals(ReplayPanel.PLAY_LABEL, font.lines.get(2), "the pause button plays a paused playback");
+        Assertions.assertEquals(HudText.REPLAY_PLAY.get(Locale.ENGLISH), font.lines.get(2), "the pause button plays a paused playback");
     }
 }

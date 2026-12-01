@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -9,12 +9,13 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Holds the hotkeys of the command card buttons that a {@link StandardCommandCardSource} creates: one key per unit type (its train or build
- * button) and the keys of the rally and cancel buttons. The game fills it from its key bindings, so the keys follow the player's language and
- * choice; a button without a key has no hotkey.
+ * Holds the hotkeys of the command card buttons that a {@link StandardCommandCardSource} creates: one key per content type (the train or build button
+ * of a unit type, the research button of a tech or an upgrade) and the keys of the rally and cancel buttons. The game fills it from its key bindings,
+ * so the keys follow the player's language and choice; a button without a key has no hotkey.
  */
 public final class CommandHotkeys {
-    private final @NotNull Map<@NotNull UnitType, @NotNull Key> unitKeys;
+    private final @NotNull Map<@NotNull ContentType, @NotNull Key> typeKeys;
+
     private @Nullable Key rallyKey;
     private @Nullable Key cancelKey;
 
@@ -22,32 +23,33 @@ public final class CommandHotkeys {
      * Creates a {@link CommandHotkeys} instance without keys.
      */
     public CommandHotkeys() {
-        this.unitKeys  = new HashMap<>();
+        this.typeKeys = new HashMap<>();
+
         this.rallyKey  = null;
         this.cancelKey = null;
     }
 
     /**
-     * Finds the hotkey of the button that trains or builds a unit type.
+     * Finds the hotkey of the button that makes a content type: trains or builds a unit type, researches a tech or an upgrade.
      *
-     * @param type the unit type
+     * @param type the content type
      * @return the key, or {@code null} for none
      */
-    public @Nullable Key findUnitKey(@NotNull UnitType type) {
-        return this.unitKeys.get(type);
+    public @Nullable Key findKey(@NotNull ContentType type) {
+        return this.typeKeys.get(type);
     }
 
     /**
-     * Sets the hotkey of the button that trains or builds a unit type.
+     * Sets the hotkey of the button that makes a content type: trains or builds a unit type, researches a tech or an upgrade.
      *
-     * @param type the unit type
+     * @param type the content type
      * @param key  the key, or {@code null} for none
      */
-    public void setUnitKey(@NotNull UnitType type, @Nullable Key key) {
+    public void setKey(@NotNull ContentType type, @Nullable Key key) {
         if (key != null) {
-            this.unitKeys.put(type, key);
+            this.typeKeys.put(type, key);
         } else {
-            this.unitKeys.remove(type);
+            this.typeKeys.remove(type);
         }
     }
 

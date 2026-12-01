@@ -156,4 +156,26 @@ public final class StatusBar {
             canvas.fillRectangle(x, y, filled, height, color);
         }
     }
+
+    /**
+     * Draws one progress bar.
+     *
+     * @param canvas     the canvas
+     * @param x          the left coordinate
+     * @param y          the top coordinate
+     * @param width      the full width
+     * @param height     the height
+     * @param progress   the progress, from {@code 0} (empty) to {@code 1} (full)
+     * @param color      the colour of the filled part
+     * @param emptyColor the colour of the rest
+     */
+    public void drawProgress(@NotNull Canvas canvas, float x, float y, float width, float height, float progress, int color, int emptyColor) {
+        float filled = width * Math.clamp(progress, 0f, 1f);
+
+        canvas.fillRectangle(x, y, width, height, emptyColor);
+
+        if (filled > 0) {
+            canvas.fillRectangle(x, y, filled, height, color);
+        }
+    }
 }

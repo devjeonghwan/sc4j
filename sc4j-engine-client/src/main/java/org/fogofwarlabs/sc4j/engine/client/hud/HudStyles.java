@@ -8,6 +8,8 @@ import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.StatusBar;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Locale;
+
 /**
  * Declares the style keys of the engine HUD widgets with the engine's plain default look: translucent black panels on a translucent black
  * console plate, a grey minimap border, team colour squares as slots, flat buttons, and tooltips and dialogs with a light outline. A game's
@@ -114,6 +116,14 @@ public final class HudStyles {
      * The colour of what a command's result will wait for, in tooltips.
      */
     public static final @NotNull StyleKey<Integer> WARNING_COLOR = StyleKey.of("hud-warning-color", 0xFFC040FF);
+    /**
+     * The locale of the HUD's engine texts ({@link HudText}).
+     */
+    public static final @NotNull StyleKey<Locale> LOCALE = StyleKey.of("hud-locale", Locale.ENGLISH);
+    /**
+     * The width of the console's region for a queue panel in logical units, at most half the room between the minimap and the command card.
+     */
+    public static final @NotNull StyleKey<Float> QUEUE_PANEL_WIDTH = StyleKey.of("hud-queue-panel-width", 268f);
 
     private HudStyles() {
     }

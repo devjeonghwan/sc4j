@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.client.view;
 
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
-import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.PlacementRules;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -14,12 +14,14 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * Shows the client what it may see of a running game: the game time, the players, the map, the units and what a player sees of them, and the
- * players' resources. The view is read only; the client changes the game only through commands
- * ({@link org.fogofwarlabs.sc4j.engine.command.CommandSink}).
+ * Shows the client what it may see of a running game: the game time, the players with their presentation ({@link PlayerView}) and relations, the
+ * map, the units, the dying units and what a player sees of them, the players' resources and capacities, and the placement rules the placement
+ * footprint shows.
+ * The view is read only; the client changes the game only through commands ({@link org.fogofwarlabs.sc4j.engine.command.CommandSink}) and asks
+ * the game's rules whether an action may run ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions}).
  * <p>
  * Identities cross the view as objects: units and players are the game's own {@link Unit} and {@link Player} objects, which name them in
- * commands; their state is read through {@link #getUnitView}, never changed. Positions and sizes are world pixels.
+ * commands; their state is read through {@link #getUnitView} and {@link #getPlayerView}, never changed. Positions and sizes are world units.
  */
 public interface GameView {
     /**
@@ -38,30 +40,59 @@ public interface GameView {
     @Nullable Player getLocalPlayer();
 
     /**
+     * Returns the presentation of a player: faction, team, colour and controller.
+     *
+     * @param player the player
+     * @return the player's view
+     */
+    @NotNull PlayerView getPlayerView(@NotNull Player player);
+
+    /**
+     * @return the relations of the players (allies, enemies, shared vision), which the client reads and never changes
+     */
+    @NotNull PlayerRelations getRelations();
+
+    /**
      * @return the terrain of the map
      */
     @NotNull TerrainGrid getTerrain();
 
     /**
-     * @return the map width in world pixels
+     * @return the map width in world units
      */
     default int getMapWidth() {
         return this.getTerrain().getTileGrid().getWorldWidth();
     }
 
     /**
-     * @return the map height in world pixels
+     * @return the map height in world units
      */
     default int getMapHeight() {
         return this.getTerrain().getTileGrid().getWorldHeight();
     }
 
     /**
-     * Returns the units of the game in pool order. A view may refill one list at each call, so the list is read before the next call.
+     * @return the rules of where buildings may stand, which the placement footprint shows
+     */
+    @NotNull PlacementRules getPlacementRules();
+
+    /**
+     * Returns the units of the game in pool order, for the layers that draw them all. A view may refill one list at each call, so the list is
+     * read before the next call.
      *
      * @return the units at the time of the call, a read-only list
      */
     @NotNull List<@NotNull Unit> getUnits();
+
+    /**
+     * Returns the dying units in the order they died, for the layers that draw their death: units that left the game
+     * ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#DYING}) and keep their owner, type, position and visual until their slot is
+     * freed. They are not among {@link #getUnits()}, and the spatial index no longer holds them, so {@link #findUnits} and {@link #findUnitAt}
+     * never find them: they are never selected or targeted. A view may refill one list at each call, so the list is read before the next call.
+     *
+     * @return the dying units at the time of the call, a read-only list
+     */
+    @NotNull List<@NotNull Unit> getDyingUnits();
 
     /**
      * Returns the read-only state of a unit.
@@ -72,17 +103,15 @@ public interface GameView {
     @NotNull UnitView getUnitView(@NotNull Unit unit);
 
     /**
-     * Returns the projectiles in flight in pool order, for their pictures. A view may refill one list at each call, so the list is read
-     * before the next call. The default has none.
+     * Returns the projectiles in flight in pool order, for their pictures. A view may refill one list at each call, so the list is read before the
+     * next call.
      *
      * @return the projectiles at the time of the call, a read-only list
      */
-    default @NotNull List<@NotNull ProjectileView> getProjectiles() {
-        return List.of();
-    }
+    @NotNull List<@NotNull ProjectileView> getProjectiles();
 
     /**
-     * Finds the placed units whose bounds overlap a world rectangle, edges inclusive, in pool order.
+     * Finds the placed units whose bounds overlap a world rectangle, edges inclusive, through the game's spatial index, in its order.
      *
      * @param left   the left edge
      * @param top    the top edge
@@ -132,7 +161,7 @@ public interface GameView {
     boolean isUnitVisible(@NotNull Player player, @NotNull Unit unit);
 
     /**
-     * @return the resource kinds of the game in their order
+     * @return the resource kinds the resource bar shows, in their order
      */
     @NotNull List<@NotNull ResourceKind> getResourceKinds();
 
@@ -146,20 +175,12 @@ public interface GameView {
     int getResourceAmount(@NotNull Player player, @NotNull ResourceKind resourceKind);
 
     /**
-     * Returns the faction a player plays.
-     *
-     * @param player the player
-     * @return the faction, or {@code null} for a player without faction (for example neutral)
-     */
-    @Nullable Faction getFaction(@NotNull Player player);
-
-    /**
      * @return the capacity kinds of the content in content order, the capacities the resource bar shows
      */
     @NotNull List<@NotNull CapacityKind> getCapacityKinds();
 
     /**
-     * Returns the capacity of a kind a player's units use, of the player's faction for a kind that counts per faction.
+     * Returns the capacity of a kind a player's units use, as the game's economy counts it for the player.
      *
      * @param player the player
      * @param kind   the capacity kind
@@ -168,28 +189,11 @@ public interface GameView {
     int getCapacityUsed(@NotNull Player player, @NotNull CapacityKind kind);
 
     /**
-     * Returns the capacity of a kind a player's units provide, of the player's faction for a kind that counts per faction.
+     * Returns the capacity of a kind a player's units provide, as the game's economy counts it for the player.
      *
      * @param player the player
      * @param kind   the capacity kind
      * @return the provided capacity
      */
     int getCapacityProvided(@NotNull Player player, @NotNull CapacityKind kind);
-
-    /**
-     * Finds the first capacity kind of which a player lacks the free capacity one more unit of a type uses.
-     *
-     * @param player the player
-     * @param type   the unit type
-     * @return the capacity kind, or {@code null} if the player has the capacity of every kind the type uses
-     */
-    @Nullable CapacityKind findMissingCapacity(@NotNull Player player, @NotNull UnitType type);
-
-    /**
-     * Returns the team colour of a player.
-     *
-     * @param player the player
-     * @return the colour, packed {@code 0xRRGGBB}
-     */
-    int getTeamColor(@NotNull Player player);
 }

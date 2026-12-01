@@ -6,7 +6,10 @@ import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Icon;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.IconCatalog;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin;
+import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
@@ -15,7 +18,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
-import java.util.function.Function;
 
 /**
  * Shows the local player's resources in a HUD rectangle: the engine default resource bar. From the right edge leftwards it draws each capacity kind
@@ -23,19 +25,33 @@ import java.util.function.Function;
  * HudStyles#RESOURCE_BAR} box; the mod names the kinds. Where the theme's icon catalog ({@link HudStyles#ICONS}) has an icon of a capacity kind or of
  * a resource kind ({@link HudIcons#CAPACITY}, {@link HudIcons#RESOURCE}), the icon stands before the numbers instead of the name; a faction's theme
  * holds its faction's icons. A session without local player (a replay or an observer) shows the entries of the viewed player
- * ({@link #setViewedPlayer}), with that player's name in its team colour at the left edge; without one the bar is empty.
+ * ({@link #setViewedPlayer}), with that player's name in its team colour at the left edge; without one the bar is empty. The amounts are the game
+ * economy's ({@link GameView#getCapacityUsed}, {@link GameView#getCapacityProvided}, {@link GameView#getResourceAmount}).
+ * <p>
+ * Its look is the theme's {@link #SKIN}; the plain skin draws what this description says.
  */
 public final class ResourceBar extends Widget {
+    /**
+     * The skin of the resource bar: what it draws for the shown player's resources and capacities.
+     */
+    public static final @NotNull StyleKey<WidgetSkin<ResourceBar>> SKIN = StyleKey.of("hud-resource-bar-skin", ResourceBar::drawPlain);
     private static final float PADDING = 6;
     private static final float ENTRY_GAP = 16;
     private static final float ICON_INSET = 2;
     private static final float ICON_GAP = 4;
     private static final int OPAQUE_ALPHA = 0xFF;
 
+    /**
+     * Draws a resource bar in the engine's plain look.
+     */
+    private static void drawPlain(@NotNull Canvas canvas, @NotNull Theme theme, @NotNull ResourceBar bar, float x, float y) {
+        bar.drawContent(canvas, theme, x, y);
+    }
+
+
     private final @NotNull GameView view;
     private final @NotNull Font font;
-    private final @NotNull Function<ResourceKind, String> resourceNames;
-    private final @NotNull Function<CapacityKind, String> capacityNames;
+    private final @NotNull ContentNames names;
 
     private final @NotNull StringBuilder text;
 
@@ -45,23 +61,26 @@ public final class ResourceBar extends Widget {
     /**
      * Creates a {@link ResourceBar} instance.
      *
-     * @param view          the game view
-     * @param font          the font of the entries
-     * @param resourceNames the shown name of each resource kind
-     * @param capacityNames the shown name of each capacity kind
+     * @param view  the game view
+     * @param font  the font of the entries
+     * @param names the shown names of the content
      */
-    public ResourceBar(@NotNull GameView view, @NotNull Font font,
-                       @NotNull Function<ResourceKind, String> resourceNames,
-                       @NotNull Function<CapacityKind, String> capacityNames) {
-        this.view          = view;
-        this.font          = font;
-        this.resourceNames = resourceNames;
-        this.capacityNames = capacityNames;
+    public ResourceBar(@NotNull GameView view, @NotNull Font font, @NotNull ContentNames names) {
+        this.view  = view;
+        this.font  = font;
+        this.names = names;
 
         this.text = new StringBuilder();
 
         this.viewedPlayer = null;
         this.viewedName   = "";
+    }
+
+    /**
+     * @return the game view the bar shows
+     */
+    public @NotNull GameView getView() {
+        return this.view;
     }
 
     /**
@@ -92,7 +111,7 @@ public final class ResourceBar extends Widget {
 
 
     /**
-     * Draws the widget itself: the background and the entries of the local player, or of the viewed player with its name.
+     * Draws the widget itself through the theme's {@link #SKIN}.
      *
      * @param canvas the canvas that draws
      * @param theme  the theme
@@ -101,6 +120,13 @@ public final class ResourceBar extends Widget {
      */
     @Override
     protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
+        theme.get(SKIN).draw(canvas, theme, this, x, y);
+    }
+
+    /**
+     * Draws the plain look: the background and the entries of the local player, or of the viewed player with its name.
+     */
+    private void drawContent(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
         int color = theme.getColor(HudStyles.TEXT_COLOR);
         IconCatalog icons = theme.get(HudStyles.ICONS);
 
@@ -116,7 +142,7 @@ public final class ResourceBar extends Widget {
         float textY = y + (this.getHeight() - this.font.getLineHeight()) / 2;
 
         if (localPlayer == null) {
-            this.font.draw(canvas, this.viewedName, x + PADDING, textY, this.view.getTeamColor(player) << Byte.SIZE | OPAQUE_ALPHA);
+            this.font.draw(canvas, this.viewedName, x + PADDING, textY, this.view.getPlayerView(player).getColor() << Byte.SIZE | OPAQUE_ALPHA);
         }
 
         float right = x + this.getWidth() - PADDING;
@@ -129,7 +155,7 @@ public final class ResourceBar extends Widget {
             this.text.setLength(0);
 
             if (icon == null) {
-                this.text.append(this.capacityNames.apply(kind)).append(' ');
+                this.text.append(this.names.getName(kind)).append(' ');
             }
 
             this.text.append(this.view.getCapacityUsed(player, kind)).append('/').append(this.view.getCapacityProvided(player, kind));
@@ -145,7 +171,7 @@ public final class ResourceBar extends Widget {
             this.text.setLength(0);
 
             if (icon == null) {
-                this.text.append(this.resourceNames.apply(kind)).append(' ');
+                this.text.append(this.names.getName(kind)).append(' ');
             }
 
             this.text.append(this.view.getResourceAmount(player, kind));

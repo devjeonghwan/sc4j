@@ -48,8 +48,7 @@ final class MinimapTest {
     }
 
     private static @NotNull UiLayer host(@NotNull Widget widget, @NotNull Theme theme) {
-        UiLayer layer = new UiLayer("hud", theme, (owner, pressed) -> {
-        }, false);
+        UiLayer layer = new UiLayer("hud", theme, false);
 
         layer.add(widget);
 

@@ -1,43 +1,24 @@
 package org.fogofwarlabs.sc4j.engine.client.ui.definition;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.resource.RawFile;
-import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.IOException;
 import java.util.List;
 
 /**
- * Describes one dialog: its name, its bounds on the screen and its top-level controls in drawing order. A {@link DialogBuilder} turns it into
- * a {@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayer} of widgets; {@link #read} reads one from a JSON definition file.
+ * Describes one dialog: its name, its bounds on the screen and its top-level controls in drawing order. A {@link DialogFormat} reads one from a
+ * file; a {@link DialogBuilder} turns it into a {@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayer} of widgets.
  */
 public final class DialogDefinition {
-    /**
-     * Reads a dialog definition from a JSON definition file, a raw file of a provider ({@link ResourceTypes#FILE}): the dialog's bounds
-     * ({@code x}, {@code y}, {@code width}, {@code height}) and its {@code controls}. A control has an {@code id} (unique in the dialog), a
-     * {@code kind} (the {@link ControlKind} name in lower case with hyphens, for example {@code "list-box"}), its bounds relative to its parent,
-     * and optionally a {@code text}, its {@code align}ment ({@code "left"}, {@code "center"} or {@code "right"}, by default left), an
-     * {@code image} resource id, the mod's {@code attributes} (an object of strings, such as {@code "hotkey"}, {@code "default"} or
-     * {@code "cancel"}) and its {@code children}.
-     *
-     * @param file the dialog definition file
-     * @param name the dialog's id, its name for diagnostics
-     * @return the dialog definition
-     * @throws IOException if the contents are not JSON, a field, kind or alignment is unknown, or an id is used twice
-     */
-    public static @NotNull DialogDefinition read(@NotNull RawFile file, @NotNull String name) throws IOException {
-        return DialogDefinitionReader.read(file, name);
-    }
-
-    private static @Nullable ControlDefinition findControl(@NotNull List<@NotNull ControlDefinition> controls, int id) {
+    private static @Nullable ControlDefinition findControl(@NotNull List<@NotNull ControlDefinition> controls, int id, @Nullable String name) {
         for (ControlDefinition control : controls) {
-            if (control.getId() == id) {
+            if (name != null ? name.equals(control.getName()) : control.getId() == id) {
                 return control;
             }
 
-            ControlDefinition child = findControl(control.getChildren(), id);
+            ControlDefinition child = findControl(control.getChildren(), id, name);
 
             if (child != null) {
                 return child;
@@ -125,6 +106,7 @@ public final class DialogDefinition {
         return this.controls;
     }
 
+
     /**
      * Finds a control by its id, depth first in drawing order.
      *
@@ -132,6 +114,16 @@ public final class DialogDefinition {
      * @return the first control with the id, or {@code null} if the dialog has none
      */
     public @Nullable ControlDefinition findControl(int id) {
-        return findControl(this.controls, id);
+        return findControl(this.controls, id, null);
+    }
+
+    /**
+     * Finds a control by its name, depth first in drawing order.
+     *
+     * @param name the control name
+     * @return the first control with the name, or {@code null} if the dialog has none
+     */
+    public @Nullable ControlDefinition findControl(@NotNull String name) {
+        return findControl(this.controls, Widget.NO_ID, name);
     }
 }

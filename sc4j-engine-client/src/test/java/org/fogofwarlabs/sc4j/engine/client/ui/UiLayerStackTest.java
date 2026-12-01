@@ -42,12 +42,13 @@ final class UiLayerStackTest {
     }
 
     private static @NotNull UiLayer createLayer(@NotNull String name, float left, float top, boolean modal, @NotNull List<String> activated) {
-        UiLayer layer = new UiLayer(name, Theme.EMPTY, (owner, widget) -> activated.add(owner.getName()), modal);
+        UiLayer layer = new UiLayer(name, Theme.EMPTY, modal);
         Button button = new Button(name);
 
         layer.setBounds(left, top, LAYER_SIZE, LAYER_SIZE);
         button.setBounds(0, 0, BUTTON_SIZE, BUTTON_SIZE);
         layer.add(button);
+        layer.getController().bindAll().onActivated(widget -> activated.add(name));
 
         return layer;
     }

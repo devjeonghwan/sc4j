@@ -1,0 +1,158 @@
+package org.fogofwarlabs.sc4j.engine.client.ui.definition;
+
+import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.ui.Button;
+import org.fogofwarlabs.sc4j.engine.client.ui.CheckBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.Container;
+import org.fogofwarlabs.sc4j.engine.client.ui.Label;
+import org.fogofwarlabs.sc4j.engine.client.ui.ListBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment;
+import org.fogofwarlabs.sc4j.engine.client.ui.TextInput;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
+import org.fogofwarlabs.sc4j.engine.resource.RawFile;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Checks that the builder sets widgets up from definitions through their code API, that a game's own control kind reads its own properties
+ * without engine changes, that handlers bind to built widgets by id and name, and that definitions hold only the properties their kinds
+ * declare.
+ */
+final class DialogBuilderTest {
+    private static final int ROW_HEIGHT = 12;
+    /**
+     * The sequence a game's animation control plays.
+     */
+    private static final @NotNull ControlProperty<String> SEQUENCE = ControlProperty.ofText("sequence");
+    /**
+     * A game's animation control kind.
+     */
+    private static final @NotNull ControlKind ANIMATION = new ControlKind("animation", List.of(SEQUENCE), DialogBuilderTest::createAnimation);
+    private static final @NotNull String MENU = "{\"width\": 320, \"height\": 200, \"controls\": [" +
+                                                "{\"id\": 1, \"kind\": \"panel\", \"x\": 10, \"y\": 10, \"width\": 300, \"height\": 180," +
+                                                " \"children\": [" +
+                                                "{\"id\": 2, \"name\": \"start\", \"kind\": \"button\", \"x\": 20, \"y\": 30, \"width\": 100," +
+                                                " \"height\": 32, \"text\": \"Start\", \"align\": \"right\"," +
+                                                " \"properties\": {\"default\": true, \"cancel\": true, \"hotkey\": \"s\", \"selected\": true}}," +
+                                                "{\"id\": 3, \"kind\": \"option-button\", \"x\": 20, \"y\": 70, \"width\": 100, \"height\": 16," +
+                                                " \"properties\": {\"group\": \"speed\", \"hidden\": true}}," +
+                                                "{\"id\": 4, \"kind\": \"text-input\", \"x\": 20, \"y\": 90, \"width\": 100, \"height\": 16," +
+                                                " \"text\": \"ab\", \"properties\": {\"maximumLength\": 3, \"disabled\": true}}," +
+                                                "{\"id\": 5, \"kind\": \"list-box\", \"x\": 20, \"y\": 110, \"width\": 100, \"height\": 48}]}]}";
+    private static final @NotNull String INTRO = "{\"width\": 64, \"height\": 64, \"controls\": [" +
+                                                 "{\"name\": \"intro\", \"kind\": \"animation\", \"x\": 0, \"y\": 0, \"width\": 64, \"height\": 64," +
+                                                 " \"properties\": {\"sequence\": \"portal\", \"hotkey\": \"p\"}}]}";
+
+    /**
+     * A game's own animation control: the engine knows nothing of it.
+     */
+    private static final class AnimationWidget extends Widget {
+        private final @NotNull String sequence;
+
+        private AnimationWidget(@NotNull String sequence) {
+            this.sequence = sequence;
+        }
+
+        @Override
+        public boolean isPressable() {
+            return true;
+        }
+
+        @Override
+        protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
+        }
+    }
+
+    private static @NotNull Widget createAnimation(@NotNull ControlDefinition definition, @NotNull DialogBuilder builder) {
+        return new AnimationWidget(definition.get(SEQUENCE, ""));
+    }
+
+    private static @NotNull DialogDefinition read(@NotNull String text, @NotNull ControlKindRegistry kinds) throws IOException {
+        return DialogFormatRegistry.createStandard().read(new RawFile("dialogs/test.json", text.getBytes(StandardCharsets.UTF_8)), "test", kinds);
+    }
+
+    @Test
+    void build_should_set_widgets_up_through_their_code_api() throws IOException {
+        UiLayer layer = new DialogBuilder(ROW_HEIGHT).build(read(MENU, ControlKindRegistry.createStandard()), Theme.EMPTY, true);
+        Button start = layer.getController().get("start", Button.class);
+        CheckBox option = layer.getController().get(3, CheckBox.class);
+        TextInput input = layer.getController().get(4, TextInput.class);
+
+        Assertions.assertEquals(320, layer.getWidth());
+        Assertions.assertTrue(layer.isModal());
+        Assertions.assertInstanceOf(Container.class, layer.findWidget(1));
+        Assertions.assertSame(layer.findWidget(1), start.getParent());
+        Assertions.assertEquals(2, start.getId());
+        Assertions.assertEquals("Start", start.getText());
+        Assertions.assertEquals(TextAlignment.RIGHT, start.getTextAlignment());
+        Assertions.assertEquals(100, start.getWidth());
+        Assertions.assertEquals('s', start.getHotkey());
+        Assertions.assertTrue(start.isDefault());
+        Assertions.assertTrue(start.isCancel());
+        Assertions.assertTrue(start.isSelected());
+        Assertions.assertTrue(option.isOption());
+        Assertions.assertEquals("speed", option.getGroup());
+        Assertions.assertFalse(option.isVisible());
+        Assertions.assertEquals("ab", input.getText());
+        Assertions.assertFalse(input.isEnabled());
+        Assertions.assertTrue(input.handleCharacter('c'));
+        Assertions.assertTrue(input.handleCharacter('d'));
+        Assertions.assertEquals("abc", input.getText(), "the maximum length holds");
+        Assertions.assertEquals(ROW_HEIGHT, layer.getController().get(5, ListBox.class).getRowHeight());
+    }
+
+    @Test
+    void handlers_bind_to_built_widgets_by_id_and_name() throws IOException {
+        UiLayer layer = new DialogBuilder(ROW_HEIGHT).build(read(MENU, ControlKindRegistry.createStandard()), Theme.EMPTY, false);
+        List<String> calls = new ArrayList<>();
+
+        layer.getController().bind("start").onActivated(widget -> calls.add("name"));
+        layer.getController().bind(2, Button.class).onActivated(button -> calls.add("id " + button.getText()));
+        layer.handleCharacter('s');
+
+        Assertions.assertEquals(List.of("name", "id Start"), calls);
+    }
+
+    @Test
+    void a_game_kind_reads_its_own_properties_without_engine_changes() throws IOException {
+        ControlKindRegistry kinds = ControlKindRegistry.createStandard();
+
+        Assertions.assertThrows(IOException.class, () -> read(INTRO, kinds), "the engine does not know the kind");
+
+        kinds.register(ANIMATION);
+
+        UiLayer layer = new DialogBuilder(ROW_HEIGHT).build(read(INTRO, kinds), Theme.EMPTY, false);
+        AnimationWidget intro = layer.getController().get("intro", AnimationWidget.class);
+
+        Assertions.assertEquals("portal", intro.sequence);
+        Assertions.assertEquals('p', intro.getHotkey(), "a game kind takes the common properties");
+        Assertions.assertThrows(IllegalArgumentException.class, () -> kinds.register(ANIMATION));
+        Assertions.assertThrows(IOException.class, () -> read(INTRO.replace("sequence", "selected"), kinds), "the kind declares no selected");
+    }
+
+    @Test
+    void definitions_hold_only_declared_properties_and_build_children_into_containers() {
+        ControlDefinition.Builder label = ControlDefinition.builder(ControlKinds.LABEL);
+        ControlDefinition child = ControlDefinition.builder(ControlKinds.LABEL).build();
+        ControlDefinition parentLabel = ControlDefinition.builder(ControlKinds.LABEL).setId(7).addChild(child).build();
+        ControlDefinition picture = ControlDefinition.builder(ControlKinds.PANEL).set(ControlProperties.IMAGE, ResourceKey.of("frame")).build();
+        DialogBuilder builder = new DialogBuilder(ROW_HEIGHT);
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> label.set(ControlProperties.SELECTED, true));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> label.setBounds(0, 0, -1, 0).build());
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> new ControlKind("twice", List.of(ControlProperties.HOTKEY), ControlKinds.LABEL.getFactory()));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> builder.buildWidget(parentLabel), "a label holds no children");
+        Assertions.assertThrows(IOException.class, () -> builder.buildWidget(picture), "the builder has no pictures");
+        Assertions.assertInstanceOf(Label.class, Assertions.assertDoesNotThrow(() -> builder.buildWidget(child)));
+    }
+}

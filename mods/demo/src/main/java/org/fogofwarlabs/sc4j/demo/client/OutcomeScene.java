@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.demo.client;
 import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
 import org.fogofwarlabs.sc4j.engine.client.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.ui.DialogController;
+import org.fogofwarlabs.sc4j.engine.client.ui.Label;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.trigger.PlayerOutcome;
 import org.jetbrains.annotations.NotNull;
@@ -81,16 +83,20 @@ public final class OutcomeScene extends DemoMenuScene {
     }
 
     /**
-     * Called when the scene opened and its dialog is built: fills the dialog's controls. The default fills nothing.
+     * Called when the scene opened and its dialog is built: fills the dialog's controls and binds their handlers in its controller
+     * ({@link #getController}). The default does nothing.
      * <p>
-     * Shows the outcome, the game, its length and the replay.
+     * Shows the outcome, the game, its length and the replay; continue returns to the main menu.
      */
     @Override
     protected void onOpened() {
-        this.requireWidget(TITLE_ID).setText(this.outcome == PlayerOutcome.VICTORY ? "Victory" : "Defeat");
-        this.requireWidget(GAME_ID).setText(this.game);
-        this.requireWidget(LENGTH_ID).setText("Game time " + GameTimeUtils.format(this.gameTime, DemoRules.TICK_RATE));
-        this.requireWidget(REPLAY_ID).setText(this.replay.isEmpty() ? "No replay stored." : "Replay: " + this.replay);
+        DialogController controller = this.getController();
+
+        controller.get(TITLE_ID, Label.class).setText(this.outcome == PlayerOutcome.VICTORY ? "Victory" : "Defeat");
+        controller.get(GAME_ID, Label.class).setText(this.game);
+        controller.get(LENGTH_ID, Label.class).setText("Game time " + GameTimeUtils.format(this.gameTime, DemoRules.TICK_RATE));
+        controller.get(REPLAY_ID, Label.class).setText(this.replay.isEmpty() ? "No replay stored." : "Replay: " + this.replay);
+        controller.bind(CONTINUE_ID).onActivated(button -> this.menu.show());
     }
 
     /**
@@ -123,19 +129,5 @@ public final class OutcomeScene extends DemoMenuScene {
         float size = Math.min(EMBLEM_SIZE, top - EMBLEM_GAP * HALF);
 
         this.getDemo().getSkin().drawEmblem(surface, this.faction, left + width / HALF, top - EMBLEM_GAP - size / HALF, size);
-    }
-
-    /**
-     * Called when a control of the dialog is activated.
-     * <p>
-     * Continue returns to the main menu.
-     *
-     * @param id the id of the activated control
-     */
-    @Override
-    protected void onActivated(int id) {
-        if (id == CONTINUE_ID) {
-            this.menu.show();
-        }
     }
 }

@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.engine.client.ui;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -20,21 +19,9 @@ public class Container extends Widget {
     private @Nullable Layout layout;
 
     /**
-     * Creates an empty {@link Container} instance built in code, without layout.
+     * Creates an empty {@link Container} instance without layout.
      */
     public Container() {
-        this.children = new ArrayList<>();
-        this.layout   = null;
-    }
-
-    /**
-     * Creates an empty {@link Container} instance in the state a control definition gives, without layout.
-     *
-     * @param definition the control definition
-     */
-    public Container(@NotNull ControlDefinition definition) {
-        super(definition);
-
         this.children = new ArrayList<>();
         this.layout   = null;
     }

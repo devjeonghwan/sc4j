@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.engine.client.ui;
 
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
@@ -11,9 +10,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Frames or groups other widgets: the engine's default for panels, animations and a game's own controls of a dialog definition. Its look is
- * the theme's {@link #SKIN}; the plain skin draws the panel's picture when it has one, else the box its style key gives ({@link #getStyleKey},
- * by default {@link #STYLE}), else the background and frame colours.
+ * Frames or groups other widgets. Its look is the theme's {@link #SKIN}; the plain skin draws the panel's picture when it has one, else the box its
+ * style key gives ({@link #getStyleKey}, by default {@link #STYLE}), else the background and frame colours.
  */
 public class Panel extends Container {
     /**
@@ -54,21 +52,9 @@ public class Panel extends Container {
     private @Nullable Texture image;
 
     /**
-     * Creates an empty {@link Panel} instance built in code.
+     * Creates an empty {@link Panel} instance.
      */
     public Panel() {
-        this.styleKey = STYLE;
-        this.image    = null;
-    }
-
-    /**
-     * Creates an empty {@link Panel} instance.
-     *
-     * @param definition the control definition
-     */
-    public Panel(@NotNull ControlDefinition definition) {
-        super(definition);
-
         this.styleKey = STYLE;
         this.image    = null;
     }

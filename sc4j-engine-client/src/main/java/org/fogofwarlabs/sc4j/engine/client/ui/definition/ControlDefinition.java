@@ -1,22 +1,183 @@
 package org.fogofwarlabs.sc4j.engine.client.ui.definition;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
+import org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * Describes one control of a dialog: its id, kind, bounds relative to its parent, text, picture, the attributes the mod
- * defines for it (kept in their given order) and its child controls.
+ * Describes one control of a dialog: its id and name, its {@link ControlKind}, bounds relative to its parent, text and alignment, the values of
+ * its typed properties (kept in their given order) and its child controls. A definition holds only properties its kind declares
+ * ({@link ControlKind#declares}). A dialog format creates definitions with a {@link Builder}; the {@link DialogBuilder} turns them into widgets.
  */
 public final class ControlDefinition {
-    private final int id;
+    /**
+     * Builds {@link ControlDefinition} instances.
+     */
+    public static final class Builder {
+        private final @NotNull ControlKind kind;
+        private int id;
+        private @Nullable String name;
+
+        private int x;
+        private int y;
+        private int width;
+        private int height;
+
+        private @Nullable String text;
+        private @NotNull TextAlignment textAlignment;
+
+        private final @NotNull Map<@NotNull ControlProperty<?>, @NotNull Object> properties;
+        private final @NotNull List<@NotNull ControlDefinition> children;
+
+        private Builder(@NotNull ControlKind kind) {
+            this.kind = kind;
+            this.id   = Widget.NO_ID;
+            this.name = null;
+
+            this.x      = 0;
+            this.y      = 0;
+            this.width  = 0;
+            this.height = 0;
+
+            this.text          = null;
+            this.textAlignment = TextAlignment.LEFT;
+
+            this.properties = new LinkedHashMap<>();
+            this.children   = new ArrayList<>();
+        }
+
+        /**
+         * Sets the control id, unique in its dialog.
+         *
+         * @param id the id, or {@link Widget#NO_ID}
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setId(int id) {
+            this.id = id;
+
+            return this;
+        }
+
+        /**
+         * Sets the control name, unique in its dialog.
+         *
+         * @param name the name, or {@code null} for none
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setName(@Nullable String name) {
+            this.name = name;
+
+            return this;
+        }
+
+        /**
+         * Sets the bounds relative to the parent.
+         *
+         * @param x      the left edge, in pixels
+         * @param y      the top edge, in pixels
+         * @param width  the width in pixels, at least {@code 0}
+         * @param height the height in pixels, at least {@code 0}
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setBounds(int x, int y, int width, int height) {
+            this.x      = x;
+            this.y      = y;
+            this.width  = width;
+            this.height = height;
+
+            return this;
+        }
+
+        /**
+         * Sets the text.
+         *
+         * @param text the text, or {@code null} for none
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setText(@Nullable String text) {
+            this.text = text;
+
+            return this;
+        }
+
+        /**
+         * Sets the horizontal alignment of the text.
+         *
+         * @param textAlignment the alignment
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setTextAlignment(@NotNull TextAlignment textAlignment) {
+            this.textAlignment = textAlignment;
+
+            return this;
+        }
+
+        /**
+         * Sets the value of a property, after the properties set before; a value set again keeps its place.
+         *
+         * @param <T>      the value type
+         * @param property the property, one the kind declares
+         * @param value    the value
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if the kind does not declare the property
+         */
+        public <T> @NotNull Builder set(@NotNull ControlProperty<T> property, @NotNull T value) {
+            if (!this.kind.declares(property)) {
+                throw Exceptions.newIllegalArgumentException("The control kind {0} has no property {1}.", this.kind, property);
+            }
+
+            this.properties.put(property, value);
+
+            return this;
+        }
+
+        /**
+         * Adds a child control after the children added before.
+         *
+         * @param child the child
+         * @return this instance for chaining
+         */
+        public @NotNull Builder addChild(@NotNull ControlDefinition child) {
+            this.children.add(child);
+
+            return this;
+        }
+
+        /**
+         * Builds a {@link ControlDefinition} instance of the set values.
+         *
+         * @return the built {@link ControlDefinition} instance
+         * @throws IllegalArgumentException if a size is negative
+         */
+        public @NotNull ControlDefinition build() {
+            return new ControlDefinition(this);
+        }
+    }
+
+    /**
+     * Creates a {@link Builder} instance of a control of a kind: without id, name and text, at the origin with no size, left aligned, without
+     * properties and children.
+     *
+     * @param kind the control kind
+     * @return the created {@link Builder} instance
+     */
+    public static @NotNull Builder builder(@NotNull ControlKind kind) {
+        return new Builder(kind);
+    }
+
+
     private final @NotNull ControlKind kind;
+    private final int id;
+    private final @Nullable String name;
 
     private final int x;
     private final int y;
@@ -25,56 +186,29 @@ public final class ControlDefinition {
 
     private final @Nullable String text;
     private final @NotNull TextAlignment textAlignment;
-    private final @Nullable ResourceKey image;
 
-    private final @NotNull Map<@NotNull String, @NotNull String> attributes;
+    private final @NotNull Map<@NotNull ControlProperty<?>, @NotNull Object> properties;
     private final @NotNull List<@NotNull ControlDefinition> children;
 
-    /**
-     * Creates a {@link ControlDefinition} instance.
-     *
-     * @param id            the control id, unique in its dialog
-     * @param kind          the control kind
-     * @param x             the left edge relative to the parent, in pixels
-     * @param y             the top edge relative to the parent, in pixels
-     * @param width         the width in pixels, at least {@code 0}
-     * @param height        the height in pixels, at least {@code 0}
-     * @param text          the text, or {@code null}
-     * @param textAlignment the horizontal alignment of the text
-     * @param image         the key of the picture, or {@code null}
-     * @param attributes    the mod's attributes in their order, copied
-     * @param children      the child controls in drawing order, copied
-     * @throws IllegalArgumentException if a size is negative
-     */
-    public ControlDefinition(int id, @NotNull ControlKind kind,
-                         int x, int y, int width, int height,
-                         @Nullable String text, @NotNull TextAlignment textAlignment, @Nullable ResourceKey image,
-                         @NotNull Map<@NotNull String, @NotNull String> attributes, @NotNull List<@NotNull ControlDefinition> children) {
-        if (width < 0 || height < 0) {
-            throw Exceptions.newIllegalArgumentException("A control has no negative size: {0}x{1}", width, height);
+    private ControlDefinition(@NotNull Builder builder) {
+        if (builder.width < 0 || builder.height < 0) {
+            throw Exceptions.newIllegalArgumentException("A control has no negative size: {0}x{1}", builder.width, builder.height);
         }
 
-        this.id   = id;
-        this.kind = kind;
+        this.kind = builder.kind;
+        this.id   = builder.id;
+        this.name = builder.name;
 
-        this.x      = x;
-        this.y      = y;
-        this.width  = width;
-        this.height = height;
+        this.x      = builder.x;
+        this.y      = builder.y;
+        this.width  = builder.width;
+        this.height = builder.height;
 
-        this.text          = text;
-        this.textAlignment = textAlignment;
-        this.image         = image;
+        this.text          = builder.text;
+        this.textAlignment = builder.textAlignment;
 
-        this.attributes = Collections.unmodifiableMap(new LinkedHashMap<>(attributes));
-        this.children   = List.copyOf(children);
-    }
-
-    /**
-     * @return the control id, unique in its dialog
-     */
-    public int getId() {
-        return this.id;
+        this.properties = Collections.unmodifiableMap(new LinkedHashMap<>(builder.properties));
+        this.children   = List.copyOf(builder.children);
     }
 
     /**
@@ -82,6 +216,20 @@ public final class ControlDefinition {
      */
     public @NotNull ControlKind getKind() {
         return this.kind;
+    }
+
+    /**
+     * @return the control id, unique in its dialog, or {@link Widget#NO_ID}
+     */
+    public int getId() {
+        return this.id;
+    }
+
+    /**
+     * @return the control name, unique in its dialog, or {@code null} for a control without name
+     */
+    public @Nullable String getName() {
+        return this.name;
     }
 
     /**
@@ -127,17 +275,10 @@ public final class ControlDefinition {
     }
 
     /**
-     * @return the key of the picture, or {@code null} if the control has none
+     * @return the properties the definition sets, in their given order, unmodifiable
      */
-    public @Nullable ResourceKey getImage() {
-        return this.image;
-    }
-
-    /**
-     * @return the mod's attributes in their given order, unmodifiable
-     */
-    public @NotNull Map<@NotNull String, @NotNull String> getAttributes() {
-        return this.attributes;
+    public @NotNull Set<@NotNull ControlProperty<?>> getProperties() {
+        return this.properties.keySet();
     }
 
     /**
@@ -145,5 +286,49 @@ public final class ControlDefinition {
      */
     public @NotNull List<@NotNull ControlDefinition> getChildren() {
         return this.children;
+    }
+
+
+    /**
+     * Finds the value of a property.
+     *
+     * @param <T>      the value type
+     * @param property the property
+     * @return the value, or {@code null} if the definition does not set it
+     */
+    public <T> @Nullable T find(@NotNull ControlProperty<T> property) {
+        Object value = this.properties.get(property);
+
+        return value != null ? property.getType().cast(value) : null;
+    }
+
+    /**
+     * Returns the value of a property, or a fallback when the definition does not set it.
+     *
+     * @param <T>      the value type
+     * @param property the property
+     * @param fallback the value of a property the definition does not set
+     * @return the value
+     */
+    public <T> @NotNull T get(@NotNull ControlProperty<T> property, @NotNull T fallback) {
+        T value = this.find(property);
+
+        return value != null ? value : fallback;
+    }
+
+    /**
+     * Creates a {@link Builder} instance holding the values of this definition, for a format that changes a definition, for example an overlay
+     * of a game's dialog.
+     *
+     * @return the created {@link Builder} instance
+     */
+    public @NotNull Builder toBuilder() {
+        Builder builder = builder(this.kind).setId(this.id).setName(this.name).setBounds(this.x, this.y, this.width, this.height)
+                                            .setText(this.text).setTextAlignment(this.textAlignment);
+
+        builder.properties.putAll(this.properties);
+        builder.children.addAll(this.children);
+
+        return builder;
     }
 }

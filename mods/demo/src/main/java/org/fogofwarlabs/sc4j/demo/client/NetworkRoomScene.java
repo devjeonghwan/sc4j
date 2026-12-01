@@ -6,8 +6,11 @@ import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkTexts;
 import org.fogofwarlabs.sc4j.engine.client.community.TableBox;
 import org.fogofwarlabs.sc4j.engine.client.community.TableRow;
+import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
-import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.DialogController;
+import org.fogofwarlabs.sc4j.engine.client.ui.Label;
+import org.fogofwarlabs.sc4j.engine.client.ui.ListBox;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
@@ -113,13 +116,16 @@ public final class NetworkRoomScene extends DemoMenuScene {
     }
 
     /**
-     * Called when the scene opened and its dialog is built: fills the dialog's controls. The default fills nothing.
+     * Called when the scene opened and its dialog is built: fills the dialog's controls and binds their handlers in its controller
+     * ({@link #getController}). The default does nothing.
      * <p>
-     * Makes the member table, lists the factions and shows the room as it is.
+     * Makes the member table, lists the factions and shows the room as it is. Ready toggles this machine's ready flag, Start starts the game at
+     * the host, Leave returns to the network screen.
      */
     @Override
     protected void onOpened() {
-        Widget members = this.requireWidget(MEMBERS_ID);
+        DialogController controller = this.getController();
+        ListBox members = controller.get(MEMBERS_ID, ListBox.class);
         List<String> factions = new ArrayList<>();
 
         this.requireLayer().replaceWidget(members, new TableBox(this.getDemo().getFont().getLineHeight(), MEMBER_COLUMNS, MEMBER_HEADERS, false));
@@ -128,11 +134,14 @@ public final class NetworkRoomScene extends DemoMenuScene {
             factions.add(DemoClient.getName(faction));
         }
 
-        ComboBox factionBox = (ComboBox) this.requireWidget(FACTION_ID);
+        ComboBox factionBox = controller.get(FACTION_ID, ComboBox.class);
 
         factionBox.setEntries(factions);
         factionBox.setSelection(ComboBox.NO_SELECTION);
-        this.requireWidget(TURN_RATE_ID).setText(TURN_RATE_PREFIX + this.lobby.getTurnRate());
+        controller.get(TURN_RATE_ID, Label.class).setText(TURN_RATE_PREFIX + this.lobby.getTurnRate());
+        controller.bind(READY_ID).onActivated(button -> this.toggleReady());
+        controller.bind(START_ID).onActivated(button -> this.start());
+        controller.bind(LEAVE_ID).onActivated(button -> this.leave(""));
         this.showRoom();
     }
 
@@ -150,7 +159,7 @@ public final class NetworkRoomScene extends DemoMenuScene {
         try {
             this.lobby.poll();
 
-            int faction = ((ComboBox) this.requireWidget(FACTION_ID)).getSelection();
+            int faction = this.getController().get(FACTION_ID, ComboBox.class).getSelection();
             RoomState current = room.getRoom();
             RoomMember local = room.getLocalMember();
             RoomSlot slot = current == null || local == null ? null : current.findSlot(local);
@@ -176,29 +185,31 @@ public final class NetworkRoomScene extends DemoMenuScene {
         }
     }
 
-    /**
-     * Called when a control of the dialog is activated.
-     * <p>
-     * Ready toggles this machine's ready flag, Start starts the game at the host, Leave returns to the network screen.
-     *
-     * @param id the id of the activated control
-     */
-    @Override
-    protected void onActivated(int id) {
+    private void toggleReady() {
         GameLobby<?> room = this.lobby.getLobby();
         RoomMember local = room.getLocalMember();
 
+        if (local == null || room.getLobbyState() != LobbyState.OPEN) {
+            return;
+        }
+
         try {
-            if (id == READY_ID && local != null && room.getLobbyState() == LobbyState.OPEN) {
-                room.request(RoomChange.ready(!local.isReady()));
-            } else if (id == START_ID && this.lobby.isReadyToStart()) {
-                this.lobby.start(ControllerKind.HUMAN, this.getDemo().getClient().getTime());
-                this.openGame(this.lobby);
-            } else if (id == LEAVE_ID) {
-                this.leave("");
-            }
+            room.request(RoomChange.ready(!local.isReady()));
         } catch (IOException | IllegalStateException | IllegalArgumentException exception) {
-            this.showStatus(exception.getMessage() != null ? exception.getMessage() : exception.toString());
+            this.showFailure(exception);
+        }
+    }
+
+    private void start() {
+        if (!this.lobby.isReadyToStart()) {
+            return;
+        }
+
+        try {
+            this.lobby.start(ControllerKind.HUMAN, this.getDemo().getClient().getTime());
+            this.openGame(this.lobby);
+        } catch (IOException | IllegalStateException | IllegalArgumentException exception) {
+            this.showFailure(exception);
         }
     }
 
@@ -250,22 +261,28 @@ public final class NetworkRoomScene extends DemoMenuScene {
                                   member.isReady() ? READY_COLOR : WAITING_COLOR, null));
         }
 
-        TableBox members = (TableBox) this.requireWidget(MEMBERS_ID);
+        DialogController controller = this.getController();
+        TableBox members = controller.get(MEMBERS_ID, TableBox.class);
+        Button start = controller.get(START_ID, Button.class);
 
         if (!rows.equals(members.getRows())) {
             members.setRows(rows);
         }
 
-        this.requireWidget(TITLE_ID).setText(map == null ? "Joining the room" : "Room on " + map.getName());
-        this.requireWidget(READY_ID).setText(local != null && local.isReady() ? "Not ready" : "Ready");
-        this.requireWidget(START_ID).setEnabled(this.lobby.isReadyToStart());
-        this.requireWidget(START_ID).setVisible(room.isHost());
+        controller.get(TITLE_ID, Label.class).setText(map == null ? "Joining the room" : "Room on " + map.getName());
+        controller.get(READY_ID, Button.class).setText(local != null && local.isReady() ? "Not ready" : "Ready");
+        start.setEnabled(this.lobby.isReadyToStart());
+        start.setVisible(room.isHost());
         this.showStatus(room.isHost() ? this.lobby.isReadyToStart() ? "Everyone is ready: start the game." : "Waiting until everyone is ready."
                                       : "Waiting for the host to start.");
     }
 
     private void showStatus(@NotNull String status) {
-        this.requireWidget(STATUS_ID).setText(status);
+        this.getController().get(STATUS_ID, Label.class).setText(status);
+    }
+
+    private void showFailure(@NotNull Exception exception) {
+        this.showStatus(exception.getMessage() != null ? exception.getMessage() : exception.toString());
     }
 
     /**

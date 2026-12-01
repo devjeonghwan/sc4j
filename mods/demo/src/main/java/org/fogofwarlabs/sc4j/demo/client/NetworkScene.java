@@ -4,7 +4,11 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.beaconlink.chat.CommunityText;
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
+import org.fogofwarlabs.sc4j.engine.client.ui.Button;
+import org.fogofwarlabs.sc4j.engine.client.ui.DialogController;
+import org.fogofwarlabs.sc4j.engine.client.ui.Label;
 import org.fogofwarlabs.sc4j.engine.client.ui.ListBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.TextInput;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
@@ -112,19 +116,30 @@ public final class NetworkScene extends DemoMenuScene {
     }
 
     /**
-     * Called when the scene opened and its dialog is built: fills the dialog's controls. The default fills nothing.
+     * Called when the scene opened and its dialog is built: fills the dialog's controls and binds their handlers in its controller
+     * ({@link #getController}). The default does nothing.
      * <p>
      * Fills the player's name and the address of the default lobby, opens the room directory and searches the rooms. A run without an
-     * account has no Beacon.Link tab.
+     * account has no Beacon.Link tab. Host opens a room, Join joins the selected or typed room, Refresh asks for the rooms, the Beacon.Link tab
+     * shows the Beacon.Link games, Back returns to the main menu.
      */
     @Override
     protected void onOpened() {
-        boolean guest = this.getDemo().getAccount() == null;
+        DemoClient demo = this.getDemo();
+        DialogController controller = this.getController();
+        boolean guest = demo.getAccount() == null;
 
-        this.requireWidget(NAME_ID).setText(this.getDemo().getTaggedPlayerName());
-        this.requireWidget(ADDRESS_ID).setText(DemoNetworkSettings.LOOPBACK + ':' + this.settings.getHostAddress().getPort());
-        this.requireWidget(STATUS_ID).setText(guest ? CommunityText.NEEDS_ACCOUNT.get(this.getDemo().getLocale()) : "Host a game, or join one of this computer.");
-        this.requireWidget(BEACON_LINK_TAB_ID).setEnabled(!guest);
+        controller.get(NAME_ID, Label.class).setText(demo.getTaggedPlayerName());
+        controller.get(ADDRESS_ID, TextInput.class).setText(DemoNetworkSettings.LOOPBACK + ':' + this.settings.getHostAddress().getPort());
+        controller.get(STATUS_ID, Label.class).setText(guest ? CommunityText.NEEDS_ACCOUNT.get(demo.getLocale())
+                                                             : "Host a game, or join one of this computer.");
+        controller.get(BEACON_LINK_TAB_ID, Button.class).setEnabled(!guest);
+
+        controller.bind(HOST_ID).onActivated(button -> this.host());
+        controller.bind(JOIN_ID).onActivated(button -> this.join());
+        controller.bind(REFRESH_ID).onActivated(button -> this.refresh());
+        controller.bind(BEACON_LINK_TAB_ID).onActivated(button -> demo.getClient().getScenes().replace(new BeaconLinkScene(demo, this.menu, this.settings, "")));
+        controller.bind(BACK_ID).onActivated(button -> this.menu.show());
 
         try {
             LanNetwork network = LanNetwork.open(this.settings.getJoinAddress());
@@ -173,7 +188,7 @@ public final class NetworkScene extends DemoMenuScene {
 
         if (!rooms.equals(this.shownRooms)) {
             List<String> entries = new ArrayList<>(rooms.size());
-            ListBox list = (ListBox) this.requireWidget(ROOMS_ID);
+            ListBox list = this.getController().get(ROOMS_ID, ListBox.class);
             int selection = list.getSelection();
 
             for (FoundRoom<InetSocketAddress> room : rooms) {
@@ -184,28 +199,6 @@ public final class NetworkScene extends DemoMenuScene {
             this.shownRooms = rooms;
             list.setEntries(entries);
             list.setSelection(selection < entries.size() ? selection : entries.isEmpty() ? ListBox.NO_SELECTION : 0);
-        }
-    }
-
-    /**
-     * Called when a control of the dialog is activated.
-     * <p>
-     * Host opens a room, Join joins the selected or typed room, Refresh asks for the rooms, the Beacon.Link tab shows the Beacon.Link games,
-     * Back returns to the main menu.
-     *
-     * @param id the id of the activated control
-     */
-    @Override
-    protected void onActivated(int id) {
-        switch (id) {
-            case HOST_ID -> this.host();
-            case JOIN_ID -> this.join();
-            case REFRESH_ID -> this.refresh();
-            case BEACON_LINK_TAB_ID -> this.getDemo().getClient().getScenes().replace(new BeaconLinkScene(this.getDemo(), this.menu, this.settings, ""));
-            case BACK_ID -> this.menu.show();
-            default -> {
-                // Labels, inputs and the list do nothing when activated.
-            }
         }
     }
 
@@ -226,12 +219,13 @@ public final class NetworkScene extends DemoMenuScene {
 
     private void join() {
         DemoClient demo = this.getDemo();
-        int selection = ((ListBox) this.requireWidget(ROOMS_ID)).getSelection();
+        int selection = this.getController().get(ROOMS_ID, ListBox.class).getSelection();
+        String typedAddress = this.getController().get(ADDRESS_ID, TextInput.class).getText();
         InetSocketAddress address;
 
         try {
             address = selection >= 0 && selection < this.shownRooms.size() ? this.shownRooms.get(selection).getHost()
-                                                                           : DemoLobby.parseAddress(this.requireWidget(ADDRESS_ID).getText());
+                                                                           : DemoLobby.parseAddress(typedAddress);
         } catch (IllegalArgumentException exception) {
             this.showStatus(exception.getMessage());
 
@@ -257,7 +251,7 @@ public final class NetworkScene extends DemoMenuScene {
     }
 
     private void showStatus(@NotNull String status) {
-        this.requireWidget(STATUS_ID).setText(status);
+        this.getController().get(STATUS_ID, Label.class).setText(status);
     }
 
     /**

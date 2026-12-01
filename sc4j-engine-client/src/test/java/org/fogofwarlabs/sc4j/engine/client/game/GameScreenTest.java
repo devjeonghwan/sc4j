@@ -577,8 +577,7 @@ final class GameScreenTest {
             float cameraX = camera.getX();
             float cameraY = camera.getY();
 
-            stack.push(new UiLayer("modal", Theme.EMPTY, (layer, widget) -> {
-            }, true));
+            stack.push(new UiLayer("modal", Theme.EMPTY, true));
 
             Assertions.assertFalse(minimap.isDragging(), "the modal layer ends the drag");
 

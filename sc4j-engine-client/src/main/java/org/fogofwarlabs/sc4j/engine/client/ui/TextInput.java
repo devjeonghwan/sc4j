@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.engine.client.ui;
 
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditModel;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
@@ -12,15 +11,10 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Edits a one-line text through a {@link TextEditModel}: typed characters insert at the cursor, Backspace and Delete remove around it, Left,
- * Right, Home and End move it, each over a whole code point. A press focuses the input. The {@value #MAXIMUM_LENGTH_ATTRIBUTE} attribute limits
- * the length in code points. Its look is the theme's {@link #SKIN}.
+ * Right, Home and End move it, each over a whole code point. A press focuses the input. Its maximum length limits the text in code points. An
+ * edit of the user is reported ({@link #reportChanged}). Its look is the theme's {@link #SKIN}.
  */
 public class TextInput extends Widget {
-    /**
-     * The attribute holding the most code points the text takes.
-     */
-    public static final @NotNull String MAXIMUM_LENGTH_ATTRIBUTE = "maximumLength";
-
     /**
      * The look of text inputs.
      */
@@ -57,28 +51,12 @@ public class TextInput extends Widget {
     private final @NotNull TextEditModel model;
 
     /**
-     * Creates an empty {@link TextInput} instance built in code.
+     * Creates an empty {@link TextInput} instance.
      *
      * @param maximumLength the most code points the text takes, or {@link TextEditModel#UNLIMITED}
      */
     public TextInput(int maximumLength) {
         this.model = new TextEditModel("", maximumLength, "");
-    }
-
-    /**
-     * Creates a {@link TextInput} instance with the cursor after the definition's text.
-     *
-     * @param definition the control definition
-     * @throws NumberFormatException if the {@value #MAXIMUM_LENGTH_ATTRIBUTE} attribute is not a number
-     */
-    public TextInput(@NotNull ControlDefinition definition) {
-        super(definition);
-
-        String definedText = definition.getText();
-        String maximumLength = definition.getAttributes().get(MAXIMUM_LENGTH_ATTRIBUTE);
-        int limit = maximumLength == null ? TextEditModel.UNLIMITED : Integer.parseInt(maximumLength);
-
-        this.model = new TextEditModel(definedText != null ? definedText : "", limit, "");
     }
 
     /**
@@ -151,6 +129,7 @@ public class TextInput extends Widget {
 
         if (this.model.press(editing)) {
             super.setText(this.model.getText());
+            this.reportChanged();
         }
 
         return true;
@@ -171,6 +150,7 @@ public class TextInput extends Widget {
 
         if (this.model.type(codePoint)) {
             super.setText(this.model.getText());
+            this.reportChanged();
         }
 
         return true;

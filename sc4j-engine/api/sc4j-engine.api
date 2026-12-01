@@ -119,7 +119,6 @@ public final class org.fogofwarlabs.sc4j.engine.client.community.ChatLogBox exte
   public int getScrolledRows();
   public java.util.List<java.lang.String> getTexts();
   public org.fogofwarlabs.sc4j.engine.client.community.ChatLogBox(int);
-  public org.fogofwarlabs.sc4j.engine.client.community.ChatLogBox(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition, int);
   public void addLine(java.lang.String, int);
   public void clear();
 }
@@ -159,7 +158,6 @@ public final class org.fogofwarlabs.sc4j.engine.client.community.TableBox extend
   public int getVisibleRowCount();
   public java.util.List<org.fogofwarlabs.sc4j.engine.client.community.TableRow> getRows();
   public org.fogofwarlabs.sc4j.engine.client.community.TableBox(int, float[], java.util.List<java.lang.String>, boolean);
-  public org.fogofwarlabs.sc4j.engine.client.community.TableBox(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition, int, float[], java.util.List<java.lang.String>, boolean);
   public static final int NO_SELECTION = -1;
   public void setRows(java.util.List<org.fogofwarlabs.sc4j.engine.client.community.TableRow>);
   public void setSelection(int);

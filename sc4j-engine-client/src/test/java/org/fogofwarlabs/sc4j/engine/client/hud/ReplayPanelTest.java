@@ -138,8 +138,7 @@ final class ReplayPanelTest {
             return layer;
         }
 
-        UiLayer host = new UiLayer("hud", Theme.EMPTY, (owner, pressed) -> {
-        }, false);
+        UiLayer host = new UiLayer("hud", Theme.EMPTY, false);
 
         host.add(panel);
 
@@ -175,8 +174,7 @@ final class ReplayPanelTest {
 
         player.seek(TICK);
 
-        UiLayer layer = new UiLayer("hud", Theme.builder().set(Widget.FONT, font).build(), (owner, pressed) -> {
-        }, false);
+        UiLayer layer = new UiLayer("hud", Theme.builder().set(Widget.FONT, font).build(), false);
 
         layer.add(panel);
         panel.setBounds(PANEL_LEFT, PANEL_TOP, PANEL_WIDTH, PANEL_HEIGHT);

@@ -3,8 +3,8 @@ package org.fogofwarlabs.sc4j.engine.client.hud;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.ui.Button;
+import org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.TextAlignment;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers;
@@ -67,8 +67,7 @@ public final class WaitingDialog extends UiLayer {
      * @param theme   the theme the dialog draws in
      */
     public WaitingDialog(@NotNull NetworkSession session, @NotNull Font font, @NotNull Theme theme) {
-        super(TITLE, theme, (layer, widget) -> {
-        }, true);
+        super(TITLE, theme, true);
 
         this.session       = session;
         this.font          = font;
@@ -84,8 +83,8 @@ public final class WaitingDialog extends UiLayer {
         this.dropButton.setStyleKey(HudStyles.BUTTON);
         this.dropButton.setTextAlignment(TextAlignment.CENTER);
         this.dropButton.setPressActivated(true);
-        this.dropButton.setListener((button, modifiers) -> session.dropWaitingPeers());
         this.add(this.dropButton);
+        this.getController().bind(this.dropButton).onActivated(button -> session.dropWaitingPeers());
     }
 
     /**

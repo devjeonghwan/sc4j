@@ -7,12 +7,6 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.DefaultWidgetFactory;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogBuilder;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.TextAlignment;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -22,12 +16,12 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /**
- * Tests a layer of widgets built from a dialog definition with the default widgets (presses and releases, check boxes and option groups, focus,
- * Enter, Escape and hotkeys, text input, lists, combo boxes and scroll bars) and its extension points: a mod's control class, a dialog subclass with
- * its own hit test and focus rule, the id lookup, control replacement and draw failures.
+ * Tests a layer of widgets built in code (presses and releases, check boxes and option groups, focus, Enter, Escape and hotkeys, text input,
+ * lists, combo boxes and scroll bars), the handlers its controller runs (by widget, id and name, activations, changes, hovers and cancels, typed
+ * access) and its extension points: a mod's widget class, a layer subclass with its own hit test and focus rule, the id and name lookups, widget
+ * replacement and draw failures.
  */
 final class UiLayerTest {
     private static final int ROW_HEIGHT = 10;
@@ -42,6 +36,9 @@ final class UiLayerTest {
     private static final int SLIDER = 9;
     private static final int PANEL = 10;
     private static final int LABEL = 11;
+    private static final int INPUT_LIMIT = 4;
+    private static final @NotNull String SPEED_GROUP = "speed";
+    private static final @NotNull String LABEL_NAME = "caption";
     private static final int MARKER_COLOR = 0x283848;
     private static final int LOWER_MARKER = 21;
     private static final int UPPER_MARKER = 22;
@@ -49,10 +46,11 @@ final class UiLayerTest {
     private static final int CANVAS_SIZE = 32;
     private static final int MARKER_OFFSET = 25;
     private static final int OVERLAP = 30;
+    private static final int LAYER_SIZE = 200;
     private static final @NotNull Theme THEME = Theme.builder().set(Widget.FONT, new EmptyFont()).build();
 
     /**
-     * Measures nothing and draws nothing: the tests look at control state only.
+     * Measures nothing and draws nothing: the tests look at widget state only.
      */
     private static final class EmptyFont implements Font {
         @Override
@@ -77,46 +75,37 @@ final class UiLayerTest {
     }
 
     /**
-     * Records the activations, the hovered controls and the cancellations.
+     * Records the ids of the activated, changed and hovered widgets and the cancels of a layer, bound to every widget of its controller.
      */
-    private static final class RecordingListener implements UiListener {
+    private static final class Recorder {
         private final @NotNull List<Integer> activated;
+        private final @NotNull List<Integer> changed;
         private final @NotNull List<Integer> hovered;
         private int cancelled;
 
-        private RecordingListener() {
+        private Recorder(@NotNull UiLayer layer) {
             this.activated = new ArrayList<>();
+            this.changed   = new ArrayList<>();
             this.hovered   = new ArrayList<>();
             this.cancelled = 0;
-        }
 
-        @Override
-        public void onActivated(@NotNull UiLayer layer, @NotNull Widget widget) {
-            this.activated.add(widget.getId());
-        }
-
-        @Override
-        public void onHovered(@NotNull UiLayer layer, @NotNull Widget widget) {
-            this.hovered.add(widget.getId());
-        }
-
-        @Override
-        public void onCancelled(@NotNull UiLayer layer) {
-            this.cancelled++;
+            layer.getController().bindAll()
+                 .onActivated(widget -> this.activated.add(widget.getId()))
+                 .onChanged(widget -> this.changed.add(widget.getId()))
+                 .onHovered(widget -> this.hovered.add(widget.getId()));
+            layer.getController().onCancelled(() -> this.cancelled++);
         }
     }
 
     /**
-     * A mod's control: takes presses and the focus, counts its presses and fails to draw while its image is missing.
+     * A mod's widget: takes presses and the focus, counts its presses and fails to draw while its image is missing.
      */
     private static final class MarkerControl extends Widget {
         private int presses;
         private boolean imageMissing;
         private @Nullable Widget replaced;
 
-        private MarkerControl(@NotNull ControlDefinition definition) {
-            super(definition);
-
+        private MarkerControl() {
             this.presses      = 0;
             this.imageMissing = false;
             this.replaced     = null;
@@ -158,8 +147,8 @@ final class UiLayerTest {
      * A layer with other rules: a press goes to the first widget at the pointer (the lowest), and presses never move the focus.
      */
     private static final class FirstMatchLayer extends UiLayer {
-        private FirstMatchLayer(@NotNull UiListener listener) {
-            super("markers", THEME, listener, false);
+        private FirstMatchLayer() {
+            super("markers", THEME, false);
         }
 
         @Override
@@ -179,51 +168,66 @@ final class UiLayerTest {
         }
     }
 
-    private static @NotNull DialogDefinition createMarkerDefinition() {
-        return new DialogDefinition("markers", 0, 0, 200, 200, List.of(
-                createControl(LOWER_MARKER, ControlKind.CUSTOM, 0, 0, MARKER_SIZE, MARKER_SIZE, Map.of()),
-                createControl(UPPER_MARKER, ControlKind.CUSTOM, MARKER_OFFSET, MARKER_OFFSET, MARKER_SIZE, MARKER_SIZE, Map.of())
-        ));
+    private static <W extends Widget> @NotNull W place(@NotNull W widget, int id, int x, int y, int width, int height) {
+        widget.setId(id);
+        widget.setBounds(x, y, width, height);
+        widget.setText("text");
+
+        return widget;
     }
 
-    private static @NotNull ControlDefinition createControl(int id, @NotNull ControlKind kind, int x, int y, int width, int height,
-                                                            @NotNull Map<String, String> attributes) {
-        return new ControlDefinition(id, kind, x, y, width, height, "text", TextAlignment.LEFT, null, attributes, List.of());
+    private static void addMarkers(@NotNull UiLayer layer) {
+        layer.setBounds(0, 0, LAYER_SIZE, LAYER_SIZE);
+        layer.add(place(new MarkerControl(), LOWER_MARKER, 0, 0, MARKER_SIZE, MARKER_SIZE));
+        layer.add(place(new MarkerControl(), UPPER_MARKER, MARKER_OFFSET, MARKER_OFFSET, MARKER_SIZE, MARKER_SIZE));
+    }
+
+    private static @NotNull UiLayer createMarkers() {
+        UiLayer layer = new UiLayer("markers", THEME, false);
+
+        addMarkers(layer);
+
+        return layer;
     }
 
     /**
      * Creates a {@link UiLayer} instance of 200 by 200 at 10, 20: buttons OK (default, hotkey o) and Cancel (cancel), a check box, two option
-     * buttons of one group, a text input of at most 4 characters, a list, a combo box and a slider, and a label in a panel.
+     * buttons of one group, a text input of at most 4 characters, a list, a combo box and a slider, and a label named {@value #LABEL_NAME} in a
+     * panel.
      *
-     * @param listener the listener of the dialog
-     * @param modal    {@code true} for a modal dialog
+     * @param modal {@code true} for a modal layer
      * @return the created {@link UiLayer} instance
      */
-    private static @NotNull UiLayer createMarkers(@NotNull UiListener listener) {
-        return new DialogBuilder(MarkerControl::new).build(createMarkerDefinition(), THEME, listener, false);
-    }
+    private static @NotNull UiLayer createDialog(boolean modal) {
+        UiLayer layer = new UiLayer("test", THEME, modal);
+        Button ok = place(new Button(""), OK, 0, 0, 50, 20);
+        Button cancel = place(new Button(""), CANCEL, 60, 0, 50, 20);
+        CheckBox firstOption = place(new CheckBox("", true), FIRST_OPTION, 0, 50, 50, 10);
+        CheckBox secondOption = place(new CheckBox("", true), SECOND_OPTION, 0, 70, 50, 10);
+        Panel panel = place(new Panel(), PANEL, 150, 150, 40, 40);
+        Label label = place(new Label(""), LABEL, 5, 5, 20, 10);
 
-    private static @NotNull UiLayer createDialog(@NotNull RecordingListener listener, boolean modal) {
-        ControlDefinition label = createControl(LABEL, ControlKind.LABEL, 5, 5, 20, 10, Map.of());
-        ControlDefinition panel = new ControlDefinition(PANEL, ControlKind.PANEL, 150, 150, 40, 40, null, TextAlignment.LEFT, null, Map.of(),
-                                                        List.of(label));
-        List<ControlDefinition> controls = List.of(
-                createControl(OK, ControlKind.BUTTON, 0, 0, 50, 20,
-                              Map.of(Widget.DEFAULT_ATTRIBUTE, Widget.TRUE_VALUE, Widget.HOTKEY_ATTRIBUTE, "O")),
-                createControl(CANCEL, ControlKind.BUTTON, 60, 0, 50, 20, Map.of(Widget.CANCEL_ATTRIBUTE, Widget.TRUE_VALUE)),
-                createControl(CHECK, ControlKind.CHECK_BOX, 0, 30, 50, 10, Map.of()),
-                createControl(FIRST_OPTION, ControlKind.OPTION_BUTTON, 0, 50, 50, 10, Map.of(CheckBox.GROUP_ATTRIBUTE, "speed")),
-                createControl(SECOND_OPTION, ControlKind.OPTION_BUTTON, 0, 70, 50, 10, Map.of(CheckBox.GROUP_ATTRIBUTE, "speed")),
-                createControl(INPUT, ControlKind.TEXT_INPUT, 0, 90, 80, 12, Map.of(TextInput.MAXIMUM_LENGTH_ATTRIBUTE, "4")),
-                createControl(LIST, ControlKind.LIST_BOX, 100, 30, 50, 20, Map.of()),
-                createControl(COMBO, ControlKind.COMBO_BOX, 100, 60, 50, 10, Map.of()),
-                createControl(SLIDER, ControlKind.SCROLL_BAR, 0, 120, 100, 10, Map.of()),
-                panel
-        );
+        ok.setDefault(true);
+        ok.setHotkey('O');
+        cancel.setCancel(true);
+        firstOption.setGroup(SPEED_GROUP);
+        secondOption.setGroup(SPEED_GROUP);
+        label.setName(LABEL_NAME);
+        panel.add(label);
 
-        DialogDefinition definition = new DialogDefinition("test", 10, 20, 200, 200, controls);
+        layer.setBounds(10, 20, LAYER_SIZE, LAYER_SIZE);
+        layer.add(ok);
+        layer.add(cancel);
+        layer.add(place(new CheckBox("", false), CHECK, 0, 30, 50, 10));
+        layer.add(firstOption);
+        layer.add(secondOption);
+        layer.add(place(new TextInput(INPUT_LIMIT), INPUT, 0, 90, 80, 12));
+        layer.add(place(new ListBox(ROW_HEIGHT), LIST, 100, 30, 50, 20));
+        layer.add(place(new ComboBox(ROW_HEIGHT), COMBO, 100, 60, 50, 10));
+        layer.add(place(new ScrollBar(), SLIDER, 0, 120, 100, 10));
+        layer.add(panel);
 
-        return new DialogBuilder(new DefaultWidgetFactory(ROW_HEIGHT)).build(definition, THEME, listener, modal);
+        return layer;
     }
 
     private static @NotNull Widget requireControl(@NotNull UiLayer dialog, int id) {
@@ -232,14 +236,6 @@ final class UiLayerTest {
         Assertions.assertNotNull(control);
 
         return control;
-    }
-
-    private static @NotNull ControlDefinition requireDefinition(@NotNull Widget widget) {
-        ControlDefinition definition = widget.getDefinition();
-
-        Assertions.assertNotNull(definition);
-
-        return definition;
     }
 
     private static @Nullable Integer click(@NotNull UiLayer dialog, float x, float y) {
@@ -252,8 +248,8 @@ final class UiLayerTest {
 
     @Test
     void release_should_activate_the_pressed_control_only_when_the_pointer_stays_on_it() {
-        RecordingListener listener = new RecordingListener();
-        UiLayer dialog = createDialog(listener, false);
+        UiLayer dialog = createDialog(false);
+        Recorder listener = new Recorder(dialog);
 
         Assertions.assertEquals(OK, click(dialog, 5, 5));
 
@@ -268,7 +264,7 @@ final class UiLayerTest {
 
     @Test
     void check_boxes_toggle_and_option_buttons_clear_their_group() {
-        UiLayer dialog = createDialog(new RecordingListener(), false);
+        UiLayer dialog = createDialog(false);
         CheckBox check = (CheckBox) requireControl(dialog, CHECK);
         CheckBox first = (CheckBox) requireControl(dialog, FIRST_OPTION);
         CheckBox second = (CheckBox) requireControl(dialog, SECOND_OPTION);
@@ -290,8 +286,8 @@ final class UiLayerTest {
 
     @Test
     void keys_move_the_focus_and_activate_default_cancel_and_hotkey_controls() {
-        RecordingListener listener = new RecordingListener();
-        UiLayer dialog = createDialog(listener, false);
+        UiLayer dialog = createDialog(false);
+        Recorder listener = new Recorder(dialog);
 
         Assertions.assertTrue(dialog.handleKey(UiKey.TAB));
         Assertions.assertSame(requireControl(dialog, OK), dialog.getFocused());
@@ -311,8 +307,8 @@ final class UiLayerTest {
 
     @Test
     void handle_input_should_route_pointer_key_character_and_wheel_events_to_the_controls() {
-        RecordingListener listener = new RecordingListener();
-        UiLayer dialog = createDialog(listener, true);
+        UiLayer dialog = createDialog(true);
+        Recorder listener = new Recorder(dialog);
         TextInput input = (TextInput) requireControl(dialog, INPUT);
 
         // The dialog lies at 10, 20: surface positions are relative to the window.
@@ -344,8 +340,8 @@ final class UiLayerTest {
 
     @Test
     void set_hovered_should_report_each_control_the_pointer_moves_onto_once() {
-        RecordingListener listener = new RecordingListener();
-        UiLayer dialog = createDialog(listener, false);
+        UiLayer dialog = createDialog(false);
+        Recorder listener = new Recorder(dialog);
         Widget cancel = requireControl(dialog, CANCEL);
 
         // The dialog lies at 10, 20: OK covers 10..60 and Cancel 70..120 across, both 20..40 down.
@@ -354,14 +350,14 @@ final class UiLayerTest {
         dialog.handleInput(InputEvent.createPointerMoved(75, 25));
         dialog.handleInput(InputEvent.createPointerMoved(65, 25));
         dialog.handleInput(InputEvent.createPointerMoved(75, 25));
-        dialog.replaceWidget(cancel, new MarkerControl(requireDefinition(cancel)));
+        dialog.replaceWidget(cancel, new MarkerControl());
 
         Assertions.assertEquals(List.of(OK, CANCEL, CANCEL), listener.hovered, "each move onto a control reports it once, a replacement does not");
     }
 
     @Test
     void text_input_edits_at_the_cursor_within_its_maximum_length() {
-        UiLayer dialog = createDialog(new RecordingListener(), false);
+        UiLayer dialog = createDialog(false);
         TextInput input = (TextInput) requireControl(dialog, INPUT);
 
         input.setText("");
@@ -382,8 +378,8 @@ final class UiLayerTest {
 
     @Test
     void lists_combo_boxes_and_scroll_bars_select_and_set_values() {
-        RecordingListener listener = new RecordingListener();
-        UiLayer dialog = createDialog(listener, false);
+        UiLayer dialog = createDialog(false);
+        Recorder listener = new Recorder(dialog);
         ListBox list = (ListBox) requireControl(dialog, LIST);
         ComboBox combo = (ComboBox) requireControl(dialog, COMBO);
         ScrollBar slider = (ScrollBar) requireControl(dialog, SLIDER);
@@ -424,8 +420,8 @@ final class UiLayerTest {
 
     @Test
     void an_open_combo_box_takes_the_next_press_first_and_closes() {
-        RecordingListener listener = new RecordingListener();
-        UiLayer dialog = createDialog(listener, false);
+        UiLayer dialog = createDialog(false);
+        Recorder listener = new Recorder(dialog);
         ComboBox combo = (ComboBox) requireControl(dialog, COMBO);
 
         combo.setEntries(List.of("slow", "fast"));
@@ -442,7 +438,7 @@ final class UiLayerTest {
 
     @Test
     void hidden_or_disabled_controls_and_hidden_parents_take_no_presses() {
-        UiLayer dialog = createDialog(new RecordingListener(), false);
+        UiLayer dialog = createDialog(false);
 
         requireControl(dialog, OK).setEnabled(false);
         requireControl(dialog, CANCEL).setVisible(false);
@@ -454,19 +450,21 @@ final class UiLayerTest {
     }
 
     @Test
-    void find_control_should_return_the_control_of_a_definition_id() {
-        UiLayer dialog = createDialog(new RecordingListener(), false);
+    void find_widget_should_return_the_widget_of_an_id_or_a_name() {
+        UiLayer dialog = createDialog(false);
         Widget label = requireControl(dialog, LABEL);
 
         Assertions.assertSame(label, dialog.findWidget(LABEL));
+        Assertions.assertSame(label, dialog.findWidget(LABEL_NAME));
         Assertions.assertSame(dialog, label.getLayer());
         Assertions.assertNull(dialog.findWidget(LABEL + PANEL));
+        Assertions.assertNull(dialog.findWidget("missing"));
     }
 
     @Test
     void hiding_the_pressed_control_ends_its_press() {
-        RecordingListener listener = new RecordingListener();
-        UiLayer dialog = createDialog(listener, false);
+        UiLayer dialog = createDialog(false);
+        Recorder listener = new Recorder(dialog);
         Widget ok = requireControl(dialog, OK);
 
         dialog.pressAt(5, 5);
@@ -483,8 +481,8 @@ final class UiLayerTest {
 
     @Test
     void mod_controls_take_presses_through_the_default_rules() {
-        RecordingListener listener = new RecordingListener();
-        UiLayer dialog = createMarkers(listener);
+        UiLayer dialog = createMarkers();
+        Recorder listener = new Recorder(dialog);
         MarkerControl upper = (MarkerControl) requireControl(dialog, UPPER_MARKER);
 
         Assertions.assertEquals(UPPER_MARKER, click(dialog, OVERLAP, OVERLAP));
@@ -495,10 +493,10 @@ final class UiLayerTest {
 
     @Test
     void dialog_subclasses_replace_the_hit_test_and_the_focus_rule() {
-        RecordingListener listener = new RecordingListener();
-        UiLayer dialog = new FirstMatchLayer(listener);
+        UiLayer dialog = new FirstMatchLayer();
+        Recorder listener = new Recorder(dialog);
 
-        new DialogBuilder(MarkerControl::new).fill(dialog, createMarkerDefinition());
+        addMarkers(dialog);
 
         MarkerControl lower = (MarkerControl) requireControl(dialog, LOWER_MARKER);
 
@@ -516,10 +514,10 @@ final class UiLayerTest {
 
     @Test
     void replace_control_should_put_the_replacement_in_the_lookups_the_drawing_order_and_the_live_state() {
-        RecordingListener listener = new RecordingListener();
-        UiLayer dialog = createDialog(listener, false);
+        UiLayer dialog = createDialog(false);
+        Recorder listener = new Recorder(dialog);
         Widget cancel = requireControl(dialog, CANCEL);
-        MarkerControl marker = new MarkerControl(requireDefinition(cancel));
+        MarkerControl marker = new MarkerControl();
 
         cancel.setText("Back");
         dialog.setHovered(cancel);
@@ -544,10 +542,10 @@ final class UiLayerTest {
 
     @Test
     void replace_control_should_keep_the_parent_the_hidden_state_and_refuse_foreign_controls() {
-        UiLayer dialog = createDialog(new RecordingListener(), false);
+        UiLayer dialog = createDialog(false);
         Container panel = (Container) requireControl(dialog, PANEL);
         Widget label = requireControl(dialog, LABEL);
-        MarkerControl marker = new MarkerControl(requireDefinition(label));
+        MarkerControl marker = new MarkerControl();
 
         label.setVisible(false);
         dialog.replaceWidget(label, marker);
@@ -556,14 +554,14 @@ final class UiLayerTest {
         Assertions.assertEquals(List.of(marker), panel.getChildren());
         Assertions.assertNull(label.getParent());
         Assertions.assertFalse(marker.isVisible());
-        Assertions.assertThrows(IllegalArgumentException.class, () -> dialog.replaceWidget(label, new MarkerControl(requireDefinition(label))));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> dialog.replaceWidget(label, new MarkerControl()));
         Assertions.assertThrows(IllegalArgumentException.class, () -> dialog.replaceWidget(requireControl(dialog, OK), marker));
     }
 
     @Test
     void draw_should_report_a_failed_resource_as_a_control_draw_exception() {
         try (ImageCanvas canvas = new ImageCanvas(CANVAS_SIZE, CANVAS_SIZE)) {
-            UiLayer dialog = createMarkers(new RecordingListener());
+            UiLayer dialog = createMarkers();
             MarkerControl upper = (MarkerControl) requireControl(dialog, UPPER_MARKER);
 
             canvas.begin(CANVAS_SIZE, CANVAS_SIZE);

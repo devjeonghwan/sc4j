@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
 import org.fogofwarlabs.sc4j.engine.client.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
+import org.fogofwarlabs.sc4j.engine.client.ui.Label;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.trigger.PlayerOutcome;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
@@ -75,7 +76,8 @@ final class DemoMenuSceneTest {
                                                                    "Ashen Ford", OUTCOME_TICKS, ""));
 
             DemoDialogAssert.assertShownWhole(scenario.getClient(), outcome.requireLayer(), "the outcome");
-            Assertions.assertEquals(OUTCOME_TIME, outcome.requireWidget(OutcomeScene.LENGTH_ID).getText(), "the outcome shows the game time");
+            Assertions.assertEquals(OUTCOME_TIME, outcome.getController().get(OutcomeScene.LENGTH_ID, Label.class).getText(),
+                                    "the outcome shows the game time");
 
             NetworkScene network = show(scenario, new NetworkScene(demo, menu, DemoNetworkSettings.ANY_PORTS));
 

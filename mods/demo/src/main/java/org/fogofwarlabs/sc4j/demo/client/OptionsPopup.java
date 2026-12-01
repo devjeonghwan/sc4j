@@ -15,7 +15,7 @@ import java.util.List;
  * (the client applies the engine settings among them at once), tells the owner (for example a running game's camera) and saves them in the
  * demo's settings and options files; Cancel leaves them as they were.
  */
-public final class OptionsPopup implements DemoPopup.Listener {
+public final class OptionsPopup {
     /**
      * The pack id of the options dialog.
      */
@@ -60,7 +60,8 @@ public final class OptionsPopup implements DemoPopup.Listener {
      */
     public static @NotNull DemoPopup open(@NotNull DemoClient demo, @NotNull Runnable onApplied) throws IOException {
         DemoOptions options = demo.getOptions();
-        DemoPopup popup = DemoPopup.open(demo, DIALOG, new OptionsPopup(demo, onApplied));
+        DemoPopup popup = DemoPopup.open(demo, DIALOG);
+        OptionsPopup owner = new OptionsPopup(demo, onApplied);
 
         fill(popup, SOUND_ID, describe(DemoOptions.SOUND_VOLUMES, OFF, "", PERCENT_SIGN), DemoOptions.SOUND_VOLUMES.indexOf(options.getSoundVolume()));
         fill(popup, MUSIC_ID, describe(DemoOptions.MUSIC_VOLUMES, OFF, "", PERCENT_SIGN), DemoOptions.MUSIC_VOLUMES.indexOf(options.getMusicVolume()));
@@ -68,6 +69,9 @@ public final class OptionsPopup implements DemoPopup.Listener {
         fill(popup, SCROLL_SPEED_ID, SCROLL_SPEED_NAMES, DemoOptions.SCROLL_SPEEDS.indexOf(options.getScrollSpeed()));
         fill(popup, INTERFACE_SIZE_ID, describe(DemoOptions.INTERFACE_SIZES, null, "", PERCENT_SIGN),
              DemoOptions.INTERFACE_SIZES.indexOf(options.getInterfaceSize()));
+
+        popup.getController().bind(DemoPopup.OK_ID).onActivated(button -> owner.accept(popup));
+        popup.getController().bind(DemoPopup.CANCEL_ID).onActivated(button -> popup.close());
 
         return popup;
     }
@@ -84,14 +88,14 @@ public final class OptionsPopup implements DemoPopup.Listener {
     }
 
     private static void fill(@NotNull DemoPopup popup, int id, @NotNull List<@NotNull String> entries, int selection) {
-        ComboBox box = (ComboBox) popup.requireWidget(id);
+        ComboBox box = popup.getController().get(id, ComboBox.class);
 
         box.setEntries(entries);
         box.setSelection(Math.max(selection, 0));
     }
 
     private static int readSelection(@NotNull DemoPopup popup, int id) {
-        return Math.max(((ComboBox) popup.requireWidget(id)).getSelection(), 0);
+        return Math.max(popup.getController().get(id, ComboBox.class).getSelection(), 0);
     }
 
 
@@ -104,22 +108,12 @@ public final class OptionsPopup implements DemoPopup.Listener {
     }
 
     /**
-     * Called when a control of the popup is activated.
-     * <p>
-     * OK applies and stores the chosen options and tells the owner; OK and Cancel close the popup.
-     *
-     * @param popup the popup
-     * @param id    the id of the activated control
+     * Applies and stores the chosen options, tells the owner and closes the popup: the handler of OK.
      */
-    @Override
-    public void onActivated(@NotNull DemoPopup popup, int id) {
-        if (id == DemoPopup.OK_ID) {
-            this.apply(popup);
-            this.onApplied.run();
-            popup.close();
-        } else if (id == DemoPopup.CANCEL_ID) {
-            popup.close();
-        }
+    private void accept(@NotNull DemoPopup popup) {
+        this.apply(popup);
+        this.onApplied.run();
+        popup.close();
     }
 
     /**

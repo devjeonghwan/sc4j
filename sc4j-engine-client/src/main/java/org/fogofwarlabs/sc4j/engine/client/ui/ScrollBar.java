@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.ui;
 
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.ScrollModel;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.ScrollPart;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
@@ -13,7 +12,7 @@ import org.jetbrains.annotations.NotNull;
  * Holds a value between a minimum and a maximum, as a scroll bar or a slider, on a {@link ScrollModel}: horizontal when the widget is wider
  * than high, with a square thumb as thick as the bar. A press on the track before or after the thumb moves the value by a page, a press on the
  * thumb drags it; the arrow keys and the wheel step the value by one, Page Up and Page Down move it by a page, Home and End go to the ends.
- * Its look is the theme's {@link #SKIN}.
+ * A value the user moves is reported ({@link #reportChanged}). Its look is the theme's {@link #SKIN}.
  */
 public class ScrollBar extends Widget {
     /**
@@ -45,22 +44,9 @@ public class ScrollBar extends Widget {
     private boolean valueChanged;
 
     /**
-     * Creates a {@link ScrollBar} instance built in code over {@code 0} to {@code 0} with a page of {@code 1}.
+     * Creates a {@link ScrollBar} instance over {@code 0} to {@code 0} with a page of {@code 1}.
      */
     public ScrollBar() {
-        this.model = new ScrollModel();
-
-        this.valueChanged = false;
-    }
-
-    /**
-     * Creates a {@link ScrollBar} instance over {@code 0} to {@code 0} with a page of {@code 1}.
-     *
-     * @param definition the control definition
-     */
-    public ScrollBar(@NotNull ControlDefinition definition) {
-        super(definition);
-
         this.model = new ScrollModel();
 
         this.valueChanged = false;
@@ -177,6 +163,10 @@ public class ScrollBar extends Widget {
             this.valueChanged |= this.dragTo(offset);
         }
 
+        if (this.valueChanged) {
+            this.reportChanged();
+        }
+
         return false;
     }
 
@@ -190,10 +180,16 @@ public class ScrollBar extends Widget {
     protected void onDragged(float x, float y) {
         float offset = this.isHorizontal() ? x : y;
 
-        if (this.model.isDragging()) {
-            this.valueChanged |= this.dragTo(offset);
-        } else {
+        if (!this.model.isDragging()) {
             this.model.movePointer(this.findPart(offset));
+
+            return;
+        }
+
+        if (this.dragTo(offset)) {
+            this.valueChanged = true;
+
+            this.reportChanged();
         }
     }
 
@@ -259,6 +255,8 @@ public class ScrollBar extends Widget {
             }
         }
 
+        this.reportChange(value);
+
         return true;
     }
 
@@ -270,9 +268,18 @@ public class ScrollBar extends Widget {
      */
     @Override
     public boolean handleWheel(int steps) {
-        this.model.setValue(this.model.getValue() + steps);
+        int value = this.model.getValue();
+
+        this.model.setValue(value + steps);
+        this.reportChange(value);
 
         return true;
+    }
+
+    private void reportChange(int previousValue) {
+        if (this.model.getValue() != previousValue) {
+            this.reportChanged();
+        }
     }
 
     /**

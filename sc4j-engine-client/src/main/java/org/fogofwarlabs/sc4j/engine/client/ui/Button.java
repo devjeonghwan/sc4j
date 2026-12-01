@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.engine.client.ui;
 
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.ButtonStyle;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Icon;
@@ -16,9 +15,9 @@ import org.jetbrains.annotations.Nullable;
  * Pushes: a released press, Enter while focused or its hotkey activates it, and its {@link Listener} hears it. A button may instead activate on
  * the press itself ({@link #setPressActivated}), as a HUD button does. It shows its {@link Icon} when it has one, else its text.
  * <p>
- * A selected button, for example the chosen tab of a row of tabs ({@link #setSelected}, attribute {@value #SELECTED_ATTRIBUTE}), stays drawn
- * selected and takes no press and no focus. A latched button ({@link #setLatched}), for example the command whose target is awaited, is drawn
- * pressed. An unavailable button ({@link #setAvailable}) is drawn disabled but still takes presses, so a press can tell why it does nothing.
+ * A selected button, for example the chosen tab of a row of tabs ({@link #setSelected}), stays drawn selected and takes no press and no focus. A
+ * latched button ({@link #setLatched}), for example the command whose target is awaited, is drawn pressed. An unavailable button
+ * ({@link #setAvailable}) is drawn disabled but still takes presses, so a press can tell why it does nothing.
  * <p>
  * Its look is the theme's {@link #SKIN}; the plain skin draws the button boxes of its style key ({@link #getStyleKey}, by default {@link #STYLE})
  * with the focus outline when focused, else the fill and frame colours.
@@ -37,11 +36,6 @@ public class Button extends Widget {
          */
         void onActivated(@NotNull Button button, int modifiers);
     }
-
-    /**
-     * The definition attribute that selects the button when its value is {@value Widget#TRUE_VALUE}.
-     */
-    public static final @NotNull String SELECTED_ATTRIBUTE = "selected";
 
     /**
      * The boxes of dialog buttons in their states, or none for the fill and frame colours.
@@ -120,7 +114,7 @@ public class Button extends Widget {
     private int iconTeamColor;
 
     /**
-     * Creates a {@link Button} instance built in code with a text.
+     * Creates a {@link Button} instance with a text.
      *
      * @param text the text
      */
@@ -132,25 +126,6 @@ public class Button extends Widget {
         this.pressActivated = false;
 
         this.selected      = false;
-        this.latched       = false;
-        this.available     = true;
-        this.icon          = null;
-        this.iconTeamColor = PictureRenderer.NO_TEAM_COLOR;
-    }
-
-    /**
-     * Creates a {@link Button} instance, selected when its definition says so.
-     *
-     * @param definition the control definition
-     */
-    public Button(@NotNull ControlDefinition definition) {
-        super(definition);
-
-        this.styleKey       = STYLE;
-        this.listener       = null;
-        this.pressActivated = false;
-
-        this.selected      = TRUE_VALUE.equals(definition.getAttributes().get(SELECTED_ATTRIBUTE));
         this.latched       = false;
         this.available     = true;
         this.icon          = null;

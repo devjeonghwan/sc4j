@@ -8,7 +8,9 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
-import org.fogofwarlabs.sc4j.engine.map.*;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
+import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
@@ -93,8 +95,7 @@ public final class ReplayGameScenario {
     public ReplayGameScenario() throws IOException {
         this.scenario    = new SkirmishScenario();
         this.mapContents = MapTestResources.read(MapTestResources.TWIN_ROCKS);
-        this.map         = new JsonMapLoader(this.scenario.createSchema()).read(this.mapContents,
-                                                                                                                  MapTestResources.TWIN_ROCKS);
+        this.map         = new JsonMapLoader(this.scenario.createSchema()).read(this.mapContents, MapTestResources.TWIN_ROCKS);
         this.orders      = new IssueOrderCommandType(COMMAND_ID);
         this.commands    = new CommandRegistry<>(1);
         this.setupCodec  = new GameSetupCodec(List.of(this.scenario.getWardens(), this.scenario.getRaiders()), List.of());
@@ -135,7 +136,7 @@ public final class ReplayGameScenario {
      * @return the created {@link GameSetup} instance
      */
     public @NotNull GameSetup createSetup(long seed) {
-        String name = this.map.requireModData(StandardMapData.class).getName();
+        String name = this.map.getName();
 
         return new GameSetup.Builder(new MapReference(name, this.mapContents))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
@@ -153,13 +154,7 @@ public final class ReplayGameScenario {
      * @return the created {@link Game} instance
      */
     public @NotNull Game createGame(@NotNull GameSetup setup) {
-        StandardMapData data = this.map.requireModData(StandardMapData.class);
-        Game game = Game.create(this.scenario.createDefinition(this.map.getTerrain(), data.getTriggers()).build(), setup);
-
-        this.scenario.prepare(game);
-        MapPlacementUtils.placeUnits(game, this.map);
-
-        return game;
+        return Game.create(this.scenario.createDefinition(this.map).build(), setup);
     }
 
     /**

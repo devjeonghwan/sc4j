@@ -22,16 +22,20 @@ import org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem;
 import org.fogofwarlabs.sc4j.engine.computer.ComputerSettings;
 import org.fogofwarlabs.sc4j.engine.computer.StandardComputerController;
 import org.fogofwarlabs.sc4j.engine.computer.StandardComputerPlayerSystem;
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardHarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemContext;
-import org.fogofwarlabs.sc4j.engine.map.StandardMapData;
+import org.fogofwarlabs.sc4j.engine.map.format.json.StandardMapData;
+import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.movement.MotionModel;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
@@ -39,6 +43,7 @@ import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.path.StandardPathfindingSystem;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
@@ -47,8 +52,6 @@ import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirementSystem;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex;
-import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
-import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem;
 import org.fogofwarlabs.sc4j.engine.visibility.StandardVisibilitySystem;
@@ -58,14 +61,16 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Defines the rules of the demo's games on the engine defaults only: every system is the engine default, the requirements are the declarative
  * requirements of the pack content, the victory is the map's (annihilation on the built-in maps) and the computer players are the engine
- * default controller. One definition serves every game of the demo: each system is created per game, over the terrain of the game's map.
+ * default controller. One definition serves every game of the demo: a game is played on the demo map its setup names ({@link DemoMaps}), its
+ * systems read the map's topology and terrain, and the engine default populator puts the map into the game after the start state: every unit
+ * type of the content is available to every player and each player has {@value #START_GOLD} gold.
  * <p>
  * Production: a queue of {@value #QUEUE_CAPACITY} entries per producer, the cost spent at the enqueue and the supply held from the start of an
  * entry; a cancelled entry or construction refunds its whole cost; a building starts its construction with
  * {@value #CONSTRUCTION_START_PERCENT} percent of its hit points.
  * <p>
  * Motion: {@value #DIRECTION_COUNT} directions per turn; a unit slower than {@value #INSTANT_STOP_SPEED} (fixed-point) stops at once at its
- * destination; a unit within {@value #BRAKING_CHECK_DISTANCE} pixels of its waypoint brakes for a turn that takes longer than
+ * destination; a unit within {@value #BRAKING_CHECK_DISTANCE} world units of its waypoint brakes for a turn that takes longer than
  * {@value #BRAKING_MARGIN_PERCENT} percent of the way left.
  * <p>
  * Combat: the weapon mounts of the unit types and the splash rings of the weapons are content; a hit deals at least
@@ -105,7 +110,7 @@ public final class DemoRules {
      */
     public static final int INSTANT_STOP_SPEED = 192;
     /**
-     * The distance in pixels to its waypoint within which a unit brakes for a turn.
+     * The distance in world units to its waypoint within which a unit brakes for a turn.
      */
     public static final int BRAKING_CHECK_DISTANCE = 32;
     /**
@@ -116,6 +121,10 @@ public final class DemoRules {
      * The share in percent of its cost a cancelled queue entry or construction refunds.
      */
     public static final int REFUND_PERCENT = 100;
+    /**
+     * The gold every player starts with.
+     */
+    public static final int START_GOLD = 50;
 
     /**
      * The size of the unit pool.
@@ -134,17 +143,9 @@ public final class DemoRules {
      */
     private static final int MAXIMUM_FLIGHT_TIME = 120;
     /**
-     * The width and height in pixels of the largest unit, a town hall of three tiles.
-     */
-    private static final int LARGEST_UNIT_SIZE = 96;
-    /**
-     * The distance in pixels a free position for a new or blocked unit is searched at.
+     * The distance in world units a free position for a new or blocked unit is searched at.
      */
     private static final int FREE_POSITION_DISTANCE = 128;
-    /**
-     * The largest sight range in tiles.
-     */
-    private static final int MAXIMUM_SIGHT_RANGE = 10;
     /**
      * The gap in world units within which a worker gathers and delivers.
      */
@@ -152,7 +153,7 @@ public final class DemoRules {
     /**
      * The smallest damage of a hit, half a point.
      */
-    private static final int MINIMUM_DAMAGE = 1 << (StandardCombatSystem.FRACTION_BITS - 1);
+    private static final int MINIMUM_DAMAGE = FixedPointUtils.ONE / 2;
 
     private final @NotNull DemoContent content;
     private final @NotNull DemoMaps maps;
@@ -178,8 +179,8 @@ public final class DemoRules {
     }
 
     /**
-     * Defines the demo's games on an open game definition: the tick rate, the capacities, every system,
-     * the harvest blocking rule, the tick phases and the content.
+     * Defines the demo's games on an open game definition: the tick rate, the capacities, the maps, every system, the harvest blocking rule, the
+     * tick phases, the start state and the content.
      *
      * @param builder the open game definition builder of the demo's games
      */
@@ -190,28 +191,24 @@ public final class DemoRules {
                .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, ORDER_LIMIT)
                .setPoolCapacity(Projectile.KIND, PROJECTILE_LIMIT)
-               .useSystem(TableUnitBounds.KEY, context -> new TableUnitBounds())
-               .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(context.require(TableUnitBounds.KEY),
-                                                                                LARGEST_UNIT_SIZE, LARGEST_UNIT_SIZE))
-               .useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem(this.requireTerrain(context),
-                                                                                          context.require(TableUnitBounds.KEY)))
+               .setMaps(this.maps)
+               .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex())
+               .useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem())
                .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(this.motionModel))
-               .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(context.require(TableUnitBounds.KEY), FREE_POSITION_DISTANCE,
-                                                                                      this.requireTerrain(context)))
-               .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem(this.requireTerrain(context), MAXIMUM_SIGHT_RANGE))
+               .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(FREE_POSITION_DISTANCE))
+               .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem())
                .useSystem(EconomySystem.KEY, context -> new StandardEconomySystem())
                .useSystem(RequirementSystem.KEY, context -> new DeclarativeRequirementSystem(this.content.getRequirements()))
                .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setMinimumDamage(MINIMUM_DAMAGE).build())
                .useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(MAXIMUM_FLIGHT_TIME, this.motionModel))
                .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(QUEUE_CAPACITY)
-                       .setTerrain(this.requireTerrain(context))
                        .setRallyOrder(orders.getMove())
                        .setBuildOrder(orders.getBuild())
                        .setQueueRefundPercent(REFUND_PERCENT)
                        .setConstructionRefundPercent(REFUND_PERCENT)
                        .setConstructionStartPercent(CONSTRUCTION_START_PERCENT)
                        .build())
-               .useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(context.require(TableUnitBounds.KEY), HARVEST_REACH))
+               .useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(HARVEST_REACH))
                .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(orders::registerBehaviors))
                .useSystem(TriggerSystem.KEY, this::createTriggers)
                .useSystem(ComputerPlayerSystem.KEY,
@@ -226,7 +223,8 @@ public final class DemoRules {
                .addTickPhase(ProjectileSystem.KEY, system -> (StandardProjectileSystem) system)
                .addTickPhase(VisibilitySystem.KEY, system -> (StandardVisibilitySystem) system)
                .addTickPhase(TriggerSystem.KEY)
-               .addTickPhase(AnimationSystem.KEY);
+               .addTickPhase(AnimationSystem.KEY)
+               .addInitializer(this::prepare);
 
         this.content.register(builder.getContent());
     }
@@ -243,13 +241,25 @@ public final class DemoRules {
                                                     .build();
     }
 
-    private @NotNull StandardTriggerSystem createTriggers(@NotNull SystemContext context) {
-        StandardMapData data = this.maps.require(context.getSetup()).requireModData(StandardMapData.class);
+    /**
+     * Sets the start state of a created game, before its map is put into it: every unit type of the content is available to every player and
+     * each player has {@value #START_GOLD} gold.
+     */
+    private void prepare(@NotNull Game game) {
+        for (int index = 0; index < game.getPlayerCount(); index++) {
+            Player player = game.getPlayer(index);
 
-        return new StandardTriggerSystem.Builder().addTriggers(data.getTriggers()).build();
+            for (UnitType type : this.content.getUnitTypes()) {
+                game.getContent().getPlayerTable(UnitType.KIND).set(PlayerProperties.UNIT_AVAILABLE, player, type, true);
+            }
+
+            game.getSystem(EconomySystem.KEY).setAmount(player, this.content.getGold(), START_GOLD);
+        }
     }
 
-    private @NotNull TerrainGrid requireTerrain(@NotNull SystemContext context) {
-        return this.maps.require(context.getSetup()).getTerrain();
+    private @NotNull StandardTriggerSystem createTriggers(@NotNull SystemContext context) {
+        StandardMapData data = this.maps.require(context.getSetup()).get(StandardMapData.KEY);
+
+        return new StandardTriggerSystem.Builder().addTriggers(data.getTriggers()).build();
     }
 }

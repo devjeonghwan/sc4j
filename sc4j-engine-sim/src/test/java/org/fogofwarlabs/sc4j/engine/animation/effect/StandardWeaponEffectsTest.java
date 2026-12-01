@@ -22,7 +22,6 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.terrain.ArrayTerrainGrid;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -137,20 +136,12 @@ final class StandardWeaponEffectsTest {
     }
 
     /**
-     * Creates a skirmish game on an open field whose content adds the fire set to the animation library, with the standard animation system and
+     * Creates a skirmish game on an open map whose content adds the fire set to the animation library, with the standard animation system and
      * the standard weapon effects. The animation system runs no tick phase: the test updates the animations.
      */
     private @NotNull Game createGame() {
-        ArrayTerrainGrid terrain = new ArrayTerrainGrid(SkirmishScenario.TILE_SIZE, SkirmishScenario.WALK_CELL_SIZE, MAP_TILES, MAP_TILES);
-
-        for (int walkY = 0; walkY < terrain.getWalkHeight(); walkY++) {
-            for (int walkX = 0; walkX < terrain.getWalkWidth(); walkX++) {
-                terrain.setWalkable(walkX, walkY, true);
-            }
-        }
-
         AnimationServices services = new AnimationServices.Builder().add(WeaponEffects.class, new StandardWeaponEffects()).build();
-        GameDefinition.Builder builder = this.scenario.createDefinition(terrain, List.of())
+        GameDefinition.Builder builder = this.scenario.createDefinition(SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES))
                 .useSystem(AnimationSystem.KEY, context -> new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding())
                                                                                                .setServices(services)
                                                                                                .build());
@@ -163,10 +154,6 @@ final class StandardWeaponEffectsTest {
                                                                 List.of(this.scenario.getFigureProgram(), this.fireProgram),
                                                                 List.of(this.scenario.getFigureSet(), this.fireSet)));
 
-        Game game = Game.create(builder.build(), setup);
-
-        this.scenario.prepare(game);
-
-        return game;
+        return Game.create(builder.build(), setup);
     }
 }

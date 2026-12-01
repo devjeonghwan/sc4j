@@ -9,11 +9,11 @@ import org.jetbrains.annotations.NotNull;
 @FunctionalInterface
 public interface SoundPlayer {
     /**
-     * Plays a sound at a position.
+     * Plays a sound at a world position.
      *
      * @param sound the sound type
-     * @param x     the world x of the sound
-     * @param y     the world y of the sound
+     * @param x     the world x of the sound, in world units
+     * @param y     the world y of the sound, in world units
      */
     void play(@NotNull SoundType sound, int x, int y);
 }

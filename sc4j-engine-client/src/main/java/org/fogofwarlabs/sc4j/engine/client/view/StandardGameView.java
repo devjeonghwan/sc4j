@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.engine.client.view;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem;
 import org.fogofwarlabs.sc4j.engine.animation.system.VisualState;
-import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
@@ -33,9 +32,9 @@ import java.util.List;
 /**
  * Shows an engine {@link Game} to the client: the engine default {@link GameView}. Units come from the game's unit pool, visibility from its
  * {@link org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem}, resources and capacities from its
- * {@link org.fogofwarlabs.sc4j.engine.economy.EconomySystem}; the mod supplies the unit bounds, the terrain, the resource kinds and the team
- * colours by colour index. A player's faction and colour come from the setup's slot of the same index; a player without setup slot has no faction and
- * the colour of its own index.
+ * {@link org.fogofwarlabs.sc4j.engine.economy.EconomySystem}, the terrain from its map ({@link Game#getMap()}) and the unit bounds from the game
+ * ({@link Game#getUnitBounds()}); the mod supplies the resource kinds and the team colours by colour index. A player's faction and colour come
+ * from the setup's slot of the same index; a player without setup slot has no faction and the colour of its own index.
  * <p>
  * The view keeps one {@link StandardUnitView} per pool slot, created on first use, so reading units every frame allocates nothing.
  */
@@ -44,7 +43,6 @@ public final class StandardGameView implements GameView {
     private final @Nullable Player localPlayer;
     private final @NotNull TerrainGrid terrain;
     private final @NotNull UnitBounds bounds;
-    private final int fractionBits;
     private final @NotNull List<@NotNull ResourceKind> resourceKinds;
     private final int @NotNull [] teamColors;
 
@@ -67,18 +65,13 @@ public final class StandardGameView implements GameView {
      *
      * @param game          the game
      * @param localPlayer   the player this client plays, or {@code null} for an observer or a replay viewer
-     * @param terrain       the terrain of the game's map
-     * @param bounds        the bounds of the game's units, the same the game's systems use
-     * @param fractionBits  the fraction bits of the units' hit points and damage layer points (the combat system's fixed-point unit)
      * @param resourceKinds the resource kinds of the game in their order, copied
      * @param teamColors    the team colours by colour index, packed {@code 0xRRGGBB}, copied
      * @throws IllegalArgumentException if no team colour is given
+     * @throws IllegalStateException    if the game has no map
      */
     public StandardGameView(@NotNull Game game,
                             @Nullable Player localPlayer,
-                            @NotNull TerrainGrid terrain,
-                            @NotNull UnitBounds bounds,
-                            int fractionBits,
                             @NotNull List<@NotNull ResourceKind> resourceKinds,
                             int @NotNull [] teamColors) {
         if (teamColors.length == 0) {
@@ -87,9 +80,8 @@ public final class StandardGameView implements GameView {
 
         this.game          = game;
         this.localPlayer   = localPlayer;
-        this.terrain       = terrain;
-        this.bounds        = bounds;
-        this.fractionBits  = fractionBits;
+        this.terrain       = game.getMap().getTerrain();
+        this.bounds        = game.getUnitBounds();
         this.resourceKinds = List.copyOf(resourceKinds);
         this.teamColors    = teamColors.clone();
 
@@ -189,7 +181,7 @@ public final class StandardGameView implements GameView {
         StandardUnitView view = this.unitViews[unit.getIndex()];
 
         if (view == null || view.getUnit() != unit) {
-            view = new StandardUnitView(this.game, unit, this.bounds, this.fractionBits);
+            view = new StandardUnitView(this.game, unit);
 
             this.unitViews[unit.getIndex()] = view;
         }

@@ -16,7 +16,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * The order state of a unit is kept by the order system, in unit columns it declares: the current order type ({@link #getOrderType}), its
  * target point and target unit, and the queue of the orders that follow it ({@link #getQueuedOrderCount}). A target is a point, a unit or
- * both; positions are pixels. The engine default is
+ * both; positions are world units. The engine default is
  * {@link StandardOrderSystem}.
  * <p>
  * Determinism contract: the unit phase calls {@link #update} once per unit and running tick, in pool order; issuing
@@ -28,15 +28,6 @@ public interface OrderSystem extends GameSystem {
      * The key of the order system.
      */
     @NotNull SystemKey<OrderSystem> KEY = SystemKey.of("orders", OrderSystem.class);
-    /**
-     * The point a disabled unit, or an immobile unit that cannot attack, runs its main order at
-     * ({@link HookComposition#EVERY_IN_ORDER}).
-     */
-    @NotNull HookPoint<DisabledOrderHook> DISABLED_ORDER = HookPoint.of("order.disabled", DisabledOrderHook.class, HookComposition.EVERY_IN_ORDER);
-    /**
-     * The point the order timer of a unit runs its timed order at, before the order runs ({@link HookComposition#EVERY_IN_ORDER}).
-     */
-    @NotNull HookPoint<OrderTimerHook> ORDER_TIMER = HookPoint.of("order.timer", OrderTimerHook.class, HookComposition.EVERY_IN_ORDER);
     /**
      * The point a following unit may use its target at instead of following it, for example by entering it ({@link HookComposition#FIRST_ANSWER};
      * the default is that the unit follows). The engine {@link FollowBehavior} asks it in each update.

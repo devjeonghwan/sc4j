@@ -2,7 +2,9 @@ package org.fogofwarlabs.sc4j.engine.game.system;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -86,13 +88,14 @@ public final class SystemRegistry {
      * are not attached yet.
      *
      * @param setup the game setup
+     * @param map   the map of the game, or {@code null} for none
      * @return the created systems
      * @throws IllegalStateException if a factory creates a system that is not of its key's type
      */
-    public @NotNull SystemSet createSystems(@NotNull GameSetup setup) {
+    public @NotNull SystemSet createSystems(@NotNull GameSetup setup, @Nullable MapModel map) {
         SystemKey<?>[] createdKeys = this.keys.toArray(new SystemKey<?>[0]);
         GameSystem[] systems = new GameSystem[createdKeys.length];
-        SystemCreationContext context = new SystemCreationContext(setup, createdKeys, systems, 0);
+        SystemCreationContext context = new SystemCreationContext(setup, map, createdKeys, systems, 0);
 
         for (int index = 0; index < createdKeys.length; index++) {
             GameSystem system = this.factories.get(index).create(context);

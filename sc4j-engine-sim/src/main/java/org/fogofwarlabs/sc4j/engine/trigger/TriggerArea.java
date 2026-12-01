@@ -5,7 +5,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Names a rectangle of the map that standard trigger conditions count units in and standard trigger actions act in: a map location. Edges are
- * pixels and inclusive; a unit is in the area when its position is.
+ * world units and inclusive; a unit is in the area when its position is.
  */
 public final class TriggerArea {
     /**

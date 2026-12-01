@@ -11,12 +11,9 @@ import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
-import org.fogofwarlabs.sc4j.engine.terrain.ArrayTerrainGrid;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-
-import java.util.List;
 
 /**
  * Tests the animation the unit visual binding selects in an engine-only skirmish game with the standard animation system: a moving unit walks and
@@ -79,32 +76,15 @@ final class UnitVisualBindingTest {
     }
 
     private @NotNull Game createGame() {
-        ArrayTerrainGrid terrain = new ArrayTerrainGrid(SkirmishScenario.TILE_SIZE, SkirmishScenario.WALK_CELL_SIZE, MAP_TILES, MAP_TILES);
-
-        for (int tileY = 0; tileY < MAP_TILES; tileY++) {
-            for (int tileX = 0; tileX < MAP_TILES; tileX++) {
-                terrain.setBuildable(tileX, tileY, true);
-            }
-        }
-
-        for (int walkY = 0; walkY < terrain.getWalkHeight(); walkY++) {
-            for (int walkX = 0; walkX < terrain.getWalkWidth(); walkX++) {
-                terrain.setWalkable(walkX, walkY, true);
-            }
-        }
-
-        GameDefinition.Builder builder = this.scenario.createDefinition(terrain, List.of())
+        GameDefinition.Builder builder = this.scenario.createDefinition(SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES))
                 .useSystem(AnimationSystem.KEY, context -> new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding()).build())
                 .addTickPhase(AnimationSystem.KEY);
         GameSetup setup = new GameSetup.Builder(new MapReference("open field", new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))
                 .build();
-        Game game = Game.create(builder.build(), setup);
 
-        this.scenario.prepare(game);
-
-        return game;
+        return Game.create(builder.build(), setup);
     }
 
     private static @NotNull Unit spawnUnit(@NotNull Game game, @NotNull Player owner, @NotNull UnitType type, int x, int y) {

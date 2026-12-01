@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.command;
 
+import org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -61,8 +62,7 @@ public final class CommandRegistry<T extends CommandType<?>> {
     }
 
 
-    private final @Nullable Object @NotNull [] types;
-    private boolean frozen;
+    private final @NotNull FrozenSlotTable<T> types;
 
     /**
      * Creates an empty {@link CommandRegistry} instance.
@@ -75,22 +75,21 @@ public final class CommandRegistry<T extends CommandType<?>> {
             throw Exceptions.newIllegalArgumentException("Invalid command id count: {0}", idCount);
         }
 
-        this.types  = new Object[idCount];
-        this.frozen = false;
+        this.types = new FrozenSlotTable<>(idCount);
     }
 
     /**
      * @return the number of ids
      */
     public int getIdCount() {
-        return this.types.length;
+        return this.types.getSlotCount();
     }
 
     /**
      * @return {@code true} if the registration has ended, {@code false} otherwise
      */
     public boolean isFrozen() {
-        return this.frozen;
+        return this.types.isFrozen();
     }
 
     /**
@@ -117,7 +116,7 @@ public final class CommandRegistry<T extends CommandType<?>> {
      * @return the type, or {@code null} if the id has none or lies outside the registry
      */
     public @Nullable T find(int id) {
-        return id >= 0 && id < this.types.length ? this.cast(this.types[id]) : null;
+        return this.types.find(id);
     }
 
     /**
@@ -130,30 +129,25 @@ public final class CommandRegistry<T extends CommandType<?>> {
     public void register(@NotNull T type) {
         int id = type.getId();
 
-        if (this.frozen) {
+        if (this.types.isFrozen()) {
             throw Exceptions.newIllegalStateException("The command registry is frozen; the command id {0} cannot be registered.", id);
         }
 
-        if (id < 0 || id >= this.types.length) {
-            throw Exceptions.newIllegalArgumentException("The command id {0} lies outside the {1} ids of the registry.", id, this.types.length);
+        if (id < 0 || id >= this.types.getSlotCount()) {
+            throw Exceptions.newIllegalArgumentException("The command id {0} lies outside the {1} ids of the registry.", id, this.types.getSlotCount());
         }
 
-        if (this.types[id] != null) {
+        if (this.types.find(id) != null) {
             throw Exceptions.newIllegalArgumentException("The command id {0} already has a command type.", id);
         }
 
-        this.types[id] = type;
+        this.types.set(id, type);
     }
 
     /**
      * Ends the registration; later registrations fail. Freezing again has no effect.
      */
     public void freeze() {
-        this.frozen = true;
-    }
-
-    @SuppressWarnings("unchecked")
-    private @Nullable T cast(@Nullable Object type) {
-        return (T) type;
+        this.types.freeze();
     }
 }

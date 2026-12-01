@@ -7,7 +7,6 @@ import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
-import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.TechProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
@@ -30,7 +29,10 @@ import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitPlacement;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.map.grid.CellRange;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
+import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.UnitLayerRules;
@@ -84,8 +86,8 @@ import java.util.List;
  * higher.
  * <p>
  * Workers construct buildings ({@link #orderConstruction}, {@link BuildBehavior}). A building's footprint is the block of cells of its type's
- * footprint ({@link UnitProperties#FOOTPRINT}) on the tile grid of the terrain of the settings ({@link Builder#setTerrain}), centered on its position
- * (its collision bounds without a terrain or when the type has no footprint); it can be placed where every tile under it is buildable on the terrain
+ * footprint ({@link UnitProperties#FOOTPRINT}) on the tile grid of the terrain of the game's map ({@link Game#findMap()}), centered on its position
+ * (its collision bounds without a map or when the type has no footprint); it can be placed where every tile under it is buildable on the terrain
  * and no unit that cannot be pushed aside (an obstacle, {@link UnitLayerRules#isObstacle}, or an immovable unit) overlaps it. Placing a building
  * ({@link #placeBuilding}) needs the requirement system's {@link RequirementAction#BUILD_UNIT} with the worker as actor, the capacity and the whole
  * cost, which is spent at once; the building is then spawned there and stands under construction ({@link UnitLifecycle#beginConstruction}) for
@@ -189,7 +191,6 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
     public static final class Builder {
         private @Nullable OrderType rallyOrder;
         private @Nullable OrderType buildOrder;
-        private @Nullable TerrainGrid terrain;
         private final int queueCapacity;
         private int queueRefundPercent;
         private boolean capacityHeldWhenQueued;
@@ -197,7 +198,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         private int constructionStartPercent;
 
         /**
-         * Creates a {@link Builder} instance for a queue capacity, without rally order, build order and terrain, with the neutral shares (a
+         * Creates a {@link Builder} instance for a queue capacity, without rally order and build order, with the neutral shares (a
          * cancelled entry or construction refunds the whole cost, a building starts its construction with its full hit points) and the
          * capacity held from the start of an entry.
          *
@@ -207,7 +208,6 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         public Builder(int queueCapacity) {
             this.rallyOrder                = null;
             this.buildOrder                = null;
-            this.terrain                   = null;
             this.queueCapacity             = requireQueueCapacity(queueCapacity);
             this.queueRefundPercent        = PERCENT;
             this.capacityHeldWhenQueued    = false;
@@ -235,18 +235,6 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
          */
         public @NotNull Builder setBuildOrder(@Nullable OrderType buildOrder) {
             this.buildOrder = buildOrder;
-
-            return this;
-        }
-
-        /**
-         * Sets the terrain whose buildable tiles buildings are placed on.
-         *
-         * @param terrain the terrain, or {@code null} to place buildings anywhere free of units
-         * @return this instance for chaining
-         */
-        public @NotNull Builder setTerrain(@Nullable TerrainGrid terrain) {
-            this.terrain = terrain;
 
             return this;
         }
@@ -349,7 +337,6 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
 
     private final @Nullable OrderType rallyOrder;
     private final @Nullable OrderType buildOrder;
-    private final @Nullable TerrainGrid terrain;
     private final int queueCapacity;
     private final int queueRefundPercent;
     private final boolean capacityHeldWhenQueued;
@@ -359,10 +346,12 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
     private final @NotNull IntColumn @NotNull [] entries;
     private final @NotNull UnitFilter placementFilter;
     private final @NotNull UnitList placementBlockers;
+    private final @NotNull CellRange placementCells;
 
     private int @NotNull [] cost;
 
     private @Nullable Game game;
+    private @Nullable TerrainGrid terrain;
     private @Nullable UnitLifecycle lifecycle;
     private @Nullable GameContent content;
     private @Nullable RuleSet rules;
@@ -392,7 +381,6 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
     private StandardProductionSystem(@NotNull Builder builder) {
         this.rallyOrder                = builder.rallyOrder;
         this.buildOrder                = builder.buildOrder;
-        this.terrain                   = builder.terrain;
         this.queueCapacity             = builder.queueCapacity;
         this.queueRefundPercent        = builder.queueRefundPercent;
         this.capacityHeldWhenQueued    = builder.capacityHeldWhenQueued;
@@ -402,10 +390,12 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         this.entries           = new IntColumn[builder.queueCapacity];
         this.placementFilter   = this::isPlacementBlocker;
         this.placementBlockers = new UnitList(1);
+        this.placementCells    = new CellRange();
 
         this.cost = new int[0];
 
         this.game                       = null;
+        this.terrain                    = null;
         this.lifecycle                  = null;
         this.content                    = null;
         this.rules                      = null;
@@ -431,13 +421,6 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         this.movement  = null;
         this.combat    = null;
         this.placement = null;
-    }
-
-    /**
-     * @return the terrain buildings are placed on, or {@code null} if buildings are placed anywhere free of units
-     */
-    public @Nullable TerrainGrid getTerrain() {
-        return this.terrain;
     }
 
     /**
@@ -497,8 +480,10 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
     @Override
     public void attach(@NotNull Game game) {
         EntityPool<Unit> pool = game.getPool(Unit.KIND);
+        MapModel map = game.findMap();
 
         this.game                       = game;
+        this.terrain                    = map != null ? map.getTerrain() : null;
         this.lifecycle                  = game.getUnitLifecycle();
         this.content                    = game.getContent();
         this.rules                      = game.getContent().getDefinition().getRules();
@@ -788,8 +773,8 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
      * Sets the rally point of a producer: the units it makes from now on are sent there with the rally order.
      *
      * @param producer the producing unit
-     * @param x        the x coordinate of the rally point in pixels
-     * @param y        the y coordinate of the rally point in pixels
+     * @param x        the x coordinate of the rally point in world units
+     * @param y        the y coordinate of the rally point in world units
      * @throws IllegalStateException if the system is not attached
      */
     public void setRallyPoint(@NotNull Unit producer, int x, int y) {
@@ -880,8 +865,8 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
      * and no unit that cannot be pushed aside overlaps the footprint (with a spatial index, by its bounds; without one, by its position).
      *
      * @param type the building type
-     * @param x    the x coordinate of the center in pixels
-     * @param y    the y coordinate of the center in pixels
+     * @param x    the x coordinate of the center in world units
+     * @param y    the y coordinate of the center in world units
      * @return {@code true} if the building can be placed there, {@code false} otherwise
      * @throws IllegalStateException if the system is not attached
      */
@@ -894,13 +879,21 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
 
         if (attachedTerrain != null) {
             GridTopology tiles = attachedTerrain.getTileGrid();
+            CellRange range = this.placementCells;
 
-            for (int tileY = tiles.findRow(left, top); tileY <= tiles.findRow(right, bottom); tileY++) {
-                for (int tileX = tiles.findColumn(left, top); tileX <= tiles.findColumn(right, bottom); tileX++) {
-                    if (!attachedTerrain.isBuildable(tileX, tileY)) {
+            range.set(tiles, left, top, right, bottom);
+
+            for (int row = range.getFirstRow(); row <= range.getLastRow(); row++) {
+                for (int column = range.getFirstColumn(); column <= range.getLastColumn(); column++) {
+                    if (tiles.overlaps(column, row, left, top, right, bottom) && !attachedTerrain.isBuildable(column, row)) {
                         return false;
                     }
                 }
+            }
+
+            if (!tiles.contains(tiles.findColumn(left, top), tiles.findRow(left, top)) ||
+                !tiles.contains(tiles.findColumn(right, bottom), tiles.findRow(right, bottom))) {
+                return false;
             }
         }
 
@@ -950,9 +943,9 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
      *
      * @param worker the worker
      * @param type   the building type
-     * @param x      the x coordinate of the site's center in pixels
-     * @param y      the y coordinate of the site's center in pixels
-     * @param reach  the largest distance in pixels
+     * @param x      the x coordinate of the site's center in world units
+     * @param y      the y coordinate of the site's center in world units
+     * @param reach  the largest distance in world units
      * @return {@code true} if the worker is within the reach of the footprint, {@code false} otherwise
      * @throws IllegalStateException if the system is not attached
      */
@@ -975,8 +968,8 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
      *
      * @param worker the worker
      * @param type   the building type
-     * @param x      the x coordinate of the site's center in pixels
-     * @param y      the y coordinate of the site's center in pixels
+     * @param x      the x coordinate of the site's center in world units
+     * @param y      the y coordinate of the site's center in world units
      * @return {@code true} if the worker got the order, {@code false} if the settings have no build order, the game has no order system or the worker has no owner
      * @throws IllegalStateException if the system is not attached
      */
@@ -1049,8 +1042,8 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
      *
      * @param worker the worker, the actor of the requirement check
      * @param type   the building type
-     * @param x      the x coordinate of the center in pixels
-     * @param y      the y coordinate of the center in pixels
+     * @param x      the x coordinate of the center in world units
+     * @param y      the y coordinate of the center in world units
      * @return the building, or {@code null} if no building is placed
      * @throws IllegalStateException if the system is not attached
      */
@@ -1085,7 +1078,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         requireAttached(this.constructionRemainingTimes).set(building.getIndex(), Math.max(MINIMUM_TIME, buildTime));
 
         if (attachedCombat != null) {
-            attachedCombat.setHitPoints(building, hitPoints << StandardCombatSystem.FRACTION_BITS);
+            attachedCombat.setHitPoints(building, hitPoints << FixedPointUtils.FRACTION_BITS);
         }
 
         return building;
@@ -1167,7 +1160,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
 
         GameContent attachedContent = requireAttached(this.content);
         TypeTable<UnitType> unitTypes = attachedContent.getTable(UnitType.KIND);
-        int fullHitPoints = this.getHitPoints(owner, type, building) << StandardCombatSystem.FRACTION_BITS;
+        int fullHitPoints = this.getHitPoints(owner, type, building) << FixedPointUtils.FRACTION_BITS;
         int buildTime = Math.max(MINIMUM_TIME, unitTypes.get(UnitProperties.BUILD_TIME, type));
         int step = Math.max(1, (fullHitPoints - fullHitPoints * this.constructionStartPercent / PERCENT) / buildTime);
 

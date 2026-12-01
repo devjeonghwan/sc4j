@@ -20,20 +20,17 @@ import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogFormatRegistry;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.StandardGameView;
-import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
-import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.resource.RawFile;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
-import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -119,15 +116,12 @@ public final class DemoClient implements AutoCloseable {
      * game through it.
      *
      * @param content     the demo content
-     * @param game        the game
-     * @param map         the game's map
+     * @param game        the game, played on one of the demo's maps
      * @param localPlayer the player of the person at this machine, or {@code null} for a replay or an observer
      * @return the created {@link GameView} instance
      */
-    public static @NotNull GameView createView(@NotNull DemoContent content, @NotNull Game game, @NotNull MapModel map,
-                                               @Nullable Player localPlayer) {
-        return new StandardGameView(game, localPlayer, map.getTerrain(), game.getSystem(TableUnitBounds.KEY), StandardCombatSystem.FRACTION_BITS,
-                                    content.getResourceKinds(), TEAM_COLORS);
+    public static @NotNull GameView createView(@NotNull DemoContent content, @NotNull Game game, @Nullable Player localPlayer) {
+        return new StandardGameView(game, localPlayer, content.getResourceKinds(), TEAM_COLORS);
     }
 
     /**

@@ -9,7 +9,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.TilesetLayer;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
-import org.fogofwarlabs.sc4j.engine.map.StandardMapData;
+import org.fogofwarlabs.sc4j.engine.map.format.json.StandardMapData;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics;
@@ -32,11 +32,11 @@ public final class DemoWorldUtils {
      * @throws IOException if the tileset cannot be read
      */
     public static @NotNull DetailSet<TileGraphics> loadTileGraphics(@NotNull DemoContent content, @NotNull MapModel map) throws IOException {
-        return DetailUtils.loadTileGraphics(content.getPack(), ResourceKey.of(map.getTilesetName()));
+        return DetailUtils.loadTileGraphics(content.getPack(), ResourceKey.of(map.get(StandardMapData.KEY).getTilesetName()));
     }
 
     /**
-     * Creates the projection of the demo's world view: isometric, a map tile showing as a diamond of the tile pictures' size.
+     * Creates the projection of the demo's world view: isometric, a cell of the map's topology showing as a diamond of the tile pictures' size.
      *
      * @param map   the map
      * @param tiles the tile pictures of the map's tileset with their details
@@ -45,7 +45,7 @@ public final class DemoWorldUtils {
     public static @NotNull WorldProjection createProjection(@NotNull MapModel map, @NotNull DetailSet<TileGraphics> tiles) {
         TileGraphics graphics = tiles.getResource();
 
-        return new IsometricProjection(map.getTerrain().getTileSize(), graphics.getTileWidth(), graphics.getTileHeight());
+        return new IsometricProjection(map.getTopology().getCellWidth(), graphics.getTileWidth(), graphics.getTileHeight());
     }
 
     /**
@@ -61,8 +61,10 @@ public final class DemoWorldUtils {
      */
     public static @NotNull TilesetLayer createTerrainLayer(@NotNull Canvas canvas, @NotNull GameView view, @NotNull DemoContent content,
                                                            @NotNull MapModel map, @NotNull DetailSet<TileGraphics> tiles) throws IOException {
-        return new TilesetLayer(canvas, view, tiles, content.getPack().load(ResourceTypes.TILESET_LEGEND, ResourceKey.of(map.getTilesetName())),
-                                map.requireModData(StandardMapData.class).getTileCodes());
+        StandardMapData data = map.get(StandardMapData.KEY);
+
+        return new TilesetLayer(canvas, view, tiles, content.getPack().load(ResourceTypes.TILESET_LEGEND, ResourceKey.of(data.getTilesetName())),
+                                data.getTileCodes());
     }
 
     private DemoWorldUtils() {

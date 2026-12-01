@@ -3,23 +3,26 @@
   "version": 1,
   "name": "Ashen Ford",
   "tileset": "ashen-meadow",
-  "tileSize": 32,
-  "walkCellSize": 8,
-  "width": 64,
-  "height": 64,
+  "grid": {
+    "shape": "square",
+    "cellWidth": 32,
+    "cellHeight": 32,
+    "columns": 64,
+    "rows": 64,
+    "walkDivisions": 4
+  },
   "terrain": {
     "legend": {
       ".": {
-        "walkable": true,
+        "passable": ["sc4j:ground"],
         "buildable": true,
         "elevation": 0
       },
       ",": {
-        "walkable": true,
+        "passable": ["sc4j:ground"],
         "buildable": false
       },
       "#": {
-        "walkable": false,
         "buildable": false,
         "elevation": 1
       }

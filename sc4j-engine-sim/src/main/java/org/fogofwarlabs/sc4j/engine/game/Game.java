@@ -21,10 +21,12 @@ import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.fogofwarlabs.sc4j.engine.hook.HookTable;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.player.PlayerSet;
 import org.fogofwarlabs.sc4j.engine.pool.PoolCapacities;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
+import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
@@ -44,12 +46,14 @@ import java.util.List;
  * <p>
  * {@link #create} builds a game in this fixed order: the pool capacities (the definition's, with those of the setup replacing them), the random
  * generator from the setup seed, the game clock, the content tables, one {@link Player} per player slot of the setup, the player relations from
- * the teams of the setup ({@link #getRelations}), the systems in registration order, the column declarations of the systems in registration
+ * the teams of the setup ({@link #getRelations}), the map the setup names from the definition's maps ({@link #findMap}), the unit bounds over
+ * the content tables ({@link #getUnitBounds}), the systems in registration order, the column declarations of the systems in registration
  * order ({@link GameSystem#declareColumns}), one pool per entity kind in kind registration order with the definition's columns of the kind and
  * then the declared ones, the binding of every reference column to the pool of its target kind, the hooks in registration order, the game
  * outcome ({@link #getOutcome}), the unit lifecycle with every system that is a {@link UnitLifecycleListener} subscribed in registration order,
  * the tick phases, the tick runner, then the attach of every system in registration order, the attach of every hook that is a system in
- * registration order, and last the definition's initializers in registration order.
+ * registration order, the definition's initializers in registration order, and last, for a game with a map, the definition's map populator
+ * ({@link org.fogofwarlabs.sc4j.engine.map.MapPopulator}).
  * <p>
  * The player relations start from the setup: two players whose setup slots are not neutral are allies sharing their vision when the slots'
  * teams are equal and enemies otherwise; every other pair is neutral. The participants of the game outcome are the players of the setup slots
@@ -212,6 +216,8 @@ public final class Game implements SnapshotSubject {
     private final @NotNull GameContent content;
     private final @NotNull Player @NotNull [] players;
     private final @NotNull PlayerRelations relations;
+    private final @Nullable MapModel map;
+    private final @NotNull UnitBounds unitBounds;
 
     private final @NotNull EntityKind<?> @NotNull [] kinds;
     private final @NotNull EntityPool<?> @NotNull [] pools;
@@ -244,7 +250,10 @@ public final class Game implements SnapshotSubject {
 
         this.setRelations(setup.getPlayers());
 
-        this.systems            = definition.createSystems(setup);
+        this.map        = definition.findMap(setup);
+        this.unitBounds = definition.getUnitBounds().create(this.content);
+
+        this.systems            = definition.createSystems(setup, this.map);
         this.systemContributors = collectContributors(this.systems);
 
         PoolColumns columns = new PoolColumns(definition);
@@ -262,7 +271,7 @@ public final class Game implements SnapshotSubject {
 
         this.bindReferences();
 
-        this.hooks         = definition.createHooks(setup, this.systems);
+        this.hooks         = definition.createHooks(setup, this.map, this.systems);
         this.outcome       = new GameOutcome(this.findParticipants(setup.getPlayers()), this.hooks.get(GameOutcome.PLAYER_DECIDED));
         this.unitLifecycle = new UnitLifecycle(this.getPool(Unit.KIND), this.content, collectListeners(this.systems));
         this.tickRunner    = new TickRunner(this, definition.createTickPhases(this.systems));
@@ -335,12 +344,13 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Runs the definition's initializers in registration order inside an active random range.
+     * Runs the definition's initializers in registration order, then the map populator for a game with a map, inside an active random range.
      */
     private void runInitializers() {
         List<GameInitializer> initializers = this.definition.getInitializers();
+        MapModel attachedMap = this.map;
 
-        if (initializers.isEmpty()) {
+        if (initializers.isEmpty() && attachedMap == null) {
             return;
         }
 
@@ -349,6 +359,10 @@ public final class Game implements SnapshotSubject {
         try {
             for (GameInitializer initializer : initializers) {
                 initializer.initialize(this);
+            }
+
+            if (attachedMap != null) {
+                this.definition.getMapPopulator().populate(this, attachedMap);
             }
         } finally {
             this.random.setActive(active);
@@ -533,6 +547,36 @@ public final class Game implements SnapshotSubject {
      */
     public boolean hasSystem(@NotNull SystemKey<?> key) {
         return this.systems.find(key) != null;
+    }
+
+    /**
+     * @return the map of the game, or {@code null} if the game definition has no maps
+     */
+    public @Nullable MapModel findMap() {
+        return this.map;
+    }
+
+    /**
+     * Returns the map of the game.
+     *
+     * @return the map the setup names
+     * @throws IllegalStateException if the game definition has no maps
+     */
+    public @NotNull MapModel getMap() {
+        MapModel attachedMap = this.map;
+
+        if (attachedMap == null) {
+            throw Exceptions.newIllegalStateException("The game has no map; its definition sets no maps.");
+        }
+
+        return attachedMap;
+    }
+
+    /**
+     * @return the unit bounds every system of the game shares
+     */
+    public @NotNull UnitBounds getUnitBounds() {
+        return this.unitBounds;
     }
 
     /**

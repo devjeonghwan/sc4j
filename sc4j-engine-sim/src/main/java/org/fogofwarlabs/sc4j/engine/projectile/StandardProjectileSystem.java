@@ -22,6 +22,7 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
+import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.movement.Direction;
 import org.fogofwarlabs.sc4j.engine.movement.MotionModel;
 import org.fogofwarlabs.sc4j.engine.movement.MotionProfileProperties;
@@ -229,8 +230,8 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
 
         state.setMotionProfile(projectile, motionProfile);
         projectile.setPosition(x, y);
-        state.setFixedPositionX(projectile, x << MotionModel.FRACTION_BITS);
-        state.setFixedPositionY(projectile, y << MotionModel.FRACTION_BITS);
+        state.setFixedPositionX(projectile, x << FixedPointUtils.FRACTION_BITS);
+        state.setFixedPositionY(projectile, y << FixedPointUtils.FRACTION_BITS);
         state.setTopSpeed(projectile, motionProfiles.get(MotionProperties.TOP_SPEED, motionProfile));
         state.setAcceleration(projectile, motionProfiles.get(MotionProperties.ACCELERATION, motionProfile));
         state.setTurnRate(projectile, motionProfiles.get(MotionProperties.TURN_RATE, motionProfile));

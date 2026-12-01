@@ -10,7 +10,7 @@ import org.jetbrains.annotations.NotNull;
  * Decides what each player sees: sight of units over the map, explored and visible areas, cloaking and detection. Combat,
  * orders, computer players and the client ask it whether a player sees a point or a unit.
  * <p>
- * Positions are pixels.
+ * Positions and ranges are world units.
  * <p>
  * Determinism contract: sight is updated at the points of the tick the mod's phases call {@link #updateSight} (for
  * example after a unit moved, or every n-th tick for the whole map); the queries read the state of the last update,
@@ -64,7 +64,7 @@ public interface VisibilitySystem extends GameSystem {
      * Returns the current sight range of a unit, after its stat modifiers.
      *
      * @param unit the unit
-     * @return the sight range in pixels
+     * @return the sight range in world units
      */
     int getSightRange(@NotNull Unit unit);
 

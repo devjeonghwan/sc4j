@@ -39,7 +39,7 @@ public final class BuildBehavior implements OrderBehavior<OrderContext> {
      * Creates a {@link BuildBehavior} instance.
      *
      * @param production   the production system of the game
-     * @param reach        the largest distance in pixels between a worker and the building's footprint at which it places the building
+     * @param reach        the largest distance in world units between a worker and the building's footprint at which it places the building
      * @param builderStays whether a worker stays by its building until it is complete, instead of leaving once it is placed
      */
     public BuildBehavior(@NotNull StandardProductionSystem production, int reach, boolean builderStays) {

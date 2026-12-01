@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.trigger;
 
+import org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -12,6 +13,8 @@ import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitPlacement;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.Map;
 
 /**
  * Defines the generic actions of the standard trigger system: their type ids and their effects. An action whose player selector names no
@@ -74,30 +77,58 @@ public final class StandardTriggerActionUtils {
     public static final int TYPE_COUNT = 9;
 
     /**
-     * Registers the standard actions in a registry of at least {@link #TYPE_COUNT} types.
-     *
-     * @param registry the registry
-     * @throws IllegalArgumentException if the registry is smaller
-     * @throws IllegalStateException    if the registry is frozen
+     * The type id {@link #findType} gives a name of no standard action.
      */
-    public static void register(@NotNull TriggerRegistry<TriggerAction<StandardTriggerContext, RunningTrigger, ActionRecord>> registry) {
-        registry.register(VICTORY, (context, trigger, action) -> decide(context, action, PlayerOutcome.VICTORY));
-        registry.register(DEFEAT, (context, trigger, action) -> decide(context, action, PlayerOutcome.DEFEAT));
-        registry.register(DISPLAY_MESSAGE, StandardTriggerActionUtils::displayMessage);
-        registry.register(SET_TIMER, (context, trigger, action) -> {
+    public static final int NO_TYPE = -1;
+
+    /**
+     * The type ids of the standard actions by the names a map names them by.
+     */
+    private static final @NotNull Map<@NotNull String, @NotNull Integer> TYPE_IDS = Map.of("victory", VICTORY, "defeat", DEFEAT,
+                                                                                           "display-message", DISPLAY_MESSAGE,
+                                                                                           "set-timer", SET_TIMER,
+                                                                                           "wait", WAIT,
+                                                                                           "repeat-trigger", REPEAT_TRIGGER,
+                                                                                           "create-units", CREATE_UNITS,
+                                                                                           "remove-units", REMOVE_UNITS,
+                                                                                           "give-units", GIVE_UNITS);
+
+    /**
+     * Finds the type id of a standard action by the name a map names it by: {@code victory}, {@code defeat}, {@code display-message},
+     * {@code set-timer}, {@code wait}, {@code repeat-trigger}, {@code create-units}, {@code remove-units} or {@code give-units}.
+     *
+     * @param name the name
+     * @return the type id, or {@link #NO_TYPE} if no standard action has the name
+     */
+    public static int findType(@NotNull String name) {
+        return TYPE_IDS.getOrDefault(name, NO_TYPE);
+    }
+
+    /**
+     * Registers the standard actions in a table of at least {@link #TYPE_COUNT} slots, at the slots of their type ids.
+     *
+     * @param table the table of the actions by type id
+     * @throws IllegalArgumentException if the table is smaller
+     * @throws IllegalStateException    if the table is frozen
+     */
+    public static void register(@NotNull FrozenSlotTable<TriggerAction<StandardTriggerContext, RunningTrigger, ActionRecord>> table) {
+        table.set(VICTORY, (context, trigger, action) -> decide(context, action, PlayerOutcome.VICTORY));
+        table.set(DEFEAT, (context, trigger, action) -> decide(context, action, PlayerOutcome.DEFEAT));
+        table.set(DISPLAY_MESSAGE, StandardTriggerActionUtils::displayMessage);
+        table.set(SET_TIMER, (context, trigger, action) -> {
             context.setTimer(action.getTimer(), action.getAmount());
 
             return true;
         });
-        registry.register(WAIT, StandardTriggerActionUtils::waitTicks);
-        registry.register(REPEAT_TRIGGER, (context, trigger, action) -> {
+        table.set(WAIT, StandardTriggerActionUtils::waitTicks);
+        table.set(REPEAT_TRIGGER, (context, trigger, action) -> {
             trigger.setRepeating(true);
 
             return true;
         });
-        registry.register(CREATE_UNITS, StandardTriggerActionUtils::createUnits);
-        registry.register(REMOVE_UNITS, (context, trigger, action) -> changeUnits(context, action, false));
-        registry.register(GIVE_UNITS, (context, trigger, action) -> changeUnits(context, action, true));
+        table.set(CREATE_UNITS, StandardTriggerActionUtils::createUnits);
+        table.set(REMOVE_UNITS, (context, trigger, action) -> changeUnits(context, action, false));
+        table.set(GIVE_UNITS, (context, trigger, action) -> changeUnits(context, action, true));
     }
 
     private static boolean decide(@NotNull StandardTriggerContext context, @NotNull ActionRecord action, @NotNull PlayerOutcome outcome) {

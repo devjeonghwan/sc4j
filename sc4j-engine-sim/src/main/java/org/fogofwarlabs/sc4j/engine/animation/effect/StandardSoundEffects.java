@@ -12,8 +12,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Arrays;
 
 /**
- * Keeps the sounds the animations of one tick ask for, the engine default {@link SoundEffects}: each with its source entity and the position
- * the source had. The sounds are output of the tick, not game state: they are neither hashed nor snapshotted. A {@link SoundEffectListener}
+ * Keeps the sounds the animations of one tick ask for, the engine default {@link SoundEffects}: each with its source entity and the world
+ * position the source had. The sounds are output of the tick, not game state: they are neither hashed nor snapshotted. A {@link SoundEffectListener}
  * takes them after every tick and plays them through the tick effect journal; the first sound of a later tick drops the sounds no listener took,
  * so a game without a listener keeps at most the sounds of one tick.
  * <p>
@@ -92,7 +92,7 @@ public final class StandardSoundEffects implements SoundEffects {
     }
 
     /**
-     * Returns the world x of a held sound: the position its source had, {@code 0} for a source without position.
+     * Returns the world x of a held sound in world units: the position its source had, {@code 0} for a source without position.
      *
      * @param index the index of the sound, {@code 0} up to {@link #getCount()} minus one
      * @return the world x
@@ -103,7 +103,7 @@ public final class StandardSoundEffects implements SoundEffects {
     }
 
     /**
-     * Returns the world y of a held sound: the position its source had, {@code 0} for a source without position.
+     * Returns the world y of a held sound in world units: the position its source had, {@code 0} for a source without position.
      *
      * @param index the index of the sound, {@code 0} up to {@link #getCount()} minus one
      * @return the world y

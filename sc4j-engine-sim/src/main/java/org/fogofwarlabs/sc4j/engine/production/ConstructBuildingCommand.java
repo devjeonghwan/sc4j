@@ -21,8 +21,8 @@ public final class ConstructBuildingCommand {
      *
      * @param worker            the reference to the worker in the game's unit pool
      * @param buildingTypeIndex the index of the building type in the game content
-     * @param siteX             the x coordinate of the site's center in pixels
-     * @param siteY             the y coordinate of the site's center in pixels
+     * @param siteX             the x coordinate of the site's center in world units
+     * @param siteY             the y coordinate of the site's center in world units
      */
     public ConstructBuildingCommand(@NotNull EntityRef<Unit> worker, int buildingTypeIndex, int siteX, int siteY) {
         this.worker            = worker;
@@ -46,14 +46,14 @@ public final class ConstructBuildingCommand {
     }
 
     /**
-     * @return the x coordinate of the site's center in pixels
+     * @return the x coordinate of the site's center in world units
      */
     public int getSiteX() {
         return this.siteX;
     }
 
     /**
-     * @return the y coordinate of the site's center in pixels
+     * @return the y coordinate of the site's center in world units
      */
     public int getSiteY() {
         return this.siteY;

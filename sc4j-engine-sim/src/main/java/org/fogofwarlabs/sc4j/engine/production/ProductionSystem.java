@@ -110,8 +110,8 @@ public interface ProductionSystem extends GameSystem {
      *
      * @param worker the worker
      * @param type   the building type
-     * @param x      the x coordinate of the site's center in pixels
-     * @param y      the y coordinate of the site's center in pixels
+     * @param x      the x coordinate of the site's center in world units
+     * @param y      the y coordinate of the site's center in world units
      * @return {@code true} if the worker got the order, {@code false} otherwise
      */
     default boolean orderConstruction(@NotNull Unit worker, @NotNull UnitType type, int x, int y) {

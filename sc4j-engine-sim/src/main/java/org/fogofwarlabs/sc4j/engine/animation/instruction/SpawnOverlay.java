@@ -9,6 +9,9 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Creates an overlay, a child visual, at an offset from the animated entity ({@link OverlayEffects#spawnOverlay}) and goes on.
+ * <p>
+ * The offsets are picture-space offsets in pixels of the parent's sprite sheet, not world units: an overlay is drawn on the picture of its
+ * parent, so its offset is a place on that picture rather than on the map and stays the same in every projection.
  */
 public final class SpawnOverlay extends AnimationInstruction {
     private final @NotNull VisualType visualType;
@@ -19,8 +22,8 @@ public final class SpawnOverlay extends AnimationInstruction {
      * Creates a {@link SpawnOverlay} instance.
      *
      * @param visualType the visual type of the overlay
-     * @param offsetX    the horizontal offset from the animated entity
-     * @param offsetY    the vertical offset from the animated entity
+     * @param offsetX    the horizontal offset on the animated entity's picture, in pixels
+     * @param offsetY    the vertical offset on the animated entity's picture, in pixels
      */
     public SpawnOverlay(@NotNull VisualType visualType, int offsetX, int offsetY) {
         this.visualType = visualType;
@@ -36,14 +39,14 @@ public final class SpawnOverlay extends AnimationInstruction {
     }
 
     /**
-     * @return the horizontal offset from the animated entity
+     * @return the horizontal offset on the animated entity's picture, in pixels
      */
     public int getOffsetX() {
         return this.offsetX;
     }
 
     /**
-     * @return the vertical offset from the animated entity
+     * @return the vertical offset on the animated entity's picture, in pixels
      */
     public int getOffsetY() {
         return this.offsetY;

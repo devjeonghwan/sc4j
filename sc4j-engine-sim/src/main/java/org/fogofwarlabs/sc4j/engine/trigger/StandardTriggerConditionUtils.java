@@ -1,10 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.trigger;
 
+import org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.Map;
 
 /**
  * Defines the generic conditions of the standard trigger system: their type ids and their tests. A condition whose player selector names no
@@ -53,23 +56,47 @@ public final class StandardTriggerConditionUtils {
      * The number of standard condition type ids; a mod's own conditions take ids from here on.
      */
     public static final int TYPE_COUNT = 7;
+    /**
+     * The type id {@link #findType} gives a name of no standard condition.
+     */
+    public static final int NO_TYPE = -1;
 
     /**
-     * Registers the standard conditions in a registry of at least {@link #TYPE_COUNT} types.
-     *
-     * @param registry the registry
-     * @throws IllegalArgumentException if the registry is smaller
-     * @throws IllegalStateException    if the registry is frozen
+     * The type ids of the standard conditions by the names a map names them by.
      */
-    public static void register(@NotNull TriggerRegistry<TriggerCondition<StandardTriggerContext, ConditionRecord>> registry) {
-        registry.register(ALWAYS, (context, condition) -> true);
-        registry.register(NEVER, (context, condition) -> false);
-        registry.register(ELAPSED_TICKS, (context, condition) -> condition.getComparison().test(context.getGame().getClock().getGameTime(),
-                                                                                                 condition.getAmount()));
-        registry.register(UNIT_COUNT, StandardTriggerConditionUtils::testUnitCount);
-        registry.register(OPPONENTS_DEFEATED, StandardTriggerConditionUtils::testOpponentsDefeated);
-        registry.register(TIMER, (context, condition) -> condition.getComparison().test(context.getTimer(condition.getTimer()), condition.getAmount()));
-        registry.register(RESOURCE_AMOUNT, StandardTriggerConditionUtils::testResourceAmount);
+    private static final @NotNull Map<@NotNull String, @NotNull Integer> TYPE_IDS = Map.of("always", ALWAYS, "never", NEVER,
+                                                                                           "elapsed-ticks", ELAPSED_TICKS,
+                                                                                           "unit-count", UNIT_COUNT,
+                                                                                           "opponents-defeated", OPPONENTS_DEFEATED,
+                                                                                           "timer", TIMER,
+                                                                                           "resource-amount", RESOURCE_AMOUNT);
+
+    /**
+     * Finds the type id of a standard condition by the name a map names it by: {@code always}, {@code never}, {@code elapsed-ticks},
+     * {@code unit-count}, {@code opponents-defeated}, {@code timer} or {@code resource-amount}.
+     *
+     * @param name the name
+     * @return the type id, or {@link #NO_TYPE} if no standard condition has the name
+     */
+    public static int findType(@NotNull String name) {
+        return TYPE_IDS.getOrDefault(name, NO_TYPE);
+    }
+
+    /**
+     * Registers the standard conditions in a table of at least {@link #TYPE_COUNT} slots, at the slots of their type ids.
+     *
+     * @param table the table of the conditions by type id
+     * @throws IllegalArgumentException if the table is smaller
+     * @throws IllegalStateException    if the table is frozen
+     */
+    public static void register(@NotNull FrozenSlotTable<TriggerCondition<StandardTriggerContext, ConditionRecord>> table) {
+        table.set(ALWAYS, (context, condition) -> true);
+        table.set(NEVER, (context, condition) -> false);
+        table.set(ELAPSED_TICKS, (context, condition) -> condition.getComparison().test(context.getGame().getClock().getGameTime(), condition.getAmount()));
+        table.set(UNIT_COUNT, StandardTriggerConditionUtils::testUnitCount);
+        table.set(OPPONENTS_DEFEATED, StandardTriggerConditionUtils::testOpponentsDefeated);
+        table.set(TIMER, (context, condition) -> condition.getComparison().test(context.getTimer(condition.getTimer()), condition.getAmount()));
+        table.set(RESOURCE_AMOUNT, StandardTriggerConditionUtils::testResourceAmount);
     }
 
     private static boolean testUnitCount(@NotNull StandardTriggerContext context, @NotNull ConditionRecord condition) {

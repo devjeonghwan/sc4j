@@ -10,7 +10,9 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Tests an engine-only trigger system without a mod: its tick phase also runs in paused ticks, the players' triggers run in the system's
@@ -102,29 +104,28 @@ final class TriggerSystemTest {
     private static final class ScriptSystem implements TriggerSystem {
         private final @NotNull ScriptContext context;
         private final @NotNull List<@NotNull Script> scripts;
-        private final @NotNull TriggerRegistry<TriggerCondition<ScriptContext, Operands>> conditions;
-        private final @NotNull TriggerRegistry<TriggerAction<ScriptContext, Script, Operands>> actions;
+        private final @NotNull Map<@NotNull Integer, @NotNull TriggerCondition<ScriptContext, Operands>> conditions;
+        private final @NotNull Map<@NotNull Integer, @NotNull TriggerAction<ScriptContext, Script, Operands>> actions;
 
         private ScriptSystem(@NotNull List<@NotNull String> log, @NotNull List<@NotNull Script> scripts) {
             this.context    = new ScriptContext(log);
             this.scripts    = scripts;
-            this.conditions = new TriggerRegistry<>(CONDITION_COUNT);
-            this.actions    = new TriggerRegistry<>(ACTION_COUNT);
+            this.conditions = new HashMap<>();
+            this.actions    = new HashMap<>();
 
-            this.conditions.register(CONDITION_ALWAYS, (context, condition) -> true);
-            this.conditions.register(CONDITION_TICK_AT_LEAST, (context, condition) -> {
+            this.conditions.put(CONDITION_ALWAYS, (context, condition) -> true);
+            this.conditions.put(CONDITION_TICK_AT_LEAST, (context, condition) -> {
                 context.log.add("tick test " + condition.amount);
 
                 return context.getGame().getClock().getGameTime() >= condition.amount;
             });
-            this.conditions.register(CONDITION_NEVER, (context, condition) -> {
+            this.conditions.put(CONDITION_NEVER, (context, condition) -> {
                 context.log.add("never");
 
                 return false;
             });
-            this.conditions.freeze();
 
-            this.actions.register(ACTION_LOG, (context, trigger, action) -> {
+            this.actions.put(ACTION_LOG, (context, trigger, action) -> {
                 Player player = context.getCurrentPlayer();
 
                 context.log.add("player " + (player != null ? player.getIndex() : -1) + " action " + action.amount + " tick " +
@@ -132,7 +133,7 @@ final class TriggerSystemTest {
 
                 return true;
             });
-            this.actions.register(ACTION_WAIT, (context, trigger, action) -> {
+            this.actions.put(ACTION_WAIT, (context, trigger, action) -> {
                 if (trigger.waitLeft < 0) {
                     trigger.waitLeft = action.amount;
                 }
@@ -147,12 +148,11 @@ final class TriggerSystemTest {
 
                 return true;
             });
-            this.actions.register(ACTION_UNPAUSE, (context, trigger, action) -> {
+            this.actions.put(ACTION_UNPAUSE, (context, trigger, action) -> {
                 context.getGame().getClock().setPaused(false);
 
                 return true;
             });
-            this.actions.freeze();
         }
 
         @Override
@@ -182,7 +182,7 @@ final class TriggerSystemTest {
 
             if (script.cursor == 0) {
                 for (Operands condition : script.conditions) {
-                    TriggerCondition<ScriptContext, Operands> registeredCondition = this.conditions.find(condition.type);
+                    TriggerCondition<ScriptContext, Operands> registeredCondition = this.conditions.get(condition.type);
 
                     if (registeredCondition == null || !registeredCondition.test(this.context, condition)) {
                         return;
@@ -192,7 +192,7 @@ final class TriggerSystemTest {
 
             while (script.cursor < script.actions.length) {
                 Operands action = script.actions[script.cursor];
-                TriggerAction<ScriptContext, Script, Operands> registeredAction = this.actions.find(action.type);
+                TriggerAction<ScriptContext, Script, Operands> registeredAction = this.actions.get(action.type);
 
                 if (registeredAction != null && !registeredAction.execute(this.context, script, action)) {
                     return;

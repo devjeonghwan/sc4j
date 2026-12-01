@@ -41,7 +41,7 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext> {
      * Creates an {@link AttackMoveBehavior} instance without group arrival.
      *
      * @param combat          the combat system of the game
-     * @param arrivalDistance the distance in pixels from the target point within which the order ends, at least {@code 0}
+     * @param arrivalDistance the distance in world units from the target point within which the order ends, at least {@code 0}
      */
     public AttackMoveBehavior(@NotNull StandardCombatSystem combat, int arrivalDistance) {
         this(combat, arrivalDistance, null);
@@ -51,7 +51,7 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext> {
      * Creates an {@link AttackMoveBehavior} instance.
      *
      * @param combat          the combat system of the game
-     * @param arrivalDistance the distance in pixels from the target point within which the order ends, at least {@code 0}
+     * @param arrivalDistance the distance in world units from the target point within which the order ends, at least {@code 0}
      * @param groupArrival    the rule of a unit that arrives with its group, or {@code null} for none
      */
     public AttackMoveBehavior(@NotNull StandardCombatSystem combat, int arrivalDistance, @Nullable GroupArrival groupArrival) {

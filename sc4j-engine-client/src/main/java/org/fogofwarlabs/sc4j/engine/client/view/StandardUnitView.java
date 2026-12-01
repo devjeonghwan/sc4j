@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
@@ -51,7 +52,6 @@ public final class StandardUnitView implements UnitView {
     private final @NotNull Unit unit;
     private final @NotNull UnitBounds bounds;
     private final @NotNull TypeTable<UnitType> unitTypes;
-    private final int fractionBits;
 
     private final @Nullable MotionState motion;
     private final @Nullable OrderSystem orders;
@@ -64,17 +64,14 @@ public final class StandardUnitView implements UnitView {
     /**
      * Creates a {@link StandardUnitView} instance.
      *
-     * @param game         the game of the unit
-     * @param unit         the unit
-     * @param bounds       the bounds of the game's units
-     * @param fractionBits the fraction bits of the unit's hit points and damage layer points (the combat system's fixed-point unit)
+     * @param game the game of the unit
+     * @param unit the unit
      */
-    public StandardUnitView(@NotNull Game game, @NotNull Unit unit, @NotNull UnitBounds bounds, int fractionBits) {
-        this.game           = game;
-        this.unit           = unit;
-        this.bounds         = bounds;
-        this.unitTypes      = game.getContent().getTable(UnitType.KIND);
-        this.fractionBits   = fractionBits;
+    public StandardUnitView(@NotNull Game game, @NotNull Unit unit) {
+        this.game      = game;
+        this.unit      = unit;
+        this.bounds    = game.getUnitBounds();
+        this.unitTypes = game.getContent().getTable(UnitType.KIND);
 
         MovementSystem movement = game.findSystem(MovementSystem.KEY);
         AnimationSystem animation = game.findSystem(AnimationSystem.KEY);
@@ -584,6 +581,6 @@ public final class StandardUnitView implements UnitView {
     }
 
     private int toWholePoints(int points) {
-        return (int) (((long) points + (1L << this.fractionBits) - 1) >> this.fractionBits);
+        return (int) (((long) points + FixedPointUtils.ONE - 1) >> FixedPointUtils.FRACTION_BITS);
     }
 }

@@ -32,7 +32,8 @@ public final class org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch
 }
 
 public final class org.fogofwarlabs.sc4j.engine.math.FixedPointUtils {
-  public static final int DEFAULT_FRACTION_BITS = 8;
+  public static final int FRACTION_BITS = 8;
+  public static final int ONE = 256;
   public static int divide(int, int, int);
   public static int fromInteger(int, int);
   public static int getFraction(int, int);
@@ -44,6 +45,7 @@ public final class org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils {
   public static boolean isWithinDistance(int, int, int, int, int);
   public static int getApproximateDistance(int, int, int, int);
   public static int getDistance(int, int, int, int);
+  public static long getSquaredDistance(int, int, int, int);
   public static long squareRoot(long);
 }
 

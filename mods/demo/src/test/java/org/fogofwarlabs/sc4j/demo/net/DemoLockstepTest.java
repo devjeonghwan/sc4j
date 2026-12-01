@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.demo.game.DemoGameScenario;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
+import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -376,7 +377,7 @@ final class DemoLockstepTest {
 
                     Assertions.assertNotNull(hall);
                     Assertions.assertEquals(0, machine.game.getSystem(ProductionSystem.KEY).getQueueLength(hall), "the queue is empty");
-                    Assertions.assertEquals(DemoGames.START_GOLD, machine.game.getSystem(EconomySystem.KEY).getAmount(player, content.getGold()), "the gold is back");
+                    Assertions.assertEquals(DemoRules.START_GOLD, machine.game.getSystem(EconomySystem.KEY).getAmount(player, content.getGold()), "the gold is back");
                     Assertions.assertEquals(START_WORKERS, workers, "no worker is made");
                 }
             }

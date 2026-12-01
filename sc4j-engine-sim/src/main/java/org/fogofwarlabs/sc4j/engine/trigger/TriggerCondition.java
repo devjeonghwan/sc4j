@@ -3,8 +3,8 @@ package org.fogofwarlabs.sc4j.engine.trigger;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Tests one kind of trigger condition. A mod registers one condition per condition type id of its trigger format in a {@link TriggerRegistry};
- * one instance may serve several types that share their test.
+ * Tests one kind of trigger condition. A mod registers one condition per condition type id of its trigger format in its trigger system (the
+ * standard one keeps them in a {@link org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable} by type id); one instance may serve several types that share their test.
  * <p>
  * A condition is stateless and does not change the game; it may only update the evaluation state of its context (for example a count cache
  * that later conditions of the same evaluation reuse). It runs for every tested condition of every evaluated trigger, so it allocates nothing

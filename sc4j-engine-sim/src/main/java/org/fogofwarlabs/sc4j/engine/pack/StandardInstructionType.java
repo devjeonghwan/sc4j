@@ -184,7 +184,8 @@ enum StandardInstructionType implements PackInstructionType {
         }
     },
     /**
-     * {@code {"spawnOverlay": id, "x": dx, "y": dy}}: {@link SpawnOverlay} of a visual type by content id; the offsets default to {@code 0}.
+     * {@code {"spawnOverlay": id, "x": dx, "y": dy}}: {@link SpawnOverlay} of a visual type by content id; the offsets are pixels on the
+     * parent's picture and default to {@code 0}.
      */
     SPAWN_OVERLAY("spawnOverlay") {
         /**

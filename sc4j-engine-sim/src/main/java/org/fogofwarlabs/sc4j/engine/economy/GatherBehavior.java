@@ -38,7 +38,7 @@ public final class GatherBehavior implements OrderBehavior<OrderContext> {
      *
      * @param harvest     the harvest system of the game
      * @param returnOrder the order type a worker gets to bring what it gathered to a drop-off
-     * @param searchRange the distance in pixels from the order's target point within which a worker looks for another container
+     * @param searchRange the distance in world units from the order's target point within which a worker looks for another container
      */
     public GatherBehavior(@NotNull StandardHarvestSystem harvest, @NotNull OrderType returnOrder, int searchRange) {
         this.harvest     = harvest;

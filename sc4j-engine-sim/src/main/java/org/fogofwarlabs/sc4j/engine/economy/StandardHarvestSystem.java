@@ -23,6 +23,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
+import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.jetbrains.annotations.NotNull;
@@ -33,10 +34,10 @@ import java.util.List;
 /**
  * Holds the resources of containers and workers in unit columns and carries out the gathering and delivery steps of the engine
  * {@link GatherBehavior} and {@link ReturnResourcesBehavior}: the engine default {@link HarvestSystem}. A mod registers it under
- * {@link HarvestSystem#KEY} with the bounds of its units and the reach of its workers and registers the two behaviors for its gather and return
- * orders; the system declares its unit columns ({@link #declareColumns}).
+ * {@link HarvestSystem#KEY} with the reach of its workers and registers the two behaviors for its gather and return orders; the system declares
+ * its unit columns ({@link #declareColumns}) and measures the reach between the unit bounds of the game ({@link Game#getUnitBounds()}).
  * {@snippet :
- * builder.useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(context.require(TableUnitBounds.KEY), 4))
+ * builder.useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(4))
  *        .addHook(CollisionSystem.BLOCKING, context -> (StandardHarvestSystem) context.require(HarvestSystem.KEY));
  *}
  * <p>
@@ -97,10 +98,6 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
      */
     private static final int MINIMUM_GATHER_AMOUNT = 1;
 
-    private static long squareDistance(long horizontal, long vertical) {
-        return horizontal * horizontal + vertical * vertical;
-    }
-
     private static <T> @NotNull T requireAttached(@Nullable T value) {
         if (value == null) {
             throw Exceptions.newIllegalStateException("The standard harvest system is not attached.");
@@ -109,9 +106,9 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
         return value;
     }
 
-    private final @NotNull UnitBounds bounds;
     private final int reach;
 
+    private @Nullable UnitBounds bounds;
     private @Nullable Game game;
     private @Nullable EntityPool<Unit> units;
     private @Nullable TypeTable<UnitType> unitTypes;
@@ -134,19 +131,18 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
     /**
      * Creates a {@link StandardHarvestSystem} instance; it serves nothing until it is attached.
      *
-     * @param bounds reads the bounds of a unit, for the reach of workers
-     * @param reach  the largest gap in world units between a worker's bounds and a container's or drop-off's bounds at which it gathers or
-     *               delivers, at least {@code 0}
+     * @param reach the largest gap in world units between a worker's bounds and a container's or drop-off's bounds at which it gathers or
+     *              delivers, at least {@code 0}
      * @throws IllegalArgumentException if the reach is negative
      */
-    public StandardHarvestSystem(@NotNull UnitBounds bounds, int reach) {
+    public StandardHarvestSystem(int reach) {
         if (reach < 0) {
             throw Exceptions.newIllegalArgumentException("Invalid gathering reach: {0}", reach);
         }
 
-        this.bounds = bounds;
-        this.reach  = reach;
+        this.reach = reach;
 
+        this.bounds               = null;
         this.game                 = null;
         this.units                = null;
         this.unitTypes            = null;
@@ -186,7 +182,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit pool with this system's columns, the unit type table, the resource kinds of the content and the table columns of the harvest
+     * Binds the unit bounds of the game, the unit pool with this system's columns, the unit type table, the resource kinds of the content and the table columns of the harvest
      * rates, tags and accepted resources.
      *
      * @param game the game
@@ -198,6 +194,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
         TypeTable<UnitType> unitTable = game.getContent().getTable(UnitType.KIND);
         TypeTable<ResourceKind> kindTable = game.getContent().getTable(ResourceKind.KIND);
 
+        this.bounds               = game.getUnitBounds();
         this.game                 = game;
         this.units                = pool;
         this.unitTypes            = unitTable;
@@ -286,7 +283,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
      * @param kind  the kind of resource, or {@code null} for any
      * @param x     the x coordinate of the point
      * @param y     the y coordinate of the point
-     * @param range the largest distance in pixels from the point
+     * @param range the largest distance in world units from the point
      * @return the container, the first in slot order among equally near ones, or {@code null} if none is within the range
      * @throws IllegalStateException if the system is not attached
      */
@@ -306,7 +303,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
                 continue;
             }
 
-            long distance = squareDistance(candidate.getPositionX() - x, candidate.getPositionY() - y);
+            long distance = IntegerMathUtils.getSquaredDistance(candidate.getPositionX(), candidate.getPositionY(), x, y);
 
             if (distance <= nearestDistance && (nearest == null || distance < nearestDistance)) {
                 nearest         = candidate;
@@ -340,7 +337,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
      * @return {@code true} if the gap between their bounds is at most the reach, {@code false} otherwise
      */
     public boolean isInReach(@NotNull Unit worker, @NotNull Unit target) {
-        return this.bounds.getGap(worker, target) <= this.reach;
+        return requireAttached(this.bounds).getGap(worker, target) <= this.reach;
     }
 
     /**
@@ -474,7 +471,8 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
                 continue;
             }
 
-            long distance = squareDistance(candidate.getPositionX() - worker.getPositionX(), candidate.getPositionY() - worker.getPositionY());
+            long distance = IntegerMathUtils.getSquaredDistance(candidate.getPositionX(), candidate.getPositionY(), worker.getPositionX(),
+                                                                worker.getPositionY());
 
             if (distance < nearestDistance) {
                 nearest         = candidate;

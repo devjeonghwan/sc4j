@@ -7,7 +7,6 @@ import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
-import org.fogofwarlabs.sc4j.engine.content.property.CollisionShapeProperty;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
@@ -28,6 +27,7 @@ import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
+import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
@@ -39,6 +39,7 @@ import org.fogofwarlabs.sc4j.engine.rules.combat.TargetFilter;
 import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
+import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitList;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
@@ -57,13 +58,14 @@ import java.util.List;
  * builder.useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setSplashTargets(SplashTargets.ALL).build());
  *}
  * <p>
- * Hit points are a unit column of this system with eight fraction bits ({@link #FRACTION_BITS}), as are the points of the damage layers; the table
+ * Hit points are a unit column of this system in the engine's fixed-point format ({@link FixedPointUtils#FRACTION_BITS}), as are the points of
+ * the damage layers; the table
  * values are whole points. A unit is an enemy of another when its owner treats the other's owner as an enemy ({@link PlayerRelations#isEnemy}); a
  * unit without owner is nobody's enemy. A unit can attack only a target its owner detects ({@link VisibilitySystem#isDetected}), when the game has a
  * visibility system. A unit attacks a target with the first mount of its type ({@link UnitProperties#WEAPONS}) whose weapon filter
  * ({@link WeaponProperties#TARGETS}) and mount filter both select the target's type, by its movement layer ({@link UnitProperties#MOVEMENT_LAYER})
- * and tags ({@link UnitProperties#TAGS}); a unit without type is never a target. The range is the Euclidean distance between the collision boxes of
- * the two unit types around the unit positions ({@link UnitProperties#COLLISION}, {@code 0} when they touch; a unit without type is its position),
+ * and tags ({@link UnitProperties#TAGS}); a unit without type is never a target. The range is the Euclidean distance between the bounds of the
+ * two units ({@link Game#getUnitBounds()}, {@code 0} when they touch),
  * from the weapon's minimum range up to its maximum range after the {@link Stat#WEAPON_RANGE} modifiers. Each mount of a unit has its own cooldown in
  * its unit column ({@link #getReadyTickColumn}); a mount fires when its column says it is ready, and is ready again after the weapon's cooldown after
  * the {@link Stat#WEAPON_COOLDOWN} modifiers, at least one tick. A unit acquires the nearest unit it can attack within its target acquisition range
@@ -92,10 +94,6 @@ import java.util.List;
  * registration order. Its state is the engine unit fields and its unit columns, which the unit pool mixes into the state hash.
  */
 public final class StandardCombatSystem implements CombatSystem, UnitLifecycleListener {
-    /**
-     * The number of fraction bits of hit points, damage layer points and damage.
-     */
-    public static final int FRACTION_BITS = 8;
     /**
      * The point a weapon hit's damage after armor is changed at by the weapon's damage kind ({@link HookComposition#CHAINED}; the first hook
      * receives the damage after armor). It runs only for a weapon with a damage kind.
@@ -166,7 +164,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
         /**
          * Sets the smallest damage a hit deals to the hit points when no damage layer absorbed any of it.
          *
-         * @param minimumDamage the damage with {@link #FRACTION_BITS} fraction bits, at least {@code 0}
+         * @param minimumDamage the damage with {@link FixedPointUtils#FRACTION_BITS} fraction bits, at least {@code 0}
          * @return this instance for chaining
          * @throws IllegalArgumentException if the damage is negative
          */
@@ -230,7 +228,6 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
 
     private @Nullable IntColumn layers;
     private @Nullable IntColumn tags;
-    private @Nullable IntColumn collisions;
     private @Nullable IntColumn targetAcquisitionRanges;
     private @Nullable IntColumn armors;
     private @Nullable TypeTable<WeaponType> weapons;
@@ -243,6 +240,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
     private @Nullable IntColumn killCounts;
     private @Nullable IntColumn hitPoints;
 
+    private @Nullable UnitBounds bounds;
     private @Nullable HookList<DamageScaleHook> damageScaleHooks;
     private @Nullable HookList<MissHook> missHooks;
     private @Nullable VisibilitySystem visibility;
@@ -275,7 +273,6 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
 
         this.layers                  = null;
         this.tags                    = null;
-        this.collisions              = null;
         this.targetAcquisitionRanges = null;
         this.armors                  = null;
         this.weapons                 = null;
@@ -288,6 +285,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
         this.killCounts     = null;
         this.hitPoints      = null;
 
+        this.bounds           = null;
         this.damageScaleHooks = null;
         this.missHooks        = null;
         this.visibility       = null;
@@ -400,7 +398,6 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
 
         this.layers                  = unitTable.getColumn(UnitProperties.MOVEMENT_LAYER);
         this.tags                    = unitTable.getColumn(UnitProperties.TAGS);
-        this.collisions              = unitTable.getColumn(UnitProperties.COLLISION);
         this.targetAcquisitionRanges = unitTable.getColumn(UnitProperties.TARGET_ACQUISITION_RANGE);
         this.armors                  = unitTable.getColumn(UnitProperties.ARMOR);
         this.weapons                 = weaponTable;
@@ -413,6 +410,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
         this.killCounts     = game.getPool(Unit.KIND).getColumn(KILL_COUNT);
         this.hitPoints      = game.getPool(Unit.KIND).getColumn(HIT_POINTS);
 
+        this.bounds           = game.getUnitBounds();
         this.damageScaleHooks = game.getHooks(DAMAGE_SCALE);
         this.missHooks        = game.getHooks(MISS);
         this.visibility       = game.findSystem(VisibilitySystem.KEY);
@@ -426,7 +424,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
      * Returns the hit points of a unit, which this system keeps per unit.
      *
      * @param unit the unit
-     * @return the hit points with eight fraction bits ({@link #FRACTION_BITS})
+     * @return the hit points in the engine's fixed-point format ({@link FixedPointUtils#FRACTION_BITS})
      * @throws IllegalStateException if the system is not attached
      */
     @Override
@@ -438,7 +436,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
      * Sets the hit points of a unit, for a unit that is placed, built or healed; damage goes through {@link #dealDamage}.
      *
      * @param unit      the unit
-     * @param hitPoints the hit points with eight fraction bits ({@link #FRACTION_BITS})
+     * @param hitPoints the hit points in the engine's fixed-point format ({@link FixedPointUtils#FRACTION_BITS})
      * @throws IllegalStateException if the system is not attached
      */
     @Override
@@ -469,7 +467,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
         int modified = requireAttached(this.rules).apply(Stat.HIT_POINTS, requireAttached(this.unitQuery).set(owner, type, type, unit), hitPoints);
         List<DamageLayer> damageLayers = requireAttached(this.rules).getDamageLayers(type);
 
-        this.setHitPoints(unit, modified << FRACTION_BITS);
+        this.setHitPoints(unit, modified << FixedPointUtils.FRACTION_BITS);
 
         for (int index = 0; index < damageLayers.size(); index++) {
             DamageLayer layer = damageLayers.get(index);
@@ -529,39 +527,14 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
             maximumRange = this.getWeaponStat(Stat.WEAPON_RANGE, owner, weapon, unit, (int) maximumRange);
         }
 
-        int typeIndex = this.getTypeIndex(unit);
-        int targetTypeIndex = this.getTypeIndex(targetUnit);
-        long distanceX = Math.max(0, Math.max(this.getEdge(targetUnit, targetTypeIndex, CollisionShapeProperty.LEFT_OFFSET, -1) -
-                                              this.getEdge(unit, typeIndex, CollisionShapeProperty.RIGHT_OFFSET, 1),
-                                              this.getEdge(unit, typeIndex, CollisionShapeProperty.LEFT_OFFSET, -1) -
-                                              this.getEdge(targetUnit, targetTypeIndex, CollisionShapeProperty.RIGHT_OFFSET, 1)));
-        long distanceY = Math.max(0, Math.max(this.getEdge(targetUnit, targetTypeIndex, CollisionShapeProperty.UP_OFFSET, -1) -
-                                              this.getEdge(unit, typeIndex, CollisionShapeProperty.DOWN_OFFSET, 1),
-                                              this.getEdge(unit, typeIndex, CollisionShapeProperty.UP_OFFSET, -1) -
-                                              this.getEdge(targetUnit, targetTypeIndex, CollisionShapeProperty.DOWN_OFFSET, 1)));
+        UnitBounds bounds = requireAttached(this.bounds);
+        long distanceX = Math.max(0L, Math.max((long) bounds.getLeft(targetUnit) - bounds.getRight(unit),
+                                               (long) bounds.getLeft(unit) - bounds.getRight(targetUnit)));
+        long distanceY = Math.max(0L, Math.max((long) bounds.getTop(targetUnit) - bounds.getBottom(unit),
+                                               (long) bounds.getTop(unit) - bounds.getBottom(targetUnit)));
         long distanceSquare = distanceX * distanceX + distanceY * distanceY;
 
         return distanceSquare >= minimumRange * minimumRange && distanceSquare <= maximumRange * maximumRange;
-    }
-
-    /**
-     * Returns one edge of a unit's collision box: its position plus or minus one extent of its type's collision shape.
-     *
-     * @param unit      the unit
-     * @param typeIndex the unit type index, or {@link TypeRegistry#NO_INDEX} for a unit without type, whose box is its position
-     * @param offset    the offset of the extent in a row of the collision column
-     * @param sign      {@code -1} for the left and top edges, {@code 1} for the right and bottom edges
-     * @return the coordinate of the edge
-     */
-    private int getEdge(@NotNull Unit unit, int typeIndex, int offset, int sign) {
-        boolean horizontal = offset == CollisionShapeProperty.LEFT_OFFSET || offset == CollisionShapeProperty.RIGHT_OFFSET;
-        int position = horizontal ? unit.getPositionX() : unit.getPositionY();
-
-        if (typeIndex == TypeRegistry.NO_INDEX) {
-            return position;
-        }
-
-        return position + sign * requireAttached(this.collisions).get(typeIndex * CollisionShapeProperty.VALUE_COUNT + offset);
     }
 
     /**
@@ -977,7 +950,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
             damage = this.getWeaponStat(Stat.WEAPON_DAMAGE, attackerOwner, weapon, attackerUnit, damage);
         }
 
-        damage = (damage * weaponTable.get(WeaponProperties.DAMAGE_FACTOR, weapon) << FRACTION_BITS) * share / PERCENT;
+        damage = (damage * weaponTable.get(WeaponProperties.DAMAGE_FACTOR, weapon) << FixedPointUtils.FRACTION_BITS) * share / PERCENT;
 
         DamageKind damageKind = weaponTable.get(WeaponProperties.DAMAGE_KIND, weapon);
         int absorbed = 0;
@@ -1001,7 +974,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
         int baseArmor = targetTypeIndex != TypeRegistry.NO_INDEX ? requireAttached(this.armors).get(targetTypeIndex) : 0;
         int armor = (targetOwner != null && targetType != null
                      ? this.getUnitStat(Stat.ARMOR, targetOwner, targetType, targetUnit, baseArmor)
-                     : baseArmor) << FRACTION_BITS;
+                     : baseArmor) << FixedPointUtils.FRACTION_BITS;
 
         damage = damage > armor ? damage - armor : 0;
 

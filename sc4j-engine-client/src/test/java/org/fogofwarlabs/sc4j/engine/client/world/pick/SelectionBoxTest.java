@@ -194,7 +194,8 @@ final class SelectionBoxTest {
     void selection_box_and_picker_find_units_through_the_isometric_projection() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameView view = skirmish.getView();
-        IsometricProjection projection = new IsometricProjection(view.getTerrain().getTileSize(), ISOMETRIC_TILE_WIDTH, ISOMETRIC_TILE_HEIGHT);
+        int tileSize = view.getTerrain().getTileGrid().getCellWidth();
+        IsometricProjection projection = new IsometricProjection(tileSize, ISOMETRIC_TILE_WIDTH, ISOMETRIC_TILE_HEIGHT);
         Camera camera = new Camera(projection, view.getMapWidth(), view.getMapHeight());
         WorldPicker picker = new WorldPicker(view, camera);
         OrderedSelection selection = new OrderedSelection(CAPACITY);

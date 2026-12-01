@@ -102,6 +102,6 @@ final class HookRegistryTest {
     private static @NotNull SystemContext createContext() {
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).build();
 
-        return new SystemRegistry().createSystems(setup).createContext(setup);
+        return new SystemRegistry().createSystems(setup, null).createContext(setup, null);
     }
 }

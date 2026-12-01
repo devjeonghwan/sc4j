@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.map.grid.CellRange;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
@@ -52,6 +53,7 @@ public final class PlacementLayer implements WorldLayer {
 
     private final float @NotNull [] corners;
     private final @NotNull List<@NotNull Unit> nearbyUnits;
+    private final @NotNull CellRange footprintTiles;
 
     private @Nullable PlacementGhost ghost;
 
@@ -73,8 +75,9 @@ public final class PlacementLayer implements WorldLayer {
         this.view   = view;
         this.picker = picker;
 
-        this.corners     = new float[WorldProjection.OUTLINE_LENGTH];
-        this.nearbyUnits = new ArrayList<>();
+        this.corners        = new float[WorldProjection.OUTLINE_LENGTH];
+        this.nearbyUnits    = new ArrayList<>();
+        this.footprintTiles = new CellRange();
 
         this.ghost = null;
 
@@ -183,11 +186,15 @@ public final class PlacementLayer implements WorldLayer {
         int right = this.left + this.footprintWidth - 1;
         int bottom = this.top + this.footprintHeight - 1;
 
+        CellRange range = this.footprintTiles;
+
         this.findBlockers();
 
-        for (int row = tiles.findRow(this.left, this.top); row <= tiles.findRow(right, bottom); row++) {
-            for (int column = tiles.findColumn(this.left, this.top); column <= tiles.findColumn(right, bottom); column++) {
-                if (!this.isTileBuildable(column, row)) {
+        range.set(tiles, this.left, this.top, right, bottom);
+
+        for (int row = range.getFirstRow(); row <= range.getLastRow(); row++) {
+            for (int column = range.getFirstColumn(); column <= range.getLastColumn(); column++) {
+                if (tiles.overlaps(column, row, this.left, this.top, right, bottom) && !this.isTileBuildable(column, row)) {
                     return false;
                 }
             }
@@ -216,11 +223,18 @@ public final class PlacementLayer implements WorldLayer {
         int halfWidth = tiles.getCellWidth() / HALF_DIVISOR;
         int halfHeight = tiles.getCellHeight() / HALF_DIVISOR;
         boolean buildable = true;
+        CellRange range = this.footprintTiles;
 
         this.findBlockers();
 
-        for (int row = tiles.findRow(this.left, this.top); row <= tiles.findRow(right, bottom); row++) {
-            for (int column = tiles.findColumn(this.left, this.top); column <= tiles.findColumn(right, bottom); column++) {
+        range.set(tiles, this.left, this.top, right, bottom);
+
+        for (int row = range.getFirstRow(); row <= range.getLastRow(); row++) {
+            for (int column = range.getFirstColumn(); column <= range.getLastColumn(); column++) {
+                if (!tiles.overlaps(column, row, this.left, this.top, right, bottom)) {
+                    continue;
+                }
+
                 int centerX = tiles.getCenterX(column, row);
                 int centerY = tiles.getCenterY(column, row);
                 boolean tileBuildable = this.isTileBuildable(column, row);

@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.engine.map;
+package org.fogofwarlabs.sc4j.engine.map.format.json;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;

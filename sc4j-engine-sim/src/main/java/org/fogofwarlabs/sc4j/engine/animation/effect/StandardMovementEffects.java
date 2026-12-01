@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.entity.PositionedEntity;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.movement.MotionModel;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
@@ -91,7 +92,7 @@ public final class StandardMovementEffects implements MovementEffects {
         int positionY = entity.getPositionY() + this.motionModel.getVectorY(direction, distance);
 
         entity.setPosition(positionX, positionY);
-        motion.setFixedPositionX(entity, positionX << MotionModel.FRACTION_BITS);
-        motion.setFixedPositionY(entity, positionY << MotionModel.FRACTION_BITS);
+        motion.setFixedPositionX(entity, positionX << FixedPointUtils.FRACTION_BITS);
+        motion.setFixedPositionY(entity, positionY << FixedPointUtils.FRACTION_BITS);
     }
 }

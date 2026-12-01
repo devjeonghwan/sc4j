@@ -73,8 +73,8 @@ public final class ConstructBuildingCommandType implements CommandType<Construct
      * @param game   the game the worker belongs to
      * @param worker the worker
      * @param type   the building type
-     * @param siteX  the x coordinate of the site's center in pixels
-     * @param siteY  the y coordinate of the site's center in pixels
+     * @param siteX  the x coordinate of the site's center in world units
+     * @param siteY  the y coordinate of the site's center in world units
      * @return the created {@link ConstructBuildingCommand} instance
      */
     public @NotNull ConstructBuildingCommand create(@NotNull Game game, @NotNull Unit worker, @NotNull UnitType type, int siteX, int siteY) {

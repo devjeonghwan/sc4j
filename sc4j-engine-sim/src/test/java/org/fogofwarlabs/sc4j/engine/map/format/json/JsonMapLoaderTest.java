@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.engine.map;
+package org.fogofwarlabs.sc4j.engine.map.format.json;
 
 import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
@@ -8,8 +8,13 @@ import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
+import org.fogofwarlabs.sc4j.engine.map.PreplacedUnit;
+import org.fogofwarlabs.sc4j.engine.map.grid.IsometricGridTopology;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
+import org.fogofwarlabs.sc4j.engine.trigger.Comparison;
 import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerActionUtils;
 import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerConditionUtils;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerDefinition;
@@ -27,9 +32,28 @@ import java.util.List;
  */
 final class JsonMapLoaderTest {
     private static final @NotNull String MINIMAL_MAP = """
-                                                       {"format": "sc4j-map", "version": 1, "name": "tiny", "tileset": "meadow", "tileSize": 32, "walkCellSize": 8, "width": 2,
-                                                        "height": 2, "neutralSlot": 2, "terrain": {"legend": {".": {}, "#": {"walkable": false}}, "rows": [".#", ".."]}%s}
+                                                       {"format": "sc4j-map", "version": 1, "name": "tiny", "tileset": "meadow",
+                                                        "grid": {"shape": "square", "cellWidth": 32, "cellHeight": 32, "columns": 2, "rows": 2,
+                                                                 "walkDivisions": 4},
+                                                        "neutralSlot": 2,
+                                                        "terrain": {"legend": {".": {"passable": ["sc4j:ground"], "buildable": true}, "#": {}},
+                                                                    "rows": [".#", ".."]}%s}
                                                        """;
+
+    private static final @NotNull String ISOMETRIC_MAP = """
+                                                         {"format": "sc4j-map", "version": 1, "name": "atoll", "tileset": "sea",
+                                                          "grid": {"shape": "isometric", "cellWidth": 64, "cellHeight": 32, "columns": 3, "rows": 2,
+                                                                   "walkDivisions": 2},
+                                                          "neutralSlot": 2,
+                                                          "terrain": {"legend": {".": {"passable": ["sc4j:ground"], "buildable": true},
+                                                                                 "~": {"passable": ["test:naval"], "elevation": 0},
+                                                                                 "#": {"elevation": 3}},
+                                                                      "rows": [".~#", "~~."]},
+                                                          "startLocations": [{"slot": 0, "x": 96, "y": 32}],
+                                                          "triggers": [{"players": "all",
+                                                                        "conditions": [{"type": "elapsed-ticks", "comparison": "at-most", "amount": 5}],
+                                                                        "actions": [{"type": "victory"}]}]}
+                                                         """;
 
     private static final int SCOUT_HIT_POINTS = 55;
 
@@ -49,28 +73,36 @@ final class JsonMapLoaderTest {
         this.content.register(mine);
         this.content.register(this.scout);
         this.content.register(this.gold);
+        this.content.register(new MovementLayer(ContentId.of("test", "naval")));
     }
 
     @Test
     void read_should_return_the_model_of_the_skirmish_map() throws IOException {
         MapModel map = this.loader.read(MapTestResources.read(MapTestResources.TWIN_ROCKS), MapTestResources.TWIN_ROCKS);
         TerrainGrid terrain = map.getTerrain();
-        StandardMapData data = map.requireModData(StandardMapData.class);
+        StandardMapData data = map.get(StandardMapData.KEY);
+        List<PreplacedUnit> units = map.getPreplacedUnits();
 
-        Assertions.assertEquals("meadow", map.getTilesetName());
-        Assertions.assertEquals(48, terrain.getWidth());
-        Assertions.assertTrue(terrain.isWalkable(10 * 4, 10 * 4));
-        Assertions.assertFalse(terrain.isWalkable(20 * 4, 20 * 4));
+        Assertions.assertEquals("Twin Rocks", map.getName());
+        Assertions.assertEquals("meadow", data.getTilesetName());
+        Assertions.assertSame(terrain.getTileGrid(), map.getTopology());
+        Assertions.assertEquals(48, terrain.getTileGrid().getColumnCount());
+        Assertions.assertEquals(32, terrain.getTileGrid().getCellWidth());
+        Assertions.assertEquals(8, terrain.getWalkGrid().getCellWidth());
+        Assertions.assertTrue(terrain.isPassable(MovementLayer.GROUND, 10 * 4, 10 * 4));
+        Assertions.assertFalse(terrain.isPassable(MovementLayer.GROUND, 20 * 4, 20 * 4));
         Assertions.assertEquals(1, terrain.getElevation(20 * 4, 20 * 4));
         Assertions.assertFalse(terrain.isBuildable(0, 5));
         Assertions.assertTrue(terrain.isBuildable(5, 5));
         Assertions.assertEquals(2, map.getStartLocations().size());
         Assertions.assertEquals(1, map.getStartLocations().get(1).getSlotIndex());
-        Assertions.assertSame(this.scout, map.getPreplacedUnits().getFirst().getType());
-        Assertions.assertEquals("Twin Rocks", data.getName());
         Assertions.assertEquals(2, data.getNeutralSlotIndex());
-        Assertions.assertEquals(4, data.getResources().size());
-        Assertions.assertSame(this.gold, data.getResources().getFirst().getKind());
+        Assertions.assertEquals(5, units.size());
+        Assertions.assertEquals(4, units.stream().filter(unit -> unit.getResourceKind() != null).count());
+        Assertions.assertSame(this.gold, units.getFirst().getResourceKind());
+        Assertions.assertEquals(data.getNeutralSlotIndex(), units.getFirst().getOwnerSlotIndex());
+        Assertions.assertSame(this.scout, units.getLast().getType());
+        Assertions.assertNull(units.getLast().getResourceKind());
         Assertions.assertNotNull(data.findLocation("center"));
 
         List<TriggerDefinition> triggers = data.getTriggers();
@@ -86,7 +118,7 @@ final class JsonMapLoaderTest {
     @Test
     void read_should_read_a_repeating_trigger_and_its_repeat_action() throws IOException {
         TriggerDefinition trigger = this.read(", \"triggers\": [{\"players\": \"all\", \"repeating\": true, \"actions\": [{\"type\": \"repeat-trigger\"}]}]")
-                                        .requireModData(StandardMapData.class)
+                                        .get(StandardMapData.KEY)
                                         .getTriggers()
                                         .getFirst();
 
@@ -104,7 +136,7 @@ final class JsonMapLoaderTest {
 
     @Test
     void read_should_keep_the_tile_codes_of_the_terrain_rows() throws IOException {
-        TileCodeGrid codes = this.read("").requireModData(StandardMapData.class).getTileCodes();
+        TileCodeGrid codes = this.read("").get(StandardMapData.KEY).getTileCodes();
 
         Assertions.assertEquals(2, codes.getWidth());
         Assertions.assertEquals(2, codes.getHeight());
@@ -118,16 +150,16 @@ final class JsonMapLoaderTest {
     void read_should_apply_content_settings_through_the_schema() throws IOException {
         String settings = ", \"content\": {\"units\": {\"test:scout\": {\"hitPoints\": 55, \"movementLayer\": \"sc4j:air\"}}},"
                           + " \"playerContent\": [{\"slot\": 1, \"units\": {\"test:scout\": {\"available\": false}}}]";
-        StandardMapData data = this.read(settings).requireModData(StandardMapData.class);
+        MapModel map = this.read(settings);
         GameContent content = GameContent.create(this.content.build(), 2);
 
-        data.getContentSettings().apply(content);
+        map.getContentSettings().apply(content);
 
         Assertions.assertEquals(SCOUT_HIT_POINTS, content.getTable(UnitType.KIND).get(UnitProperties.HIT_POINTS, this.scout));
         Assertions.assertSame(MovementLayer.AIR, content.getTable(UnitType.KIND).get(UnitProperties.MOVEMENT_LAYER, this.scout));
         Assertions.assertTrue(content.getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_AVAILABLE, new Player(0), this.scout));
         Assertions.assertFalse(content.getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_AVAILABLE, new Player(1), this.scout));
-        Assertions.assertTrue(this.read("").requireModData(StandardMapData.class).getContentSettings().isEmpty());
+        Assertions.assertTrue(this.read("").getContentSettings().isEmpty());
 
         this.assertBroken(", \"content\": {\"castles\": {}}", "content.castles");
         this.assertBroken(", \"content\": {\"units\": {\"test:scout\": {\"speed\": 1}}}", "content.units.test:scout.speed");
@@ -136,10 +168,10 @@ final class JsonMapLoaderTest {
 
     @Test
     void read_should_name_the_broken_field_of_a_map() throws IOException {
-        Assertions.assertEquals(2, this.read("").getTerrain().getHeight());
+        Assertions.assertEquals(2, this.read("").getTerrain().getTileGrid().getRowCount());
 
         this.assertBroken(", \"units\": [{\"type\": \"castle\", \"slot\": 0, \"x\": 1, \"y\": 1}]", "units[0].type");
-        this.assertBroken(", \"units\": [{\"type\": \"test:scout\", \"slot\": 0, \"x\": 64, \"y\": 1}]", "units[0].x");
+        this.assertBroken(", \"units\": [{\"type\": \"test:scout\", \"slot\": 0, \"x\": 64, \"y\": 1}]", "units[0]: the position");
         this.assertBroken(", \"extra\": 1", "extra");
         this.assertBroken(", \"triggers\": [{\"players\": \"all\", \"actions\": [{\"type\": \"explode\"}]}]", "triggers[0].actions[0].type");
         this.assertBroken(", \"triggers\": [{\"players\": [], \"actions\": []}]", "triggers[0].players");
@@ -150,6 +182,32 @@ final class JsonMapLoaderTest {
         IOException format = Assertions.assertThrows(IOException.class, () -> this.loader.read(otherFormat, "other.json"));
 
         Assertions.assertTrue(format.getMessage().contains("sc4j-map"));
+    }
+
+    @Test
+    void read_should_build_an_isometric_terrain_with_a_passability_per_movement_layer() throws IOException {
+        MapModel map = this.loader.read(ISOMETRIC_MAP.getBytes(StandardCharsets.UTF_8), "atoll.json");
+        TerrainGrid terrain = map.getTerrain();
+        MovementLayer naval = this.content.getTypes(MovementLayer.KIND).find(ContentId.of("test", "naval"));
+        TriggerDefinition trigger = map.get(StandardMapData.KEY).getTriggers().getFirst();
+
+        Assertions.assertNotNull(naval);
+        Assertions.assertInstanceOf(IsometricGridTopology.class, map.getTopology());
+        Assertions.assertEquals(3, map.getTopology().getColumnCount());
+        Assertions.assertEquals(6, terrain.getWalkGrid().getColumnCount());
+        Assertions.assertEquals(map.getTopology().getWorldWidth(), terrain.getWalkGrid().getWorldWidth());
+        Assertions.assertTrue(terrain.isPassable(MovementLayer.GROUND, 1, 1));
+        Assertions.assertFalse(terrain.isPassable(naval, 1, 1));
+        Assertions.assertTrue(terrain.isPassable(naval, 2, 0));
+        Assertions.assertFalse(terrain.isPassable(MovementLayer.GROUND, 2, 0));
+        Assertions.assertFalse(terrain.isPassable(naval, 4, 0));
+        Assertions.assertEquals(3, terrain.getElevation(5, 1));
+        Assertions.assertTrue(terrain.isBuildable(0, 0));
+        Assertions.assertFalse(terrain.isBuildable(1, 0));
+        Assertions.assertEquals(0, map.findStartLocation(0).getSlotIndex());
+        Assertions.assertEquals(StandardTriggerConditionUtils.ELAPSED_TICKS, trigger.getConditions().getFirst().getType());
+        Assertions.assertEquals(StandardTriggerActionUtils.VICTORY, trigger.getActions().getFirst().getType());
+        Assertions.assertSame(Comparison.AT_MOST, trigger.getConditions().getFirst().getComparison());
     }
 
     private @NotNull MapModel read(@NotNull String extra) throws IOException {

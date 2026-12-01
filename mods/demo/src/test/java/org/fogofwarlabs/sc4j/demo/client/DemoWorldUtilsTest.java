@@ -8,7 +8,6 @@ import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.StandardGameView;
 import org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprite;
-import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -16,7 +15,6 @@ import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TileShape;
-import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -69,8 +67,7 @@ final class DemoWorldUtilsTest {
             Game game = scenario.getGames().createGame(setup);
             MapModel map = scenario.getMaps().require(setup);
             DetailSet<TileGraphics> tiles = DemoWorldUtils.loadTileGraphics(scenario.getContent(), map);
-            GameView view = new StandardGameView(game, null, map.getTerrain(), game.getSystem(TableUnitBounds.KEY),
-                                                 StandardCombatSystem.FRACTION_BITS, scenario.getContent().getResourceKinds(), TEAM_COLORS);
+            GameView view = new StandardGameView(game, null, scenario.getContent().getResourceKinds(), TEAM_COLORS);
             DemoSprites sprites = DemoSprites.load(scenario.getContent(), game.getDefinition().getContent());
             UnitType townHallType = view.getUnitView(findTownHall(game)).getType();
 

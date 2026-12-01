@@ -1,6 +1,6 @@
-package org.fogofwarlabs.sc4j.engine.map;
+package org.fogofwarlabs.sc4j.engine.map.format.json;
 
-import org.fogofwarlabs.sc4j.engine.content.table.ContentSettings;
+import org.fogofwarlabs.sc4j.engine.map.MapDataKey;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerArea;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerDefinition;
 import org.jetbrains.annotations.NotNull;
@@ -9,47 +9,45 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Holds the map data of the engine map format beyond the engine map model ({@link MapModel#getModData}): the map name, the tile codes of the
- * terrain, the slot of the neutral player that owns the resources, the resource containers, the named locations, the triggers of the
- * standard trigger system and the content settings that replace initial values of the game's tables.
+ * Holds the data of the engine map format beyond the engine map model, the map's extension under {@link #KEY}: the name of the tileset graphics,
+ * the tile codes of the terrain, the slot of the neutral player that owns the resources, the named locations and the triggers of the standard
+ * trigger system.
  */
 public final class StandardMapData {
-    private final @NotNull String name;
+    /**
+     * The key of the data of the engine map format in a map ({@link org.fogofwarlabs.sc4j.engine.map.MapModel#find}).
+     */
+    public static final @NotNull MapDataKey<StandardMapData> KEY = MapDataKey.of("sc4j:standard-map-data", StandardMapData.class);
+
+    private final @NotNull String tilesetName;
     private final @NotNull TileCodeGrid tileCodes;
     private final int neutralSlotIndex;
-    private final @NotNull List<@NotNull MapResource> resources;
     private final @NotNull List<@NotNull TriggerArea> locations;
     private final @NotNull List<@NotNull TriggerDefinition> triggers;
-    private final @NotNull ContentSettings contentSettings;
 
     /**
      * Creates a {@link StandardMapData} instance.
      *
-     * @param name             the map name
+     * @param tilesetName      the name of the tileset graphics, which the mod's data pack resolves
      * @param tileCodes        the tile code of every tile
      * @param neutralSlotIndex the player slot of the neutral player, at least {@code 0}
-     * @param resources        the resource containers in map order, copied
      * @param locations        the named locations in map order, copied
      * @param triggers         the triggers in map order, copied
-     * @param contentSettings  the values that replace initial values of the game's tables
      */
-    public StandardMapData(@NotNull String name, @NotNull TileCodeGrid tileCodes, int neutralSlotIndex,
-                           @NotNull List<@NotNull MapResource> resources, @NotNull List<@NotNull TriggerArea> locations,
-                           @NotNull List<@NotNull TriggerDefinition> triggers, @NotNull ContentSettings contentSettings) {
-        this.name             = name;
+    public StandardMapData(@NotNull String tilesetName, @NotNull TileCodeGrid tileCodes, int neutralSlotIndex,
+                           @NotNull List<@NotNull TriggerArea> locations, @NotNull List<@NotNull TriggerDefinition> triggers) {
+        this.tilesetName      = tilesetName;
         this.tileCodes        = tileCodes;
         this.neutralSlotIndex = neutralSlotIndex;
-        this.resources        = List.copyOf(resources);
         this.locations        = List.copyOf(locations);
         this.triggers         = List.copyOf(triggers);
-        this.contentSettings  = contentSettings;
     }
 
     /**
-     * @return the map name
+     * @return the name of the tileset graphics, which the mod's data pack resolves
      */
-    public @NotNull String getName() {
-        return this.name;
+    public @NotNull String getTilesetName() {
+        return this.tilesetName;
     }
 
     /**
@@ -67,13 +65,6 @@ public final class StandardMapData {
     }
 
     /**
-     * @return the resource containers in map order, unmodifiable
-     */
-    public @NotNull List<@NotNull MapResource> getResources() {
-        return this.resources;
-    }
-
-    /**
      * @return the named locations in map order, unmodifiable
      */
     public @NotNull List<@NotNull TriggerArea> getLocations() {
@@ -85,13 +76,6 @@ public final class StandardMapData {
      */
     public @NotNull List<@NotNull TriggerDefinition> getTriggers() {
         return this.triggers;
-    }
-
-    /**
-     * @return the values that replace initial values of the game's tables before the first tick
-     */
-    public @NotNull ContentSettings getContentSettings() {
-        return this.contentSettings;
     }
 
 

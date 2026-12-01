@@ -7,7 +7,9 @@ import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.*;
-import org.fogofwarlabs.sc4j.engine.map.*;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
+import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
@@ -382,7 +384,7 @@ public final class LockstepGameScenario {
      */
     public @NotNull GameSetup createSetup(long seed) throws IOException {
         byte[] contents = MapTestResources.read(MapTestResources.TWIN_ROCKS);
-        String name = this.readMap(contents).requireModData(StandardMapData.class).getName();
+        String name = this.readMap(contents).getName();
 
         return new GameSetup.Builder(MapReference.create(name, contents))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
@@ -402,13 +404,8 @@ public final class LockstepGameScenario {
      */
     public @NotNull Game createGame(@NotNull GameSetup setup) throws IOException {
         MapModel map = this.readMap(MapTestResources.read(MapTestResources.TWIN_ROCKS));
-        Game game = Game.create(this.scenario.createDefinition(map.getTerrain(), map.requireModData(StandardMapData.class).getTriggers()).build(),
-                                setup);
 
-        this.scenario.prepare(game);
-        MapPlacementUtils.placeUnits(game, map);
-
-        return game;
+        return Game.create(this.scenario.createDefinition(map).build(), setup);
     }
 
     private @NotNull MapModel readMap(byte @NotNull [] contents) throws IOException {

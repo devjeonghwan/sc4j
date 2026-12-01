@@ -18,8 +18,8 @@ public final class SetRallyPointCommand {
      * Creates a {@link SetRallyPointCommand} instance.
      *
      * @param producer the reference to the producing unit in the game's unit pool
-     * @param x        the x coordinate of the rally point in pixels
-     * @param y        the y coordinate of the rally point in pixels
+     * @param x        the x coordinate of the rally point in world units
+     * @param y        the y coordinate of the rally point in world units
      */
     public SetRallyPointCommand(@NotNull EntityRef<Unit> producer, int x, int y) {
         this.producer = producer;
@@ -35,14 +35,14 @@ public final class SetRallyPointCommand {
     }
 
     /**
-     * @return the x coordinate of the rally point in pixels
+     * @return the x coordinate of the rally point in world units
      */
     public int getX() {
         return this.x;
     }
 
     /**
-     * @return the y coordinate of the rally point in pixels
+     * @return the y coordinate of the rally point in world units
      */
     public int getY() {
         return this.y;

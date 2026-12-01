@@ -42,15 +42,15 @@ public final class ComputerSettings {
      */
     public static final int DEFAULT_BUILD_RADIUS = 12;
     /**
-     * The spacing in pixels between buildings when the mod sets none.
+     * The spacing in world units between buildings when the mod sets none.
      */
     public static final int DEFAULT_BUILDING_SPACING = 16;
     /**
-     * The distance in pixels between buildings and resource containers when the mod sets none.
+     * The distance in world units between buildings and resource containers when the mod sets none.
      */
     public static final int DEFAULT_RESOURCE_CLEARANCE = 96;
     /**
-     * The resource search range in pixels when the mod sets none.
+     * The resource search range in world units when the mod sets none.
      */
     public static final int DEFAULT_RESOURCE_SEARCH_RANGE = 640;
 
@@ -59,8 +59,8 @@ public final class ComputerSettings {
      * {@value #DEFAULT_WORKER_TARGET} workers, a capacity margin of {@value #DEFAULT_CAPACITY_MARGIN}, {@value #DEFAULT_PRODUCTION_BUILDING_TARGET}
      * production buildings, a first wave of {@value #DEFAULT_FIRST_WAVE_SIZE} fighting units growing by {@value #DEFAULT_WAVE_GROWTH} per wave up
      * to {@value #DEFAULT_MAXIMUM_WAVE_SIZE}, a building search radius of {@value #DEFAULT_BUILD_RADIUS} tiles, a spacing of
-     * {@value #DEFAULT_BUILDING_SPACING} pixels between buildings, a clearance of {@value #DEFAULT_RESOURCE_CLEARANCE} pixels from resource
-     * containers and a resource search range of {@value #DEFAULT_RESOURCE_SEARCH_RANGE} pixels.
+     * {@value #DEFAULT_BUILDING_SPACING} world units between buildings, a clearance of {@value #DEFAULT_RESOURCE_CLEARANCE} world units from resource
+     * containers and a resource search range of {@value #DEFAULT_RESOURCE_SEARCH_RANGE} world units.
      */
     public static final class Builder {
         private final @NotNull OrderType gatherOrder;
@@ -198,7 +198,7 @@ public final class ComputerSettings {
         }
 
         /**
-         * Sets the free space in pixels the computer player leaves between the buildings it places.
+         * Sets the free space in world units the computer player leaves between the buildings it places.
          *
          * @param buildingSpacing the spacing, at least {@code 0}
          * @return this instance for chaining
@@ -210,7 +210,7 @@ public final class ComputerSettings {
         }
 
         /**
-         * Sets the distance in pixels the computer player keeps buildings away from resource containers.
+         * Sets the distance in world units the computer player keeps buildings away from resource containers.
          *
          * @param resourceClearance the distance, at least {@code 0}
          * @return this instance for chaining
@@ -222,7 +222,7 @@ public final class ComputerSettings {
         }
 
         /**
-         * Sets the distance in pixels from its town hall within which a worker of the computer player looks for resources.
+         * Sets the distance in world units from its town hall within which a worker of the computer player looks for resources.
          *
          * @param resourceSearchRange the range, at least {@code 0}
          * @return this instance for chaining
@@ -353,21 +353,21 @@ public final class ComputerSettings {
     }
 
     /**
-     * @return the free space in pixels left between placed buildings
+     * @return the free space in world units left between placed buildings
      */
     public int getBuildingSpacing() {
         return this.buildingSpacing;
     }
 
     /**
-     * @return the distance in pixels buildings keep from resource containers
+     * @return the distance in world units buildings keep from resource containers
      */
     public int getResourceClearance() {
         return this.resourceClearance;
     }
 
     /**
-     * @return the distance in pixels from the town hall within which workers look for resources
+     * @return the distance in world units from the town hall within which workers look for resources
      */
     public int getResourceSearchRange() {
         return this.resourceSearchRange;

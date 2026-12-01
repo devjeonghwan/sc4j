@@ -15,7 +15,6 @@ import org.fogofwarlabs.sc4j.engine.order.*;
 import org.fogofwarlabs.sc4j.engine.pack.PackContent;
 import org.fogofwarlabs.sc4j.engine.production.*;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
-import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -245,7 +244,7 @@ public final class DemoOrders {
     public void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext>> behaviors) {
         StandardCombatSystem combat = (StandardCombatSystem) game.getSystem(CombatSystem.KEY);
         StandardHarvestSystem harvest = (StandardHarvestSystem) game.getSystem(HarvestSystem.KEY);
-        GroupArrival groupArrival = new GroupArrival(game.getSystem(TableUnitBounds.KEY), GROUP_ARRIVAL_DISTANCE);
+        GroupArrival groupArrival = new GroupArrival(GROUP_ARRIVAL_DISTANCE);
 
         behaviors.register(this.guard, new GuardBehavior(combat, this.attack));
         behaviors.register(this.move, new MoveBehavior(ARRIVAL_DISTANCE, groupArrival));

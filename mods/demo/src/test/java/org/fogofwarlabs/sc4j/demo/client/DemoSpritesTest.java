@@ -15,7 +15,6 @@ import org.fogofwarlabs.sc4j.engine.client.world.layer.TilesetLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.UnitSpriteLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView;
 import org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprite;
-import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -25,7 +24,6 @@ import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
-import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -54,9 +52,8 @@ final class DemoSpritesTest {
     private static final double MAXIMUM_STAGE_SHARE = 0.42;
     private static final int IMPACT_TICKS = 30;
 
-    private static @NotNull GameView createView(@NotNull DemoGameScenario scenario, @NotNull Game game, @NotNull MapModel map) {
-        return new StandardGameView(game, null, map.getTerrain(), game.getSystem(TableUnitBounds.KEY), StandardCombatSystem.FRACTION_BITS,
-                                    scenario.getContent().getResourceKinds(), TEAM_COLORS);
+    private static @NotNull GameView createView(@NotNull DemoGameScenario scenario, @NotNull Game game) {
+        return new StandardGameView(game, null, scenario.getContent().getResourceKinds(), TEAM_COLORS);
     }
 
     private static @Nullable UnitView findNewConstruction(@NotNull Game game, @NotNull GameView view) {
@@ -86,7 +83,7 @@ final class DemoSpritesTest {
             GameSetup setup = scenario.createSetup(SEED);
             Game game = scenario.getGames().createGame(setup);
             Simulation simulation = new Simulation(game);
-            GameView view = createView(scenario, game, scenario.getMaps().require(setup));
+            GameView view = createView(scenario, game);
             DemoSprites sprites = DemoSprites.load(scenario.getContent(), game.getDefinition().getContent());
             UnitView building = null;
 
@@ -134,7 +131,7 @@ final class DemoSpritesTest {
             Game game = scenario.getGames().createGame(setup);
             Simulation simulation = new Simulation(game);
             MapModel map = scenario.getMaps().require(setup);
-            GameView view = createView(scenario, game, map);
+            GameView view = createView(scenario, game);
             DemoSprites sprites = DemoSprites.load(scenario.getContent(), game.getDefinition().getContent());
             DetailSet<TileGraphics> tiles = DemoWorldUtils.loadTileGraphics(scenario.getContent(), map);
             WorldProjection projection = DemoWorldUtils.createProjection(map, tiles);

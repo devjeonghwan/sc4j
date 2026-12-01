@@ -232,8 +232,8 @@ final class StandardCollisionSystemTest {
                 .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex())
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(SEARCH_DISTANCE))
-                .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement)
-                .addTickPhase(CollisionSystem.KEY, collision -> (StandardCollisionSystem) collision);
+                .addTickPhase(MovementSystem.KEY)
+                .addTickPhase(CollisionSystem.KEY);
 
         builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, TOP_SPEED)
                                                                                                    .set(MotionProperties.ACCELERATION, 64)

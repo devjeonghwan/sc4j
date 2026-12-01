@@ -110,10 +110,9 @@ public final class StandardGameView implements GameView {
         this.units     = new ArrayList<>();
         this.unitList  = Collections.unmodifiableList(this.units);
 
-        ProjectileSystem projectileSystem = game.findSystem(ProjectileSystem.KEY);
         AnimationSystem animation = game.findSystem(AnimationSystem.KEY);
 
-        this.projectileMotion  = projectileSystem != null ? projectileSystem.getMotionState() : null;
+        this.projectileMotion  = game.getSystem(ProjectileSystem.KEY).getMotionState();
         this.projectileVisuals = animation != null ? animation.findVisuals(Projectile.KIND) : null;
         this.projectileViews   = new StandardProjectileView[game.getPool(Projectile.KIND).getCapacity() + 1];
         this.projectiles       = new ArrayList<>();

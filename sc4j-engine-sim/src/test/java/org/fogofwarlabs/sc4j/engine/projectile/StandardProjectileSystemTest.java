@@ -23,14 +23,17 @@ import org.fogofwarlabs.sc4j.engine.rules.combat.TargetFilter;
 import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Tests the engine default projectile system in an engine-only game: an attack with a projectile weapon launches a projectile that flies by the
- * motion algorithm and hits on arrival, a projectile whose target died vanishes without a hit, and a projectile vanishes after its flight time.
+ * motion algorithm and hits on arrival, a projectile whose target died vanishes without a hit, and a projectile vanishes after its flight time;
+ * the end hooks hear both ends with the projectile's weapon.
  */
 final class StandardProjectileSystemTest {
     private static final int UNIT_LIMIT = 4;
@@ -53,12 +56,16 @@ final class StandardProjectileSystemTest {
     private final @NotNull WeaponType bow;
     private final @NotNull UnitType archer;
 
+    private final @NotNull List<@NotNull String> ends;
+
     StandardProjectileSystemTest() {
         this.attack      = new OrderType(ContentId.of("test", "attack"));
         this.guard       = new OrderType(ContentId.of("test", "guard"));
         this.arrowFlight = new MotionProfile(ContentId.of("test", "arrow"));
         this.bow         = new WeaponType(ContentId.of("test", "bow"));
         this.archer      = new UnitType(ContentId.of("test", "archer"));
+
+        this.ends = new ArrayList<>();
     }
 
     @Test
@@ -80,6 +87,8 @@ final class StandardProjectileSystemTest {
         Projectile projectile = this.findProjectile(game);
         int ticks = 1;
 
+        Assertions.assertSame(this.bow, projectiles.getWeapon(projectile));
+
         while (projectiles.getActiveCount() != 0 && ticks < FRAME_LIMIT) {
             int previousX = projectile.getPositionX();
 
@@ -90,6 +99,8 @@ final class StandardProjectileSystemTest {
         }
 
         Assertions.assertTrue(ticks > 2);
+        Assertions.assertNull(projectiles.getWeapon(projectile));
+        Assertions.assertEquals(List.of("test:bow hit"), this.ends);
         Assertions.assertEquals(target.getPositionX(), projectile.getPositionX());
         Assertions.assertEquals(fullHitPoints - ARROW_DAMAGE * POINT, combat.getHitPoints(target));
 
@@ -145,6 +156,11 @@ final class StandardProjectileSystemTest {
 
         Assertions.assertEquals(0, projectiles.getActiveCount());
         Assertions.assertEquals(ARCHER_HIT_POINTS * POINT, combat.getHitPoints(target));
+        Assertions.assertEquals(List.of("test:bow vanished"), this.ends);
+    }
+
+    private void recordEnd(@NotNull Projectile projectile, @Nullable WeaponType weapon, boolean hit) {
+        this.ends.add((weapon != null ? weapon.getId().toString() : "none") + (hit ? " hit" : " vanished"));
     }
 
     private @NotNull Projectile findProjectile(@NotNull Game game) {
@@ -173,9 +189,10 @@ final class StandardProjectileSystemTest {
                 .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
                 .useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(maximumFlightTime, SkirmishScenario.MOTION_MODEL))
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
+                .addHook(ProjectileSystem.PROJECTILE_ENDED, context -> this::recordEnd)
                 .addTickPhase(StandardProjectileSystemTest::updateOrders)
-                .addTickPhase(ProjectileSystem.KEY, projectiles -> (StandardProjectileSystem) projectiles)
-                .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
+                .addTickPhase(ProjectileSystem.KEY)
+                .addTickPhase(MovementSystem.KEY);
 
         builder.getContent().register(this.attack);
         builder.getContent().register(this.guard);

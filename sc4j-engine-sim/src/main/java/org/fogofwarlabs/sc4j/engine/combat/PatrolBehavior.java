@@ -7,7 +7,6 @@ import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderBehavior;
 import org.fogofwarlabs.sc4j.engine.order.OrderContext;
@@ -16,9 +15,9 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Moves a unit back and forth between where its patrol started and the target point of the current order, fighting the enemies it meets like
  * an attack-move ({@link AttackMoveBehavior}): the engine default behavior of a patrol order. A mod registers it for its patrol order type; the
- * standard combat system declares its unit columns.
+ * standard order system declares its unit columns ({@link org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem}).
  * {@snippet :
- * behaviors.register(patrol, new PatrolBehavior(game, (StandardCombatSystem) game.getSystem(CombatSystem.KEY), 16));
+ * behaviors.register(patrol, new PatrolBehavior(game, game.getSystem(CombatSystem.KEY), 16));
  *}
  * <p>
  * When the order starts, the unit's position is kept as the other end of the patrol in two unit columns ({@link #PATROL_ORIGIN_X},
@@ -39,16 +38,6 @@ public final class PatrolBehavior implements OrderBehavior<OrderContext> {
      */
     public static final @NotNull ColumnKey<IntColumn> PATROL_ORIGIN_Y = ColumnKey.ofInt("combat.patrol-origin-y", 0, ColumnReset.ON_ALLOCATE);
 
-    /**
-     * Declares the unit columns of the patrol origin. The combat system that the patrol fights with declares them ({@link StandardCombatSystem}).
-     *
-     * @param registrar receives the columns
-     */
-    static void declareColumns(@NotNull ColumnRegistrar registrar) {
-        registrar.addColumn(Unit.KIND, PATROL_ORIGIN_X);
-        registrar.addColumn(Unit.KIND, PATROL_ORIGIN_Y);
-    }
-
     private final @NotNull AttackMoveBehavior attackMove;
     private final @NotNull IntColumn originX;
     private final @NotNull IntColumn originY;
@@ -59,13 +48,13 @@ public final class PatrolBehavior implements OrderBehavior<OrderContext> {
      * @param game            the game, whose unit pool holds the columns of this behavior
      * @param combat          the combat system of the game
      * @param arrivalDistance the distance in world units from a patrol end within which the unit turns back, at least {@code 0}
-     * @throws IllegalArgumentException if the unit pool lacks a column of this behavior, which the standard combat system declares
+     * @throws IllegalArgumentException if the unit pool lacks a column of this behavior, which the standard order system declares
      */
-    public PatrolBehavior(@NotNull Game game, @NotNull StandardCombatSystem combat, int arrivalDistance) {
+    public PatrolBehavior(@NotNull Game game, @NotNull CombatSystem combat, int arrivalDistance) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
 
         if (!units.getColumns().contains(PATROL_ORIGIN_X) || !units.getColumns().contains(PATROL_ORIGIN_Y)) {
-            throw Exceptions.newIllegalArgumentException("The unit pool lacks the patrol columns of the standard combat system.");
+            throw Exceptions.newIllegalArgumentException("The unit pool lacks the patrol columns of the standard order system.");
         }
 
         this.attackMove = new AttackMoveBehavior(combat, arrivalDistance);

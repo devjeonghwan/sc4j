@@ -3,7 +3,7 @@
  * ({@link org.fogofwarlabs.sc4j.engine.animation.effect.StandardSoundEffects}, played on the client through the tick effect journal by a
  * {@link org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffectListener}), {@link org.fogofwarlabs.sc4j.engine.animation.effect.MovementEffects}
  * ({@link org.fogofwarlabs.sc4j.engine.animation.effect.StandardMovementEffects}), {@link org.fogofwarlabs.sc4j.engine.animation.effect.WeaponEffects}
- * ({@link org.fogofwarlabs.sc4j.engine.animation.effect.StandardWeaponEffects}, through the combat and projectile systems) and
+ * ({@link org.fogofwarlabs.sc4j.engine.animation.effect.StandardWeaponEffects}, through the combat system's mount fire) and
  * {@link org.fogofwarlabs.sc4j.engine.animation.effect.OverlayEffects} (no default: overlays are entities of a game's own kind).
  * <p>
  * A game registers the services its animations use in the {@link org.fogofwarlabs.sc4j.engine.animation.AnimationServices} of its animation

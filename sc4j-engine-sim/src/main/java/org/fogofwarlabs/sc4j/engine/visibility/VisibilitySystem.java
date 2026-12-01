@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.visibility;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
@@ -15,8 +16,11 @@ import org.jetbrains.annotations.NotNull;
  * Determinism contract: sight is updated at the points of the tick the mod's phases call {@link #updateSight} (for
  * example after a unit moved, or every n-th tick for the whole map); the queries read the state of the last update,
  * change nothing, draw no random value and allocate nothing. Players are visited in ascending slot order.
+ * <p>
+ * The system is a tick phase the mod lists where sight is updated; a game without visibility system gets {@link OmniscientVisibility}, under
+ * which every player sees everything.
  */
-public interface VisibilitySystem extends GameSystem {
+public interface VisibilitySystem extends GameSystem, TickPhase {
     /**
      * The key of the visibility system.
      */

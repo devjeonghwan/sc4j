@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.command;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
-import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
@@ -15,9 +15,9 @@ import org.jetbrains.annotations.NotNull;
  * sink.submit(player, surrender, SurrenderCommand.INSTANCE);
  *}
  * <p>
- * The payload is empty. Executing a command decides a defeat for the issuing player in the outcome of the game ({@link GameOutcome#decide});
- * a player decided before keeps its outcome. Whether the other players win is the game's rules, for example the triggers that decide a player
- * whose opponents all lost.
+ * The payload is empty. Executing a command makes the issuing player lose through the game's player actions ({@link PlayerActions#surrender}):
+ * a defeat in the outcome of the game ({@link GameOutcome#decide}); a player decided before keeps its outcome. Whether the other players win is
+ * the game's rules, for example the triggers that decide a player whose opponents all lost.
  * <p>
  * Determinism contract: executing a command changes only the issuing player's outcome and calls the {@link GameOutcome#PLAYER_DECIDED} hooks.
  */
@@ -78,6 +78,6 @@ public final class SurrenderCommandType implements CommandType<SurrenderCommand>
      */
     @Override
     public void execute(@NotNull Game game, @NotNull Player player, @NotNull SurrenderCommand command) {
-        game.getOutcome().decide(player, PlayerOutcome.DEFEAT);
+        game.getPlayerActions().surrender(player);
     }
 }

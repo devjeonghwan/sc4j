@@ -1,0 +1,140 @@
+package org.fogofwarlabs.sc4j.engine.action;
+
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
+import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
+import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
+import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.util.List;
+
+/**
+ * Tests the player actions of an engine-only skirmish game: an action with another player's unit is refused, training and cancelling go through
+ * the production rules, construction checks the type and the site, and a surrender decides a defeat once.
+ */
+final class PlayerActionsTest {
+    private static final int GOLD = 1000;
+    private static final int SITE_DISTANCE = 160;
+
+    private final @NotNull SkirmishScenario scenario;
+
+    PlayerActionsTest() {
+        this.scenario = new SkirmishScenario();
+    }
+
+    @Test
+    void actions_with_another_players_unit_are_refused_and_change_nothing() throws IOException {
+        Game game = this.createGame();
+        PlayerActions actions = game.getPlayerActions();
+        Player raiders = game.getPlayer(1);
+        Unit keep = this.findUnit(game, game.getPlayer(0), this.scenario.getKeep());
+        Unit keeper = this.findUnit(game, game.getPlayer(0), this.scenario.getKeeper());
+
+        game.getSystem(EconomySystem.KEY).setAmount(raiders, this.scenario.getGold(), GOLD);
+
+        Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.train(raiders, keep, this.scenario.getKeeper()));
+        Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.build(raiders, keeper, this.scenario.getLodge(), 0, 0));
+        Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.issueOrder(raiders, keeper, this.scenario.getMove(), 0, 0, null, false));
+        Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.cancel(raiders, keep, 0));
+        Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.setRallyPoint(raiders, keep, 0, 0));
+        Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.checkTraining(raiders, keep, this.scenario.getKeeper()));
+        Assertions.assertEquals(0, game.getSystem(ProductionSystem.KEY).getQueueLength(keep));
+        Assertions.assertNotSame(this.scenario.getMove(), game.getSystem(OrderSystem.KEY).getOrderType(keeper));
+        Assertions.assertEquals(GOLD, game.getSystem(EconomySystem.KEY).getAmount(raiders, this.scenario.getGold()));
+    }
+
+    @Test
+    void training_and_cancelling_go_through_the_production_rules() throws IOException {
+        Game game = this.createGame();
+        PlayerActions actions = game.getPlayerActions();
+        Player wardens = game.getPlayer(0);
+        Unit keep = this.findUnit(game, wardens, this.scenario.getKeep());
+
+        game.getSystem(EconomySystem.KEY).setAmount(wardens, this.scenario.getGold(), 0);
+
+        Assertions.assertSame(this.scenario.getGold(), actions.checkTraining(wardens, keep, this.scenario.getKeeper()).getResourceKind());
+        Assertions.assertSame(this.scenario.getGold(), actions.train(wardens, keep, this.scenario.getKeeper()).getResourceKind());
+
+        game.getSystem(EconomySystem.KEY).setAmount(wardens, this.scenario.getGold(), GOLD);
+
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.train(wardens, keep, this.scenario.getKeeper()));
+        Assertions.assertEquals(1, game.getSystem(ProductionSystem.KEY).getQueueLength(keep));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancel(wardens, keep, 0));
+        Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancel(wardens, keep, 0));
+        Assertions.assertEquals(GOLD, game.getSystem(EconomySystem.KEY).getAmount(wardens, this.scenario.getGold()));
+    }
+
+    @Test
+    void construction_checks_the_type_and_the_site() throws IOException {
+        Game game = this.createGame();
+        PlayerActions actions = game.getPlayerActions();
+        Player wardens = game.getPlayer(0);
+        Unit keep = this.findUnit(game, wardens, this.scenario.getKeep());
+        Unit keeper = this.findUnit(game, wardens, this.scenario.getKeeper());
+        UnitType hall = this.scenario.getKeep();
+        Integer free = null;
+
+        game.getSystem(EconomySystem.KEY).setAmount(wardens, this.scenario.getGold(), GOLD);
+
+        Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.build(wardens, keeper, this.scenario.getKeeper(), 0, 0), "no structure");
+        Assertions.assertSame(ActionVerdict.Reason.MISSING_REQUIREMENT, actions.checkConstruction(wardens, keep, hall).getReason(), "no builder");
+        Assertions.assertSame(PlacementVerdict.BLOCKED, actions.checkConstruction(wardens, keeper, hall, keep.getPositionX(), keep.getPositionY()).getPlacement());
+
+        for (int offset : List.of(SITE_DISTANCE, -SITE_DISTANCE)) {
+            if (free == null && actions.checkConstruction(wardens, keeper, hall, keep.getPositionX() + offset, keep.getPositionY()).isAllowed()) {
+                free = offset;
+            }
+        }
+
+        Assertions.assertNotNull(free);
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.build(wardens, keeper, hall, keep.getPositionX() + free, keep.getPositionY()));
+        Assertions.assertSame(hall, game.getSystem(ConstructionSystem.KEY).getConstructionType(keeper));
+    }
+
+    @Test
+    void a_surrender_decides_a_defeat_once() throws IOException {
+        Game game = this.createGame();
+        PlayerActions actions = game.getPlayerActions();
+        Player raiders = game.getPlayer(1);
+
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.surrender(raiders));
+        Assertions.assertSame(PlayerOutcome.DEFEAT, game.getOutcome().getOutcome(raiders));
+        Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.surrender(raiders));
+    }
+
+    private @NotNull Game createGame() throws IOException {
+        byte[] contents = MapTestResources.read(MapTestResources.TWIN_ROCKS);
+        MapModel map = new JsonMapLoader(this.scenario.createSchema()).read(contents, MapTestResources.TWIN_ROCKS);
+        GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), contents))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))
+                .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))
+                .build();
+
+        return Game.create(this.scenario.createDefinition(map).build(), setup);
+    }
+
+    private @NotNull Unit findUnit(@NotNull Game game, @NotNull Player owner, @NotNull UnitType type) {
+        EntityPool<Unit> units = game.getPool(Unit.KIND);
+
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+            if (unit.getOwner() == owner && unit.getType() == type) {
+                return unit;
+            }
+        }
+
+        return Assertions.fail("No " + type + " of " + owner);
+    }
+}

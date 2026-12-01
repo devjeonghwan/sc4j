@@ -23,6 +23,8 @@ import org.jetbrains.annotations.Nullable;
  * Determinism contract: every operation changes only the named player's values, draws no random value and allocates
  * nothing; {@link #spend} changes all amounts of a cost or none. An implementation that holds the values mixes them into
  * the state hash in player order, then kind order.
+ * <p>
+ * A game without economy system gets {@link UnlimitedEconomy}, under which everything is free.
  */
 public interface EconomySystem extends GameSystem {
     /**

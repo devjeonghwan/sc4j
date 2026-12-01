@@ -383,6 +383,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal {
   public org.fogofwarlabs.sc4j.engine.content.type.UnitType getUnitType();
   public static final org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal NOT_AVAILABLE;
   public static final org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal QUEUE_FULL;
+  public static org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal of(org.fogofwarlabs.sc4j.engine.action.ActionVerdict);
   public static org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal ofMissingCapacity(org.fogofwarlabs.sc4j.engine.content.type.CapacityKind);
   public static org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal ofMissingResource(org.fogofwarlabs.sc4j.engine.content.type.ResourceKind);
   public static org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal ofMissingUnit(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
@@ -430,7 +431,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.command.ConstructAction i
   public int getFootprintHeight();
   public int getFootprintWidth();
   public org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal findRefusal(org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator);
-  public org.fogofwarlabs.sc4j.engine.client.command.ConstructAction(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.production.ConstructBuildingCommandType, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
+  public org.fogofwarlabs.sc4j.engine.client.command.ConstructAction(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.production.ConstructBuildingCommandType, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost getCost();
   public org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts<org.fogofwarlabs.sc4j.engine.content.type.CapacityKind> getCapacityCost();
   public org.fogofwarlabs.sc4j.engine.content.type.UnitType getBuildingType();
@@ -472,15 +473,6 @@ public final class org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection 
   public void clear();
   public void select(java.util.Collection<org.fogofwarlabs.sc4j.engine.entity.Unit>);
   public void select(org.fogofwarlabs.sc4j.engine.entity.Unit);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.client.command.ProductionCheck {
-  public boolean isAllowed(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal findRefusal(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit, boolean);
-  public org.fogofwarlabs.sc4j.engine.client.command.ProductionCheck(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost getCost();
-  public org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts<org.fogofwarlabs.sc4j.engine.content.type.CapacityKind> getCapacityCost();
-  public org.fogofwarlabs.sc4j.engine.content.type.UnitType getUnitType();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.command.RallyAction implements org.fogofwarlabs.sc4j.engine.client.command.CommandAction {

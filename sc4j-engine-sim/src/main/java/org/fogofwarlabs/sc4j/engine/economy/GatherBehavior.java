@@ -14,22 +14,22 @@ import org.jetbrains.annotations.NotNull;
  * Gathers resources from the target container of the current order with the standard harvest system: the engine default behavior of a worker's
  * gather order. A mod registers it for its gather order type with the return order and the range a worker looks for another container in.
  * {@snippet :
- * StandardHarvestSystem harvest = (StandardHarvestSystem) game.getSystem(HarvestSystem.KEY);
+ * HarvestSystem harvest = game.getSystem(HarvestSystem.KEY);
  * behaviors.register(gather, new GatherBehavior(harvest, returnResources, 320));
  * behaviors.register(returnResources, new ReturnResourcesBehavior(harvest, gather));
  *}
  * <p>
- * When the order starts, its target unit becomes the worker's container ({@link StandardHarvestSystem#setGatherTarget}). Each update: a worker
+ * When the order starts, its target unit becomes the worker's container ({@link HarvestSystem#setGatherTarget}). Each update: a worker
  * that carries resources gets the return order; a worker whose container is gone or empty takes the nearest container of the same kind within
  * the search range of the order's target point, or ends the order without one; a worker out of reach walks to its container
- * ({@link MovementSystem#setDestination}) and ends the order when the container's position cannot be reached ({@link PathfindingSystem#isReachable},
- * with a path finding system) or it stands still out of reach; a worker in reach stops and
- * gathers ({@link StandardHarvestSystem#gather}), and gets the return order once its trip is complete.
+ * ({@link MovementSystem#setDestination}) and ends the order when the container's position cannot be reached ({@link PathfindingSystem#isReachable})
+ * or it stands still out of reach; a worker in reach stops and gathers ({@link HarvestSystem#gather}), and gets the return order once its trip is
+ * complete.
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */
 public final class GatherBehavior implements OrderBehavior<OrderContext> {
-    private final @NotNull StandardHarvestSystem harvest;
+    private final @NotNull HarvestSystem harvest;
     private final @NotNull OrderType returnOrder;
     private final int searchRange;
 
@@ -40,7 +40,7 @@ public final class GatherBehavior implements OrderBehavior<OrderContext> {
      * @param returnOrder the order type a worker gets to bring what it gathered to a drop-off
      * @param searchRange the distance in world units from the order's target point within which a worker looks for another container
      */
-    public GatherBehavior(@NotNull StandardHarvestSystem harvest, @NotNull OrderType returnOrder, int searchRange) {
+    public GatherBehavior(@NotNull HarvestSystem harvest, @NotNull OrderType returnOrder, int searchRange) {
         this.harvest     = harvest;
         this.returnOrder = returnOrder;
         this.searchRange = searchRange;
@@ -94,8 +94,7 @@ public final class GatherBehavior implements OrderBehavior<OrderContext> {
         MotionState motion = movement.getMotionState();
 
         if (!this.harvest.isInReach(unit, container)) {
-            if (game.hasSystem(PathfindingSystem.KEY) &&
-                !game.getSystem(PathfindingSystem.KEY).isReachable(unit, container.getPositionX(), container.getPositionY())) {
+            if (!game.getSystem(PathfindingSystem.KEY).isReachable(unit, container.getPositionX(), container.getPositionY())) {
                 context.getOrders().finishOrder(unit);
             } else if (motion.getMovementDestinationX(unit) != container.getPositionX() || motion.getMovementDestinationY(unit) != container.getPositionY()) {
                 movement.setDestination(unit, container.getPositionX(), container.getPositionY());

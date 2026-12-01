@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
+import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
@@ -24,6 +25,7 @@ import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
+import org.fogofwarlabs.sc4j.engine.path.StraightLinePathfinding;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
@@ -405,8 +407,9 @@ final class ReplaceableSystemsTest {
         Assertions.assertSame(EconomySystem.KEY, game.getSystems().getKey(0));
         Assertions.assertSame(game.getSystem(EconomySystem.KEY), game.getSystems().get(EconomySystem.KEY));
         Assertions.assertTrue(game.hasSystem(MovementSystem.KEY));
-        Assertions.assertFalse(game.hasSystem(PathfindingSystem.KEY));
-        Assertions.assertThrows(IllegalStateException.class, () -> game.getSystem(PathfindingSystem.KEY));
+        Assertions.assertInstanceOf(StraightLinePathfinding.class, game.getSystem(PathfindingSystem.KEY), "the default of a left-out system");
+        Assertions.assertFalse(game.hasSystem(CombatSystem.KEY));
+        Assertions.assertThrows(IllegalStateException.class, () -> game.getSystem(CombatSystem.KEY));
         Assertions.assertTrue(game.getHooks(ARRIVAL).isEmpty());
     }
 

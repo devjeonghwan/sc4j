@@ -75,4 +75,55 @@ public interface HarvestSystem extends GameSystem {
      * @return the container, the first in slot order among equally near ones, or {@code null} if none is within the range
      */
     @Nullable Unit findResourceContainer(@Nullable ResourceKind kind, int x, int y, int range);
+
+    /**
+     * Finds where a worker delivers what it carries.
+     *
+     * @param worker the worker
+     * @return the drop-off, or {@code null} if the worker's owner has none for what it carries
+     */
+    @Nullable Unit findDropOff(@NotNull Unit worker);
+
+    /**
+     * Returns the container a worker gathers from.
+     *
+     * @param worker the worker
+     * @return the container, or {@code null} if the worker has none, or its container left the game or holds nothing
+     */
+    @Nullable Unit getGatherTarget(@NotNull Unit worker);
+
+
+    /**
+     * Checks whether a worker is close enough to a container or drop-off to gather or deliver.
+     *
+     * @param worker the worker
+     * @param target the container or drop-off
+     * @return {@code true} if the worker reaches the target, {@code false} otherwise
+     */
+    boolean isInReach(@NotNull Unit worker, @NotNull Unit target);
+
+    /**
+     * Sets the container a worker gathers from, and restarts its gathering trip.
+     *
+     * @param worker    the worker
+     * @param container the container, or {@code null} for none
+     */
+    void setGatherTarget(@NotNull Unit worker, @Nullable Unit container);
+
+    /**
+     * Runs one tick of a worker's gathering trip at a container in reach; the step of the worker's gather order.
+     *
+     * @param worker    the worker, which carries nothing of another kind
+     * @param container the container, which holds resources
+     * @return {@code true} if the trip is complete and the worker carries resources, {@code false} if it goes on
+     */
+    boolean gather(@NotNull Unit worker, @NotNull Unit container);
+
+    /**
+     * Delivers what a worker carries to its owner; the step of the worker's return order at a drop-off.
+     *
+     * @param worker the worker
+     * @return the delivered amount, {@code 0} if the worker carried nothing or has no owner
+     */
+    int deliver(@NotNull Unit worker);
 }

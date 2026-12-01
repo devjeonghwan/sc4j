@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem;
 import org.fogofwarlabs.sc4j.engine.animation.system.VisualState;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
-import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
@@ -24,8 +23,9 @@ import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
-import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
+import org.fogofwarlabs.sc4j.engine.production.RallyPoints;
 import org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer;
 import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
@@ -40,12 +40,11 @@ import java.util.List;
  * from the game's {@link UnitBounds}, the full hit points and armour from the engine unit type table, the damage layers from the game content
  * ({@link org.fogofwarlabs.sc4j.engine.rules.RuleSet#getDamageLayers}) and the weapon damage from the weapon type table; hit points and layer points
  * are converted from the combat system's fixed-point unit to whole points, a started point counted as whole. The unit attacks while its order's
- * target unit is an enemy it can attack within range of the game's {@link CombatSystem}; its construction progress comes from the remaining
- * construction time of the {@link StandardProductionSystem} and its type's build time (another production system reports a unit under construction as
- * just placed), its queue from the game's production system and the progress of the queue's front entry, whether it waits for capacity, its rally
- * point and whether it blocks a building's placement from the {@link StandardProductionSystem}, its kill count from the {@link StandardCombatSystem},
- * and the resources it holds or carries from the game's {@link HarvestSystem}. The values are read from the unit at each call, so one view stays
- * current while the game runs.
+ * target unit is an enemy it can attack within range of the game's {@link CombatSystem}; its construction progress comes from the game's
+ * {@link ConstructionSystem}, its queue, the progress of the queue's front entry and whether it waits for capacity from the game's
+ * {@link ProductionSystem}, its rally point from the game's {@link RallyPoints}, whether it blocks a building's placement from the construction
+ * system's placement rules, its kill count from the combat system, and the resources it holds or carries from the game's {@link HarvestSystem}.
+ * The values are read from the unit at each call, so one view stays current while the game runs.
  */
 public final class StandardUnitView implements UnitView {
     private final @NotNull Game game;
@@ -54,10 +53,14 @@ public final class StandardUnitView implements UnitView {
     private final @NotNull TypeTable<UnitType> unitTypes;
 
     private final @Nullable MotionState motion;
-    private final @Nullable OrderSystem orders;
+    private final @NotNull OrderSystem orders;
     private final @Nullable CombatSystem combat;
     private final @Nullable VisualState visuals;
     private final int directionCount;
+
+    private final @NotNull ProductionSystem production;
+    private final @NotNull ConstructionSystem construction;
+    private final @NotNull RallyPoints rallyPoints;
 
     private final @NotNull MutablePoint rallyPoint;
 
@@ -77,10 +80,14 @@ public final class StandardUnitView implements UnitView {
         AnimationSystem animation = game.findSystem(AnimationSystem.KEY);
 
         this.motion         = movement != null ? movement.getMotionState() : null;
-        this.orders         = game.findSystem(OrderSystem.KEY);
+        this.orders         = game.getSystem(OrderSystem.KEY);
         this.combat         = game.findSystem(CombatSystem.KEY);
         this.visuals        = animation != null ? animation.findVisuals(Unit.KIND) : null;
         this.directionCount = this.motion != null ? this.motion.getDirectionResolution().getStepCount() : WorldProjection.DIRECTION_COUNT;
+
+        this.production   = game.getSystem(ProductionSystem.KEY);
+        this.construction = game.getSystem(ConstructionSystem.KEY);
+        this.rallyPoints  = game.getSystem(RallyPoints.KEY);
 
         this.rallyPoint = new MutablePoint();
     }
@@ -250,9 +257,7 @@ public final class StandardUnitView implements UnitView {
      */
     @Override
     public @Nullable OrderType getOrderType() {
-        OrderSystem attachedOrders = this.orders;
-
-        return attachedOrders != null ? attachedOrders.getOrderType(this.unit) : null;
+        return this.orders.getOrderType(this.unit);
     }
 
     /**
@@ -262,9 +267,7 @@ public final class StandardUnitView implements UnitView {
      */
     @Override
     public @Nullable Unit getOrderTarget() {
-        OrderSystem attachedOrders = this.orders;
-
-        return attachedOrders != null ? attachedOrders.getOrderTargetUnit(this.unit) : null;
+        return this.orders.getOrderTargetUnit(this.unit);
     }
 
     /**
@@ -330,13 +333,13 @@ public final class StandardUnitView implements UnitView {
     public boolean isAttacking() {
         Unit target = this.getOrderTarget();
 
-        if (target == null || target.getType() == null || !this.game.hasSystem(CombatSystem.KEY)) {
+        CombatSystem attachedCombat = this.combat;
+
+        if (target == null || target.getType() == null || attachedCombat == null) {
             return false;
         }
 
-        CombatSystem combat = this.game.getSystem(CombatSystem.KEY);
-
-        return combat.canAttack(this.unit, target) && combat.isInRange(this.unit, target);
+        return attachedCombat.canAttack(this.unit, target) && attachedCombat.isInRange(this.unit, target);
     }
 
     /**
@@ -376,35 +379,29 @@ public final class StandardUnitView implements UnitView {
      */
     @Override
     public int getConstructionProgress() {
-        UnitType type = this.unit.getType();
-
-        if (type == null || !this.game.hasSystem(ProductionSystem.KEY) || this.unit.getLifecycleState() != UnitLifecycleState.UNDER_CONSTRUCTION) {
+        if (this.unit.getType() == null || this.unit.getLifecycleState() != UnitLifecycleState.UNDER_CONSTRUCTION) {
             return COMPLETE;
         }
 
-        int buildTime = this.unitTypes.get(UnitProperties.BUILD_TIME, type);
+        int totalTime = this.construction.getConstructionTotalTime(this.unit);
 
-        if (!(this.game.getSystem(ProductionSystem.KEY) instanceof StandardProductionSystem production) || buildTime <= 0) {
+        if (totalTime <= 0) {
             return 0;
         }
 
-        int remaining = Math.min(production.getConstructionRemainingTime(this.unit), buildTime);
+        int remaining = Math.min(this.construction.getConstructionRemainingTime(this.unit), totalTime);
 
-        return (int) ((long) (buildTime - remaining) * COMPLETE / buildTime);
+        return (int) ((long) (totalTime - remaining) * COMPLETE / totalTime);
     }
 
     /**
      * Returns how many entries the unit's production queue holds at most, for the queue panel.
      *
-     * @return the queue capacity of the {@link StandardProductionSystem}, the queue length under another production system, {@code 0} without one
+     * @return the queue capacity of the game's production system for the unit
      */
     @Override
     public int getQueueCapacity() {
-        if (!this.game.hasSystem(ProductionSystem.KEY)) {
-            return 0;
-        }
-
-        return this.game.getSystem(ProductionSystem.KEY) instanceof StandardProductionSystem production ? production.getQueueCapacity() : this.getQueueLength();
+        return this.production.getQueueCapacity(this.unit);
     }
 
     /**
@@ -414,11 +411,7 @@ public final class StandardUnitView implements UnitView {
      */
     @Override
     public int getQueueLength() {
-        if (this.unit.getOwner() == null || !this.game.hasSystem(ProductionSystem.KEY)) {
-            return 0;
-        }
-
-        return this.game.getSystem(ProductionSystem.KEY).getQueueLength(this.unit);
+        return this.unit.getOwner() != null ? this.production.getQueueLength(this.unit) : 0;
     }
 
     /**
@@ -434,49 +427,46 @@ public final class StandardUnitView implements UnitView {
             return UnitView.super.getQueuedType(slot);
         }
 
-        return this.game.getSystem(ProductionSystem.KEY).getQueuedType(this.unit, slot);
+        return this.production.getQueuedType(this.unit, slot);
     }
 
     /**
-     * Returns how far the front entry of the unit's production queue is, from the remaining time of the {@link StandardProductionSystem} and
-     * the type's build time.
+     * Returns how far the front entry of the unit's production queue is, from its remaining and total time in the game's production system.
      *
-     * @return the progress from {@code 0} (not started) to {@link #COMPLETE}, {@code 0} under another production system
+     * @return the progress from {@code 0} (not started) to {@link #COMPLETE}
      */
     @Override
     public int getQueueProgress() {
-        if (this.getQueueLength() == 0 || !(this.game.getSystem(ProductionSystem.KEY) instanceof StandardProductionSystem production) ||
-            !production.isQueueStarted(this.unit)) {
+        if (this.getQueueLength() == 0 || !this.production.isQueueStarted(this.unit)) {
             return 0;
         }
 
-        int buildTime = this.unitTypes.get(UnitProperties.BUILD_TIME, production.getQueuedType(this.unit, 0));
+        int totalTime = this.production.getQueueTotalTime(this.unit);
 
-        if (buildTime <= 0) {
+        if (totalTime <= 0) {
             return COMPLETE;
         }
 
-        int remaining = Math.min(production.getRemainingTime(this.unit), buildTime);
+        int remaining = Math.min(this.production.getQueueRemainingTime(this.unit), totalTime);
 
-        return (int) ((long) (buildTime - remaining) * COMPLETE / buildTime);
+        return (int) ((long) (totalTime - remaining) * COMPLETE / totalTime);
     }
 
     /**
      * Returns whether the front entry of the unit's production queue waits for its owner's capacity, for the queue panel and the HUD's notice:
-     * whether the {@link StandardProductionSystem} holds it back for capacity ({@link StandardProductionSystem#isWaitingForCapacity}).
+     * whether the game's production system holds it back for capacity ({@link ProductionSystem#isWaitingForCapacity}).
      *
-     * @return {@code true} if the front entry waits for capacity, {@code false} otherwise and under another production system
+     * @return {@code true} if the front entry waits for capacity, {@code false} otherwise
      */
     @Override
     public boolean isWaitingForCapacity() {
-        return this.game.hasSystem(ProductionSystem.KEY) && this.game.getSystem(ProductionSystem.KEY) instanceof StandardProductionSystem production &&
-               production.isWaitingForCapacity(this.unit);
+        return this.production.isWaitingForCapacity(this.unit);
     }
 
     /**
      * Returns whether the unit sends the units it makes to a rally point, for the rally marker.
      *
-     * @return {@code true} if the {@link StandardProductionSystem} holds a rally point of the unit, {@code false} otherwise and under another production system
+     * @return {@code true} if the game's rally points hold a rally point of the unit, {@code false} otherwise
      */
     @Override
     public boolean hasRallyPoint() {
@@ -506,25 +496,25 @@ public final class StandardUnitView implements UnitView {
     /**
      * Returns how many units the unit killed, for the selection panel.
      *
-     * @return the kill count of the {@link StandardCombatSystem} ({@link StandardCombatSystem#getKillCount}), {@code 0} under another combat system
+     * @return the kill count of the game's combat system ({@link CombatSystem#getKillCount}), {@code 0} without one
      */
     @Override
     public int getKillCount() {
-        return this.game.hasSystem(CombatSystem.KEY) && this.game.getSystem(CombatSystem.KEY) instanceof StandardCombatSystem combat
-               ? combat.getKillCount(this.unit)
-               : 0;
+        CombatSystem attachedCombat = this.combat;
+
+        return attachedCombat != null ? attachedCombat.getKillCount(this.unit) : 0;
     }
 
     /**
      * Returns whether the unit keeps a building from being placed over it, for the placement footprint: whether the
-     * {@link StandardProductionSystem} counts it as a placement blocker ({@link StandardProductionSystem#isPlacementBlocker}).
+     * construction system's placement rules count it as a placement blocker
+     * ({@link org.fogofwarlabs.sc4j.engine.production.PlacementRules#isPlacementBlocker}).
      *
-     * @return {@code true} if the unit blocks a building's placement, {@code false} otherwise and under another production system
+     * @return {@code true} if the unit blocks a building's placement, {@code false} otherwise
      */
     @Override
     public boolean isPlacementBlocker() {
-        return this.game.hasSystem(ProductionSystem.KEY) && this.game.getSystem(ProductionSystem.KEY) instanceof StandardProductionSystem production &&
-               production.isPlacementBlocker(this.unit);
+        return this.construction.getPlacementRules().isPlacementBlocker(this.unit);
     }
 
     /**
@@ -576,8 +566,7 @@ public final class StandardUnitView implements UnitView {
     }
 
     private boolean readRallyPoint() {
-        return this.game.hasSystem(ProductionSystem.KEY) && this.game.getSystem(ProductionSystem.KEY) instanceof StandardProductionSystem production &&
-               production.getRallyPoint(this.unit, this.rallyPoint);
+        return this.rallyPoints.getRallyPoint(this.unit, this.rallyPoint);
     }
 
     private int toWholePoints(int points) {

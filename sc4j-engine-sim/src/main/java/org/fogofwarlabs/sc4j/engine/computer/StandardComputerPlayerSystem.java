@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
@@ -20,7 +21,9 @@ import java.util.List;
 /**
  * Runs one controller per computer slot of the setup in slot order: the engine default {@link ComputerPlayerSystem}. When it is attached
  * it creates, with the mod's {@link ComputerControllerFactory}, the controller of every player slot whose controller kind is
- * {@link ControllerKind#COMPUTER}, in ascending slot index order; each tick of its schedule it runs every controller once, in that order.
+ * {@link ControllerKind#COMPUTER}, in ascending slot index order; each tick of its schedule it runs every controller once, in that order. The
+ * schedule runs in the ticks that advance the game, every decision interval of the settings ({@link #getSchedule()}), so the controllers decide
+ * at that interval without counting ticks themselves.
  * <p>
  * The state hash mixes every controller that is a {@link StateHashContributor}, and the state snapshot holds every controller that is a
  * {@link SnapshotContributor} (a controller with state between ticks is both), in the order the controllers run.
@@ -30,20 +33,43 @@ import java.util.List;
  */
 public final class StandardComputerPlayerSystem implements ComputerPlayerSystem, StateHashContributor, SnapshotContributor {
     private final @NotNull ComputerControllerFactory factory;
+    private final @NotNull PhaseSchedule schedule;
 
     private @NotNull ComputerController @NotNull [] controllers;
     private @Nullable ComputerController @NotNull [] controllersByPlayer;
 
     /**
-     * Creates a {@link StandardComputerPlayerSystem} instance; it holds no controller until it is attached.
+     * Creates a {@link StandardComputerPlayerSystem} instance whose controllers decide in every tick that advances the game; it holds no
+     * controller until it is attached.
      *
      * @param factory creates the controller of each computer slot when the system is attached
      */
     public StandardComputerPlayerSystem(@NotNull ComputerControllerFactory factory) {
-        this.factory = factory;
+        this(factory, 1);
+    }
+
+    /**
+     * Creates a {@link StandardComputerPlayerSystem} instance whose controllers decide at an interval: in the ticks that advance the game whose game
+     * time is a multiple of the interval. It holds no controller until it is attached.
+     *
+     * @param factory          creates the controller of each computer slot when the system is attached
+     * @param decisionInterval the number of ticks from one decision to the next, at least {@code 1}
+     * @throws IllegalArgumentException if the interval is below {@code 1}
+     */
+    public StandardComputerPlayerSystem(@NotNull ComputerControllerFactory factory, int decisionInterval) {
+        this.factory  = factory;
+        this.schedule = PhaseSchedule.RUNNING.withPeriod(decisionInterval, 0);
 
         this.controllers         = new ComputerController[0];
         this.controllersByPlayer = new ComputerController[0];
+    }
+
+    /**
+     * @return the ticks the controllers decide in: the ticks that advance the game, at the decision interval
+     */
+    @Override
+    public @NotNull PhaseSchedule getSchedule() {
+        return this.schedule;
     }
 
     /**

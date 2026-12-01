@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
 import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.jetbrains.annotations.NotNull;
@@ -17,13 +18,14 @@ import org.jetbrains.annotations.Nullable;
  * The order state of a unit is kept by the order system, in unit columns it declares: the current order type ({@link #getOrderType}), its
  * target point and target unit, and the queue of the orders that follow it ({@link #getQueuedOrderCount}). A target is a point, a unit or
  * both; positions are world units. The engine default is
- * {@link StandardOrderSystem}.
+ * {@link StandardOrderSystem}; a game without order system gets {@link NoOrders}, under which no unit takes an order. The system is the tick phase
+ * the mod lists where the units' orders run.
  * <p>
  * Determinism contract: the unit phase calls {@link #update} once per unit and running tick, in pool order; issuing
  * and queuing change only the named unit's queue, in call order, draw no random value and take queue nodes from the
  * implementation's pool without allocating.
  */
-public interface OrderSystem extends GameSystem {
+public interface OrderSystem extends GameSystem, TickPhase {
     /**
      * The key of the order system.
      */

@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.collision;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
 import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitPlacement;
@@ -19,8 +20,11 @@ import org.jetbrains.annotations.NotNull;
  * Determinism contract: the operations run at the point of the tick their caller runs, draw no random value and
  * allocate nothing; {@link #isBlocking} and {@link #findFreePosition} change no unit (a failed search may leave the
  * implementation's command error for the player's feedback). Candidate units are visited in spatial index order.
+ * <p>
+ * The system is a tick phase the mod lists where overlaps are resolved; a game without collision system gets {@link NoCollision}, under which
+ * no unit blocks another.
  */
-public interface CollisionSystem extends GameSystem, UnitPlacement {
+public interface CollisionSystem extends GameSystem, UnitPlacement, TickPhase {
     /**
      * The key of the collision system.
      */

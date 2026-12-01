@@ -16,6 +16,8 @@ import org.jetbrains.annotations.Nullable;
  * Determinism contract: a query returns units in the index order the implementation documents (for example ascending
  * left edge, then insertion order), never in a hash order; queries change no simulation state, draw no random value and
  * collect into the caller's {@link UnitList} instead of allocating.
+ * <p>
+ * A game without spatial index gets {@link ScanningSpatialIndex}, which scans the unit pool.
  */
 public interface SpatialIndex extends GameSystem {
     /**

@@ -38,7 +38,7 @@ import java.util.List;
  * its unit columns ({@link #declareColumns}) and measures the reach between the unit bounds of the game ({@link Game#getUnitBounds()}).
  * {@snippet :
  * builder.useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(4))
- *        .addHook(CollisionSystem.BLOCKING, context -> (StandardHarvestSystem) context.require(HarvestSystem.KEY));
+ *        .addHook(CollisionSystem.BLOCKING, HarvestSystem.KEY);
  *}
  * <p>
  * A worker gathers from a container within its reach: the gap between their bounds ({@link UnitBounds#getGap}) is at most the reach. One trip takes
@@ -332,10 +332,14 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
     /**
      * Checks whether a worker is close enough to a container or drop-off to gather or deliver.
      *
+     * <p>
+     * The standard reach is the reach of the settings between the bounds of the two units.
+     *
      * @param worker the worker
      * @param target the container or drop-off
      * @return {@code true} if the gap between their bounds is at most the reach, {@code false} otherwise
      */
+    @Override
     public boolean isInReach(@NotNull Unit worker, @NotNull Unit target) {
         return requireAttached(this.bounds).getGap(worker, target) <= this.reach;
     }
@@ -347,6 +351,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
      * @return the container, or {@code null} if the worker has none, or its container left the game or holds nothing
      * @throws IllegalStateException if the system is not attached
      */
+    @Override
     public @Nullable Unit getGatherTarget(@NotNull Unit worker) {
         Unit container = requireAttached(this.gatherTargets).get(worker.getIndex());
 
@@ -360,6 +365,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
      * @param container the container, or {@code null} for none
      * @throws IllegalStateException if the system is not attached
      */
+    @Override
     public void setGatherTarget(@NotNull Unit worker, @Nullable Unit container) {
         int index = worker.getIndex();
 
@@ -368,15 +374,17 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
     }
 
     /**
-     * Runs one tick of a worker's gathering trip at a container in reach: the first tick starts the trip, and when the gather time of the
-     * container's kind has passed the worker takes its gather amount of the kind, or what is left, adding it to what it carries; an emptied
-     * container leaves the game.
+     * Runs one tick of a worker's gathering trip at a container in reach; the step of the worker's gather order.
+     * <p>
+     * The first tick starts the trip, and when the gather time of the container's kind has passed the worker takes its gather amount of the
+     * kind, or what is left, adding it to what it carries; an emptied container leaves the game.
      *
      * @param worker    the worker, which carries nothing of another kind
      * @param container the container, which holds resources
      * @return {@code true} if the trip is complete and the worker carries resources, {@code false} if it goes on
      * @throws IllegalStateException if the system is not attached
      */
+    @Override
     public boolean gather(@NotNull Unit worker, @NotNull Unit container) {
         IntColumn remainingTimes = requireAttached(this.gatherRemainingTimes);
         IntColumn amounts = requireAttached(this.resourceAmounts);
@@ -410,12 +418,15 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
     }
 
     /**
-     * Delivers what a worker carries: the owner's amount of the kind grows by it and the worker carries nothing afterwards.
+     * Delivers what a worker carries to its owner; the step of the worker's return order at a drop-off.
+     * <p>
+     * The owner's amount of the kind grows by it in the game's economy system, and the worker carries nothing afterwards.
      *
      * @param worker the worker
      * @return the delivered amount, {@code 0} if the worker carried nothing or has no owner
      * @throws IllegalStateException if the system is not attached
      */
+    @Override
     public int deliver(@NotNull Unit worker) {
         IntColumn kinds = requireAttached(this.carriedKinds);
         IntColumn amounts = requireAttached(this.carriedAmounts);
@@ -428,7 +439,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
         kinds.set(index, NONE);
         amounts.set(index, 0);
 
-        if (kind == null || owner == null || amount == 0 || !attachedGame.hasSystem(EconomySystem.KEY)) {
+        if (kind == null || owner == null || amount == 0) {
             return 0;
         }
 
@@ -440,13 +451,16 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
     }
 
     /**
-     * Finds where a worker delivers: the nearest completed unit of the worker's owner whose type has the tag {@link UnitTag#RESOURCE_DEPOT} and
-     * accepts the kind the worker carries.
+     * Finds where a worker delivers what it carries.
+     * <p>
+     * The standard drop-off is the nearest completed unit of the worker's owner whose type has the tag {@link UnitTag#RESOURCE_DEPOT} and accepts
+     * the kind the worker carries.
      *
      * @param worker the worker
      * @return the drop-off, the first in slot order among equally near ones, or {@code null} if the owner has none
      * @throws IllegalStateException if the system is not attached
      */
+    @Override
     public @Nullable Unit findDropOff(@NotNull Unit worker) {
         EntityPool<Unit> pool = requireAttached(this.units);
         TypeTable<UnitType> table = requireAttached(this.unitTypes);

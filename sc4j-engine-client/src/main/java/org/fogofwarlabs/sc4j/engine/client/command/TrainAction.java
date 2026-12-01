@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.command;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
@@ -8,21 +10,25 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
-import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.TrainUnitCommandType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Trains a unit type at a selected producer: an action without a target that submits one {@link TrainUnitCommandType} command for the first
- * selected unit the requirements allow to train the type. The game checks the command again when it runs. The action is refused
- * ({@link #findRefusal}) while no selected producer meets the requirement, the player lacks a resource of the cost, the producer's queue of
- * the {@link StandardProductionSystem} is full, or that system holds the capacity from the enqueue and the player lacks it.
+ * selected unit of the local player the game's rules let train the type now ({@link PlayerActions#checkTraining}). The game checks the command
+ * again when it runs. The action is refused ({@link #findRefusal}) while no selected unit may train the type, with the verdict of the first
+ * selected unit that could train it but not now (a full queue, a missing resource or capacity), else of the first selected unit of the player.
  */
 public final class TrainAction implements CommandAction {
     private final @NotNull Game game;
     private final @NotNull TrainUnitCommandType commandType;
-    private final @NotNull ProductionCheck check;
+    private final @NotNull UnitType unitType;
+
+    private final @NotNull PlayerActions actions;
+    private final @NotNull ProductionSystem production;
+    private final @NotNull RefusalCache refusals;
+    private final @NotNull RefusalCache warnings;
 
     /**
      * Creates a {@link TrainAction} instance.
@@ -34,14 +40,19 @@ public final class TrainAction implements CommandAction {
     public TrainAction(@NotNull Game game, @NotNull TrainUnitCommandType commandType, @NotNull UnitType unitType) {
         this.game        = game;
         this.commandType = commandType;
-        this.check       = new ProductionCheck(game, unitType);
+        this.unitType    = unitType;
+
+        this.actions    = game.getPlayerActions();
+        this.production = game.getSystem(ProductionSystem.KEY);
+        this.refusals   = new RefusalCache();
+        this.warnings   = new RefusalCache();
     }
 
     /**
      * @return the unit type to train
      */
     public @NotNull UnitType getUnitType() {
-        return this.check.getUnitType();
+        return this.unitType;
     }
 
     /**
@@ -55,21 +66,21 @@ public final class TrainAction implements CommandAction {
     /**
      * Returns the resources the action spends.
      *
-     * @return the cost of the unit type
+     * @return the cost of the unit type in the game's production system
      */
     @Override
     public @NotNull ResourceCost getCost() {
-        return this.check.getCost();
+        return this.production.getCost(this.unitType);
     }
 
     /**
      * Returns the capacity of each kind the action's unit uses.
      *
-     * @return the capacity amounts of the unit type
+     * @return the capacity amounts of the unit type in the game's production system
      */
     @Override
     public @NotNull TypeAmounts<CapacityKind> getCapacityCost() {
-        return this.check.getCapacityCost();
+        return this.production.getCapacityCost(this.unitType);
     }
 
 
@@ -77,7 +88,7 @@ public final class TrainAction implements CommandAction {
      * Submits the action's commands. A targeted action is still the waiting action of the translator's {@link TargetingMode} while it is
      * issued; it may refuse the target (for example a place a building cannot stand on), and then it keeps waiting for another.
      * <p>
-     * Submits one training command for the first selected unit of the local player that may train the type; training always joins the
+     * Submits one training command for the first selected unit of the local player that may train the type now; training always joins the
      * producer's queue.
      *
      * @param translator the translator: the local player, the selection and the command sink
@@ -93,7 +104,7 @@ public final class TrainAction implements CommandAction {
             return false;
         }
 
-        translator.getSink().submit(translator.getPlayer(), this.commandType, this.commandType.create(this.game, producer, this.check.getUnitType()));
+        translator.getSink().submit(translator.getPlayer(), this.commandType, this.commandType.create(this.game, producer, this.unitType));
 
         return true;
     }
@@ -101,9 +112,8 @@ public final class TrainAction implements CommandAction {
     /**
      * Finds why the action cannot run now for the translator's player and selection, for example a missing requirement or resource.
      * <p>
-     * Checks the first selected unit of the local player that may train the type: a resource of the cost, a full queue of the
-     * {@link StandardProductionSystem}, and the capacity when that system holds it from the enqueue; without such a unit the requirement of the
-     * first selected unit of the player.
+     * Without a selected unit that may train the type now, the verdict of the game's rules for the first selected unit of the player that could
+     * train it but not now, else for the first selected unit of the player.
      *
      * @param translator the translator: the local player and the selection
      * @return the refusal, or {@code null} if the action may run
@@ -111,33 +121,34 @@ public final class TrainAction implements CommandAction {
     @Override
     public @Nullable CommandRefusal findRefusal(@NotNull CommandTranslator translator) {
         Player player = translator.getPlayer();
-        Unit producer = this.findProducer(translator);
+        ActionVerdict refused = null;
 
-        if (producer == null) {
-            for (Unit unit : translator.getSelection().getUnits()) {
-                if (unit.getOwner() == player && unit.getType() != null) {
-                    return this.check.findRefusal(player, unit, false);
-                }
+        for (Unit unit : translator.getSelection().getUnits()) {
+            if (unit.getOwner() != player || unit.getType() == null) {
+                continue;
             }
 
-            return null;
+            ActionVerdict verdict = this.actions.checkTraining(player, unit, this.unitType);
+
+            if (verdict.isAllowed()) {
+                return null;
+            }
+
+            if (verdict.getReason() != ActionVerdict.Reason.MISSING_REQUIREMENT && verdict.getReason() != ActionVerdict.Reason.UNSUPPORTED) {
+                return this.refusals.toRefusal(verdict);
+            }
+
+            refused = refused != null ? refused : verdict;
         }
 
-        StandardProductionSystem production = this.game.hasSystem(ProductionSystem.KEY) &&
-                                              this.game.getSystem(ProductionSystem.KEY) instanceof StandardProductionSystem standard ? standard : null;
-
-        if (production != null && production.getQueueLength(producer) >= production.getQueueCapacity()) {
-            return CommandRefusal.QUEUE_FULL;
-        }
-
-        return this.check.findRefusal(player, producer, production != null && production.isCapacityHeldWhenQueued());
+        return refused != null ? this.refusals.toRefusal(refused) : null;
     }
 
     /**
      * Finds why the result of the action, which may run now, will wait, for example the missing capacity of a unit that a production queues
      * without holding the capacity first. The command card shows it in the button's tooltip.
      * <p>
-     * Warns of missing capacity while the action may run and the {@link StandardProductionSystem} takes the capacity only when the unit starts.
+     * Warns of the capacity the queued unit would wait for at the producer the action trains at ({@link ProductionSystem#checkWaiting}).
      *
      * @param translator the translator: the local player and the selection
      * @return the refusal of the missing capacity if the queued unit will wait for it, {@code null} otherwise
@@ -146,22 +157,14 @@ public final class TrainAction implements CommandAction {
     public @Nullable CommandRefusal findWarning(@NotNull CommandTranslator translator) {
         Unit producer = this.findProducer(translator);
 
-        if (producer == null || !this.game.hasSystem(ProductionSystem.KEY) ||
-            !(this.game.getSystem(ProductionSystem.KEY) instanceof StandardProductionSystem production) || production.isCapacityHeldWhenQueued() ||
-            this.findRefusal(translator) != null) {
-            return null;
-        }
-
-        CommandRefusal refusal = this.check.findRefusal(translator.getPlayer(), producer, true);
-
-        return refusal != null && refusal.getReason() == CommandRefusal.Reason.MISSING_CAPACITY ? refusal : null;
+        return producer != null ? this.warnings.toRefusal(this.production.checkWaiting(producer, this.unitType)) : null;
     }
 
     private @Nullable Unit findProducer(@NotNull CommandTranslator translator) {
         Player player = translator.getPlayer();
 
         for (Unit unit : translator.getSelection().getUnits()) {
-            if (unit.getOwner() == player && unit.getType() != null && this.check.isAllowed(player, unit)) {
+            if (unit.getOwner() == player && this.actions.checkTraining(player, unit, this.unitType).isAllowed()) {
                 return unit;
             }
         }

@@ -155,7 +155,7 @@ final class AttackMoveBehaviorTest {
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
                 .addTickPhase(AttackMoveBehaviorTest::updateOrders)
-                .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
+                .addTickPhase(MovementSystem.KEY);
 
         builder.getContent().register(this.idle);
         builder.getContent().register(this.attackMove);
@@ -191,7 +191,7 @@ final class AttackMoveBehaviorTest {
     }
 
     private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext>> behaviors) {
-        StandardCombatSystem combat = (StandardCombatSystem) game.getSystem(CombatSystem.KEY);
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
 
         behaviors.register(this.attackMove, new AttackMoveBehavior(combat, ARRIVAL_DISTANCE));
         behaviors.register(this.patrol, new PatrolBehavior(game, combat, ARRIVAL_DISTANCE));

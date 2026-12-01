@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
@@ -22,10 +23,10 @@ import java.io.IOException;
  * <p>
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (four bytes, {@link EntityRef#encode()}) and the rally
  * point's x and y (four bytes each). Executing a command resolves the handle against the game's unit pool: a unit whose slot was freed or
- * reused since, a unit the issuing player does not own, or a game without the {@link StandardProductionSystem} does nothing. Otherwise the
- * production system sets the rally point ({@link StandardProductionSystem#setRallyPoint}).
+ * reused since does nothing. Otherwise the game's player actions set the rally point ({@link PlayerActions#setRallyPoint}), which refuses a unit
+ * the issuing player does not own and a game without rally points ({@link RallyPoints}).
  * <p>
- * Determinism contract: executing a command changes only the producer's rally point, through the game's production system.
+ * Determinism contract: executing a command changes only the producer's rally point, through the game's player actions.
  */
 public final class SetRallyPointCommandType implements CommandType<SetRallyPointCommand> {
     /**
@@ -115,11 +116,8 @@ public final class SetRallyPointCommandType implements CommandType<SetRallyPoint
     public void execute(@NotNull Game game, @NotNull Player player, @NotNull SetRallyPointCommand command) {
         Unit producer = game.getPool(Unit.KIND).resolve(command.getProducer());
 
-        if (producer == null || producer.getOwner() != player || !game.hasSystem(ProductionSystem.KEY) ||
-            !(game.getSystem(ProductionSystem.KEY) instanceof StandardProductionSystem production)) {
-            return;
+        if (producer != null) {
+            game.getPlayerActions().setRallyPoint(player, producer, command.getX(), command.getY());
         }
-
-        production.setRallyPoint(producer, command.getX(), command.getY());
     }
 }

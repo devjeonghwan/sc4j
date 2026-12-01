@@ -17,8 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the engine tick skeleton as the simulation runs it: command application point, tick number and game time, phase order and schedules,
- * random range, periodic hash and failure.
+ * Tests the engine tick skeleton as the simulation runs it: command application point, tick number and game time, phase order, schedules and
+ * periods, random range, periodic hash and failure.
  */
 final class TickRunnerTest {
     /**
@@ -101,6 +101,26 @@ final class TickRunnerTest {
         Assertions.assertEquals(2, game.getClock().getTick());
         Assertions.assertEquals(2, game.getClock().getGameTime());
         Assertions.assertFalse(game.getRandom().isActive());
+    }
+
+    @Test
+    void a_phase_with_a_period_runs_in_the_ticks_whose_game_time_leaves_its_offset() {
+        List<String> log = new ArrayList<>();
+        GameDefinition definition = new GameDefinition.Builder()
+                .addTickPhase(new RecordingPhase("third", PhaseSchedule.RUNNING.withPeriod(3, 1), log))
+                .build();
+        Simulation simulation = new Simulation(Game.create(definition, createSetup()));
+
+        for (int tick = 0; tick < 7; tick++) {
+            simulation.tick();
+        }
+
+        Assertions.assertEquals(List.of("third 0/1 active", "third 3/4 active", "third 6/7 active"), log);
+        Assertions.assertEquals(3, PhaseSchedule.RUNNING.withPeriod(3, 1).getPeriod());
+        Assertions.assertEquals(1, PhaseSchedule.RUNNING.withPeriod(3, 1).getOffset());
+        Assertions.assertTrue(PhaseSchedule.RUNNING_AND_PAUSED.withPeriod(2, 0).isRunWhilePaused());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> PhaseSchedule.RUNNING.withPeriod(0, 0));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> PhaseSchedule.RUNNING.withPeriod(3, 3));
     }
 
     @Test

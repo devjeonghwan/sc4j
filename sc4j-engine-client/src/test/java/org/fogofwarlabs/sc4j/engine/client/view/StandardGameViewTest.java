@@ -1,7 +1,17 @@
 package org.fogofwarlabs.sc4j.engine.client.view;
 
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.engine.game.GameSetup;
+import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.junit.jupiter.api.Assertions;
@@ -13,13 +23,14 @@ import java.util.List;
 
 /**
  * Tests the engine default game view on the skirmish map: players with their factions and colours, units by object with their read-only state,
- * unit search by point and rectangle, visibility and resources of the local player.
+ * unit search by point and rectangle, visibility and resources of the local player, and the units of a game with only the default systems.
  */
 final class StandardGameViewTest {
     private static final int SCOUT_X = 400;
     private static final int SCOUT_Y = 144;
     private static final int MAP_SIZE = 48 * 32;
     private static final int TICKS = 8;
+    private static final int MAP_TILES = 16;
 
     @Test
     void view_shows_players_units_visibility_and_resources_of_the_game() throws IOException {
@@ -67,5 +78,34 @@ final class StandardGameViewTest {
         Assertions.assertEquals(view.getUnits(), all, "every unit is placed on the map");
         Assertions.assertEquals(List.of(scout), near);
         Assertions.assertNull(view.findUnitAt(MAP_SIZE / 2, MAP_SIZE / 2));
+    }
+
+    @Test
+    void view_shows_units_of_a_game_with_only_the_default_systems() {
+        UnitType post = new UnitType(ContentId.of("test", "post"));
+        GameDefinition.Builder builder = new GameDefinition.Builder().setPoolCapacity(Unit.KIND, 1)
+                                                                     .setMaps(reference -> SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES));
+
+        builder.getContent().register(post, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 10).build());
+
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                                                                                       .build();
+        Game game = Game.create(builder.build(), setup);
+        Player local = game.getPlayer(0);
+        Unit unit = SkirmishScenario.spawnUnit(game, local, post, SCOUT_X, SCOUT_Y);
+        GameView view = new StandardGameView(game, local, List.of(), new int[]{0});
+
+        Assertions.assertNotNull(unit);
+
+        UnitView unitView = view.getUnitView(unit);
+
+        Assertions.assertTrue(view.isUnitVisible(local, unit));
+        Assertions.assertEquals(0, unitView.getQueueCapacity());
+        Assertions.assertEquals(0, unitView.getQueueLength());
+        Assertions.assertEquals(0, unitView.getKillCount());
+        Assertions.assertEquals(UnitView.COMPLETE, unitView.getConstructionProgress());
+        Assertions.assertFalse(unitView.hasRallyPoint());
+        Assertions.assertFalse(unitView.isPlacementBlocker());
+        Assertions.assertNull(unitView.getOrderType());
     }
 }

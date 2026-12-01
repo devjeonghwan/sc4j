@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
+import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
+import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
@@ -7,12 +9,14 @@ import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
+import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -22,18 +26,20 @@ import java.io.IOException;
 
 /**
  * Tests the engine construction command: its payload reads back into an equal command, and it refuses another player's worker and a type
- * that is no building.
+ * that is no building and orders the construction otherwise.
  */
 final class ConstructBuildingCommandTypeTest {
     private static final int CONSTRUCT_ID = 2;
 
     private final @NotNull MotionProfile walker;
+    private final @NotNull OrderType build;
     private final @NotNull UnitType soldier;
     private final @NotNull UnitType barracks;
     private final @NotNull ConstructBuildingCommandType construct;
 
     ConstructBuildingCommandTypeTest() {
         this.walker    = new MotionProfile(ContentId.of("test", "walker"));
+        this.build     = new OrderType(ContentId.of("test", "build"));
         this.soldier   = new UnitType(ContentId.of("test", "soldier"));
         this.barracks  = new UnitType(ContentId.of("test", "barracks"));
         this.construct = new ConstructBuildingCommandType(CONSTRUCT_ID);
@@ -61,12 +67,18 @@ final class ConstructBuildingCommandTypeTest {
     @Test
     void execute_should_refuse_another_players_worker_and_a_type_that_is_no_building() {
         Game game = this.createGame();
+        ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
         Unit worker = this.createUnit(game, 1, this.soldier);
 
         this.construct.execute(game, game.getPlayer(0), this.construct.create(game, worker, this.barracks, 100, 100));
         this.construct.execute(game, game.getPlayer(1), this.construct.create(game, worker, this.soldier, 100, 100));
 
-        Assertions.assertNull(((StandardProductionSystem) game.getSystem(ProductionSystem.KEY)).getConstructionType(worker));
+        Assertions.assertNull(construction.getConstructionType(worker));
+
+        this.construct.execute(game, game.getPlayer(1), this.construct.create(game, worker, this.barracks, 100, 100));
+
+        Assertions.assertSame(this.barracks, construction.getConstructionType(worker));
+        Assertions.assertSame(this.build, game.getSystem(OrderSystem.KEY).getOrderType(worker));
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int player, @NotNull UnitType type) {
@@ -82,9 +94,13 @@ final class ConstructBuildingCommandTypeTest {
                 .setPoolCapacity(Unit.KIND, 4)
                 .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, 4)
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
-                .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build());
+                .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
+                .useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder().setBuildOrder(this.build).build())
+                .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem((orderGame, behaviors) -> {
+                }));
 
         builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 512).build());
+        builder.getContent().register(this.build);
         builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
                                                                                                .set(UnitProperties.HIT_POINTS, 10)
                                                                                                .build());

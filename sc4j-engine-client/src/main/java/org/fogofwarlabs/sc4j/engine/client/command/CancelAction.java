@@ -47,7 +47,7 @@ public final class CancelAction implements CommandAction {
      * @return {@code true} if the unit has something to cancel, {@code false} otherwise
      */
     public boolean canCancel(@NotNull Player player, @NotNull Unit unit) {
-        if (unit.getOwner() != player || !this.game.hasSystem(ProductionSystem.KEY)) {
+        if (unit.getOwner() != player) {
             return false;
         }
 

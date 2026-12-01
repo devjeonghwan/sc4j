@@ -121,8 +121,8 @@ final class GroupArrivalTest {
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
                 .addTickPhase(GroupArrivalTest::updateOrders)
-                .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement)
-                .addTickPhase(CollisionSystem.KEY, collision -> (StandardCollisionSystem) collision);
+                .addTickPhase(MovementSystem.KEY)
+                .addTickPhase(CollisionSystem.KEY);
 
         builder.getContent().register(this.idle);
         builder.getContent().register(this.move);

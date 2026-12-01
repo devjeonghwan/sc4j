@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.combat.PatrolBehavior;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
@@ -15,7 +16,6 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
 import org.fogofwarlabs.sc4j.engine.entity.pool.StandardSlotPolicy;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
-import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -39,7 +39,7 @@ import java.util.function.BiConsumer;
  * {@snippet :
  * builder.useSystem(OrderSystem.KEY, context -> new StandardOrderSystem((game, behaviors) -> behaviors.register(move, moveBehavior)))
  *        .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, 400)
- *        .addTickPhase(OrderSystem.KEY, orders -> (StandardOrderSystem) orders);
+ *        .addTickPhase(OrderSystem.KEY);
  *}
  * <p>
  * The current order of a unit (type, target point, target unit) and the ends of its queue are unit columns. Issuing an order empties the unit's
@@ -59,7 +59,7 @@ import java.util.function.BiConsumer;
  * random value and allocate nothing. A freed queued order is reused first. The phase visits the slots in ascending order. The order columns are
  * part of the unit pool's hash and snapshot; the system hashes and snapshots its pool of queued orders.
  */
-public final class StandardOrderSystem implements OrderSystem, TickPhase, UnitLifecycleListener, StateHashContributor, SnapshotContributor {
+public final class StandardOrderSystem implements OrderSystem, UnitLifecycleListener, StateHashContributor, SnapshotContributor {
     /**
      * The pool capacity of the queued orders of a game.
      */
@@ -297,13 +297,15 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, UnitLi
      * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
      * default declares nothing.
      * <p>
-     * Declares the order columns of the units: the current order type, target point and target unit, and the ends of the queue.
+     * Declares the order columns of the units: the current order type, target point and target unit, the ends of the queue, and the patrol
+     * origin of the engine's {@link PatrolBehavior}.
      *
      * @param registrar receives the columns
      */
     @Override
     public void declareColumns(@NotNull ColumnRegistrar registrar) {
-        for (ColumnKey<?> key : List.of(ORDER_TYPE, ORDER_TARGET_X, ORDER_TARGET_Y, ORDER_TARGET_UNIT, FIRST_ORDER, LAST_ORDER)) {
+        for (ColumnKey<?> key : List.of(ORDER_TYPE, ORDER_TARGET_X, ORDER_TARGET_Y, ORDER_TARGET_UNIT, FIRST_ORDER, LAST_ORDER,
+                                        PatrolBehavior.PATROL_ORIGIN_X, PatrolBehavior.PATROL_ORIGIN_Y)) {
             registrar.addColumn(Unit.KIND, key);
         }
     }

@@ -18,6 +18,9 @@
  * {@code engine.animation.system}, {@code engine.combat}, {@code engine.economy}, {@code engine.production},
  * {@code engine.rules.requirement}, {@code engine.order}). Every system, engine default or the mod's own, is reached by its key
  * ({@link org.fogofwarlabs.sc4j.engine.game.Game#getSystem}, {@link org.fogofwarlabs.sc4j.engine.game.Game#findSystem}); a lookup is one array
- * read. Smaller differences inside a system are hooks ({@code engine.hook}).
+ * read. The game definition registers a default for every engine system other systems use and a mod leaves out
+ * ({@link org.fogofwarlabs.sc4j.engine.game.system.SystemRegistry#useDefault}), mostly null objects such as a visibility under which every
+ * player sees everything, so a system gets the systems it uses in its attach and checks no presence. Smaller differences inside a system are
+ * hooks ({@code engine.hook}).
  */
 package org.fogofwarlabs.sc4j.engine.game.system;

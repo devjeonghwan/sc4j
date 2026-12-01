@@ -1,51 +1,30 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.column.BooleanColumn;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
-import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
-import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.TechProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UpgradeProperties;
-import org.fogofwarlabs.sc4j.engine.content.property.CollisionShapeProperty;
-import org.fogofwarlabs.sc4j.engine.content.property.FootprintProperty;
-import org.fogofwarlabs.sc4j.engine.content.table.*;
-import org.fogofwarlabs.sc4j.engine.content.type.*;
-import org.fogofwarlabs.sc4j.engine.content.value.LevelCost;
-import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
+import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
+import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
-import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitPlacement;
-import org.fogofwarlabs.sc4j.engine.map.MapModel;
-import org.fogofwarlabs.sc4j.engine.map.grid.CellRange;
-import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
-import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
-import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
-import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
-import org.fogofwarlabs.sc4j.engine.movement.UnitLayerRules;
-import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.rules.RuleSet;
-import org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
-import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
-import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
-import org.fogofwarlabs.sc4j.engine.spatial.UnitList;
-import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -53,54 +32,34 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Trains units in a queue of each producer and researches techs and upgrades: the engine default {@link ProductionSystem}. A mod registers it
- * under {@link ProductionSystem#KEY} and as a tick phase; the system declares its unit columns ({@link #declareColumns}) and spawns the units it
- * makes through the unit lifecycle of the game ({@link UnitLifecycle}).
+ * Trains units in a queue of each producer: the engine default {@link ProductionSystem}. A mod registers it under {@link ProductionSystem#KEY} and
+ * lists it as a tick phase; the system declares its unit columns ({@link #declareColumns}) and spawns the units it makes through the unit lifecycle
+ * of the game ({@link UnitLifecycle}).
  * {@snippet :
- * builder.useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(5).setRallyOrder(move).build())
- *        .addTickPhase(ProductionSystem.KEY, production -> (StandardProductionSystem) production);
+ * builder.useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(5).build())
+ *        .addTickPhase(ProductionSystem.KEY);
  *}
  * <p>
  * A producer queues up to the queue capacity the mod declares ({@link Builder#Builder(int)}) unit types, one entry column each. An entry is accepted
- * when the producer has an owner and is complete, the queue has room, the requirement system (if the game has one) allows
- * {@link RequirementAction#BUILD_UNIT} for the owner and the producer, and the owner holds the whole cost of the unit type in every resource kind;
- * the cost is spent at once. The capacity the unit type uses ({@link UnitProperties#CAPACITY_USED}; the free capacity of each kind, if the game has
- * an economy system, {@link EconomySystem#hasCapacityFor}) is held from the start of the front entry, which waits until the owner has it; with
- * {@link Builder#setCapacityHeldWhenQueued} it is held from the enqueue instead, which the owner must have then. The front entry takes the build time
- * of the unit type, at least one tick; then the unit is spawned at the free position nearest to the producer that the collision system finds (at the
- * producer's position without one) and completed ({@link UnitLifecycle#spawn}, {@link UnitLifecycle#complete}), the capacity the entry held passes to
- * the unit, the slot is announced ({@link ProductionSystem#QUEUE_SLOT_CLEARED}) and the next entry moves up. A unit that finds no free position waits
- * a tick. A producer with a rally point ({@link #setRallyPoint}) sends each unit it makes there with the rally order of the settings
- * ({@link Builder#setRallyOrder}), if there is one. Cancelling an entry refunds the refund share of its cost ({@link Builder#setQueueRefundPercent},
- * the whole cost unless the mod sets a share) and the capacity it holds; each later entry moves up one slot
- * ({@link ProductionSystem#QUEUE_SLOT_MOVED}).
+ * ({@link #checkTraining}) when the producer has an owner and is complete, the queue has room, the game's requirement system allows
+ * {@link RequirementAction#BUILD_UNIT} for the owner and the producer, and the owner can pay the cost of the unit type (its
+ * {@link UnitProperties#COST}); the cost is spent at once. The checks and the payment are the game's {@link ProductionRules}. The capacity the
+ * unit type uses ({@link UnitProperties#CAPACITY_USED}) is held from the start of the front entry, which waits until the owner has it
+ * ({@link #isWaitingForCapacity}); with {@link Builder#setCapacityHeldWhenQueued} it is held from the enqueue instead, which the owner must have
+ * then. The front entry takes the build time of the unit type, at least one tick; then the unit is spawned at the free position nearest to the
+ * producer that the game's collision system finds and completed ({@link UnitLifecycle#spawn}, {@link UnitLifecycle#complete}), the capacity the
+ * entry held passes to the unit, the slot is announced ({@link ProductionSystem#QUEUE_SLOT_CLEARED}), the next entry moves up and the unit is
+ * sent to the producer's rally point ({@link RallyPoints#sendToRallyPoint}). A unit that finds no free position waits a tick. Cancelling an entry
+ * refunds the refund share of its cost ({@link Builder#setQueueRefundPercent}, the whole cost unless the mod sets a share) and the capacity it
+ * holds; each later entry moves up one slot ({@link ProductionSystem#QUEUE_SLOT_MOVED}).
  * <p>
- * The system hears the unit lifecycle ({@link UnitLifecycleListener}): a producer that leaves the game loses its queue and research, gives back
- * the capacity its entries hold and loses their cost; a producer that changes owner keeps its queue, and the capacity its entries hold moves to
- * the new owner.
+ * The system hears the unit lifecycle ({@link UnitLifecycleListener}): a producer that leaves the game loses its queue, gives back the capacity its
+ * entries hold and loses their cost; a producer that changes owner keeps its queue, and the capacity its entries hold moves to the new owner.
  * <p>
- * A research runs at most one at a time per producer, techs and upgrades alike, besides the queue: it needs the requirement system's
- * {@link RequirementAction#RESEARCH_TECH} or {@link RequirementAction#RESEARCH_UPGRADE} (without one: a tech not researched yet, an upgrade below its
- * maximum level), costs the tech's cost or the upgrade's cost of the next level ({@link UpgradeProperties#COST}), and takes the research time or the
- * upgrade's time of the next level ({@link UpgradeProperties#TIME}). A finished tech is researched for the owner, a finished upgrade one level
- * higher.
- * <p>
- * Workers construct buildings ({@link #orderConstruction}, {@link BuildBehavior}). A building's footprint is the block of cells of its type's
- * footprint ({@link UnitProperties#FOOTPRINT}) on the tile grid of the terrain of the game's map ({@link Game#findMap()}), centered on its position
- * (its collision bounds without a map or when the type has no footprint); it can be placed where every tile under it is buildable on the terrain
- * and no unit that cannot be pushed aside (an obstacle, {@link UnitLayerRules#isObstacle}, or an immovable unit) overlaps it. Placing a building
- * ({@link #placeBuilding}) needs the requirement system's {@link RequirementAction#BUILD_UNIT} with the worker as actor, the capacity and the whole
- * cost, which is spent at once; the building is then spawned there and stands under construction ({@link UnitLifecycle#beginConstruction}) for
- * its build time with a share of its hit points ({@link Builder#setConstructionStartPercent}, the full hit points unless the mod sets a share)
- * that grows each tick to the full hit points. Under construction it neither queues nor researches; when the time has passed it is completed
- * ({@link UnitLifecycle#complete}). Cancelling a construction ({@link #cancelConstruction}) refunds a share of the cost
- * ({@link Builder#setConstructionRefundPercent}, the whole cost unless the mod sets a share) and removes the building
- * ({@link RemovalCause#CANCELLED}).
- * <p>
- * Determinism contract: the phase visits the producers in unit slot order, each tick first the queue, then the research; the system draws no
- * random value and allocates nothing after it is attached. Its state is in its unit columns, which the unit pool mixes into the state hash.
+ * Determinism contract: the phase visits the producers that are not under construction in unit slot order; the system draws no random value and
+ * allocates nothing after it is attached. Its state is in its unit columns, which the unit pool mixes into the state hash.
  */
-public final class StandardProductionSystem implements ProductionSystem, TickPhase, UnitLifecycleListener {
+public final class StandardProductionSystem implements ProductionSystem, UnitLifecycleListener {
     /**
      * The largest number of entries a producer's queue can hold.
      */
@@ -125,47 +84,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
      */
     public static final @NotNull List<@NotNull ColumnKey<IntColumn>> QUEUE_ENTRIES;
     /**
-     * The unit column holding the tech index of a producer's research plus one, {@code 0} for none.
-     */
-    public static final @NotNull ColumnKey<IntColumn> RESEARCH_TECH = ColumnKey.ofInt("production.research-tech", 0, ColumnReset.ON_ALLOCATE);
-    /**
-     * The unit column holding the upgrade index of a producer's research plus one, {@code 0} for none.
-     */
-    public static final @NotNull ColumnKey<IntColumn> RESEARCH_UPGRADE = ColumnKey.ofInt("production.research-upgrade", 0, ColumnReset.ON_ALLOCATE);
-    /**
-     * The unit column holding the ticks a producer's research still needs.
-     */
-    public static final @NotNull ColumnKey<IntColumn> RESEARCH_REMAINING_TIME = ColumnKey.ofInt("production.research-remaining-time", 0,
-                                                                                                ColumnReset.ON_ALLOCATE);
-    /**
-     * The unit column holding whether a producer has a rally point.
-     */
-    public static final @NotNull ColumnKey<BooleanColumn> RALLY_POINT_SET = ColumnKey.ofBoolean("production.rally-point-set", false,
-                                                                                                ColumnReset.ON_ALLOCATE);
-    /**
-     * The unit column holding the x coordinate of a producer's rally point.
-     */
-    public static final @NotNull ColumnKey<IntColumn> RALLY_POINT_X = ColumnKey.ofInt("production.rally-point-x", 0, ColumnReset.ON_ALLOCATE);
-    /**
-     * The unit column holding the y coordinate of a producer's rally point.
-     */
-    public static final @NotNull ColumnKey<IntColumn> RALLY_POINT_Y = ColumnKey.ofInt("production.rally-point-y", 0, ColumnReset.ON_ALLOCATE);
-    /**
-     * The unit column holding the ticks a building under construction still needs, {@code 0} for a complete unit.
-     */
-    public static final @NotNull ColumnKey<IntColumn> CONSTRUCTION_REMAINING_TIME = ColumnKey.ofInt("production.construction-remaining-time", 0,
-                                                                                                    ColumnReset.ON_ALLOCATE);
-    /**
-     * The unit column holding the unit type index plus one of the building a worker is ordered to construct, {@code 0} for none.
-     */
-    public static final @NotNull ColumnKey<IntColumn> CONSTRUCTION_TYPE = ColumnKey.ofInt("production.construction-type", 0, ColumnReset.ON_ALLOCATE);
-    /**
-     * The unit column holding the reference to the building a worker constructs.
-     */
-    public static final @NotNull ColumnKey<EntityRefColumn<Unit>> CONSTRUCTED_BUILDING = EntityRefColumn.key("production.constructed-building",
-                                                                                                            Unit.KIND, ColumnReset.ON_ALLOCATE);
-    /**
-     * The smallest number of ticks a production entry or research takes.
+     * The smallest number of ticks a production entry takes.
      */
     private static final int MINIMUM_TIME = 1;
     /**
@@ -173,11 +92,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
      */
     private static final int PERCENT = 100;
     /**
-     * The divisor that gives the half of a footprint.
-     */
-    private static final int HALF = 2;
-    /**
-     * The column value of no unit type, tech, upgrade or handle.
+     * The column value of an empty queue slot.
      */
     private static final int NONE = 0;
     /**
@@ -186,57 +101,24 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
     private static final @NotNull String QUEUE_ENTRY_NAME = "production.queue-entry-";
 
     /**
-     * Builds {@link StandardProductionSystem} instances: the settings of the production rules.
+     * Builds {@link StandardProductionSystem} instances: the settings of the queue rules.
      */
     public static final class Builder {
-        private @Nullable OrderType rallyOrder;
-        private @Nullable OrderType buildOrder;
         private final int queueCapacity;
         private int queueRefundPercent;
         private boolean capacityHeldWhenQueued;
-        private int constructionRefundPercent;
-        private int constructionStartPercent;
 
         /**
-         * Creates a {@link Builder} instance for a queue capacity, without rally order and build order, with the neutral shares (a
-         * cancelled entry or construction refunds the whole cost, a building starts its construction with its full hit points) and the
-         * capacity held from the start of an entry.
+         * Creates a {@link Builder} instance for a queue capacity, with the whole cost refunded for a cancelled entry and the capacity held from the
+         * start of an entry.
          *
          * @param queueCapacity the number of entries a producer's queue holds, {@code 1} up to {@link StandardProductionSystem#MAXIMUM_QUEUE_CAPACITY}
          * @throws IllegalArgumentException if the number is outside {@code 1} to {@link StandardProductionSystem#MAXIMUM_QUEUE_CAPACITY}
          */
         public Builder(int queueCapacity) {
-            this.rallyOrder                = null;
-            this.buildOrder                = null;
-            this.queueCapacity             = requireQueueCapacity(queueCapacity);
-            this.queueRefundPercent        = PERCENT;
-            this.capacityHeldWhenQueued    = false;
-            this.constructionRefundPercent = PERCENT;
-            this.constructionStartPercent  = PERCENT;
-        }
-
-        /**
-         * Sets the order a unit gets towards its producer's rally point when it is made.
-         *
-         * @param rallyOrder the order type, or {@code null} to send no unit to a rally point
-         * @return this instance for chaining
-         */
-        public @NotNull Builder setRallyOrder(@Nullable OrderType rallyOrder) {
-            this.rallyOrder = rallyOrder;
-
-            return this;
-        }
-
-        /**
-         * Sets the order a worker gets to construct a building ({@link StandardProductionSystem#orderConstruction}).
-         *
-         * @param buildOrder the order type, or {@code null} if workers do not construct
-         * @return this instance for chaining
-         */
-        public @NotNull Builder setBuildOrder(@Nullable OrderType buildOrder) {
-            this.buildOrder = buildOrder;
-
-            return this;
+            this.queueCapacity          = requireQueueCapacity(queueCapacity);
+            this.queueRefundPercent     = PERCENT;
+            this.capacityHeldWhenQueued = false;
         }
 
         /**
@@ -266,32 +148,6 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         }
 
         /**
-         * Sets the share of its cost a cancelled construction refunds.
-         *
-         * @param constructionRefundPercent the share in percent, {@code 0} up to {@code 100}
-         * @return this instance for chaining
-         * @throws IllegalArgumentException if the share is outside {@code 0} to {@code 100}
-         */
-        public @NotNull Builder setConstructionRefundPercent(int constructionRefundPercent) {
-            this.constructionRefundPercent = requirePercent(constructionRefundPercent);
-
-            return this;
-        }
-
-        /**
-         * Sets the share of its hit points a building starts its construction with.
-         *
-         * @param constructionStartPercent the share in percent, {@code 0} up to {@code 100}
-         * @return this instance for chaining
-         * @throws IllegalArgumentException if the share is outside {@code 0} to {@code 100}
-         */
-        public @NotNull Builder setConstructionStartPercent(int constructionStartPercent) {
-            this.constructionStartPercent = requirePercent(constructionStartPercent);
-
-            return this;
-        }
-
-        /**
          * Builds a {@link StandardProductionSystem} instance with these settings.
          *
          * @return the built {@link StandardProductionSystem} instance
@@ -311,7 +167,14 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         QUEUE_ENTRIES = List.copyOf(entries);
     }
 
-    private static int requirePercent(int percent) {
+    /**
+     * Checks a share in percent, {@code 0} up to {@code 100}.
+     *
+     * @param percent the share
+     * @return the share
+     * @throws IllegalArgumentException if the share is outside {@code 0} to {@code 100}
+     */
+    static int requirePercent(int percent) {
         if (percent < 0 || percent > PERCENT) {
             throw Exceptions.newIllegalArgumentException("Invalid share in percent: {0}", percent);
         }
@@ -335,99 +198,46 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         return value;
     }
 
-    private final @Nullable OrderType rallyOrder;
-    private final @Nullable OrderType buildOrder;
     private final int queueCapacity;
     private final int queueRefundPercent;
     private final boolean capacityHeldWhenQueued;
-    private final int constructionRefundPercent;
-    private final int constructionStartPercent;
 
     private final @NotNull IntColumn @NotNull [] entries;
-    private final @NotNull UnitFilter placementFilter;
-    private final @NotNull UnitList placementBlockers;
-    private final @NotNull CellRange placementCells;
 
-    private int @NotNull [] cost;
-
-    private @Nullable Game game;
-    private @Nullable TerrainGrid terrain;
     private @Nullable UnitLifecycle lifecycle;
-    private @Nullable GameContent content;
-    private @Nullable RuleSet rules;
-    private @Nullable StatQuery<UnitType> statQuery;
-    private @Nullable UnitLayerRules layerRules;
+    private @Nullable ProductionRules rules;
+    private @Nullable TypeTable<UnitType> unitTypes;
+    private @Nullable TypeRegistry<UnitType> unitRegistry;
     private @Nullable EntityPool<Unit> units;
-    private @Nullable List<@NotNull ResourceKind> resourceKinds;
     private @Nullable HookList<QueueSlotClearedHook> slotClearedHooks;
     private @Nullable HookList<QueueSlotMovedHook> slotMovedHooks;
     private @Nullable IntColumn lengths;
     private @Nullable BooleanColumn started;
     private @Nullable IntColumn remainingTimes;
-    private @Nullable IntColumn researchTechs;
-    private @Nullable IntColumn researchUpgrades;
-    private @Nullable IntColumn researchRemainingTimes;
-    private @Nullable BooleanColumn rallyPointsSet;
-    private @Nullable IntColumn rallyPointsX;
-    private @Nullable IntColumn rallyPointsY;
-    private @Nullable IntColumn constructionRemainingTimes;
-    private @Nullable IntColumn constructionTypes;
-    private @Nullable EntityRefColumn<Unit> constructedBuildings;
 
-    private @Nullable MovementSystem movement;
-    private @Nullable CombatSystem combat;
-    private @Nullable UnitPlacement placement;
+    private @Nullable CollisionSystem placement;
+    private @Nullable RallyPoints rallyPoints;
 
     private StandardProductionSystem(@NotNull Builder builder) {
-        this.rallyOrder                = builder.rallyOrder;
-        this.buildOrder                = builder.buildOrder;
-        this.queueCapacity             = builder.queueCapacity;
-        this.queueRefundPercent        = builder.queueRefundPercent;
-        this.capacityHeldWhenQueued    = builder.capacityHeldWhenQueued;
-        this.constructionRefundPercent = builder.constructionRefundPercent;
-        this.constructionStartPercent  = builder.constructionStartPercent;
+        this.queueCapacity          = builder.queueCapacity;
+        this.queueRefundPercent     = builder.queueRefundPercent;
+        this.capacityHeldWhenQueued = builder.capacityHeldWhenQueued;
 
-        this.entries           = new IntColumn[builder.queueCapacity];
-        this.placementFilter   = this::isPlacementBlocker;
-        this.placementBlockers = new UnitList(1);
-        this.placementCells    = new CellRange();
+        this.entries = new IntColumn[builder.queueCapacity];
 
-        this.cost = new int[0];
+        this.lifecycle        = null;
+        this.rules            = null;
+        this.unitTypes        = null;
+        this.unitRegistry     = null;
+        this.units            = null;
+        this.slotClearedHooks = null;
+        this.slotMovedHooks   = null;
+        this.lengths          = null;
+        this.started          = null;
+        this.remainingTimes   = null;
 
-        this.game                       = null;
-        this.terrain                    = null;
-        this.lifecycle                  = null;
-        this.content                    = null;
-        this.rules                      = null;
-        this.statQuery                  = null;
-        this.layerRules                 = null;
-        this.units                      = null;
-        this.resourceKinds              = null;
-        this.slotClearedHooks           = null;
-        this.slotMovedHooks             = null;
-        this.lengths                    = null;
-        this.started                    = null;
-        this.remainingTimes             = null;
-        this.researchTechs              = null;
-        this.researchUpgrades           = null;
-        this.researchRemainingTimes     = null;
-        this.rallyPointsSet             = null;
-        this.rallyPointsX               = null;
-        this.rallyPointsY               = null;
-        this.constructionRemainingTimes = null;
-        this.constructionTypes          = null;
-        this.constructedBuildings       = null;
-
-        this.movement  = null;
-        this.combat    = null;
-        this.placement = null;
-    }
-
-    /**
-     * @return the number of entries a producer's queue holds
-     */
-    public int getQueueCapacity() {
-        return this.queueCapacity;
+        this.placement   = null;
+        this.rallyPoints = null;
     }
 
     /**
@@ -440,250 +250,15 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         return this.capacityHeldWhenQueued;
     }
 
-
     /**
-     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
-     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
-     * default declares nothing.
-     * <p>
-     * Declares the unit columns of this system: the queue length, start flag, remaining time and one entry column per queue slot of the queue
-     * capacity, the research, the rally point and the construction state.
-     *
-     * @param registrar receives the columns
-     */
-    @Override
-    public void declareColumns(@NotNull ColumnRegistrar registrar) {
-        registrar.addColumn(Unit.KIND, QUEUE_LENGTH);
-        registrar.addColumn(Unit.KIND, QUEUE_STARTED);
-        registrar.addColumn(Unit.KIND, QUEUE_REMAINING_TIME);
-
-        for (int slot = 0; slot < this.queueCapacity; slot++) {
-            registrar.addColumn(Unit.KIND, QUEUE_ENTRIES.get(slot));
-        }
-
-        for (ColumnKey<?> key : List.of(RESEARCH_TECH, RESEARCH_UPGRADE, RESEARCH_REMAINING_TIME, RALLY_POINT_SET, RALLY_POINT_X, RALLY_POINT_Y,
-                                        CONSTRUCTION_REMAINING_TIME, CONSTRUCTION_TYPE, CONSTRUCTED_BUILDING)) {
-            registrar.addColumn(Unit.KIND, key);
-        }
-    }
-
-    /**
-     * Resolves what this system uses from the game. Called once, after every system exists.
-     * <p>
-     * Binds the unit lifecycle, the content, the resource kinds, the queue hooks, the unit pool with this system's columns
-     * ({@link #declareColumns}), and the movement, combat and collision systems if the game has them (the collision system places the units
-     * the queues make).
-     *
-     * @param game the game
-     * @throws IllegalArgumentException if the unit pool lacks a column of this system or an entry column of its queue capacity
-     */
-    @Override
-    public void attach(@NotNull Game game) {
-        EntityPool<Unit> pool = game.getPool(Unit.KIND);
-        MapModel map = game.findMap();
-
-        this.game                       = game;
-        this.terrain                    = map != null ? map.getTerrain() : null;
-        this.lifecycle                  = game.getUnitLifecycle();
-        this.content                    = game.getContent();
-        this.rules                      = game.getContent().getDefinition().getRules();
-        this.statQuery                  = new StatQuery<>(game.getContent());
-        this.layerRules                 = new UnitLayerRules(game.getContent());
-        this.units                      = pool;
-        this.resourceKinds              = game.getContent().getDefinition().getTypes(ResourceKind.KIND).getTypes();
-        this.cost                       = new int[this.resourceKinds.size()];
-        this.slotClearedHooks           = game.getHooks(QUEUE_SLOT_CLEARED);
-        this.slotMovedHooks             = game.getHooks(QUEUE_SLOT_MOVED);
-        this.lengths                    = pool.getColumn(QUEUE_LENGTH);
-        this.started                    = pool.getColumn(QUEUE_STARTED);
-        this.remainingTimes             = pool.getColumn(QUEUE_REMAINING_TIME);
-        this.researchTechs              = pool.getColumn(RESEARCH_TECH);
-        this.researchUpgrades           = pool.getColumn(RESEARCH_UPGRADE);
-        this.researchRemainingTimes     = pool.getColumn(RESEARCH_REMAINING_TIME);
-        this.rallyPointsSet             = pool.getColumn(RALLY_POINT_SET);
-        this.rallyPointsX               = pool.getColumn(RALLY_POINT_X);
-        this.rallyPointsY               = pool.getColumn(RALLY_POINT_Y);
-        this.constructionRemainingTimes = pool.getColumn(CONSTRUCTION_REMAINING_TIME);
-        this.constructionTypes          = pool.getColumn(CONSTRUCTION_TYPE);
-        this.constructedBuildings       = pool.getColumn(CONSTRUCTED_BUILDING);
-
-        this.movement  = game.findSystem(MovementSystem.KEY);
-        this.combat    = game.findSystem(CombatSystem.KEY);
-        this.placement = game.findSystem(CollisionSystem.KEY);
-
-        for (int slot = 0; slot < this.queueCapacity; slot++) {
-            this.entries[slot] = pool.getColumn(QUEUE_ENTRIES.get(slot));
-        }
-    }
-
-    /**
-     * Adds a unit to train, build or morph at the end of a producer's queue after testing its cost; the cost is spent now or when the entry
-     * starts, as the implementation documents.
-     * <p>
-     * The standard queue also refuses an entry the requirement system does not allow or of a producer that is not complete, and spends the cost
-     * now; with the capacity held when queued it also refuses an entry whose capacity the owner lacks, and holds it now.
+     * Returns how many entries a producer's queue holds at most.
      *
      * @param producer the producing unit
-     * @param type     the unit type to make
-     * @return the queue slot of the new entry, or {@code -1} if the queue is full or the cost cannot be paid
-     * @throws IllegalStateException if the system is not attached
+     * @return the queue capacity of the settings, the same for every producer
      */
     @Override
-    public int enqueueUnit(@NotNull Unit producer, @NotNull UnitType type) {
-        IntColumn queueLengths = requireAttached(this.lengths);
-        Player owner = producer.getOwner();
-        int index = producer.getIndex();
-        int length = queueLengths.get(index);
-
-        if (owner == null || length >= this.queueCapacity || !producer.isComplete() ||
-            !this.isAllowed(RequirementAction.BUILD_UNIT, type, owner, producer)) {
-            return -1;
-        }
-
-        if (this.capacityHeldWhenQueued && !this.hasCapacity(owner, type)) {
-            return -1;
-        }
-
-        this.fillUnitCost(type);
-
-        if (!this.spendCost(owner)) {
-            return -1;
-        }
-
-        if (this.capacityHeldWhenQueued) {
-            this.addCapacityUsed(owner, type, 1);
-        }
-
-        this.entries[length].set(index, requireAttached(this.content).getTable(UnitType.KIND).indexOf(type) + 1);
-        queueLengths.set(index, length + 1);
-
-        return length;
-    }
-
-    /**
-     * Starts researching a tech at a producer after testing and spending its cost.
-     *
-     * @param producer the producing unit
-     * @param type     the tech
-     * @return {@code true} if the research started, {@code false} otherwise
-     * @throws IllegalStateException if the system is not attached
-     */
-    @Override
-    public boolean startResearch(@NotNull Unit producer, @NotNull TechType type) {
-        GameContent attachedContent = requireAttached(this.content);
-        Player owner = producer.getOwner();
-
-        if (owner == null || this.isResearching(producer) || !producer.isComplete() ||
-            !this.isAllowed(RequirementAction.RESEARCH_TECH, type, owner, producer)) {
-            return false;
-        }
-
-        boolean researched = attachedContent.getPlayerTable(TechType.KIND).get(PlayerProperties.TECH_RESEARCHED, owner, type);
-
-        if (!requireAttached(this.game).hasSystem(RequirementSystem.KEY) && researched) {
-            return false;
-        }
-
-        TypeTable<TechType> techs = attachedContent.getTable(TechType.KIND);
-        List<ResourceKind> kinds = requireAttached(this.resourceKinds);
-
-        for (int kind = 0; kind < kinds.size(); kind++) {
-            this.cost[kind] = techs.get(TechProperties.COST, type, kinds.get(kind));
-        }
-
-        if (!this.spendCost(owner)) {
-            return false;
-        }
-
-        requireAttached(this.researchTechs).set(producer.getIndex(), requireAttached(this.content).getTable(TechType.KIND).indexOf(type) + 1);
-        requireAttached(this.researchRemainingTimes).set(producer.getIndex(), Math.max(MINIMUM_TIME, techs.get(TechProperties.RESEARCH_TIME, type)));
-
-        return true;
-    }
-
-    /**
-     * Starts the next level of an upgrade at a producer after testing and spending its cost.
-     *
-     * @param producer the producing unit
-     * @param type     the upgrade
-     * @return {@code true} if the upgrade started, {@code false} otherwise
-     * @throws IllegalStateException if the system is not attached
-     */
-    @Override
-    public boolean startUpgrade(@NotNull Unit producer, @NotNull UpgradeType type) {
-        GameContent attachedContent = requireAttached(this.content);
-        TypeTable<UpgradeType> upgrades = attachedContent.getTable(UpgradeType.KIND);
-        Player owner = producer.getOwner();
-
-        if (owner == null || this.isResearching(producer) || !producer.isComplete() ||
-            !this.isAllowed(RequirementAction.RESEARCH_UPGRADE, type, owner, producer)) {
-            return false;
-        }
-
-        int level = attachedContent.getPlayerTable(UpgradeType.KIND).get(PlayerProperties.UPGRADE_LEVEL, owner, type);
-
-        if (!requireAttached(this.game).hasSystem(RequirementSystem.KEY) && level >= upgrades.get(UpgradeProperties.MAXIMUM_LEVEL, type)) {
-            return false;
-        }
-
-        List<ResourceKind> kinds = requireAttached(this.resourceKinds);
-        LevelCost levelCost = upgrades.get(UpgradeProperties.COST, type);
-
-        for (int kind = 0; kind < kinds.size(); kind++) {
-            this.cost[kind] = levelCost.getAmount(kinds.get(kind), level + 1);
-        }
-
-        if (!this.spendCost(owner)) {
-            return false;
-        }
-
-        int time = upgrades.get(UpgradeProperties.TIME, type).getValue(level + 1);
-
-        requireAttached(this.researchUpgrades).set(producer.getIndex(), requireAttached(this.content).getTable(UpgradeType.KIND).indexOf(type) + 1);
-        requireAttached(this.researchRemainingTimes).set(producer.getIndex(), Math.max(MINIMUM_TIME, time));
-
-        return true;
-    }
-
-    /**
-     * Cancels one entry of a producer's queue; the later entries move up.
-     * <p>
-     * The standard queue refunds the queue refund share of the entry's cost and the capacity the entry holds.
-     *
-     * @param producer the producing unit
-     * @param slot     the queue slot
-     * @return {@code true} if an entry was cancelled, {@code false} if the slot is empty
-     * @throws IllegalStateException if the system is not attached
-     */
-    @Override
-    public boolean cancel(@NotNull Unit producer, int slot) {
-        int length = this.getQueueLength(producer);
-
-        if (slot < 0 || slot >= length) {
-            return false;
-        }
-
-        UnitType type = this.getQueuedType(producer, slot);
-        Player owner = producer.getOwner();
-        int index = producer.getIndex();
-
-        if (owner != null) {
-            this.fillUnitCost(type);
-            this.refundCost(owner, this.queueRefundPercent);
-
-            if (this.holdsCapacity(producer, slot)) {
-                this.addCapacityUsed(owner, type, -1);
-            }
-        }
-
-        if (slot == 0) {
-            requireAttached(this.started).set(index, false);
-            requireAttached(this.remainingTimes).set(index, 0);
-        }
-
-        this.removeEntry(producer, slot);
-
-        return true;
+    public int getQueueCapacity(@NotNull Unit producer) {
+        return this.queueCapacity;
     }
 
     /**
@@ -715,37 +290,58 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
             throw Exceptions.newIndexOutOfBoundsException("No queue entry {0}; the queue holds {1}.", slot, length);
         }
 
-        return this.getUnitTypes().get(this.entries[slot].get(producer.getIndex()) - 1);
+        return requireAttached(this.unitRegistry).get(this.entries[slot].get(producer.getIndex()) - 1);
+    }
+
+    /**
+     * Checks whether the front entry of a producer's queue has started.
+     *
+     * @param producer the producing unit
+     * @return {@code true} if the front entry has started, {@code false} otherwise or for an empty queue
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public boolean isQueueStarted(@NotNull Unit producer) {
+        return requireAttached(this.started).get(producer.getIndex());
     }
 
     /**
      * Returns the ticks the front entry of a producer's queue still needs.
      *
      * @param producer the producing unit
-     * @return the remaining ticks, or {@code 0} if the front entry has not started or the queue is empty
+     * @return the remaining ticks, {@code 0} if the front entry has not started or the queue is empty
      * @throws IllegalStateException if the system is not attached
      */
-    public int getRemainingTime(@NotNull Unit producer) {
+    @Override
+    public int getQueueRemainingTime(@NotNull Unit producer) {
         return requireAttached(this.remainingTimes).get(producer.getIndex());
     }
 
     /**
+     * Returns the ticks the front entry of a producer's queue takes in all, so that its progress is the share of this time that has passed.
+     * <p>
+     * The time is the build time of the front entry's unit type, at least one tick.
+     *
      * @param producer the producing unit
-     * @return {@code true} if the front entry of the producer's queue has started, {@code false} otherwise
+     * @return the ticks of the front entry, {@code 0} for an empty queue
      * @throws IllegalStateException if the system is not attached
      */
-    public boolean isQueueStarted(@NotNull Unit producer) {
-        return requireAttached(this.started).get(producer.getIndex());
+    @Override
+    public int getQueueTotalTime(@NotNull Unit producer) {
+        return this.getQueueLength(producer) > 0 ? this.getBuildTime(this.getQueuedType(producer, 0)) : 0;
     }
 
     /**
-     * Checks whether the front entry of a producer's queue waits for its owner's capacity: it has not started, the capacity is held from the
-     * start ({@link Builder#setCapacityHeldWhenQueued} not set) and the owner lacks the capacity of its unit type now. Reads the state only.
+     * Checks whether the front entry of a producer's queue waits for its owner's capacity before it starts.
+     * <p>
+     * The front entry waits when it has not started, the capacity is held from the start ({@link Builder#setCapacityHeldWhenQueued} not set),
+     * the producer is complete and the owner lacks the capacity of its unit type now.
      *
      * @param producer the producing unit
      * @return {@code true} if the front entry waits for capacity, {@code false} otherwise
      * @throws IllegalStateException if the system is not attached
      */
+    @Override
     public boolean isWaitingForCapacity(@NotNull Unit producer) {
         Player owner = producer.getOwner();
         int index = producer.getIndex();
@@ -755,433 +351,232 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
             return false;
         }
 
-        return !this.hasCapacity(owner, this.getQueuedType(producer, 0));
+        return !requireAttached(this.rules).checkCapacity(owner, this.getQueuedType(producer, 0)).isAllowed();
     }
 
     /**
-     * @param producer the producing unit
-     * @return {@code true} if the producer researches a tech or an upgrade, {@code false} otherwise
-     * @throws IllegalStateException if the system is not attached
-     */
-    public boolean isResearching(@NotNull Unit producer) {
-        int index = producer.getIndex();
-
-        return requireAttached(this.researchTechs).get(index) != NONE || requireAttached(this.researchUpgrades).get(index) != NONE;
-    }
-
-    /**
-     * Sets the rally point of a producer: the units it makes from now on are sent there with the rally order.
-     *
-     * @param producer the producing unit
-     * @param x        the x coordinate of the rally point in world units
-     * @param y        the y coordinate of the rally point in world units
-     * @throws IllegalStateException if the system is not attached
-     */
-    public void setRallyPoint(@NotNull Unit producer, int x, int y) {
-        int index = producer.getIndex();
-
-        requireAttached(this.rallyPointsSet).set(index, true);
-        requireAttached(this.rallyPointsX).set(index, x);
-        requireAttached(this.rallyPointsY).set(index, y);
-    }
-
-    /**
-     * Removes the rally point of a producer: the units it makes stay where they appear.
-     *
-     * @param producer the producing unit
-     * @throws IllegalStateException if the system is not attached
-     */
-    public void clearRallyPoint(@NotNull Unit producer) {
-        requireAttached(this.rallyPointsSet).set(producer.getIndex(), false);
-    }
-
-    /**
-     * Reads the rally point of a producer.
-     *
-     * @param producer the producing unit
-     * @param point    receives the rally point
-     * @return {@code true} if the producer has a rally point and it was written, {@code false} otherwise
-     * @throws IllegalStateException if the system is not attached
-     */
-    public boolean getRallyPoint(@NotNull Unit producer, @NotNull MutablePoint point) {
-        int index = producer.getIndex();
-
-        if (!requireAttached(this.rallyPointsSet).get(index)) {
-            return false;
-        }
-
-        point.set(requireAttached(this.rallyPointsX).get(index), requireAttached(this.rallyPointsY).get(index));
-
-        return true;
-    }
-
-    /**
-     * Returns the width of a building's footprint in world units: its footprint's columns times the cell width of the terrain's tile grid, or the
-     * width of its collision bounds without a terrain or a footprint.
+     * Returns what training a unit type costs.
      *
      * @param type the unit type
-     * @return the width in world units
-     * @throws IllegalStateException if the system is not attached
-     */
-    public int getFootprintWidth(@NotNull UnitType type) {
-        return this.getFootprintExtent(type, FootprintProperty.WIDTH_OFFSET);
-    }
-
-    /**
-     * Returns the height of a building's footprint in world units: its footprint's rows times the cell height of the terrain's tile grid, or the
-     * height of its collision bounds without a terrain or a footprint.
-     *
-     * @param type the unit type
-     * @return the height in world units
-     * @throws IllegalStateException if the system is not attached
-     */
-    public int getFootprintHeight(@NotNull UnitType type) {
-        return this.getFootprintExtent(type, FootprintProperty.HEIGHT_OFFSET);
-    }
-
-    private int getFootprintExtent(@NotNull UnitType type, int offset) {
-        TypeTable<UnitType> unitTypes = requireAttached(this.content).getTable(UnitType.KIND);
-        int typeIndex = unitTypes.indexOf(type);
-        int cells = unitTypes.getColumn(UnitProperties.FOOTPRINT).get(typeIndex * FootprintProperty.VALUE_COUNT + offset);
-        TerrainGrid attachedTerrain = this.terrain;
-        boolean horizontal = offset == FootprintProperty.WIDTH_OFFSET;
-
-        if (cells > 0 && attachedTerrain != null) {
-            GridTopology tiles = attachedTerrain.getTileGrid();
-
-            return cells * (horizontal ? tiles.getCellWidth() : tiles.getCellHeight());
-        }
-
-        IntColumn shapes = unitTypes.getColumn(UnitProperties.COLLISION);
-        int shape = typeIndex * CollisionShapeProperty.VALUE_COUNT;
-
-        return horizontal
-               ? shapes.get(shape + CollisionShapeProperty.LEFT_OFFSET) + shapes.get(shape + CollisionShapeProperty.RIGHT_OFFSET) + 1
-               : shapes.get(shape + CollisionShapeProperty.UP_OFFSET) + shapes.get(shape + CollisionShapeProperty.DOWN_OFFSET) + 1;
-    }
-
-    /**
-     * Checks whether a building can be placed with its footprint centered on a point: every tile under the footprint is buildable on the terrain
-     * and no unit that cannot be pushed aside overlaps the footprint (with a spatial index, by its bounds; without one, by its position).
-     *
-     * @param type the building type
-     * @param x    the x coordinate of the center in world units
-     * @param y    the y coordinate of the center in world units
-     * @return {@code true} if the building can be placed there, {@code false} otherwise
-     * @throws IllegalStateException if the system is not attached
-     */
-    public boolean canPlace(@NotNull UnitType type, int x, int y) {
-        int left = x - this.getFootprintWidth(type) / HALF;
-        int top = y - this.getFootprintHeight(type) / HALF;
-        int right = left + this.getFootprintWidth(type) - 1;
-        int bottom = top + this.getFootprintHeight(type) - 1;
-        TerrainGrid attachedTerrain = this.terrain;
-
-        if (attachedTerrain != null) {
-            GridTopology tiles = attachedTerrain.getTileGrid();
-            CellRange range = this.placementCells;
-
-            range.set(tiles, left, top, right, bottom);
-
-            for (int row = range.getFirstRow(); row <= range.getLastRow(); row++) {
-                for (int column = range.getFirstColumn(); column <= range.getLastColumn(); column++) {
-                    if (tiles.overlaps(column, row, left, top, right, bottom) && !attachedTerrain.isBuildable(column, row)) {
-                        return false;
-                    }
-                }
-            }
-
-            if (!tiles.contains(tiles.findColumn(left, top), tiles.findRow(left, top)) ||
-                !tiles.contains(tiles.findColumn(right, bottom), tiles.findRow(right, bottom))) {
-                return false;
-            }
-        }
-
-        Game attachedGame = requireAttached(this.game);
-
-        if (attachedGame.hasSystem(SpatialIndex.KEY)) {
-            attachedGame.getSystem(SpatialIndex.KEY).findInRectangle(left, top, right, bottom, this.placementFilter, this.placementBlockers);
-
-            return this.placementBlockers.isEmpty();
-        }
-
-        EntityPool<Unit> pool = requireAttached(this.units);
-
-        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
-            if (unit.getPositionX() >= left && unit.getPositionX() <= right && unit.getPositionY() >= top && unit.getPositionY() <= bottom &&
-                this.isPlacementBlocker(unit)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Checks whether a unit keeps a building from being placed over it ({@link #canPlace}): an obstacle ({@link UnitLayerRules#isObstacle}) or an
-     * immovable unit, which cannot be pushed aside.
-     *
-     * @param unit the unit
-     * @return {@code true} if the unit blocks a building's placement, {@code false} otherwise
-     * @throws IllegalStateException if the system is not attached
-     */
-    public boolean isPlacementBlocker(@NotNull Unit unit) {
-        UnitType type = unit.getType();
-
-        if (type == null) {
-            return false;
-        }
-
-        MovementSystem attachedMovement = this.movement;
-
-        return requireAttached(this.layerRules).isObstacle(type) || attachedMovement != null && attachedMovement.getMotionState().isImmovable(unit);
-    }
-
-    /**
-     * Checks whether a worker is close enough to a building site to place the building: the worker's position is at most the reach away from the
-     * footprint on both axes.
-     *
-     * @param worker the worker
-     * @param type   the building type
-     * @param x      the x coordinate of the site's center in world units
-     * @param y      the y coordinate of the site's center in world units
-     * @param reach  the largest distance in world units
-     * @return {@code true} if the worker is within the reach of the footprint, {@code false} otherwise
-     * @throws IllegalStateException if the system is not attached
-     */
-    public boolean isNearSite(@NotNull Unit worker, @NotNull UnitType type, int x, int y, int reach) {
-        int left = x - this.getFootprintWidth(type) / HALF;
-        int top = y - this.getFootprintHeight(type) / HALF;
-        int right = left + this.getFootprintWidth(type) - 1;
-        int bottom = top + this.getFootprintHeight(type) - 1;
-        int distanceX = Math.max(0, Math.max(left - worker.getPositionX(), worker.getPositionX() - right));
-        int distanceY = Math.max(0, Math.max(top - worker.getPositionY(), worker.getPositionY() - bottom));
-
-        return distanceX <= reach && distanceY <= reach;
-    }
-
-    /**
-     * Orders a worker to construct a building at a site: the worker goes there and places the building. The default has no construction.
-     * <p>
-     * The standard system uses the build order of the settings ({@link Builder#setBuildOrder}): the type becomes the worker's construction type
-     * and the worker gets the build order on the site, whose behavior ({@link BuildBehavior}) places it.
-     *
-     * @param worker the worker
-     * @param type   the building type
-     * @param x      the x coordinate of the site's center in world units
-     * @param y      the y coordinate of the site's center in world units
-     * @return {@code true} if the worker got the order, {@code false} if the settings have no build order, the game has no order system or the worker has no owner
+     * @return the cost of the type in the content
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public boolean orderConstruction(@NotNull Unit worker, @NotNull UnitType type, int x, int y) {
-        OrderType order = this.buildOrder;
-        Game attachedGame = requireAttached(this.game);
-
-        if (order == null || worker.getOwner() == null || !attachedGame.hasSystem(OrderSystem.KEY)) {
-            return false;
-        }
-
-        attachedGame.getSystem(OrderSystem.KEY).issue(worker, order, x, y, null);
-        requireAttached(this.constructionTypes).set(worker.getIndex(), requireAttached(this.content).getTable(UnitType.KIND).indexOf(type) + 1);
-        requireAttached(this.constructedBuildings).set(worker.getIndex(), null);
-
-        return true;
+    public @NotNull ResourceCost getCost(@NotNull UnitType type) {
+        return requireAttached(this.rules).getCost(type);
     }
 
     /**
-     * Returns the building type a worker is ordered to construct.
+     * Returns the capacity of each kind a trained unit of a type uses.
      *
-     * @param worker the worker
-     * @return the building type, or {@code null} for none
-     * @throws IllegalStateException if the system is not attached
-     */
-    public @Nullable UnitType getConstructionType(@NotNull Unit worker) {
-        int value = requireAttached(this.constructionTypes).get(worker.getIndex());
-
-        return value != NONE ? this.getUnitTypes().get(value - 1) : null;
-    }
-
-    /**
-     * Returns the building a worker constructs.
-     *
-     * @param worker the worker
-     * @return the building, or {@code null} if the worker has placed none or it left the game
-     * @throws IllegalStateException if the system is not attached
-     */
-    public @Nullable Unit getConstructedBuilding(@NotNull Unit worker) {
-        return requireAttached(this.constructedBuildings).get(worker.getIndex());
-    }
-
-    /**
-     * Sets the building a worker constructs.
-     *
-     * @param worker   the worker
-     * @param building the building
-     * @throws IllegalStateException if the system is not attached
-     */
-    public void setConstructedBuilding(@NotNull Unit worker, @NotNull Unit building) {
-        requireAttached(this.constructedBuildings).set(worker.getIndex(), building);
-    }
-
-    /**
-     * Clears the construction type and the constructed building of a worker.
-     *
-     * @param worker the worker
-     * @throws IllegalStateException if the system is not attached
-     */
-    public void clearConstruction(@NotNull Unit worker) {
-        requireAttached(this.constructionTypes).set(worker.getIndex(), NONE);
-        requireAttached(this.constructedBuildings).set(worker.getIndex(), null);
-    }
-
-    /**
-     * Places a building under construction for a worker's owner, centered on a point, as the class description says. No building is placed
-     * when the worker has no owner, the requirement system does not allow it, the site is not free, the owner lacks the capacity or the cost, or
-     * the unit pool is full.
-     *
-     * @param worker the worker, the actor of the requirement check
-     * @param type   the building type
-     * @param x      the x coordinate of the center in world units
-     * @param y      the y coordinate of the center in world units
-     * @return the building, or {@code null} if no building is placed
-     * @throws IllegalStateException if the system is not attached
-     */
-    public @Nullable Unit placeBuilding(@NotNull Unit worker, @NotNull UnitType type, int x, int y) {
-        Player owner = worker.getOwner();
-
-        if (owner == null || !this.isAllowed(RequirementAction.BUILD_UNIT, type, owner, worker) || !this.canPlace(type, x, y) ||
-            !this.hasCapacity(owner, type)) {
-            return null;
-        }
-
-        this.fillUnitCost(type);
-
-        if (!this.spendCost(owner)) {
-            return null;
-        }
-
-        UnitLifecycle attachedLifecycle = requireAttached(this.lifecycle);
-        Unit building = attachedLifecycle.spawn(owner, type, x, y);
-
-        if (building == null) {
-            this.refundCost(owner, PERCENT);
-
-            return null;
-        }
-
-        int buildTime = requireAttached(this.content).getTable(UnitType.KIND).get(UnitProperties.BUILD_TIME, type);
-        int hitPoints = this.getHitPoints(owner, type, building) * this.constructionStartPercent / PERCENT;
-        CombatSystem attachedCombat = this.combat;
-
-        attachedLifecycle.beginConstruction(building);
-        requireAttached(this.constructionRemainingTimes).set(building.getIndex(), Math.max(MINIMUM_TIME, buildTime));
-
-        if (attachedCombat != null) {
-            attachedCombat.setHitPoints(building, hitPoints << FixedPointUtils.FRACTION_BITS);
-        }
-
-        return building;
-    }
-
-    /**
-     * Cancels the construction of a building under construction: the owner gets a share of its cost back and the building leaves the game. The
-     * default has no construction.
-     * <p>
-     * The standard system refunds the construction refund share of the cost ({@link Builder#setConstructionRefundPercent}) and removes the
-     * building ({@link UnitLifecycle#remove} with {@link RemovalCause#CANCELLED}).
-     *
-     * @param building the building
-     * @return {@code true} if the construction was cancelled, {@code false} if the unit is not under construction
+     * @param type the unit type
+     * @return the capacity amounts, of the kinds the type uses any of
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public boolean cancelConstruction(@NotNull Unit building) {
-        Player owner = building.getOwner();
-        UnitType type = building.getType();
+    public @NotNull TypeAmounts<CapacityKind> getCapacityCost(@NotNull UnitType type) {
+        return requireAttached(this.rules).getCapacityCost(type);
+    }
 
-        if (building.getLifecycleState() != UnitLifecycleState.UNDER_CONSTRUCTION || type == null) {
+
+    /**
+     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
+     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
+     * default declares nothing.
+     * <p>
+     * Declares the unit columns of this system: the queue length, start flag, remaining time and one entry column per queue slot of the queue
+     * capacity.
+     *
+     * @param registrar receives the columns
+     */
+    @Override
+    public void declareColumns(@NotNull ColumnRegistrar registrar) {
+        registrar.addColumn(Unit.KIND, QUEUE_LENGTH);
+        registrar.addColumn(Unit.KIND, QUEUE_STARTED);
+        registrar.addColumn(Unit.KIND, QUEUE_REMAINING_TIME);
+
+        for (int slot = 0; slot < this.queueCapacity; slot++) {
+            registrar.addColumn(Unit.KIND, QUEUE_ENTRIES.get(slot));
+        }
+    }
+
+    /**
+     * Resolves what this system uses from the game. Called once, after every system exists.
+     * <p>
+     * Binds the unit lifecycle, the production rules of the game ({@link ProductionRules}), the queue hooks, the unit pool with this system's
+     * columns ({@link #declareColumns}), the collision system, which places the units the queues make, and the rally points.
+     *
+     * @param game the game
+     * @throws IllegalArgumentException if the unit pool lacks a column of this system or an entry column of its queue capacity
+     */
+    @Override
+    public void attach(@NotNull Game game) {
+        EntityPool<Unit> pool = game.getPool(Unit.KIND);
+
+        this.lifecycle        = game.getUnitLifecycle();
+        this.rules            = new ProductionRules(game);
+        this.unitTypes        = game.getContent().getTable(UnitType.KIND);
+        this.unitRegistry     = game.getContent().getDefinition().getTypes(UnitType.KIND);
+        this.units            = pool;
+        this.slotClearedHooks = game.getHooks(QUEUE_SLOT_CLEARED);
+        this.slotMovedHooks   = game.getHooks(QUEUE_SLOT_MOVED);
+        this.lengths          = pool.getColumn(QUEUE_LENGTH);
+        this.started          = pool.getColumn(QUEUE_STARTED);
+        this.remainingTimes   = pool.getColumn(QUEUE_REMAINING_TIME);
+
+        this.placement   = game.getSystem(CollisionSystem.KEY);
+        this.rallyPoints = game.getSystem(RallyPoints.KEY);
+
+        for (int slot = 0; slot < this.queueCapacity; slot++) {
+            this.entries[slot] = pool.getColumn(QUEUE_ENTRIES.get(slot));
+        }
+    }
+
+    /**
+     * Checks whether a producer may queue a unit type now, by the rules {@link #enqueueUnit} applies. The owner of the producer is the player
+     * the check is for.
+     * <p>
+     * In this order: the producer has an owner and is complete, the queue has room, the requirement, the cost, and the capacity when it is held
+     * from the enqueue.
+     *
+     * @param producer the producing unit
+     * @param type     the unit type to make
+     * @return {@link ActionVerdict#ALLOWED} if the entry would be accepted, else why not
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public @NotNull ActionVerdict checkTraining(@NotNull Unit producer, @NotNull UnitType type) {
+        ProductionRules attachedRules = requireAttached(this.rules);
+        Player owner = producer.getOwner();
+
+        if (owner == null) {
+            return ActionVerdict.NOT_OWNED;
+        }
+
+        if (!producer.isComplete()) {
+            return ActionVerdict.NOT_COMPLETE;
+        }
+
+        if (this.getQueueLength(producer) >= this.queueCapacity) {
+            return ActionVerdict.QUEUE_FULL;
+        }
+
+        ActionVerdict verdict = attachedRules.checkRequirement(RequirementAction.BUILD_UNIT, type, owner, producer);
+
+        if (verdict.isAllowed()) {
+            verdict = attachedRules.checkCost(owner, attachedRules.getCost(type));
+        }
+
+        if (verdict.isAllowed() && this.capacityHeldWhenQueued) {
+            verdict = attachedRules.checkCapacity(owner, type);
+        }
+
+        return verdict;
+    }
+
+    /**
+     * Checks whether an accepted entry of a unit type would wait for its owner's capacity when it comes to the front, for a warning before the
+     * player queues it.
+     * <p>
+     * An entry that holds its capacity from the start waits when the owner lacks the capacity now; one that holds it from the enqueue never waits.
+     *
+     * @param producer the producing unit
+     * @param type     the unit type to make
+     * @return {@link ActionVerdict#ALLOWED} if the entry would not wait, else the verdict of the capacity it would wait for
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public @NotNull ActionVerdict checkWaiting(@NotNull Unit producer, @NotNull UnitType type) {
+        Player owner = producer.getOwner();
+
+        if (owner == null || this.capacityHeldWhenQueued) {
+            return ActionVerdict.ALLOWED;
+        }
+
+        return requireAttached(this.rules).checkCapacity(owner, type);
+    }
+
+    /**
+     * Adds a unit to train, build or morph at the end of a producer's queue after checking it ({@link #checkTraining}); the cost is spent now.
+     * <p>
+     * With the capacity held when queued, the entry holds it now.
+     *
+     * @param producer the producing unit
+     * @param type     the unit type to make
+     * @return {@link ActionVerdict#ALLOWED} if the entry was added at the end of the queue, else why not, and nothing changed
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public @NotNull ActionVerdict enqueueUnit(@NotNull Unit producer, @NotNull UnitType type) {
+        ActionVerdict verdict = this.checkTraining(producer, type);
+        Player owner = producer.getOwner();
+
+        if (!verdict.isAllowed() || owner == null) {
+            return verdict;
+        }
+
+        ProductionRules attachedRules = requireAttached(this.rules);
+        IntColumn queueLengths = requireAttached(this.lengths);
+        int index = producer.getIndex();
+        int length = queueLengths.get(index);
+
+        attachedRules.spend(owner, attachedRules.getCost(type));
+
+        if (this.capacityHeldWhenQueued) {
+            attachedRules.addCapacityUsed(owner, type, 1);
+        }
+
+        this.entries[length].set(index, requireAttached(this.unitTypes).indexOf(type) + 1);
+        queueLengths.set(index, length + 1);
+
+        return verdict;
+    }
+
+    /**
+     * Cancels one entry of a producer's queue; the later entries move up.
+     * <p>
+     * The standard queue refunds the queue refund share of the entry's cost and the capacity the entry holds.
+     *
+     * @param producer the producing unit
+     * @param slot     the queue slot
+     * @return {@code true} if an entry was cancelled, {@code false} if the slot is empty
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public boolean cancel(@NotNull Unit producer, int slot) {
+        int length = this.getQueueLength(producer);
+
+        if (slot < 0 || slot >= length) {
             return false;
         }
+
+        ProductionRules attachedRules = requireAttached(this.rules);
+        UnitType type = this.getQueuedType(producer, slot);
+        Player owner = producer.getOwner();
+        int index = producer.getIndex();
 
         if (owner != null) {
-            this.fillUnitCost(type);
-            this.refundCost(owner, this.constructionRefundPercent);
+            attachedRules.refund(owner, attachedRules.getCost(type), this.queueRefundPercent);
+
+            if (this.holdsCapacity(producer, slot)) {
+                attachedRules.addCapacityUsed(owner, type, -1);
+            }
         }
 
-        requireAttached(this.lifecycle).remove(building, RemovalCause.CANCELLED);
+        if (slot == 0) {
+            requireAttached(this.started).set(index, false);
+            requireAttached(this.remainingTimes).set(index, 0);
+        }
+
+        this.removeEntry(producer, slot);
 
         return true;
-    }
-
-    /**
-     * Returns the ticks a building under construction still needs.
-     *
-     * @param building the building
-     * @return the remaining ticks, {@code 0} for a complete unit
-     * @throws IllegalStateException if the system is not attached
-     */
-    public int getConstructionRemainingTime(@NotNull Unit building) {
-        return requireAttached(this.constructionRemainingTimes).get(building.getIndex());
-    }
-
-    /**
-     * Spawns and completes the unit of a queue's front entry at the free position nearest to its producer that the collision system finds; the
-     * capacity the entry held passes to the unit, which uses it from its spawn.
-     */
-    private @Nullable Unit spawnQueuedUnit(@NotNull Unit producer, @NotNull Player owner, @NotNull UnitType type) {
-        UnitLifecycle attachedLifecycle = requireAttached(this.lifecycle);
-        Unit unit = attachedLifecycle.spawn(owner, type, producer.getPositionX(), producer.getPositionY(), this.placement);
-
-        if (unit == null) {
-            return null;
-        }
-
-        this.addCapacityUsed(owner, type, -1);
-        attachedLifecycle.complete(unit);
-
-        return unit;
-    }
-
-    /**
-     * Advances the construction of a building under construction by one tick: its hit points grow by an equal share of what the start share
-     * left out, at least one fixed-point unit, up to its full hit points, and it is complete when the time has passed.
-     */
-    private void updateConstruction(@NotNull Unit building) {
-        IntColumn remainingTimes = requireAttached(this.constructionRemainingTimes);
-        int index = building.getIndex();
-        int remaining = remainingTimes.get(index);
-        Player owner = building.getOwner();
-        UnitType type = building.getType();
-
-        if (remaining <= 0 || owner == null || type == null) {
-            return;
-        }
-
-        GameContent attachedContent = requireAttached(this.content);
-        TypeTable<UnitType> unitTypes = attachedContent.getTable(UnitType.KIND);
-        int fullHitPoints = this.getHitPoints(owner, type, building) << FixedPointUtils.FRACTION_BITS;
-        int buildTime = Math.max(MINIMUM_TIME, unitTypes.get(UnitProperties.BUILD_TIME, type));
-        int step = Math.max(1, (fullHitPoints - fullHitPoints * this.constructionStartPercent / PERCENT) / buildTime);
-
-        CombatSystem attachedCombat = this.combat;
-
-        if (attachedCombat != null) {
-            attachedCombat.setHitPoints(building, Math.min(fullHitPoints, attachedCombat.getHitPoints(building) + step));
-        }
-
-        remainingTimes.set(index, remaining - 1);
-
-        if (remaining == 1) {
-            requireAttached(this.lifecycle).complete(building);
-        }
     }
 
     /**
      * Called when a unit leaves the game, before its slot is freed: it still has its owner, its type and the lifecycle state it had.
      * <p>
-     * Ends the queue and the research of the unit without announcing the emptied slots; the capacity its entries hold is given back and their
-     * spent cost is lost.
+     * Ends the queue of the unit without announcing the emptied slots; the capacity its entries hold is given back and their spent cost is lost.
      *
      * @param unit  the removed unit
      * @param cause why the unit leaves the game
@@ -1205,15 +600,12 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         queueLengths.set(index, 0);
         requireAttached(this.started).set(index, false);
         requireAttached(this.remainingTimes).set(index, 0);
-        requireAttached(this.researchTechs).set(index, NONE);
-        requireAttached(this.researchUpgrades).set(index, NONE);
-        requireAttached(this.researchRemainingTimes).set(index, 0);
     }
 
     /**
      * Called when a unit has a new owner.
      * <p>
-     * Moves the capacity the unit's queue entries hold from the previous owner to the new one; the queue and the research go on.
+     * Moves the capacity the unit's queue entries hold from the previous owner to the new one; the queue goes on.
      *
      * @param unit          the unit with its new owner
      * @param previousOwner the owner the unit had before
@@ -1233,7 +625,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
     /**
      * Runs this phase of the current tick.
      * <p>
-     * Advances the construction of every unit under construction, and the queue and the research of every other unit, in unit slot order.
+     * Advances the queue of every unit that is not under construction, in unit slot order.
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached
@@ -1246,11 +638,8 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         while (producer != null) {
             Unit next = pool.getNextUsed(producer);
 
-            if (producer.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION) {
-                this.updateConstruction(producer);
-            } else {
+            if (producer.getLifecycleState() != UnitLifecycleState.UNDER_CONSTRUCTION) {
                 this.updateQueue(producer);
-                this.updateResearch(producer);
             }
 
             producer = next;
@@ -1265,21 +654,22 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
             return;
         }
 
+        ProductionRules attachedRules = requireAttached(this.rules);
         BooleanColumn startedEntries = requireAttached(this.started);
         IntColumn remaining = requireAttached(this.remainingTimes);
         UnitType type = this.getQueuedType(producer, 0);
 
         if (!startedEntries.get(index)) {
             if (!this.capacityHeldWhenQueued) {
-                if (!this.hasCapacity(owner, type)) {
+                if (!attachedRules.checkCapacity(owner, type).isAllowed()) {
                     return;
                 }
 
-                this.addCapacityUsed(owner, type, 1);
+                attachedRules.addCapacityUsed(owner, type, 1);
             }
 
             startedEntries.set(index, true);
-            remaining.set(index, Math.max(MINIMUM_TIME, requireAttached(this.content).getTable(UnitType.KIND).get(UnitProperties.BUILD_TIME, type)));
+            remaining.set(index, this.getBuildTime(type));
         }
 
         if (remaining.get(index) > 0) {
@@ -1305,52 +695,25 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         }
 
         this.removeEntry(producer, 0);
-
-        OrderType order = this.rallyOrder;
-        Game attachedGame = requireAttached(this.game);
-
-        if (order != null && requireAttached(this.rallyPointsSet).get(index) && attachedGame.hasSystem(OrderSystem.KEY)) {
-            int rallyX = requireAttached(this.rallyPointsX).get(index);
-            int rallyY = requireAttached(this.rallyPointsY).get(index);
-
-            attachedGame.getSystem(OrderSystem.KEY).issue(unit, order, rallyX, rallyY, null);
-        }
+        requireAttached(this.rallyPoints).sendToRallyPoint(producer, unit);
     }
 
-    private void updateResearch(@NotNull Unit producer) {
-        int index = producer.getIndex();
-        Player owner = producer.getOwner();
-        IntColumn remaining = requireAttached(this.researchRemainingTimes);
+    /**
+     * Spawns and completes the unit of a queue's front entry at the free position nearest to its producer that the collision system finds; the
+     * capacity the entry held passes to the unit, which uses it from its spawn.
+     */
+    private @Nullable Unit spawnQueuedUnit(@NotNull Unit producer, @NotNull Player owner, @NotNull UnitType type) {
+        UnitLifecycle attachedLifecycle = requireAttached(this.lifecycle);
+        Unit unit = attachedLifecycle.spawn(owner, type, producer.getPositionX(), producer.getPositionY(), this.placement);
 
-        if (owner == null || !this.isResearching(producer)) {
-            return;
+        if (unit == null) {
+            return null;
         }
 
-        remaining.set(index, remaining.get(index) - 1);
+        requireAttached(this.rules).addCapacityUsed(owner, type, -1);
+        attachedLifecycle.complete(unit);
 
-        if (remaining.get(index) > 0) {
-            return;
-        }
-
-        GameContent attachedContent = requireAttached(this.content);
-        IntColumn techs = requireAttached(this.researchTechs);
-        IntColumn upgrades = requireAttached(this.researchUpgrades);
-
-        if (techs.get(index) != NONE) {
-            TechType tech = attachedContent.getDefinition().getTypes(TechType.KIND).get(techs.get(index) - 1);
-
-            attachedContent.getPlayerTable(TechType.KIND).set(PlayerProperties.TECH_RESEARCHED, owner, tech, true);
-        } else {
-            UpgradeType upgrade = attachedContent.getDefinition().getTypes(UpgradeType.KIND).get(upgrades.get(index) - 1);
-
-            PlayerTable<UpgradeType> levels = attachedContent.getPlayerTable(UpgradeType.KIND);
-
-            levels.set(PlayerProperties.UPGRADE_LEVEL, owner, upgrade, levels.get(PlayerProperties.UPGRADE_LEVEL, owner, upgrade) + 1);
-        }
-
-        techs.set(index, NONE);
-        upgrades.set(index, NONE);
-        remaining.set(index, 0);
+        return unit;
     }
 
     private void removeEntry(@NotNull Unit producer, int slot) {
@@ -1371,13 +734,6 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         queueLengths.set(index, length - 1);
     }
 
-    private <T extends ContentType> boolean isAllowed(@NotNull RequirementAction<T> action, @NotNull T type, @NotNull Player owner,
-                                                      @NotNull Unit producer) {
-        Game attachedGame = requireAttached(this.game);
-
-        return !attachedGame.hasSystem(RequirementSystem.KEY) || attachedGame.getSystem(RequirementSystem.KEY).check(action, type, owner, producer).isMet();
-    }
-
     /**
      * Checks whether a queue entry holds the capacity of its unit type: every entry when the capacity is held when queued, else a started front
      * entry.
@@ -1394,85 +750,15 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
 
         for (int slot = 0; slot < length; slot++) {
             if (this.holdsCapacity(producer, slot)) {
-                this.addCapacityUsed(player, this.getQueuedType(producer, slot), count);
+                requireAttached(this.rules).addCapacityUsed(player, this.getQueuedType(producer, slot), count);
             }
         }
     }
 
-    private boolean hasCapacity(@NotNull Player owner, @NotNull UnitType type) {
-        Game attachedGame = requireAttached(this.game);
-
-        return !attachedGame.hasSystem(EconomySystem.KEY) || attachedGame.getSystem(EconomySystem.KEY).hasCapacityFor(owner, type);
-    }
-
-    private void addCapacityUsed(@NotNull Player owner, @NotNull UnitType type, int count) {
-        Game attachedGame = requireAttached(this.game);
-
-        if (attachedGame.hasSystem(EconomySystem.KEY)) {
-            attachedGame.getSystem(EconomySystem.KEY).addCapacityUsed(owner, type, count);
-        }
-    }
-
     /**
-     * Returns the maximum hit points of a unit of a type: the table value after the owner's {@link Stat#HIT_POINTS} modifiers.
+     * Returns the ticks an entry of a unit type takes: the type's build time, at least one tick.
      */
-    private int getHitPoints(@NotNull Player owner, @NotNull UnitType type, @NotNull Unit unit) {
-        int hitPoints = requireAttached(this.content).getTable(UnitType.KIND).get(UnitProperties.HIT_POINTS, type);
-
-        return requireAttached(this.rules).apply(Stat.HIT_POINTS, requireAttached(this.statQuery).set(owner, type, type, unit), hitPoints);
-    }
-
-    private void fillUnitCost(@NotNull UnitType type) {
-        TypeTable<UnitType> unitTypes = requireAttached(this.content).getTable(UnitType.KIND);
-        List<ResourceKind> kinds = requireAttached(this.resourceKinds);
-
-        for (int kind = 0; kind < kinds.size(); kind++) {
-            this.cost[kind] = unitTypes.get(UnitProperties.COST, type, kinds.get(kind));
-        }
-    }
-
-    /**
-     * Takes the filled cost from the owner if the owner holds every amount of it; a game without economy system costs nothing.
-     */
-    private boolean spendCost(@NotNull Player owner) {
-        Game attachedGame = requireAttached(this.game);
-
-        if (!attachedGame.hasSystem(EconomySystem.KEY)) {
-            return true;
-        }
-
-        EconomySystem economy = attachedGame.getSystem(EconomySystem.KEY);
-        List<ResourceKind> kinds = requireAttached(this.resourceKinds);
-
-        for (int kind = 0; kind < kinds.size(); kind++) {
-            if (economy.getAmount(owner, kinds.get(kind)) < this.cost[kind]) {
-                return false;
-            }
-        }
-
-        for (int kind = 0; kind < kinds.size(); kind++) {
-            economy.setAmount(owner, kinds.get(kind), economy.getAmount(owner, kinds.get(kind)) - this.cost[kind]);
-        }
-
-        return true;
-    }
-
-    private void refundCost(@NotNull Player owner, int percent) {
-        Game attachedGame = requireAttached(this.game);
-
-        if (!attachedGame.hasSystem(EconomySystem.KEY)) {
-            return;
-        }
-
-        EconomySystem economy = attachedGame.getSystem(EconomySystem.KEY);
-        List<ResourceKind> kinds = requireAttached(this.resourceKinds);
-
-        for (int kind = 0; kind < kinds.size(); kind++) {
-            economy.setAmount(owner, kinds.get(kind), economy.getAmount(owner, kinds.get(kind)) + this.cost[kind] * percent / PERCENT);
-        }
-    }
-
-    private @NotNull TypeRegistry<UnitType> getUnitTypes() {
-        return requireAttached(this.content).getDefinition().getTypes(UnitType.KIND);
+    private int getBuildTime(@NotNull UnitType type) {
+        return Math.max(MINIMUM_TIME, requireAttached(this.unitTypes).get(UnitProperties.BUILD_TIME, type));
     }
 }

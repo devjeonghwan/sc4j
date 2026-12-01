@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
@@ -27,10 +28,11 @@ import java.io.IOException;
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the unit (four bytes, {@link EntityRef#encode()}), the order type
  * index (two bytes), the target point (four bytes each), a reference to the target unit (four bytes, {@link EntityRef#NONE} for none) and the queued
  * flag (one byte, {@code 0} or {@code 1}). Executing a command resolves the references against the game's unit pool: a unit whose slot was freed or
- * reused since, a unit the issuing player does not own or an order type index outside the content does nothing; a stale target unit reference
- * becomes no target unit. A queued order is appended ({@link OrderSystem#queue}), any other replaces the unit's orders ({@link OrderSystem#issue}).
+ * reused since or an order type index outside the content does nothing; a stale target unit reference becomes no target unit. The game's player
+ * actions validate and give the order ({@link PlayerActions#issueOrder}): a unit the issuing player does not own or an order the requirements do
+ * not allow is refused; a queued order is appended, any other replaces the unit's orders.
  * <p>
- * Determinism contract: executing a command changes only the ordered unit's orders, through the game's order system.
+ * Determinism contract: executing a command changes only the ordered unit's orders, through the game's player actions.
  */
 public final class IssueOrderCommandType implements CommandType<IssueOrderCommand> {
     /**
@@ -139,17 +141,13 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
         TypeRegistry<OrderType> orderTypes = game.getContent().getDefinition().getTypes(OrderType.KIND);
         Unit unit = units.resolve(command.getUnit());
 
-        if (unit == null || unit.getOwner() != player || command.getOrderTypeIndex() >= orderTypes.getCount()) {
+        if (unit == null || command.getOrderTypeIndex() >= orderTypes.getCount()) {
             return;
         }
 
         OrderType orderType = orderTypes.get(command.getOrderTypeIndex());
         Unit targetUnit = units.resolve(command.getTargetUnit());
 
-        if (command.isQueued()) {
-            game.getSystem(OrderSystem.KEY).queue(unit, orderType, command.getTargetX(), command.getTargetY(), targetUnit);
-        } else {
-            game.getSystem(OrderSystem.KEY).issue(unit, orderType, command.getTargetX(), command.getTargetY(), targetUnit);
-        }
+        game.getPlayerActions().issueOrder(player, unit, orderType, command.getTargetX(), command.getTargetY(), targetUnit, command.isQueued());
     }
 }

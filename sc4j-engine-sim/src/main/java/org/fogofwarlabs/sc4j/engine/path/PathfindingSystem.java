@@ -15,6 +15,8 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * Determinism contract: a path update depends only on the game state and the unit; it draws no random value and takes
  * path storage from the implementation's pool without allocating. The queries change nothing and allocate nothing.
+ * <p>
+ * A game without path finding system gets {@link StraightLinePathfinding}, under which every unit goes straight to its destination.
  */
 public interface PathfindingSystem extends GameSystem {
     /**

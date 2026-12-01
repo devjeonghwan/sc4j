@@ -30,7 +30,8 @@ import java.util.List;
 
 /**
  * Tests the standard weapon effects in an engine-only skirmish game: the weapon instruction of a unit's animation fires the weapon of a mount at the
- * unit's order target, dealing its damage or launching its projectile, and does nothing without a target or mount.
+ * unit's order target through the combat system, dealing its damage or launching its projectile once per cooldown, and does nothing without a
+ * target or mount.
  */
 final class StandardWeaponEffectsTest {
     private static final int MAP_TILES = 40;
@@ -85,6 +86,25 @@ final class StandardWeaponEffectsTest {
         this.fire(game, archer, FIRE_FIRST_MOUNT);
 
         Assertions.assertEquals(1, game.getPool(Projectile.KIND).getAllocatedCount());
+        Assertions.assertEquals(hitPoints, combat.getHitPoints(target));
+    }
+
+    @Test
+    void fire_weapon_waits_for_the_cooldown_of_the_mount() {
+        Game game = this.createGame();
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
+        Unit spearman = this.spawnUnit(game, 0, this.scenario.getSpearman(), 300);
+        Unit target = this.spawnUnit(game, 1, this.scenario.getBrute(), 300 + TARGET_DISTANCE);
+
+        game.getSystem(OrderSystem.KEY).setOrderTargetUnit(spearman, target);
+        this.fire(game, spearman, FIRE_FIRST_MOUNT);
+
+        int hitPoints = combat.getHitPoints(target);
+
+        Assertions.assertTrue(combat.getRemainingCooldown(spearman, 0) > 0);
+
+        this.fire(game, spearman, FIRE_FIRST_MOUNT);
+
         Assertions.assertEquals(hitPoints, combat.getHitPoints(target));
     }
 

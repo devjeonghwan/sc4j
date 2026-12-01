@@ -14,7 +14,6 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
-import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
@@ -39,7 +38,7 @@ import java.util.Arrays;
  * and holds any number of players.
  * {@snippet :
  * builder.useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem())
- *        .addTickPhase(VisibilitySystem.KEY, visibility -> (StandardVisibilitySystem) visibility);
+ *        .addTickPhase(VisibilitySystem.KEY);
  *}
  * <p>
  * The content's sight ranges are world units: a unit sees the unit type's sight range after the owner's {@link Stat#SIGHT_RANGE} modifiers.
@@ -59,7 +58,7 @@ import java.util.Arrays;
  * detect each unit, one bit per player in the words of a {@link PlayerSet}, are mixed into the state hash and written to the snapshot; the
  * cloaked flags are a unit column this system declares, part of the unit pool's hash and snapshot.
  */
-public final class StandardVisibilitySystem implements VisibilitySystem, TickPhase, StateHashContributor, SnapshotContributor {
+public final class StandardVisibilitySystem implements VisibilitySystem, StateHashContributor, SnapshotContributor {
     /**
      * The unit column of whether a unit is cloaked.
      */

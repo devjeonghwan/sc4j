@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
@@ -16,20 +17,20 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Queues a unit type at a player's producing unit: the engine default command of a person's training, the queue entry the computer player
- * makes directly. A mod registers it in its {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
+ * Queues a unit type at a player's producing unit: the engine default command of a person's training. A mod registers it in its
+ * {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
  * {@snippet :
  * TrainUnitCommandType train = new TrainUnitCommandType(1);
  * sink.submit(player, train, train.create(game, producer, type));
  *}
  * <p>
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (four bytes, {@link EntityRef#encode()}) and the unit
- * type index (two bytes). Executing a command resolves the handle against the game's unit pool: a unit whose slot was freed or reused since, a
- * unit the issuing player does not own or a unit type index outside the content does nothing. Otherwise the production system queues the type
- * ({@link ProductionSystem#enqueueUnit}), which refuses what the requirements do not allow, a full queue or a cost the player cannot pay.
+ * type index (two bytes). Executing a command resolves the handle against the game's unit pool: a unit whose slot was freed or reused since or a
+ * unit type index outside the content does nothing. Otherwise the game's player actions validate and queue the type
+ * ({@link PlayerActions#train}), which refuses a unit the issuing player does not own, what the requirements do not allow, a full queue or a
+ * cost the player cannot pay.
  * <p>
- * Determinism contract: executing a command changes only the producer's queue and the owner's resources, through the game's production
- * system.
+ * Determinism contract: executing a command changes only the producer's queue and the owner's resources, through the game's player actions.
  */
 public final class TrainUnitCommandType implements CommandType<TrainUnitCommand> {
     /**
@@ -118,11 +119,10 @@ public final class TrainUnitCommandType implements CommandType<TrainUnitCommand>
         TypeRegistry<UnitType> unitTypes = game.getContent().getDefinition().getTypes(UnitType.KIND);
         Unit producer = units.resolve(command.getProducer());
 
-        if (producer == null || producer.getOwner() != player || command.getUnitTypeIndex() >= unitTypes.getCount() ||
-            !game.hasSystem(ProductionSystem.KEY)) {
+        if (producer == null || command.getUnitTypeIndex() >= unitTypes.getCount()) {
             return;
         }
 
-        game.getSystem(ProductionSystem.KEY).enqueueUnit(producer, unitTypes.get(command.getUnitTypeIndex()));
+        game.getPlayerActions().train(player, producer, unitTypes.get(command.getUnitTypeIndex()));
     }
 }

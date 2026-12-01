@@ -33,8 +33,8 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
-import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
@@ -191,12 +191,12 @@ final class DemoClientTest {
      * Places a larder under construction for a worker's owner on the first free site on a diagonal away from the town hall.
      */
     private static @NotNull Unit placeLarder(@NotNull Game game, @NotNull Unit worker, @NotNull UnitView townHall) {
-        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
+        ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
         UnitType larder = game.getContent().getDefinition().getTypes(UnitType.KIND).getTypes().stream()
                               .filter(type -> type.getId().getName().equals(LARDER)).findFirst().orElseThrow();
 
         for (int attempt = 1; attempt <= SITE_TRIES; attempt++) {
-            Unit building = production.placeBuilding(worker, larder, townHall.getX() + SITE_STEP * attempt, townHall.getY() + SITE_STEP * attempt);
+            Unit building = construction.placeBuilding(worker, larder, townHall.getX() + SITE_STEP * attempt, townHall.getY() + SITE_STEP * attempt);
 
             if (building != null) {
                 return building;

@@ -1,0 +1,623 @@
+package org.fogofwarlabs.sc4j.engine.production;
+
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
+import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Builds buildings with workers on the buildable tiles of a terrain: the engine default {@link ConstructionSystem}. A mod registers it under
+ * {@link ConstructionSystem#KEY} with the build order of its workers, lists it as a tick phase and registers a {@link BuildBehavior} for the build
+ * order; the system declares its unit columns ({@link #declareColumns}) and places buildings by {@link StandardPlacementRules} over the terrain of
+ * the settings ({@link Builder#setTerrain}).
+ * {@snippet :
+ * builder.useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder().setBuildOrder(build).setTerrain(terrain).build())
+ *        .addTickPhase(ConstructionSystem.KEY);
+ *}
+ * <p>
+ * A worker may construct a type ({@link #checkConstruction(Unit, UnitType)}) when it has an owner and is complete, the type is a structure
+ * ({@link UnitTag#STRUCTURE}), the game's requirement system allows {@link RequirementAction#BUILD_UNIT} for the owner with the worker as actor, and
+ * the owner can pay the type's cost and has the capacity it uses; the checks and the payment are the game's {@link ProductionRules}. An ordered
+ * worker ({@link #orderConstruction}) gets the build order of the settings on the site, and the type becomes its construction type; its behavior
+ * places the building ({@link #placeBuilding}) when it reaches the site and the check still holds with the site's verdict of the placement rules.
+ * The cost is spent then, and the building is spawned there and stands under construction ({@link UnitLifecycle#beginConstruction}) for its build
+ * time with a share of its full hit points ({@link CombatSystem#getMaximumHitPoints}; {@link Builder#setConstructionStartPercent}, the full hit
+ * points unless the mod sets a share) that grows each tick to the full hit points. When the time has passed it is completed
+ * ({@link UnitLifecycle#complete}). Cancelling a construction ({@link #cancelConstruction}) refunds a share of the cost
+ * ({@link Builder#setConstructionRefundPercent}, the whole cost unless the mod sets a share) and removes the building
+ * ({@link RemovalCause#CANCELLED}).
+ * <p>
+ * Determinism contract: the phase visits the units under construction in unit slot order; the system draws no random value and allocates nothing
+ * after it is attached. Its state is in its unit columns, which the unit pool mixes into the state hash.
+ */
+public final class StandardConstructionSystem implements ConstructionSystem {
+    /**
+     * The unit column holding the ticks a building under construction still needs, {@code 0} for a complete unit.
+     */
+    public static final @NotNull ColumnKey<IntColumn> CONSTRUCTION_REMAINING_TIME = ColumnKey.ofInt("production.construction-remaining-time", 0,
+                                                                                                    ColumnReset.ON_ALLOCATE);
+    /**
+     * The unit column holding the unit type index plus one of the building a worker is ordered to construct, {@code 0} for none.
+     */
+    public static final @NotNull ColumnKey<IntColumn> CONSTRUCTION_TYPE = ColumnKey.ofInt("production.construction-type", 0, ColumnReset.ON_ALLOCATE);
+    /**
+     * The unit column holding the reference to the building a worker constructs.
+     */
+    public static final @NotNull ColumnKey<EntityRefColumn<Unit>> CONSTRUCTED_BUILDING = EntityRefColumn.key("production.constructed-building",
+                                                                                                            Unit.KIND, ColumnReset.ON_ALLOCATE);
+    /**
+     * The smallest number of ticks a construction takes.
+     */
+    private static final int MINIMUM_TIME = 1;
+    /**
+     * The whole in percent.
+     */
+    private static final int PERCENT = 100;
+    /**
+     * The divisor that gives the half of a footprint.
+     */
+    private static final int HALF = 2;
+    /**
+     * The column value of no unit type.
+     */
+    private static final int NONE = 0;
+
+    /**
+     * Builds {@link StandardConstructionSystem} instances: the settings of the construction rules.
+     */
+    public static final class Builder {
+        private @Nullable OrderType buildOrder;
+        private @Nullable TerrainGrid terrain;
+        private int constructionRefundPercent;
+        private int constructionStartPercent;
+
+        /**
+         * Creates a {@link Builder} instance without build order and terrain, with the neutral shares: a cancelled construction refunds the whole
+         * cost, and a building starts its construction with its full hit points.
+         */
+        public Builder() {
+            this.buildOrder                = null;
+            this.terrain                   = null;
+            this.constructionRefundPercent = PERCENT;
+            this.constructionStartPercent  = PERCENT;
+        }
+
+        /**
+         * Sets the order a worker gets to construct a building ({@link StandardConstructionSystem#orderConstruction}).
+         *
+         * @param buildOrder the order type, or {@code null} if workers do not construct
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setBuildOrder(@Nullable OrderType buildOrder) {
+            this.buildOrder = buildOrder;
+
+            return this;
+        }
+
+        /**
+         * Sets the terrain whose buildable tiles buildings are placed on.
+         *
+         * @param terrain the terrain, or {@code null} to place buildings anywhere free of blockers
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setTerrain(@Nullable TerrainGrid terrain) {
+            this.terrain = terrain;
+
+            return this;
+        }
+
+        /**
+         * Sets the share of its cost a cancelled construction refunds.
+         *
+         * @param constructionRefundPercent the share in percent, {@code 0} up to {@code 100}
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if the share is outside {@code 0} to {@code 100}
+         */
+        public @NotNull Builder setConstructionRefundPercent(int constructionRefundPercent) {
+            this.constructionRefundPercent = StandardProductionSystem.requirePercent(constructionRefundPercent);
+
+            return this;
+        }
+
+        /**
+         * Sets the share of its hit points a building starts its construction with.
+         *
+         * @param constructionStartPercent the share in percent, {@code 0} up to {@code 100}
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if the share is outside {@code 0} to {@code 100}
+         */
+        public @NotNull Builder setConstructionStartPercent(int constructionStartPercent) {
+            this.constructionStartPercent = StandardProductionSystem.requirePercent(constructionStartPercent);
+
+            return this;
+        }
+
+        /**
+         * Builds a {@link StandardConstructionSystem} instance with these settings.
+         *
+         * @return the built {@link StandardConstructionSystem} instance
+         */
+        public @NotNull StandardConstructionSystem build() {
+            return new StandardConstructionSystem(this);
+        }
+    }
+
+    private static <T> @NotNull T requireAttached(@Nullable T value) {
+        if (value == null) {
+            throw Exceptions.newIllegalStateException("The standard construction system is not attached.");
+        }
+
+        return value;
+    }
+
+    private final @Nullable OrderType buildOrder;
+    private final @Nullable TerrainGrid terrain;
+    private final int constructionRefundPercent;
+    private final int constructionStartPercent;
+
+    private @Nullable UnitLifecycle lifecycle;
+    private @Nullable ProductionRules rules;
+    private @Nullable PlacementRules placementRules;
+    private @Nullable TypeTable<UnitType> unitTypes;
+    private @Nullable TypeRegistry<UnitType> unitRegistry;
+    private @Nullable EntityPool<Unit> units;
+    private @Nullable IntColumn remainingTimes;
+    private @Nullable IntColumn constructionTypes;
+    private @Nullable EntityRefColumn<Unit> constructedBuildings;
+
+    private @Nullable OrderSystem orders;
+    private @Nullable CombatSystem combat;
+
+    private StandardConstructionSystem(@NotNull Builder builder) {
+        this.buildOrder                = builder.buildOrder;
+        this.terrain                   = builder.terrain;
+        this.constructionRefundPercent = builder.constructionRefundPercent;
+        this.constructionStartPercent  = builder.constructionStartPercent;
+
+        this.lifecycle            = null;
+        this.rules                = null;
+        this.placementRules       = null;
+        this.unitTypes            = null;
+        this.unitRegistry         = null;
+        this.units                = null;
+        this.remainingTimes       = null;
+        this.constructionTypes    = null;
+        this.constructedBuildings = null;
+
+        this.orders = null;
+        this.combat = null;
+    }
+
+    /**
+     * @return the terrain buildings are placed on, or {@code null} if buildings are placed anywhere free of blockers
+     */
+    public @Nullable TerrainGrid getTerrain() {
+        return this.terrain;
+    }
+
+    /**
+     * @return the rules of where buildings may stand: the {@link StandardPlacementRules} over the terrain of the settings
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public @NotNull PlacementRules getPlacementRules() {
+        return requireAttached(this.placementRules);
+    }
+
+    /**
+     * Returns the building type a worker is ordered to construct.
+     *
+     * @param worker the worker
+     * @return the building type, or {@code null} for none
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public @Nullable UnitType getConstructionType(@NotNull Unit worker) {
+        int value = requireAttached(this.constructionTypes).get(worker.getIndex());
+
+        return value != NONE ? requireAttached(this.unitRegistry).get(value - 1) : null;
+    }
+
+    /**
+     * Returns the building a worker constructs.
+     *
+     * @param worker the worker
+     * @return the building, or {@code null} if the worker has placed none or it left the game
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public @Nullable Unit getConstructedBuilding(@NotNull Unit worker) {
+        return requireAttached(this.constructedBuildings).get(worker.getIndex());
+    }
+
+    /**
+     * Returns the ticks a building under construction still needs.
+     *
+     * @param building the building
+     * @return the remaining ticks, {@code 0} for a unit that is not under construction
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public int getConstructionRemainingTime(@NotNull Unit building) {
+        return requireAttached(this.remainingTimes).get(building.getIndex());
+    }
+
+    /**
+     * Returns the ticks the construction of a building takes in all, so that its progress is the share of this time that has passed.
+     * <p>
+     * The time is the build time of the building's type, at least one tick.
+     *
+     * @param building the building
+     * @return the ticks of the construction, {@code 0} for a unit that is not under construction
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public int getConstructionTotalTime(@NotNull Unit building) {
+        UnitType type = building.getType();
+
+        if (type == null || building.getLifecycleState() != UnitLifecycleState.UNDER_CONSTRUCTION) {
+            return 0;
+        }
+
+        return this.getBuildTime(type);
+    }
+
+    /**
+     * Returns what constructing a building type costs.
+     *
+     * @param type the building type
+     * @return the cost of the type in the content
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public @NotNull ResourceCost getCost(@NotNull UnitType type) {
+        return requireAttached(this.rules).getCost(type);
+    }
+
+
+    /**
+     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
+     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
+     * default declares nothing.
+     * <p>
+     * Declares the unit columns of this system: the remaining construction time of a building, and the construction type and constructed
+     * building of a worker.
+     *
+     * @param registrar receives the columns
+     */
+    @Override
+    public void declareColumns(@NotNull ColumnRegistrar registrar) {
+        registrar.addColumn(Unit.KIND, CONSTRUCTION_REMAINING_TIME);
+        registrar.addColumn(Unit.KIND, CONSTRUCTION_TYPE);
+        registrar.addColumn(Unit.KIND, CONSTRUCTED_BUILDING);
+    }
+
+    /**
+     * Resolves what this system uses from the game. Called once, after every system exists.
+     * <p>
+     * Binds the unit lifecycle, the production rules of the game ({@link ProductionRules}), the placement rules over the terrain of the settings,
+     * the unit pool with this system's columns, the order system, which gives the build orders, and the combat system, which holds the hit points
+     * of a building under construction.
+     *
+     * @param game the game
+     * @throws IllegalArgumentException if the unit pool lacks a column of this system
+     * @throws IllegalStateException    if the game has no combat system, movement system or spatial index
+     */
+    @Override
+    public void attach(@NotNull Game game) {
+        EntityPool<Unit> pool = game.getPool(Unit.KIND);
+
+        this.lifecycle            = game.getUnitLifecycle();
+        this.rules                = new ProductionRules(game);
+        this.placementRules       = new StandardPlacementRules(game, this.terrain);
+        this.unitTypes            = game.getContent().getTable(UnitType.KIND);
+        this.unitRegistry         = game.getContent().getDefinition().getTypes(UnitType.KIND);
+        this.units                = pool;
+        this.remainingTimes       = pool.getColumn(CONSTRUCTION_REMAINING_TIME);
+        this.constructionTypes    = pool.getColumn(CONSTRUCTION_TYPE);
+        this.constructedBuildings = pool.getColumn(CONSTRUCTED_BUILDING);
+
+        this.orders = game.getSystem(OrderSystem.KEY);
+        this.combat = game.getSystem(CombatSystem.KEY);
+    }
+
+    /**
+     * Checks whether a worker may construct a building type now, wherever its site will be, by the rules {@link #orderConstruction} applies. The
+     * owner of the worker is the player the check is for.
+     * <p>
+     * In this order: the worker has an owner and is complete, the type is a structure, the requirement, the cost, the capacity.
+     *
+     * @param worker the worker
+     * @param type   the building type
+     * @return {@link ActionVerdict#ALLOWED} if the worker may construct the type, else why not
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public @NotNull ActionVerdict checkConstruction(@NotNull Unit worker, @NotNull UnitType type) {
+        ProductionRules attachedRules = requireAttached(this.rules);
+        Player owner = worker.getOwner();
+
+        if (owner == null) {
+            return ActionVerdict.NOT_OWNED;
+        }
+
+        if (!worker.isComplete()) {
+            return ActionVerdict.NOT_COMPLETE;
+        }
+
+        if (!requireAttached(this.unitTypes).has(UnitProperties.TAGS, type, UnitTag.STRUCTURE)) {
+            return ActionVerdict.INVALID_TARGET;
+        }
+
+        ActionVerdict verdict = attachedRules.checkRequirement(RequirementAction.BUILD_UNIT, type, owner, worker);
+
+        if (verdict.isAllowed()) {
+            verdict = attachedRules.checkCost(owner, attachedRules.getCost(type));
+        }
+
+        if (verdict.isAllowed()) {
+            verdict = attachedRules.checkCapacity(owner, type);
+        }
+
+        return verdict;
+    }
+
+    /**
+     * Checks whether a worker may construct a building type at a site now: {@link #checkConstruction(Unit, UnitType)}, then the site by the
+     * placement rules, as {@link #placeBuilding} checks it.
+     *
+     * @param worker the worker
+     * @param type   the building type
+     * @param x      the x coordinate of the site's center
+     * @param y      the y coordinate of the site's center
+     * @return {@link ActionVerdict#ALLOWED} if the building could be placed there now, else why not
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public @NotNull ActionVerdict checkConstruction(@NotNull Unit worker, @NotNull UnitType type, int x, int y) {
+        ActionVerdict verdict = this.checkConstruction(worker, type);
+
+        return verdict.isAllowed() ? ActionVerdict.ofSite(this.getPlacementRules().checkSite(type, x, y)) : verdict;
+    }
+
+    /**
+     * Checks whether a worker is close enough to a building site to place the building.
+     * <p>
+     * The worker's position must be at most the reach away from the footprint of the placement rules on both axes.
+     *
+     * @param worker the worker
+     * @param type   the building type
+     * @param x      the x coordinate of the site's center
+     * @param y      the y coordinate of the site's center
+     * @param reach  the largest distance in world units between the worker and the footprint
+     * @return {@code true} if the worker is within the reach of the footprint, {@code false} otherwise
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public boolean isNearSite(@NotNull Unit worker, @NotNull UnitType type, int x, int y, int reach) {
+        PlacementRules attachedRules = this.getPlacementRules();
+        int left = x - attachedRules.getFootprintWidth(type) / HALF;
+        int top = y - attachedRules.getFootprintHeight(type) / HALF;
+        int right = left + attachedRules.getFootprintWidth(type) - 1;
+        int bottom = top + attachedRules.getFootprintHeight(type) - 1;
+        int distanceX = Math.max(0, Math.max(left - worker.getPositionX(), worker.getPositionX() - right));
+        int distanceY = Math.max(0, Math.max(top - worker.getPositionY(), worker.getPositionY() - bottom));
+
+        return distanceX <= reach && distanceY <= reach;
+    }
+
+    /**
+     * Orders a worker to construct a building at a site after checking it ({@link #checkConstruction(Unit, UnitType)}): the worker goes there and
+     * places the building; the cost is spent when the building is placed.
+     * <p>
+     * The worker gets the build order of the settings ({@link Builder#setBuildOrder}) on the site, and the type becomes its construction type;
+     * without a build order nothing is constructed.
+     *
+     * @param worker the worker
+     * @param type   the building type
+     * @param x      the x coordinate of the site's center
+     * @param y      the y coordinate of the site's center
+     * @return {@link ActionVerdict#ALLOWED} if the worker got the order, else why not ({@link ActionVerdict#UNSUPPORTED} without build order),
+     *         and nothing changed
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public @NotNull ActionVerdict orderConstruction(@NotNull Unit worker, @NotNull UnitType type, int x, int y) {
+        OrderType order = this.buildOrder;
+
+        if (order == null) {
+            return ActionVerdict.UNSUPPORTED;
+        }
+
+        ActionVerdict verdict = this.checkConstruction(worker, type);
+
+        if (!verdict.isAllowed()) {
+            return verdict;
+        }
+
+        requireAttached(this.orders).issue(worker, order, x, y, null);
+        requireAttached(this.constructionTypes).set(worker.getIndex(), requireAttached(this.unitTypes).indexOf(type) + 1);
+        requireAttached(this.constructedBuildings).set(worker.getIndex(), null);
+
+        return verdict;
+    }
+
+    /**
+     * Places a building under construction for a worker's owner at a site after checking it ({@link #checkConstruction(Unit, UnitType, int, int)})
+     * and spending its cost; the step of the worker's build order that reached the site.
+     * <p>
+     * The building stands under construction with the start share of its hit points, as the class description says; a unit pool without a free
+     * slot gives the cost back.
+     *
+     * @param worker the worker, the actor of the check
+     * @param type   the building type
+     * @param x      the x coordinate of the site's center
+     * @param y      the y coordinate of the site's center
+     * @return the building, or {@code null} if no building is placed
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public @Nullable Unit placeBuilding(@NotNull Unit worker, @NotNull UnitType type, int x, int y) {
+        Player owner = worker.getOwner();
+
+        if (owner == null || !this.checkConstruction(worker, type, x, y).isAllowed()) {
+            return null;
+        }
+
+        ProductionRules attachedRules = requireAttached(this.rules);
+        ResourceCost cost = attachedRules.getCost(type);
+
+        attachedRules.spend(owner, cost);
+
+        UnitLifecycle attachedLifecycle = requireAttached(this.lifecycle);
+        Unit building = attachedLifecycle.spawn(owner, type, x, y);
+
+        if (building == null) {
+            attachedRules.refund(owner, cost, PERCENT);
+
+            return null;
+        }
+
+        CombatSystem attachedCombat = requireAttached(this.combat);
+
+        attachedLifecycle.beginConstruction(building);
+        requireAttached(this.remainingTimes).set(building.getIndex(), this.getBuildTime(type));
+        attachedCombat.setHitPoints(building, attachedCombat.getMaximumHitPoints(building) * this.constructionStartPercent / PERCENT);
+
+        return building;
+    }
+
+    /**
+     * Sets the building a worker constructs, after the worker placed it and stays by it.
+     *
+     * @param worker   the worker
+     * @param building the building
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void setConstructedBuilding(@NotNull Unit worker, @NotNull Unit building) {
+        requireAttached(this.constructedBuildings).set(worker.getIndex(), building);
+    }
+
+    /**
+     * Clears the construction type and the constructed building of a worker, when its build order ends.
+     *
+     * @param worker the worker
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void clearConstruction(@NotNull Unit worker) {
+        requireAttached(this.constructionTypes).set(worker.getIndex(), NONE);
+        requireAttached(this.constructedBuildings).set(worker.getIndex(), null);
+    }
+
+    /**
+     * Cancels the construction of a building under construction: the owner gets a share of its cost back and the building leaves the game.
+     * <p>
+     * The standard system refunds the construction refund share of the cost ({@link Builder#setConstructionRefundPercent}) and removes the
+     * building ({@link UnitLifecycle#remove} with {@link RemovalCause#CANCELLED}).
+     *
+     * @param building the building
+     * @return {@code true} if the construction was cancelled, {@code false} if the unit is not under construction
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public boolean cancelConstruction(@NotNull Unit building) {
+        Player owner = building.getOwner();
+        UnitType type = building.getType();
+
+        if (building.getLifecycleState() != UnitLifecycleState.UNDER_CONSTRUCTION || type == null) {
+            return false;
+        }
+
+        if (owner != null) {
+            ProductionRules attachedRules = requireAttached(this.rules);
+
+            attachedRules.refund(owner, attachedRules.getCost(type), this.constructionRefundPercent);
+        }
+
+        requireAttached(this.lifecycle).remove(building, RemovalCause.CANCELLED);
+
+        return true;
+    }
+
+    /**
+     * Runs this phase of the current tick.
+     * <p>
+     * Advances the construction of every unit under construction, in unit slot order.
+     *
+     * @param game the game
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void run(@NotNull Game game) {
+        EntityPool<Unit> pool = requireAttached(this.units);
+        Unit building = pool.getFirstUsed();
+
+        while (building != null) {
+            Unit next = pool.getNextUsed(building);
+
+            if (building.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION) {
+                this.updateConstruction(building);
+            }
+
+            building = next;
+        }
+    }
+
+    /**
+     * Advances the construction of a building under construction by one tick: its hit points grow by an equal share of what the start share
+     * left out, at least one fixed-point unit, up to its full hit points, and it is complete when the time has passed.
+     */
+    private void updateConstruction(@NotNull Unit building) {
+        IntColumn remainingTimes = requireAttached(this.remainingTimes);
+        int index = building.getIndex();
+        int remaining = remainingTimes.get(index);
+        UnitType type = building.getType();
+
+        if (remaining <= 0 || building.getOwner() == null || type == null) {
+            return;
+        }
+
+        CombatSystem attachedCombat = requireAttached(this.combat);
+        int fullHitPoints = attachedCombat.getMaximumHitPoints(building);
+        int step = Math.max(1, (fullHitPoints - fullHitPoints * this.constructionStartPercent / PERCENT) / this.getBuildTime(type));
+
+        attachedCombat.setHitPoints(building, Math.min(fullHitPoints, attachedCombat.getHitPoints(building) + step));
+        remainingTimes.set(index, remaining - 1);
+
+        if (remaining == 1) {
+            requireAttached(this.lifecycle).complete(building);
+        }
+    }
+
+    /**
+     * Returns the ticks the construction of a type takes: the type's build time, at least one tick.
+     */
+    private int getBuildTime(@NotNull UnitType type) {
+        return Math.max(MINIMUM_TIME, requireAttached(this.unitTypes).get(UnitProperties.BUILD_TIME, type));
+    }
+}

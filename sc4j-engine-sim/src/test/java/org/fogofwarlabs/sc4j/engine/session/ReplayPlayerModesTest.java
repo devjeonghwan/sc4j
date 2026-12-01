@@ -112,10 +112,12 @@ final class ReplayPlayerModesTest {
         public void run(@NotNull Game game) {
             CounterSystem counter = game.getSystem(KEY);
 
-            switch (this.schedule) {
-                case RUNNING -> counter.runningPhases++;
-                case RUNNING_AND_PAUSED -> counter.pausedPhases++;
-                default -> counter.setupPhases++;
+            if (this.schedule == PhaseSchedule.RUNNING) {
+                counter.runningPhases++;
+            } else if (this.schedule == PhaseSchedule.RUNNING_AND_PAUSED) {
+                counter.pausedPhases++;
+            } else {
+                counter.setupPhases++;
             }
         }
     }

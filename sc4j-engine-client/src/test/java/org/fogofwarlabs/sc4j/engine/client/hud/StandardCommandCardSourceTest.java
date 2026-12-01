@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.*;
+import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.jetbrains.annotations.NotNull;
@@ -64,11 +65,11 @@ final class StandardCommandCardSourceTest {
     /**
      * Places a keep under construction on the first free site on a diagonal away from the worker.
      */
-    private static @NotNull Unit placeBuilding(@NotNull StandardProductionSystem production, @NotNull Unit worker,
+    private static @NotNull Unit placeBuilding(@NotNull ConstructionSystem construction, @NotNull Unit worker,
                                                @NotNull SkirmishScenario content) {
         for (int step = 1; step <= SITE_TRIES; step++) {
             int offset = step * SITE_STEP;
-            Unit building = production.placeBuilding(worker, content.getKeep(), KEEP_X + offset, KEEP_Y + offset);
+            Unit building = construction.placeBuilding(worker, content.getKeep(), KEEP_X + offset, KEEP_Y + offset);
 
             if (building != null) {
                 return building;
@@ -85,7 +86,7 @@ final class StandardCommandCardSourceTest {
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
         Player player = session.getLocalPlayer();
-        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
+        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
 
         Assertions.assertNotNull(player);
         Assertions.assertNotNull(session.getCommandSink());
@@ -154,7 +155,7 @@ final class StandardCommandCardSourceTest {
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
         Player player = session.getLocalPlayer();
-        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
+        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
 
         Assertions.assertNotNull(player);
         Assertions.assertNotNull(session.getCommandSink());
@@ -196,7 +197,7 @@ final class StandardCommandCardSourceTest {
 
         Assertions.assertNotNull(worker);
 
-        Unit building = placeBuilding(production, worker, content);
+        Unit building = placeBuilding(game.getSystem(ConstructionSystem.KEY), worker, content);
 
         Assertions.assertEquals(List.of(CANCEL_LABEL), getLabels(source.createButtons(player, List.of(building))));
         Assertions.assertInstanceOf(CancelAction.class, source.createButtons(player, List.of(building)).getFirst().getAction());
@@ -215,7 +216,7 @@ final class StandardCommandCardSourceTest {
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
         Player player = session.getLocalPlayer();
-        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
+        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
 
         Assertions.assertNotNull(player);
         Assertions.assertNotNull(session.getCommandSink());

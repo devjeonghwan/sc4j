@@ -15,8 +15,8 @@ import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
-import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
-import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
+import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
+import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.rules.combat.SplashProfile;
 import org.fogofwarlabs.sc4j.engine.rules.combat.TargetFilter;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
@@ -99,10 +99,10 @@ final class ProjectileLandingTest {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, 8)
                 .setPoolCapacity(Projectile.KIND, 8)
+                .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
-                .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(FRAME_LIMIT, SkirmishScenario.MOTION_MODEL))
-                .addTickPhase(ProjectileSystem.KEY, projectiles -> (StandardProjectileSystem) projectiles);
+                .addTickPhase(ProjectileSystem.KEY);
 
         builder.getContent().register(this.stone, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 1024)
                                                                                                   .set(MotionProperties.ACCELERATION, 1024)

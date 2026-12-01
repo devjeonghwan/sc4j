@@ -22,8 +22,8 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.CancelProductionCommandType;
+import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
-import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.simulation.LocalInputs;
 import org.jetbrains.annotations.NotNull;
@@ -134,11 +134,11 @@ final class ProductionQueuePanelTest {
     /**
      * Places a keep under construction on the first free site on a diagonal away from the worker.
      */
-    private static @NotNull Unit placeBuilding(@NotNull StandardProductionSystem production, @NotNull Unit worker,
+    private static @NotNull Unit placeBuilding(@NotNull ConstructionSystem construction, @NotNull Unit worker,
                                                @NotNull SkirmishScenario content) {
         for (int step = 1; step <= SITE_TRIES; step++) {
             int offset = step * SkirmishScenario.TILE_SIZE;
-            Unit building = production.placeBuilding(worker, content.getKeep(), KEEP_X + offset, KEEP_Y + offset);
+            Unit building = construction.placeBuilding(worker, content.getKeep(), KEEP_X + offset, KEEP_Y + offset);
 
             if (building != null) {
                 return building;
@@ -155,7 +155,7 @@ final class ProductionQueuePanelTest {
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
         Player player = session.getLocalPlayer();
-        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
+        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
         LocalInputs queue = (LocalInputs) session.getCommandSink();
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
@@ -236,7 +236,7 @@ final class ProductionQueuePanelTest {
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
         Player player = session.getLocalPlayer();
-        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
+        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
         Assertions.assertNotNull(player);
@@ -253,7 +253,7 @@ final class ProductionQueuePanelTest {
         production.enqueueUnit(keep, content.getKeeper());
         game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), BUILDING_GOLD);
 
-        Unit building = placeBuilding(production, worker, content);
+        Unit building = placeBuilding(game.getSystem(ConstructionSystem.KEY), worker, content);
 
         try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont(), new SquareProjection(),
                                                 new TerrainColors(), type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
@@ -287,7 +287,7 @@ final class ProductionQueuePanelTest {
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
         Player player = session.getLocalPlayer();
-        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
+        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
         WaitingListener listener = new WaitingListener();
 

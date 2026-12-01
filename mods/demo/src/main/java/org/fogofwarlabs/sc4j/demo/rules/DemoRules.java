@@ -28,8 +28,12 @@ import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.path.StandardPathfindingSystem;
+import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
+import org.fogofwarlabs.sc4j.engine.production.RallyPoints;
+import org.fogofwarlabs.sc4j.engine.production.StandardConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
+import org.fogofwarlabs.sc4j.engine.production.StandardRallyPoints;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.projectile.StandardProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
@@ -50,8 +54,9 @@ import org.jetbrains.annotations.NotNull;
  * default controller. One definition serves every game of the demo: each system is created per game, over the terrain of the game's map.
  * <p>
  * Production: a queue of {@value #QUEUE_CAPACITY} entries per producer, the cost spent at the enqueue and the supply held from the start of an
- * entry; a cancelled entry or construction refunds its whole cost; a building starts its construction with
- * {@value #CONSTRUCTION_START_PERCENT} percent of its hit points.
+ * entry; a made unit moves to its producer's rally point; a cancelled entry or construction refunds its whole cost; a building starts its
+ * construction with {@value #CONSTRUCTION_START_PERCENT} percent of its hit points. The computer players decide every
+ * {@value #DECISION_INTERVAL} ticks.
  * <p>
  * Motion: {@value #DIRECTION_COUNT} directions per turn; a unit slower than {@value #INSTANT_STOP_SPEED} (fixed-point) stops at once at its
  * destination; a unit within {@value #BRAKING_CHECK_DISTANCE} pixels of its waypoint brakes for a turn that takes longer than
@@ -63,7 +68,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * The demo's games run {@value #TICK_MILLISECONDS} milliseconds per tick at normal speed ({@link #TICK_RATE}).
  * <p>
- * Tick phases in order: computer players, orders, production, movement, collision, projectiles, visibility, triggers.
+ * Tick phases in order: computer players, orders, construction, production, movement, collision, projectiles, visibility, triggers.
  */
 public final class DemoRules {
     /**
@@ -102,6 +107,10 @@ public final class DemoRules {
      * The share in percent of its cost a cancelled queue entry or construction refunds.
      */
     public static final int REFUND_PERCENT = 100;
+    /**
+     * The number of ticks from one decision of a computer player to the next.
+     */
+    public static final int DECISION_INTERVAL = 8;
 
     /**
      * The size of the unit pool.
@@ -189,30 +198,36 @@ public final class DemoRules {
                .useSystem(RequirementSystem.KEY, context -> new DeclarativeRequirementSystem(this.content.getRequirements()))
                .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setMinimumDamage(MINIMUM_DAMAGE).build())
                .useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(MAXIMUM_FLIGHT_TIME, this.motionModel))
+               .useSystem(RallyPoints.KEY, context -> new StandardRallyPoints(orders.getMove()))
                .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(QUEUE_CAPACITY)
-                       .setTerrain(this.requireTerrain(context))
-                       .setRallyOrder(orders.getMove())
-                       .setBuildOrder(orders.getBuild())
                        .setQueueRefundPercent(REFUND_PERCENT)
+                       .build())
+               .useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder()
+                       .setTerrain(this.requireTerrain(context))
+                       .setBuildOrder(orders.getBuild())
                        .setConstructionRefundPercent(REFUND_PERCENT)
                        .setConstructionStartPercent(CONSTRUCTION_START_PERCENT)
                        .build())
                .useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(context.require(TableUnitBounds.KEY), HARVEST_REACH))
                .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(orders::registerBehaviors))
                .useSystem(TriggerSystem.KEY, this::createTriggers)
-               .useSystem(ComputerPlayerSystem.KEY,
-                          context -> new StandardComputerPlayerSystem(StandardComputerController.createFactory(this.computerSettings)))
-               .addHook(CollisionSystem.BLOCKING, context -> (StandardHarvestSystem) context.require(HarvestSystem.KEY))
+               .useSystem(ComputerPlayerSystem.KEY, this::createComputerPlayers)
+               .addHook(CollisionSystem.BLOCKING, HarvestSystem.KEY)
                .addTickPhase(ComputerPlayerSystem.KEY)
-               .addTickPhase(OrderSystem.KEY, system -> (StandardOrderSystem) system)
-               .addTickPhase(ProductionSystem.KEY, system -> (StandardProductionSystem) system)
-               .addTickPhase(MovementSystem.KEY, system -> (StandardMovementSystem) system)
-               .addTickPhase(CollisionSystem.KEY, system -> (StandardCollisionSystem) system)
-               .addTickPhase(ProjectileSystem.KEY, system -> (StandardProjectileSystem) system)
-               .addTickPhase(VisibilitySystem.KEY, system -> (StandardVisibilitySystem) system)
+               .addTickPhase(OrderSystem.KEY)
+               .addTickPhase(ConstructionSystem.KEY)
+               .addTickPhase(ProductionSystem.KEY)
+               .addTickPhase(MovementSystem.KEY)
+               .addTickPhase(CollisionSystem.KEY)
+               .addTickPhase(ProjectileSystem.KEY)
+               .addTickPhase(VisibilitySystem.KEY)
                .addTickPhase(TriggerSystem.KEY);
 
         this.content.register(builder.getContent());
+    }
+
+    private @NotNull StandardComputerPlayerSystem createComputerPlayers(@NotNull SystemContext context) {
+        return new StandardComputerPlayerSystem(StandardComputerController.createFactory(this.computerSettings), DECISION_INTERVAL);
     }
 
     private @NotNull StandardTriggerSystem createTriggers(@NotNull SystemContext context) {

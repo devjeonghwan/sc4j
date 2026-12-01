@@ -189,7 +189,7 @@ final class StandardCombatSystemTest {
     @Test
     void weapon_hits_take_damage_layers_then_armor_and_deal_the_minimum_damage() {
         Game game = this.createGame();
-        StandardCombatSystem combat = (StandardCombatSystem) game.getSystem(CombatSystem.KEY);
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
         Unit attacker = this.createUnit(game, this.soldier, 0, 10, 10);
         Unit target = this.createUnit(game, this.soldier, 1, 20, 10);
 
@@ -217,7 +217,7 @@ final class StandardCombatSystemTest {
     @Test
     void damage_scale_hooks_change_the_damage_of_their_kind() {
         Game game = this.createGame();
-        StandardCombatSystem combat = (StandardCombatSystem) game.getSystem(CombatSystem.KEY);
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
         Unit attacker = this.createUnit(game, this.launcher, 0, 10, 10);
         Unit target = this.createUnit(game, this.soldier, 1, 20, 10);
 
@@ -275,7 +275,7 @@ final class StandardCombatSystemTest {
     @Test
     void units_attack_with_the_first_mount_for_the_target_and_keep_a_cooldown_per_mount() {
         Game game = this.createGame();
-        StandardCombatSystem combat = (StandardCombatSystem) game.getSystem(CombatSystem.KEY);
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
         Unit guardian = this.createUnit(game, this.guardian, 0, 10, 10);
         Unit picker = this.createUnit(game, this.picker, 0, 30, 30);
         Unit enemy = this.createUnit(game, this.soldier, 1, 20, 10);
@@ -284,7 +284,9 @@ final class StandardCombatSystemTest {
         Assertions.assertEquals(2, combat.getMountCount(guardian));
         Assertions.assertEquals(0, combat.getTargetMount(guardian, enemy));
         Assertions.assertEquals(1, combat.getTargetMount(guardian, enemyFlyer));
-        Assertions.assertSame(this.rocket, combat.getTargetWeapon(guardian, enemyFlyer));
+        Assertions.assertSame(this.rocket, combat.getWeapon(guardian, combat.getTargetMount(guardian, enemyFlyer)));
+        Assertions.assertFalse(combat.fireWeapon(guardian, 0, enemyFlyer), "the rifle does not select a flyer");
+        Assertions.assertFalse(combat.fireWeapon(guardian, 2, enemy), "no third mount");
         Assertions.assertTrue(combat.fireWeapon(guardian, enemy));
         Assertions.assertEquals(RIFLE_COOLDOWN, combat.getRemainingCooldown(guardian, 0));
         Assertions.assertEquals(0, combat.getRemainingCooldown(guardian, 1));
@@ -299,7 +301,7 @@ final class StandardCombatSystemTest {
     void attack_orders_pursue_fire_on_cooldown_and_end_after_the_kill() {
         Game game = this.createGame();
         Simulation simulation = new Simulation(game);
-        StandardCombatSystem combat = (StandardCombatSystem) game.getSystem(CombatSystem.KEY);
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
         Unit attacker = this.createUnit(game, this.soldier, 0, 10, 40);
         Unit target = this.createUnit(game, this.soldier, 1, 200, 40);
         int shots = 0;
@@ -355,7 +357,7 @@ final class StandardCombatSystemTest {
                 .addHook(StandardCombatSystem.DAMAGE_SCALE, context -> this::halveExplosiveDamage)
                 .useSystem(RemovalRecorder.KEY, context -> new RemovalRecorder(this.removedUnits))
                 .addTickPhase(StandardCombatSystemTest::updateOrders)
-                .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
+                .addTickPhase(MovementSystem.KEY);
 
         builder.addColumn(Unit.KIND, BARRIER_POINTS);
         builder.getContent().register(this.humans);

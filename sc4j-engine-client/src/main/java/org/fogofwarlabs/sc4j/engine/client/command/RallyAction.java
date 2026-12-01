@@ -47,8 +47,9 @@ public final class RallyAction implements CommandAction {
 
 
     /**
-     * Checks whether a unit makes units, so that a rally point sends them on: a building whose faction has a unit type that is no building whose
-     * requirement names the unit as a possible actor (without a requirement system, any building of a faction).
+     * Checks whether a unit makes units, so that a rally point sends them on: a building that may have a rally point
+     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#checkRallyPoint}) and whose faction has a unit type that is no building whose
+     * requirement names the unit as a possible actor.
      *
      * @param unit the unit
      * @return {@code true} if the unit is a producer, {@code false} otherwise
@@ -58,7 +59,8 @@ public final class RallyAction implements CommandAction {
         UnitType unitType = unit.getType();
         Player owner = unit.getOwner();
 
-        if (unitType == null || owner == null || !table.has(UnitProperties.TAGS, unitType, UnitTag.STRUCTURE)) {
+        if (unitType == null || owner == null || !table.has(UnitProperties.TAGS, unitType, UnitTag.STRUCTURE) ||
+            !this.game.getPlayerActions().checkRallyPoint(owner, unit).isAllowed()) {
             return false;
         }
 
@@ -71,10 +73,6 @@ public final class RallyAction implements CommandAction {
         for (UnitType type : this.game.getContent().getDefinition().getTypes(UnitType.KIND).getTypes()) {
             if (table.get(UnitProperties.FACTION, type) != faction || table.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE)) {
                 continue;
-            }
-
-            if (!this.game.hasSystem(RequirementSystem.KEY)) {
-                return true;
             }
 
             RequirementResult result = this.game.getSystem(RequirementSystem.KEY).check(RequirementAction.BUILD_UNIT, type, owner, unit);

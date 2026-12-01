@@ -1,12 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
@@ -15,7 +15,7 @@ import java.io.IOException;
 
 /**
  * Cancels what a player's producing unit makes: one entry of its queue ({@link ProductionSystem#cancel}), or, for a building under
- * construction, its construction ({@link ProductionSystem#cancelConstruction}). It is the engine default command of a person's cancel; a mod
+ * construction, its construction ({@link ConstructionSystem#cancelConstruction}). It is the engine default command of a person's cancel; a mod
  * registers it in its {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
  * {@snippet :
  * CancelProductionCommandType cancel = new CancelProductionCommandType(3);
@@ -23,12 +23,13 @@ import java.io.IOException;
  *}
  * <p>
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (four bytes, {@link EntityRef#encode()}) and the queue
- * slot (one byte). Executing a command resolves the handle against the game's unit pool: a unit whose slot was freed or reused since or a unit
- * the issuing player does not own does nothing. A building under construction cancels its construction, whatever the slot; any other unit
- * cancels the entry in the slot, and an empty slot does nothing. The refunds are the production system's.
+ * slot (one byte). Executing a command resolves the handle against the game's unit pool: a unit whose slot was freed or reused since does
+ * nothing. Otherwise the game's player actions cancel ({@link PlayerActions#cancel}): a unit the issuing player does not own is refused, a
+ * building under construction cancels its construction, whatever the slot, any other unit cancels the entry in the slot, and an empty slot does
+ * nothing. The refunds are the systems'.
  * <p>
  * Determinism contract: executing a command changes only the producer's queue or construction and the owner's resources and capacity, through
- * the game's production system.
+ * the game's player actions.
  */
 public final class CancelProductionCommandType implements CommandType<CancelProductionCommand> {
     /**
@@ -125,16 +126,8 @@ public final class CancelProductionCommandType implements CommandType<CancelProd
     public void execute(@NotNull Game game, @NotNull Player player, @NotNull CancelProductionCommand command) {
         Unit producer = game.getPool(Unit.KIND).resolve(command.getProducer());
 
-        if (producer == null || producer.getOwner() != player || !game.hasSystem(ProductionSystem.KEY)) {
-            return;
-        }
-
-        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
-
-        if (producer.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION) {
-            production.cancelConstruction(producer);
-        } else {
-            production.cancel(producer, command.getSlot());
+        if (producer != null) {
+            game.getPlayerActions().cancel(player, producer, command.getSlot());
         }
     }
 }

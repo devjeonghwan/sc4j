@@ -15,7 +15,6 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
-import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
@@ -36,7 +35,7 @@ import org.jetbrains.annotations.Nullable;
  * MotionModel motionModel = new MotionModel.Builder(64).build();
  *
  * builder.useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(motionModel))
- *        .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
+ *        .addTickPhase(MovementSystem.KEY);
  *}
  * <p>
  * The system declares the motion columns of the units ({@link MotionState}) and the column of the unit each unit follows. It hears the unit
@@ -44,7 +43,8 @@ import org.jetbrains.annotations.Nullable;
  * its position with its destination, waypoint and direction target there, and gets its speed ({@link #recalculateSpeed}); a unit that changes
  * type gets the new type's motion profile and speed; a unit that is removed or changes owner stops ({@link #stop}).
  * <p>
- * Without a path finding system a unit moves straight to its destination: the waypoint and the direction target are the destination. With a path
+ * A unit moves straight to its destination unless the game's path finding system gives it a waypoint: the waypoint and the direction target are
+ * the destination (the default path finding, {@link org.fogofwarlabs.sc4j.engine.path.StraightLinePathfinding}, gives none). With the path
  * finding system ({@link PathfindingSystem#KEY}) a unit on a movement layer with pathing ({@link UnitLayerRules#hasPathing}) follows its path: before
  * each motion step away from its destination the unit's path is brought up to date ({@link PathfindingSystem#updatePath}) and its waypoint and
  * direction target become the path's current waypoint ({@link PathfindingSystem#getWaypoint}); the unit heads through a waypoint short of its
@@ -54,7 +54,7 @@ import org.jetbrains.annotations.Nullable;
  * The motion step of a tick follows a followed unit's position while it lives, follows the path, resynchronizes the exact position of a unit that
  * was put elsewhere since its last step, calculates the prospective step and commits it: the target heading becomes the movement direction, the
  * movement flags and the position those of the step, the speed it accelerates from its current speed; then the unit turns, and a moved unit is
- * relocated in the game's spatial index, if it has one (moving units must be indexed there). A unit stops at its destination by the motion
+ * relocated in the game's spatial index (moving units must be indexed there). A unit stops at its destination by the motion
  * model's rules.
  * <p>
  * Determinism contract: the motion step runs once per running tick for every unit of the pool in slot order, draws no random value and
@@ -62,7 +62,7 @@ import org.jetbrains.annotations.Nullable;
  * {@link MovementSystem#TRANSPORT_PICKUP} hooks in registration order until one answers, and allocate nothing. The motion state and the followed
  * units are columns of the unit pool, part of its hash and snapshot; the paths are part of the path finding system's.
  */
-public final class StandardMovementSystem implements MovementSystem, TickPhase, UnitLifecycleListener {
+public final class StandardMovementSystem implements MovementSystem, UnitLifecycleListener {
     /**
      * The unit column of the unit each unit follows, none for a unit that does not follow.
      */
@@ -153,7 +153,7 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
      * Binds the unit pool with its motion state and followed-unit column, the motion profile table, the {@link MovementSystem#TRANSPORT_PICKUP}
-     * hooks, and the spatial index and the path finding system if the game has them.
+     * hooks, the path finding system and the spatial index.
      *
      * @param game the game
      */
@@ -172,8 +172,8 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
         this.properties = new TableMotionProfileProperties(gameContent.getTable(MotionProfile.KIND));
 
         this.pickupHooks  = game.getHooks(MovementSystem.TRANSPORT_PICKUP);
-        this.spatialIndex = game.findSystem(SpatialIndex.KEY);
-        this.pathfinding  = game.findSystem(PathfindingSystem.KEY);
+        this.spatialIndex = game.getSystem(SpatialIndex.KEY);
+        this.pathfinding  = game.getSystem(PathfindingSystem.KEY);
     }
 
     /**
@@ -240,11 +240,7 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
         state.setNextSpeed(unit, 0);
         this.motionModel.setSpeed(state, unit, 0);
 
-        PathfindingSystem attachedPathfinding = this.pathfinding;
-
-        if (attachedPathfinding != null) {
-            attachedPathfinding.releasePath(unit);
-        }
+        requireAttached(this.pathfinding).releasePath(unit);
     }
 
     /**
@@ -444,10 +440,8 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
             state.setDirectionTargetY(unit, targetUnit.getPositionY());
         }
 
-        PathfindingSystem attachedPathfinding = this.pathfinding;
-
-        if (attachedPathfinding != null && requireAttached(this.layerRules).hasPathing(unit.getType())) {
-            this.followPath(state, unit, attachedPathfinding);
+        if (requireAttached(this.layerRules).hasPathing(unit.getType())) {
+            this.followPath(state, unit, requireAttached(this.pathfinding));
         }
 
         if (state.getFixedPositionX(unit) >> MotionModel.FRACTION_BITS != unit.getPositionX() ||
@@ -463,10 +457,8 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
         this.step.commit(state, unit);
         this.motionModel.updateFacing(state, unit, attachedProperties);
 
-        SpatialIndex index = this.spatialIndex;
-
-        if (index != null && (unit.getPositionX() != previousX || unit.getPositionY() != previousY)) {
-            index.relocate(unit, unit.getPositionX() - previousX, unit.getPositionY() - previousY);
+        if (unit.getPositionX() != previousX || unit.getPositionY() != previousY) {
+            requireAttached(this.spatialIndex).relocate(unit, unit.getPositionX() - previousX, unit.getPositionY() - previousY);
         }
     }
 

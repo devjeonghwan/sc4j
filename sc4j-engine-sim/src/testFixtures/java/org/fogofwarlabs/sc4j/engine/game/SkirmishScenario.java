@@ -37,8 +37,14 @@ import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.path.StandardPathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.BuildBehavior;
+import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
+import org.fogofwarlabs.sc4j.engine.production.RallyPoints;
+import org.fogofwarlabs.sc4j.engine.production.ResearchSystem;
+import org.fogofwarlabs.sc4j.engine.production.StandardConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
+import org.fogofwarlabs.sc4j.engine.production.StandardRallyPoints;
+import org.fogofwarlabs.sc4j.engine.production.StandardResearchSystem;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.projectile.StandardProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.rules.combat.SplashProfile;
@@ -89,6 +95,10 @@ public final class SkirmishScenario {
      * The number of entries a producer's queue holds.
      */
     public static final int QUEUE_CAPACITY = 5;
+    /**
+     * The number of ticks from one decision of a computer player to the next.
+     */
+    public static final int DECISION_INTERVAL = 8;
 
     private static final int UNIT_LIMIT = 400;
     private static final int ORDER_LIMIT = 800;
@@ -124,8 +134,7 @@ public final class SkirmishScenario {
     }
 
     /**
-     * Spawns a complete unit through the game's unit lifecycle at the free position nearest to a point that the game's collision system finds
-     * (at the point without one).
+     * Spawns a complete unit through the game's unit lifecycle at the free position nearest to a point that the game's collision system finds.
      *
      * @param game  the game
      * @param owner the owner
@@ -136,7 +145,7 @@ public final class SkirmishScenario {
      */
     public static @Nullable Unit spawnUnit(@NotNull Game game, @NotNull Player owner, @NotNull UnitType type, int x, int y) {
         UnitLifecycle lifecycle = game.getUnitLifecycle();
-        Unit unit = lifecycle.spawn(owner, type, x, y, game.findSystem(CollisionSystem.KEY));
+        Unit unit = lifecycle.spawn(owner, type, x, y, game.getSystem(CollisionSystem.KEY));
 
         if (unit != null) {
             lifecycle.complete(unit);
@@ -358,9 +367,11 @@ public final class SkirmishScenario {
                 .useSystem(RequirementSystem.KEY, context -> new DeclarativeRequirementSystem(requirements))
                 .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setMinimumDamage(MINIMUM_DAMAGE).build())
                 .useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(MAXIMUM_FLIGHT_TIME, MOTION_MODEL))
-                .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(QUEUE_CAPACITY)
+                .useSystem(RallyPoints.KEY, context -> new StandardRallyPoints(this.move))
+                .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(QUEUE_CAPACITY).build())
+                .useSystem(ResearchSystem.KEY, context -> new StandardResearchSystem())
+                .useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder()
                         .setTerrain(terrain)
-                        .setRallyOrder(this.move)
                         .setBuildOrder(this.build)
                         .setConstructionRefundPercent(CONSTRUCTION_REFUND_PERCENT)
                         .setConstructionStartPercent(CONSTRUCTION_START_PERCENT)
@@ -368,15 +379,18 @@ public final class SkirmishScenario {
                 .useSystem(HarvestSystem.KEY, context -> harvest)
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
                 .useSystem(TriggerSystem.KEY, context -> new StandardTriggerSystem.Builder().addTriggers(triggers).build())
-                .useSystem(ComputerPlayerSystem.KEY, context -> new StandardComputerPlayerSystem(StandardComputerController.createFactory(settings)))
-                .addHook(CollisionSystem.BLOCKING, context -> harvest)
+                .useSystem(ComputerPlayerSystem.KEY,
+                           context -> new StandardComputerPlayerSystem(StandardComputerController.createFactory(settings), DECISION_INTERVAL))
+                .addHook(CollisionSystem.BLOCKING, HarvestSystem.KEY)
                 .addTickPhase(ComputerPlayerSystem.KEY)
-                .addTickPhase(OrderSystem.KEY, orders -> (StandardOrderSystem) orders)
-                .addTickPhase(ProductionSystem.KEY, production -> (StandardProductionSystem) production)
-                .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement)
-                .addTickPhase(CollisionSystem.KEY, collision -> (StandardCollisionSystem) collision)
-                .addTickPhase(ProjectileSystem.KEY, projectiles -> (StandardProjectileSystem) projectiles)
-                .addTickPhase(VisibilitySystem.KEY, visibility -> (StandardVisibilitySystem) visibility)
+                .addTickPhase(OrderSystem.KEY)
+                .addTickPhase(ConstructionSystem.KEY)
+                .addTickPhase(ProductionSystem.KEY)
+                .addTickPhase(ResearchSystem.KEY)
+                .addTickPhase(MovementSystem.KEY)
+                .addTickPhase(CollisionSystem.KEY)
+                .addTickPhase(ProjectileSystem.KEY)
+                .addTickPhase(VisibilitySystem.KEY)
                 .addTickPhase(TriggerSystem.KEY);
 
         this.registerContent(builder.getContent());
@@ -549,8 +563,8 @@ public final class SkirmishScenario {
     }
 
     private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext>> behaviors) {
-        StandardCombatSystem combat = (StandardCombatSystem) game.getSystem(CombatSystem.KEY);
-        StandardHarvestSystem harvest = (StandardHarvestSystem) game.getSystem(HarvestSystem.KEY);
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
+        HarvestSystem harvest = game.getSystem(HarvestSystem.KEY);
 
         behaviors.register(this.guard, new GuardBehavior(combat, this.attack));
         behaviors.register(this.attack, new AttackBehavior(combat));
@@ -561,6 +575,6 @@ public final class SkirmishScenario {
         behaviors.register(this.holdPosition, new HoldPositionBehavior(combat));
         behaviors.register(this.gather, new GatherBehavior(harvest, this.returnResources, RESOURCE_SEARCH_RANGE));
         behaviors.register(this.returnResources, new ReturnResourcesBehavior(harvest, this.gather));
-        behaviors.register(this.build, new BuildBehavior((StandardProductionSystem) game.getSystem(ProductionSystem.KEY), REACH, true));
+        behaviors.register(this.build, new BuildBehavior(game.getSystem(ConstructionSystem.KEY), REACH, true));
     }
 }

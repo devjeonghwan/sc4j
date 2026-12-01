@@ -21,7 +21,7 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
-import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
+import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.movement.Direction;
 import org.fogofwarlabs.sc4j.engine.movement.MotionModel;
 import org.fogofwarlabs.sc4j.engine.movement.MotionProfileProperties;
@@ -42,7 +42,7 @@ import java.util.List;
  * {@snippet :
  * builder.setPoolCapacity(Projectile.KIND, 128)
  *        .useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(255, motionModel))
- *        .addTickPhase(ProjectileSystem.KEY, projectiles -> (StandardProjectileSystem) projectiles);
+ *        .addTickPhase(ProjectileSystem.KEY);
  *}
  * <p>
  * A launched projectile starts at its source with the top speed, acceleration and turn rate of the weapon's projectile motion profile
@@ -62,7 +62,7 @@ import java.util.List;
  * Determinism contract: the system draws no random value and allocates nothing after it is attached; the projectiles move in slot order. Its
  * state is columns of the projectile pool, part of the pool's hash and snapshot.
  */
-public final class StandardProjectileSystem implements ProjectileSystem, TickPhase {
+public final class StandardProjectileSystem implements ProjectileSystem {
     private static final @NotNull ColumnKey<IntColumn> WEAPON = ColumnKey.ofInt("projectile.weapon", TypeRegistry.NO_INDEX, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<EntityRefColumn<Unit>> SOURCE_UNIT = EntityRefColumn.key("projectile.source-unit", Unit.KIND,
                                                                                                     ColumnReset.ON_ALLOCATE);
@@ -89,6 +89,7 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
     private @Nullable MotionProfileProperties properties;
     private @Nullable CombatSystem combat;
     private @Nullable MovementSystem movement;
+    private @Nullable HookList<ProjectileEndHook> endedHooks;
 
     private @Nullable IntColumn weapons;
     private @Nullable EntityRefColumn<Unit> sourceUnits;
@@ -118,6 +119,7 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
         this.properties  = null;
         this.combat      = null;
         this.movement    = null;
+        this.endedHooks  = null;
 
         this.weapons     = null;
         this.sourceUnits = null;
@@ -144,6 +146,21 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
         return requireAttached(this.motion);
     }
 
+    /**
+     * Returns the weapon that launched a projectile in flight.
+     *
+     * @param projectile the projectile
+     * @return the weapon, or {@code null} if the projectile is not in flight
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public @Nullable WeaponType getWeapon(@NotNull Projectile projectile) {
+        TypeRegistry<WeaponType> weaponTypes = requireAttached(this.game).getContent().getDefinition().getTypes(WeaponType.KIND);
+        int index = projectile.getIndex();
+
+        return requireAttached(this.projectiles).isAllocated(index) ? weaponTypes.resolve(requireAttached(this.weapons).get(index)) : null;
+    }
+
 
     /**
      * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
@@ -166,10 +183,11 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the projectile pool with its motion state and columns, the motion profile table, and the combat and movement systems if the game
-     * has them.
+     * Binds the projectile pool with its motion state and columns, the motion profile table, the combat and movement systems and the
+     * {@link ProjectileSystem#PROJECTILE_ENDED} hooks.
      *
      * @param game the game
+     * @throws IllegalStateException if the game has no combat system or no movement system
      */
     @Override
     public void attach(@NotNull Game game) {
@@ -179,8 +197,9 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
         this.projectiles = pool;
         this.motion      = new MotionState(pool, game.getContent().getDefinition().getTypes(MotionProfile.KIND), this.motionModel.getDirectionResolution());
         this.properties  = new TableMotionProfileProperties(game.getContent().getTable(MotionProfile.KIND));
-        this.combat      = game.findSystem(CombatSystem.KEY);
-        this.movement    = game.findSystem(MovementSystem.KEY);
+        this.combat      = game.getSystem(CombatSystem.KEY);
+        this.movement    = game.getSystem(MovementSystem.KEY);
+        this.endedHooks  = game.getHooks(PROJECTILE_ENDED);
 
         this.weapons     = pool.getColumn(WEAPON);
         this.sourceUnits = pool.getColumn(SOURCE_UNIT);
@@ -287,7 +306,7 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
             if (this.motionModel.isAtMovementDestination(state, projectile)) {
                 this.hit(projectile);
             } else if (attachedFlightTimes.get(index) >= this.maximumFlightTime) {
-                requireAttached(this.projectiles).free(projectile);
+                this.end(projectile, false);
             }
 
             projectile = next;
@@ -295,14 +314,9 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
     }
 
     private @NotNull Direction getSourceHeading(@NotNull Unit sourceUnit) {
-        MovementSystem attachedMovement = this.movement;
         MotionState state = requireAttached(this.motion);
 
-        if (attachedMovement == null) {
-            return state.getDirectionResolution().get(0);
-        }
-
-        return attachedMovement.getMotionState().getHeading(sourceUnit).toResolution(state.getDirectionResolution());
+        return requireAttached(this.movement).getMotionState().getHeading(sourceUnit).toResolution(state.getDirectionResolution());
     }
 
     private void aim(@NotNull MotionState state, @NotNull Projectile projectile, @NotNull Unit target) {
@@ -328,18 +342,32 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
         WeaponType weapon = attachedGame.getContent().getDefinition().getTypes(WeaponType.KIND).resolve(requireAttached(this.weapons).get(index));
         Unit source = this.findLiving(requireAttached(this.sourceUnits).get(index));
         Unit target = this.findLiving(requireAttached(this.targetUnits).get(index));
-        CombatSystem attachedCombat = this.combat;
+        CombatSystem attachedCombat = requireAttached(this.combat);
 
-        if (weapon != null && attachedCombat != null && requireAttached(this.homing).get(index)) {
+        if (weapon != null && requireAttached(this.homing).get(index)) {
             if (target != null) {
                 attachedCombat.dealWeaponDamage(weapon, source, target);
             }
-        } else if (weapon != null && attachedCombat != null) {
+        } else if (weapon != null) {
             int x = projectile.getPositionX();
             int y = projectile.getPositionY();
             Unit landedOn = target != null && this.isInCollisionBounds(target, x, y) ? target : null;
 
             attachedCombat.dealWeaponDamageAt(weapon, source, landedOn, x, y);
+        }
+
+        this.end(projectile, true);
+    }
+
+    /**
+     * Announces the end of a projectile to the {@link ProjectileSystem#PROJECTILE_ENDED} hooks in registration order and frees its slot.
+     */
+    private void end(@NotNull Projectile projectile, boolean hit) {
+        HookList<ProjectileEndHook> hooks = requireAttached(this.endedHooks);
+        WeaponType weapon = this.getWeapon(projectile);
+
+        for (int index = 0; index < hooks.size(); index++) {
+            hooks.get(index).onProjectileEnded(projectile, weapon, hit);
         }
 
         requireAttached(this.projectiles).free(projectile);
@@ -367,8 +395,6 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
      * Returns a unit the projectile remembers if it still lives: its slot is allocated in the same generation and it has hit points left.
      */
     private @Nullable Unit findLiving(@Nullable Unit unit) {
-        CombatSystem attachedCombat = this.combat;
-
-        return unit != null && (attachedCombat == null || attachedCombat.getHitPoints(unit) > 0) ? unit : null;
+        return unit != null && requireAttached(this.combat).getHitPoints(unit) > 0 ? unit : null;
     }
 }

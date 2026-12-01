@@ -8,9 +8,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Decides and carries out attacks: whether a unit can attack a target and reach it with a weapon, pursuing an attack target and dealing damage.
- * Orders, animations (weapon fire), abilities and computer players call it; the rules of a mod (damage types, armor, splash, retaliation) live
- * in its implementation or its hooks. Starting an attack is an order of the unit, not an operation of this system. Who is an enemy is the
+ * Decides and carries out attacks: the targeting role ({@link Targeting}: whether a unit can attack and reach a target, which target it acquires),
+ * the weapon role ({@link WeaponFire}: the mounts, their cooldowns, firing), pursuing an attack target, hit points and dealing damage. Orders,
+ * animations (weapon fire), abilities, computer players and the client call it; the rules of a mod (damage types, armor, splash, retaliation)
+ * live in its implementation or its hooks. Starting an attack is an order of the unit, not an operation of this system. Who is an enemy is the
  * player relations of the game ({@link org.fogofwarlabs.sc4j.engine.game.PlayerRelations}).
  * <p>
  * Determinism contract: the checks read the game state only, draw no random value and allocate nothing.
@@ -18,7 +19,7 @@ import org.jetbrains.annotations.Nullable;
  * from the game generator with the sources the implementation documents (animation programs they start included,
  * within the run budget of the animation system) and visit affected units in spatial index order.
  */
-public interface CombatSystem extends GameSystem {
+public interface CombatSystem extends GameSystem, Targeting, WeaponFire {
     /**
      * The key of the combat system.
      */
@@ -33,6 +34,14 @@ public interface CombatSystem extends GameSystem {
     int getHitPoints(@NotNull Unit unit);
 
     /**
+     * Returns the hit points of a unit at full health: those of its type after its owner's modifiers.
+     *
+     * @param unit the unit
+     * @return the full hit points in this system's fixed-point unit, {@code 0} for a unit without type or owner
+     */
+    int getMaximumHitPoints(@NotNull Unit unit);
+
+    /**
      * Sets the hit points of a unit, for a unit that is placed, built or healed; damage goes through {@link #dealDamage}.
      *
      * @param unit      the unit
@@ -41,39 +50,12 @@ public interface CombatSystem extends GameSystem {
     void setHitPoints(@NotNull Unit unit, int hitPoints);
 
     /**
-     * Checks whether a unit can attack a target at all: it has a weapon for the target and the target can be attacked.
-     *
-     * @param unit       the attacking unit
-     * @param targetUnit the target unit, or {@code null} for none
-     * @return {@code true} if the unit can attack the target, {@code false} otherwise or without target
-     */
-    boolean canAttack(@NotNull Unit unit, @Nullable Unit targetUnit);
-
-    /**
-     * Checks whether a target is within the range of the weapon a unit would use against it.
-     *
-     * @param unit       the attacking unit
-     * @param targetUnit the target unit
-     * @return {@code true} if the target is in range, {@code false} otherwise
-     */
-    boolean isInRange(@NotNull Unit unit, @NotNull Unit targetUnit);
-
-    /**
-     * Returns the number of weapon mounts of a unit.
+     * Returns how many units a unit killed since it was made.
      *
      * @param unit the unit
-     * @return the mount count, {@code 0} for a unit without weapons
+     * @return the kill count
      */
-    int getMountCount(@NotNull Unit unit);
-
-    /**
-     * Returns the weapon of one mount of a unit.
-     *
-     * @param unit       the unit
-     * @param mountIndex the mount index
-     * @return the weapon, or {@code null} if the unit has no mount of the index
-     */
-    @Nullable WeaponType getWeapon(@NotNull Unit unit, int mountIndex);
+    int getKillCount(@NotNull Unit unit);
 
     /**
      * Keeps a unit after the target of its attack: it moves towards the target until the target is in range.

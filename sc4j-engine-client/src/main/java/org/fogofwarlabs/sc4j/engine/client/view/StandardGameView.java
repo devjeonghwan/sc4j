@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.view;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
@@ -115,9 +114,7 @@ public final class StandardGameView implements GameView {
         this.units     = new ArrayList<>();
         this.unitList  = Collections.unmodifiableList(this.units);
 
-        ProjectileSystem projectileSystem = game.findSystem(ProjectileSystem.KEY);
-
-        this.projectileMotion = projectileSystem != null ? projectileSystem.getMotionState() : null;
+        this.projectileMotion = game.getSystem(ProjectileSystem.KEY).getMotionState();
         this.projectileViews  = new StandardProjectileView[game.getPool(Projectile.KIND).getCapacity() + 1];
         this.projectiles      = new ArrayList<>();
         this.projectileList   = Collections.unmodifiableList(this.projectiles);

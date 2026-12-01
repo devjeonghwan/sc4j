@@ -1,7 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.movement;
 
+import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
+import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
@@ -120,6 +123,9 @@ final class MotionModelTest {
      */
     private static @NotNull Game createGame(@NotNull MotionModel model) {
         GameDefinition definition = new GameDefinition.Builder().setPoolCapacity(Projectile.KIND, PROJECTILE_CAPACITY)
+                                                                .setPoolCapacity(Unit.KIND, 1)
+                                                                .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(model))
+                                                                .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
                                                                 .useSystem(ProjectileSystem.KEY,
                                                                            context -> new StandardProjectileSystem(FRAME_LIMIT, model))
                                                                 .build();

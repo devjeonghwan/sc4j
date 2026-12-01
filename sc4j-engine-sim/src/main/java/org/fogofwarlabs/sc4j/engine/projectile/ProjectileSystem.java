@@ -1,25 +1,35 @@
 package org.fogofwarlabs.sc4j.engine.projectile;
 
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
+import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
+import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
+import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Flies the projectiles of weapons: the combat system launches one when a weapon with a projectile fires, and the projectile hits its target
- * when it arrives ({@link org.fogofwarlabs.sc4j.engine.combat.CombatSystem#dealWeaponDamage}). A mod without projectiles registers none; its
- * weapons then hit at once.
+ * when it arrives ({@link org.fogofwarlabs.sc4j.engine.combat.CombatSystem#dealWeaponDamage}). The system is a tick phase the mod lists where
+ * projectiles fly. A mod without projectiles registers none and gets {@link InstantHitProjectiles}: its weapons then hit at once.
  * <p>
  * Determinism contract: a launch takes the first free slot of the game's projectile pool and draws no random value; the projectiles move in
  * slot order once per running tick of the system's phase, and a projectile hits in its own step, in that order.
  */
-public interface ProjectileSystem extends GameSystem {
+public interface ProjectileSystem extends GameSystem, TickPhase {
     /**
      * The key of the projectile system.
      */
     @NotNull SystemKey<ProjectileSystem> KEY = SystemKey.of("projectiles", ProjectileSystem.class);
+    /**
+     * The point a projectile ends at: when it arrived and its hit is dealt, or when it vanishes without hitting; at its last position, before it
+     * leaves the projectile pool ({@link HookComposition#EVERY_IN_ORDER}).
+     */
+    @NotNull HookPoint<ProjectileEndHook> PROJECTILE_ENDED = HookPoint.of("projectile.ended", ProjectileEndHook.class, HookComposition.EVERY_IN_ORDER);
 
     /**
      * @return the number of projectiles in flight
@@ -27,9 +37,18 @@ public interface ProjectileSystem extends GameSystem {
     int getActiveCount();
 
     /**
-     * @return the motion state of the projectiles, with the direction resolution of this system
+     * @return the motion state of the projectiles, with the direction resolution of this system, or {@code null} if the system flies no
+     *         projectiles
      */
-    @NotNull MotionState getMotionState();
+    @Nullable MotionState getMotionState();
+
+    /**
+     * Returns the weapon that launched a projectile in flight.
+     *
+     * @param projectile the projectile
+     * @return the weapon, or {@code null} if the projectile is not in flight
+     */
+    @Nullable WeaponType getWeapon(@NotNull Projectile projectile);
 
 
     /**

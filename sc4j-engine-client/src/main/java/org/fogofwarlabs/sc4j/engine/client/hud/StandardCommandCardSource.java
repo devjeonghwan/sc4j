@@ -13,7 +13,6 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.*;
-import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementResult;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
@@ -30,10 +29,10 @@ import java.util.function.Function;
  * <ul>
  *     <li>the mod's {@link OrderButton}s that a selected unit of the local player shows (units that are not buildings, or units of the
  *     button's trait), each an {@link OrderAction} for every selected unit;</li>
- *     <li>for the first selected unit of the local player, every unit type of its faction it may make (every type of its faction without a
- *     requirement system), in content order, also a type whose requirement still misses a unit, an upgrade or a tech (its button shows
+ *     <li>for the first selected unit of the local player, every unit type of its faction it may make by the game's requirement system, in
+ *     content order, also a type whose requirement still misses a unit, an upgrade or a tech (its button shows
  *     refused, {@link CommandAction#findRefusal}), but no type of another actor or one not available to the player: a building
- *     type for a worker as a {@link ConstructAction} (with the footprint of the {@link StandardProductionSystem}), any other type for a
+ *     type for a worker as a {@link ConstructAction} (with the footprint of the game's placement rules), any other type for a
  *     building as a {@link TrainAction};</li>
  *     <li>a rally button ({@link #getRallyAction}) when the mod has a rally command and that unit is a producer
  *     ({@link RallyAction#isProducer});</li>
@@ -215,7 +214,6 @@ public final class StandardCommandCardSource implements CommandCardSource {
 
         boolean worker = table.has(UnitProperties.TAGS, unitType, UnitTag.WORKER);
         boolean building = table.has(UnitProperties.TAGS, unitType, UnitTag.STRUCTURE);
-        StandardProductionSystem production = this.game.getSystem(ProductionSystem.KEY) instanceof StandardProductionSystem standard ? standard : null;
         Faction faction = table.get(UnitProperties.FACTION, unitType);
 
         for (UnitType type : this.game.getContent().getDefinition().getTypes(UnitType.KIND).getTypes()) {
@@ -227,10 +225,8 @@ public final class StandardCommandCardSource implements CommandCardSource {
             Key hotkey = this.hotkeys.findUnitKey(type);
 
             if (table.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE)) {
-                if (worker && production != null) {
-                    this.addButton(buttons, usedKeys, name, hotkey,
-                                   new ConstructAction(this.game, this.construction, type, production.getFootprintWidth(type),
-                                                       production.getFootprintHeight(type)));
+                if (worker) {
+                    this.addButton(buttons, usedKeys, name, hotkey, new ConstructAction(this.game, this.construction, type));
                 }
             } else if (building) {
                 this.addButton(buttons, usedKeys, name, hotkey, new TrainAction(this.game, this.training, type));
@@ -243,10 +239,6 @@ public final class StandardCommandCardSource implements CommandCardSource {
      * for another actor and not for a type unavailable to the player).
      */
     private boolean isOffered(@NotNull UnitType type, @NotNull Player player, @NotNull Unit actor) {
-        if (!this.game.hasSystem(RequirementSystem.KEY)) {
-            return true;
-        }
-
         RequirementResult result = this.game.getSystem(RequirementSystem.KEY).check(RequirementAction.BUILD_UNIT, type, player, actor);
 
         return result.isMet() || result != StandardRequirementResult.WRONG_ACTOR && result != StandardRequirementResult.UNAVAILABLE;

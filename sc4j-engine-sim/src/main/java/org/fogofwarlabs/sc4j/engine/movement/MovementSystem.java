@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.movement;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
 import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.jetbrains.annotations.NotNull;
@@ -14,15 +15,14 @@ import org.jetbrains.annotations.NotNull;
  * Units are the entities of the unit pool ({@link Unit#KIND}), of the mod's subclass if it sets one. Positions are pixels. The motion of the
  * units is the motion state ({@link MotionState}) the implementation declares as unit columns; other systems and the client read it there.
  * <p>
- * The motion step of a tick is not an operation of the interface: the tick phase that owns the unit loop runs the motion of its movement
- * implementation (an implementation may be that phase itself), so no other system advances a unit's motion.
+ * The motion step of a tick is the system's own tick phase, which the mod lists where units move; no other system advances a unit's motion.
  * <p>
  * Determinism contract: the motion step runs once per unit and running tick, in pool order, and draws random values only from the game
  * generator with the sources the implementation documents. The operations of the interface change only the moved unit's movement state and
  * allocate nothing; only {@link #recalculateSpeed} may run an animation program, within the run budget of the animation system, and draw what
  * that program draws.
  */
-public interface MovementSystem extends GameSystem {
+public interface MovementSystem extends GameSystem, TickPhase {
     /**
      * The key of the movement system.
      */

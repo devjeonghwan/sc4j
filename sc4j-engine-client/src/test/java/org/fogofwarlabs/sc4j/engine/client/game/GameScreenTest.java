@@ -38,7 +38,6 @@ import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ConstructBuildingCommandType;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
-import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.TrainUnitCommandType;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
@@ -455,7 +454,7 @@ final class GameScreenTest {
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
         Player player = session.getLocalPlayer();
-        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
+        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
         RecordingListener listener = new RecordingListener();
 
@@ -496,7 +495,6 @@ final class GameScreenTest {
         GameSession session = skirmish.getSession();
         Game game = session.getGame();
         Player player = session.getLocalPlayer();
-        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
         UnitType keepType = skirmish.getScenario().getKeep();
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
         List<String> ghosts = new ArrayList<>();
@@ -505,8 +503,7 @@ final class GameScreenTest {
 
         Unit keep = SkirmishScenario.spawnUnit(game, player, keepType, KEEP_X, KEEP_Y);
         Unit worker = SkirmishScenario.spawnUnit(game, player, skirmish.getScenario().getKeeper(), GROUND_X, GROUND_Y);
-        ConstructAction construct = new ConstructAction(game, new ConstructBuildingCommandType(CONSTRUCT_ID), keepType,
-                                                        production.getFootprintWidth(keepType), production.getFootprintHeight(keepType));
+        ConstructAction construct = new ConstructAction(game, new ConstructBuildingCommandType(CONSTRUCT_ID), keepType);
 
         Assertions.assertNotNull(keep);
         Assertions.assertNotNull(worker);

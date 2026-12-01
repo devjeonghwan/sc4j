@@ -87,7 +87,7 @@ final class StandardVisibilitySystemTest {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                 .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem(MAP_SIZE, MAP_SIZE, TILE_SIZE, MAXIMUM_SIGHT_RANGE))
-                .addTickPhase(VisibilitySystem.KEY, visibility -> (StandardVisibilitySystem) visibility);
+                .addTickPhase(VisibilitySystem.KEY);
 
         builder.getContent().register(SCOUT, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.SIGHT_RANGE, SCOUT_SIGHT_RANGE).build());
 

@@ -120,7 +120,7 @@ final class FollowBehaviorTest {
                 .addHook(OrderSystem.FOLLOW_TARGET,
                          context -> this.createEnterTransport(context.require(OrderSystem.KEY)))
                 .addTickPhase(FollowBehaviorTest::updateOrders)
-                .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
+                .addTickPhase(MovementSystem.KEY);
 
         builder.getContent().register(this.follow);
         builder.getContent().register(this.guard);

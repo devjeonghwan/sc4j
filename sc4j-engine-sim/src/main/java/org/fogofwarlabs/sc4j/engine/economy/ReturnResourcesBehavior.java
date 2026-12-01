@@ -13,17 +13,17 @@ import org.jetbrains.annotations.NotNull;
  * Brings what a worker carries to the nearest drop-off with the standard harvest system and sends the worker back to its container: the engine
  * default behavior of a worker's return order. A mod registers it for its return order type with the gather order ({@link GatherBehavior}).
  * <p>
- * When the order starts, the nearest drop-off ({@link StandardHarvestSystem#findDropOff}) becomes the order's target unit. Each update: a worker
+ * When the order starts, the nearest drop-off ({@link HarvestSystem#findDropOff}) becomes the order's target unit. Each update: a worker
  * that carries nothing goes back to gathering; a worker whose drop-off is gone looks for the nearest one again and ends the order without one; a
- * worker out of reach walks to the drop-off; a worker in reach delivers ({@link StandardHarvestSystem#deliver}) and gets the gather order on its
+ * worker out of reach walks to the drop-off; a worker in reach delivers ({@link HarvestSystem#deliver}) and gets the gather order on its
  * container. Going back to gathering: a worker whose container still holds resources gets the gather order on it
- * ({@link StandardHarvestSystem#getGatherTarget}); any other gets the gather order at its own position without a container, so that it looks
+ * ({@link HarvestSystem#getGatherTarget}); any other gets the gather order at its own position without a container, so that it looks
  * for the nearest container from there.
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */
 public final class ReturnResourcesBehavior implements OrderBehavior<OrderContext> {
-    private final @NotNull StandardHarvestSystem harvest;
+    private final @NotNull HarvestSystem harvest;
     private final @NotNull OrderType gatherOrder;
 
     /**
@@ -32,7 +32,7 @@ public final class ReturnResourcesBehavior implements OrderBehavior<OrderContext
      * @param harvest     the harvest system of the game
      * @param gatherOrder the order type a worker gets to go back to its container
      */
-    public ReturnResourcesBehavior(@NotNull StandardHarvestSystem harvest, @NotNull OrderType gatherOrder) {
+    public ReturnResourcesBehavior(@NotNull HarvestSystem harvest, @NotNull OrderType gatherOrder) {
         this.harvest     = harvest;
         this.gatherOrder = gatherOrder;
     }

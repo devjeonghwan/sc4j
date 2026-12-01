@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
-import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
+import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
+import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
@@ -16,6 +17,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
@@ -110,9 +112,9 @@ final class CancelProductionCommandTypeTest {
     void execute_should_cancel_the_construction_of_a_building_with_the_construction_refund() {
         Game game = this.createGame();
         Player owner = game.getPlayer(0);
-        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
+        ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
         Unit worker = this.createUnit(game, 0, this.soldier);
-        Unit building = production.placeBuilding(worker, this.tower, SITE_X, SITE_Y);
+        Unit building = construction.placeBuilding(worker, this.tower, SITE_X, SITE_Y);
 
         Assertions.assertNotNull(building);
         Assertions.assertTrue(building.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION);
@@ -143,9 +145,9 @@ final class CancelProductionCommandTypeTest {
                 .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, UNIT_LIMIT)
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(EconomySystem.KEY, context -> new StandardEconomySystem())
-                .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY)
-                        .setConstructionRefundPercent(FULL_REFUND_PERCENT)
-                        .build());
+                .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
+                .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
+                .useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder().setConstructionRefundPercent(FULL_REFUND_PERCENT).build());
 
         builder.getContent().register(this.gold);
         builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 512).build());

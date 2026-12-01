@@ -10,10 +10,6 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class ComputerSettings {
     /**
-     * The ticks between two decisions when the mod sets none.
-     */
-    public static final int DEFAULT_DECISION_INTERVAL = 8;
-    /**
      * The number of workers when the mod sets none.
      */
     public static final int DEFAULT_WORKER_TARGET = 10;
@@ -55,9 +51,8 @@ public final class ComputerSettings {
     public static final int DEFAULT_RESOURCE_SEARCH_RANGE = 640;
 
     /**
-     * Builds {@link ComputerSettings} instances. The defaults: a decision every {@value #DEFAULT_DECISION_INTERVAL} ticks,
-     * {@value #DEFAULT_WORKER_TARGET} workers, a capacity margin of {@value #DEFAULT_CAPACITY_MARGIN}, {@value #DEFAULT_PRODUCTION_BUILDING_TARGET}
-     * production buildings, a first wave of {@value #DEFAULT_FIRST_WAVE_SIZE} fighting units growing by {@value #DEFAULT_WAVE_GROWTH} per wave up
+     * Builds {@link ComputerSettings} instances. The defaults: {@value #DEFAULT_WORKER_TARGET} workers, a capacity margin of
+     * {@value #DEFAULT_CAPACITY_MARGIN}, {@value #DEFAULT_PRODUCTION_BUILDING_TARGET} production buildings, a first wave of {@value #DEFAULT_FIRST_WAVE_SIZE} fighting units growing by {@value #DEFAULT_WAVE_GROWTH} per wave up
      * to {@value #DEFAULT_MAXIMUM_WAVE_SIZE}, a building search radius of {@value #DEFAULT_BUILD_RADIUS} tiles, a spacing of
      * {@value #DEFAULT_BUILDING_SPACING} pixels between buildings, a clearance of {@value #DEFAULT_RESOURCE_CLEARANCE} pixels from resource
      * containers and a resource search range of {@value #DEFAULT_RESOURCE_SEARCH_RANGE} pixels.
@@ -66,7 +61,6 @@ public final class ComputerSettings {
         private final @NotNull OrderType gatherOrder;
         private final @NotNull OrderType attackMoveOrder;
 
-        private int decisionInterval;
         private int workerTarget;
         private int capacityMargin;
         private int productionBuildingTarget;
@@ -88,9 +82,8 @@ public final class ComputerSettings {
             this.gatherOrder     = gatherOrder;
             this.attackMoveOrder = attackMoveOrder;
 
-            this.decisionInterval         = DEFAULT_DECISION_INTERVAL;
             this.workerTarget             = DEFAULT_WORKER_TARGET;
-            this.capacityMargin             = DEFAULT_CAPACITY_MARGIN;
+            this.capacityMargin           = DEFAULT_CAPACITY_MARGIN;
             this.productionBuildingTarget = DEFAULT_PRODUCTION_BUILDING_TARGET;
             this.firstWaveSize            = DEFAULT_FIRST_WAVE_SIZE;
             this.waveGrowth               = DEFAULT_WAVE_GROWTH;
@@ -99,18 +92,6 @@ public final class ComputerSettings {
             this.buildingSpacing          = DEFAULT_BUILDING_SPACING;
             this.resourceClearance        = DEFAULT_RESOURCE_CLEARANCE;
             this.resourceSearchRange      = DEFAULT_RESOURCE_SEARCH_RANGE;
-        }
-
-        /**
-         * Sets the number of ticks between two decisions.
-         *
-         * @param decisionInterval the interval, at least {@code 1}
-         * @return this instance for chaining
-         */
-        public @NotNull Builder setDecisionInterval(int decisionInterval) {
-            this.decisionInterval = decisionInterval;
-
-            return this;
         }
 
         /**
@@ -240,7 +221,7 @@ public final class ComputerSettings {
          * @throws IllegalArgumentException if a number is outside its range
          */
         public @NotNull ComputerSettings build() {
-            if (this.decisionInterval < 1 || this.firstWaveSize < 1 || this.maximumWaveSize < this.firstWaveSize || this.buildRadius < 1 ||
+            if (this.firstWaveSize < 1 || this.maximumWaveSize < this.firstWaveSize || this.buildRadius < 1 ||
                 this.workerTarget < 0 || this.capacityMargin < 0 || this.productionBuildingTarget < 0 || this.waveGrowth < 0 ||
                 this.buildingSpacing < 0 || this.resourceClearance < 0 || this.resourceSearchRange < 0) {
                 throw Exceptions.newIllegalArgumentException("A computer player setting is out of its range.");
@@ -253,7 +234,6 @@ public final class ComputerSettings {
     private final @NotNull OrderType gatherOrder;
     private final @NotNull OrderType attackMoveOrder;
 
-    private final int decisionInterval;
     private final int workerTarget;
     private final int capacityMargin;
     private final int productionBuildingTarget;
@@ -269,9 +249,8 @@ public final class ComputerSettings {
         this.gatherOrder     = builder.gatherOrder;
         this.attackMoveOrder = builder.attackMoveOrder;
 
-        this.decisionInterval         = builder.decisionInterval;
         this.workerTarget             = builder.workerTarget;
-        this.capacityMargin             = builder.capacityMargin;
+        this.capacityMargin           = builder.capacityMargin;
         this.productionBuildingTarget = builder.productionBuildingTarget;
         this.firstWaveSize            = builder.firstWaveSize;
         this.waveGrowth               = builder.waveGrowth;
@@ -294,13 +273,6 @@ public final class ComputerSettings {
      */
     public @NotNull OrderType getAttackMoveOrder() {
         return this.attackMoveOrder;
-    }
-
-    /**
-     * @return the number of ticks between two decisions
-     */
-    public int getDecisionInterval() {
-        return this.decisionInterval;
     }
 
     /**

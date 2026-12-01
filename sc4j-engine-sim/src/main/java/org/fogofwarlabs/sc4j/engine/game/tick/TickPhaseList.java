@@ -14,8 +14,8 @@ import java.util.List;
 
 /**
  * Holds the ordered phases of one game's ticks. The order and the number of phases are fixed when the game is created;
- * the phases of each tick kind (advancing, paused, setup) are resolved into their own arrays then, so a tick runs a
- * plain array.
+ * the phases of each tick kind (advancing, paused, setup) and their schedules are resolved into their own arrays then, so a tick runs a
+ * plain array and skips a phase whose period is not due ({@link PhaseSchedule#isDue}).
  */
 public final class TickPhaseList {
     /**
@@ -166,15 +166,35 @@ public final class TickPhaseList {
         }
     }
 
-    private static void runPhases(@NotNull TickPhase @NotNull [] phases, @NotNull Game game) {
+    /**
+     * Runs the phases of one tick kind whose schedule is due at the game's game time, in list order.
+     */
+    private static void runPhases(@NotNull TickPhase @NotNull [] phases, @NotNull PhaseSchedule @NotNull [] schedules, @NotNull Game game) {
+        int gameTime = game.getClock().getGameTime();
+
         for (int index = 0; index < phases.length; index++) {
-            phases[index].run(game);
+            if (schedules[index].isDue(gameTime)) {
+                phases[index].run(game);
+            }
         }
     }
 
+    private static @NotNull PhaseSchedule @NotNull [] collectSchedules(@NotNull List<@NotNull TickPhase> phases) {
+        PhaseSchedule[] schedules = new PhaseSchedule[phases.size()];
+
+        for (int index = 0; index < schedules.length; index++) {
+            schedules[index] = phases.get(index).getSchedule();
+        }
+
+        return schedules;
+    }
+
     private final @NotNull TickPhase @NotNull [] phases;
+    private final @NotNull PhaseSchedule @NotNull [] schedules;
     private final @NotNull TickPhase @NotNull [] pausedPhases;
+    private final @NotNull PhaseSchedule @NotNull [] pausedSchedules;
     private final @NotNull TickPhase @NotNull [] setupPhases;
+    private final @NotNull PhaseSchedule @NotNull [] setupSchedules;
 
     private TickPhaseList(@NotNull TickPhase @NotNull [] phases) {
         List<TickPhase> paused = new ArrayList<>();
@@ -192,9 +212,12 @@ public final class TickPhaseList {
             }
         }
 
-        this.phases       = phases;
-        this.pausedPhases = paused.toArray(new TickPhase[0]);
-        this.setupPhases  = setup.toArray(new TickPhase[0]);
+        this.phases          = phases;
+        this.schedules       = collectSchedules(List.of(phases));
+        this.pausedPhases    = paused.toArray(new TickPhase[0]);
+        this.pausedSchedules = collectSchedules(paused);
+        this.setupPhases     = setup.toArray(new TickPhase[0]);
+        this.setupSchedules  = collectSchedules(setup);
     }
 
     /**
@@ -216,29 +239,29 @@ public final class TickPhaseList {
 
 
     /**
-     * Runs every phase of a tick that advances the game, in list order.
+     * Runs every phase of a tick that advances the game whose schedule is due at the game time, in list order.
      *
      * @param game the game
      */
     void runRunning(@NotNull Game game) {
-        runPhases(this.phases, game);
+        runPhases(this.phases, this.schedules, game);
     }
 
     /**
-     * Runs the phases of a paused tick, in list order.
+     * Runs the phases of a paused tick whose schedule is due at the game time, in list order.
      *
      * @param game the game
      */
     void runPaused(@NotNull Game game) {
-        runPhases(this.pausedPhases, game);
+        runPhases(this.pausedPhases, this.pausedSchedules, game);
     }
 
     /**
-     * Runs the phases of a setup tick, in list order.
+     * Runs the phases of a setup tick whose schedule is due at the game time, in list order.
      *
      * @param game the game
      */
     void runSetup(@NotNull Game game) {
-        runPhases(this.setupPhases, game);
+        runPhases(this.setupPhases, this.setupSchedules, game);
     }
 }

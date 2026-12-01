@@ -303,7 +303,7 @@ final class StandardMovementSystemTest {
                 .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(SQUARE_BOUNDS, UNIT_SIZE, UNIT_SIZE))
                 .useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem(terrain, SQUARE_BOUNDS))
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
-                .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
+                .addTickPhase(MovementSystem.KEY);
 
         return buildGame(builder);
     }
@@ -318,7 +318,7 @@ final class StandardMovementSystemTest {
                 .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(SQUARE_BOUNDS, UNIT_SIZE, UNIT_SIZE))
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(SQUARE_BOUNDS, SEARCH_DISTANCE, terrain))
-                .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
+                .addTickPhase(MovementSystem.KEY);
 
         return buildGame(builder);
     }

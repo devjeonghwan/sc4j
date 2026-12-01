@@ -1,8 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
+import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
+import org.fogofwarlabs.sc4j.engine.collision.NoCollision;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
+import org.fogofwarlabs.sc4j.engine.economy.UnlimitedEconomy;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
@@ -13,18 +17,39 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.StandardSlotPolicy;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
+import org.fogofwarlabs.sc4j.engine.order.NoOrders;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem;
+import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
+import org.fogofwarlabs.sc4j.engine.path.StraightLinePathfinding;
 import org.fogofwarlabs.sc4j.engine.pool.PoolCapacities;
+import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
+import org.fogofwarlabs.sc4j.engine.production.NoConstruction;
+import org.fogofwarlabs.sc4j.engine.production.NoProduction;
+import org.fogofwarlabs.sc4j.engine.production.NoRallyPoints;
+import org.fogofwarlabs.sc4j.engine.production.NoResearch;
+import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
+import org.fogofwarlabs.sc4j.engine.production.RallyPoints;
+import org.fogofwarlabs.sc4j.engine.production.ResearchSystem;
+import org.fogofwarlabs.sc4j.engine.projectile.InstantHitProjectiles;
+import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.random.PcgRandom;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirementSystem;
+import org.fogofwarlabs.sc4j.engine.spatial.ScanningSpatialIndex;
+import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.engine.visibility.OmniscientVisibility;
+import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 
 /**
  * Tests the game definition and setup: engine defaults, closing on build, validation, entity kinds and what a game takes from each.
@@ -92,7 +117,22 @@ final class GameDefinitionTest {
         Assertions.assertSame(StandardSlotPolicy.REUSE_RECENT, definition.getSlotPolicy(Unit.KIND));
         Assertions.assertEquals(0, game.getPool(Unit.KIND).getCapacity());
         Assertions.assertFalse(game.hasPool(MARKER_KIND));
-        Assertions.assertEquals(0, definition.getSystemCount());
+        Assertions.assertEquals(List.of(RequirementSystem.KEY, EconomySystem.KEY, SpatialIndex.KEY, VisibilitySystem.KEY, PathfindingSystem.KEY,
+                                        CollisionSystem.KEY, OrderSystem.KEY, ProjectileSystem.KEY, ProductionSystem.KEY, ResearchSystem.KEY,
+                                        ConstructionSystem.KEY, RallyPoints.KEY),
+                                IntStream.range(0, definition.getSystemCount()).mapToObj(definition::getSystemKey).toList());
+        Assertions.assertInstanceOf(DeclarativeRequirementSystem.class, game.getSystem(RequirementSystem.KEY));
+        Assertions.assertInstanceOf(UnlimitedEconomy.class, game.getSystem(EconomySystem.KEY));
+        Assertions.assertInstanceOf(ScanningSpatialIndex.class, game.getSystem(SpatialIndex.KEY));
+        Assertions.assertInstanceOf(OmniscientVisibility.class, game.getSystem(VisibilitySystem.KEY));
+        Assertions.assertInstanceOf(StraightLinePathfinding.class, game.getSystem(PathfindingSystem.KEY));
+        Assertions.assertInstanceOf(NoCollision.class, game.getSystem(CollisionSystem.KEY));
+        Assertions.assertInstanceOf(NoOrders.class, game.getSystem(OrderSystem.KEY));
+        Assertions.assertInstanceOf(InstantHitProjectiles.class, game.getSystem(ProjectileSystem.KEY));
+        Assertions.assertInstanceOf(NoProduction.class, game.getSystem(ProductionSystem.KEY));
+        Assertions.assertInstanceOf(NoResearch.class, game.getSystem(ResearchSystem.KEY));
+        Assertions.assertInstanceOf(NoConstruction.class, game.getSystem(ConstructionSystem.KEY));
+        Assertions.assertInstanceOf(NoRallyPoints.class, game.getSystem(RallyPoints.KEY));
         Assertions.assertEquals(0, definition.getHookCount());
         Assertions.assertEquals(0, definition.getTickPhaseCount());
     }

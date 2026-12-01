@@ -1,8 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.client.command;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.MissingUnitResult;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -11,7 +13,8 @@ import java.util.function.Function;
 /**
  * Says why a {@link CommandAction} cannot run now ({@link CommandAction#findRefusal}): a missing requirement (with the unit type the player
  * lacks, when the requirement names one), a missing resource, a missing capacity or a full queue. The command card shows a refused button
- * disabled with the refusal in its tooltip, and the translator does not run a refused action ({@link CommandTranslator#run}).
+ * disabled with the refusal in its tooltip, and the translator does not run a refused action ({@link CommandTranslator#run}). A refusal shows a
+ * verdict of the game's rules ({@link #of(ActionVerdict)}), so the client checks no rule itself.
  */
 public final class CommandRefusal {
     /**
@@ -48,6 +51,32 @@ public final class CommandRefusal {
          * The queues of the producers are full.
          */
         QUEUE_FULL
+    }
+
+    /**
+     * Creates a {@link CommandRefusal} instance of a refused verdict of the game's rules: a missing requirement (naming the unit type of a
+     * {@link MissingUnitResult}), resource or capacity, or a full queue; any other refusal is {@link #NOT_AVAILABLE}.
+     *
+     * @param verdict the verdict, which is not allowed
+     * @return the created {@link CommandRefusal} instance, or a shared one
+     */
+    public static @NotNull CommandRefusal of(@NotNull ActionVerdict verdict) {
+        ResourceKind resourceKind = verdict.getResourceKind();
+        CapacityKind capacityKind = verdict.getCapacityKind();
+
+        if (verdict.getRequirement() instanceof MissingUnitResult missing) {
+            return ofMissingUnit(missing.getUnitType());
+        }
+
+        if (resourceKind != null) {
+            return ofMissingResource(resourceKind);
+        }
+
+        if (capacityKind != null) {
+            return ofMissingCapacity(capacityKind);
+        }
+
+        return verdict.getReason() == ActionVerdict.Reason.QUEUE_FULL ? QUEUE_FULL : NOT_AVAILABLE;
     }
 
     /**

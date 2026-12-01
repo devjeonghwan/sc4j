@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.command;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
@@ -10,48 +12,63 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ConstructBuildingCommandType;
+import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
+import org.fogofwarlabs.sc4j.engine.production.PlacementRules;
+import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Constructs a building with a selected worker: a targeted action whose target is the site's center, which submits one
- * {@link ConstructBuildingCommandType} command for the first selected worker the requirements allow to build the type. While it waits for its
- * target, the game screen shows the building's footprint ({@link #getFootprintWidth()}, {@link #getFootprintHeight()}) under the pointer and
- * points at the snapped site; the game checks the command again when it runs. The action is refused ({@link #findRefusal}) while no selected
- * worker meets the requirement or the player lacks a resource of the cost or the building's capacity.
+ * {@link ConstructBuildingCommandType} command for the first selected worker ({@link UnitTag#WORKER}) the game's rules let build the type
+ * ({@link PlayerActions#checkConstruction(Player, Unit, UnitType)}). While it waits for its target, the game screen shows the building's footprint
+ * of the construction system's placement rules ({@link #getFootprintWidth()}, {@link #getFootprintHeight()}) under the pointer and points at the
+ * snapped site; the game checks the command again when it runs. The action is refused ({@link #findRefusal}) while no selected worker may build
+ * the type, with the verdict of the first selected worker of the player.
  */
 public final class ConstructAction implements CommandAction {
     private final @NotNull Game game;
     private final @NotNull ConstructBuildingCommandType commandType;
-    private final @NotNull ProductionCheck check;
+    private final @NotNull UnitType buildingType;
 
     private final int footprintWidth;
     private final int footprintHeight;
 
-    /**
-     * Creates a {@link ConstructAction} instance.
-     *
-     * @param game            the game the selected units belong to
-     * @param commandType     the construction command of the mod's command stream
-     * @param buildingType    the building type
-     * @param footprintWidth  the width of the building's footprint in world units
-     * @param footprintHeight the height of the building's footprint in world units
-     */
-    public ConstructAction(@NotNull Game game, @NotNull ConstructBuildingCommandType commandType, @NotNull UnitType buildingType,
-                           int footprintWidth, int footprintHeight) {
-        this.game        = game;
-        this.commandType = commandType;
-        this.check       = new ProductionCheck(game, buildingType);
+    private final @NotNull PlayerActions actions;
+    private final @NotNull ConstructionSystem construction;
+    private final @NotNull ProductionSystem production;
+    private final @NotNull RefusalCache refusals;
 
-        this.footprintWidth  = footprintWidth;
-        this.footprintHeight = footprintHeight;
+    /**
+     * Creates a {@link ConstructAction} instance; the footprint is the one of the game's placement rules
+     * ({@link ConstructionSystem#getPlacementRules()}).
+     *
+     * @param game         the game the selected units belong to
+     * @param commandType  the construction command of the mod's command stream
+     * @param buildingType the building type
+     */
+    public ConstructAction(@NotNull Game game, @NotNull ConstructBuildingCommandType commandType, @NotNull UnitType buildingType) {
+        ConstructionSystem gameConstruction = game.getSystem(ConstructionSystem.KEY);
+        PlacementRules rules = gameConstruction.getPlacementRules();
+
+        this.game         = game;
+        this.commandType  = commandType;
+        this.buildingType = buildingType;
+
+        this.footprintWidth  = rules.getFootprintWidth(buildingType);
+        this.footprintHeight = rules.getFootprintHeight(buildingType);
+
+        this.actions      = game.getPlayerActions();
+        this.construction = gameConstruction;
+        this.production   = game.getSystem(ProductionSystem.KEY);
+        this.refusals     = new RefusalCache();
     }
 
     /**
      * @return the building type
      */
     public @NotNull UnitType getBuildingType() {
-        return this.check.getUnitType();
+        return this.buildingType;
     }
 
     /**
@@ -79,11 +96,11 @@ public final class ConstructAction implements CommandAction {
     /**
      * Returns the resources the action spends.
      *
-     * @return the cost of the building type
+     * @return the cost of the building type in the game's construction system
      */
     @Override
     public @NotNull ResourceCost getCost() {
-        return this.check.getCost();
+        return this.construction.getCost(this.buildingType);
     }
 
     /**
@@ -93,7 +110,7 @@ public final class ConstructAction implements CommandAction {
      */
     @Override
     public @NotNull TypeAmounts<CapacityKind> getCapacityCost() {
-        return this.check.getCapacityCost();
+        return this.production.getCapacityCost(this.buildingType);
     }
 
 
@@ -117,7 +134,7 @@ public final class ConstructAction implements CommandAction {
         }
 
         translator.getSink().submit(translator.getPlayer(), this.commandType,
-                                    this.commandType.create(this.game, worker, this.check.getUnitType(), target.getX(), target.getY()));
+                                    this.commandType.create(this.game, worker, this.buildingType, target.getX(), target.getY()));
 
         return true;
     }
@@ -125,8 +142,7 @@ public final class ConstructAction implements CommandAction {
     /**
      * Finds why the action cannot run now for the translator's player and selection, for example a missing requirement or resource.
      * <p>
-     * Checks the first selected worker of the local player that may build the type: each resource of the cost and the building's capacity;
-     * without such a worker the requirement of the first selected worker of the player.
+     * Without a selected worker that may build the type, the verdict of the game's rules for the first selected worker of the player.
      *
      * @param translator the translator: the local player and the selection
      * @return the refusal, or {@code null} if the action may run
@@ -134,15 +150,16 @@ public final class ConstructAction implements CommandAction {
     @Override
     public @Nullable CommandRefusal findRefusal(@NotNull CommandTranslator translator) {
         Player player = translator.getPlayer();
-        Unit worker = this.findWorker(translator);
 
-        if (worker != null) {
-            return this.check.findRefusal(player, worker, true);
+        if (this.findWorker(translator) != null) {
+            return null;
         }
 
         for (Unit unit : translator.getSelection().getUnits()) {
             if (unit.getOwner() == player && this.isWorker(unit)) {
-                return this.check.findRefusal(player, unit, true);
+                ActionVerdict verdict = this.actions.checkConstruction(player, unit, this.buildingType);
+
+                return this.refusals.toRefusal(verdict);
             }
         }
 
@@ -153,7 +170,7 @@ public final class ConstructAction implements CommandAction {
         Player player = translator.getPlayer();
 
         for (Unit unit : translator.getSelection().getUnits()) {
-            if (unit.getOwner() == player && this.isWorker(unit) && this.check.isAllowed(player, unit)) {
+            if (unit.getOwner() == player && this.isWorker(unit) && this.actions.checkConstruction(player, unit, this.buildingType).isAllowed()) {
                 return unit;
             }
         }

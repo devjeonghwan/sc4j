@@ -145,7 +145,7 @@ public final class StandardTriggerActionUtils {
 
         Game game = context.getGame();
         UnitLifecycle lifecycle = game.getUnitLifecycle();
-        UnitPlacement placement = game.findSystem(CollisionSystem.KEY);
+        UnitPlacement placement = game.getSystem(CollisionSystem.KEY);
 
         for (int count = 0; count < action.getAmount(); count++) {
             Unit unit = lifecycle.spawn(player, type, area.getCenterX(), area.getCenterY(), placement);

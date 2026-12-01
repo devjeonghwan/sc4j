@@ -170,7 +170,7 @@ final class StandardHarvestSystemTest {
                 .useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(this.bounds, REACH))
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
                 .addTickPhase(StandardHarvestSystemTest::updateOrders)
-                .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
+                .addTickPhase(MovementSystem.KEY);
 
         builder.getContent().register(this.gold, new TypeDefinition.Builder<>(ResourceKind.KIND).set(ResourceKindProperties.GATHER_AMOUNT, GATHER_AMOUNT)
                                                                                                 .set(ResourceKindProperties.GATHER_TIME, GATHER_TIME)

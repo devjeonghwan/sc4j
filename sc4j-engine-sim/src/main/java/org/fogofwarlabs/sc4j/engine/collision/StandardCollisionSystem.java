@@ -4,15 +4,12 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
-import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
@@ -35,7 +32,7 @@ import org.jetbrains.annotations.Nullable;
  * movement.
  * {@snippet :
  * builder.useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(bounds, searchDistance, terrain, pushDistance))
- *        .addTickPhase(CollisionSystem.KEY, collision -> (StandardCollisionSystem) collision);
+ *        .addTickPhase(CollisionSystem.KEY);
  *}
  * <p>
  * The general blocking rule: a placed unit other than the moving unit collides with it; the {@link CollisionSystem#BLOCKING} hooks then decide
@@ -74,7 +71,7 @@ import org.jetbrains.annotations.Nullable;
  * pushed units in slot order. The remembered slides and the positions of the previous phase end are unit columns this system declares, part of
  * the unit pool's hash and snapshot.
  */
-public final class StandardCollisionSystem implements CollisionSystem, TickPhase {
+public final class StandardCollisionSystem implements CollisionSystem {
     /**
      * The unit column of the remembered slide of each unit ({@link #NO_SLIDE} for none).
      */

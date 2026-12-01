@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
@@ -48,15 +49,17 @@ import java.util.List;
  * order ({@link GameSystem#declareColumns}), one pool per entity kind in kind registration order with the definition's columns of the kind and
  * then the declared ones, the binding of every reference column to the pool of its target kind, the hooks in registration order, the game
  * outcome ({@link #getOutcome}), the unit lifecycle with every system that is a {@link UnitLifecycleListener} subscribed in registration order,
- * the tick phases, the tick runner, then the attach of every system in registration order, the attach of every hook that is a system in
- * registration order, and last the definition's initializers in registration order.
+ * the player actions ({@link #getPlayerActions}), the tick phases, the tick runner, then the attach of every system in registration order, the
+ * attach of every hook that is a system in registration order, and last the definition's initializers in registration order.
  * <p>
  * The player relations start from the setup: two players whose setup slots are not neutral are allies sharing their vision when the slots'
  * teams are equal and enemies otherwise; every other pair is neutral. The participants of the game outcome are the players of the setup slots
  * that are not neutral.
  * <p>
  * Every system, engine default or the mod's own, is reached by its key ({@link #getSystem}, {@link #findSystem}); a system resolves what it
- * needs in {@link GameSystem#attach} and keeps it, so nothing looks a system up per tick.
+ * needs in {@link GameSystem#attach} and keeps it, so nothing looks a system up per tick. The engine systems a game cannot do without are
+ * always there: the game definition registers the default of each one the mod leaves out ({@link GameDefinition.Builder#build()}), so a system
+ * gets them with {@link #getSystem} and needs no check whether they exist.
  * <p>
  * {@link #computeStateHash()} mixes, in this order: the game clock, the random generator (its state, not its active flag), the content tables
  * (nothing for an empty content), the player relations, the game outcome, the pools in kind registration order, then every system that is a
@@ -221,6 +224,7 @@ public final class Game implements SnapshotSubject {
     private final @NotNull HookTable hooks;
     private final @NotNull GameOutcome outcome;
     private final @NotNull UnitLifecycle unitLifecycle;
+    private final @NotNull PlayerActions playerActions;
     private final @NotNull TickRunner tickRunner;
 
     private final @NotNull StateHash stateHash;
@@ -265,6 +269,7 @@ public final class Game implements SnapshotSubject {
         this.hooks         = definition.createHooks(setup, this.systems);
         this.outcome       = new GameOutcome(this.findParticipants(setup.getPlayers()), this.hooks.get(GameOutcome.PLAYER_DECIDED));
         this.unitLifecycle = new UnitLifecycle(this.getPool(Unit.KIND), this.content, collectListeners(this.systems));
+        this.playerActions = new PlayerActions(this);
         this.tickRunner    = new TickRunner(this, definition.createTickPhases(this.systems));
 
         this.stateHash = new StateHash();
@@ -554,6 +559,13 @@ public final class Game implements SnapshotSubject {
      */
     public @NotNull UnitLifecycle getUnitLifecycle() {
         return this.unitLifecycle;
+    }
+
+    /**
+     * @return what the players may do in the game: the actions the commands and the computer players take, each validated once
+     */
+    public @NotNull PlayerActions getPlayerActions() {
+        return this.playerActions;
     }
 
     /**

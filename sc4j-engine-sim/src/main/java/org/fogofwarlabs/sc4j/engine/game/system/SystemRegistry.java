@@ -82,6 +82,19 @@ public final class SystemRegistry {
     }
 
     /**
+     * Registers the factory of a system's default: appends the key unless it is registered, and keeps a registered factory as it is.
+     *
+     * @param <S>     the system type
+     * @param key     the key
+     * @param factory creates the default system
+     */
+    public <S extends GameSystem> void useDefault(@NotNull SystemKey<S> key, @NotNull SystemFactory<? extends S> factory) {
+        if (!this.contains(key)) {
+            this.use(key, factory);
+        }
+    }
+
+    /**
      * Creates every registered system for a new game, in registration order; each factory sees the systems created before it. The systems
      * are not attached yet.
      *

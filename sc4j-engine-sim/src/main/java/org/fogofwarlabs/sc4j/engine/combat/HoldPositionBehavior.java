@@ -10,25 +10,25 @@ import org.jetbrains.annotations.NotNull;
  * Keeps a unit where it stands and fires at enemies within its weapon range with the standard combat system: the engine default behavior of a
  * hold position order. A mod registers it for its hold position order type.
  * {@snippet :
- * behaviors.register(holdPosition, new HoldPositionBehavior((StandardCombatSystem) game.getSystem(CombatSystem.KEY)));
+ * behaviors.register(holdPosition, new HoldPositionBehavior(game.getSystem(CombatSystem.KEY)));
  *}
  * <p>
  * When the order starts, the unit stops. Each update keeps the engaged enemy in the order's target unit while the unit can attack it and has it
  * in range ({@link CombatSystem#canAttack}, {@link CombatSystem#isInRange}); otherwise it takes the acquired enemy
- * ({@link StandardCombatSystem#findTarget}) if that one is in range, and fires at it when the weapon is ready
- * ({@link StandardCombatSystem#fireWeapon}). The unit never moves for an enemy, and the order does not end by itself.
+ * ({@link CombatSystem#findTarget}) if that one is in range, and fires at it when the weapon is ready
+ * ({@link CombatSystem#fireWeapon}). The unit never moves for an enemy, and the order does not end by itself.
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */
 public final class HoldPositionBehavior implements OrderBehavior<OrderContext> {
-    private final @NotNull StandardCombatSystem combat;
+    private final @NotNull CombatSystem combat;
 
     /**
      * Creates a {@link HoldPositionBehavior} instance.
      *
      * @param combat the combat system of the game
      */
-    public HoldPositionBehavior(@NotNull StandardCombatSystem combat) {
+    public HoldPositionBehavior(@NotNull CombatSystem combat) {
         this.combat = combat;
     }
 

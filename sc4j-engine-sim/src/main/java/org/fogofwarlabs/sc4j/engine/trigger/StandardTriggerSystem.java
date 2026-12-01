@@ -36,7 +36,7 @@ import java.util.List;
  * <p>
  * When the system is attached, every trigger gets one {@link RunningTrigger} per player it runs for: in ascending player slot order, the triggers of
  * a slot in definition order; a trigger for all players runs for every setup slot that is not {@link ControllerKind#NEUTRAL}. The phase runs in the
- * running ticks whose number is a multiple of the interval: it counts the timers ({@link #TIMER_COUNT}) and the waits of waiting triggers down by the
+ * running ticks whose game time is a multiple of the interval ({@link #getSchedule()}): it counts the timers ({@link #TIMER_COUNT}) and the waits of waiting triggers down by the
  * interval, then runs every running trigger in that order whose player still plays in the outcome of the game ({@link GameOutcome},
  * {@link PlayerOutcome#PLAYING}) and that is not done. A trigger that does not resume at an action tests its conditions in list order up to the first
  * that does not hold (a condition type without condition does not hold); then it runs its actions from the action it resumes at, in list order, up to
@@ -227,11 +227,11 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     }
 
     /**
-     * @return the ticks the triggers run in: the running ticks only
+     * @return the ticks the triggers run in: the running ticks at the interval of the settings ({@link Builder#setInterval})
      */
     @Override
     public @NotNull PhaseSchedule getSchedule() {
-        return PhaseSchedule.RUNNING;
+        return PhaseSchedule.RUNNING.withPeriod(this.interval, 0);
     }
 
     /**
@@ -298,7 +298,8 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     /**
      * Evaluates the triggers of the current tick.
      * <p>
-     * Counts the timers and waits down and runs the triggers, as the class description says, in the ticks of the interval.
+     * Counts the timers and waits down by the interval and runs the triggers, as the class description says; the schedule runs it in the ticks
+     * of the interval ({@link #getSchedule()}).
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached
@@ -307,10 +308,6 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     public void run(@NotNull Game game) {
         StandardTriggerContext attachedContext = requireAttached(this.context);
         GameOutcome outcome = game.getOutcome();
-
-        if (game.getClock().getGameTime() % this.interval != 0) {
-            return;
-        }
 
         for (int timer = 0; timer < this.timers.length; timer++) {
             this.timers[timer] = Math.max(0, this.timers[timer] - this.interval);

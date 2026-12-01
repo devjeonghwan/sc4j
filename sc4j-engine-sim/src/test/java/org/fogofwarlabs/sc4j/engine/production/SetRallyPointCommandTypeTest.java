@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
+import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -32,11 +33,13 @@ final class SetRallyPointCommandTypeTest {
     private static final int UNIT_LIMIT = 4;
 
     private final @NotNull MotionProfile walker;
+    private final @NotNull OrderType move;
     private final @NotNull UnitType barracks;
     private final @NotNull SetRallyPointCommandType rally;
 
     SetRallyPointCommandTypeTest() {
         this.walker   = new MotionProfile(ContentId.of("test", "walker"));
+        this.move     = new OrderType(ContentId.of("test", "move"));
         this.barracks = new UnitType(ContentId.of("test", "barracks"));
         this.rally    = new SetRallyPointCommandType(RALLY_ID);
     }
@@ -63,17 +66,17 @@ final class SetRallyPointCommandTypeTest {
     @Test
     void execute_should_set_the_rally_point_of_the_issuing_players_producer_only() {
         Game game = this.createGame();
-        StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
+        RallyPoints rallyPoints = game.getSystem(RallyPoints.KEY);
         Unit producer = this.createProducer(game);
         MutablePoint point = new MutablePoint();
 
         this.rally.execute(game, game.getPlayer(1), this.rally.create(game, producer, RALLY_X, RALLY_Y));
 
-        Assertions.assertFalse(production.getRallyPoint(producer, point));
+        Assertions.assertFalse(rallyPoints.getRallyPoint(producer, point));
 
         this.rally.execute(game, game.getPlayer(0), this.rally.create(game, producer, RALLY_X, RALLY_Y));
 
-        Assertions.assertTrue(production.getRallyPoint(producer, point));
+        Assertions.assertTrue(rallyPoints.getRallyPoint(producer, point));
         Assertions.assertEquals(RALLY_X, point.getX());
         Assertions.assertEquals(RALLY_Y, point.getY());
     }
@@ -91,9 +94,10 @@ final class SetRallyPointCommandTypeTest {
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                 .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, UNIT_LIMIT)
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
-                .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build());
+                .useSystem(RallyPoints.KEY, context -> new StandardRallyPoints(this.move));
 
         builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 512).build());
+        builder.getContent().register(this.move);
         builder.getContent().register(this.barracks, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
                                                                                                 .set(UnitProperties.HIT_POINTS, 10)
                                                                                                 .add(UnitProperties.TAGS, UnitTag.STRUCTURE)

@@ -65,7 +65,7 @@ final class DetectionTest {
                 .setPoolCapacity(Unit.KIND, 4)
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem(8, 8, TILE_SIZE, 4))
-                .addTickPhase(VisibilitySystem.KEY, visibility -> (StandardVisibilitySystem) visibility);
+                .addTickPhase(VisibilitySystem.KEY);
 
         builder.getContent().register(this.watchtower, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 100)
                                                                                                   .set(UnitProperties.SIGHT_RANGE, SIGHT_RANGE)

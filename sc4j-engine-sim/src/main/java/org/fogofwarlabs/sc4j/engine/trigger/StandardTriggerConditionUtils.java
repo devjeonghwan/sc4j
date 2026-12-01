@@ -91,7 +91,7 @@ public final class StandardTriggerConditionUtils {
         ResourceKind kind = condition.getResourceKind();
         Game game = context.getGame();
 
-        return player != null && kind != null && game.hasSystem(EconomySystem.KEY) &&
+        return player != null && kind != null &&
                condition.getComparison().test(game.getSystem(EconomySystem.KEY).getAmount(player, kind), condition.getAmount());
     }
 

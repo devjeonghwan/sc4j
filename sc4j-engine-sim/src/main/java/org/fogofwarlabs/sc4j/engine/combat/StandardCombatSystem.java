@@ -52,22 +52,24 @@ import java.util.List;
  * Attacks and deals damage with the weapon mounts of the unit types: the engine default {@link CombatSystem}. A mod registers it under
  * {@link CombatSystem#KEY} and registers an {@link AttackBehavior} for its attack order and a {@link GuardBehavior} for the idle order of its
  * fighting units. The system declares its unit columns ({@link #declareColumns}): hit points, kill counts, one ready tick per weapon mount up to
- * the largest mount count of the unit types, and the patrol origin of {@link PatrolBehavior}.
+ * the largest mount count of the unit types.
  * {@snippet :
  * builder.useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setSplashTargets(SplashTargets.ALL).build());
  *}
  * <p>
  * Hit points are a unit column of this system with eight fraction bits ({@link #FRACTION_BITS}), as are the points of the damage layers; the table
  * values are whole points. A unit is an enemy of another when its owner treats the other's owner as an enemy ({@link PlayerRelations#isEnemy}); a
- * unit without owner is nobody's enemy. A unit can attack only a target its owner detects ({@link VisibilitySystem#isDetected}), when the game has a
- * visibility system. A unit attacks a target with the first mount of its type ({@link UnitProperties#WEAPONS}) whose weapon filter
+ * unit without owner is nobody's enemy. A unit can attack only a target its owner detects by the game's visibility system
+ * ({@link VisibilitySystem#isDetected}). A unit attacks a target with the first mount of its type ({@link UnitProperties#WEAPONS}) whose weapon filter
  * ({@link WeaponProperties#TARGETS}) and mount filter both select the target's type, by its movement layer ({@link UnitProperties#MOVEMENT_LAYER})
  * and tags ({@link UnitProperties#TAGS}); a unit without type is never a target. The range is the Euclidean distance between the collision boxes of
  * the two unit types around the unit positions ({@link UnitProperties#COLLISION}, {@code 0} when they touch; a unit without type is its position),
  * from the weapon's minimum range up to its maximum range after the {@link Stat#WEAPON_RANGE} modifiers. Each mount of a unit has its own cooldown in
  * its unit column ({@link #getReadyTickColumn}); a mount fires when its column says it is ready, and is ready again after the weapon's cooldown after
  * the {@link Stat#WEAPON_COOLDOWN} modifiers, at least one tick. A unit acquires the nearest unit it can attack within its target acquisition range
- * after the {@link Stat#TARGET_ACQUISITION_RANGE} modifiers ({@link #findTarget}). The modifiers are the content's rule set ({@link RuleSet}).
+ * after the {@link Stat#TARGET_ACQUISITION_RANGE} modifiers, found through the game's spatial index ({@link #findTarget}). The modifiers are the
+ * content's rule set ({@link RuleSet}). A fired weapon with a projectile launches it with the game's projectile system ({@link #fireWeapon}).
+ * The system is the targeting ({@link Targeting}) and the weapon role ({@link WeaponFire}) of the game's combat.
  * <p>
  * A weapon hit ({@link #dealWeaponDamage}): the damage is the weapon damage after the {@link Stat#WEAPON_DAMAGE} modifiers times the damage factor.
  * The damage layers of the hit unit's type ({@link RuleSet#getDamageLayers}) take their parts first, in chain order, each by its own rules
@@ -246,6 +248,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
     private @Nullable HookList<DamageScaleHook> damageScaleHooks;
     private @Nullable HookList<MissHook> missHooks;
     private @Nullable VisibilitySystem visibility;
+    private @Nullable ProjectileSystem projectiles;
 
     private @Nullable StatQuery<UnitType> unitQuery;
     private @Nullable StatQuery<WeaponType> weaponQuery;
@@ -291,6 +294,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
         this.damageScaleHooks = null;
         this.missHooks        = null;
         this.visibility       = null;
+        this.projectiles      = null;
 
         this.unitQuery   = null;
         this.weaponQuery = null;
@@ -307,7 +311,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
      * default declares nothing.
      * <p>
      * Declares the unit columns of this system: the hit points, the kill count, one ready tick column per mount index up to the largest number of
-     * weapon mounts of a unit type of the content, and the patrol origin of {@link PatrolBehavior}.
+     * weapon mounts of a unit type of the content.
      *
      * @param registrar receives the columns
      */
@@ -330,14 +334,13 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
             registrar.addColumn(Unit.KIND, getReadyTickColumn(mountIndex));
         }
 
-        PatrolBehavior.declareColumns(registrar);
     }
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the content, the rule set, the unit pool with this system's columns, the miss and damage scale hooks and the visibility system if
-     * the game has one; resolves the mounts and filters of every unit type and the filter and splash profile of every weapon type; holds the
+     * Binds the content, the rule set, the unit pool with this system's columns, the miss and damage scale hooks, the visibility system and the
+     * projectile system; resolves the mounts and filters of every unit type and the filter and splash profile of every weapon type; holds the
      * list of the units a splash reaches.
      *
      * @param game the game
@@ -415,7 +418,8 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
 
         this.damageScaleHooks = game.getHooks(DAMAGE_SCALE);
         this.missHooks        = game.getHooks(MISS);
-        this.visibility       = game.findSystem(VisibilitySystem.KEY);
+        this.visibility       = game.getSystem(VisibilitySystem.KEY);
+        this.projectiles      = game.getSystem(ProjectileSystem.KEY);
 
         this.unitQuery   = new StatQuery<>(gameContent);
         this.weaponQuery = new StatQuery<>(gameContent);
@@ -432,6 +436,29 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
     @Override
     public int getHitPoints(@NotNull Unit unit) {
         return requireAttached(this.hitPoints).get(unit.getIndex());
+    }
+
+    /**
+     * Returns the hit points of a unit at full health: those of its type after its owner's modifiers.
+     * <p>
+     * The standard full hit points are the type's {@link UnitProperties#HIT_POINTS} after the owner's {@link Stat#HIT_POINTS} modifiers.
+     *
+     * @param unit the unit
+     * @return the full hit points with eight fraction bits ({@link #FRACTION_BITS}), {@code 0} for a unit without type or owner
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public int getMaximumHitPoints(@NotNull Unit unit) {
+        Player owner = unit.getOwner();
+        UnitType type = unit.getType();
+
+        if (owner == null || type == null) {
+            return 0;
+        }
+
+        int hitPoints = requireAttached(this.game).getContent().getTable(UnitType.KIND).get(UnitProperties.HIT_POINTS, type);
+
+        return this.getUnitStat(Stat.HIT_POINTS, owner, type, unit, hitPoints) << FRACTION_BITS;
     }
 
     /**
@@ -458,18 +485,15 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
     @Override
     public void onSpawned(@NotNull Unit unit) {
         Game attachedGame = requireAttached(this.game);
-        Player owner = unit.getOwner();
         UnitType type = unit.getType();
 
-        if (owner == null || type == null) {
+        if (unit.getOwner() == null || type == null) {
             return;
         }
 
-        int hitPoints = attachedGame.getContent().getTable(UnitType.KIND).get(UnitProperties.HIT_POINTS, type);
-        int modified = requireAttached(this.rules).apply(Stat.HIT_POINTS, requireAttached(this.unitQuery).set(owner, type, type, unit), hitPoints);
         List<DamageLayer> damageLayers = requireAttached(this.rules).getDamageLayers(type);
 
-        this.setHitPoints(unit, modified << FRACTION_BITS);
+        this.setHitPoints(unit, this.getMaximumHitPoints(unit));
 
         for (int index = 0; index < damageLayers.size(); index++) {
             DamageLayer layer = damageLayers.get(index);
@@ -481,7 +505,8 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
     /**
      * Checks whether a unit can attack a target at all: it has a weapon for the target and the target can be attacked.
      * <p>
-     * The standard rule needs another living enemy unit the owner detects and a mount of the unit whose filters select the target.
+     * The standard rule needs another living enemy unit the owner detects ({@link VisibilitySystem#isDetected}) and a mount of the unit whose
+     * filters select the target.
      *
      * @param unit       the attacking unit
      * @param targetUnit the target unit, or {@code null} for none
@@ -494,10 +519,9 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
             return false;
         }
 
-        VisibilitySystem attachedVisibility = this.visibility;
         Player owner = unit.getOwner();
 
-        if (attachedVisibility != null && owner != null && !attachedVisibility.isDetected(owner, targetUnit)) {
+        if (owner != null && !requireAttached(this.visibility).isDetected(owner, targetUnit)) {
             return false;
         }
 
@@ -516,10 +540,13 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
     public boolean isInRange(@NotNull Unit unit, @NotNull Unit targetUnit) {
         WeaponType weapon = this.getTargetWeapon(unit, targetUnit);
 
-        if (weapon == null) {
-            return false;
-        }
+        return weapon != null && this.isInRange(unit, targetUnit, weapon);
+    }
 
+    /**
+     * Checks whether a target is within the range of a weapon of a unit, after the owner's {@link Stat#WEAPON_RANGE} modifiers.
+     */
+    private boolean isInRange(@NotNull Unit unit, @NotNull Unit targetUnit, @NotNull WeaponType weapon) {
         TypeTable<WeaponType> weaponTable = requireAttached(this.weapons);
         long minimumRange = weaponTable.get(WeaponProperties.MINIMUM_RANGE, weapon);
         long maximumRange = weaponTable.get(WeaponProperties.MAXIMUM_RANGE, weapon);
@@ -600,7 +627,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
     /**
      * Keeps a unit after the target of its attack: it moves towards the target until the target is in range.
      * <p>
-     * The standard pursuit stops a unit that has the target in range, in a game with a collision system as an immovable unit
+     * The standard pursuit stops a unit that has the target in range ({@link MovementSystem#stop}) and makes it immovable
      * ({@link CollisionSystem#makeImmovable}), so that units pressing in from behind go around it instead of pushing it while it fights; otherwise
      * it moves the unit after the target ({@link MovementSystem#setTargetUnit}), which makes it movable again. The pursuit ends for a unit that
      * cannot move (top speed {@code 0}).
@@ -616,11 +643,8 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
         MovementSystem movement = attachedGame.getSystem(MovementSystem.KEY);
 
         if (this.isInRange(unit, targetUnit)) {
-            if (attachedGame.hasSystem(CollisionSystem.KEY)) {
-                attachedGame.getSystem(CollisionSystem.KEY).makeImmovable(unit);
-            } else {
-                movement.stop(unit);
-            }
+            movement.stop(unit);
+            attachedGame.getSystem(CollisionSystem.KEY).makeImmovable(unit);
 
             return true;
         }
@@ -669,13 +693,16 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
     }
 
     /**
-     * Returns the mount a unit attacks a target with: the first mount of its type whose weapon filter and mount filter select the target's type.
+     * Returns the weapon mount a unit attacks a target with.
+     * <p>
+     * The standard mount is the first mount of the unit's type whose weapon filter and mount filter select the target's type.
      *
      * @param unit       the attacking unit
      * @param targetUnit the target unit
      * @return the mount index, or {@code -1} if the unit has no mount for the target or either unit has no type
      * @throws IllegalStateException if the system is not attached
      */
+    @Override
     public int getTargetMount(@NotNull Unit unit, @NotNull Unit targetUnit) {
         int typeIndex = this.getTypeIndex(unit);
         int targetTypeIndex = this.getTypeIndex(targetUnit);
@@ -684,22 +711,26 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
             return NO_MOUNT;
         }
 
-        TypeRegistry<WeaponType> weaponRegistry = requireAttached(this.weaponTypes);
-        IntColumn tagColumn = requireAttached(this.tags);
-        int layerIndex = requireAttached(this.layers).get(targetTypeIndex);
-        WeaponType[] weaponsOfType = this.mountWeapons[typeIndex];
-        TargetFilter.Resolved[] filtersOfType = this.mountFilters[typeIndex];
-
-        for (int mountIndex = 0; mountIndex < weaponsOfType.length; mountIndex++) {
-            TargetFilter.Resolved mountFilter = filtersOfType[mountIndex];
-
-            if (this.weaponFilters[weaponRegistry.indexOf(weaponsOfType[mountIndex])].matches(layerIndex, tagColumn, targetTypeIndex) &&
-                (mountFilter == null || mountFilter.matches(layerIndex, tagColumn, targetTypeIndex))) {
+        for (int mountIndex = 0; mountIndex < this.mountWeapons[typeIndex].length; mountIndex++) {
+            if (this.isMountTarget(typeIndex, mountIndex, targetTypeIndex)) {
                 return mountIndex;
             }
         }
 
         return NO_MOUNT;
+    }
+
+    /**
+     * Checks whether the weapon filter and the mount filter of one mount of a unit type select a target type.
+     */
+    private boolean isMountTarget(int typeIndex, int mountIndex, int targetTypeIndex) {
+        IntColumn tagColumn = requireAttached(this.tags);
+        int layerIndex = requireAttached(this.layers).get(targetTypeIndex);
+        int weaponIndex = requireAttached(this.weaponTypes).indexOf(this.mountWeapons[typeIndex][mountIndex]);
+        TargetFilter.Resolved mountFilter = this.mountFilters[typeIndex][mountIndex];
+
+        return this.weaponFilters[weaponIndex].matches(layerIndex, tagColumn, targetTypeIndex) &&
+               (mountFilter == null || mountFilter.matches(layerIndex, tagColumn, targetTypeIndex));
     }
 
     /**
@@ -717,15 +748,17 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
     }
 
     /**
-     * Finds the target a unit acquires on its own: the nearest unit it can attack ({@link #canAttack}) within its target acquisition range
-     * after the {@link Stat#TARGET_ACQUISITION_RANGE} modifiers, in world units. With a spatial index the distance is measured to the unit bounds
-     * and equally near units go in index order ({@link SpatialIndex#findNearest}); without one the units of the pool are visited in slot order
-     * and the Euclidean distance between the positions counts, the first of equally near ones winning.
+     * Finds the target a unit acquires on its own, for example a guarding unit or a unit that moves attacking.
+     * <p>
+     * The standard target is the nearest unit the unit can attack ({@link #canAttack}) within its target acquisition range after the
+     * {@link Stat#TARGET_ACQUISITION_RANGE} modifiers, in world units, measured to the unit bounds of the game's spatial index; equally near units
+     * go in index order ({@link SpatialIndex#findNearest}).
      *
      * @param unit the searching unit
      * @return the target, or {@code null} if no unit is in range or the unit has no type or owner
-     * @throws IllegalStateException if the system is not attached
+     * @throws IllegalStateException if the system is not attached or the game has no spatial index
      */
+    @Override
     public @Nullable Unit findTarget(@NotNull Unit unit) {
         Game attachedGame = requireAttached(this.game);
         UnitType type = unit.getType();
@@ -737,33 +770,15 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
         }
 
         int range = this.getUnitStat(Stat.TARGET_ACQUISITION_RANGE, owner, type, unit, requireAttached(this.targetAcquisitionRanges).get(typeIndex));
+        SpatialIndex index = attachedGame.getSystem(SpatialIndex.KEY);
 
-        if (attachedGame.hasSystem(SpatialIndex.KEY)) {
-            this.searchingUnit = unit;
+        this.searchingUnit = unit;
 
-            try {
-                return attachedGame.getSystem(SpatialIndex.KEY).findNearest(unit.getPositionX(), unit.getPositionY(), range, this.targetFilter);
-            } finally {
-                this.searchingUnit = null;
-            }
+        try {
+            return index.findNearest(unit.getPositionX(), unit.getPositionY(), range, this.targetFilter);
+        } finally {
+            this.searchingUnit = null;
         }
-
-        EntityPool<Unit> pool = requireAttached(this.units);
-        Unit nearest = null;
-        long nearestDistance = (long) range * range;
-
-        for (Unit candidate = pool.getFirstUsed(); candidate != null; candidate = pool.getNextUsed(candidate)) {
-            long distanceX = candidate.getPositionX() - unit.getPositionX();
-            long distanceY = candidate.getPositionY() - unit.getPositionY();
-            long distance = distanceX * distanceX + distanceY * distanceY;
-
-            if (distance <= nearestDistance && (nearest == null || distance < nearestDistance) && this.canAttack(unit, candidate)) {
-                nearest         = candidate;
-                nearestDistance = distance;
-            }
-        }
-
-        return nearest;
     }
 
     /**
@@ -775,6 +790,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
      * @throws IllegalArgumentException if the game has no ready tick column of the mount index
      * @throws IllegalStateException    if the system is not attached
      */
+    @Override
     public int getRemainingCooldown(@NotNull Unit unit, int mountIndex) {
         int readyTick = this.getReadyTicks(mountIndex).get(unit.getIndex());
 
@@ -788,32 +804,57 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
      * @return the kill count
      * @throws IllegalStateException if the system is not attached
      */
+    @Override
     public int getKillCount(@NotNull Unit unit) {
         return requireAttached(this.killCounts).get(unit.getIndex());
     }
 
     /**
-     * Fires the mount a unit attacks a target with if the mount is ready and the target can be attacked and is in range: a weapon with a
-     * projectile launches it when the game has a projectile system ({@link ProjectileSystem#launch}), which hits on arrival; otherwise the target
-     * takes the weapon hit at once ({@link #dealWeaponDamage}). The mount then waits for the weapon's cooldown.
+     * Fires the mount a unit attacks a target with if the mount is ready and the target can be attacked and is in range; the mount then waits
+     * for its weapon's cooldown.
+     * <p>
+     * A weapon with a projectile launches it with the game's projectile system ({@link ProjectileSystem#launch}), which hits on arrival; a weapon
+     * without one, or whose projectile is not launched, hits the target at once ({@link #dealWeaponDamage}).
      *
      * @param unit       the attacking unit
      * @param targetUnit the target unit
      * @return {@code true} if the weapon fired, {@code false} otherwise
      * @throws IllegalStateException if the system is not attached
      */
+    @Override
     public boolean fireWeapon(@NotNull Unit unit, @NotNull Unit targetUnit) {
-        if (!this.canAttack(unit, targetUnit) || !this.isInRange(unit, targetUnit)) {
+        return this.fireWeapon(unit, this.getTargetMount(unit, targetUnit), targetUnit);
+    }
+
+    /**
+     * Fires one mount of a unit at a target if the mount is ready, its weapon selects the target, the target can be attacked and is within the
+     * range of that weapon; the mount then waits for its weapon's cooldown. An animation program that names its mount fires this way.
+     * <p>
+     * The standard fire launches the weapon's projectile or hits at once, as {@link #fireWeapon(Unit, Unit)} does.
+     *
+     * @param unit       the attacking unit
+     * @param mountIndex the mount index
+     * @param targetUnit the target unit
+     * @return {@code true} if the weapon fired, {@code false} otherwise, also for a mount index the unit does not have
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public boolean fireWeapon(@NotNull Unit unit, int mountIndex, @NotNull Unit targetUnit) {
+        int typeIndex = this.getTypeIndex(unit);
+        int targetTypeIndex = this.getTypeIndex(targetUnit);
+
+        if (typeIndex == TypeRegistry.NO_INDEX || targetTypeIndex == TypeRegistry.NO_INDEX || mountIndex < 0 ||
+            mountIndex >= this.mountWeapons[typeIndex].length) {
             return false;
         }
 
-        int mountIndex = this.getTargetMount(unit, targetUnit);
+        WeaponType weapon = this.mountWeapons[typeIndex][mountIndex];
 
-        if (mountIndex == NO_MOUNT || this.getRemainingCooldown(unit, mountIndex) != 0) {
+        if (!this.isMountTarget(typeIndex, mountIndex, targetTypeIndex) || !this.canAttack(unit, targetUnit) ||
+            !this.isInRange(unit, targetUnit, weapon) || this.getRemainingCooldown(unit, mountIndex) != 0) {
             return false;
         }
 
-        WeaponType weapon = this.mountWeapons[this.getTypeIndex(unit)][mountIndex];
         TypeTable<WeaponType> weaponTable = requireAttached(this.weapons);
         Game attachedGame = requireAttached(this.game);
         GameClock clock = attachedGame.getClock();
@@ -826,10 +867,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
 
         this.getReadyTicks(mountIndex).set(unit.getIndex(), clock.getGameTime() + Math.max(MINIMUM_COOLDOWN, cooldown));
 
-        ProjectileSystem projectiles = attachedGame.findSystem(ProjectileSystem.KEY);
-
-        if (projectiles == null || weaponTable.get(WeaponProperties.PROJECTILE, weapon) == null ||
-            !projectiles.launch(weapon, unit, targetUnit)) {
+        if (weaponTable.get(WeaponProperties.PROJECTILE, weapon) == null || !requireAttached(this.projectiles).launch(weapon, unit, targetUnit)) {
             this.dealWeaponDamage(weapon, unit, targetUnit);
         }
 

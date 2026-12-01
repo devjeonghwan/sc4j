@@ -15,7 +15,6 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
-import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -37,7 +36,7 @@ import java.io.IOException;
  * and lists it as a tick phase.
  * {@snippet :
  * builder.useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem(terrain, maximumSightRange))
- *        .addTickPhase(VisibilitySystem.KEY, visibility -> (StandardVisibilitySystem) visibility);
+ *        .addTickPhase(VisibilitySystem.KEY);
  *}
  * <p>
  * The content's sight ranges are tiles: a unit reveals the unit type's sight range after the owner's {@link Stat#SIGHT_RANGE} modifiers, at
@@ -55,7 +54,7 @@ import java.io.IOException;
  * allocates. The grid is mixed into the state hash; the cloaked flags and the detection masks are unit columns this system declares, part of the
  * unit pool's hash and snapshot.
  */
-public final class StandardVisibilitySystem implements VisibilitySystem, TickPhase, StateHashContributor, SnapshotContributor {
+public final class StandardVisibilitySystem implements VisibilitySystem, StateHashContributor, SnapshotContributor {
     /**
      * The unit column of whether a unit is cloaked.
      */

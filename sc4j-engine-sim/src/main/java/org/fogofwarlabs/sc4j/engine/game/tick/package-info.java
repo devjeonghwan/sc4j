@@ -1,7 +1,10 @@
 /**
  * Defines the tick: the fixed simulation step and the parts of it the engine enforces.
  * <p>
- * A mod sets the ordered {@link org.fogofwarlabs.sc4j.engine.game.tick.TickPhase} list; the
+ * A mod sets the ordered {@link org.fogofwarlabs.sc4j.engine.game.tick.TickPhase} list: phase objects and the systems whose interface is a
+ * tick phase (orders, production, research, construction, movement, collision, projectiles, visibility, triggers, computer players), each
+ * listed by its key without knowing the implementation; a phase's {@link org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule} names the tick
+ * kinds and the period it runs in. The
  * {@link org.fogofwarlabs.sc4j.engine.game.tick.TickRunner} runs it inside the engine tick skeleton, driven by the game's
  * {@link org.fogofwarlabs.sc4j.engine.simulation.Simulation}:
  * <ol>
@@ -9,7 +12,8 @@
  *     <li>The command application point: the simulation applies the commands of its
  *     {@link org.fogofwarlabs.sc4j.engine.simulation.TickInputs} due at this tick, the only external input of the simulation.</li>
  *     <li>If the game is not paused, the game time of the {@link org.fogofwarlabs.sc4j.engine.game.tick.GameClock}
- *     advances and the running phases run in list order; if it is paused, only the phases that run while paused run.</li>
+ *     advances and the running phases whose period is due at the game time run in list order; if it is paused, only the phases that run while
+ *     paused run.</li>
  *     <li>The tick number of the clock advances.</li>
  *     <li>The random generator becomes inactive, also when a phase throws.</li>
  * </ol>

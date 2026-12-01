@@ -1,12 +1,15 @@
 package org.fogofwarlabs.sc4j.engine.lifecycle;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.ApiStatus;
@@ -18,10 +21,17 @@ import java.util.List;
 
 /**
  * Carries out the life of the units of a game: spawning ({@link #spawn}), construction ({@link #beginConstruction}), completion
- * ({@link #complete}), removal ({@link #remove}), owner changes ({@link #transfer}) and type changes ({@link #setType}). It is the only way a unit
- * enters or leaves the game or changes owner, type or lifecycle state ({@link Unit#setOwner}, {@link Unit#setType} and
- * {@link Unit#setLifecycleState} are internal), so every system that keeps per-unit state stays consistent. The game creates one and keeps it
- * ({@link org.fogofwarlabs.sc4j.engine.game.Game#getUnitLifecycle()}); it is not replaceable.
+ * ({@link #complete}), removal ({@link #remove}) with an optional dying time, owner changes ({@link #transfer}) and type changes
+ * ({@link #setType}). It is the only way a unit enters or leaves the game or changes owner, type or lifecycle state ({@link Unit#setOwner},
+ * {@link Unit#setType}, {@link Unit#setLifecycleState} and {@link Unit#setReleaseTime} are internal), so every system that keeps per-unit state
+ * stays consistent. The game creates one and keeps it ({@link org.fogofwarlabs.sc4j.engine.game.Game#getUnitLifecycle()}); it is not
+ * replaceable.
+ * <p>
+ * A unit that dies may stay a while to play its death: the {@link UnitProperties#DYING_TIME} of its type, or the dying time of the removal. It
+ * leaves the game at once (every listener hears {@link UnitLifecycleListener#onRemoved}) and becomes {@link UnitLifecycleState#DYING} with its
+ * owner, type and position kept; its slot is retired ({@link EntityPool#retire}), so no iteration of the used units and no reference sees it,
+ * while the animation system and the presentation still find it ({@link EntityPool#getFirstRetired()}). Its slot is freed at the end of the
+ * running tick in which its release time is reached ({@link #releaseDyingUnits}), or earlier by {@link #release}.
  * <p>
  * Each place is announced to the listeners ({@link UnitLifecycleListener}): first the unit counts of the players (the player table of the unit
  * types), then every system of the game that implements the listener, in system registration order. A system therefore keeps its own per-unit
@@ -34,6 +44,8 @@ import java.util.List;
 public final class UnitLifecycle {
     private final @NotNull EntityPool<Unit> units;
     private final @NotNull TypeRegistry<UnitType> unitTypes;
+    private final @NotNull TypeTable<UnitType> unitTable;
+    private final @NotNull GameClock clock;
     private final @NotNull UnitLifecycleListener @NotNull [] listeners;
 
     private final @NotNull MutablePoint freePosition;
@@ -43,10 +55,12 @@ public final class UnitLifecycle {
      *
      * @param units     the unit pool of the game
      * @param content   the content of the game, whose player table of the unit types holds the unit counts
+     * @param clock     the clock of the game, whose game time the release times count in
      * @param listeners the systems of the game that implement {@link UnitLifecycleListener}, in system registration order
      */
     @ApiStatus.Internal
-    public UnitLifecycle(@NotNull EntityPool<Unit> units, @NotNull GameContent content, @NotNull List<@NotNull UnitLifecycleListener> listeners) {
+    public UnitLifecycle(@NotNull EntityPool<Unit> units, @NotNull GameContent content, @NotNull GameClock clock,
+                         @NotNull List<@NotNull UnitLifecycleListener> listeners) {
         List<UnitLifecycleListener> subscribed = new ArrayList<>(listeners.size() + 1);
 
         subscribed.add(new UnitProgressListener(content.getPlayerTable(UnitType.KIND)));
@@ -54,6 +68,8 @@ public final class UnitLifecycle {
 
         this.units     = units;
         this.unitTypes = content.getDefinition().getTypes(UnitType.KIND);
+        this.unitTable = content.getTable(UnitType.KIND);
+        this.clock     = clock;
         this.listeners = subscribed.toArray(new UnitLifecycleListener[0]);
 
         this.freePosition = new MutablePoint();
@@ -159,23 +175,87 @@ public final class UnitLifecycle {
     }
 
     /**
-     * Removes a unit from the game: announces the removal ({@link UnitLifecycleListener#onRemoved}) while the unit still has its owner, type and
-     * lifecycle state, then sets it {@link UnitLifecycleState#REMOVED} without owner and frees its slot.
+     * Removes a unit from the game: a unit that dies ({@link RemovalCause#isDeath()}) stays dying for the {@link UnitProperties#DYING_TIME} of
+     * its type, any other leaves at once ({@link #remove(Unit, RemovalCause, int)}).
      *
      * @param unit  the unit, in the game
      * @param cause why the unit leaves the game
      * @throws IllegalStateException if the unit is not in the game
      */
     public void remove(@NotNull Unit unit, @NotNull RemovalCause cause) {
+        UnitType type = unit.getType();
+        int dyingTime = cause.isDeath() && type != null ? this.unitTable.get(UnitProperties.DYING_TIME, type) : 0;
+
+        this.remove(unit, cause, dyingTime);
+    }
+
+    /**
+     * Removes a unit from the game: announces the removal ({@link UnitLifecycleListener#onRemoved}) while the unit still has its owner, type and
+     * lifecycle state. With a dying time above {@code 0} the unit then becomes {@link UnitLifecycleState#DYING}, keeps its owner, type and
+     * position, gets the release time of the current game time plus the dying time and its slot is retired ({@link EntityPool#retire});
+     * otherwise it becomes {@link UnitLifecycleState#REMOVED} without owner and its slot is freed.
+     *
+     * @param unit      the unit, in the game
+     * @param cause     why the unit leaves the game
+     * @param dyingTime the ticks the unit stays dying, {@code 0} or less to free its slot at once
+     * @throws IllegalStateException if the unit is not in the game
+     */
+    public void remove(@NotNull Unit unit, @NotNull RemovalCause cause, int dyingTime) {
         this.checkInGame(unit);
 
         for (UnitLifecycleListener listener : this.listeners) {
             listener.onRemoved(unit, cause);
         }
 
+        if (dyingTime > 0) {
+            unit.setLifecycleState(UnitLifecycleState.DYING);
+            unit.setReleaseTime(this.clock.getGameTime() + dyingTime);
+            this.units.retire(unit);
+
+            return;
+        }
+
         unit.setOwner(null);
         unit.setLifecycleState(UnitLifecycleState.REMOVED);
         this.units.free(unit);
+    }
+
+    /**
+     * Ends the dying of a unit before its release time, for example when its death animation ended: it becomes
+     * {@link UnitLifecycleState#REMOVED} without owner and its slot is freed ({@link EntityPool#release}). No listener is called; they heard the
+     * removal when the unit died.
+     *
+     * @param unit the dying unit
+     * @throws IllegalStateException if the unit is not {@link UnitLifecycleState#DYING}
+     */
+    public void release(@NotNull Unit unit) {
+        if (unit.getLifecycleState() != UnitLifecycleState.DYING) {
+            throw Exceptions.newIllegalStateException("The unit {0} is {1}, not dying.", unit.getIndex(), unit.getLifecycleState());
+        }
+
+        unit.setOwner(null);
+        unit.setLifecycleState(UnitLifecycleState.REMOVED);
+        this.units.release(unit);
+    }
+
+    /**
+     * Frees the slots of the dying units whose release time the game time reached, in the order they died ({@link #release}). The tick runner
+     * calls this at the end of every running tick, after the tick phases.
+     */
+    @ApiStatus.Internal
+    public void releaseDyingUnits() {
+        int gameTime = this.clock.getGameTime();
+        Unit unit = this.units.getFirstRetired();
+
+        while (unit != null) {
+            Unit next = this.units.getNextRetired(unit);
+
+            if (unit.getReleaseTime() <= gameTime) {
+                this.release(unit);
+            }
+
+            unit = next;
+        }
     }
 
     /**
@@ -237,7 +317,7 @@ public final class UnitLifecycle {
     }
 
     private void checkInGame(@NotNull Unit unit) {
-        if (unit.getLifecycleState() == UnitLifecycleState.REMOVED) {
+        if (!unit.isInGame()) {
             throw Exceptions.newIllegalStateException("The unit {0} is not in the game.", unit.getIndex());
         }
     }

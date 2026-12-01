@@ -13,16 +13,20 @@ import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
+import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Tests the engine default computer player on the skirmish content in an engine-only game: from a town hall and four workers it gathers,
  * trains workers, builds a supply and a production building away from its gold, trains fighting units of the requirement graph and sends them
- * off as an attack wave at the enemy's town hall; the larger next wave is part of the state hash.
+ * off as an attack wave at the enemy's town hall; the larger next wave is part of the state hash. A game replaces one of its strategies.
  */
 final class StandardComputerControllerTest {
     private static final int MAP_TILES = 40;
@@ -63,17 +67,19 @@ final class StandardComputerControllerTest {
 
         Assertions.assertNotNull(controller);
 
+        StandardBuildStrategy build = (StandardBuildStrategy) controller.getBuild();
+        StandardArmyStrategy army = (StandardArmyStrategy) controller.getArmy();
         MutablePoint site = new MutablePoint();
 
-        Assertions.assertTrue(controller.findBuildSite(this.scenario.getKeep(), hall, site));
+        Assertions.assertTrue(build.findBuildSite(controller.getContext(), this.scenario.getKeep(), hall, site));
         Assertions.assertTrue(site.getY() > hall.getPositionY());
 
-        int firstWave = controller.getWaveSize();
+        int firstWave = army.getWaveSize();
         StateHash firstWaveHash = new StateHash();
 
         controller.contributeStateHash(firstWaveHash);
 
-        for (int tick = 0; tick < FRAME_LIMIT && controller.getWaveSize() == firstWave; tick++) {
+        for (int tick = 0; tick < FRAME_LIMIT && army.getWaveSize() == firstWave; tick++) {
             simulation.tick();
         }
 
@@ -82,10 +88,41 @@ final class StandardComputerControllerTest {
 
         controller.contributeStateHash(nextWaveHash);
 
-        Assertions.assertTrue(controller.getWaveSize() > firstWave);
+        Assertions.assertTrue(army.getWaveSize() > firstWave);
         Assertions.assertNotEquals(firstWaveHash.getValue(), nextWaveHash.getValue());
         Assertions.assertTrue(game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.scenario.getKeeper()) > 4);
         Assertions.assertTrue(this.countWithTag(game, player, table, UnitTag.STRUCTURE) >= 3);
+    }
+
+    @Test
+    void a_game_replaces_a_strategy_of_the_default_controller() {
+        GameSetup setup = new GameSetup.Builder(new MapReference("open field", new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))
+                .build();
+        List<Player> decisions = new ArrayList<>();
+        StandardRulesetSettings.Builder settings = this.scenario.createSettings();
+        ComputerSettings computerSettings = settings.build().getComputerSettings();
+        ArmyStrategy army = context -> decisions.add(context.getPlayer());
+        ComputerControllerFactory factory = StandardComputerController.createFactory(computerSettings, created -> new StandardEconomyStrategy(),
+                                                                                     created -> new StandardBuildStrategy(),
+                                                                                     StandardResearchStrategy::new, created -> army);
+        GameDefinition.Builder builder = this.scenario.createDefinition(SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES), settings.build());
+
+        builder.useSystem(ComputerPlayerSystem.KEY, context -> new StandardComputerPlayerSystem(factory, SkirmishScenario.DECISION_INTERVAL));
+
+        Game game = Game.create(builder.build(), setup);
+        Simulation simulation = new Simulation(game);
+
+        for (int tick = 0; tick < SkirmishScenario.DECISION_INTERVAL * 2; tick++) {
+            simulation.tick();
+        }
+
+        StandardComputerController controller = (StandardComputerController) game.getSystem(ComputerPlayerSystem.KEY).getController(game.getPlayer(0));
+
+        Assertions.assertNotNull(controller);
+        Assertions.assertFalse(controller.getArmy() instanceof StandardArmyStrategy);
+        Assertions.assertEquals(List.of(game.getPlayer(0), game.getPlayer(0)), decisions);
     }
 
     private int countWithTag(@NotNull Game game, @NotNull Player player, @NotNull TypeTable<UnitType> table, @NotNull UnitTag tag) {

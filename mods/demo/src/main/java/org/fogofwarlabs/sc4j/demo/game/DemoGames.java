@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
 import org.fogofwarlabs.sc4j.engine.net.lobby.SlotState;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -189,7 +190,7 @@ public final class DemoGames {
             if (unit.getOwner() == player && unit.getType() == worker) {
                 DemoOrders orders = this.content.getOrders();
 
-                return orders.getOrderCommand().create(game, unit, orders.getMove(), target.getX(), target.getY(), null, false);
+                return orders.getOrderCommand().create(game, unit, orders.getMove(), OrderTarget.ofPoint(target.getX(), target.getY()), false);
             }
         }
 

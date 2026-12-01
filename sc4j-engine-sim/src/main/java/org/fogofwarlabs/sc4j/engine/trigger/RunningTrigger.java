@@ -14,7 +14,7 @@ import java.io.IOException;
  * still waits, whether it repeats and whether it is done. An action that does not finish keeps its state here between runs.
  */
 public final class RunningTrigger implements SnapshotContributor {
-    private final @NotNull TriggerDefinition definition;
+    private final @NotNull Trigger trigger;
     private final @NotNull Player player;
 
     private int actionIndex;
@@ -26,25 +26,25 @@ public final class RunningTrigger implements SnapshotContributor {
     /**
      * Creates a {@link RunningTrigger} instance that has not run.
      *
-     * @param definition the trigger
-     * @param player     the player it runs for
+     * @param trigger the trigger
+     * @param player  the player it runs for
      */
-    public RunningTrigger(@NotNull TriggerDefinition definition, @NotNull Player player) {
-        this.definition = definition;
-        this.player     = player;
+    public RunningTrigger(@NotNull Trigger trigger, @NotNull Player player) {
+        this.trigger = trigger;
+        this.player  = player;
 
         this.actionIndex   = 0;
         this.waitRemaining = 0;
         this.waiting       = false;
-        this.repeating     = definition.isRepeating();
+        this.repeating     = trigger.isRepeating();
         this.done          = false;
     }
 
     /**
      * @return the trigger
      */
-    public @NotNull TriggerDefinition getDefinition() {
-        return this.definition;
+    public @NotNull Trigger getTrigger() {
+        return this.trigger;
     }
 
     /**
@@ -126,6 +126,7 @@ public final class RunningTrigger implements SnapshotContributor {
     public void setDone(boolean done) {
         this.done = done;
     }
+
 
     /**
      * Mixes the execution state into a state hash: the action index, the wait, the repeating and the done flag.

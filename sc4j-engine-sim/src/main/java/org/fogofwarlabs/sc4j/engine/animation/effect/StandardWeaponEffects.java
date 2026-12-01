@@ -12,8 +12,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Fires the weapons of animated units at the target unit of their order, the engine default {@link WeaponEffects}: the combat system fires the
  * named mount ({@link WeaponFire#fireWeapon(Unit, int, Unit)}), which checks the mount's cooldown, its weapon's target filter and range in one
- * place and launches the weapon's projectile or hits at once. An animated entity that is no unit, a unit without a target unit, and a game without
- * combat system fire nothing.
+ * place and launches the weapon's projectile or hits at once. An animated entity that is no unit, a unit that is no longer in the game (a dying
+ * unit), a unit without a target unit, and a game without combat system fire nothing.
  */
 public final class StandardWeaponEffects implements WeaponEffects {
     private @Nullable CombatSystem combat;
@@ -54,7 +54,7 @@ public final class StandardWeaponEffects implements WeaponEffects {
         CombatSystem attachedCombat = this.combat;
         OrderSystem attachedOrders = this.orders;
 
-        if (!(animated.getEntity() instanceof Unit unit) || attachedCombat == null || attachedOrders == null) {
+        if (!(animated.getEntity() instanceof Unit unit) || !unit.isInGame() || attachedCombat == null || attachedOrders == null) {
             return;
         }
 

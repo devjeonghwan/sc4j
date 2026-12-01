@@ -64,7 +64,7 @@ public final class DemoContent implements Closeable {
 
             content.register(schema);
 
-            return new DemoContent(pack, new DemoOrders(content, content.getNamespace()), content, schema);
+            return new DemoContent(pack, new DemoOrders(schema, content.getNamespace()), content, schema);
         } catch (IOException | RuntimeException exception) {
             IgnoreException.execute(
                     pack::close

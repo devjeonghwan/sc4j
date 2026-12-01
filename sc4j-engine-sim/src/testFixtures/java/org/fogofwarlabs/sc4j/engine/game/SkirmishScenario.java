@@ -8,13 +8,6 @@ import org.fogofwarlabs.sc4j.engine.animation.instruction.Jump;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.ShowFrame;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.Wait;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
-import org.fogofwarlabs.sc4j.engine.collision.StandardCollisionSystem;
-import org.fogofwarlabs.sc4j.engine.combat.*;
-import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
-import org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem;
-import org.fogofwarlabs.sc4j.engine.computer.ComputerSettings;
-import org.fogofwarlabs.sc4j.engine.computer.StandardComputerController;
-import org.fogofwarlabs.sc4j.engine.computer.StandardComputerPlayerSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.*;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
@@ -33,47 +26,23 @@ import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
 import org.fogofwarlabs.sc4j.engine.content.value.Footprint;
-import org.fogofwarlabs.sc4j.engine.economy.*;
-import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
-import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
-import org.fogofwarlabs.sc4j.engine.map.format.json.StandardMapData;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.movement.MotionModel;
-import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
-import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
-import org.fogofwarlabs.sc4j.engine.order.*;
-import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
-import org.fogofwarlabs.sc4j.engine.path.StandardPathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.production.BuildBehavior;
-import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
-import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
-import org.fogofwarlabs.sc4j.engine.production.RallyPoints;
-import org.fogofwarlabs.sc4j.engine.production.ResearchSystem;
-import org.fogofwarlabs.sc4j.engine.production.StandardConstructionSystem;
-import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
-import org.fogofwarlabs.sc4j.engine.production.StandardRallyPoints;
-import org.fogofwarlabs.sc4j.engine.production.StandardResearchSystem;
-import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
-import org.fogofwarlabs.sc4j.engine.projectile.StandardProjectileSystem;
+import org.fogofwarlabs.sc4j.engine.rules.StandardOrders;
+import org.fogofwarlabs.sc4j.engine.rules.StandardRuleset;
+import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
 import org.fogofwarlabs.sc4j.engine.rules.combat.SplashProfile;
 import org.fogofwarlabs.sc4j.engine.rules.combat.TargetFilter;
 import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.*;
-import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
-import org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
-import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerDefinition;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem;
-import org.fogofwarlabs.sc4j.engine.visibility.StandardVisibilitySystem;
-import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
+import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -81,7 +50,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Builds engine-only skirmish games over the engine default systems with the small content of two factions, the wardens and the raiders: each
+ * Builds engine-only skirmish games with the engine's standard ruleset ({@link StandardRuleset}) and the small content of two factions, the
+ * wardens and the raiders, with the standard order types ({@link StandardOrders}): each
  * has a worker, a town hall that is the drop-off and provides supply, a supply building, a production building, a melee and a ranged fighting
  * unit; both gather gold from neutral gold mines. The requirement graph: the production building needs a completed town hall, a building needs
  * a worker as its builder, a worker needs the town hall and a fighting unit the production building of its faction as its producer. A scout
@@ -152,12 +122,9 @@ public final class SkirmishScenario {
     private static final int MINIMUM_DAMAGE = FixedPointUtils.ONE / 2;
     private static final int CONSTRUCTION_REFUND_PERCENT = 75;
     private static final int CONSTRUCTION_START_PERCENT = 10;
-    private static final int FREE_POSITION_DISTANCE = 128;
+    private static final int FULL_PERCENT = 100;
     private static final int GATHER_AMOUNT = 8;
     private static final int GATHER_TIME = 24;
-    private static final int REACH = 6;
-    private static final int RESOURCE_SEARCH_RANGE = 640;
-    private static final int ARRIVAL_DISTANCE = 24;
     private static final int FIGURE_WAIT = 4;
     private static final int FIGURE_BLOCK_LENGTH = 3;
 
@@ -266,17 +233,7 @@ public final class SkirmishScenario {
     private final @NotNull WeaponType bow;
     private final @NotNull WeaponType club;
     private final @NotNull WeaponType sling;
-    private final @NotNull OrderType idle;
-    private final @NotNull OrderType guard;
-    private final @NotNull OrderType move;
-    private final @NotNull OrderType stop;
-    private final @NotNull OrderType attack;
-    private final @NotNull OrderType attackMove;
-    private final @NotNull OrderType patrol;
-    private final @NotNull OrderType holdPosition;
-    private final @NotNull OrderType gather;
-    private final @NotNull OrderType returnResources;
-    private final @NotNull OrderType build;
+    private final @NotNull StandardOrders orders;
     private final @NotNull UnitType goldMine;
     private final @NotNull UnitType keeper;
     private final @NotNull UnitType keep;
@@ -311,17 +268,7 @@ public final class SkirmishScenario {
         this.bow             = new WeaponType(ContentId.of("test", "bow"));
         this.club            = new WeaponType(ContentId.of("test", "club"));
         this.sling           = new WeaponType(ContentId.of("test", "sling"));
-        this.idle            = new OrderType(ContentId.of("test", "idle"));
-        this.guard           = new OrderType(ContentId.of("test", "guard"));
-        this.move            = new OrderType(ContentId.of("test", "move"));
-        this.stop            = new OrderType(ContentId.of("test", "stop"));
-        this.attack          = new OrderType(ContentId.of("test", "attack"));
-        this.attackMove      = new OrderType(ContentId.of("test", "attack-move"));
-        this.patrol          = new OrderType(ContentId.of("test", "patrol"));
-        this.holdPosition    = new OrderType(ContentId.of("test", "hold-position"));
-        this.gather          = new OrderType(ContentId.of("test", "gather"));
-        this.returnResources = new OrderType(ContentId.of("test", "return-resources"));
-        this.build           = new OrderType(ContentId.of("test", "build"));
+        this.orders          = StandardOrders.create("test");
         this.goldMine        = new UnitType(ContentId.of("test", "gold-mine"));
         this.keeper          = new UnitType(ContentId.of("test", "keeper"));
         this.keep            = new UnitType(ContentId.of("test", "keep"));
@@ -403,14 +350,14 @@ public final class SkirmishScenario {
      * @return the move order type
      */
     public @NotNull OrderType getMove() {
-        return this.move;
+        return this.orders.getMove();
     }
 
     /**
      * @return the patrol order type
      */
     public @NotNull OrderType getPatrol() {
-        return this.patrol;
+        return this.orders.getPatrol();
     }
 
     /**
@@ -491,91 +438,63 @@ public final class SkirmishScenario {
     }
 
     /**
-     * Creates the game definition builder of a skirmish on a map: the content, every engine default system, the tick phases and the start state
-     * of {@link #prepare} as an initializer; every game of it is played on the map, which the engine default populator puts into the game
-     * after the initializer. The standard trigger system runs the triggers of the map's {@link StandardMapData}, none for a map without it. The
-     * definition serves one game, since its harvest system is created with it.
+     * Creates the game definition builder of a skirmish on a map: the content and the standard ruleset with the scenario's numbers, every player
+     * starting with {@value #START_GOLD} gold; every game of it is played on the map, which the engine default populator puts into the game. The
+     * standard trigger system runs the triggers of the map's engine map format data, none for a map without it.
      *
      * @param map the map of the games
      * @return the builder, ready to build
      */
     public @NotNull GameDefinition.Builder createDefinition(@NotNull MapModel map) {
-        StandardMapData data = map.find(StandardMapData.KEY);
-
-        return this.createDefinition(map, data != null ? data.getTriggers() : List.of());
+        return this.createDefinition(map, this.createSettings().build());
     }
 
     /**
-     * Creates the game definition builder of a skirmish on a map with the given triggers of the standard trigger system, as
+     * Creates the game definition builder of a skirmish on a map with the given triggers instead of the map's, as
      * {@link #createDefinition(MapModel)} does.
      *
      * @param map      the map of the games
      * @param triggers the triggers of the standard trigger system
      * @return the builder, ready to build
      */
-    public @NotNull GameDefinition.Builder createDefinition(@NotNull MapModel map, @NotNull List<@NotNull TriggerDefinition> triggers) {
-        ComputerSettings settings = new ComputerSettings.Builder(this.gather, this.attackMove).build();
-        DeclarativeRequirements requirements = this.createRequirements();
-        StandardHarvestSystem harvest = new StandardHarvestSystem(REACH);
-        GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
-                .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, ORDER_LIMIT)
-                .setPoolCapacity(Projectile.KIND, PROJECTILE_LIMIT)
-                .setMaps(reference -> map)
-                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex())
-                .useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem())
-                .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(MOTION_MODEL))
-                .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(FREE_POSITION_DISTANCE))
-                .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem())
-                .useSystem(EconomySystem.KEY, context -> new StandardEconomySystem())
-                .useSystem(RequirementSystem.KEY, context -> new DeclarativeRequirementSystem(requirements))
-                .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setMinimumDamage(MINIMUM_DAMAGE).build())
-                .useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(MAXIMUM_FLIGHT_TIME, MOTION_MODEL))
-                .useSystem(RallyPoints.KEY, context -> new StandardRallyPoints(this.move))
-                .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(QUEUE_CAPACITY).build())
-                .useSystem(ResearchSystem.KEY, context -> new StandardResearchSystem())
-                .useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder()
-                        .setBuildOrder(this.build)
-                        .setConstructionRefundPercent(CONSTRUCTION_REFUND_PERCENT)
-                        .setConstructionStartPercent(CONSTRUCTION_START_PERCENT)
-                        .build())
-                .useSystem(HarvestSystem.KEY, context -> harvest)
-                .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
-                .useSystem(TriggerSystem.KEY, context -> new StandardTriggerSystem.Builder().addTriggers(triggers).build())
-                .useSystem(ComputerPlayerSystem.KEY,
-                           context -> new StandardComputerPlayerSystem(StandardComputerController.createFactory(settings), DECISION_INTERVAL))
-                .addHook(CollisionSystem.BLOCKING, HarvestSystem.KEY)
-                .addTickPhase(ComputerPlayerSystem.KEY)
-                .addTickPhase(OrderSystem.KEY)
-                .addTickPhase(ConstructionSystem.KEY)
-                .addTickPhase(ProductionSystem.KEY)
-                .addTickPhase(ResearchSystem.KEY)
-                .addTickPhase(MovementSystem.KEY)
-                .addTickPhase(CollisionSystem.KEY)
-                .addTickPhase(ProjectileSystem.KEY)
-                .addTickPhase(VisibilitySystem.KEY)
-                .addTickPhase(TriggerSystem.KEY)
-                .addInitializer(this::prepare);
-
-        this.registerContent(builder.getContent());
-
-        return builder;
+    public @NotNull GameDefinition.Builder createDefinition(@NotNull MapModel map, @NotNull List<@NotNull Trigger> triggers) {
+        return this.createDefinition(map, this.createSettings().addTriggers(triggers).setMapTriggers(mapModel -> List.of()).build());
     }
 
     /**
-     * Prepares a created game before its map is put into it: every unit type of the factions is available to every player and every player
-     * starts with the start gold. The definitions of {@link #createDefinition} run it as their initializer.
+     * Creates the settings of the standard ruleset with the scenario's numbers: its order types, pools, motion model, minimum damage, refunds,
+     * construction start, requirements and computer decision interval, and the start gold. A test changes them before it builds its definition
+     * ({@link #createDefinition(MapModel, StandardRulesetSettings)}).
      *
-     * @param game the game
+     * @return the created settings builder
      */
-    public void prepare(@NotNull Game game) {
-        for (int index = 0; index < game.getPlayerCount(); index++) {
-            for (UnitType type : game.getContent().getDefinition().getTypes(UnitType.KIND).getTypes()) {
-                game.getContent().getPlayerTable(UnitType.KIND).set(PlayerProperties.UNIT_AVAILABLE, game.getPlayer(index), type, true);
-            }
+    public StandardRulesetSettings.@NotNull Builder createSettings() {
+        return new StandardRulesetSettings.Builder(this.orders).setPoolCapacities(UNIT_LIMIT, ORDER_LIMIT, PROJECTILE_LIMIT)
+                                                               .setMotionModel(MOTION_MODEL)
+                                                               .setMinimumDamage(MINIMUM_DAMAGE)
+                                                               .setMaximumFlightTime(MAXIMUM_FLIGHT_TIME)
+                                                               .setQueueCapacity(QUEUE_CAPACITY)
+                                                               .setRefundPercents(FULL_PERCENT, FULL_PERCENT, CONSTRUCTION_REFUND_PERCENT)
+                                                               .setConstructionStartPercent(CONSTRUCTION_START_PERCENT)
+                                                               .setRequirements(this.createRequirements())
+                                                               .setDecisionInterval(DECISION_INTERVAL)
+                                                               .setStartResources(ResourceCost.of(this.gold, START_GOLD));
+    }
 
-            game.getSystem(EconomySystem.KEY).setAmount(game.getPlayer(index), this.gold, START_GOLD);
-        }
+    /**
+     * Creates the game definition builder of a skirmish on a map with the standard ruleset of given settings and the scenario's content.
+     *
+     * @param map      the map of the games
+     * @param settings the settings of the standard ruleset
+     * @return the builder, ready to build
+     */
+    public @NotNull GameDefinition.Builder createDefinition(@NotNull MapModel map, @NotNull StandardRulesetSettings settings) {
+        GameDefinition.Builder builder = new GameDefinition.Builder().setMaps(reference -> map);
+
+        new StandardRuleset(settings).define(builder);
+        this.registerContent(builder.getContent());
+
+        return builder;
     }
 
     private @NotNull DeclarativeRequirements createRequirements() {
@@ -605,10 +524,7 @@ public final class SkirmishScenario {
         content.setAnimations(new AnimationLibrary(List.of(), List.of(this.figureProgram), List.of(this.figureSet)));
         content.register(this.figure, new TypeDefinition.Builder<>(VisualType.KIND).set(VisualProperties.ANIMATION_SET, this.figureSet).build());
 
-        for (OrderType order : List.of(this.idle, this.guard, this.move, this.stop, this.attack, this.attackMove, this.patrol, this.holdPosition,
-                                       this.gather, this.returnResources, this.build)) {
-            content.register(order);
-        }
+        this.orders.register(content);
 
         content.register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 320)
                                                                                       .set(MotionProperties.ACCELERATION, 64)
@@ -665,7 +581,7 @@ public final class SkirmishScenario {
         content.register(this.scout, this.createBox(5).set(UnitProperties.MOTION_PROFILE, this.runner)
                                                       .set(UnitProperties.HIT_POINTS, 30)
                                                       .set(UnitProperties.SIGHT_RANGE, 9 * TILE_SIZE)
-                                                      .set(UnitProperties.IDLE_ORDER, this.idle)
+                                                      .set(UnitProperties.IDLE_ORDER, this.orders.getIdle())
                                                       .build());
     }
 
@@ -673,7 +589,7 @@ public final class SkirmishScenario {
                                  @NotNull UnitType supply, @NotNull UnitType producer, @NotNull UnitType melee, @NotNull UnitType ranged,
                                  @NotNull MotionProfile motionProfile, @NotNull WeaponType meleeWeapon, @NotNull WeaponType rangedWeapon) {
         content.register(worker, this.createUnit(faction, motionProfile, 6, 40, 50, 60).add(UnitProperties.TAGS, UnitTag.WORKER)
-                                                                                       .set(UnitProperties.IDLE_ORDER, this.idle)
+                                                                                       .set(UnitProperties.IDLE_ORDER, this.orders.getIdle())
                                                                                        .build());
         content.register(hall, this.createBuilding(faction, 3, 600, 400, 600).add(UnitProperties.TAGS, UnitTag.RESOURCE_DEPOT)
                                                                              .set(UnitProperties.CAPACITY_PROVIDED, TypeAmounts.of(this.supply, 10))
@@ -708,7 +624,7 @@ public final class SkirmishScenario {
                                                                     int cost, int buildTime) {
         return this.createUnit(faction, motionProfile, 7, hitPoints, cost, buildTime).set(UnitProperties.CAPACITY_USED, TypeAmounts.of(this.supply, 2))
                    .set(UnitProperties.TARGET_ACQUISITION_RANGE, 160)
-                   .set(UnitProperties.IDLE_ORDER, this.guard);
+                   .set(UnitProperties.IDLE_ORDER, this.orders.getGuard());
     }
 
     private @NotNull TypeDefinition.Builder<UnitType> createBuilding(@NotNull Faction faction, int tiles, int hitPoints, int cost, int buildTime) {
@@ -729,21 +645,5 @@ public final class SkirmishScenario {
                                                             .set(WeaponProperties.COOLDOWN, cooldown)
                                                             .set(WeaponProperties.MAXIMUM_RANGE, range)
                                                             .set(WeaponProperties.TARGETS, new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build());
-    }
-
-    private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext>> behaviors) {
-        CombatSystem combat = game.getSystem(CombatSystem.KEY);
-        HarvestSystem harvest = game.getSystem(HarvestSystem.KEY);
-
-        behaviors.register(this.guard, new GuardBehavior(combat, this.attack));
-        behaviors.register(this.attack, new AttackBehavior(combat));
-        behaviors.register(this.move, new MoveBehavior(ARRIVAL_DISTANCE));
-        behaviors.register(this.stop, new StopBehavior());
-        behaviors.register(this.attackMove, new AttackMoveBehavior(combat, ARRIVAL_DISTANCE));
-        behaviors.register(this.patrol, new PatrolBehavior(game, combat, ARRIVAL_DISTANCE));
-        behaviors.register(this.holdPosition, new HoldPositionBehavior(combat));
-        behaviors.register(this.gather, new GatherBehavior(harvest, this.returnResources, RESOURCE_SEARCH_RANGE));
-        behaviors.register(this.returnResources, new ReturnResourcesBehavior(harvest, this.gather));
-        behaviors.register(this.build, new BuildBehavior(game.getSystem(ConstructionSystem.KEY), REACH, true));
     }
 }

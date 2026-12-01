@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplay;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
@@ -57,8 +58,8 @@ final class DemoReplayTest {
             }
 
             sink.submit(player, this.orders.getOrderCommand(),
-                        this.orders.getOrderCommand().create(game, worker, this.orders.getMove(), TARGETS[this.next * 2], TARGETS[this.next * 2 + 1],
-                                                             null, this.next == 1));
+                        this.orders.getOrderCommand().create(game, worker, this.orders.getMove(),
+                                                             OrderTarget.ofPoint(TARGETS[this.next * 2], TARGETS[this.next * 2 + 1]), this.next == 1));
             this.next++;
         }
     }

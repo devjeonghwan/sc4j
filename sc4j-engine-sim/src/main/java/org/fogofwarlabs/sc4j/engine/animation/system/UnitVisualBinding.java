@@ -18,10 +18,11 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Binds the units to the animation system, the engine default: a unit shows the visual of its unit type ({@link UnitProperties#VISUAL}) and
- * plays, in this order of precedence, {@link AnimationKind#CONSTRUCT} while it is under construction, {@link AnimationKind#ATTACK} while the
- * target unit of its order is one it can attack in its range, {@link AnimationKind#WALK} while it moves (its current speed is above {@code 0})
- * and {@link AnimationKind#IDLE} otherwise. A game without combat or order system has no attacking units, one without movement system no
- * walking units. A unit that is not in the game ({@link UnitLifecycleState#REMOVED}) shows nothing.
+ * plays, in this order of precedence, {@link AnimationKind#DEATH} while it is dying ({@link UnitLifecycleState#DYING}),
+ * {@link AnimationKind#CONSTRUCT} while it is under construction, {@link AnimationKind#ATTACK} while the target unit of its order is one it can
+ * attack in its range, {@link AnimationKind#WALK} while it moves (its current speed is above {@code 0}) and {@link AnimationKind#IDLE} otherwise.
+ * A game without combat or order system has no attacking units, one without movement system no walking units. A removed unit
+ * ({@link UnitLifecycleState#REMOVED}) shows nothing.
  */
 public final class UnitVisualBinding implements VisualBinding<Unit> {
     private @Nullable TypeTable<UnitType> unitTypes;
@@ -69,7 +70,7 @@ public final class UnitVisualBinding implements VisualBinding<Unit> {
      * Returns the visual of the unit's type.
      *
      * @param unit the allocated unit
-     * @return the visual type, or {@code null} for a unit without type, without visual or not in the game
+     * @return the visual type, or {@code null} for a unit without type, without visual or removed
      * @throws IllegalStateException if the binding is not attached
      */
     @Override
@@ -99,6 +100,10 @@ public final class UnitVisualBinding implements VisualBinding<Unit> {
      */
     @Override
     public @NotNull AnimationKind selectAnimation(@NotNull Unit unit) {
+        if (unit.getLifecycleState() == UnitLifecycleState.DYING) {
+            return AnimationKind.DEATH;
+        }
+
         if (unit.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION) {
             return AnimationKind.CONSTRUCT;
         }

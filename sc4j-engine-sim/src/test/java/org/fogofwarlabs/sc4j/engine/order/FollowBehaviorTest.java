@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
@@ -57,7 +58,7 @@ final class FollowBehaviorTest {
         Unit target = this.createUnit(game, this.soldier, 200, 40);
         Unit follower = this.createUnit(game, this.soldier, 20, 40);
 
-        orders.issue(follower, this.follow, 0, 0, target);
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(follower, this.follow, OrderTarget.ofUnit(target), false));
 
         for (int tick = 0; tick < FRAME_LIMIT; tick++) {
             simulation.tick();
@@ -77,7 +78,8 @@ final class FollowBehaviorTest {
         Unit target = this.createUnit(game, this.transport, 200, 40);
         Unit follower = this.createUnit(game, this.soldier, 20, 40);
 
-        orders.issue(follower, this.follow, 0, 0, target);
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(follower, this.follow, OrderTarget.ofUnit(target), false));
+
         simulation.tick();
 
         Assertions.assertSame(this.enter, orders.getOrderType(follower));
@@ -92,7 +94,7 @@ final class FollowBehaviorTest {
         Simulation simulation = new Simulation(game);
         Unit follower = this.createUnit(game, this.soldier, 20, 40);
 
-        orders.issue(follower, this.follow, 0, 0, null);
+        orders.assignOrder(follower, this.follow, OrderTarget.NONE);
         simulation.tick();
 
         Assertions.assertSame(this.guard, orders.getOrderType(follower));
@@ -156,7 +158,7 @@ final class FollowBehaviorTest {
                 return false;
             }
 
-            orders.issue(unit, this.enter, 0, 0, target);
+            orders.assignOrder(unit, this.enter, OrderTarget.ofUnit(target));
 
             return true;
         };

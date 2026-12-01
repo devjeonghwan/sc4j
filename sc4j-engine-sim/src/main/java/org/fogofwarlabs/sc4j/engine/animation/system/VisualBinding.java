@@ -13,7 +13,8 @@ import org.jetbrains.annotations.Nullable;
  * bindings are {@link UnitVisualBinding} and {@link ProjectileVisualBinding}; a game binds its own kinds the same way, for example its effect
  * entities or the images of its overlay hierarchy.
  * <p>
- * Determinism contract: the system asks the binding once per tick for each allocated entity of the kind, in pool order; the binding reads game
+ * Determinism contract: the system asks the binding once per tick for each allocated entity of the kind, in pool order, then for each retired
+ * entity (a dying unit, {@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#getFirstRetired()}), in retire order; the binding reads game
  * state only, changes nothing and draws no random value.
  *
  * @param <E> the entity type of the kind
@@ -36,7 +37,7 @@ public interface VisualBinding<E extends Entity> {
     /**
      * Finds the visual type an entity shows, usually the one its type names.
      *
-     * @param entity the allocated entity
+     * @param entity the allocated or retired entity
      * @return the visual type, or {@code null} for an entity without visual
      */
     @Nullable VisualType findVisualType(@NotNull E entity);
@@ -45,7 +46,7 @@ public interface VisualBinding<E extends Entity> {
      * Selects the animation an entity plays from what it does. The system starts it when it differs from the running one, and plays
      * {@link AnimationKind#IDLE} instead of an animation its set does not have.
      *
-     * @param entity the allocated entity with a visual
+     * @param entity the allocated or retired entity with a visual
      * @return the kind, or {@code null} to leave the animation to the game ({@link AnimationSystem#play})
      */
     @Nullable AnimationKind selectAnimation(@NotNull E entity);

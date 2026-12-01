@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
+import org.fogofwarlabs.sc4j.engine.content.definition.OrderProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
@@ -11,13 +14,18 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Issues, queues and finishes the orders of units and dispatches the current order each tick. Commands, abilities, combat,
- * production and computer players issue and finish orders here; what an order does is the {@link OrderBehavior} the mod
- * registers per order type in the order system's {@link OrderRegistry}.
+ * Issues, queues and finishes the orders of units and dispatches the current order each tick. Players' commands and computer players give
+ * orders through the player actions ({@link PlayerActions#issueOrder}), which check the owner and then {@link #issue} here; behaviors, combat,
+ * production and construction move a unit to its next order by their own rules ({@link #assignOrder}); what an order does is the
+ * {@link OrderBehavior} the mod registers per order type in the order system's {@link OrderRegistry}.
+ * <p>
+ * An order is aimed at an {@link OrderTarget}: nothing, a point, a unit, or both. {@link #issue} and {@link #checkOrder} run the system's
+ * {@link OrderValidator} (the requirement to issue the order, whether it may be queued, whether the current order may be interrupted, whether the
+ * target has what the order type's {@link OrderProperties#TARGET_KIND} needs), so every caller is refused by the same rules.
  * <p>
  * The order state of a unit is kept by the order system, in unit columns it declares: the current order type ({@link #getOrderType}), its
- * target point and target unit, and the queue of the orders that follow it ({@link #getQueuedOrderCount}). A target is a point, a unit or
- * both; positions are world units. The engine default is
+ * target point and target unit, and the queue of the orders that follow it ({@link #getQueuedOrderCount}). The system keeps of a target what the
+ * order type's target kind takes; positions are world units. The engine default is
  * {@link StandardOrderSystem}; a game without order system gets {@link NoOrders}, under which no unit takes an order. The system is the tick phase
  * the mod lists where the units' orders run.
  * <p>
@@ -95,27 +103,37 @@ public interface OrderSystem extends GameSystem, TickPhase {
 
 
     /**
-     * Replaces a unit's orders with one order, which becomes the current order.
+     * Checks whether a unit may take an order now, by the system's {@link OrderValidator}, without giving it.
      *
-     * @param unit       the unit
-     * @param orderType  the order type
-     * @param targetX    the x coordinate of the target point
-     * @param targetY    the y coordinate of the target point
-     * @param targetUnit the target unit, or {@code null}
+     * @param unit      the unit
+     * @param orderType the order type
+     * @param target    what the order is aimed at
+     * @param queued    whether the order would be appended after the unit's orders instead of replacing them
+     * @return {@link ActionVerdict#ALLOWED} if the unit would take the order, else why not
      */
-    void issue(@NotNull Unit unit, @NotNull OrderType orderType, int targetX, int targetY, @Nullable Unit targetUnit);
+    @NotNull ActionVerdict checkOrder(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued);
 
     /**
-     * Appends an order after a unit's queued orders.
+     * Gives a unit an order after checking it ({@link #checkOrder}): the order replaces the unit's orders and becomes current, or with
+     * {@code queued} is appended after them.
      *
-     * @param unit       the unit
-     * @param orderType  the order type
-     * @param targetX    the x coordinate of the target point
-     * @param targetY    the y coordinate of the target point
-     * @param targetUnit the target unit, or {@code null}
-     * @return {@code true} if the order was queued, {@code false} if the queue is full
+     * @param unit      the unit
+     * @param orderType the order type
+     * @param target    what the order is aimed at
+     * @param queued    whether the order is appended after the unit's orders instead of replacing them
+     * @return {@link ActionVerdict#ALLOWED} if the order was given, {@link ActionVerdict#QUEUE_FULL} if no queued order is left, else why not
      */
-    boolean queue(@NotNull Unit unit, @NotNull OrderType orderType, int targetX, int targetY, @Nullable Unit targetUnit);
+    @NotNull ActionVerdict issue(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued);
+
+    /**
+     * Replaces a unit's orders with an order the game's rules chose, without checking it: a behavior or a system moves a unit to its next order
+     * through it (a worker that returns its load, a fighter that attacks what came near, a new unit that goes to its rally point).
+     *
+     * @param unit      the unit
+     * @param orderType the order type
+     * @param target    what the order is aimed at
+     */
+    void assignOrder(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target);
 
     /**
      * Ends a unit's current order; the next queued order, or the idle order of the unit's type, becomes current.

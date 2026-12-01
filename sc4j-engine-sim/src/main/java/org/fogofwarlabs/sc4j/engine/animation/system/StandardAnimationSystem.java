@@ -43,8 +43,9 @@ import java.util.List;
  * The services belong to one game, so the system factory creates them for each game.
  * <p>
  * Each {@link VisualBinding} names a kind the system animates; the system declares the visual columns of that kind ({@link VisualState}) when
- * the game has a pool of it. Every tick the phase goes through the bound kinds in binding order and the used slots of each pool in pool order,
- * taking the next slot before each entity, so an update may free its own entity. For each entity it gives the entity the visual type the binding
+ * the game has a pool of it. Every tick the phase goes through the bound kinds in binding order, the used slots of each pool in pool order and
+ * then its retired slots in retire order (the dying units, which play their death), taking the next slot before each entity, so an update may
+ * free its own entity. For each entity it gives the entity the visual type the binding
  * finds (a new visual type starts at frame {@code 0} without animation, which is how a new or reused slot gets its visual), starts the
  * animation the binding selects when it differs from the started one ({@link AnimationKind#IDLE} for a kind the entity's set does not have), and
  * updates the entity's program. The set of an entity is the set its visual type names ({@link VisualProperties#ANIMATION_SET}).
@@ -332,7 +333,7 @@ public final class StandardAnimationSystem implements AnimationSystem {
     /**
      * Runs this phase of the current tick.
      * <p>
-     * Gives every used slot of every bound kind its visual and animation and updates its program, as the class description says.
+     * Gives every used and retired slot of every bound kind its visual and animation and updates its program, as the class description says.
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached, or an update fails
@@ -355,24 +356,42 @@ public final class StandardAnimationSystem implements AnimationSystem {
 
         while (entity != null) {
             E next = pool.getNextUsed(entity);
-            VisualType type = binding.findVisualType(entity);
 
-            if (type != state.getVisualType(entity)) {
-                state.setVisualType(entity, type);
-            }
-
-            if (type != null) {
-                AnimationKind selected = binding.selectAnimation(entity);
-
-                if (selected != null) {
-                    this.select(attachedRunner, state, entity, type, selected);
-                }
-
-                attachedRunner.update(state, entity);
-            }
+            this.animate(attachedRunner, binding, state, entity);
 
             entity = next;
         }
+
+        entity = pool.getFirstRetired();
+
+        while (entity != null) {
+            E next = pool.getNextRetired(entity);
+
+            this.animate(attachedRunner, binding, state, entity);
+
+            entity = next;
+        }
+    }
+
+    private <E extends Entity> void animate(@NotNull AnimationRunner attachedRunner, @NotNull VisualBinding<E> binding, @NotNull VisualState state,
+                                            @NotNull E entity) {
+        VisualType type = binding.findVisualType(entity);
+
+        if (type != state.getVisualType(entity)) {
+            state.setVisualType(entity, type);
+        }
+
+        if (type == null) {
+            return;
+        }
+
+        AnimationKind selected = binding.selectAnimation(entity);
+
+        if (selected != null) {
+            this.select(attachedRunner, state, entity, type, selected);
+        }
+
+        attachedRunner.update(state, entity);
     }
 
     private void select(@NotNull AnimationRunner attachedRunner, @NotNull VisualState state, @NotNull Entity entity, @NotNull VisualType type,

@@ -16,22 +16,15 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.map.MapLoader;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.PreplacedUnit;
+import org.fogofwarlabs.sc4j.engine.map.RectangleRegion;
 import org.fogofwarlabs.sc4j.engine.map.StartLocation;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.map.grid.IsometricGridTopology;
 import org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayer;
-import org.fogofwarlabs.sc4j.engine.trigger.ActionRecord;
-import org.fogofwarlabs.sc4j.engine.trigger.Comparison;
-import org.fogofwarlabs.sc4j.engine.trigger.ConditionRecord;
-import org.fogofwarlabs.sc4j.engine.trigger.PlayerSelector;
-import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerActionUtils;
-import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerConditionUtils;
-import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem;
 import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerUtils;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerArea;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerDefinition;
+import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -66,18 +59,17 @@ import java.util.Set;
  * <li>{@code startLocations}: objects with {@code slot}, {@code x}, {@code y}.</li> <li>{@code units}: preplaced units, objects with {@code type},
  * {@code slot}, {@code x}, {@code y}.</li> <li>{@code resources}: resource containers, objects with {@code type}, {@code kind}, {@code amount},
  * {@code x}, {@code y}, preplaced units of the neutral slot that come before the {@code units}.</li> <li>{@code locations}: objects with
- * {@code name}, {@code left}, {@code top}, {@code right}, {@code bottom} (world units, inclusive).</li> <li>{@code victory}:
+ * {@code name}, {@code left}, {@code top}, {@code right}, {@code bottom} (world units, inclusive), read as {@link RectangleRegion}s.</li>
+ * <li>{@code victory}:
  * {@code "annihilation"}, {@code "elimination"} or {@code "none"} (default): the triggers of {@link StandardTriggerUtils} that come before the
  * map's own.</li> <li>{@code content}: optional content settings, an object from kind names to objects from type ids to objects from property
  * names to values, like the content file of a pack ({@link org.fogofwarlabs.sc4j.engine.pack.PackContentReader}): each value replaces the initial
  * value of the property of the type in every game of the map.</li> <li>{@code playerContent}: optional per-player settings, objects with
  * {@code slot} and, like {@code content}, kind names to type ids to per-player property names to values, such as
  * {@code "units": {"demo:pikeward": {"available": false}}}.</li> <li>{@code triggers}: objects with {@code players} ({@code "all"} or an array
- * of slots), {@code repeating} (default {@code false}), {@code conditions} and {@code actions}. A condition or action names its {@code type}
- * (a name of {@link StandardTriggerConditionUtils#findType} or {@link StandardTriggerActionUtils#findType}) and its operands: {@code player} and
- * {@code targetPlayer} ({@code "current"}, the default, or a slot), {@code unitType}, {@code unitTag} (the content id of a {@link UnitTag}, such
- * as {@code "sc4j:structure"}), {@code location} (a location name), {@code resourceKind}, {@code comparison} (a name of {@link Comparison}:
- * {@code "at-least"}, the default, {@code "at-most"} or {@code "exactly"}), {@code amount}, {@code timer} and {@code text}.</li>
+ * of slots), {@code repeating} (default {@code false}), {@code conditions} and {@code actions}. A condition or action names its {@code type},
+ * a name of the loader's {@link JsonTriggerTypes} (by default {@link JsonTriggerTypes#STANDARD}, which lists the standard types and their
+ * fields), and the fields its reader reads ({@link JsonTriggerFields}); the loader builds the condition and action objects.</li>
  * </ul>
  * Positions are world units and must lie in a cell of the map.
  * <p>
@@ -119,12 +111,9 @@ public final class JsonMapLoader implements MapLoader {
      * The value of {@code players} that names every player that is not neutral.
      */
     private static final @NotNull String ALL_PLAYERS = "all";
-    /**
-     * The value of a player operand that names the player whose triggers run.
-     */
-    private static final @NotNull String CURRENT_PLAYER = "current";
 
     private final @NotNull ContentSchema schema;
+    private final @NotNull JsonTriggerTypes triggerTypes;
 
     /**
      * Creates a {@link JsonMapLoader} instance over a content schema: the kinds and properties the content settings of a map may name, and the
@@ -134,7 +123,19 @@ public final class JsonMapLoader implements MapLoader {
      * @param schema the content schema, which also resolves the types
      */
     public JsonMapLoader(@NotNull ContentSchema schema) {
-        this.schema = schema;
+        this(schema, JsonTriggerTypes.STANDARD);
+    }
+
+    /**
+     * Creates a {@link JsonMapLoader} instance over a content schema and the trigger types of a game: the standard ones with the game's own
+     * ({@link JsonTriggerTypes#createStandardBuilder()}).
+     *
+     * @param schema       the content schema, which also resolves the types
+     * @param triggerTypes the condition and action types the map's triggers may name
+     */
+    public JsonMapLoader(@NotNull ContentSchema schema, @NotNull JsonTriggerTypes triggerTypes) {
+        this.schema       = schema;
+        this.triggerTypes = triggerTypes;
     }
 
     /**
@@ -173,8 +174,8 @@ public final class JsonMapLoader implements MapLoader {
         TerrainGrid terrain = this.readTerrain(map);
         GridTopology topology = terrain.getTileGrid();
         int neutralSlot = requireSlot(map.getInt("neutralSlot"), map.getLocation("neutralSlot"));
-        List<TriggerArea> locations = this.readLocations(map, topology);
-        List<TriggerDefinition> triggers = new ArrayList<>(this.readVictory(map));
+        List<RectangleRegion> locations = this.readLocations(map, topology);
+        List<Trigger> triggers = new ArrayList<>(this.readVictory(map));
         List<?> elements = map.getArray("triggers");
 
         for (int index = 0; index < elements.size(); index++) {
@@ -351,9 +352,9 @@ public final class JsonMapLoader implements MapLoader {
         }
     }
 
-    private @NotNull List<@NotNull TriggerArea> readLocations(@NotNull JsonObjectReader map, @NotNull GridTopology topology) throws IOException {
+    private @NotNull List<@NotNull RectangleRegion> readLocations(@NotNull JsonObjectReader map, @NotNull GridTopology topology) throws IOException {
         List<?> elements = map.getArray("locations");
-        List<TriggerArea> locations = new ArrayList<>();
+        List<RectangleRegion> locations = new ArrayList<>();
         int mapWidth = topology.getWorldWidth();
         int mapHeight = topology.getWorldHeight();
 
@@ -370,19 +371,19 @@ public final class JsonMapLoader implements MapLoader {
                                                 element.getLocation(), left, top, right, bottom, mapWidth, mapHeight);
             }
 
-            for (TriggerArea location : locations) {
+            for (RectangleRegion location : locations) {
                 if (location.getName().equals(name)) {
                     throw Exceptions.newIOException("{0}: the location name {1} is used twice.", element.getLocation("name"), name);
                 }
             }
 
-            locations.add(new TriggerArea(name, left, top, right, bottom));
+            locations.add(new RectangleRegion(name, left, top, right, bottom));
         }
 
         return locations;
     }
 
-    private @NotNull List<@NotNull TriggerDefinition> readVictory(@NotNull JsonObjectReader map) throws IOException {
+    private @NotNull List<@NotNull Trigger> readVictory(@NotNull JsonObjectReader map) throws IOException {
         String victory = map.findText("victory");
 
         if (victory == null || victory.equals("none")) {
@@ -396,8 +397,8 @@ public final class JsonMapLoader implements MapLoader {
         };
     }
 
-    private @NotNull TriggerDefinition readTrigger(@NotNull JsonObjectReader trigger, @NotNull List<@NotNull TriggerArea> locations) throws IOException {
-        TriggerDefinition.Builder builder = new TriggerDefinition.Builder().setRepeating(trigger.getBoolean("repeating", false));
+    private @NotNull Trigger readTrigger(@NotNull JsonObjectReader trigger, @NotNull List<@NotNull RectangleRegion> locations) throws IOException {
+        Trigger.Builder builder = new Trigger.Builder().setRepeating(trigger.getBoolean("repeating", false));
         Object players = trigger.get("players");
 
         if (ALL_PLAYERS.equals(players)) {
@@ -420,60 +421,29 @@ public final class JsonMapLoader implements MapLoader {
         List<?> actions = trigger.getArray("actions");
 
         for (int index = 0; index < conditions.size(); index++) {
-            builder.addCondition(this.readCondition(JsonObjectReader.of(conditions.get(index), trigger.getLocation("conditions") + "[" + index + "]"),
-                                                    locations));
+            JsonObjectReader condition = JsonObjectReader.of(conditions.get(index), JsonObjectReader.getElementLocation(trigger.getLocation("conditions"),
+                                                                                                                       index));
+            JsonConditionReader reader = this.triggerTypes.findCondition(condition.getText("type"));
+
+            if (reader == null) {
+                throw Exceptions.newIOException("{0}: unknown condition type {1}.", condition.getLocation("type"), condition.getText("type"));
+            }
+
+            builder.addCondition(reader.read(new JsonTriggerFields(condition, this::findType, locations)));
         }
 
         for (int index = 0; index < actions.size(); index++) {
-            builder.addAction(this.readAction(JsonObjectReader.of(actions.get(index), trigger.getLocation("actions") + "[" + index + "]"), locations));
+            JsonObjectReader action = JsonObjectReader.of(actions.get(index), JsonObjectReader.getElementLocation(trigger.getLocation("actions"), index));
+            JsonActionReader reader = this.triggerTypes.findAction(action.getText("type"));
+
+            if (reader == null) {
+                throw Exceptions.newIOException("{0}: unknown action type {1}.", action.getLocation("type"), action.getText("type"));
+            }
+
+            builder.addAction(reader.read(new JsonTriggerFields(action, this::findType, locations)));
         }
 
         return builder.build();
-    }
-
-    private @NotNull ConditionRecord readCondition(@NotNull JsonObjectReader condition, @NotNull List<@NotNull TriggerArea> locations) throws IOException {
-        int type = StandardTriggerConditionUtils.findType(condition.getText("type"));
-        String unitType = condition.findText("unitType");
-        String unitTagId = condition.findText("unitTag");
-        UnitTag unitTag = unitTagId != null ? this.findType(UnitTag.KIND, unitTagId, condition.getLocation("unitTag")) : null;
-        String resourceKind = condition.findText("resourceKind");
-        String comparison = condition.findText("comparison");
-
-        if (type == StandardTriggerConditionUtils.NO_TYPE) {
-            throw Exceptions.newIOException("{0}: unknown condition type {1}.", condition.getLocation("type"), condition.getText("type"));
-        }
-
-        return new ConditionRecord.Builder(type).setPlayer(readPlayer(condition, "player"))
-                                                .setUnitType(unitType != null ? this.findUnitType(unitType, condition.getLocation("unitType")) : null)
-                                                .setUnitTag(unitTag)
-                                                .setArea(findArea(condition, locations))
-                                                .setResourceKind(resourceKind != null ? this.findResourceKind(resourceKind,
-                                                                                                              condition.getLocation("resourceKind"))
-                                                                                      : null)
-                                                .setComparison(comparison != null ? readComparison(comparison, condition.getLocation("comparison"))
-                                                                                  : Comparison.AT_LEAST)
-                                                .setAmount(condition.getInt("amount", 0))
-                                                .setTimer(readTimer(condition))
-                                                .build();
-    }
-
-    private @NotNull ActionRecord readAction(@NotNull JsonObjectReader action, @NotNull List<@NotNull TriggerArea> locations) throws IOException {
-        int type = StandardTriggerActionUtils.findType(action.getText("type"));
-        String unitType = action.findText("unitType");
-        String text = action.findText("text");
-
-        if (type == StandardTriggerActionUtils.NO_TYPE) {
-            throw Exceptions.newIOException("{0}: unknown action type {1}.", action.getLocation("type"), action.getText("type"));
-        }
-
-        return new ActionRecord.Builder(type).setPlayer(readPlayer(action, "player"))
-                                             .setTargetPlayer(readPlayer(action, "targetPlayer"))
-                                             .setUnitType(unitType != null ? this.findUnitType(unitType, action.getLocation("unitType")) : null)
-                                             .setArea(findArea(action, locations))
-                                             .setAmount(action.getInt("amount", ActionRecord.ALL_UNITS))
-                                             .setTimer(readTimer(action))
-                                             .setText(text != null ? text : "")
-                                             .build();
     }
 
     private @NotNull UnitType findUnitType(@NotNull String name, @NotNull String location) throws IOException {
@@ -590,52 +560,6 @@ public final class JsonMapLoader implements MapLoader {
         } else {
             settings.setPlayer(slot, type, property, read);
         }
-    }
-
-    private static @NotNull Comparison readComparison(@NotNull String name, @NotNull String location) throws IOException {
-        Comparison comparison = Comparison.find(name);
-
-        if (comparison == null) {
-            throw Exceptions.newIOException("{0}: unknown comparison {1}.", location, name);
-        }
-
-        return comparison;
-    }
-
-    private static @Nullable TriggerArea findArea(@NotNull JsonObjectReader record, @NotNull List<@NotNull TriggerArea> locations) throws IOException {
-        String name = record.findText("location");
-
-        if (name == null) {
-            return null;
-        }
-
-        for (TriggerArea location : locations) {
-            if (location.getName().equals(name)) {
-                return location;
-            }
-        }
-
-        throw Exceptions.newIOException("{0}: unknown location {1}.", record.getLocation("location"), name);
-    }
-
-    private static @NotNull PlayerSelector readPlayer(@NotNull JsonObjectReader record, @NotNull String field) throws IOException {
-        Object value = record.get(field);
-
-        if (value == null || CURRENT_PLAYER.equals(value)) {
-            return PlayerSelector.CURRENT;
-        }
-
-        return PlayerSelector.ofSlot(requireSlot(JsonObjectReader.toInt(value, record.getLocation(field)), record.getLocation(field)));
-    }
-
-    private static int readTimer(@NotNull JsonObjectReader record) throws IOException {
-        int timer = record.getInt("timer", 0);
-
-        if (timer < 0 || timer >= StandardTriggerSystem.TIMER_COUNT) {
-            throw Exceptions.newIOException("{0}: no timer {1}.", record.getLocation("timer"), timer);
-        }
-
-        return timer;
     }
 
     /**

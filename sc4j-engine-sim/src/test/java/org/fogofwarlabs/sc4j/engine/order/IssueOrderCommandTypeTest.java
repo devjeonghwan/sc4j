@@ -29,6 +29,8 @@ import java.io.IOException;
  */
 final class IssueOrderCommandTypeTest {
     private static final int COMMAND_ID = 3;
+    private static final int FLAGS_OFFSET = 6;
+    private static final int UNKNOWN_FLAG = 4;
 
     private final @NotNull MotionProfile walker;
     private final @NotNull OrderType move;
@@ -47,7 +49,7 @@ final class IssueOrderCommandTypeTest {
         Game game = this.createGame();
         Unit unit = this.createUnit(game, 0);
         Unit target = this.createUnit(game, 1);
-        IssueOrderCommand command = this.commands.create(game, unit, this.move, -5, 700, target, true);
+        IssueOrderCommand command = this.commands.create(game, unit, this.move, OrderTarget.of(-5, 700, target), true);
         CommandOutput output = new CommandOutput();
 
         this.commands.write(command, output);
@@ -59,12 +61,13 @@ final class IssueOrderCommandTypeTest {
         Assertions.assertEquals(COMMAND_ID, this.commands.getId());
         Assertions.assertEquals(command.getUnit(), read.getUnit());
         Assertions.assertEquals(game.getContent().getTable(OrderType.KIND).indexOf(this.move), read.getOrderTypeIndex());
+        Assertions.assertTrue(read.hasTargetPoint());
         Assertions.assertEquals(-5, read.getTargetX());
         Assertions.assertEquals(700, read.getTargetY());
         Assertions.assertEquals(game.getPool(Unit.KIND).createRef(target), read.getTargetUnit());
         Assertions.assertTrue(read.isQueued());
 
-        payload[payload.length - 1] = 2;
+        payload[FLAGS_OFFSET] = UNKNOWN_FLAG;
 
         Assertions.assertThrows(IOException.class, () -> this.commands.read(new CommandInput(payload)));
     }
@@ -77,26 +80,26 @@ final class IssueOrderCommandTypeTest {
         Unit unit = this.createUnit(game, 0);
         Unit other = this.createUnit(game, 1);
 
-        this.commands.execute(game, game.getPlayer(1), this.commands.create(game, unit, this.move, 90, 90, null, false));
+        this.commands.execute(game, game.getPlayer(1), this.commands.create(game, unit, this.move, OrderTarget.ofPoint(90, 90), false));
 
         Assertions.assertNull(orders.getOrderType(unit));
 
-        this.commands.execute(game, game.getPlayer(0), this.commands.create(game, unit, this.move, 90, 90, other, false));
+        this.commands.execute(game, game.getPlayer(0), this.commands.create(game, unit, this.move, OrderTarget.of(90, 90, other), false));
 
         Assertions.assertSame(this.move, orders.getOrderType(unit));
         Assertions.assertSame(other, orders.getOrderTargetUnit(unit));
         Assertions.assertEquals(90, motion.getMovementDestinationX(unit));
 
-        this.commands.execute(game, game.getPlayer(0), this.commands.create(game, unit, this.move, 40, 40, null, true));
+        this.commands.execute(game, game.getPlayer(0), this.commands.create(game, unit, this.move, OrderTarget.ofPoint(40, 40), true));
 
         Assertions.assertEquals(1, orders.getQueuedOrderCount(unit));
 
-        IssueOrderCommand stale = this.commands.create(game, other, this.move, 10, 10, null, false);
+        IssueOrderCommand stale = this.commands.create(game, other, this.move, OrderTarget.ofPoint(10, 10), false);
 
         game.getUnitLifecycle().remove(other, RemovalCause.REMOVED);
         this.createUnit(game, 1);
         this.commands.execute(game, game.getPlayer(1), stale);
-        this.commands.execute(game, game.getPlayer(0), new IssueOrderCommand(game.getPool(Unit.KIND).createRef(unit), 99, 0, 0, null, false));
+        this.commands.execute(game, game.getPlayer(0), new IssueOrderCommand(game.getPool(Unit.KIND).createRef(unit), 99, true, 0, 0, null, false));
 
         Assertions.assertSame(this.move, orders.getOrderType(unit));
         Assertions.assertEquals(90, orders.getOrderTargetX(unit));

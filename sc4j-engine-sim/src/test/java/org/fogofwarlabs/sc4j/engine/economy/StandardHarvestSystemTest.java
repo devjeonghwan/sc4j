@@ -90,7 +90,7 @@ final class StandardHarvestSystemTest {
         Assertions.assertSame(first, harvest.findResourceContainer(this.gold, 200, 100, SEARCH_RANGE));
         Assertions.assertSame(hallUnit, harvest.findDropOff(worker));
 
-        orders.issue(worker, this.gather, first.getPositionX(), first.getPositionY(), first);
+        orders.assignOrder(worker, this.gather, OrderTarget.of(first.getPositionX(), first.getPositionY(), first));
 
         int carriedMaximum = 0;
 

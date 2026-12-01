@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
 import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
 import org.fogofwarlabs.sc4j.engine.session.TickInputTransport;
@@ -323,7 +324,7 @@ public final class LockstepGameScenario {
         Unit scout = findUnit(game, player);
 
         if (scout != null) {
-            sink.submit(player, this.orders, this.orders.create(game, scout, this.scenario.getPatrol(), TARGET_X, TARGET_Y, null, false));
+            sink.submit(player, this.orders, this.orders.create(game, scout, this.scenario.getPatrol(), OrderTarget.ofPoint(TARGET_X, TARGET_Y), false));
         }
     }
 

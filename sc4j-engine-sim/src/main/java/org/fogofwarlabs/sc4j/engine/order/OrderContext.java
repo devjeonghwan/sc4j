@@ -20,4 +20,10 @@ public interface OrderContext {
      * @return the order system that runs the behavior, which keeps the order state of its units
      */
     @NotNull OrderSystem getOrders();
+
+    /**
+     * @return a target the behavior fills for an order it assigns or issues during the call; the order system copies what it keeps, so the same
+     *         instance serves every behavior of the dispatch without allocating
+     */
+    @NotNull MutableOrderTarget getScratchTarget();
 }

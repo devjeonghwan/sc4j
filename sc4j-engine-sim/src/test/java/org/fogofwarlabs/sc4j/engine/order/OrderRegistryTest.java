@@ -91,6 +91,11 @@ final class OrderRegistryTest {
             public @NotNull OrderSystem getOrders() {
                 return Assertions.fail("The behavior does not read the order system.");
             }
+
+            @Override
+            public @NotNull MutableOrderTarget getScratchTarget() {
+                return Assertions.fail("The behavior does not give orders.");
+            }
         };
         Unit unit = new Unit(0);
 

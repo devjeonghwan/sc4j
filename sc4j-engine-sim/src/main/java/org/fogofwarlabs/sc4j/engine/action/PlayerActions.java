@@ -10,34 +10,31 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
+import org.fogofwarlabs.sc4j.engine.order.OrderValidator;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.RallyPoints;
 import org.fogofwarlabs.sc4j.engine.production.ResearchSystem;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementResult;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * Does what a player asks of the game: issue an order, train, research, upgrade, build, cancel, set a rally point, surrender. The engine commands
  * and the computer players act through it alike, so an action is validated once, by the same rules, whoever asks: the player must own the acting
- * unit, and the game's systems check the rest (requirements, costs, capacity, queue room and sites, {@link ProductionSystem#checkTraining} and the
- * other checks). Every action returns the verdict of what it did; a refused action changes nothing. The checks without action tell the client and
+ * unit, and the game's systems check the rest (the order validator of the order system, {@link OrderSystem#checkOrder}; requirements, costs,
+ * capacity, queue room and sites, {@link ProductionSystem#checkTraining} and the other checks). Every action returns the verdict of what it did; a refused action changes nothing. The checks without action tell the client and
  * the computer players beforehand what an action would answer.
  * <p>
- * The game owns one ({@link Game#getPlayerActions()}); it uses the game's order, production, research, construction, rally point and requirement
- * systems, which are always registered (the game definition registers their defaults when a mod leaves one out).
+ * The game owns one ({@link Game#getPlayerActions()}); it uses the game's order, production, research, construction and rally point systems,
+ * which are always registered (the game definition registers their defaults when a mod leaves one out).
  * <p>
  * Determinism contract: an action changes only what its system documents, draws no random value and allocates nothing, except a refused order
- * whose requirement is not met, which gets a new verdict.
+ * whose requirement is not met, which gets a new verdict ({@link OrderValidator}).
  */
 public final class PlayerActions {
     private final @NotNull GameOutcome outcome;
-    private final @NotNull RequirementSystem requirements;
     private final @NotNull OrderSystem orders;
     private final @NotNull ProductionSystem production;
     private final @NotNull ResearchSystem research;
@@ -53,7 +50,6 @@ public final class PlayerActions {
     public PlayerActions(@NotNull Game game) {
         this.outcome = game.getOutcome();
 
-        this.requirements = game.getSystem(RequirementSystem.KEY);
         this.orders       = game.getSystem(OrderSystem.KEY);
         this.production   = game.getSystem(ProductionSystem.KEY);
         this.research     = game.getSystem(ResearchSystem.KEY);
@@ -62,22 +58,18 @@ public final class PlayerActions {
     }
 
     /**
-     * Checks whether a player may give a unit an order: the player owns the unit and the requirement system allows
-     * {@link RequirementAction#ISSUE_ORDER} of the order type with the unit as actor.
+     * Checks whether a player may give a unit an order: the player owns the unit, then the order system's check ({@link OrderSystem#checkOrder}).
      *
      * @param player    the player
      * @param unit      the unit
      * @param orderType the order type
+     * @param target    what the order is aimed at
+     * @param queued    whether the order would be appended after the unit's orders instead of replacing them
      * @return {@link ActionVerdict#ALLOWED} if the order would be given, else why not
      */
-    public @NotNull ActionVerdict checkOrder(@NotNull Player player, @NotNull Unit unit, @NotNull OrderType orderType) {
-        if (unit.getOwner() != player) {
-            return ActionVerdict.NOT_OWNED;
-        }
-
-        RequirementResult result = this.requirements.check(RequirementAction.ISSUE_ORDER, orderType, player, unit);
-
-        return result.isMet() ? ActionVerdict.ALLOWED : ActionVerdict.ofRequirement(result);
+    public @NotNull ActionVerdict checkOrder(@NotNull Player player, @NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target,
+                                             boolean queued) {
+        return unit.getOwner() != player ? ActionVerdict.NOT_OWNED : this.orders.checkOrder(unit, orderType, target, queued);
     }
 
     /**
@@ -161,34 +153,20 @@ public final class PlayerActions {
 
 
     /**
-     * Gives a player's unit an order after checking it ({@link #checkOrder}): the order replaces the unit's orders, or with {@code queued} is
-     * appended after them.
+     * Gives a player's unit an order after checking that the player owns it; the order system checks and gives the order
+     * ({@link OrderSystem#issue}): it replaces the unit's orders, or with {@code queued} is appended after them.
      *
-     * @param player     the player
-     * @param unit       the unit
-     * @param orderType  the order type
-     * @param targetX    the x coordinate of the target point
-     * @param targetY    the y coordinate of the target point
-     * @param targetUnit the target unit, or {@code null}
-     * @param queued     whether the order is appended after the unit's orders instead of replacing them
+     * @param player    the player
+     * @param unit      the unit
+     * @param orderType the order type
+     * @param target    what the order is aimed at
+     * @param queued    whether the order is appended after the unit's orders instead of replacing them
      * @return {@link ActionVerdict#ALLOWED} if the order was given, {@link ActionVerdict#QUEUE_FULL} if the unit's order queue is full, else why
      *         not
      */
-    public @NotNull ActionVerdict issueOrder(@NotNull Player player, @NotNull Unit unit, @NotNull OrderType orderType, int targetX, int targetY,
-                                             @Nullable Unit targetUnit, boolean queued) {
-        ActionVerdict verdict = this.checkOrder(player, unit, orderType);
-
-        if (!verdict.isAllowed()) {
-            return verdict;
-        }
-
-        if (queued) {
-            return this.orders.queue(unit, orderType, targetX, targetY, targetUnit) ? verdict : ActionVerdict.QUEUE_FULL;
-        }
-
-        this.orders.issue(unit, orderType, targetX, targetY, targetUnit);
-
-        return verdict;
+    public @NotNull ActionVerdict issueOrder(@NotNull Player player, @NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target,
+                                             boolean queued) {
+        return unit.getOwner() != player ? ActionVerdict.NOT_OWNED : this.orders.issue(unit, orderType, target, queued);
     }
 
     /**

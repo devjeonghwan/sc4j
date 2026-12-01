@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
 import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.HashSchedule;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
@@ -123,13 +124,16 @@ final class SkirmishTest {
 
             if (gameTime == PATROL_TICK) {
                 this.recording.submit(player, this.commands,
-                                      this.commands.create(game, scout, this.scenario.getPatrol(), PATROL_X, PATROL_Y, null, false));
+                                      this.commands.create(game, scout, this.scenario.getPatrol(), OrderTarget.ofPoint(PATROL_X, PATROL_Y), false));
             } else if (gameTime == MOVE_TICK) {
-                this.recording.submit(player, this.commands, this.commands.create(game, scout, this.scenario.getMove(), AWAY_X, AWAY_Y, null, false));
-                this.recording.submit(player, this.commands, this.commands.create(game, scout, this.scenario.getMove(), BACK_X, BACK_Y, null, true));
+                this.recording.submit(player, this.commands,
+                                      this.commands.create(game, scout, this.scenario.getMove(), OrderTarget.ofPoint(AWAY_X, AWAY_Y), false));
+                this.recording.submit(player, this.commands,
+                                      this.commands.create(game, scout, this.scenario.getMove(), OrderTarget.ofPoint(BACK_X, BACK_Y), true));
             } else if (gameTime == RETURN_TICK) {
                 this.recording.submit(player, this.commands,
-                                      this.commands.create(game, scout, this.scenario.getPatrol(), RETURN_PATROL_X, RETURN_PATROL_Y, null, false));
+                                      this.commands.create(game, scout, this.scenario.getPatrol(),
+                                                           OrderTarget.ofPoint(RETURN_PATROL_X, RETURN_PATROL_Y), false));
             }
         }
     }

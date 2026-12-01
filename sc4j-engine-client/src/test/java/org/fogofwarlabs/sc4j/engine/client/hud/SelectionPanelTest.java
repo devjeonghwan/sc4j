@@ -23,6 +23,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
@@ -211,7 +212,7 @@ final class SelectionPanelTest {
 
         Assertions.assertTrue(gathered);
 
-        game.getSystem(OrderSystem.KEY).issue(worker, content.getMove(), mine.getPositionX(), mine.getPositionY(), mine);
+        game.getSystem(OrderSystem.KEY).assignOrder(worker, content.getMove(), OrderTarget.of(mine.getPositionX(), mine.getPositionY(), mine));
 
         OrderTexts texts = new OrderTexts();
         OrderedSelection selection = new OrderedSelection(GROUP_SIZE);
@@ -312,7 +313,7 @@ final class SelectionPanelTest {
             Unit worker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), UNIT_X + index, UNIT_Y);
 
             Assertions.assertNotNull(worker);
-            game.getSystem(OrderSystem.KEY).issue(worker, content.getMove(), worker.getPositionX(), worker.getPositionY(), null);
+            game.getSystem(OrderSystem.KEY).assignOrder(worker, content.getMove(), OrderTarget.ofPoint(worker.getPositionX(), worker.getPositionY()));
             group.add(worker);
         }
 

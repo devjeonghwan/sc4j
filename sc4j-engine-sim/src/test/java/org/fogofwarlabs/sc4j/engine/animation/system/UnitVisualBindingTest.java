@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
@@ -51,7 +52,7 @@ final class UnitVisualBindingTest {
         Assertions.assertNotNull(keep);
 
         game.getUnitLifecycle().beginConstruction(keep);
-        orders.issue(walker, move, 300 + MOVE_DISTANCE, 500, null);
+        orders.assignOrder(walker, move, OrderTarget.ofPoint(300 + MOVE_DISTANCE, 500));
 
         for (int tick = 0; tick < TICK_LIMIT && (motion.getCurrentSpeed(walker) == 0 || orders.getOrderTargetUnit(spearman) != brute); tick++) {
             simulation.tick();

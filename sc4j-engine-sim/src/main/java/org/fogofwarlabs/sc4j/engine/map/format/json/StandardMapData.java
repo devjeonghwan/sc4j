@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.map.format.json;
 
 import org.fogofwarlabs.sc4j.engine.map.MapDataKey;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerArea;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerDefinition;
+import org.fogofwarlabs.sc4j.engine.map.RectangleRegion;
+import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -10,8 +10,8 @@ import java.util.List;
 
 /**
  * Holds the data of the engine map format beyond the engine map model, the map's extension under {@link #KEY}: the name of the tileset graphics,
- * the tile codes of the terrain, the slot of the neutral player that owns the resources, the named locations and the triggers of the standard
- * trigger system.
+ * the tile codes of the terrain, the slot of the neutral player that owns the resources, the named locations and the triggers of the map, the
+ * victory rule's first.
  */
 public final class StandardMapData {
     /**
@@ -22,8 +22,8 @@ public final class StandardMapData {
     private final @NotNull String tilesetName;
     private final @NotNull TileCodeGrid tileCodes;
     private final int neutralSlotIndex;
-    private final @NotNull List<@NotNull TriggerArea> locations;
-    private final @NotNull List<@NotNull TriggerDefinition> triggers;
+    private final @NotNull List<@NotNull RectangleRegion> locations;
+    private final @NotNull List<@NotNull Trigger> triggers;
 
     /**
      * Creates a {@link StandardMapData} instance.
@@ -35,7 +35,7 @@ public final class StandardMapData {
      * @param triggers         the triggers in map order, copied
      */
     public StandardMapData(@NotNull String tilesetName, @NotNull TileCodeGrid tileCodes, int neutralSlotIndex,
-                           @NotNull List<@NotNull TriggerArea> locations, @NotNull List<@NotNull TriggerDefinition> triggers) {
+                           @NotNull List<@NotNull RectangleRegion> locations, @NotNull List<@NotNull Trigger> triggers) {
         this.tilesetName      = tilesetName;
         this.tileCodes        = tileCodes;
         this.neutralSlotIndex = neutralSlotIndex;
@@ -67,14 +67,14 @@ public final class StandardMapData {
     /**
      * @return the named locations in map order, unmodifiable
      */
-    public @NotNull List<@NotNull TriggerArea> getLocations() {
+    public @NotNull List<@NotNull RectangleRegion> getLocations() {
         return this.locations;
     }
 
     /**
      * @return the triggers in map order, unmodifiable
      */
-    public @NotNull List<@NotNull TriggerDefinition> getTriggers() {
+    public @NotNull List<@NotNull Trigger> getTriggers() {
         return this.triggers;
     }
 
@@ -85,8 +85,8 @@ public final class StandardMapData {
      * @param name the location name
      * @return the location, or {@code null} if the map has none of the name
      */
-    public @Nullable TriggerArea findLocation(@NotNull String name) {
-        for (TriggerArea location : this.locations) {
+    public @Nullable RectangleRegion findLocation(@NotNull String name) {
+        for (RectangleRegion location : this.locations) {
             if (location.getName().equals(name)) {
                 return location;
             }

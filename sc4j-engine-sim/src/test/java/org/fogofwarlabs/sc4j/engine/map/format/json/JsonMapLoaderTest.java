@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
 import org.fogofwarlabs.sc4j.engine.map.PreplacedUnit;
@@ -15,9 +16,12 @@ import org.fogofwarlabs.sc4j.engine.map.grid.IsometricGridTopology;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.fogofwarlabs.sc4j.engine.trigger.Comparison;
-import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerActionUtils;
-import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerConditionUtils;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerDefinition;
+import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
+import org.fogofwarlabs.sc4j.engine.trigger.action.DisplayTextAction;
+import org.fogofwarlabs.sc4j.engine.trigger.action.OutcomeAction;
+import org.fogofwarlabs.sc4j.engine.trigger.action.RepeatTriggerAction;
+import org.fogofwarlabs.sc4j.engine.trigger.condition.ElapsedTimeCondition;
+import org.fogofwarlabs.sc4j.engine.trigger.condition.UnitCountCondition;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -105,25 +109,28 @@ final class JsonMapLoaderTest {
         Assertions.assertNull(units.getLast().getResourceKind());
         Assertions.assertNotNull(data.findLocation("center"));
 
-        List<TriggerDefinition> triggers = data.getTriggers();
+        List<Trigger> triggers = data.getTriggers();
 
         Assertions.assertEquals(4, triggers.size());
-        Assertions.assertEquals(StandardTriggerConditionUtils.UNIT_COUNT, triggers.getFirst().getConditions().getFirst().getType());
-        Assertions.assertEquals(StandardTriggerActionUtils.DISPLAY_MESSAGE, triggers.get(2).getActions().getFirst().getType());
+        Assertions.assertInstanceOf(UnitCountCondition.class, triggers.getFirst().getConditions().getFirst());
+        Assertions.assertInstanceOf(DisplayTextAction.class, triggers.get(2).getActions().getFirst());
         Assertions.assertTrue(triggers.get(3).isRepeating());
         Assertions.assertEquals(List.of(0, 1), triggers.get(3).getPlayerSlots());
-        Assertions.assertSame(data.findLocation("center"), triggers.get(3).getConditions().getFirst().getArea());
+
+        UnitCountCondition center = Assertions.assertInstanceOf(UnitCountCondition.class, triggers.get(3).getConditions().getFirst());
+
+        Assertions.assertSame(data.findLocation("center"), center.getUnits().getRegion());
     }
 
     @Test
     void read_should_read_a_repeating_trigger_and_its_repeat_action() throws IOException {
-        TriggerDefinition trigger = this.read(", \"triggers\": [{\"players\": \"all\", \"repeating\": true, \"actions\": [{\"type\": \"repeat-trigger\"}]}]")
+        Trigger trigger = this.read(", \"triggers\": [{\"players\": \"all\", \"repeating\": true, \"actions\": [{\"type\": \"repeat-trigger\"}]}]")
                                         .get(StandardMapData.KEY)
                                         .getTriggers()
                                         .getFirst();
 
         Assertions.assertTrue(trigger.isRepeating());
-        Assertions.assertEquals(StandardTriggerActionUtils.REPEAT_TRIGGER, trigger.getActions().getFirst().getType());
+        Assertions.assertSame(RepeatTriggerAction.INSTANCE, trigger.getActions().getFirst());
     }
 
     @Test
@@ -189,7 +196,7 @@ final class JsonMapLoaderTest {
         MapModel map = this.loader.read(ISOMETRIC_MAP.getBytes(StandardCharsets.UTF_8), "atoll.json");
         TerrainGrid terrain = map.getTerrain();
         MovementLayer naval = this.content.getTypes(MovementLayer.KIND).find(ContentId.of("test", "naval"));
-        TriggerDefinition trigger = map.get(StandardMapData.KEY).getTriggers().getFirst();
+        Trigger trigger = map.get(StandardMapData.KEY).getTriggers().getFirst();
 
         Assertions.assertNotNull(naval);
         Assertions.assertInstanceOf(IsometricGridTopology.class, map.getTopology());
@@ -205,9 +212,13 @@ final class JsonMapLoaderTest {
         Assertions.assertTrue(terrain.isBuildable(0, 0));
         Assertions.assertFalse(terrain.isBuildable(1, 0));
         Assertions.assertEquals(0, map.findStartLocation(0).getSlotIndex());
-        Assertions.assertEquals(StandardTriggerConditionUtils.ELAPSED_TICKS, trigger.getConditions().getFirst().getType());
-        Assertions.assertEquals(StandardTriggerActionUtils.VICTORY, trigger.getActions().getFirst().getType());
-        Assertions.assertSame(Comparison.AT_MOST, trigger.getConditions().getFirst().getComparison());
+
+        ElapsedTimeCondition elapsed = Assertions.assertInstanceOf(ElapsedTimeCondition.class, trigger.getConditions().getFirst());
+        OutcomeAction victory = Assertions.assertInstanceOf(OutcomeAction.class, trigger.getActions().getFirst());
+
+        Assertions.assertSame(Comparison.AT_MOST, elapsed.getComparison());
+        Assertions.assertEquals(5, elapsed.getTicks());
+        Assertions.assertSame(PlayerOutcome.VICTORY, victory.getOutcome());
     }
 
     private @NotNull MapModel read(@NotNull String extra) throws IOException {

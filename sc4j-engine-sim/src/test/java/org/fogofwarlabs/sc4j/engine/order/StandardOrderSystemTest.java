@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
@@ -47,9 +48,9 @@ final class StandardOrderSystemTest {
         Unit unit = this.createUnit(game, HUMAN_PLAYER);
         Unit target = this.createUnit(game, COMPUTER_PLAYER);
 
-        Assertions.assertTrue(orders.queue(unit, this.stop, 1, 2, null));
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(unit, this.stop, OrderTarget.ofPoint(1, 2), true));
 
-        orders.issue(unit, this.move, 30, 40, target);
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(unit, this.move, OrderTarget.of(30, 40, target), false));
 
         Assertions.assertSame(this.move, orders.getOrderType(unit));
         Assertions.assertEquals(30, orders.getOrderTargetX(unit));
@@ -65,18 +66,18 @@ final class StandardOrderSystemTest {
         OrderSystem orders = game.getSystem(OrderSystem.KEY);
         Unit unit = this.createUnit(game, HUMAN_PLAYER);
 
-        orders.issue(unit, this.move, 0, 0, null);
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(unit, this.move, OrderTarget.ofPoint(0, 0), false));
 
-        Assertions.assertTrue(orders.queue(unit, this.stop, 5, 6, null));
-        Assertions.assertTrue(orders.queue(unit, this.move, 7, 8, null));
-        Assertions.assertFalse(orders.queue(unit, this.stop, 9, 10, null));
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(unit, this.stop, OrderTarget.ofPoint(5, 6), true));
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(unit, this.move, OrderTarget.ofPoint(7, 8), true));
+        Assertions.assertSame(ActionVerdict.QUEUE_FULL, orders.issue(unit, this.stop, OrderTarget.ofPoint(9, 10), true));
 
         orders.finishOrder(unit);
 
         Assertions.assertSame(this.stop, orders.getOrderType(unit));
         Assertions.assertEquals(5, orders.getOrderTargetX(unit));
         Assertions.assertEquals(6, orders.getOrderTargetY(unit));
-        Assertions.assertTrue(orders.queue(unit, this.stop, 9, 10, null));
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(unit, this.stop, OrderTarget.ofPoint(9, 10), true));
 
         orders.finishOrder(unit);
 
@@ -99,7 +100,7 @@ final class StandardOrderSystemTest {
         Unit computer = this.createUnit(game, COMPUTER_PLAYER);
 
         human.setPosition(11, 12);
-        orders.issue(human, this.move, 50, 50, computer);
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(human, this.move, OrderTarget.of(50, 50, computer), false));
         orders.finishOrder(human);
         orders.finishOrder(computer);
 
@@ -117,12 +118,15 @@ final class StandardOrderSystemTest {
         Unit unit = this.createUnit(game, HUMAN_PLAYER);
 
         orders.update(unit);
-        orders.issue(unit, this.stop, 0, 0, null);
+
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(unit, this.stop, OrderTarget.ofPoint(0, 0), false));
+
         orders.update(unit);
 
         Assertions.assertEquals(0, this.moveUpdates);
 
-        orders.issue(unit, this.move, 0, 0, null);
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(unit, this.move, OrderTarget.ofPoint(0, 0), false));
+
         orders.update(unit);
         orders.update(unit);
 
@@ -165,7 +169,7 @@ final class StandardOrderSystemTest {
             this.moveUpdates++;
 
             if (this.moveUpdates == 2) {
-                context.getGame().getSystem(OrderSystem.KEY).issue(unit, this.stop, 0, 0, null);
+                context.getGame().getSystem(OrderSystem.KEY).assignOrder(unit, this.stop, OrderTarget.ofPoint(0, 0));
             }
         });
     }

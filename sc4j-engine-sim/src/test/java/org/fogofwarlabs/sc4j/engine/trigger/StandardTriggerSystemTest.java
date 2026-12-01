@@ -10,10 +10,15 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.map.RectangleRegion;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.trigger.action.*;
+import org.fogofwarlabs.sc4j.engine.trigger.condition.ElapsedTimeCondition;
+import org.fogofwarlabs.sc4j.engine.trigger.condition.TimerCondition;
+import org.fogofwarlabs.sc4j.engine.trigger.condition.UnitCountCondition;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -24,14 +29,48 @@ import java.util.List;
 /**
  * Tests the engine default trigger system in an engine-only game: annihilation defeats a player without units and makes the last player win,
  * elimination counts buildings only, timers, waits and messages run in order, repeating triggers run again, units are created, given away
- * and removed in an area, and the mod's own conditions and actions run under their type ids.
+ * and removed in an area, and the mod's own conditions and actions run with their own fields.
  */
 final class StandardTriggerSystemTest {
     private static final int UNIT_LIMIT = 16;
-    private static final int MOD_CONDITION = StandardTriggerConditionUtils.TYPE_COUNT;
-    private static final int MOD_ACTION = StandardTriggerActionUtils.TYPE_COUNT;
     private static final int HOLDING_AMOUNT = 2;
     private static final int MOUNT_COUNT = 1;
+
+    /**
+     * A condition of a mod with its own field: it holds when its amount is the holding amount.
+     */
+    private static final class HoldingCondition implements TriggerCondition {
+        private final int amount;
+
+        private HoldingCondition(int amount) {
+            this.amount = amount;
+        }
+
+        @Override
+        public boolean test(@NotNull TriggerContext context) {
+            return this.amount == HOLDING_AMOUNT;
+        }
+    }
+
+    /**
+     * An action of a mod with its own field: it logs its text with the player of the running trigger.
+     */
+    private static final class EventAction implements TriggerAction {
+        private final @NotNull List<@NotNull String> events;
+        private final @NotNull String text;
+
+        private EventAction(@NotNull List<@NotNull String> events, @NotNull String text) {
+            this.events = events;
+            this.text   = text;
+        }
+
+        @Override
+        public boolean execute(@NotNull TriggerContext context, @NotNull RunningTrigger trigger) {
+            this.events.add("mod " + trigger.getPlayer().getIndex() + " " + this.text);
+
+            return true;
+        }
+    }
 
     private final @NotNull UnitType tower;
     private final @NotNull UnitType soldier;
@@ -80,28 +119,26 @@ final class StandardTriggerSystemTest {
 
     @Test
     void timers_waits_and_messages_run_in_order() {
-        TriggerDefinition timed = new TriggerDefinition.Builder()
-                .addPlayer(0)
-                .addCondition(new ConditionRecord.Builder(StandardTriggerConditionUtils.ELAPSED_TICKS).setAmount(2).build())
-                .addAction(new ActionRecord.Builder(StandardTriggerActionUtils.SET_TIMER).setTimer(1).setAmount(5).build())
-                .addAction(new ActionRecord.Builder(StandardTriggerActionUtils.DISPLAY_MESSAGE).setText("started").build())
-                .addAction(new ActionRecord.Builder(StandardTriggerActionUtils.WAIT).setAmount(3).build())
-                .addAction(new ActionRecord.Builder(StandardTriggerActionUtils.DISPLAY_MESSAGE).setText("waited").build())
-                .build();
-        TriggerDefinition onTimer = new TriggerDefinition.Builder()
-                .addPlayer(0)
-                .setRepeating(true)
-                .addCondition(new ConditionRecord.Builder(StandardTriggerConditionUtils.ELAPSED_TICKS).setAmount(3).build())
-                .addCondition(new ConditionRecord.Builder(StandardTriggerConditionUtils.TIMER).setTimer(1).setComparison(Comparison.EXACTLY).build())
-                .addAction(new ActionRecord.Builder(StandardTriggerActionUtils.DISPLAY_MESSAGE).setText("timer").build())
-                .build();
+        Trigger timed = new Trigger.Builder().addPlayer(0)
+                                             .addCondition(new ElapsedTimeCondition(Comparison.AT_LEAST, 2))
+                                             .addAction(new SetTimerAction(1, 5))
+                                             .addAction(new DisplayTextAction(PlayerSelector.CURRENT, "started"))
+                                             .addAction(new WaitAction(3))
+                                             .addAction(new DisplayTextAction(PlayerSelector.CURRENT, "waited"))
+                                             .build();
+        Trigger onTimer = new Trigger.Builder().addPlayer(0)
+                                               .setRepeating(true)
+                                               .addCondition(new ElapsedTimeCondition(Comparison.AT_LEAST, 3))
+                                               .addCondition(new TimerCondition(1, Comparison.EXACTLY, 0))
+                                               .addAction(new DisplayTextAction(PlayerSelector.CURRENT, "timer"))
+                                               .build();
         Game game = this.createGame(List.of(timed, onTimer));
         StandardTriggerSystem triggers = (StandardTriggerSystem) game.getSystem(TriggerSystem.KEY);
 
         this.runTicks(game, 2);
 
         Assertions.assertEquals(List.of("message 0 started"), this.events);
-        Assertions.assertEquals(5, triggers.getTimer(1));
+        Assertions.assertEquals(5, triggers.getTimers().get(1));
 
         this.runTicks(game, 3);
 
@@ -113,20 +150,17 @@ final class StandardTriggerSystemTest {
                                 this.events);
         Assertions.assertTrue(triggers.getRunningTriggers().get(0).isDone());
         Assertions.assertFalse(triggers.getRunningTriggers().get(1).isDone());
-        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> triggers.getTimer(StandardTriggerSystem.TIMER_COUNT));
+        Assertions.assertEquals(StandardTriggerSystem.DEFAULT_TIMER_COUNT, triggers.getTimers().getCount());
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> triggers.getTimers().get(StandardTriggerSystem.DEFAULT_TIMER_COUNT));
     }
 
     @Test
     void repeat_trigger_action_makes_a_trigger_fire_again() {
-        TriggerDefinition once = new TriggerDefinition.Builder()
-                .addPlayer(0)
-                .addAction(new ActionRecord.Builder(StandardTriggerActionUtils.DISPLAY_MESSAGE).setText("once").build())
-                .build();
-        TriggerDefinition repeated = new TriggerDefinition.Builder()
-                .addPlayer(1)
-                .addAction(new ActionRecord.Builder(StandardTriggerActionUtils.REPEAT_TRIGGER).build())
-                .addAction(new ActionRecord.Builder(StandardTriggerActionUtils.DISPLAY_MESSAGE).setText("again").build())
-                .build();
+        Trigger once = new Trigger.Builder().addPlayer(0).addAction(new DisplayTextAction(PlayerSelector.CURRENT, "once")).build();
+        Trigger repeated = new Trigger.Builder().addPlayer(1)
+                                                .addAction(RepeatTriggerAction.INSTANCE)
+                                                .addAction(new DisplayTextAction(PlayerSelector.CURRENT, "again"))
+                                                .build();
         Game game = this.createGame(List.of(once, repeated));
         StandardTriggerSystem triggers = (StandardTriggerSystem) game.getSystem(TriggerSystem.KEY);
 
@@ -140,29 +174,17 @@ final class StandardTriggerSystemTest {
 
     @Test
     void unit_actions_create_give_and_remove_units_in_an_area() {
-        TriggerArea area = new TriggerArea("camp", 0, 0, 99, 99);
-        TriggerDefinition create = new TriggerDefinition.Builder()
-                .addPlayer(0)
-                .addAction(new ActionRecord.Builder(StandardTriggerActionUtils.CREATE_UNITS).setUnitType(this.soldier)
-                                                                                            .setArea(area)
-                                                                                            .setAmount(3)
-                                                                                            .build())
-                .addAction(new ActionRecord.Builder(StandardTriggerActionUtils.GIVE_UNITS).setUnitType(this.soldier)
-                                                                                          .setArea(area)
-                                                                                          .setAmount(1)
-                                                                                          .setTargetPlayer(PlayerSelector.ofSlot(1))
-                                                                                          .build())
-                .addAction(new ActionRecord.Builder(StandardTriggerActionUtils.REMOVE_UNITS).setUnitType(this.soldier).setArea(area).build())
-                .build();
-        TriggerDefinition count = new TriggerDefinition.Builder()
-                .addPlayer(1)
-                .addCondition(new ConditionRecord.Builder(StandardTriggerConditionUtils.UNIT_COUNT).setUnitType(this.soldier)
-                                                                                                   .setArea(area)
-                                                                                                   .setComparison(Comparison.EXACTLY)
-                                                                                                   .setAmount(1)
-                                                                                                   .build())
-                .addAction(new ActionRecord.Builder(StandardTriggerActionUtils.DISPLAY_MESSAGE).setText("given").build())
-                .build();
+        RectangleRegion area = new RectangleRegion("camp", 0, 0, 99, 99);
+        TriggerUnitFilter soldiers = new TriggerUnitFilter(PlayerSelector.CURRENT, this.soldier, null, area);
+        Trigger create = new Trigger.Builder().addPlayer(0)
+                                              .addAction(new CreateUnitsAction(PlayerSelector.CURRENT, this.soldier, area, 3))
+                                              .addAction(new GiveUnitsAction(soldiers, PlayerSelector.ofSlot(1), 1))
+                                              .addAction(new RemoveUnitsAction(soldiers, RemoveUnitsAction.ALL_UNITS))
+                                              .build();
+        Trigger count = new Trigger.Builder().addPlayer(1)
+                                             .addCondition(new UnitCountCondition(soldiers, Comparison.EXACTLY, 1))
+                                             .addAction(new DisplayTextAction(PlayerSelector.CURRENT, "given"))
+                                             .build();
         Game game = this.createGame(List.of(create, count));
         Player first = game.getPlayer(0);
         Player second = game.getPlayer(1);
@@ -177,22 +199,16 @@ final class StandardTriggerSystemTest {
     }
 
     @Test
-    void mod_conditions_and_actions_run_under_their_type_ids() {
-        TriggerDefinition holding = new TriggerDefinition.Builder()
-                .addPlayer(0)
-                .addCondition(new ConditionRecord.Builder(MOD_CONDITION).setAmount(HOLDING_AMOUNT).build())
-                .addAction(new ActionRecord.Builder(MOD_ACTION).setText("held").build())
-                .build();
-        TriggerDefinition failing = new TriggerDefinition.Builder()
-                .addPlayer(1)
-                .addCondition(new ConditionRecord.Builder(MOD_CONDITION).setAmount(HOLDING_AMOUNT + 1).build())
-                .addAction(new ActionRecord.Builder(MOD_ACTION).setText("failed").build())
-                .build();
-        StandardTriggerSystem.Builder triggers = new StandardTriggerSystem.Builder()
-                .addTriggers(List.of(holding, failing))
-                .addCondition(MOD_CONDITION, (context, condition) -> condition.getAmount() == HOLDING_AMOUNT)
-                .addAction(MOD_ACTION, (context, trigger, action) -> this.events.add("mod " + trigger.getPlayer().getIndex() + " " + action.getText()));
-        Game game = this.createGame(triggers);
+    void mod_conditions_and_actions_run_with_their_own_fields() {
+        Trigger holding = new Trigger.Builder().addPlayer(0)
+                                               .addCondition(new HoldingCondition(HOLDING_AMOUNT))
+                                               .addAction(new EventAction(this.events, "held"))
+                                               .build();
+        Trigger failing = new Trigger.Builder().addPlayer(1)
+                                               .addCondition(new HoldingCondition(HOLDING_AMOUNT + 1))
+                                               .addAction(new EventAction(this.events, "failed"))
+                                               .build();
+        Game game = this.createGame(List.of(holding, failing));
 
         this.runTicks(game, 2);
 
@@ -215,16 +231,12 @@ final class StandardTriggerSystemTest {
         return unit;
     }
 
-    private @NotNull Game createGame(@NotNull List<@NotNull TriggerDefinition> definitions) {
-        return this.createGame(new StandardTriggerSystem.Builder().addTriggers(definitions));
-    }
-
-    private @NotNull Game createGame(StandardTriggerSystem.@NotNull Builder triggers) {
+    private @NotNull Game createGame(@NotNull List<@NotNull Trigger> triggers) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                 .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
-                .useSystem(TriggerSystem.KEY, context -> triggers.build())
+                .useSystem(TriggerSystem.KEY, context -> new StandardTriggerSystem.Builder().addTriggers(triggers).build())
                 .addHook(StandardTriggerSystem.MESSAGE, context -> (player, text) -> this.events.add("message " + player.getIndex() + " " + text))
                 .addHook(GameOutcome.PLAYER_DECIDED, context -> (player, outcome) -> this.events.add("outcome " + player.getIndex() + " " + outcome))
                 .addTickPhase(TriggerSystem.KEY);

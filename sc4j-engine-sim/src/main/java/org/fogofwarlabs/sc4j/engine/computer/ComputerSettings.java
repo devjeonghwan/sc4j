@@ -5,8 +5,8 @@ import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds the settings of the engine default computer player ({@link StandardComputerController}): the orders it gives and the numbers its
- * decisions follow.
+ * Holds the settings of the engine default computer player ({@link StandardComputerController}) and its default strategies: the orders it gives,
+ * the numbers its decisions follow and whether it sees the whole map.
  */
 public final class ComputerSettings {
     /**
@@ -55,7 +55,8 @@ public final class ComputerSettings {
      * {@value #DEFAULT_CAPACITY_MARGIN}, {@value #DEFAULT_PRODUCTION_BUILDING_TARGET} production buildings, a first wave of {@value #DEFAULT_FIRST_WAVE_SIZE} fighting units growing by {@value #DEFAULT_WAVE_GROWTH} per wave up
      * to {@value #DEFAULT_MAXIMUM_WAVE_SIZE}, a building search radius of {@value #DEFAULT_BUILD_RADIUS} tiles, a spacing of
      * {@value #DEFAULT_BUILDING_SPACING} world units between buildings, a clearance of {@value #DEFAULT_RESOURCE_CLEARANCE} world units from resource
-     * containers and a resource search range of {@value #DEFAULT_RESOURCE_SEARCH_RANGE} world units.
+     * containers, a resource search range of {@value #DEFAULT_RESOURCE_SEARCH_RANGE} world units, and a computer player that knows only what its
+     * player sees.
      */
     public static final class Builder {
         private final @NotNull OrderType gatherOrder;
@@ -71,6 +72,8 @@ public final class ComputerSettings {
         private int buildingSpacing;
         private int resourceClearance;
         private int resourceSearchRange;
+
+        private boolean omniscient;
 
         /**
          * Creates a {@link Builder} instance with the default numbers.
@@ -92,6 +95,8 @@ public final class ComputerSettings {
             this.buildingSpacing          = DEFAULT_BUILDING_SPACING;
             this.resourceClearance        = DEFAULT_RESOURCE_CLEARANCE;
             this.resourceSearchRange      = DEFAULT_RESOURCE_SEARCH_RANGE;
+
+            this.omniscient = false;
         }
 
         /**
@@ -215,6 +220,18 @@ public final class ComputerSettings {
         }
 
         /**
+         * Sets whether the computer player knows every unit of the map, instead of the units its player sees ({@link ComputerContext#isKnown}).
+         *
+         * @param omniscient {@code true} to know every unit, {@code false} to know what the player sees
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setOmniscient(boolean omniscient) {
+            this.omniscient = omniscient;
+
+            return this;
+        }
+
+        /**
          * Builds a {@link ComputerSettings} instance with these settings.
          *
          * @return the built {@link ComputerSettings} instance
@@ -245,6 +262,8 @@ public final class ComputerSettings {
     private final int resourceClearance;
     private final int resourceSearchRange;
 
+    private final boolean omniscient;
+
     private ComputerSettings(@NotNull Builder builder) {
         this.gatherOrder     = builder.gatherOrder;
         this.attackMoveOrder = builder.attackMoveOrder;
@@ -259,6 +278,8 @@ public final class ComputerSettings {
         this.buildingSpacing          = builder.buildingSpacing;
         this.resourceClearance        = builder.resourceClearance;
         this.resourceSearchRange      = builder.resourceSearchRange;
+
+        this.omniscient = builder.omniscient;
     }
 
     /**
@@ -343,5 +364,12 @@ public final class ComputerSettings {
      */
     public int getResourceSearchRange() {
         return this.resourceSearchRange;
+    }
+
+    /**
+     * @return {@code true} if the computer player knows every unit of the map, {@code false} if it knows the units its player sees
+     */
+    public boolean isOmniscient() {
+        return this.omniscient;
     }
 }

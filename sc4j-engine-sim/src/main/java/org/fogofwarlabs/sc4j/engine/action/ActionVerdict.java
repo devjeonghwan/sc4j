@@ -55,13 +55,18 @@ public final class ActionVerdict {
          */
         QUEUE_FULL,
         /**
-         * The acting unit already does what the action starts, for example a research.
+         * The acting unit is busy: it already does what the action starts, for example a research, or its current order cannot be interrupted.
          */
         BUSY,
         /**
-         * The target of the action is not valid: a type the action cannot make, an empty queue slot, nothing to cancel.
+         * The target of the action is not valid: a type the action cannot make, an empty queue slot, nothing to cancel, an order target without
+         * what the order needs.
          */
         INVALID_TARGET,
+        /**
+         * The action would queue an order whose type cannot be queued.
+         */
+        NOT_QUEUEABLE,
         /**
          * The site of a building does not take it ({@link #getPlacement()}).
          */
@@ -89,13 +94,17 @@ public final class ActionVerdict {
      */
     public static final @NotNull ActionVerdict QUEUE_FULL = new ActionVerdict(Reason.QUEUE_FULL, null, null, null, null);
     /**
-     * The verdict of an action the acting unit already does.
+     * The verdict of an action the acting unit already does, or of an order that would interrupt one that cannot be interrupted.
      */
     public static final @NotNull ActionVerdict BUSY = new ActionVerdict(Reason.BUSY, null, null, null, null);
     /**
      * The verdict of an action whose target is not valid.
      */
     public static final @NotNull ActionVerdict INVALID_TARGET = new ActionVerdict(Reason.INVALID_TARGET, null, null, null, null);
+    /**
+     * The verdict of a queued order whose type cannot be queued.
+     */
+    public static final @NotNull ActionVerdict NOT_QUEUEABLE = new ActionVerdict(Reason.NOT_QUEUEABLE, null, null, null, null);
 
     /**
      * The verdicts of the refused sites, by the ordinal of their placement verdict.

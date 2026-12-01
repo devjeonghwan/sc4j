@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
+import org.fogofwarlabs.sc4j.engine.order.MutableOrderTarget;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -25,7 +26,7 @@ import org.jetbrains.annotations.Nullable;
  *}
  * <p>
  * Every unit with an owner may have a rally point. A unit sent to its producer's rally point gets the rally order on the point
- * ({@link OrderSystem#issue}).
+ * ({@link OrderSystem#assignOrder}).
  * <p>
  * Determinism contract: the system draws no random value and allocates nothing after it is attached. Its state is in its unit columns, which the
  * unit pool mixes into the state hash.
@@ -55,6 +56,8 @@ public final class StandardRallyPoints implements RallyPoints {
 
     private final @NotNull OrderType rallyOrder;
 
+    private final @NotNull MutableOrderTarget rallyTarget;
+
     private @Nullable OrderSystem orders;
     private @Nullable BooleanColumn rallyPointsSet;
     private @Nullable IntColumn rallyPointsX;
@@ -67,6 +70,8 @@ public final class StandardRallyPoints implements RallyPoints {
      */
     public StandardRallyPoints(@NotNull OrderType rallyOrder) {
         this.rallyOrder = rallyOrder;
+
+        this.rallyTarget = new MutableOrderTarget();
 
         this.orders         = null;
         this.rallyPointsSet = null;
@@ -207,6 +212,6 @@ public final class StandardRallyPoints implements RallyPoints {
         int rallyX = requireAttached(this.rallyPointsX).get(index);
         int rallyY = requireAttached(this.rallyPointsY).get(index);
 
-        requireAttached(this.orders).issue(unit, this.rallyOrder, rallyX, rallyY, null);
+        requireAttached(this.orders).assignOrder(unit, this.rallyOrder, this.rallyTarget.setPoint(rallyX, rallyY));
     }
 }

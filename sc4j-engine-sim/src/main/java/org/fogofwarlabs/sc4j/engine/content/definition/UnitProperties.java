@@ -114,12 +114,16 @@ public final class UnitProperties {
      * The visual a unit of the type shows; none by default, a unit without picture.
      */
     public static final @NotNull ReferenceProperty<VisualType> VISUAL = new ReferenceProperty<>("visual", VisualType.KIND);
+    /**
+     * The ticks a unit of the type that died stays dying, playing its death, before its slot is freed; {@code 0} by default, freed at once.
+     */
+    public static final @NotNull IntProperty DYING_TIME = new IntProperty("dyingTime");
 
     private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(FACTION, MOTION_PROFILE, MOVEMENT_LAYER, HIT_POINTS, ARMOR,
                                                                                       SIGHT_RANGE, TARGET_ACQUISITION_RANGE, WEAPONS, COST,
                                                                                       BUILD_TIME, CAPACITY_PROVIDED, CAPACITY_USED, SPACE_REQUIRED,
                                                                                       SPACE_PROVIDED, FOOTPRINT, COLLISION, TAGS, IDLE_ORDER,
-                                                                                      GATHER_AMOUNTS, ACCEPTED_RESOURCES, VISUAL);
+                                                                                      GATHER_AMOUNTS, ACCEPTED_RESOURCES, VISUAL, DYING_TIME);
 
     /**
      * @return the engine properties of the kind in registration order

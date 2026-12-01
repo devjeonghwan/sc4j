@@ -15,7 +15,7 @@
  * {@snippet lang = "json":
  * {
  *   "format": 1,
- *   "animationKinds": ["death"],
+ *   "animationKinds": ["collapse"],
  *   "animationSets": {"footman": {}, "guard": {"spriteSheet": "footman"}, "fx_smoke": {}},
  *   "sounds": ["sword_hit"],
  *   "visuals": {"footman": {"facings": 8, "animationSet": "footman"}, "fx_smoke": {"animationSet": "fx_smoke"}},
@@ -52,7 +52,7 @@
  * {
  *   "format": 1,
  *   "resourceKinds": ["gold"],
- *   "orders": {"idle": {}, "move": {"interruptible": true, "queueable": true}},
+ *   "orders": {"idle": {"targetKind": "none"}, "move": {"targetKind": "point-or-unit", "queueable": true}},
  *   "motionProfiles": {"walker": {"topSpeed": 320, "acceleration": 64, "stoppingDistance": 1024, "turnRate": 40}},
  *   "weapons": {"spear": {"damage": 7, "cooldown": 22, "maximumRange": 20, "targets": {"layers": ["ground"]}},
  *               "stone": {"damage": 4, "maximumRange": 88, "splash": [{"radius": 6, "percent": 100}, {"radius": 18, "percent": 25}]}},

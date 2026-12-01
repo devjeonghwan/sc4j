@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderBehavior;
+import org.fogofwarlabs.sc4j.engine.order.MutableOrderTarget;
 import org.fogofwarlabs.sc4j.engine.order.OrderContext;
 import org.jetbrains.annotations.NotNull;
 
@@ -100,9 +101,14 @@ public final class ReturnResourcesBehavior implements OrderBehavior<OrderContext
 
     private void returnToGathering(@NotNull OrderContext context, @NotNull Unit unit) {
         Unit container = this.harvest.getGatherTarget(unit);
-        int targetX = container != null ? container.getPositionX() : unit.getPositionX();
-        int targetY = container != null ? container.getPositionY() : unit.getPositionY();
+        MutableOrderTarget target = context.getScratchTarget();
 
-        context.getOrders().issue(unit, this.gatherOrder, targetX, targetY, container);
+        if (container != null) {
+            target.set(container.getPositionX(), container.getPositionY(), container);
+        } else {
+            target.setNone();
+        }
+
+        context.getOrders().assignOrder(unit, this.gatherOrder, target);
     }
 }

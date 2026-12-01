@@ -1,5 +1,8 @@
 /**
- * Defines the trigger framework: the trigger system that evaluates a mod's map or mission script logic in a tick phase, the condition and
- * action of a trigger type, the context they read, and the standard trigger system with its generic conditions and actions, which a map names by name.
+ * Defines the trigger framework: the trigger system that evaluates a game's map or mission logic in a tick phase, the {@link
+ * org.fogofwarlabs.sc4j.engine.trigger.Trigger} with its lists of condition and action objects, the context they read, the timers, the unit filter
+ * the unit conditions and actions share, and the standard trigger system. The engine conditions and actions are in the {@code condition} and
+ * {@code action} subpackages; a game adds its own by implementing {@link org.fogofwarlabs.sc4j.engine.trigger.TriggerCondition} and
+ * {@link org.fogofwarlabs.sc4j.engine.trigger.TriggerAction}.
  */
 package org.fogofwarlabs.sc4j.engine.trigger;

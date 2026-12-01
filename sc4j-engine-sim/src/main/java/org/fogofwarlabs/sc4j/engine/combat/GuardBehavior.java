@@ -46,7 +46,7 @@ public final class GuardBehavior implements OrderBehavior<OrderContext> {
         Unit target = this.combat.findTarget(unit);
 
         if (target != null) {
-            context.getOrders().issue(unit, this.attackOrder, target.getPositionX(), target.getPositionY(), target);
+            context.getOrders().assignOrder(unit, this.attackOrder, context.getScratchTarget().set(target.getPositionX(), target.getPositionY(), target));
         }
     }
 }

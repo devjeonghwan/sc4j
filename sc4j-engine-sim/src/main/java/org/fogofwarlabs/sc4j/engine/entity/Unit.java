@@ -16,8 +16,9 @@ import java.io.IOException;
 
 /**
  * Holds the engine fields of a unit: its identity (the pool slot, {@link #getIndex()}, whose generation the pool keeps), its owner, its type with
- * the type's index in the content of its game, its position ({@link PositionedEntity}) and its lifecycle state ({@link UnitLifecycleState}).
- * Whether the unit is alive is the allocation state of its slot; a unit in the game has a state other than {@link UnitLifecycleState#REMOVED}.
+ * the type's index in the content of its game, its position ({@link PositionedEntity}), its lifecycle state ({@link UnitLifecycleState}) and,
+ * while it dies, the game time its slot is freed at. Whether the unit is alive is the allocation state of its slot; a unit in the game
+ * ({@link #isInGame()}) is neither {@link UnitLifecycleState#DYING} nor {@link UnitLifecycleState#REMOVED}.
  * <p>
  * The owner, the type and the lifecycle state change only through the unit lifecycle of the game
  * ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle}), so the systems that count units by owner and type stay consistent; the
@@ -40,10 +41,11 @@ public class Unit extends PositionedEntity {
     private @Nullable UnitType type;
     private int typeIndex;
     private @NotNull UnitLifecycleState lifecycleState;
+    private int releaseTime;
 
     /**
      * Creates a {@link Unit} instance for one pool slot, without owner and type at {@code (0, 0)}, not in the game
-     * ({@link UnitLifecycleState#REMOVED}).
+     * ({@link UnitLifecycleState#REMOVED}), with release time {@code 0}.
      *
      * @param index the slot index, {@code 1} up to the pool capacity
      */
@@ -54,6 +56,7 @@ public class Unit extends PositionedEntity {
         this.type           = null;
         this.typeIndex      = TypeRegistry.NO_INDEX;
         this.lifecycleState = UnitLifecycleState.REMOVED;
+        this.releaseTime    = 0;
     }
 
     /**
@@ -118,16 +121,40 @@ public class Unit extends PositionedEntity {
     }
 
     /**
+     * @return the game time at which the slot of a dying unit is freed ({@link UnitLifecycleState#DYING}); {@code 0} for a unit that never died
+     */
+    public final int getReleaseTime() {
+        return this.releaseTime;
+    }
+
+    /**
+     * Sets the game time at which the slot of a dying unit is freed. Only the unit lifecycle calls this.
+     *
+     * @param releaseTime the game time
+     */
+    @ApiStatus.Internal
+    public final void setReleaseTime(int releaseTime) {
+        this.releaseTime = releaseTime;
+    }
+
+    /**
      * @return {@code true} if the unit is complete ({@link UnitLifecycleState#COMPLETE}), {@code false} otherwise
      */
     public final boolean isComplete() {
         return this.lifecycleState == UnitLifecycleState.COMPLETE;
     }
 
+    /**
+     * @return {@code true} if the unit is in the game: spawned, under construction or complete; {@code false} if it is dying or removed
+     */
+    public final boolean isInGame() {
+        return this.lifecycleState != UnitLifecycleState.DYING && this.lifecycleState != UnitLifecycleState.REMOVED;
+    }
+
 
     /**
-     * Mixes this part of the simulation state into the hash: the position, the owner, the type ({@link ContentType#hashOf}) and the lifecycle
-     * state.
+     * Mixes this part of the simulation state into the hash: the position, the owner, the type ({@link ContentType#hashOf}), the lifecycle
+     * state and the release time.
      *
      * @param hash the hash being computed
      */
@@ -138,10 +165,11 @@ public class Unit extends PositionedEntity {
         hash.mix(this.owner != null ? this.owner.getIndex() : -1);
         hash.mix(ContentType.hashOf(this.type));
         hash.mix(this.lifecycleState.ordinal());
+        hash.mix(this.releaseTime);
     }
 
     /**
-     * Writes this part of the simulation state: the position, the owner, the type index and the lifecycle state.
+     * Writes this part of the simulation state: the position, the owner, the type index, the lifecycle state and the release time.
      *
      * @param writer the writer of the snapshot
      */
@@ -152,6 +180,7 @@ public class Unit extends PositionedEntity {
         writer.writePlayer(this.owner);
         writer.writeType(this.type);
         writer.writeInt(this.lifecycleState.ordinal());
+        writer.writeInt(this.releaseTime);
     }
 
     /**
@@ -175,5 +204,6 @@ public class Unit extends PositionedEntity {
         }
 
         this.lifecycleState = LIFECYCLE_STATES[state];
+        this.releaseTime    = reader.readInt();
     }
 }

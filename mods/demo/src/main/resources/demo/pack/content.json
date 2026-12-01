@@ -27,7 +27,12 @@
   "capacityKinds": {
     "supply": {"perFaction": true}
   },
-  "orders": ["idle", "guard", "move", "stop", "attack", "attack-move", "patrol", "hold-position", "gather", "return-resources", "build"],
+  "orders": {
+    "idle": {"targetKind": "none"}, "guard": {"targetKind": "none"}, "move": {"targetKind": "point-or-unit"}, "stop": {"targetKind": "none"},
+    "attack": {"targetKind": "unit"}, "attack-move": {"targetKind": "point"}, "patrol": {"targetKind": "point"},
+    "hold-position": {"targetKind": "none"}, "gather": {"targetKind": "unit"}, "return-resources": {"targetKind": "none"},
+    "build": {"targetKind": "point"}
+  },
   "motionProfiles": {
     "steady-stride": {"topSpeed": 320, "acceleration": 64, "stoppingDistance": 1024, "turnRate": 40},
     "loping-stride": {"topSpeed": 384, "acceleration": 64, "stoppingDistance": 1280, "turnRate": 40},

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -8,8 +9,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Gives no unit an order: the {@link OrderSystem} of a game without orders, which the game definition registers when the mod registers none.
- * Issued orders are ignored and queued orders refused, so every unit stays without order and its target is its own position. It keeps no state,
- * and its phase does nothing.
+ * Every order is refused ({@link ActionVerdict#UNSUPPORTED}) and assigned orders are ignored, so every unit stays without order and its target is
+ * its own position. It keeps no state, and its phase does nothing.
  */
 public final class NoOrders implements OrderSystem {
     /**
@@ -111,33 +112,46 @@ public final class NoOrders implements OrderSystem {
     }
 
     /**
-     * Replaces a unit's orders with one order, which becomes the current order.
-     * <p>
-     * The system without orders ignores it.
+     * Checks whether a unit may take an order now, by the system's {@link OrderValidator}, without giving it.
      *
-     * @param unit       the unit
-     * @param orderType  the order type
-     * @param targetX    the x coordinate of the target point
-     * @param targetY    the y coordinate of the target point
-     * @param targetUnit the target unit, or {@code null}
+     * @param unit      the unit
+     * @param orderType the order type
+     * @param target    what the order is aimed at
+     * @param queued    whether the order would be appended after the unit's orders instead of replacing them
+     * @return {@link ActionVerdict#UNSUPPORTED}: no unit takes an order
      */
     @Override
-    public void issue(@NotNull Unit unit, @NotNull OrderType orderType, int targetX, int targetY, @Nullable Unit targetUnit) {
+    public @NotNull ActionVerdict checkOrder(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
+        return ActionVerdict.UNSUPPORTED;
     }
 
     /**
-     * Appends an order after a unit's queued orders.
+     * Gives a unit an order after checking it ({@link #checkOrder}): the order replaces the unit's orders and becomes current, or with
+     * {@code queued} is appended after them.
      *
-     * @param unit       the unit
-     * @param orderType  the order type
-     * @param targetX    the x coordinate of the target point
-     * @param targetY    the y coordinate of the target point
-     * @param targetUnit the target unit, or {@code null}
-     * @return {@code false}: no order is queued
+     * @param unit      the unit
+     * @param orderType the order type
+     * @param target    what the order is aimed at
+     * @param queued    whether the order is appended after the unit's orders instead of replacing them
+     * @return {@link ActionVerdict#UNSUPPORTED}: no unit takes an order
      */
     @Override
-    public boolean queue(@NotNull Unit unit, @NotNull OrderType orderType, int targetX, int targetY, @Nullable Unit targetUnit) {
-        return false;
+    public @NotNull ActionVerdict issue(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
+        return ActionVerdict.UNSUPPORTED;
+    }
+
+    /**
+     * Replaces a unit's orders with an order the game's rules chose, without checking it: a behavior or a system moves a unit to its next order
+     * through it (a worker that returns its load, a fighter that attacks what came near, a new unit that goes to its rally point).
+     * <p>
+     * Does nothing: no unit has an order.
+     *
+     * @param unit      the unit
+     * @param orderType the order type
+     * @param target    what the order is aimed at
+     */
+    @Override
+    public void assignOrder(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target) {
     }
 
     /**

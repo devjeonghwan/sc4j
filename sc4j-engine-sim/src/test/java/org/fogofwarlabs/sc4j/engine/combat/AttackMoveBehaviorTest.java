@@ -72,7 +72,7 @@ final class AttackMoveBehaviorTest {
         Unit unit = this.createUnit(game, 0, this.soldier, 20, 100);
         Unit enemy = this.createUnit(game, 1, this.peasant, 200, 150);
 
-        orders.issue(unit, this.attackMove, 400, 100, null);
+        orders.assignOrder(unit, this.attackMove, OrderTarget.ofPoint(400, 100));
 
         for (int tick = 0; tick < FRAME_LIMIT && orders.getOrderType(unit) != this.idle; tick++) {
             simulation.tick();
@@ -93,7 +93,7 @@ final class AttackMoveBehaviorTest {
         boolean reachedFarEnd = false;
         boolean returned = false;
 
-        orders.issue(unit, this.patrol, 200, 100, null);
+        orders.assignOrder(unit, this.patrol, OrderTarget.ofPoint(200, 100));
 
         for (int tick = 0; tick < FRAME_LIMIT && !returned; tick++) {
             simulation.tick();
@@ -113,7 +113,7 @@ final class AttackMoveBehaviorTest {
         Unit unit = this.createUnit(game, 0, this.soldier, 100, 100);
         Unit far = this.createUnit(game, 1, this.peasant, 100 + ACQUISITION_RANGE - 10, 100);
 
-        orders.issue(unit, this.holdPosition, 0, 0, null);
+        orders.assignOrder(unit, this.holdPosition, OrderTarget.ofPoint(0, 0));
         this.runTicks(game, 100);
 
         Assertions.assertEquals(100, unit.getPositionX());

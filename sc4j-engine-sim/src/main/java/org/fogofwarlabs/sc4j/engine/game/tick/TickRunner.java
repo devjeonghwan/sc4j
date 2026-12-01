@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.game.tick;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -51,9 +52,9 @@ public final class TickRunner {
 
 
     /**
-     * Runs one tick for the game's simulation: activates the random generator, runs the command point, advances the game time and runs the
-     * running phases (or, while the game is paused or its driver holds the tick, only the phases that run while paused), advances the tick
-     * number and deactivates the random generator.
+     * Runs one tick for the game's simulation: activates the random generator, runs the command point, advances the game time, runs the
+     * running phases and frees the slots of the units whose dying ended ({@link UnitLifecycle#releaseDyingUnits}) (or, while the game is paused
+     * or its driver holds the tick, only runs the phases that run while paused), advances the tick number and deactivates the random generator.
      *
      * @param commandPoint applies the commands of the tick, the only external input of the simulation
      * @throws IllegalStateException if an earlier tick failed
@@ -76,6 +77,7 @@ public final class TickRunner {
             } else {
                 clock.advanceGameTime();
                 this.phases.runRunning(this.game);
+                this.game.getUnitLifecycle().releaseDyingUnits();
             }
 
             clock.endTick();

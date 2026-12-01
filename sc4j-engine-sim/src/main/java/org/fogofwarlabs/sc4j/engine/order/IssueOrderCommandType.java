@@ -13,7 +13,6 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 
@@ -22,15 +21,16 @@ import java.io.IOException;
  * registers it in its {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
  * {@snippet :
  * IssueOrderCommandType orders = new IssueOrderCommandType(0);
- * sink.submit(player, orders, orders.create(game, unit, move, x, y, null, false));
+ * sink.submit(player, orders, orders.create(game, unit, move, OrderTarget.ofPoint(x, y), false));
  *}
  * <p>
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the unit (four bytes, {@link EntityRef#encode()}), the order type
- * index (two bytes), the target point (four bytes each), a reference to the target unit (four bytes, {@link EntityRef#NONE} for none) and the queued
- * flag (one byte, {@code 0} or {@code 1}). Executing a command resolves the references against the game's unit pool: a unit whose slot was freed or
- * reused since or an order type index outside the content does nothing; a stale target unit reference becomes no target unit. The game's player
- * actions validate and give the order ({@link PlayerActions#issueOrder}): a unit the issuing player does not own or an order the requirements do
- * not allow is refused; a queued order is appended, any other replaces the unit's orders.
+ * index (two bytes), the flags (one byte: {@value #QUEUED_FLAG} for a queued order, {@value #POINT_FLAG} for a target with a point), the target
+ * point (four bytes each, {@code 0} without one) and a reference to the target unit (four bytes, {@link EntityRef#NONE} for none). Executing a
+ * command resolves the references against the game's unit pool: a unit whose slot was freed or reused since or an order type index outside the
+ * content does nothing; a stale target unit reference becomes no target unit. The game's player actions validate and give the order
+ * ({@link PlayerActions#issueOrder}): a unit the issuing player does not own or an order the order system's validator refuses is refused; a
+ * queued order is appended, any other replaces the unit's orders.
  * <p>
  * Determinism contract: executing a command changes only the ordered unit's orders, through the game's player actions.
  */
@@ -39,6 +39,19 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
      * The length of the encoded payload in bytes.
      */
     public static final int PAYLOAD_LENGTH = 19;
+    /**
+     * The flag bit of a queued order.
+     */
+    public static final int QUEUED_FLAG = 1;
+    /**
+     * The flag bit of a target with a point.
+     */
+    public static final int POINT_FLAG = 2;
+
+    /**
+     * The flag bits a command may set.
+     */
+    private static final int FLAG_MASK = QUEUED_FLAG | POINT_FLAG;
 
     private final int id;
 
@@ -66,23 +79,25 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
 
 
     /**
-     * Creates an {@link IssueOrderCommand} instance that orders a unit, encoding the unit, the order type and the target unit for the game.
+     * Creates an {@link IssueOrderCommand} instance that orders a unit, encoding the unit, the order type and the target for the game.
      *
-     * @param game       the game the unit belongs to
-     * @param unit       the ordered unit
-     * @param orderType  the order type
-     * @param targetX    the x coordinate of the target point
-     * @param targetY    the y coordinate of the target point
-     * @param targetUnit the target unit, or {@code null} for none
-     * @param queued     whether the order is queued after the unit's orders
+     * @param game      the game the unit belongs to
+     * @param unit      the ordered unit
+     * @param orderType the order type
+     * @param target    what the order is aimed at
+     * @param queued    whether the order is queued after the unit's orders
      * @return the created {@link IssueOrderCommand} instance
      */
-    public @NotNull IssueOrderCommand create(@NotNull Game game, @NotNull Unit unit, @NotNull OrderType orderType, int targetX, int targetY,
-                                             @Nullable Unit targetUnit, boolean queued) {
+    public @NotNull IssueOrderCommand create(@NotNull Game game, @NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target,
+                                             boolean queued) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
+        Unit targetUnit = target.getUnit();
+        EntityRef<Unit> targetRef = targetUnit != null ? units.createRef(targetUnit) : null;
+        boolean point = target.hasPoint();
 
-        return new IssueOrderCommand(units.createRef(unit), game.getContent().getTable(OrderType.KIND).indexOf(orderType), targetX, targetY,
-                                     targetUnit != null ? units.createRef(targetUnit) : null, queued);
+        return new IssueOrderCommand(units.createRef(unit), game.getContent().getTable(OrderType.KIND).indexOf(orderType),
+                                     point, point ? target.getX() : 0, point ? target.getY() : 0, targetRef,
+                                     queued);
     }
 
     /**
@@ -96,20 +111,20 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
     public @NotNull IssueOrderCommand read(@NotNull CommandInput input) throws IOException {
         EntityRef<Unit> unit = EntityRef.decode(input.readInt());
         int orderTypeIndex = input.readUnsignedShort();
+        int flags = input.readUnsignedByte();
         int targetX = input.readInt();
         int targetY = input.readInt();
         EntityRef<Unit> targetUnit = EntityRef.decode(input.readInt());
-        int queued = input.readUnsignedByte();
 
-        if (queued > 1) {
-            throw Exceptions.newIOException("Invalid queued flag of an order command: {0}", queued);
+        if ((flags & ~FLAG_MASK) != 0) {
+            throw Exceptions.newIOException("Invalid flags of an order command: {0}", flags);
         }
 
         if (unit == null) {
             throw Exceptions.newIOException("The command names no unit.");
         }
 
-        return new IssueOrderCommand(unit, orderTypeIndex, targetX, targetY, targetUnit, queued == 1);
+        return new IssueOrderCommand(unit, orderTypeIndex, (flags & POINT_FLAG) != 0, targetX, targetY, targetUnit, (flags & QUEUED_FLAG) != 0);
     }
 
     /**
@@ -120,12 +135,14 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
      */
     @Override
     public void write(@NotNull IssueOrderCommand command, @NotNull CommandOutput output) {
+        int flags = (command.isQueued() ? QUEUED_FLAG : 0) | (command.hasTargetPoint() ? POINT_FLAG : 0);
+
         output.writeInt(command.getUnit().encode())
               .writeShort(command.getOrderTypeIndex())
+              .writeByte(flags)
               .writeInt(command.getTargetX())
               .writeInt(command.getTargetY())
-              .writeInt(EntityRef.encode(command.getTargetUnit()))
-              .writeByte(command.isQueued() ? 1 : 0);
+              .writeInt(EntityRef.encode(command.getTargetUnit()));
     }
 
     /**
@@ -147,7 +164,14 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
 
         OrderType orderType = orderTypes.get(command.getOrderTypeIndex());
         Unit targetUnit = units.resolve(command.getTargetUnit());
+        OrderTarget target;
 
-        game.getPlayerActions().issueOrder(player, unit, orderType, command.getTargetX(), command.getTargetY(), targetUnit, command.isQueued());
+        if (command.hasTargetPoint()) {
+            target = OrderTarget.of(command.getTargetX(), command.getTargetY(), targetUnit);
+        } else {
+            target = targetUnit != null ? OrderTarget.ofUnit(targetUnit) : OrderTarget.NONE;
+        }
+
+        game.getPlayerActions().issueOrder(player, unit, orderType, target, command.isQueued());
     }
 }

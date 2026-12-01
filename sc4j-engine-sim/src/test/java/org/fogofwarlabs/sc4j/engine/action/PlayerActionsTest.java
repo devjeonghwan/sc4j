@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
 import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
@@ -46,7 +47,7 @@ final class PlayerActionsTest {
 
         Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.train(raiders, keep, this.scenario.getKeeper()));
         Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.build(raiders, keeper, this.scenario.getLodge(), 0, 0));
-        Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.issueOrder(raiders, keeper, this.scenario.getMove(), 0, 0, null, false));
+        Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.issueOrder(raiders, keeper, this.scenario.getMove(), OrderTarget.ofPoint(0, 0), false));
         Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.cancel(raiders, keep, 0));
         Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.setRallyPoint(raiders, keep, 0, 0));
         Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.checkTraining(raiders, keep, this.scenario.getKeeper()));

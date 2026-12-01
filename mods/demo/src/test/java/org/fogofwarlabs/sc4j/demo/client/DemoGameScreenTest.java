@@ -26,6 +26,7 @@ import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
@@ -36,6 +37,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
@@ -661,9 +663,10 @@ final class DemoGameScreenTest {
             StandardHarvestSystem harvest = (StandardHarvestSystem) game.getSystem(HarvestSystem.KEY);
             Unit worker = findUnits(game, view, game.getPlayer(DemoGames.FIRST_SLOT), UnitTag.WORKER).getFirst();
             Unit mine = harvest.findResourceContainer(null, view.getUnitView(worker).getX(), view.getUnitView(worker).getY(), MINE_RANGE);
+            OrderType gather = gameScene.getDemo().getContent().getOrders().getGather();
 
             Assertions.assertNotNull(mine);
-            game.getSystem(OrderSystem.KEY).issue(worker, gameScene.getDemo().getContent().getOrders().getGather(), mine.getPositionX(), mine.getPositionY(), mine);
+            game.getSystem(OrderSystem.KEY).assignOrder(worker, gather, OrderTarget.of(mine.getPositionX(), mine.getPositionY(), mine));
             screen.getScreen().getSelection().select(worker);
 
             for (int update = 0; update < GATHER_UPDATES && harvest.getCarriedAmount(worker) == 0; update++) {

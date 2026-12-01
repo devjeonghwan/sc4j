@@ -19,7 +19,8 @@ import org.jetbrains.annotations.Nullable;
  * Moves animated entities forward, the engine default {@link MovementEffects}: a unit by the motion state of the movement system, keeping its
  * place in the spatial index, and a projectile by the motion state of the projectile system. The step is the vector of the entity's heading
  * scaled by the distance ({@link MotionModel#getVectorX}); the entity's position and its exact position move by it, its speed and destination
- * stay. An entity of another kind, or of a kind whose system the game does not have, does not move.
+ * stay. An entity of another kind, of a kind whose system the game does not have, or a unit that is no longer in the game (a dying unit) does
+ * not move.
  */
 public final class StandardMovementEffects implements MovementEffects {
     private final @NotNull MotionModel motionModel;
@@ -70,7 +71,7 @@ public final class StandardMovementEffects implements MovementEffects {
         MovementSystem attachedMovement = this.movement;
         ProjectileSystem attachedProjectiles = this.projectiles;
 
-        if (entity instanceof Unit unit && attachedMovement != null) {
+        if (entity instanceof Unit unit && unit.isInGame() && attachedMovement != null) {
             int startX = unit.getPositionX();
             int startY = unit.getPositionY();
 

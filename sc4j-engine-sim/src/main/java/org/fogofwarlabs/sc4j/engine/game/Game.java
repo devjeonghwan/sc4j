@@ -277,7 +277,7 @@ public final class Game implements SnapshotSubject {
 
         this.hooks         = definition.createHooks(setup, this.map, this.systems);
         this.outcome       = new GameOutcome(this.findParticipants(setup.getPlayers()), this.hooks.get(GameOutcome.PLAYER_DECIDED));
-        this.unitLifecycle = new UnitLifecycle(this.getPool(Unit.KIND), this.content, collectListeners(this.systems));
+        this.unitLifecycle = new UnitLifecycle(this.getPool(Unit.KIND), this.content, this.clock, collectListeners(this.systems));
         this.playerActions = new PlayerActions(this);
         this.tickRunner    = new TickRunner(this, definition.createTickPhases(this.systems));
 

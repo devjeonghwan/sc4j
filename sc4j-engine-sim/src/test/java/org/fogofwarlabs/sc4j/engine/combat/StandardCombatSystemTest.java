@@ -308,7 +308,7 @@ final class StandardCombatSystemTest {
         int shots = 0;
         int previousHitPoints = combat.getHitPoints(target) + this.barrier.getPoints(game, target);
 
-        game.getSystem(OrderSystem.KEY).issue(attacker, this.attack, 0, 0, target);
+        game.getSystem(OrderSystem.KEY).assignOrder(attacker, this.attack, OrderTarget.ofUnit(target));
 
         for (int tick = 0; tick < FRAME_LIMIT && game.getPool(Unit.KIND).isAllocated(target.getIndex()); tick++) {
             simulation.tick();

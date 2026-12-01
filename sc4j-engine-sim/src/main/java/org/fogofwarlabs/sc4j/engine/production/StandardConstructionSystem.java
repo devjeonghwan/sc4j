@@ -21,6 +21,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
+import org.fogofwarlabs.sc4j.engine.order.MutableOrderTarget;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
@@ -162,6 +163,8 @@ public final class StandardConstructionSystem implements ConstructionSystem {
     private final int constructionRefundPercent;
     private final int constructionStartPercent;
 
+    private final @NotNull MutableOrderTarget siteTarget;
+
     private @Nullable UnitLifecycle lifecycle;
     private @Nullable ProductionRules rules;
     private @Nullable PlacementRules placementRules;
@@ -179,6 +182,8 @@ public final class StandardConstructionSystem implements ConstructionSystem {
         this.buildOrder                = builder.buildOrder;
         this.constructionRefundPercent = builder.constructionRefundPercent;
         this.constructionStartPercent  = builder.constructionStartPercent;
+
+        this.siteTarget = new MutableOrderTarget();
 
         this.lifecycle            = null;
         this.rules                = null;
@@ -409,15 +414,15 @@ public final class StandardConstructionSystem implements ConstructionSystem {
      * Orders a worker to construct a building at a site after checking it ({@link #checkConstruction(Unit, UnitType)}): the worker goes there and
      * places the building; the cost is spent when the building is placed.
      * <p>
-     * The worker gets the build order of the settings ({@link Builder#setBuildOrder}) on the site, and the type becomes its construction type;
-     * without a build order nothing is constructed.
+     * The worker is given the build order of the settings ({@link Builder#setBuildOrder}) on the site through the order system, which checks it
+     * ({@link OrderSystem#issue}), and the type becomes its construction type; without a build order nothing is constructed.
      *
      * @param worker the worker
      * @param type   the building type
      * @param x      the x coordinate of the site's center
      * @param y      the y coordinate of the site's center
-     * @return {@link ActionVerdict#ALLOWED} if the worker got the order, else why not ({@link ActionVerdict#UNSUPPORTED} without build order),
-     *         and nothing changed
+     * @return {@link ActionVerdict#ALLOWED} if the worker got the order, else why not ({@link ActionVerdict#UNSUPPORTED} without build order, the
+     *         verdict of the order system for a refused order), and nothing changed
      * @throws IllegalStateException if the system is not attached
      */
     @Override
@@ -434,7 +439,12 @@ public final class StandardConstructionSystem implements ConstructionSystem {
             return verdict;
         }
 
-        requireAttached(this.orders).issue(worker, order, x, y, null);
+        ActionVerdict ordered = requireAttached(this.orders).issue(worker, order, this.siteTarget.setPoint(x, y), false);
+
+        if (!ordered.isAllowed()) {
+            return ordered;
+        }
+
         requireAttached(this.constructionTypes).set(worker.getIndex(), requireAttached(this.unitTypes).indexOf(type) + 1);
         requireAttached(this.constructedBuildings).set(worker.getIndex(), null);
 

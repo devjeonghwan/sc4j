@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
@@ -58,8 +59,8 @@ final class OrderBehaviorTest {
 
         Assertions.assertEquals(List.of("idle"), this.starts);
 
-        orders.issue(unit, this.move, 150, 60, null);
-        orders.queue(unit, this.move, 150, 140, null);
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(unit, this.move, OrderTarget.ofPoint(150, 60), false));
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(unit, this.move, OrderTarget.ofPoint(150, 140), true));
 
         Assertions.assertEquals(List.of("idle"), this.starts);
         Assertions.assertEquals(150, motion.getMovementDestinationX(unit));
@@ -82,12 +83,14 @@ final class OrderBehaviorTest {
         Simulation simulation = new Simulation(game);
         Unit unit = this.createUnit(game, 20, 20);
 
-        orders.issue(unit, this.move, 300, 20, null);
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(unit, this.move, OrderTarget.ofPoint(300, 20), false));
+
         this.runTicks(game, 20);
 
         Assertions.assertTrue(motion.getCurrentSpeed(unit) > 0);
 
-        orders.issue(unit, this.stop, 0, 0, null);
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(unit, this.stop, OrderTarget.ofPoint(0, 0), false));
+
         simulation.tick();
 
         int stoppedX = unit.getPositionX();

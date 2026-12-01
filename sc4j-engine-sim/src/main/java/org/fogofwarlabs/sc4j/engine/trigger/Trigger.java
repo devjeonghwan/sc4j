@@ -8,17 +8,24 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Describes one trigger of the standard trigger system, as a map or a mod defines it: the players it runs for, its conditions and actions in
- * list order, and whether it repeats (runs again each time its conditions hold) or runs once per player.
+ * Describes one trigger, as a map or a mod defines it: the players it runs for, its conditions and actions in list order (objects with their own
+ * fields), and whether it repeats (runs again each time its conditions hold) or runs once per player. A trigger is immutable and shared by every
+ * game of its map; the trigger system keeps the execution state of each player's run in a {@link RunningTrigger}.
+ * {@snippet :
+ * Trigger trigger = new Trigger.Builder().forAllPlayers()
+ *                                         .addCondition(new ElapsedTimeCondition(Comparison.AT_LEAST, 600))
+ *                                         .addAction(new DisplayTextAction(PlayerSelector.CURRENT, "Reinforcements arrive."))
+ *                                         .build();
+ *}
  */
-public final class TriggerDefinition {
+public final class Trigger {
     /**
-     * Builds {@link TriggerDefinition} instances.
+     * Builds {@link Trigger} instances.
      */
     public static final class Builder {
         private final @NotNull List<@NotNull Integer> playerSlots;
-        private final @NotNull List<@NotNull ConditionRecord> conditions;
-        private final @NotNull List<@NotNull ActionRecord> actions;
+        private final @NotNull List<@NotNull TriggerCondition> conditions;
+        private final @NotNull List<@NotNull TriggerAction> actions;
 
         private boolean allPlayers;
         private boolean repeating;
@@ -69,7 +76,7 @@ public final class TriggerDefinition {
          * @param condition the condition
          * @return this instance for chaining
          */
-        public @NotNull Builder addCondition(@NotNull ConditionRecord condition) {
+        public @NotNull Builder addCondition(@NotNull TriggerCondition condition) {
             this.conditions.add(condition);
 
             return this;
@@ -81,7 +88,7 @@ public final class TriggerDefinition {
          * @param action the action
          * @return this instance for chaining
          */
-        public @NotNull Builder addAction(@NotNull ActionRecord action) {
+        public @NotNull Builder addAction(@NotNull TriggerAction action) {
             this.actions.add(action);
 
             return this;
@@ -100,27 +107,29 @@ public final class TriggerDefinition {
         }
 
         /**
-         * Builds a {@link TriggerDefinition} instance.
+         * Builds a {@link Trigger} instance.
          *
-         * @return the built {@link TriggerDefinition} instance
+         * @return the built {@link Trigger} instance
          */
-        public @NotNull TriggerDefinition build() {
-            return new TriggerDefinition(this);
+        public @NotNull Trigger build() {
+            return new Trigger(this);
         }
     }
 
     private final boolean allPlayers;
     private final @NotNull List<@NotNull Integer> playerSlots;
-    private final @NotNull List<@NotNull ConditionRecord> conditions;
-    private final @NotNull List<@NotNull ActionRecord> actions;
+
+    private final @NotNull List<@NotNull TriggerCondition> conditions;
+    private final @NotNull List<@NotNull TriggerAction> actions;
     private final boolean repeating;
 
-    private TriggerDefinition(@NotNull Builder builder) {
+    private Trigger(@NotNull Builder builder) {
         this.allPlayers  = builder.allPlayers;
         this.playerSlots = List.copyOf(builder.playerSlots);
-        this.conditions  = List.copyOf(builder.conditions);
-        this.actions     = List.copyOf(builder.actions);
-        this.repeating   = builder.repeating;
+
+        this.conditions = List.copyOf(builder.conditions);
+        this.actions    = List.copyOf(builder.actions);
+        this.repeating  = builder.repeating;
     }
 
     /**
@@ -140,14 +149,14 @@ public final class TriggerDefinition {
     /**
      * @return the conditions in list order, unmodifiable
      */
-    public @NotNull List<@NotNull ConditionRecord> getConditions() {
+    public @NotNull List<@NotNull TriggerCondition> getConditions() {
         return this.conditions;
     }
 
     /**
      * @return the actions in list order, unmodifiable
      */
-    public @NotNull List<@NotNull ActionRecord> getActions() {
+    public @NotNull List<@NotNull TriggerAction> getActions() {
         return this.actions;
     }
 

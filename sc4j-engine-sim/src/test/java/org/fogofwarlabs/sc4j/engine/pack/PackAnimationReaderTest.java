@@ -33,13 +33,13 @@ final class PackAnimationReaderTest {
                                                      "content": "content.json"}
                                                     """;
     private static final @NotNull String CONTENT = """
-                                                   {"format": 1, "animationKinds": ["idle", "death"], "animationSets": ["knight", "smoke"], "sounds": ["click"],
+                                                   {"format": 1, "animationKinds": ["idle", "collapse"], "animationSets": ["knight", "smoke"], "sounds": ["click"],
                                                     "visuals": {"smoke": {"animationSet": "smoke"}}}
                                                    """;
     private static final @NotNull String KNIGHT_ANIMATIONS = """
                                                              "idle": [{"frame": 0}, {"waitRandom": [2, 4]}, {"randomJump": "fidget", "chance": 32}, {"jump": "idle"}],
                                                              "fidget": [{"call": "flourish"}, {"jump": "idle"}],
-                                                             "death": [{"label": "fall"}, {"frame": 1}, {"sound": "click"}, {"spawnOverlay": "smoke", "y": -3}, {"attack": 1}, {"end": true}],
+                                                             "collapse": [{"label": "fall"}, {"frame": 1}, {"sound": "click"}, {"spawnOverlay": "smoke", "y": -3}, {"attack": 1}, {"end": true}],
                                                              "flourish": [{"frame": 1}, {"return": true}]
                                                              """;
     private static final @NotNull String SMOKE_DEFINITION = """
@@ -97,17 +97,17 @@ final class PackAnimationReaderTest {
         AnimationSet knight = library.getSets().get(ContentId.of("test", "knight"));
         AnimationSet smoke = library.getSets().get(ContentId.of("test", "smoke"));
         AnimationKind idle = AnimationKind.IDLE;
-        AnimationKind death = library.getKinds().find(ContentId.of("test", "death"));
+        AnimationKind collapse = library.getKinds().find(ContentId.of("test", "collapse"));
         AnimationProgram program = knight.getProgram(idle);
         VisualType smokeVisual = content.require(VisualType.KIND, ContentId.of("test", "smoke"));
 
-        Assertions.assertNotNull(death);
+        Assertions.assertNotNull(collapse);
         Assertions.assertNotNull(program);
         Assertions.assertEquals(List.of(knight, smoke), library.getSets().getTypes());
         Assertions.assertSame(program, library.getPrograms().get(ContentId.of("test", "knight")));
         Assertions.assertNull(smoke.getProgram(idle));
         Assertions.assertEquals(0, knight.getStartPosition(idle));
-        Assertions.assertEquals(6, knight.getStartPosition(death));
+        Assertions.assertEquals(6, knight.getStartPosition(collapse));
         Assertions.assertEquals(0, ((Jump) program.get(5)).getTargetPosition());
         Assertions.assertInstanceOf(WaitRandom.class, program.get(1));
         Assertions.assertEquals(4, ((RandomJump) program.get(2)).getTargetPosition());
@@ -132,8 +132,8 @@ final class PackAnimationReaderTest {
     void read_should_bind_engine_kind_names_to_the_engine_kinds(@TempDir @NotNull Path folder) throws IOException {
         PackContent content;
 
-        writePack(folder, "{\"format\": 1, \"animationKinds\": [\"idle\", \"death\"], \"animationSets\": [\"knight\"]}",
-                  "\"idle\": [{\"frame\": 0}, {\"end\": true}], \"walk\": [{\"frame\": 1}, {\"end\": true}], \"death\": [{\"end\": true}]");
+        writePack(folder, "{\"format\": 1, \"animationKinds\": [\"idle\", \"collapse\"], \"animationSets\": [\"knight\"]}",
+                  "\"idle\": [{\"frame\": 0}, {\"end\": true}], \"walk\": [{\"frame\": 1}, {\"end\": true}], \"collapse\": [{\"end\": true}]");
 
         try (PackAssets pack = PackAssets.open(folder)) {
             content = PackContentReader.read(pack, new ContentRegistry());
@@ -147,7 +147,7 @@ final class PackAnimationReaderTest {
         List<AnimationKind> engineKinds = AnimationKind.getEngineKinds();
 
         Assertions.assertEquals(engineKinds, library.getKinds().getTypes().subList(0, engineKinds.size()));
-        Assertions.assertEquals(ContentId.of("test", "death"), library.getKinds().get(engineKinds.size()).getId());
+        Assertions.assertEquals(ContentId.of("test", "collapse"), library.getKinds().get(engineKinds.size()).getId());
         Assertions.assertNull(library.getKinds().find(ContentId.of("test", "idle")));
         Assertions.assertEquals(0, knight.getStartPosition(AnimationKind.IDLE));
         Assertions.assertEquals(2, knight.getStartPosition(AnimationKind.WALK));

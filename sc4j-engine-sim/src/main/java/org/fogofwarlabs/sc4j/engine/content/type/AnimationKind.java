@@ -33,8 +33,12 @@ public final class AnimationKind extends ContentType {
      * The animation of a building under construction.
      */
     public static final @NotNull AnimationKind CONSTRUCT = new AnimationKind(ContentId.of(ContentId.ENGINE_NAMESPACE, "construct"));
+    /**
+     * The animation of a unit that died and stays dying for a while.
+     */
+    public static final @NotNull AnimationKind DEATH = new AnimationKind(ContentId.of(ContentId.ENGINE_NAMESPACE, "death"));
 
-    private static final @NotNull List<@NotNull AnimationKind> ENGINE_KINDS = List.of(IDLE, WALK, ATTACK, CONSTRUCT);
+    private static final @NotNull List<@NotNull AnimationKind> ENGINE_KINDS = List.of(IDLE, WALK, ATTACK, CONSTRUCT, DEATH);
 
     /**
      * @return the engine kinds in the order every animation library registers them, so they have the same index in every library

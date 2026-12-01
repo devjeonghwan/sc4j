@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
 import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
@@ -200,7 +201,7 @@ public final class ReplayGameScenario {
 
             if (order < ORDER_TICKS.length && ORDER_TICKS[order] == tick && scout != null) {
                 sink.submit(person, this.orders, this.orders.create(game, scout, order % 2 == 0 ? this.scenario.getPatrol() : this.scenario.getMove(),
-                                                                    TARGETS[order * 2], TARGETS[order * 2 + 1], null, order == 2));
+                                                                    OrderTarget.ofPoint(TARGETS[order * 2], TARGETS[order * 2 + 1]), order == 2));
                 order++;
             }
 

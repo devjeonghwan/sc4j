@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.collision.StandardCollisionSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
@@ -69,7 +70,7 @@ final class GroupArrivalTest {
         }
 
         for (Unit unit : group) {
-            orders.issue(unit, this.move, TARGET_X, TARGET_Y, null);
+            Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(unit, this.move, OrderTarget.ofPoint(TARGET_X, TARGET_Y), false));
         }
 
         int tick = 0;

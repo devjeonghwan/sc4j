@@ -1,11 +1,14 @@
 package org.fogofwarlabs.sc4j.engine.lifecycle;
 
 import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
@@ -15,6 +18,7 @@ import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -23,13 +27,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests that the unit lifecycle spawns, completes, removes, transfers and retypes units, keeps the unit counts of the players and announces
- * every place to the listening systems in registration order.
+ * Tests that the unit lifecycle spawns, completes, removes (at once or after a dying time), transfers and retypes units, keeps the unit counts of
+ * the players and announces every place to the listening systems in registration order.
  */
 final class UnitLifecycleTest {
     private static final int UNIT_LIMIT = 4;
     private static final int POSITION_X = 40;
     private static final int POSITION_Y = 60;
+    private static final int DYING_TIME = 3;
     private static final @NotNull SystemKey<Recorder> FIRST = SystemKey.of("first-recorder", Recorder.class);
     private static final @NotNull SystemKey<Recorder> SECOND = SystemKey.of("second-recorder", Recorder.class);
 
@@ -182,6 +187,65 @@ final class UnitLifecycleTest {
         Assertions.assertEquals(0, getCount(game, PlayerProperties.UNIT_COUNT, owner, this.soldier));
         Assertions.assertEquals(0, getCount(game, PlayerProperties.COMPLETED_UNIT_COUNT, owner, this.soldier));
         Assertions.assertThrows(IllegalStateException.class, () -> lifecycle.remove(unit, RemovalCause.REMOVED));
+    }
+
+    @Test
+    void remove_should_keep_a_dying_unit_out_of_the_game_until_its_release_time() {
+        Game game = this.createGame();
+        Player owner = game.getPlayer(0);
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        EntityPool<Unit> units = game.getPool(Unit.KIND);
+        Simulation simulation = new Simulation(game);
+        Unit unit = lifecycle.spawn(owner, this.soldier, POSITION_X, POSITION_Y);
+
+        Assertions.assertNotNull(unit);
+
+        game.getContent().getTable(UnitType.KIND).set(UnitProperties.DYING_TIME, this.soldier, DYING_TIME);
+        lifecycle.complete(unit);
+
+        EntityRef<Unit> reference = units.createRef(unit);
+
+        this.calls.clear();
+        lifecycle.remove(unit, RemovalCause.DEATH);
+
+        Assertions.assertEquals(List.of("first removed 1 death Player 0 COMPLETE", "second removed 1 death Player 0 COMPLETE"), this.calls);
+        Assertions.assertSame(UnitLifecycleState.DYING, unit.getLifecycleState());
+        Assertions.assertFalse(unit.isInGame());
+        Assertions.assertSame(owner, unit.getOwner());
+        Assertions.assertNull(units.getFirstUsed(), "no gameplay iteration sees it");
+        Assertions.assertNull(units.resolve(reference), "no reference resolves to it");
+        Assertions.assertSame(unit, units.getFirstRetired());
+        Assertions.assertEquals(0, getCount(game, PlayerProperties.UNIT_COUNT, owner, this.soldier));
+        Assertions.assertThrows(IllegalStateException.class, () -> lifecycle.remove(unit, RemovalCause.REMOVED));
+
+        for (int tick = 1; tick < DYING_TIME; tick++) {
+            simulation.tick();
+        }
+
+        Assertions.assertTrue(units.isRetired(unit.getIndex()));
+
+        simulation.tick();
+
+        Assertions.assertSame(UnitLifecycleState.REMOVED, unit.getLifecycleState());
+        Assertions.assertNull(unit.getOwner());
+        Assertions.assertNull(units.getFirstRetired());
+        Assertions.assertNotNull(units.allocate(), "the slot is free again");
+    }
+
+    @Test
+    void release_should_end_the_dying_of_a_unit_at_once() {
+        Game game = this.createGame();
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(game.getPlayer(0), this.soldier, POSITION_X, POSITION_Y);
+
+        Assertions.assertNotNull(unit);
+
+        lifecycle.remove(unit, RemovalCause.REMOVED, DYING_TIME);
+        lifecycle.release(unit);
+
+        Assertions.assertSame(UnitLifecycleState.REMOVED, unit.getLifecycleState());
+        Assertions.assertFalse(game.getPool(Unit.KIND).isRetired(unit.getIndex()));
+        Assertions.assertThrows(IllegalStateException.class, () -> lifecycle.release(unit));
     }
 
     @Test

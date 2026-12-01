@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -86,12 +87,10 @@ public final class OrderAction implements CommandAction {
         OrderType issuedType = target != null && target.getUnit() == null && this.pointOrderType != null ? this.pointOrderType : this.orderType;
 
         for (Unit unit : translator.getSelection().getUnits()) {
-            int targetX = target != null ? target.getX() : unit.getPositionX();
-            int targetY = target != null ? target.getY() : unit.getPositionY();
-            Unit targetUnit = target != null ? target.getUnit() : null;
+            OrderTarget orderTarget = target != null ? OrderTarget.of(target.getX(), target.getY(), target.getUnit())
+                                                     : OrderTarget.ofPoint(unit.getPositionX(), unit.getPositionY());
 
-            translator.getSink().submit(translator.getPlayer(), this.commandType,
-                                        this.commandType.create(this.game, unit, issuedType, targetX, targetY, targetUnit, queued));
+            translator.getSink().submit(translator.getPlayer(), this.commandType, this.commandType.create(this.game, unit, issuedType, orderTarget, queued));
         }
 
         return true;

@@ -1,12 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.trigger;
 
-import org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
-import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule;
 import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
@@ -26,10 +24,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Stores the triggers of a game as {@link TriggerDefinition}s and runs them with the generic conditions and actions of
- * {@link StandardTriggerConditionUtils} and {@link StandardTriggerActionUtils}, and the mod's own: the engine default {@link TriggerSystem}. A mod
- * registers it under {@link TriggerSystem#KEY} with its triggers (for example the map's, or {@link StandardTriggerUtils#createAnnihilation})
- * and lists it as a tick phase.
+ * Runs the {@link Trigger}s of a game, the objects of their conditions and actions: the engine default {@link TriggerSystem}. A mod registers it
+ * under {@link TriggerSystem#KEY} with its triggers (for example the map's, or {@link StandardTriggerUtils#createAnnihilation}) and lists it as a
+ * tick phase.
  * {@snippet :
  * builder.useSystem(TriggerSystem.KEY, context -> new StandardTriggerSystem.Builder().addTriggers(StandardTriggerUtils.createAnnihilation()).build())
  *        .addTickPhase(TriggerSystem.KEY);
@@ -37,24 +34,23 @@ import java.util.List;
  * <p>
  * When the system is attached, every trigger gets one {@link RunningTrigger} per player it runs for: in ascending player slot order, the triggers of
  * a slot in definition order; a trigger for all players runs for every setup slot that is not {@link ControllerKind#NEUTRAL}. The phase runs in the
- * running ticks whose game time is a multiple of the interval ({@link #getSchedule()}): it counts the timers ({@link #TIMER_COUNT}) and the waits of waiting triggers down by the
- * interval, then runs every running trigger in that order whose player still plays in the outcome of the game ({@link GameOutcome},
- * {@link PlayerOutcome#PLAYING}) and that is not done. A trigger that does not resume at an action tests its conditions in list order up to the first
- * that does not hold (a condition type without condition does not hold); then it runs its actions from the action it resumes at, in list order, up to
- * the first that does not finish (an action type without action is skipped), where the next run resumes. A trigger whose actions all finished starts
- * over with its conditions if it repeats, and is done otherwise.
+ * running ticks whose game time is a multiple of the interval ({@link #getSchedule()}): it counts the timers ({@link TriggerTimers}, as many as the
+ * builder sets) and the waits of waiting triggers down by the interval, then runs every running trigger in that order whose player still plays in
+ * the outcome of the game ({@link GameOutcome}, {@link PlayerOutcome#PLAYING}) and that is not done. A trigger that does not resume at an action
+ * tests its conditions in list order up to the first that does not hold; then it runs its actions from the action it resumes at, in list order, up
+ * to the first that does not finish, where the next run resumes. A trigger whose actions all finished starts over with its conditions if it
+ * repeats, and is done otherwise.
  * <p>
- * The victory and defeat actions decide in the outcome of the game ({@link GameOutcome#decide}); the opponents of a player are the players it
- * treats as enemies ({@link PlayerRelations#isEnemy}). The {@link #MESSAGE} hooks receive the messages, in registration order.
+ * The {@link #MESSAGE} hooks receive the messages of the triggers ({@link TriggerContext#displayMessage}), in registration order.
  * <p>
  * Determinism contract: the phase walks the running triggers in the order above, draws no random value itself and allocates nothing. The
  * timers and the running triggers in run order are mixed into the state hash.
  */
 public final class StandardTriggerSystem implements TriggerSystem, StateHashContributor, SnapshotContributor {
     /**
-     * The number of timers the standard conditions and actions read and set.
+     * The number of timers unless the builder sets another.
      */
-    public static final int TIMER_COUNT = 8;
+    public static final int DEFAULT_TIMER_COUNT = 8;
     /**
      * The point the messages of triggers go to ({@link HookComposition#EVERY_IN_ORDER}).
      */
@@ -62,28 +58,22 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
                                                                                       HookComposition.EVERY_IN_ORDER);
 
     /**
-     * Builds {@link StandardTriggerSystem} instances: the triggers, the interval and the mod's own conditions and actions.
+     * Builds {@link StandardTriggerSystem} instances: the triggers, the interval and the number of timers.
      */
     public static final class Builder {
-        private final @NotNull List<@NotNull TriggerDefinition> triggers;
-        private final @NotNull List<@NotNull Integer> conditionTypes;
-        private final @NotNull List<@NotNull TriggerCondition<StandardTriggerContext, ConditionRecord>> conditions;
-        private final @NotNull List<@NotNull Integer> actionTypes;
-        private final @NotNull List<@NotNull TriggerAction<StandardTriggerContext, RunningTrigger, ActionRecord>> actions;
+        private final @NotNull List<@NotNull Trigger> triggers;
 
         private int interval;
+        private int timerCount;
 
         /**
-         * Creates a {@link Builder} instance without triggers that runs every tick.
+         * Creates a {@link Builder} instance without triggers that runs every tick with {@value #DEFAULT_TIMER_COUNT} timers.
          */
         public Builder() {
-            this.triggers       = new ArrayList<>();
-            this.conditionTypes = new ArrayList<>();
-            this.conditions     = new ArrayList<>();
-            this.actionTypes    = new ArrayList<>();
-            this.actions        = new ArrayList<>();
+            this.triggers = new ArrayList<>();
 
-            this.interval = 1;
+            this.interval   = 1;
+            this.timerCount = DEFAULT_TIMER_COUNT;
         }
 
         /**
@@ -92,7 +82,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
          * @param trigger the trigger
          * @return this instance for chaining
          */
-        public @NotNull Builder addTrigger(@NotNull TriggerDefinition trigger) {
+        public @NotNull Builder addTrigger(@NotNull Trigger trigger) {
             this.triggers.add(trigger);
 
             return this;
@@ -104,7 +94,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
          * @param triggers the triggers
          * @return this instance for chaining
          */
-        public @NotNull Builder addTriggers(@NotNull List<@NotNull TriggerDefinition> triggers) {
+        public @NotNull Builder addTriggers(@NotNull List<@NotNull Trigger> triggers) {
             this.triggers.addAll(triggers);
 
             return this;
@@ -128,29 +118,18 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         }
 
         /**
-         * Registers a condition of the mod, or replaces a standard one.
+         * Sets the number of timers the conditions and actions read and set.
          *
-         * @param type      the condition type id, at least {@code 0}
-         * @param condition the condition
+         * @param timerCount the number of timers, at least {@code 0}
          * @return this instance for chaining
+         * @throws IllegalArgumentException if the count is negative
          */
-        public @NotNull Builder addCondition(int type, @NotNull TriggerCondition<StandardTriggerContext, ConditionRecord> condition) {
-            this.conditionTypes.add(type);
-            this.conditions.add(condition);
+        public @NotNull Builder setTimerCount(int timerCount) {
+            if (timerCount < 0) {
+                throw Exceptions.newIllegalArgumentException("Invalid trigger timer count: {0}", timerCount);
+            }
 
-            return this;
-        }
-
-        /**
-         * Registers an action of the mod, or replaces a standard one.
-         *
-         * @param type   the action type id, at least {@code 0}
-         * @param action the action
-         * @return this instance for chaining
-         */
-        public @NotNull Builder addAction(int type, @NotNull TriggerAction<StandardTriggerContext, RunningTrigger, ActionRecord> action) {
-            this.actionTypes.add(type);
-            this.actions.add(action);
+            this.timerCount = timerCount;
 
             return this;
         }
@@ -165,22 +144,67 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         }
     }
 
-    private static int getTypeCount(int standardCount, @NotNull List<@NotNull Integer> types) {
-        int count = standardCount;
+    /**
+     * Carries the game, the current player, the timers and the message hooks to the conditions and actions.
+     */
+    private static final class Context implements TriggerContext {
+        private final @NotNull Game game;
+        private final @NotNull TriggerTimers timers;
+        private final @NotNull HookList<TriggerMessageHook> messageHooks;
 
-        for (int type : types) {
-            count = Math.max(count, type + 1);
+        private @Nullable Player currentPlayer;
+
+        private Context(@NotNull Game game, @NotNull TriggerTimers timers, @NotNull HookList<TriggerMessageHook> messageHooks) {
+            this.game         = game;
+            this.timers       = timers;
+            this.messageHooks = messageHooks;
+
+            this.currentPlayer = null;
         }
 
-        return count;
-    }
-
-    private static int checkTimer(int timer) {
-        if (timer < 0 || timer >= TIMER_COUNT) {
-            throw Exceptions.newIndexOutOfBoundsException("No timer {0}; the trigger system has {1}.", timer, TIMER_COUNT);
+        /**
+         * @return the game whose triggers run
+         */
+        @Override
+        public @NotNull Game getGame() {
+            return this.game;
         }
 
-        return timer;
+        /**
+         * @return the player whose triggers run, or {@code null} outside the triggers of a player
+         */
+        @Override
+        public @Nullable Player getCurrentPlayer() {
+            return this.currentPlayer;
+        }
+
+        /**
+         * @return the timers of the trigger system
+         */
+        @Override
+        public @NotNull TriggerTimers getTimers() {
+            return this.timers;
+        }
+
+        private void setCurrentPlayer(@Nullable Player currentPlayer) {
+            this.currentPlayer = currentPlayer;
+        }
+
+
+        /**
+         * Displays a message of a trigger to a player: an event of the simulation, which a client shows as text.
+         * <p>
+         * The {@link #MESSAGE} hooks receive it in registration order.
+         *
+         * @param player the player the message is for
+         * @param text   the text
+         */
+        @Override
+        public void displayMessage(@NotNull Player player, @NotNull String text) {
+            for (int index = 0; index < this.messageHooks.size(); index++) {
+                this.messageHooks.get(index).onMessage(player, text);
+            }
+        }
     }
 
     private static <T> @NotNull T requireAttached(@Nullable T value) {
@@ -191,40 +215,22 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         return value;
     }
 
-    private final @NotNull List<@NotNull TriggerDefinition> definitions;
+    private final @NotNull List<@NotNull Trigger> triggers;
     private final int interval;
-    private final @NotNull FrozenSlotTable<TriggerCondition<StandardTriggerContext, ConditionRecord>> conditions;
-    private final @NotNull FrozenSlotTable<TriggerAction<StandardTriggerContext, RunningTrigger, ActionRecord>> actions;
-    private final int @NotNull [] timers;
 
-    private @Nullable StandardTriggerContext context;
-    private @Nullable HookList<TriggerMessageHook> messageHooks;
+    private final @NotNull TriggerTimers timers;
+
+    private @Nullable Context context;
     private @NotNull RunningTrigger @NotNull [] running;
 
     private StandardTriggerSystem(@NotNull Builder builder) {
-        this.definitions = List.copyOf(builder.triggers);
-        this.interval    = builder.interval;
-        this.conditions  = new FrozenSlotTable<>(getTypeCount(StandardTriggerConditionUtils.TYPE_COUNT, builder.conditionTypes));
-        this.actions     = new FrozenSlotTable<>(getTypeCount(StandardTriggerActionUtils.TYPE_COUNT, builder.actionTypes));
-        this.timers      = new int[TIMER_COUNT];
+        this.triggers = List.copyOf(builder.triggers);
+        this.interval = builder.interval;
 
-        StandardTriggerConditionUtils.register(this.conditions);
-        StandardTriggerActionUtils.register(this.actions);
+        this.timers = new TriggerTimers(builder.timerCount);
 
-        for (int index = 0; index < builder.conditionTypes.size(); index++) {
-            this.conditions.set(builder.conditionTypes.get(index), builder.conditions.get(index));
-        }
-
-        for (int index = 0; index < builder.actionTypes.size(); index++) {
-            this.actions.set(builder.actionTypes.get(index), builder.actions.get(index));
-        }
-
-        this.conditions.freeze();
-        this.actions.freeze();
-
-        this.context      = null;
-        this.messageHooks = null;
-        this.running      = new RunningTrigger[0];
+        this.context = null;
+        this.running = new RunningTrigger[0];
     }
 
     /**
@@ -236,48 +242,32 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     }
 
     /**
+     * @return the timers the conditions and actions read and set
+     */
+    public @NotNull TriggerTimers getTimers() {
+        return this.timers;
+    }
+
+    /**
      * @return the running triggers in run order
      */
     public @NotNull List<@NotNull RunningTrigger> getRunningTriggers() {
         return List.of(this.running);
     }
 
-    /**
-     * Returns the ticks a timer still counts down.
-     *
-     * @param timer the timer index, {@code 0} up to {@link #TIMER_COUNT} minus one
-     * @return the remaining ticks
-     * @throws IndexOutOfBoundsException if the timer index is out of range
-     */
-    public int getTimer(int timer) {
-        return this.timers[checkTimer(timer)];
-    }
-
-    /**
-     * Sets a timer.
-     *
-     * @param timer the timer index, {@code 0} up to {@link #TIMER_COUNT} minus one
-     * @param ticks the ticks the timer counts down from; a negative value counts as {@code 0}
-     * @throws IndexOutOfBoundsException if the timer index is out of range
-     */
-    public void setTimer(int timer, int ticks) {
-        this.timers[checkTimer(timer)] = Math.max(0, ticks);
-    }
-
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Creates the context, binds the message hooks and creates the running triggers in run order.
+     * Creates the context with the message hooks and the running triggers in run order.
      *
      * @param game the game
      */
     @Override
     public void attach(@NotNull Game game) {
-        List<RunningTrigger> triggers = new ArrayList<>();
+        List<RunningTrigger> created = new ArrayList<>();
 
-        this.context      = new StandardTriggerContext(game, this);
-        this.messageHooks = game.getHooks(MESSAGE);
+        this.context = new Context(game, this.timers, game.getHooks(MESSAGE));
 
         for (PlayerSlot slot : game.getPlayers()) {
             int slotIndex = slot.getSlotIndex();
@@ -286,14 +276,14 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
                 continue;
             }
 
-            for (TriggerDefinition definition : this.definitions) {
-                if (definition.isForAllPlayers() || definition.getPlayerSlots().contains(slotIndex)) {
-                    triggers.add(new RunningTrigger(definition, game.getPlayer(slotIndex)));
+            for (Trigger trigger : this.triggers) {
+                if (trigger.isForAllPlayers() || trigger.getPlayerSlots().contains(slotIndex)) {
+                    created.add(new RunningTrigger(trigger, game.getPlayer(slotIndex)));
                 }
             }
         }
 
-        this.running = triggers.toArray(new RunningTrigger[0]);
+        this.running = created.toArray(new RunningTrigger[0]);
     }
 
     /**
@@ -307,12 +297,10 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
      */
     @Override
     public void run(@NotNull Game game) {
-        StandardTriggerContext attachedContext = requireAttached(this.context);
+        Context attachedContext = requireAttached(this.context);
         GameOutcome outcome = game.getOutcome();
 
-        for (int timer = 0; timer < this.timers.length; timer++) {
-            this.timers[timer] = Math.max(0, this.timers[timer] - this.interval);
-        }
+        this.timers.countDown(this.interval);
 
         for (RunningTrigger trigger : this.running) {
             if (trigger.isWaiting()) {
@@ -333,28 +321,13 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     }
 
     /**
-     * Displays a message to a player: the {@link #MESSAGE} hooks receive it in registration order.
-     *
-     * @param player the player
-     * @param text   the text
-     * @throws IllegalStateException if the system is not attached
-     */
-    public void displayMessage(@NotNull Player player, @NotNull String text) {
-        HookList<TriggerMessageHook> hooks = requireAttached(this.messageHooks);
-
-        for (int index = 0; index < hooks.size(); index++) {
-            hooks.get(index).onMessage(player, text);
-        }
-    }
-
-    /**
      * Mixes this part of the simulation state into the hash: the timers and the execution state of every running trigger in run order.
      *
      * @param hash the hash being computed
      */
     @Override
     public void contributeStateHash(@NotNull StateHash hash) {
-        hash.mixArray(this.timers);
+        this.timers.contributeStateHash(hash);
 
         for (RunningTrigger trigger : this.running) {
             trigger.contributeStateHash(hash);
@@ -368,7 +341,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
      */
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-        writer.writeInts(this.timers);
+        this.timers.writeSnapshot(writer);
         writer.writeInt(this.running.length);
 
         for (RunningTrigger trigger : this.running) {
@@ -380,11 +353,11 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or holds another number of values or triggers
+     * @throws IOException if the snapshot ends early or holds another number of timers or triggers
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        reader.readInts(this.timers);
+        this.timers.readSnapshot(reader);
         reader.readLength(this.running.length);
 
         for (RunningTrigger trigger : this.running) {
@@ -392,34 +365,28 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         }
     }
 
-    private void runTrigger(@NotNull StandardTriggerContext attachedContext, @NotNull RunningTrigger trigger) {
-        TriggerDefinition definition = trigger.getDefinition();
-        List<ConditionRecord> conditionRecords = definition.getConditions();
-        List<ActionRecord> actionRecords = definition.getActions();
+    private void runTrigger(@NotNull Context attachedContext, @NotNull RunningTrigger running) {
+        Trigger trigger = running.getTrigger();
+        List<TriggerCondition> conditions = trigger.getConditions();
+        List<TriggerAction> actions = trigger.getActions();
 
-        if (trigger.getActionIndex() == 0 && !trigger.isWaiting()) {
-            for (int index = 0; index < conditionRecords.size(); index++) {
-                ConditionRecord record = conditionRecords.get(index);
-                TriggerCondition<StandardTriggerContext, ConditionRecord> condition = this.conditions.find(record.getType());
-
-                if (condition == null || !condition.test(attachedContext, record)) {
+        if (running.getActionIndex() == 0 && !running.isWaiting()) {
+            for (int index = 0; index < conditions.size(); index++) {
+                if (!conditions.get(index).test(attachedContext)) {
                     return;
                 }
             }
         }
 
-        for (int index = trigger.getActionIndex(); index < actionRecords.size(); index++) {
-            ActionRecord record = actionRecords.get(index);
-            TriggerAction<StandardTriggerContext, RunningTrigger, ActionRecord> action = this.actions.find(record.getType());
-
-            if (action != null && !action.execute(attachedContext, trigger, record)) {
-                trigger.setActionIndex(index);
+        for (int index = running.getActionIndex(); index < actions.size(); index++) {
+            if (!actions.get(index).execute(attachedContext, running)) {
+                running.setActionIndex(index);
 
                 return;
             }
         }
 
-        trigger.setActionIndex(0);
-        trigger.setDone(!trigger.isRepeating());
+        running.setActionIndex(0);
+        running.setDone(!running.isRepeating());
     }
 }

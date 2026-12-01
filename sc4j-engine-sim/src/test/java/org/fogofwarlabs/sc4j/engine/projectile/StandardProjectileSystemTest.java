@@ -78,7 +78,7 @@ final class StandardProjectileSystemTest {
         Unit target = this.createUnit(game, 1, 130, 40);
         int fullHitPoints = combat.getHitPoints(target);
 
-        game.getSystem(OrderSystem.KEY).issue(attacker, this.attack, 0, 0, target);
+        game.getSystem(OrderSystem.KEY).assignOrder(attacker, this.attack, OrderTarget.ofUnit(target));
         simulation.tick();
 
         Assertions.assertEquals(1, projectiles.getActiveCount());

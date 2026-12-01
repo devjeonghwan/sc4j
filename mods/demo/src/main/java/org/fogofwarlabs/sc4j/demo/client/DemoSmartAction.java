@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -89,8 +90,10 @@ public final class DemoSmartAction implements CommandAction {
             Unit targetUnit = target.getUnit();
             OrderType order = this.chooseOrder(unit, type, targetUnit);
 
-            translator.getSink().submit(player, command, command.create(this.game, unit, order, target.getX(), target.getY(),
-                                                                        order == this.orders.getMove() ? null : targetUnit, queued));
+            Unit orderUnit = order == this.orders.getMove() ? null : targetUnit;
+
+            translator.getSink().submit(player, command, command.create(this.game, unit, order, OrderTarget.of(target.getX(), target.getY(), orderUnit),
+                                                                        queued));
         }
 
         if (building) {

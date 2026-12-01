@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.map.StartLocation;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.path.StandardPathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -72,7 +73,7 @@ final class DemoMotionTest {
             OrderType move = scenario.getContent().getOrders().getMove();
 
             for (Unit unit : units) {
-                game.getSystem(OrderSystem.KEY).issue(unit, move, GATHER_X, GATHER_Y, null);
+                game.getSystem(OrderSystem.KEY).assignOrder(unit, move, OrderTarget.ofPoint(GATHER_X, GATHER_Y));
             }
 
             runTicks(game, SETTLE_TICKS);
@@ -144,7 +145,7 @@ final class DemoMotionTest {
             }
 
             for (Unit unit : units) {
-                game.getSystem(OrderSystem.KEY).issue(unit, attackMove, enemyStart.getX(), enemyStart.getY(), null);
+                game.getSystem(OrderSystem.KEY).assignOrder(unit, attackMove, OrderTarget.ofPoint(enemyStart.getX(), enemyStart.getY()));
             }
 
             long cells = paths.getSearchedCellCount();
@@ -205,7 +206,7 @@ final class DemoMotionTest {
         OrderType move = scenario.getContent().getOrders().getMove();
 
         for (Unit unit : units) {
-            game.getSystem(OrderSystem.KEY).issue(unit, move, targetX, targetY, null);
+            game.getSystem(OrderSystem.KEY).assignOrder(unit, move, OrderTarget.ofPoint(targetX, targetY));
         }
 
         int searches = paths.getSearchCount();

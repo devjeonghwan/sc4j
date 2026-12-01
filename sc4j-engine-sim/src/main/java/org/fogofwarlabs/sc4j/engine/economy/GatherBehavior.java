@@ -70,7 +70,7 @@ public final class GatherBehavior implements OrderBehavior<OrderContext> {
         Game game = context.getGame();
 
         if (this.harvest.getCarriedAmount(unit) > 0) {
-            context.getOrders().issue(unit, this.returnOrder, unit.getPositionX(), unit.getPositionY(), null);
+            context.getOrders().assignOrder(unit, this.returnOrder, context.getScratchTarget().setNone());
 
             return;
         }
@@ -110,7 +110,7 @@ public final class GatherBehavior implements OrderBehavior<OrderContext> {
         }
 
         if (this.harvest.gather(unit, container)) {
-            context.getOrders().issue(unit, this.returnOrder, unit.getPositionX(), unit.getPositionY(), null);
+            context.getOrders().assignOrder(unit, this.returnOrder, context.getScratchTarget().setNone());
         }
     }
 }

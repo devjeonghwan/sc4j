@@ -36,6 +36,11 @@ import java.util.List;
  *     <li>{@link #free}: unlinks the slot from the used slots, marks it free, advances its generation with
  *     {@link GenerationTiming#ON_FREE} and lets the policy link it into the free list. Columns and entity fields keep
  *     their values.</li>
+ *     <li>{@link #retire} and {@link #release}, the two steps of a free that keeps the slot for a while (a unit that plays its death): the
+ *     retire unlinks the slot from the used slots, marks it unallocated, advances its generation with {@link GenerationTiming#ON_FREE} and
+ *     links it after the last retired slot; the release unlinks it from the retired slots and lets the policy link it into the free list. A
+ *     retired slot is in no iteration of the used slots and no reference resolves to it, but it is not free either: its entity keeps its fields
+ *     and columns for the presentation ({@link #getFirstRetired()}).</li>
  * </ul>
  * The used slots are listed in allocation order; systems iterate them from the first to the last used slot ({@link #getFirstUsed()},
  * {@link #getNextUsed}), so the iteration order is the same in every run. The slot lists themselves are seen only by the slot policy.
@@ -66,9 +71,11 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
     private final @NotNull ColumnTable columns;
 
     private final boolean @NotNull [] allocated;
+    private final boolean @NotNull [] retired;
     private final int @NotNull [] generations;
     private final @NotNull SlotList freeSlots;
     private final @NotNull SlotList usedSlots;
+    private final @NotNull SlotList retiredSlots;
 
     /**
      * Creates an {@link EntityPool} instance with every slot free.
@@ -92,10 +99,12 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
         this.entities = (E[]) new Entity[capacity];
         this.columns  = new ColumnTable(columns, capacity + 1);
 
-        this.allocated   = new boolean[capacity + 1];
-        this.generations = new int[capacity + 1];
-        this.freeSlots   = new SlotList(capacity);
-        this.usedSlots   = new SlotList(capacity);
+        this.allocated    = new boolean[capacity + 1];
+        this.retired      = new boolean[capacity + 1];
+        this.generations  = new int[capacity + 1];
+        this.freeSlots    = new SlotList(capacity);
+        this.usedSlots    = new SlotList(capacity);
+        this.retiredSlots = new SlotList(capacity);
 
         for (int index = 1; index <= capacity; index++) {
             E entity = factory.create(index);
@@ -150,6 +159,16 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
      */
     public boolean isAllocated(int index) {
         return this.allocated[index];
+    }
+
+    /**
+     * Checks whether a slot is retired: freed for the game but kept until it is released ({@link #retire}).
+     *
+     * @param index the slot index, {@code 1} up to the capacity
+     * @return {@code true} if the slot is retired, {@code false} otherwise
+     */
+    public boolean isRetired(int index) {
+        return this.retired[index];
     }
 
     /**
@@ -216,6 +235,31 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
      */
     public @Nullable E getNextUsed(@NotNull E entity) {
         int index = this.usedSlots.getNext(entity.getIndex());
+
+        return index == SlotList.NONE ? null : this.entities[index - 1];
+    }
+
+    /**
+     * Returns the first retired slot, where an iteration of the retired slots in retire order starts: the slots the presentation still shows,
+     * such as dying units. Allocates nothing.
+     *
+     * @return the entity of the first retired slot, or {@code null} if no slot is retired
+     */
+    public @Nullable E getFirstRetired() {
+        int index = this.retiredSlots.getFirst();
+
+        return index == SlotList.NONE ? null : this.entities[index - 1];
+    }
+
+    /**
+     * Returns the retired slot after a retired slot, in retire order. A slot released since has no next slot, so an iteration that may release
+     * the current entity takes the next one first. Allocates nothing.
+     *
+     * @param entity the entity of a retired slot of this pool
+     * @return the entity of the next retired slot, or {@code null} after the last one
+     */
+    public @Nullable E getNextRetired(@NotNull E entity) {
+        int index = this.retiredSlots.getNext(entity.getIndex());
 
         return index == SlotList.NONE ? null : this.entities[index - 1];
     }
@@ -321,16 +365,65 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
     }
 
     /**
-     * Frees every slot without the policy, for example before a saved game is restored: every slot is unallocated with
-     * generation {@code 0}, and the free and used lists are empty. Entity fields and column values keep their values.
-     * The caller then marks the restored slots ({@link #restoreAllocated}) and links the free slots ({@link #restoreFree}).
+     * Retires the slot of an allocated entity: the first step of a free that keeps the slot until {@link #release}. The slot leaves the used
+     * slots and is no longer allocated, so no iteration of the used slots visits it and no reference resolves to it; its generation advances
+     * with {@link GenerationTiming#ON_FREE}, and it is linked after the last retired slot. Entity fields and columns keep their values.
+     *
+     * @param entity the allocated entity of this pool
+     * @throws IllegalArgumentException if the entity does not belong to this pool
+     * @throws IllegalStateException    if the slot is not allocated
+     */
+    public void retire(@NotNull E entity) {
+        int index = this.checkEntity(entity);
+
+        if (!this.allocated[index]) {
+            throw Exceptions.newIllegalStateException("The slot {0} is not allocated.", index);
+        }
+
+        this.usedSlots.remove(index);
+        this.allocated[index] = false;
+        this.retired[index]   = true;
+
+        if (this.policy.getGenerationTiming() == GenerationTiming.ON_FREE) {
+            this.generations[index] = this.policy.advanceGeneration(this.generations[index]) & GENERATION_MASK;
+        }
+
+        this.retiredSlots.addLast(index);
+    }
+
+    /**
+     * Releases a retired slot: it leaves the retired slots and the policy links it into the free list. The generation advanced when it was
+     * retired.
+     *
+     * @param entity the retired entity of this pool
+     * @throws IllegalArgumentException if the entity does not belong to this pool
+     * @throws IllegalStateException    if the slot is not retired
+     */
+    public void release(@NotNull E entity) {
+        int index = this.checkEntity(entity);
+
+        if (!this.retired[index]) {
+            throw Exceptions.newIllegalStateException("The slot {0} is not retired.", index);
+        }
+
+        this.retiredSlots.remove(index);
+        this.retired[index] = false;
+        this.policy.release(this.freeSlots, index);
+    }
+
+    /**
+     * Frees every slot without the policy, for example before a saved game is restored: every slot is unallocated and not retired with
+     * generation {@code 0}, and the free, used and retired lists are empty. Entity fields and column values keep their values. The caller then
+     * marks the restored slots ({@link #restoreAllocated}) and links the free slots ({@link #restoreFree}).
      */
     public void clear() {
         Arrays.fill(this.allocated, false);
+        Arrays.fill(this.retired, false);
         Arrays.fill(this.generations, 0);
 
         this.freeSlots.clear();
         this.usedSlots.clear();
+        this.retiredSlots.clear();
     }
 
     /**
@@ -354,10 +447,10 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
      * the columns are not changed.
      *
      * @param index the slot index, {@code 1} up to the capacity
-     * @throws IllegalStateException if the slot is allocated
+     * @throws IllegalStateException if the slot is allocated or retired
      */
     public void restoreFree(int index) {
-        if (this.allocated[index]) {
+        if (this.allocated[index] || this.retired[index]) {
             throw Exceptions.newIllegalStateException("The slot {0} is allocated.", index);
         }
 
@@ -422,9 +515,8 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
     }
 
     /**
-     * Mixes this part of the simulation state into the hash: the capacity, the ends and sizes of the free and used
-     * lists, then for every slot in ascending order its allocation flag, generation, links, entity fields and column
-     * values.
+     * Mixes this part of the simulation state into the hash: the capacity, the ends and sizes of the free, used and retired lists, then for
+     * every slot in ascending order its allocation and retired flags, generation, links, entity fields and column values.
      *
      * @param hash the hash being computed
      */
@@ -437,12 +529,17 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
         hash.mix(this.usedSlots.getFirst());
         hash.mix(this.usedSlots.getLast());
         hash.mix(this.usedSlots.getSize());
+        hash.mix(this.retiredSlots.getFirst());
+        hash.mix(this.retiredSlots.getLast());
+        hash.mix(this.retiredSlots.getSize());
 
         for (int index = 1; index <= this.capacity; index++) {
             hash.mixBoolean(this.allocated[index]);
+            hash.mixBoolean(this.retired[index]);
             hash.mix(this.generations[index]);
             hash.mix(this.freeSlots.getNext(index));
             hash.mix(this.usedSlots.getNext(index));
+            hash.mix(this.retiredSlots.getNext(index));
 
             this.entities[index - 1].contributeStateHash(hash);
             this.columns.contributeStateHash(hash, index);
@@ -450,8 +547,8 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
     }
 
     /**
-     * Writes the pool: its capacity, the allocation flags and generations, the free and the used slot lists, every entity in slot order, then
-     * the columns.
+     * Writes the pool: its capacity, the allocation and retired flags and generations, the free, the used and the retired slot lists, every
+     * entity in slot order, then the columns.
      *
      * @param writer the writer of the snapshot
      */
@@ -459,9 +556,11 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         writer.writeInt(this.capacity);
         writer.writeBooleans(this.allocated);
+        writer.writeBooleans(this.retired);
         writer.writeInts(this.generations);
         this.freeSlots.writeSnapshot(writer);
         this.usedSlots.writeSnapshot(writer);
+        this.retiredSlots.writeSnapshot(writer);
 
         for (E entity : this.entities) {
             entity.writeSnapshot(writer);
@@ -480,9 +579,11 @@ public final class EntityPool<E extends Entity> implements StateHashContributor,
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         reader.readLength(this.capacity);
         reader.readBooleans(this.allocated);
+        reader.readBooleans(this.retired);
         reader.readInts(this.generations);
         this.freeSlots.readSnapshot(reader);
         this.usedSlots.readSnapshot(reader);
+        this.retiredSlots.readSnapshot(reader);
 
         for (E entity : this.entities) {
             entity.readSnapshot(reader);

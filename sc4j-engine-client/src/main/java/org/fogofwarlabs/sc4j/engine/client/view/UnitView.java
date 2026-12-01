@@ -98,11 +98,14 @@ public interface UnitView {
     int getVisualFrame();
 
     /**
-     * Finds a facet of the unit: the reader of an aspect a system of the game keeps, given while the unit has the aspect.
+     * Finds a facet of the unit: the reader of an aspect a system of the game keeps, given while the unit has the aspect. The default gives
+     * none, for a game whose unit state is its own and has no facets.
      *
      * @param <T>   the facet interface
      * @param facet the facet
      * @return the facet, or {@code null} if the game gives no such facet or the unit does not have the aspect now
      */
-    <T extends UnitFacet> @Nullable T find(@NotNull ViewFacet<T> facet);
+    default <T extends UnitFacet> @Nullable T find(@NotNull ViewFacet<T> facet) {
+        return null;
+    }
 }

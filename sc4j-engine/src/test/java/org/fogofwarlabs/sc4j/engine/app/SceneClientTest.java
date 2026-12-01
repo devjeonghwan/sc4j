@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.app;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.cursor.HeadlessCursorSurface;
@@ -13,6 +14,8 @@ import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessHostWindow;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
+import org.fogofwarlabs.sc4j.engine.client.render.RenderPass;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
@@ -21,6 +24,7 @@ import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -35,8 +39,9 @@ import java.util.List;
 
 /**
  * Tests the scene flow of an engine-only client without a window: the first scene from the mod's factory, input to the top scene, a requested
- * switch at the next frame, the last frame after a quit request and the scenes closed at the end, and the logical units of pointer input at a
- * display scale, lowered until the scene and the engine minimum fit.
+ * switch at the next frame, the last frame after a quit request and the scenes closed at the end, the logical units of pointer input at a
+ * display scale, lowered until the scene and the engine minimum fit, a scene's own render passes and the frames it presents during a load, the
+ * frame limit of the scene's context and the display overrides that leave the saved settings, and the input timing.
  */
 final class SceneClientTest {
     private static final int RED = 0xFF0000FF;
@@ -49,6 +54,11 @@ final class SceneClientTest {
     private static final float POINTER_X = 120;
     private static final float POINTER_Y = 80;
     private static final float TOLERANCE = 0.01f;
+    private static final int GAME_FRAME_LIMIT = 120;
+    private static final int MENU_FRAME_LIMIT = 30;
+    private static final int DOUBLE_PRESS_INTERVAL = 300;
+    private static final long INPUT_TIME = 1234;
+    private static final int LOADING_STEPS = 2;
     private static final @NotNull HeadlessPlatform PLATFORM = new HeadlessPlatform();
 
     /**
@@ -139,6 +149,78 @@ final class SceneClientTest {
         @Override
         public void close() {
             this.events.add(this.name + " close");
+        }
+    }
+
+    /**
+     * Renders the frame with a pass of its own, shows a game, and loads in its first update for a few steps, presenting a frame after each.
+     */
+    private static final class RenderedScene implements ClientScene {
+        private final @NotNull List<@NotNull String> events;
+        private final @NotNull List<@NotNull GraphicsDevice> devices;
+
+        private @Nullable SceneClient client;
+        private boolean loaded;
+
+        private RenderedScene(@NotNull List<@NotNull String> events) {
+            this.events  = events;
+            this.devices = new ArrayList<>();
+
+            this.client = null;
+            this.loaded = false;
+        }
+
+        @Override
+        public @NotNull FrameContext getFrameContext() {
+            return FrameContext.GAME;
+        }
+
+        @Override
+        public @NotNull FrameRenderer findFrameRenderer() {
+            return (device, surface) -> {
+                RenderPass pass = device.beginPass(device.getWindowTarget());
+
+                pass.clear(0, 0, 0, 1, 1);
+                pass.end();
+
+                this.devices.add(device);
+                this.events.add("render " + surface.getFramebufferWidth());
+            };
+        }
+
+        @Override
+        public void open(@NotNull SceneClient context) {
+            this.client = context;
+        }
+
+        @Override
+        public void update(long time) {
+            SceneClient current = this.client;
+
+            if (this.loaded || current == null) {
+                return;
+            }
+
+            this.loaded = true;
+
+            for (int step = 0; step < LOADING_STEPS; step++) {
+                this.events.add("load " + step);
+
+                try {
+                    current.presentFrame();
+                } catch (IOException exception) {
+                    throw Exceptions.newUncheckedIOException(exception);
+                }
+            }
+        }
+
+        @Override
+        public void draw(@NotNull Canvas surface) {
+            this.events.add("draw");
+        }
+
+        @Override
+        public void close() {
         }
     }
 
@@ -266,19 +348,101 @@ final class SceneClientTest {
             Assertions.assertEquals(VsyncMode.ON, window.getVsync());
 
             settings.set(EngineSettings.UI_SCALE, 150);
+            settings.set(EngineSettings.DOUBLE_PRESS_INTERVAL, DOUBLE_PRESS_INTERVAL);
             display.setVsync(VsyncMode.OFF);
             display.setDisplayMode(DisplayMode.BORDERLESS);
             display.setWindowSize(1600, 900);
-            display.setFrameLimit(120);
+            display.setFrameLimit(FrameContext.GAME, GAME_FRAME_LIMIT);
 
             Assertions.assertEquals(1.5f, client.getDisplayScale().getUserScale(), TOLERANCE);
+            Assertions.assertEquals(DOUBLE_PRESS_INTERVAL, client.getDoublePresses().getTimeLimit());
             Assertions.assertEquals(VsyncMode.OFF, window.getVsync());
             Assertions.assertEquals(DisplayMode.BORDERLESS, window.getDisplayMode());
             Assertions.assertEquals(1600, window.getWindowedWidth());
             Assertions.assertEquals(900, window.getWindowedHeight());
-            Assertions.assertEquals(120, display.getFrameLimit());
+            Assertions.assertEquals(GAME_FRAME_LIMIT, display.getFrameLimit(FrameContext.GAME));
+            Assertions.assertEquals(GAME_FRAME_LIMIT, settings.get(EngineSettings.GAME_FRAME_LIMIT));
             Assertions.assertEquals("borderless", settings.get(EngineSettings.WINDOW_MODE));
-            Assertions.assertThrows(IllegalArgumentException.class, () -> display.setFrameLimit(-1));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> display.setFrameLimit(FrameContext.MENU, -1));
+
+            client.setInputClock(() -> INPUT_TIME);
+
+            Assertions.assertEquals(INPUT_TIME, client.readInputTime());
+        }
+    }
+
+    @Test
+    void a_scene_renders_its_own_passes_before_the_canvas_and_presents_frames_during_a_load(@TempDir @NotNull Path storage) throws ManifestException,
+                                                                                                                                  ModException,
+                                                                                                                                  IOException {
+        List<String> events = new ArrayList<>();
+        RenderedScene scene = new RenderedScene(events);
+        ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+            HeadlessHostWindow window = (HeadlessHostWindow) client.getDisplay().getWindow();
+
+            client.start(started -> scene);
+            client.runFrame(FRAME_TIME, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+            Assertions.assertEquals(LOADING_STEPS, window.getPresentedFrameCount(), "each loading step presents a frame");
+            Assertions.assertSame(canvas.getDevice(), client.getGraphicsDevice());
+
+            client.runFrame(FRAME_TIME * 2, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+            Assertions.assertEquals(LOADING_STEPS, window.getPresentedFrameCount(), "the frames of the main loop are the shell's to present");
+        }
+
+        String render = "render " + LOGICAL_WIDTH;
+
+        Assertions.assertEquals(List.of("load 0", render, "draw", "load 1", render, "draw", render, "draw", render, "draw"), events);
+        Assertions.assertTrue(scene.devices.stream().allMatch(device -> device == canvas.getDevice()));
+    }
+
+    @Test
+    void display_overrides_last_until_lifted_and_leave_the_saved_settings(@TempDir @NotNull Path storage) throws ManifestException,
+                                                                                                                 ModException,
+                                                                                                                 IOException {
+        ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+        List<String> events = new ArrayList<>();
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+            SettingValues settings = host.getRun().getContext().getSettings();
+            ClientDisplay display = client.getDisplay();
+            HeadlessHostWindow window = (HeadlessHostWindow) display.getWindow();
+
+            display.setFrameLimit(FrameContext.GAME, GAME_FRAME_LIMIT);
+            display.setFrameLimit(FrameContext.MENU, MENU_FRAME_LIMIT);
+            client.start(started -> new RecordingScene("menu", RED, events));
+            client.runFrame(FRAME_TIME, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+            Assertions.assertEquals(FrameContext.MENU, display.getFrameContext());
+            Assertions.assertEquals(MENU_FRAME_LIMIT, display.getAppliedFrameLimit());
+
+            client.getScenes().replace(new RenderedScene(events));
+            client.runFrame(FRAME_TIME * 2, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+            Assertions.assertEquals(FrameContext.GAME, display.getFrameContext());
+            Assertions.assertEquals(GAME_FRAME_LIMIT, display.getAppliedFrameLimit());
+
+            display.setVsyncOverride(VsyncMode.OFF);
+            display.setFrameLimitOverride(0);
+            display.setVsync(VsyncMode.ADAPTIVE);
+
+            Assertions.assertEquals(VsyncMode.OFF, window.getVsync(), "the override stays over a changed setting");
+            Assertions.assertEquals(VsyncMode.OFF, display.getAppliedVsync());
+            Assertions.assertEquals(0, display.getAppliedFrameLimit());
+            Assertions.assertEquals("adaptive", settings.get(EngineSettings.VSYNC));
+            Assertions.assertEquals(GAME_FRAME_LIMIT, settings.get(EngineSettings.GAME_FRAME_LIMIT));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> display.setFrameLimitOverride(-1));
+
+            display.setVsyncOverride(null);
+            display.setFrameLimitOverride(null);
+
+            Assertions.assertEquals(VsyncMode.ADAPTIVE, window.getVsync());
+            Assertions.assertEquals(GAME_FRAME_LIMIT, display.getAppliedFrameLimit());
         }
     }
 }

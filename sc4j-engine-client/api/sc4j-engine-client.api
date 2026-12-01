@@ -1445,6 +1445,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector
   public org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector();
   public org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector(long);
   public static final long DEFAULT_TIME_LIMIT = 500l;
+  public void setTimeLimit(long);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.input.InputEvent {
@@ -2953,6 +2954,8 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.JsonDialogF
 
 public interface org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactory {
   public abstract org.fogofwarlabs.sc4j.engine.client.ui.Widget createWidget(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition, org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogBuilder) throws java.io.IOException;
+  public default boolean appliesText();
+  public default boolean buildsChildren();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactoryRegistry {
@@ -3284,11 +3287,11 @@ public interface org.fogofwarlabs.sc4j.engine.client.view.GameView {
   public abstract org.fogofwarlabs.sc4j.engine.entity.Unit findUnitAt(int, int);
   public abstract org.fogofwarlabs.sc4j.engine.game.PlayerRelations getRelations();
   public abstract org.fogofwarlabs.sc4j.engine.player.Player getLocalPlayer();
-  public abstract org.fogofwarlabs.sc4j.engine.production.PlacementRules getPlacementRules();
   public abstract org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid getTerrain();
   public abstract void findUnits(int, int, int, int, java.util.Collection<org.fogofwarlabs.sc4j.engine.entity.Unit>);
   public default int getMapHeight();
   public default int getMapWidth();
+  public default org.fogofwarlabs.sc4j.engine.production.PlacementRules findPlacementRules();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.view.PlayerView {
@@ -3357,7 +3360,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.view.StandardGameView imp
   public org.fogofwarlabs.sc4j.engine.entity.Unit findUnitAt(int, int);
   public org.fogofwarlabs.sc4j.engine.game.PlayerRelations getRelations();
   public org.fogofwarlabs.sc4j.engine.player.Player getLocalPlayer();
-  public org.fogofwarlabs.sc4j.engine.production.PlacementRules getPlacementRules();
+  public org.fogofwarlabs.sc4j.engine.production.PlacementRules findPlacementRules();
   public org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid getTerrain();
   public static final java.util.List<java.lang.Integer> DEFAULT_TEAM_COLORS;
   public void findUnits(int, int, int, int, java.util.Collection<org.fogofwarlabs.sc4j.engine.entity.Unit>);
@@ -3390,7 +3393,6 @@ public final class org.fogofwarlabs.sc4j.engine.client.view.UnitFacets {
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.view.UnitView {
-  public abstract <T extends org.fogofwarlabs.sc4j.engine.client.view.UnitFacet> T find(org.fogofwarlabs.sc4j.engine.client.view.ViewFacet<T>);
   public abstract boolean isMoving();
   public abstract boolean isPlaced();
   public abstract int getBottom();
@@ -3407,6 +3409,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.view.UnitView {
   public abstract org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
   public abstract org.fogofwarlabs.sc4j.engine.movement.Direction getHeading();
   public abstract org.fogofwarlabs.sc4j.engine.player.Player getOwner();
+  public default <T extends org.fogofwarlabs.sc4j.engine.client.view.UnitFacet> T find(org.fogofwarlabs.sc4j.engine.client.view.ViewFacet<T>);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.view.ViewFacet<T extends org.fogofwarlabs.sc4j.engine.client.view.UnitFacet> {

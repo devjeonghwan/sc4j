@@ -22,6 +22,10 @@ import java.util.List;
  * <p>
  * Identities cross the view as objects: units and players are the game's own {@link Unit} and {@link Player} objects, which name them in
  * commands; their state is read through {@link #getUnitView} and {@link #getPlayerView}, never changed. Positions and sizes are world units.
+ * <p>
+ * The placement rules and the unit facets ({@link UnitView#find}) are optional: a game whose construction and unit state are its own implements
+ * the view with its own placement rules or none ({@link #findPlacementRules}) and with unit views that give its own facets or none. The client
+ * then shows no placement footprint and no facet panels, and the game alone decides what a command does.
  */
 public interface GameView {
     /**
@@ -72,9 +76,14 @@ public interface GameView {
     }
 
     /**
-     * @return the rules of where buildings may stand, which the placement footprint shows
+     * Finds the rules of where buildings may stand, which the placement footprint shows. The default is none.
+     *
+     * @return the placement rules, or {@code null} if the client shows no placement footprint and the game alone decides the site of a build
+     *         command
      */
-    @NotNull PlacementRules getPlacementRules();
+    default @Nullable PlacementRules findPlacementRules() {
+        return null;
+    }
 
     /**
      * Returns the units of the game in pool order, for the layers that draw them all. A view may refill one list at each call, so the list is

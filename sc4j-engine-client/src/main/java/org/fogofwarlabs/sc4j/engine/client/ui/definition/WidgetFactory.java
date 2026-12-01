@@ -8,8 +8,10 @@ import java.io.IOException;
 /**
  * Creates the widget of a control of one {@link ControlKind} and sets it up from the kind's own properties of the definition. The
  * {@link DialogBuilder} applies the rest of the definition afterwards: id, name, bounds, text, alignment, the common properties and the children;
- * a definition with children needs a {@link org.fogofwarlabs.sc4j.engine.client.ui.Container}. A kind declares its factory, or the client binds
- * one in a {@link WidgetFactoryRegistry}.
+ * a definition with a text needs a {@link org.fogofwarlabs.sc4j.engine.client.ui.TextWidget} and one with children a
+ * {@link org.fogofwarlabs.sc4j.engine.client.ui.Container}. A factory whose widgets keep the text or the children in their own way, for
+ * example a game's control that shows a text and holds part records without being a text widget or a container, takes them itself
+ * ({@link #appliesText}, {@link #buildsChildren}). A kind declares its factory, or the client binds one in a {@link WidgetFactoryRegistry}.
  */
 @FunctionalInterface
 public interface WidgetFactory {
@@ -22,4 +24,25 @@ public interface WidgetFactory {
      * @throws IOException if a resource the widget needs, such as its picture, cannot be read
      */
     @NotNull Widget createWidget(@NotNull ControlDefinition definition, @NotNull DialogBuilder builder) throws IOException;
+
+    /**
+     * Tells whether the factory's widgets take the definition's text, alignment, hotkey and default and cancel flags themselves, in
+     * {@link #createWidget}. The builder then applies none of them, and the widget need not be a text widget. The default is {@code false}.
+     *
+     * @return {@code true} if the factory applies the text and its flags, {@code false} if the builder applies them to a text widget
+     */
+    default boolean appliesText() {
+        return false;
+    }
+
+    /**
+     * Tells whether the factory builds the definition's children into its widget itself, in {@link #createWidget}, for example with
+     * {@link DialogBuilder#buildWidget} for each child or as part records of its own. The builder then adds no child, and the widget need not
+     * be a container. The default is {@code false}.
+     *
+     * @return {@code true} if the factory builds the children, {@code false} if the builder adds them to a container
+     */
+    default boolean buildsChildren() {
+        return false;
+    }
 }

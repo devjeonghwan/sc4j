@@ -24,10 +24,13 @@ import java.io.IOException;
  * Runs a mod's client on a window of a {@link ClientPlatform}: the engine's main loop of every mod with a client. It opens the platform's host
  * and a window titled with the manifest's name in the player's locale, at the size and in the display mode of the run's engine settings
  * ({@link EngineSettings}), the window's {@link ClientDisplay}, the {@link DeviceCanvas} of the window's {@link GraphicsDevice}, the platform's
- * audio (or silence without a usable output), the window's cursor surface and the window input, starts the mod's first scene on a
+ * audio (or silence without a usable output), the window's cursor surface and the window input (with the client's double-press detector and
+ * input clock, {@link SceneClient#getDoublePresses}, {@link SceneClient#readInputTime}), starts the mod's first scene on a
  * {@link SceneClient} and runs the frames on the {@link ClientHost} until the window is closed or a scene asks the client to end; then it
  * closes the scenes, the cursor surface, the audio, the canvas, the display and the host in reverse order. Each frame hands the polled input to
- * the scenes, runs the client's frame on the framebuffer and presents it, at the vertical sync and under the frame limit of the settings.
+ * the scenes, runs the client's frame on the framebuffer and presents it, at the vertical sync and under the frame limit in effect
+ * ({@link ClientDisplay#getAppliedVsync}, {@link ClientDisplay#getAppliedFrameLimit}). A scene that works for longer than a frame presents
+ * frames of its own in between ({@link SceneClient#presentFrame}).
  * <p>
  * The client's display scale is the window's content scale (read every frame, so it follows the window to another monitor) times the
  * interface scale of the settings.
@@ -73,7 +76,7 @@ public final class ClientShell implements HostApplication {
                  AudioMixer audio = new AudioMixer(openAudio(platform));
                  CursorSurface cursor = window.createCursorSurface();
                  SceneClient client = new SceneClient(platform, run, request, display, canvas, audio, cursor)) {
-                WindowInput input = window.createInput(client::handleInput);
+                WindowInput input = window.createInput(client::handleInput, client.getDoublePresses(), client::readInputTime);
                 ClientShell shell = new ClientShell(host, display, input, client);
 
                 client.setDisplayScale(DisplayScale.of(window.getContentScale(), client.getDisplayScale().getUserScale()));
@@ -115,11 +118,11 @@ public final class ClientShell implements HostApplication {
     /**
      * Returns the frame rate limit of the frame just run. It is read after {@link #runFrame} returned a presented frame.
      *
-     * @return the frame limit of the run's settings, {@code 0} while only the vertical sync paces the frames
+     * @return the frame limit in effect ({@link ClientDisplay#getAppliedFrameLimit}), {@code 0} while only the vertical sync paces the frames
      */
     @Override
     public int getFrameRateLimit() {
-        return this.display.getFrameLimit();
+        return this.display.getAppliedFrameLimit();
     }
 
 

@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.engine.app;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.scene.Scene;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * One screen of an engine-only mod's client: a {@link Scene} that opens with the {@link SceneClient} it runs on and draws on its
@@ -12,6 +14,10 @@ import org.fogofwarlabs.sc4j.engine.client.scene.Scene;
  * client draws every frame in a logical area of at least the largest need of its scenes and the engine minimum
  * ({@link UiSurface#MINIMUM_WIDTH} by {@link UiSurface#MINIMUM_HEIGHT}), at a lower display scale where the window is smaller
  * ({@link UiSurface#fitTo}), so that no scene is cut at the window's edge.
+ * <p>
+ * A scene that renders with render passes of its own, for example a world renderer, gives a {@link FrameRenderer}
+ * ({@link #findFrameRenderer}): it renders into the window's frame before the canvas drawing, and the client draws no background under it. A
+ * scene states whether it shows a menu or a game ({@link #getFrameContext}), which chooses the frame limit of the client's main loop.
  */
 public interface ClientScene extends Scene<SceneClient, Canvas> {
     /**
@@ -32,5 +38,25 @@ public interface ClientScene extends Scene<SceneClient, Canvas> {
      */
     default int getMinimumHeight() {
         return 0;
+    }
+
+    /**
+     * Returns what the scene shows, which chooses the frame limit of the run's engine settings while it is current. The default is
+     * {@link FrameContext#MENU}.
+     *
+     * @return the frame context of the scene
+     */
+    default @NotNull FrameContext getFrameContext() {
+        return FrameContext.MENU;
+    }
+
+    /**
+     * Finds the renderer of the scene's own render passes, which renders each frame into the window's target before the canvas drawing. The
+     * default is none: the client draws a black background and then the scene on the canvas.
+     *
+     * @return the renderer, or {@code null} if the scene draws only on the canvas
+     */
+    default @Nullable FrameRenderer findFrameRenderer() {
+        return null;
     }
 }

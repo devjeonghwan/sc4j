@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
+import org.fogofwarlabs.sc4j.engine.app.FrameContext;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.console.Console;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
@@ -156,6 +157,16 @@ public abstract class SessionScene implements ClientScene {
         if (current != null) {
             current.addLine(message);
         }
+    }
+
+    /**
+     * Returns what the scene shows, which chooses the frame limit of the run's engine settings while it is current.
+     *
+     * @return {@link FrameContext#GAME}: the scene shows a running game or replay
+     */
+    @Override
+    public @NotNull FrameContext getFrameContext() {
+        return FrameContext.GAME;
     }
 
     /**

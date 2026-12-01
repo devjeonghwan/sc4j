@@ -19,7 +19,9 @@ import java.io.IOException;
  * becomes the widget of its kind's {@link WidgetFactory}, the one its client binds in the builder's {@link WidgetFactoryRegistry} or else the
  * one the kind declares; the builder then applies the rest of the definition through the widget's code API: id, name and bounds, for a text
  * widget ({@link TextWidget}) the text and alignment when the definition has them and the hotkey, default and cancel flags, the other common
- * properties ({@link ControlProperties#COMMON}: hidden, disabled) and the children, in a container. Factories read the context of the builder
+ * properties ({@link ControlProperties#COMMON}: hidden, disabled) and the children, in a container. A factory that takes the text or the
+ * children itself ({@link WidgetFactory#appliesText}, {@link WidgetFactory#buildsChildren}) creates any widget for a control that carries both.
+ * Factories read the context of the builder
  * (for example the client or the game whose dialogs it builds, {@link #requireContext}) and its pictures; lists take their row height from
  * their theme.
  */
@@ -177,20 +179,22 @@ public final class DialogBuilder {
      * @return the built widget
      * @throws IOException              if a picture of the control or a child cannot be read
      * @throws IllegalArgumentException if a control with children is not built as a container, or a control with a text, hotkey, default or
-     *                                  cancel flag not as a text widget
+     *                                  cancel flag not as a text widget, by a factory that leaves them to the builder
      * @throws IllegalStateException    if the kind of the control or a child has no widget factory
      */
     public @NotNull Widget buildWidget(@NotNull ControlDefinition definition) throws IOException {
-        Widget widget = this.factories.require(definition.getKind()).createWidget(definition, this);
+        WidgetFactory factory = this.factories.require(definition.getKind());
+        Widget widget = factory.createWidget(definition, this);
+        boolean builderAppliesText = !factory.appliesText();
 
         widget.setId(definition.getId());
         widget.setName(definition.getName());
         widget.setBounds(definition.getX(), definition.getY(), definition.getWidth(), definition.getHeight());
 
-        if (widget instanceof TextWidget textWidget) {
+        if (builderAppliesText && widget instanceof TextWidget textWidget) {
             applyText(textWidget, definition);
-        } else if (definition.getText() != null || definition.find(ControlProperties.HOTKEY) != null ||
-                   definition.get(ControlProperties.DEFAULT, false) || definition.get(ControlProperties.CANCEL, false)) {
+        } else if (builderAppliesText && (definition.getText() != null || definition.find(ControlProperties.HOTKEY) != null ||
+                                          definition.get(ControlProperties.DEFAULT, false) || definition.get(ControlProperties.CANCEL, false))) {
             throw Exceptions.newIllegalArgumentException("The control {0} has a text, hotkey, default or cancel flag but is no text widget.",
                                                          definition.getId());
         }
@@ -198,7 +202,7 @@ public final class DialogBuilder {
         widget.setVisible(!definition.get(ControlProperties.HIDDEN, false));
         widget.setEnabled(!definition.get(ControlProperties.DISABLED, false));
 
-        if (definition.getChildren().isEmpty()) {
+        if (definition.getChildren().isEmpty() || factory.buildsChildren()) {
             return widget;
         }
 

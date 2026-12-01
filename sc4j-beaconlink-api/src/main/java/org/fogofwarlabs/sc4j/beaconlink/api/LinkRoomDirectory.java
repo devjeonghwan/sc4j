@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.beaconlink.api;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.net.discovery.*;
-import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDirectory;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -13,63 +13,41 @@ import java.util.List;
  * Lists the game rooms of a Beacon.Link network: the engine's {@link RoomDirectory} of a {@link LinkNetwork}. A published room is a
  * {@link HostedRoom} of the network's session, kept at its nodes; a search lists the rooms of the run's mod topic at the nodes
  * ({@link LinkRoomSearch}); a join opens the channel to the room's host, whose session checks the engine version, the session identity and the
- * password before the channel opens. The directory's poll adds every participant whose join a published room accepted to the overlay, so that
- * the host's lobby receives its greeting on the lobby port; a guest's lobby reads the channel's refusal from the join.
+ * password before the channel opens, and shows the channel's state and failure ({@link LinkRoomJoin}). The directory's poll hands every
+ * participant whose join a published room accepted to the directory's {@link LinkAdmission}, which may apply a game's own rules, such as a
+ * member cap or an address the game assigns each member; an admitted participant joins the overlay, so that the host's lobby receives its
+ * greeting on the lobby port, and a refused participant's channel is closed. A guest's lobby reads the channel's refusal from the join.
  * <p>
  * The directory is used by the session's thread; the network polls the session.
  */
 public final class LinkRoomDirectory implements RoomDirectory<LinkParticipant> {
-    /**
-     * Holds the join of a room over a channel to its host: the channel's refusal is the join's.
-     */
-    private static final class ChannelRoomJoin implements RoomJoin<LinkParticipant> {
-        private final @NotNull ParticipantChannel channel;
-        private final @NotNull String password;
-
-        private ChannelRoomJoin(@NotNull ParticipantChannel channel, @NotNull String password) {
-            this.channel  = channel;
-            this.password = password;
-        }
-
-        /**
-         * @return the host's participant
-         */
-        @Override
-        public @NotNull LinkParticipant getHost() {
-            return this.channel.getPeer();
-        }
-
-        /**
-         * @return the password of a private room, empty for a public room
-         */
-        @Override
-        public @NotNull String getPassword() {
-            return this.password;
-        }
-
-        /**
-         * @return why the host's session refused the channel of the join, or {@code null} if it did not
-         */
-        @Override
-        public @Nullable JoinRefusal getRefusal() {
-            return this.channel.getJoinRefusal();
-        }
-    }
-
-
     private final @NotNull LinkNetwork network;
+    private final @NotNull LinkAdmission admission;
+
     private final @NotNull List<@NotNull HostedRoom> rooms;
     private boolean closed;
 
     /**
-     * Creates a {@link LinkRoomDirectory} instance over a network's session.
+     * Creates a {@link LinkRoomDirectory} instance over a network's session that admits every participant whose join a published room accepted.
      *
      * @param network the network, whose session publishes, searches and joins the rooms; the caller polls and closes it
      */
     public LinkRoomDirectory(@NotNull LinkNetwork network) {
-        this.network = network;
-        this.rooms   = new ArrayList<>();
-        this.closed  = false;
+        this(network, LinkAdmission.ALL);
+    }
+
+    /**
+     * Creates a {@link LinkRoomDirectory} instance over a network's session.
+     *
+     * @param network   the network, whose session publishes, searches and joins the rooms; the caller polls and closes it
+     * @param admission the decision on each participant whose join a published room accepted
+     */
+    public LinkRoomDirectory(@NotNull LinkNetwork network, @NotNull LinkAdmission admission) {
+        this.network   = network;
+        this.admission = admission;
+
+        this.rooms  = new ArrayList<>();
+        this.closed = false;
     }
 
 
@@ -112,30 +90,35 @@ public final class LinkRoomDirectory implements RoomDirectory<LinkParticipant> {
      *
      * @param room     the room
      * @param password the password of a private room, ignored for a public room
-     * @return the join, whose refusal is the channel's
+     * @return the join over the channel to the host: its refusal, state and failure are the channel's
      * @throws IllegalArgumentException if the room is the session's own
      * @throws IllegalStateException    if the session has a channel to the host already, holds the most channels it allows, or the directory
      *                                  is closed
      */
     @Override
-    public @NotNull RoomJoin<LinkParticipant> join(@NotNull FoundRoom<LinkParticipant> room, @NotNull String password) {
+    public @NotNull LinkRoomJoin join(@NotNull FoundRoom<LinkParticipant> room, @NotNull String password) {
         this.checkOpen();
 
         ParticipantChannel channel = this.network.getSession().joinRoom(room, password);
 
         this.network.getReachability().connect(channel.getPeer());
 
-        return new ChannelRoomJoin(channel, room.isPrivate() ? password : "");
+        return new LinkRoomJoin(channel, room.isPrivate() ? password : "");
     }
 
     /**
-     * Adds the participants whose join a published room accepted to the overlay, and forgets the withdrawn rooms.
+     * Hands the participants whose join a published room accepted to the admission: adds an admitted participant to the overlay and closes the
+     * channel of a refused one. Then forgets the withdrawn rooms.
      */
     @Override
     public void poll() {
         for (HostedRoom room : this.rooms) {
             for (ParticipantChannel accepted = room.acceptChannel(); accepted != null; accepted = room.acceptChannel()) {
-                this.network.getReachability().connect(accepted.getPeer());
+                if (this.admission.admit(room, accepted)) {
+                    this.network.getReachability().connect(accepted.getPeer());
+                } else {
+                    accepted.close();
+                }
             }
         }
 

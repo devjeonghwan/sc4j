@@ -14,13 +14,16 @@ import java.nio.file.Path;
  * Defines one setting of a settings schema ({@link SettingsSchema}): the attributes every type shares ({@code key}, {@code label},
  * {@code description}, {@code required}, {@code default} and the localized {@code message} of a failed check) and, in each subclass, how a
  * JSON value converts to the Java value of the type and back and the declarative checks of the type. The manifest's pre-run settings, the
- * engine's settings ({@link EngineSettings}) and a mod's in-game options are made of them.
+ * engine's settings ({@link EngineSettings}) and a mod's in-game options are made of them; the types a manifest cannot declare
+ * ({@link SettingType#isManifestType}: enumerations, decimal numbers, key bindings and lists) let a mod keep its whole client settings in an
+ * options schema built in code.
  * <p>
  * Checks are declarative only: they look at the value and, for paths, at the file system; they never run mod code.
  *
  * @param <T> the Java type of the setting's value
  */
-public abstract sealed class SettingDefinition<T> permits DirectorySetting, FileSetting, ChoiceSetting, BooleanSetting, IntegerSetting, StringSetting {
+public abstract sealed class SettingDefinition<T> permits DirectorySetting, FileSetting, ChoiceSetting, BooleanSetting, IntegerSetting, StringSetting,
+                                                           EnumSetting, DecimalSetting, KeyBindingSetting, ListSetting {
     /**
      * Converts a JSON value to a path: a string that is not blank and a valid path.
      *
@@ -145,7 +148,7 @@ public abstract sealed class SettingDefinition<T> permits DirectorySetting, File
      * Converts a value to its JSON value.
      *
      * @param value the value
-     * @return the JSON value: a string, a boolean or a {@link Long}
+     * @return the JSON value: a string, a boolean, a {@link Long}, a {@link Double}, a {@link java.util.List} or a {@link java.util.Map}
      */
     public abstract @NotNull Object toJson(@NotNull T value);
 

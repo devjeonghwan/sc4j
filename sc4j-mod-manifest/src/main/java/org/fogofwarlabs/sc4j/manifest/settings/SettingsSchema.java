@@ -22,7 +22,9 @@ import java.util.regex.PatternSyntaxException;
  * Each entry has the common fields {@code key}, {@code type}, {@code label}, {@code description}, {@code required},
  * {@code default} and {@code message}, and the fields of its type: {@code check.contains}, {@code check.containsAny},
  * {@code detect.uninstallEntries}, {@code detect.programFolders} and {@code shared} ({@code directory}), {@code extensions} ({@code file}), {@code options} and
- * {@code systemDefault} ({@code choice}), {@code min} and {@code max} ({@code integer}) and {@code pattern} ({@code string}).
+ * {@code systemDefault} ({@code choice}), {@code min} and {@code max} ({@code integer}) and {@code pattern} ({@code string}). A manifest declares
+ * only the types of {@link SettingType#isManifestType}; a schema built in code ({@link #of}) may also hold enumerations, decimal numbers, key
+ * bindings and lists.
  * No two settings of one mod have the same {@code shared} name, and no setting of the manifest has the key of an engine setting
  * ({@link EngineSettings}).
  */
@@ -149,6 +151,9 @@ public final class SettingsSchema {
 
         if (typeName != null && type == null) {
             problems.add(ProblemCode.SETTING_TYPE_UNKNOWN, entry.getPath(TYPE_FIELD), "Unknown setting type {0}.", typeName);
+        } else if (type != null && !type.isManifestType()) {
+            problems.add(ProblemCode.SETTING_TYPE_UNKNOWN, entry.getPath(TYPE_FIELD), "The setting type {0} is declared in code only.", typeName);
+            type = null;
         }
 
         if (key == null || type == null || label == null) {
@@ -163,6 +168,7 @@ public final class SettingsSchema {
             case BOOLEAN -> new BooleanSetting(key, label, description, isRequired, null, message);
             case INTEGER -> readIntegerSetting(entry, key, label, description, isRequired, message);
             case STRING -> readStringSetting(entry, key, label, description, isRequired, message);
+            case ENUM, DECIMAL, KEY_BINDINGS, LIST -> null;
         };
 
         return definition == null ? null : readDefault(entry, definition);

@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
+import org.fogofwarlabs.sc4j.engine.app.FrameContext;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
 import org.fogofwarlabs.sc4j.engine.client.game.SessionCommands;
@@ -123,6 +124,16 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
      */
     public @Nullable DemoGameScreen getScreen() {
         return this.screen;
+    }
+
+    /**
+     * Returns what the scene shows, which chooses the frame limit of the run's engine settings while it is current.
+     *
+     * @return {@link FrameContext#GAME}: the scene shows a replay
+     */
+    @Override
+    public @NotNull FrameContext getFrameContext() {
+        return FrameContext.GAME;
     }
 
     /**

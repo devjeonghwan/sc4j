@@ -91,6 +91,8 @@ final class SettingsSchemaTest {
     void read_should_report_inconsistent_definitions() throws IOException {
         Assertions.assertTrue(readInvalid("[{\"key\": \"a\", \"type\": \"color\", \"label\": {\"en\": \"A\"}}]")
                                       .hasProblem(ProblemCode.SETTING_TYPE_UNKNOWN));
+        Assertions.assertTrue(readInvalid("[{\"key\": \"a\", \"type\": \"enum\", \"label\": {\"en\": \"A\"}}]")
+                                      .hasProblem(ProblemCode.SETTING_TYPE_UNKNOWN));
         Assertions.assertTrue(readInvalid("[{\"key\": \"a\", \"type\": \"boolean\", \"label\": {\"en\": \"A\"}}," +
                                           " {\"key\": \"a\", \"type\": \"boolean\", \"label\": {\"en\": \"B\"}}]")
                                       .hasProblem(ProblemCode.SETTING_DUPLICATE));

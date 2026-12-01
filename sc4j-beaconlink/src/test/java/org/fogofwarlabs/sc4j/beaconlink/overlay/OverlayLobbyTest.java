@@ -19,7 +19,6 @@ import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
-import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -38,7 +37,8 @@ import java.util.SplittableRandom;
  * to each other through the host, a joiner without the map receives it over the transfer port, the host starts only once the members are
  * ready and connected, every member's start names the same session and
  * participants, and the lockstep transports of the start carry the same turns in the same order at every member, also when two members are
- * connections of one account; a join the host refuses ends with its reason, and a join of a pair that cannot connect ends with the failure.
+ * connections of one account; a join the host refuses ends with its reason, a join of a pair that cannot connect ends with the failure, and the
+ * host's room admission keeps its member cap: a joiner past it finds its channel closed.
  */
 final class OverlayLobbyTest {
     private static final @NotNull SessionIdentity IDENTITY = ClientScenario.createIdentity("1.0.0");
@@ -153,6 +153,7 @@ final class OverlayLobbyTest {
     private final @NotNull MemoryMaps hostMaps;
     private final @NotNull MapReference map;
     private final @NotNull List<@NotNull GameLobby<LinkParticipant>> lobbies;
+    private final @NotNull List<@NotNull LinkRoomJoin> joins;
 
     OverlayLobbyTest() {
         byte[] mapContents = new byte[MAP_LENGTH];
@@ -165,6 +166,7 @@ final class OverlayLobbyTest {
         this.hostMaps = new MemoryMaps();
         this.map      = MapReference.create("Ford", mapContents);
         this.lobbies  = new ArrayList<>();
+        this.joins    = new ArrayList<>();
 
         this.hostMaps.addMap(this.map, mapContents);
     }
@@ -188,11 +190,15 @@ final class OverlayLobbyTest {
     }
 
     private @NotNull LobbyHost<LinkParticipant> host(@NotNull BeaconLinkClient host) throws IOException {
+        return this.host(host, LinkAdmission.ALL);
+    }
+
+    private @NotNull LobbyHost<LinkParticipant> host(@NotNull BeaconLinkClient host, @NotNull LinkAdmission admission) throws IOException {
         LinkNetwork network = new LinkNetwork(host);
         RoomState room = RoomState.create(this.map, List.of(RoomSlot.open(FIRST_SLOT, FIRST_SLOT, FIRST_SLOT), RoomSlot.open(SECOND_SLOT, SECOND_SLOT, SECOND_SLOT)),
                                           ROOM_CAPACITY, GameOptions.DEFAULTS, SessionRules.turnBased(new TurnSchedule(FRAMES_PER_TURN, LATENCY_TURNS)));
         LobbyHost<LinkParticipant> lobby = new LobbyHost<>(network, this.clock, IDENTITY, this.codec, this.hostMaps, new StandardRoomRules(), room, "host", "");
-        HostedRoom published = (HostedRoom) lobby.publish(new LinkRoomDirectory(network), "Evening game");
+        HostedRoom published = (HostedRoom) lobby.publish(new LinkRoomDirectory(network, admission), "Evening game");
 
         this.lobbies.add(lobby);
         this.scenario.await(() -> published.getState() == HostedRoomState.PUBLISHED, "the room is published");
@@ -211,11 +217,12 @@ final class OverlayLobbyTest {
 
         FoundRoom<LinkParticipant> found = search.getRooms().getFirst();
         LinkNetwork network = new LinkNetwork(joiner);
-        RoomJoin<LinkParticipant> join = new LinkRoomDirectory(network).join(found, "");
+        LinkRoomJoin join = new LinkRoomDirectory(network).join(found, "");
         LobbyGuest<LinkParticipant> lobby = new LobbyGuest<>(network, join, this.clock, name.equals("newer") ? NEWER_IDENTITY : IDENTITY, this.codec,
                                                              new MemoryMaps(), name);
 
         this.lobbies.add(lobby);
+        this.joins.add(join);
         this.scenario.addPollAction(lobby::poll);
 
         return lobby;
@@ -320,6 +327,35 @@ final class OverlayLobbyTest {
     }
 
     @Test
+    void the_room_admission_refuses_a_joiner_past_the_member_cap_and_its_join_shows_the_closed_channel() throws IOException {
+        PeerSocket node = this.scenario.openNode(ClientScenario.createNodeConfiguration());
+        BeaconLinkClient host = this.openClient(node, NatType.FULL_CONE, IDENTITY);
+        BeaconLinkClient first = this.openClient(node, NatType.PORT_RESTRICTED, IDENTITY);
+        BeaconLinkClient second = this.openClient(node, NatType.PORT_RESTRICTED, IDENTITY);
+        List<LinkParticipant> admitted = new ArrayList<>();
+        LobbyHost<LinkParticipant> hostLobby = this.host(host, (room, channel) -> admitted.isEmpty() && admitted.add(channel.getPeer()));
+        LobbyGuest<LinkParticipant> firstLobby = this.join(host, first, "first");
+
+        this.awaitMapPresent(firstLobby);
+
+        LobbyGuest<LinkParticipant> secondLobby = this.join(host, second, "second");
+        LinkRoomJoin secondJoin = this.joins.getLast();
+
+        this.scenario.advanceUntil(() -> secondJoin.getState() == ChannelState.CLOSED, CONNECT_MILLIS, CHANNEL_STEP_MILLIS,
+                                   "the host closes the refused joiner's channel");
+        this.scenario.advanceUntil(() -> secondLobby.getLobbyState() != LobbyState.JOINING, CONNECT_MILLIS, CHANNEL_STEP_MILLIS,
+                                   "the refused join ends");
+
+        Assertions.assertEquals(List.of(first.getParticipant()), admitted);
+        Assertions.assertEquals(ChannelState.OPEN, this.joins.getFirst().getState());
+        Assertions.assertNull(this.joins.getFirst().getFailure());
+        Assertions.assertEquals(ChannelFailure.CLOSED_BY_PEER, secondJoin.getFailure());
+        Assertions.assertSame(second.getOverlay().getChannel(host.getParticipant()), secondJoin.getChannel());
+        Assertions.assertEquals(LobbyState.CLOSED, secondLobby.getLobbyState());
+        Assertions.assertEquals(2, hostLobby.getRoom().getMembers().size(), "the host and the admitted joiner");
+    }
+
+    @Test
     void join_the_host_refuses_ends_with_its_reason() throws IOException {
         PeerSocket node = this.scenario.openNode(ClientScenario.createNodeConfiguration());
         BeaconLinkClient host = this.openClient(node, NatType.FULL_CONE, IDENTITY);
@@ -359,5 +395,6 @@ final class OverlayLobbyTest {
         Assertions.assertEquals(LobbyFailureKind.HOST_UNREACHABLE, failure.getKind());
         Assertions.assertNotNull(channel);
         Assertions.assertEquals(ChannelFailure.PAIR_CANNOT_CONNECT, channel.getFailure());
+        Assertions.assertEquals(ChannelFailure.PAIR_CANNOT_CONNECT, this.joins.getFirst().getFailure(), "the join shows the channel's failure");
     }
 }

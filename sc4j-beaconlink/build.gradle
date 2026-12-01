@@ -31,6 +31,8 @@ dependencies {
     testImplementation project(':sc4j-engine-net')
     // The loopback gateway of the port mapping of a session (org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario).
     testImplementation testFixtures(project(':sc4j-net-nat'))
+    // The recorded session without an overlay (RecordingBeaconLink) of the game network test.
+    testImplementation testFixtures(project(':sc4j-beaconlink-api'))
 }
 
 // The simulations of about a thousand peers (@LargeSimulation, tag simulation) run minutes of signature work each: they run only in their own

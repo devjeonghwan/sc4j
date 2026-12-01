@@ -70,6 +70,11 @@ public final class org.fogofwarlabs.sc4j.beaconlink.api.LinkAccount {
   public org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer getPlayer();
 }
 
+public interface org.fogofwarlabs.sc4j.beaconlink.api.LinkAdmission {
+  public abstract boolean admit(org.fogofwarlabs.sc4j.beaconlink.api.HostedRoom, org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel);
+  public static final org.fogofwarlabs.sc4j.beaconlink.api.LinkAdmission ALL;
+}
+
 public final class org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity extends java.lang.Enum<org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity> {
   public static final org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity DIRECT;
   public static final org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity OPEN;
@@ -167,12 +172,24 @@ public final class org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer {
 public final class org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomDirectory implements org.fogofwarlabs.sc4j.net.discovery.RoomDirectory<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant> {
   public org.fogofwarlabs.sc4j.beaconlink.api.HostedRoom publish(org.fogofwarlabs.sc4j.net.discovery.RoomDescription, java.lang.String);
   public org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomDirectory(org.fogofwarlabs.sc4j.beaconlink.api.LinkNetwork);
+  public org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomDirectory(org.fogofwarlabs.sc4j.beaconlink.api.LinkNetwork, org.fogofwarlabs.sc4j.beaconlink.api.LinkAdmission);
+  public org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomJoin join(org.fogofwarlabs.sc4j.net.discovery.FoundRoom<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant>, java.lang.String);
   public org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomSearch search();
   public org.fogofwarlabs.sc4j.net.discovery.PublishedRoom publish(org.fogofwarlabs.sc4j.net.discovery.RoomDescription, java.lang.String);
-  public org.fogofwarlabs.sc4j.net.discovery.RoomJoin<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant> join(org.fogofwarlabs.sc4j.net.discovery.FoundRoom<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant>, java.lang.String);
+  public org.fogofwarlabs.sc4j.net.discovery.RoomJoin join(org.fogofwarlabs.sc4j.net.discovery.FoundRoom, java.lang.String);
   public org.fogofwarlabs.sc4j.net.discovery.RoomSearch search();
   public void close();
   public void poll();
+}
+
+public final class org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomJoin implements org.fogofwarlabs.sc4j.net.discovery.RoomJoin<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant> {
+  public java.lang.Object getHost();
+  public java.lang.String getPassword();
+  public org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure getFailure();
+  public org.fogofwarlabs.sc4j.beaconlink.api.ChannelState getState();
+  public org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant getHost();
+  public org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel getChannel();
+  public org.fogofwarlabs.sc4j.net.discovery.JoinRefusal getRefusal();
 }
 
 public interface org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomSearch extends org.fogofwarlabs.sc4j.net.discovery.RoomSearch<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant> {

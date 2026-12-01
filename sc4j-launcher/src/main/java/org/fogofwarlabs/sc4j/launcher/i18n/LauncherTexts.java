@@ -193,7 +193,11 @@ public final class LauncherTexts {
             case ChoiceSetting choice -> String.join(LIST_SEPARATOR, choice.getOptions());
             case IntegerSetting integer -> describeRange(integer.getMinimum(), integer.getMaximum());
             case StringSetting string -> describePattern(string.getPattern());
+            case EnumSetting<?> enumeration -> String.join(LIST_SEPARATOR, enumeration.getOptionNames());
+            case KeyBindingSetting keyBindings -> String.join(LIST_SEPARATOR, keyBindings.getActions());
             case BooleanSetting ignored -> "";
+            case DecimalSetting ignored -> "";
+            case ListSetting<?> ignored -> "";
         };
 
         return this.format(PROBLEM_KEY_PREFIX + problem.getCode().getCode(), this.localize(definition.getLabel()), expectation);

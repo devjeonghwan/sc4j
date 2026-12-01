@@ -16,14 +16,15 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Shows where a building would stand: the engine default placement {@link WorldLayer}. It decides nothing itself; the game's
- * {@link PlacementRules} ({@link GameView#getPlacementRules}) give the footprint, the grid sites line up on and every verdict, as the local player
+ * {@link PlacementRules} ({@link GameView#findPlacementRules}) give the footprint, the grid sites line up on and every verdict, as the local player
  * knows the site (blockers the player does not see do not count). While a building's footprint is shown ({@link #show}), the layer snaps it to
  * the rules' site grid under the pointer (its top-left corner on the corner of the cell's box nearest to the pointed top-left corner) and draws
  * each cell of the grid the footprint covers in the cell's own shape through the projection (squares on a square grid, diamonds on an isometric
  * one), green where the rules place the cell ({@link PlacementRules#checkCell}) and red where they do not, the mod's {@link PlacementGhost} of the
  * building over them ({@link #setGhost}) and the footprint's outline, green when the rules take the site ({@link PlacementRules#checkSite}) and red
  * otherwise. Rules without a site grid show the footprint alone. The snapped centre ({@link #getCenterX}, {@link #getCenterY}) is the target of the
- * build command. The cell and outline colours are the theme's {@link WorldStyles} ({@link #setTheme}).
+ * build command. The cell and outline colours are the theme's {@link WorldStyles} ({@link #setTheme}). A view without placement rules shows no
+ * footprint: the build command then takes the target the pointer picks, and the game alone decides the site.
  */
 public final class PlacementLayer implements WorldLayer {
     /**
@@ -145,12 +146,17 @@ public final class PlacementLayer implements WorldLayer {
 
 
     /**
-     * Shows the footprint of a building type until {@link #hide}, at the size the game's placement rules give it.
+     * Shows the footprint of a building type until {@link #hide}, at the size the game's placement rules give it; a view without placement
+     * rules shows none.
      *
      * @param type the building type
      */
     public void show(@NotNull UnitType type) {
-        PlacementRules rules = this.view.getPlacementRules();
+        PlacementRules rules = this.view.findPlacementRules();
+
+        if (rules == null) {
+            return;
+        }
 
         this.type            = type;
         this.footprintWidth  = Math.max(rules.getFootprintWidth(type), 1);
@@ -171,7 +177,8 @@ public final class PlacementLayer implements WorldLayer {
      * @param y the framebuffer row of the pointer
      */
     public void moveTo(float x, float y) {
-        GridTopology grid = this.view.getPlacementRules().findSiteGrid();
+        PlacementRules rules = this.view.findPlacementRules();
+        GridTopology grid = rules != null ? rules.findSiteGrid() : null;
         int pointedLeft = this.picker.toWorldX(x, y) - this.footprintWidth / HALF_DIVISOR;
         int pointedTop = this.picker.toWorldY(x, y) - this.footprintHeight / HALF_DIVISOR;
 
@@ -198,12 +205,13 @@ public final class PlacementLayer implements WorldLayer {
      */
     public @NotNull PlacementVerdict checkSite() {
         UnitType shown = this.type;
+        PlacementRules rules = this.view.findPlacementRules();
 
-        if (shown == null) {
+        if (shown == null || rules == null) {
             return PlacementVerdict.NOT_BUILDABLE;
         }
 
-        return this.view.getPlacementRules().checkSite(shown, this.getCenterX(), this.getCenterY(), this.view.getLocalPlayer());
+        return rules.checkSite(shown, this.getCenterX(), this.getCenterY(), this.view.getLocalPlayer());
     }
 
     /**
@@ -224,12 +232,12 @@ public final class PlacementLayer implements WorldLayer {
     @Override
     public void draw(@NotNull ViewTransform viewport) {
         UnitType shown = this.type;
+        PlacementRules rules = this.view.findPlacementRules();
 
-        if (shown == null) {
+        if (shown == null || rules == null) {
             return;
         }
 
-        PlacementRules rules = this.view.getPlacementRules();
         GridTopology grid = rules.findSiteGrid();
         boolean placeable = this.checkSite().isPlaceable();
         int right = this.left + this.footprintWidth - 1;

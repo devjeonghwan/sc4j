@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.app;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.client.host.ClientHost;
 import org.fogofwarlabs.sc4j.engine.client.host.DisplayMode;
@@ -17,10 +18,16 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Locale;
 
 /**
- * Controls how a client's window occupies the screen: its display mode, its size in windowed mode, its vertical sync and the frame limit of
- * the client's main loop. The run's engine settings ({@link EngineSettings}) hold them: the display applies them to the window when it is
- * created and whenever they change, so a scene changes them through the setters here or through the settings, and the changes are saved with
- * the run's settings ({@link org.fogofwarlabs.sc4j.engine.mod.ModRun#saveSettings}).
+ * Controls how a client's window occupies the screen: its display mode, its size in windowed mode, its vertical sync and the frame limits of
+ * the client's main loop in menus and in games. The run's engine settings ({@link EngineSettings}) hold them: the display applies them to the
+ * window when it is created and whenever they change, so a scene changes them through the setters here or through the settings, and the
+ * changes are saved with the run's settings ({@link org.fogofwarlabs.sc4j.engine.mod.ModRun#saveSettings}).
+ * <p>
+ * The frame limit in effect is the one of the current scene's frame context ({@link #getFrameContext}, set by the client each frame from
+ * {@link ClientScene#getFrameContext}). A scene may override the vertical sync and the frame limit for a while ({@link #setVsyncOverride},
+ * {@link #setFrameLimitOverride}), for example to throttle its drawing or to draw unpaced during a load: an override applies at once, leaves
+ * the saved settings as they are and stays until it is lifted with {@code null}. The values in effect are {@link #getAppliedVsync} and
+ * {@link #getAppliedFrameLimit}.
  */
 public final class ClientDisplay implements AutoCloseable {
     /**
@@ -57,6 +64,9 @@ public final class ClientDisplay implements AutoCloseable {
 
     private final @Nullable ClientHost ownedHost;
 
+    private @NotNull FrameContext frameContext;
+    private @Nullable VsyncMode vsyncOverride;
+    private @Nullable Integer frameLimitOverride;
     private boolean sizing;
 
     /**
@@ -78,7 +88,10 @@ public final class ClientDisplay implements AutoCloseable {
 
         this.ownedHost = ownedHost;
 
-        this.sizing = false;
+        this.frameContext       = FrameContext.MENU;
+        this.vsyncOverride      = null;
+        this.frameLimitOverride = null;
+        this.sizing             = false;
 
         this.applyDisplayMode();
         this.applyVsync();
@@ -143,14 +156,14 @@ public final class ClientDisplay implements AutoCloseable {
     }
 
     /**
-     * @return how the presented frames wait for the display
+     * @return how the presented frames wait for the display by the saved settings
      */
     public @NotNull VsyncMode getVsync() {
         return VsyncMode.valueOf(this.settings.get(EngineSettings.VSYNC).toUpperCase(Locale.ROOT));
     }
 
     /**
-     * Sets how the presented frames wait for the display; the next frame waits so.
+     * Sets how the presented frames wait for the display by the saved settings; without an override the next frame waits so.
      *
      * @param mode the vertical sync
      */
@@ -159,20 +172,99 @@ public final class ClientDisplay implements AutoCloseable {
     }
 
     /**
-     * @return the most frames per second the client's main loop draws, {@code 0} for no limit beyond the vertical sync
+     * @return the vertical sync a scene set in place of the saved one, or {@code null} without an override
      */
-    public int getFrameLimit() {
-        return this.settings.get(EngineSettings.FRAME_LIMIT);
+    public @Nullable VsyncMode getVsyncOverride() {
+        return this.vsyncOverride;
     }
 
     /**
-     * Sets the most frames per second the client's main loop draws.
+     * Sets a vertical sync in place of the saved one, or lifts it; the next frame waits so. The saved settings do not change.
      *
+     * @param mode the vertical sync, or {@code null} to return to the saved one
+     */
+    public void setVsyncOverride(@Nullable VsyncMode mode) {
+        this.vsyncOverride = mode;
+
+        this.applyVsync();
+    }
+
+    /**
+     * @return how the presented frames wait for the display now: the override, otherwise the saved vertical sync
+     */
+    public @NotNull VsyncMode getAppliedVsync() {
+        VsyncMode override = this.vsyncOverride;
+
+        return override != null ? override : this.getVsync();
+    }
+
+    /**
+     * Returns the most frames per second the client's main loop draws in a frame context by the saved settings.
+     *
+     * @param context the frame context
+     * @return the frames per second, {@code 0} for no limit beyond the vertical sync
+     */
+    public int getFrameLimit(@NotNull FrameContext context) {
+        return this.settings.get(context.getFrameLimitKey());
+    }
+
+    /**
+     * Sets the most frames per second the client's main loop draws in a frame context by the saved settings.
+     *
+     * @param context    the frame context
      * @param frameLimit the frames per second, {@code 0} for no limit beyond the vertical sync
      * @throws IllegalArgumentException if the limit is outside the range of its engine setting
      */
-    public void setFrameLimit(int frameLimit) {
-        this.settings.set(EngineSettings.FRAME_LIMIT, frameLimit);
+    public void setFrameLimit(@NotNull FrameContext context, int frameLimit) {
+        this.settings.set(context.getFrameLimitKey(), frameLimit);
+    }
+
+    /**
+     * @return the frame context of the current scene, whose frame limit is in effect
+     */
+    public @NotNull FrameContext getFrameContext() {
+        return this.frameContext;
+    }
+
+    /**
+     * Sets the frame context whose frame limit is in effect; the client sets it each frame from its current scene.
+     *
+     * @param frameContext the frame context
+     */
+    public void setFrameContext(@NotNull FrameContext frameContext) {
+        this.frameContext = frameContext;
+    }
+
+    /**
+     * @return the frame limit a scene set in place of the saved ones, or {@code null} without an override
+     */
+    public @Nullable Integer getFrameLimitOverride() {
+        return this.frameLimitOverride;
+    }
+
+    /**
+     * Sets a frame limit in place of the saved ones, or lifts it; the main loop keeps to it from the next frame. The saved settings do not
+     * change.
+     *
+     * @param frameLimit the frames per second, {@code 0} for no limit beyond the vertical sync, or {@code null} to return to the saved limits
+     * @throws IllegalArgumentException if the limit is negative
+     */
+    public void setFrameLimitOverride(@Nullable Integer frameLimit) {
+        if (frameLimit != null && frameLimit < 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid frame limit override: {0}", frameLimit);
+        }
+
+        this.frameLimitOverride = frameLimit;
+    }
+
+    /**
+     * @return the most frames per second the client's main loop draws now: the override, otherwise the saved limit of the frame context,
+     *         {@code 0} for no limit beyond the vertical sync
+     */
+    public int getAppliedFrameLimit() {
+        Integer override = this.frameLimitOverride;
+
+        return override != null ? override : this.getFrameLimit(this.frameContext);
     }
 
 
@@ -191,7 +283,7 @@ public final class ClientDisplay implements AutoCloseable {
     }
 
     private void applyVsync() {
-        this.window.setVsync(this.getVsync());
+        this.window.setVsync(this.getAppliedVsync());
     }
 
     /**

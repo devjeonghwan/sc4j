@@ -23,11 +23,12 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Checks that the builder sets widgets up from definitions through their code API, that a game's own control kind reads its own properties
- * without engine changes, that handlers bind to built widgets by id and name, and that definitions hold only the properties their kinds
- * declare.
+ * without engine changes, that a game's factory takes the text and the children of a control that is neither a text widget nor a container,
+ * that handlers bind to built widgets by id and name, and that definitions hold only the properties their kinds declare.
  */
 final class DialogBuilderTest {
     private static final float ROW_HEIGHT = 12;
@@ -73,6 +74,49 @@ final class DialogBuilderTest {
 
         @Override
         protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
+        }
+    }
+
+    /**
+     * A game's control that shows a text and holds the widgets of its parts, being neither a text widget nor a container.
+     */
+    private static final class PartedWidget extends Widget {
+        private final @NotNull String text;
+        private final @NotNull List<@NotNull Widget> parts;
+
+        private PartedWidget(@NotNull String text, @NotNull List<@NotNull Widget> parts) {
+            this.text  = text;
+            this.parts = parts;
+        }
+
+        @Override
+        protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
+        }
+    }
+
+    /**
+     * Creates a game's parted control: it takes the text and builds the parts itself.
+     */
+    private static final class PartedWidgetFactory implements WidgetFactory {
+        @Override
+        public @NotNull Widget createWidget(@NotNull ControlDefinition definition, @NotNull DialogBuilder builder) throws IOException {
+            List<Widget> parts = new ArrayList<>();
+
+            for (ControlDefinition child : definition.getChildren()) {
+                parts.add(builder.buildWidget(child));
+            }
+
+            return new PartedWidget(Objects.requireNonNullElse(definition.getText(), ""), parts);
+        }
+
+        @Override
+        public boolean appliesText() {
+            return true;
+        }
+
+        @Override
+        public boolean buildsChildren() {
+            return true;
         }
     }
 
@@ -142,6 +186,30 @@ final class DialogBuilderTest {
         Assertions.assertEquals(Key.P, intro.getHotkey(), "a game's text widget takes the common properties");
         Assertions.assertThrows(IllegalArgumentException.class, () -> kinds.register(ANIMATION));
         Assertions.assertThrows(IOException.class, () -> read(INTRO.replace("sequence", "selected"), kinds), "the kind declares no selected");
+    }
+
+    @Test
+    void a_game_factory_takes_the_text_and_the_children_of_a_control_that_is_no_text_widget_nor_container() throws IOException {
+        ControlKind parted = new ControlKind("parted", List.of());
+        ControlDefinition part = ControlDefinition.builder(ControlKinds.LABEL).setName("hot-box").setText("box").build();
+        ControlDefinition definition = ControlDefinition.builder(parted).setName("native").setText("Play").set(ControlProperties.HOTKEY, Key.P)
+                                                        .addChild(part).build();
+        WidgetFactoryRegistry factories = new WidgetFactoryRegistry();
+        WidgetFactoryRegistry plainFactories = new WidgetFactoryRegistry();
+
+        factories.bind(parted, new PartedWidgetFactory());
+        plainFactories.bind(parted, (control, builder) -> new PartedWidget("", List.of()));
+
+        PartedWidget built = (PartedWidget) new DialogBuilder(null, factories, null).buildWidget(definition);
+
+        Assertions.assertEquals("native", built.getName());
+        Assertions.assertEquals("Play", built.text);
+        Assertions.assertEquals(List.of("hot-box"), built.parts.stream().map(Widget::getName).toList());
+        Assertions.assertEquals("box", ((Label) built.parts.getFirst()).getText());
+        Assertions.assertNull(built.parts.getFirst().getParent(), "the builder adds no child of its own");
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new DialogBuilder(null, plainFactories, null).buildWidget(definition),
+                                "a factory that leaves the text to the builder needs a text widget");
     }
 
     @Test

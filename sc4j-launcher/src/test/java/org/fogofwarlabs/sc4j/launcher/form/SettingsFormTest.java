@@ -23,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -72,7 +73,7 @@ final class SettingsFormTest {
             types.add(field.getDefinition().getType());
         }
 
-        Assertions.assertEquals(List.of(SettingType.values()), types);
+        Assertions.assertEquals(Arrays.stream(SettingType.values()).filter(SettingType::isManifestType).toList(), types);
         Assertions.assertNull(requireField(form, "folder").getValue());
         Assertions.assertEquals("ko-KR", requireField(form, "locale").getValue());
         Assertions.assertEquals(Boolean.FALSE, requireField(form, "windowed").getValue());

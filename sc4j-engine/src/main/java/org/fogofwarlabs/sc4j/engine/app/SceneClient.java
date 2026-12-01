@@ -11,10 +11,14 @@ import org.fogofwarlabs.sc4j.engine.client.cursor.HeadlessCursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.FrameResult;
+import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
+import org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
+import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
@@ -27,16 +31,23 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.function.LongSupplier;
 
 /**
  * Runs the scenes of a mod's client, independent of the window: the shared services its {@link ClientScene}s open with (the mod's run with its
  * context, settings and files, the launch request, the display of the window ({@link ClientDisplay}: display mode, window size, vertical sync,
  * frame limit), the canvas, the audio mixer, the music ({@link MusicPlaylist}, which plays across the scenes), the cursor surface, the scene
- * switcher and the layer stack of its popups and dialogs) and the frame of its main loop. The interface scale and the volumes follow the run's
- * engine settings ({@link EngineSettings}), at the start and whenever they change. Each frame ({@link #runFrame}) applies the requested scene
- * switch, updates the music and the scene, and draws the scene and then the layers on the canvas over a black background; input events go to the
- * layers first, then to the current scene ({@link #handleInput}). A scene asks the client to end with {@link #requestQuit}; the frame that
- * follows is the last.
+ * switcher and the layer stack of its popups and dialogs) and the frame of its main loop. The interface scale, the volumes and the double-press
+ * interval follow the run's engine settings ({@link EngineSettings}), at the start and whenever they change. Each frame ({@link #runFrame})
+ * applies the requested scene switch, takes the current scene's frame context for the display's frame limit, updates the music and the scene,
+ * lets the scene's {@link FrameRenderer} render its own passes into the frame, and draws the scene and then the layers on the canvas, over a
+ * black background for a scene without a renderer; input events go to the layers first, then to the current scene ({@link #handleInput}). A
+ * scene that works for longer than a frame, for example a blocking load, presents frames in between with {@link #presentFrame}. A scene asks
+ * the client to end with {@link #requestQuit}; the frame that follows is the last.
+ * <p>
+ * The window input stamps button presses with the client's input clock ({@link #readInputTime}, the Java virtual machine's monotonic clock
+ * unless a scene sets another, {@link #setInputClock}) and pairs them into double presses with the client's detector
+ * ({@link #getDoublePresses}).
  * <p>
  * Scenes work in logical units only: each frame makes the interface surface ({@link UiSurface}) of the framebuffer at the client's display scale
  * ({@link #setDisplayScale}), fitted to the logical area the current scene and the open layers need and the engine minimum ({@link
@@ -51,6 +62,7 @@ public final class SceneClient implements AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(SceneClient.class);
     private static final int BACKGROUND_COLOR = 0x000000FF;
     private static final float PERCENT = 100f;
+    private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
 
     /**
      * Logs the switches of the client's scenes.
@@ -83,6 +95,7 @@ public final class SceneClient implements AutoCloseable {
     private final @NotNull ModRun run;
     private final @NotNull LaunchRequest request;
     private final @NotNull ClientDisplay display;
+    private final @NotNull GraphicsDevice device;
     private final @NotNull Canvas canvas;
     private final @NotNull AudioMixer audio;
     private final @NotNull CursorSurface cursor;
@@ -92,8 +105,10 @@ public final class SceneClient implements AutoCloseable {
     private final @NotNull MusicPlaylist music;
     private final @NotNull UiLayerStack layers;
     private final @NotNull SceneSwitcher<SceneClient, Canvas, ClientScene> scenes;
+    private final @NotNull DoublePressDetector doublePresses;
     private final SettingValues.@NotNull Listener settingsListener;
 
+    private @NotNull LongSupplier inputClock;
     private long time;
     private @NotNull DisplayScale displayScale;
     private @Nullable UiSurface surface;
@@ -103,7 +118,8 @@ public final class SceneClient implements AutoCloseable {
 
     /**
      * Creates a {@link SceneClient} instance of an offscreen client without scenes: on the {@link HeadlessPlatform}, with an offscreen display
-     * of the canvas's size that the client closes, without window pointer (its cursor surface shows nothing).
+     * of the canvas's size that the client closes, without window pointer (its cursor surface shows nothing). The scenes' renderers render
+     * through the canvas's device.
      *
      * @param run     the mod's run
      * @param request the launch request of the run
@@ -111,40 +127,41 @@ public final class SceneClient implements AutoCloseable {
      * @param audio   the audio mixer of the scenes' sounds
      * @throws IllegalArgumentException if the run's settings hold no engine settings
      */
-    public SceneClient(@NotNull ModRun run, @NotNull LaunchRequest request, @NotNull Canvas canvas, @NotNull AudioMixer audio) {
+    public SceneClient(@NotNull ModRun run, @NotNull LaunchRequest request, @NotNull ImageCanvas canvas, @NotNull AudioMixer audio) {
         this(new HeadlessPlatform(), run, request, canvas, audio);
     }
 
-    private SceneClient(@NotNull HeadlessPlatform platform, @NotNull ModRun run, @NotNull LaunchRequest request, @NotNull Canvas canvas,
+    private SceneClient(@NotNull HeadlessPlatform platform, @NotNull ModRun run, @NotNull LaunchRequest request, @NotNull ImageCanvas canvas,
                         @NotNull AudioMixer audio) {
         this(platform, run, request, ClientDisplay.createOffscreen(platform, run.getContext().getSettings(), canvas.getWidth(), canvas.getHeight()),
-             true, canvas, audio, new HeadlessCursorSurface());
+             true, canvas.getDevice(), canvas, audio, new HeadlessCursorSurface());
     }
 
     /**
-     * Creates a {@link SceneClient} instance without scenes.
+     * Creates a {@link SceneClient} instance without scenes. The scenes' renderers render through the graphics device of the display's window.
      *
      * @param platform the client platform of the run: its decoders and extras
      * @param run      the mod's run
      * @param request  the launch request of the run
      * @param display  the display of the client's window, closed by the caller
-     * @param canvas   the canvas the scenes draw on
+     * @param canvas   the canvas the scenes draw on, of the graphics device of the display's window
      * @param audio    the audio mixer of the scenes' sounds
      * @param cursor   the surface that shows the window's pointer, closed by the caller
      * @throws IllegalArgumentException if the run's settings hold no engine settings
      */
     public SceneClient(@NotNull ClientPlatform platform, @NotNull ModRun run, @NotNull LaunchRequest request, @NotNull ClientDisplay display,
                        @NotNull Canvas canvas, @NotNull AudioMixer audio, @NotNull CursorSurface cursor) {
-        this(platform, run, request, display, false, canvas, audio, cursor);
+        this(platform, run, request, display, false, display.getWindow().getGraphicsDevice(), canvas, audio, cursor);
     }
 
     private SceneClient(@NotNull ClientPlatform platform, @NotNull ModRun run, @NotNull LaunchRequest request,
                         @NotNull ClientDisplay display, boolean ownsDisplay,
-                        @NotNull Canvas canvas, @NotNull AudioMixer audio, @NotNull CursorSurface cursor) {
+                        @NotNull GraphicsDevice device, @NotNull Canvas canvas, @NotNull AudioMixer audio, @NotNull CursorSurface cursor) {
         this.platform = platform;
         this.run      = run;
         this.request  = request;
         this.display  = display;
+        this.device   = device;
         this.canvas   = canvas;
         this.audio    = audio;
         this.cursor   = cursor;
@@ -154,8 +171,10 @@ public final class SceneClient implements AutoCloseable {
         this.music            = new MusicPlaylist(audio);
         this.layers           = new UiLayerStack();
         this.scenes           = new SceneSwitcher<>(this, new SwitchLog(), this.layers.getPointerCapture());
+        this.doublePresses    = new DoublePressDetector();
         this.settingsListener = this::applySetting;
 
+        this.inputClock    = () -> System.nanoTime() / NANOSECONDS_PER_MILLISECOND;
         this.time          = 0;
         this.displayScale  = DisplayScale.ONE;
         this.surface       = null;
@@ -168,6 +187,7 @@ public final class SceneClient implements AutoCloseable {
         this.applySetting(EngineSettings.UI_SCALE);
         this.applySetting(EngineSettings.SOUND_VOLUME);
         this.applySetting(EngineSettings.MUSIC_VOLUME);
+        this.applySetting(EngineSettings.DOUBLE_PRESS_INTERVAL);
         settings.addListener(this.settingsListener);
     }
 
@@ -198,6 +218,13 @@ public final class SceneClient implements AutoCloseable {
      */
     public @NotNull ClientDisplay getDisplay() {
         return this.display;
+    }
+
+    /**
+     * @return the graphics device of the client's window and canvas, which the scenes' renderers render through
+     */
+    public @NotNull GraphicsDevice getGraphicsDevice() {
+        return this.device;
     }
 
     /**
@@ -240,6 +267,24 @@ public final class SceneClient implements AutoCloseable {
      */
     public @NotNull SceneSwitcher<SceneClient, Canvas, ClientScene> getScenes() {
         return this.scenes;
+    }
+
+    /**
+     * @return the detector that pairs the window's button presses into double presses, at the interval of the engine setting
+     *         {@link EngineSettings#DOUBLE_PRESS_INTERVAL}
+     */
+    public @NotNull DoublePressDetector getDoublePresses() {
+        return this.doublePresses;
+    }
+
+    /**
+     * Sets the clock the window input stamps button presses with, for example the host's tick clock that a game's own timing follows; the next
+     * press reads it.
+     *
+     * @param inputClock the clock in milliseconds
+     */
+    public void setInputClock(@NotNull LongSupplier inputClock) {
+        this.inputClock = inputClock;
     }
 
     /**
@@ -331,6 +376,15 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
+     * Reads the input clock: the time the window input stamps a button press with.
+     *
+     * @return the time in milliseconds of the clock a scene set ({@link #setInputClock}), else of the Java virtual machine's monotonic clock
+     */
+    public long readInputTime() {
+        return this.inputClock.getAsLong();
+    }
+
+    /**
      * Hands an input event to the layers, then to the current scene, its pointer position converted from framebuffer pixels to the logical
      * units of the current frame's surface (unchanged before the first frame).
      *
@@ -349,9 +403,10 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * Runs one frame: applies the requested scene switch, updates the scenes and draws them on the canvas over a black background, in the
-     * logical units of the framebuffer at the client's display scale, lowered where the scenes or the engine minimum need a larger logical
-     * area.
+     * Runs one frame: applies the requested scene switch, takes the current scene's frame context for the display's frame limit, updates the
+     * scenes and draws them, in the logical units of the framebuffer at the client's display scale, lowered where the scenes or the engine
+     * minimum need a larger logical area. The current scene's renderer renders its passes first; without one the canvas draws a black
+     * background under the scene.
      *
      * @param time              the client time in milliseconds
      * @param framebufferWidth  the framebuffer width in pixels
@@ -364,6 +419,39 @@ public final class SceneClient implements AutoCloseable {
         this.cursor.setScale(this.displayScale.getWholeScale());
         this.scenes.applyPendingScene(time);
 
+        ClientScene scene = this.scenes.getScene();
+        UiSurface current = this.placeSurface(framebufferWidth, framebufferHeight);
+
+        this.display.setFrameContext(scene != null ? scene.getFrameContext() : FrameContext.MENU);
+
+        this.music.update(time);
+        this.scenes.update(time);
+        this.drawFrame(current);
+
+        return this.quitRequested ? FrameResult.LAST : FrameResult.PRESENTED;
+    }
+
+    /**
+     * Draws the current frame again and presents it on the window at once, for a scene that works for longer than a frame, for example one that
+     * loads a game in one blocking call: each call shows the scene's progress. The current scene's renderer, the scene and the layers draw as
+     * they are, at the surface of the last frame (before the first frame, of the window's framebuffer), without an update, a scene switch or
+     * input. The shell presents the frames of its main loop by itself, so a scene calls it only inside its own long work.
+     *
+     * @throws IOException if a scene cannot read a resource it draws
+     */
+    public void presentFrame() throws IOException {
+        HostWindow window = this.display.getWindow();
+        UiSurface current = this.surface;
+
+        if (current == null) {
+            current = this.placeSurface(window.getFramebufferWidth(), window.getFramebufferHeight());
+        }
+
+        this.drawFrame(current);
+        window.present();
+    }
+
+    private @NotNull UiSurface placeSurface(int framebufferWidth, int framebufferHeight) {
         UiSurface current = UiSurface.of(framebufferWidth, framebufferHeight, this.displayScale)
                                      .fitTo(this.findMinimumWidth(), this.findMinimumHeight());
 
@@ -371,12 +459,24 @@ public final class SceneClient implements AutoCloseable {
         this.width   = current.getWidth();
         this.height  = current.getHeight();
 
-        this.music.update(time);
-        this.scenes.update(time);
+        return current;
+    }
+
+    private void drawFrame(@NotNull UiSurface current) throws IOException {
+        ClientScene scene = this.scenes.getScene();
+        FrameRenderer renderer = scene != null ? scene.findFrameRenderer() : null;
+
         this.layers.place(this.width, this.height);
 
+        if (renderer != null) {
+            renderer.render(this.device, current);
+        }
+
         this.canvas.begin(current);
-        this.canvas.fillRectangle(0, 0, this.width, this.height, BACKGROUND_COLOR);
+
+        if (renderer == null) {
+            this.canvas.fillRectangle(0, 0, this.width, this.height, BACKGROUND_COLOR);
+        }
 
         try {
             this.scenes.draw(this.canvas);
@@ -384,8 +484,6 @@ public final class SceneClient implements AutoCloseable {
         } finally {
             this.canvas.end();
         }
-
-        return this.quitRequested ? FrameResult.LAST : FrameResult.PRESENTED;
     }
 
     private int findMinimumWidth() {
@@ -411,6 +509,8 @@ public final class SceneClient implements AutoCloseable {
             this.audio.getMasterBus().setGain(settings.get(EngineSettings.SOUND_VOLUME) / PERCENT);
         } else if (key.equals(EngineSettings.MUSIC_VOLUME)) {
             this.music.setVolume(settings.get(EngineSettings.MUSIC_VOLUME) / PERCENT);
+        } else if (key.equals(EngineSettings.DOUBLE_PRESS_INTERVAL)) {
+            this.doublePresses.setTimeLimit(settings.get(EngineSettings.DOUBLE_PRESS_INTERVAL));
         }
     }
 

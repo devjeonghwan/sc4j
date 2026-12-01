@@ -33,6 +33,7 @@ import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
+import org.fogofwarlabs.sc4j.engine.client.view.UnitFacets;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors;
@@ -44,6 +45,7 @@ import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ConstructBuildingCommandType;
+import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.TrainUnitCommandType;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
@@ -52,12 +54,16 @@ import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.simulation.LocalInputs;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -111,6 +117,10 @@ final class GameScreenTest {
     private static final float BOX_MARGIN = 30;
     private static final float GAME_PANEL_HEIGHT = 100;
     private static final int GAME_CARD_COLUMNS = 5;
+    /**
+     * The answer of a forwarding view for a method it forwards.
+     */
+    private static final @NotNull Object NOT_ANSWERED = new Object();
     private static final @NotNull TextColorHook NO_COLOR_CODES = new TextColorHook() {
         @Override
         public boolean isColorCode(int codePoint) {
@@ -241,6 +251,14 @@ final class GameScreenTest {
     }
 
     /**
+     * Answers a method of a forwarding view itself.
+     */
+    @FunctionalInterface
+    private interface Answer {
+        @Nullable Object answer(@NotNull Method method, @Nullable Object @Nullable [] arguments);
+    }
+
+    /**
      * Creates a {@link FontFace} instance whose printable ASCII glyphs are all one filled square.
      *
      * @return the created {@link FontFace} instance
@@ -265,6 +283,38 @@ final class GameScreenTest {
         } catch (IOException exception) {
             Assertions.fail("A world layer cannot read a resource.", exception);
         }
+    }
+
+    /**
+     * Creates the view of a game whose construction and unit state are its own: it reads the game as the standard view does but gives no
+     * placement rules and unit views without facets.
+     */
+    private static @NotNull GameView createViewOfItsOwn(@NotNull GameView standard) {
+        return forward(GameView.class, standard, (method, arguments) -> switch (method.getName()) {
+            case "findPlacementRules" -> null;
+            case "getUnitView" -> forward(UnitView.class, standard.getUnitView((Unit) arguments[0]),
+                                          (unitMethod, unitArguments) -> unitMethod.getName().equals("find") ? null : NOT_ANSWERED);
+            default -> NOT_ANSWERED;
+        });
+    }
+
+    /**
+     * Creates an implementation of an interface that answers some methods itself and forwards the others to a target.
+     */
+    private static <T> @NotNull T forward(@NotNull Class<T> type, @NotNull T target, @NotNull Answer answer) {
+        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (proxy, method, arguments) -> {
+            Object answered = answer.answer(method, arguments);
+
+            if (answered != NOT_ANSWERED) {
+                return answered;
+            }
+
+            try {
+                return method.invoke(target, arguments);
+            } catch (InvocationTargetException exception) {
+                throw exception.getCause();
+            }
+        }));
     }
 
     private static void click(@NotNull GameScreen screen, @NotNull PointerButton button, float x, float y) {
@@ -564,6 +614,51 @@ final class GameScreenTest {
 
             Assertions.assertEquals(1, listener.pressCount, "the press runs the button");
             Assertions.assertEquals(2, listener.messages.size());
+        }
+    }
+
+    @Test
+    void a_view_without_placement_rules_and_facets_shows_no_footprint_and_leaves_the_site_to_the_game() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        GameSession session = skirmish.getSession();
+        Game game = session.getGame();
+        Player player = session.getLocalPlayer();
+        LocalInputs queue = (LocalInputs) session.getCommandSink();
+        GameView view = createViewOfItsOwn(skirmish.getView());
+        UnitType keepType = skirmish.getScenario().getKeep();
+        ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+
+        Assertions.assertNotNull(player);
+        Assertions.assertNotNull(queue);
+
+        Unit worker = SkirmishScenario.spawnUnit(game, player, skirmish.getScenario().getKeeper(), GROUND_X, GROUND_Y);
+        ConstructAction construct = new ConstructAction(game, new ConstructBuildingCommandType(CONSTRUCT_ID), keepType);
+
+        Assertions.assertNotNull(worker);
+
+        game.getSystem(EconomySystem.KEY).setAmount(player, skirmish.getScenario().getGold(), GOLD);
+        session.runTick();
+
+        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+             GameScreen screen = new GameScreen(session, view, canvas, new UiLayerStack(), font,
+                                                new SquareProjection(), new TerrainColors(), type -> type.getId().getName(), Locale.ENGLISH)) {
+            Camera camera = screen.getCamera();
+
+            screen.getSelection().select(worker);
+            screen.getIssuer().run(construct, false);
+            screen.update(0);
+            draw(screen);
+
+            Assertions.assertNull(view.findPlacementRules());
+            Assertions.assertNull(view.getUnitView(worker).find(UnitFacets.COMBAT));
+            Assertions.assertFalse(screen.getPlacement().isShown(), "no rules give a footprint");
+            Assertions.assertEquals(PlacementVerdict.NOT_BUILDABLE, screen.getPlacement().checkSite());
+
+            click(screen, PointerButton.LEFT, (FREE_SITE_X - camera.getX()) * camera.getZoom(), (FREE_SITE_Y - camera.getY()) * camera.getZoom());
+            draw(screen);
+
+            Assertions.assertNull(screen.getIssuer().getPendingAction());
+            Assertions.assertEquals(1, queue.getQueuedCount(), "the build command takes the picked site");
         }
     }
 

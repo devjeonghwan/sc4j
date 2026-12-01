@@ -11,7 +11,9 @@ import java.io.IOException;
  * Connects the machines of a game over Beacon.Link: the engine's {@link GameNetwork} on the {@link LinkOverlay} of a
  * {@link BeaconLinkSession}. A machine's network address is its session's {@link LinkParticipant}; the ports are the overlay's, shared by the
  * participants' channels; a peer is reachable while its channel is open, and connecting, keeping, releasing and disconnecting a peer adds,
- * keeps, releases and removes its participant in the overlay. The network's poll polls the session.
+ * keeps, releases and removes its participant in the overlay. The network's poll polls the session. The network reads the session's overlay
+ * ({@link BeaconLinkSession#getOverlay}) only when it opens a port or reaches a peer, so a session that carries no datagrams, for example one
+ * that only lists rooms, backs a network and its room directory too.
  * <p>
  * The network owns the session: closing the network closes the session. It is used by the session's thread.
  */
@@ -69,7 +71,7 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
          */
         @Override
         public @NotNull Reachability getReachability(@NotNull LinkParticipant peer) {
-            ParticipantChannel channel = LinkNetwork.this.overlay.getChannel(peer);
+            ParticipantChannel channel = LinkNetwork.this.session.getOverlay().getChannel(peer);
 
             if (channel == null) {
                 return Reachability.UNREACHABLE;
@@ -88,7 +90,7 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
          */
         @Override
         public boolean isRelayed(@NotNull LinkParticipant peer) {
-            ParticipantChannel channel = LinkNetwork.this.overlay.getChannel(peer);
+            ParticipantChannel channel = LinkNetwork.this.session.getOverlay().getChannel(peer);
 
             return channel != null && channel.isRelayed();
         }
@@ -102,7 +104,7 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
          */
         @Override
         public void connect(@NotNull LinkParticipant peer) {
-            LinkNetwork.this.overlay.addParticipant(peer);
+            LinkNetwork.this.session.getOverlay().addParticipant(peer);
         }
 
         /**
@@ -113,7 +115,7 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
          */
         @Override
         public void keep(@NotNull LinkParticipant peer) {
-            LinkNetwork.this.overlay.keepParticipant(peer);
+            LinkNetwork.this.session.getOverlay().keepParticipant(peer);
         }
 
         /**
@@ -123,7 +125,7 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
          */
         @Override
         public void release(@NotNull LinkParticipant peer) {
-            LinkNetwork.this.overlay.releaseParticipant(peer);
+            LinkNetwork.this.session.getOverlay().releaseParticipant(peer);
         }
 
         /**
@@ -133,22 +135,20 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
          */
         @Override
         public void disconnect(@NotNull LinkParticipant peer) {
-            LinkNetwork.this.overlay.removeParticipant(peer);
+            LinkNetwork.this.session.getOverlay().removeParticipant(peer);
         }
     }
 
     private final @NotNull BeaconLinkSession session;
-    private final @NotNull LinkOverlay overlay;
     private final @NotNull ChannelReachability reachability;
 
     /**
-     * Creates a {@link LinkNetwork} instance over a session's overlay.
+     * Creates a {@link LinkNetwork} instance over a session; the session's overlay is read at the first port or peer.
      *
      * @param session the Beacon.Link session, which the network owns and closes
      */
     public LinkNetwork(@NotNull BeaconLinkSession session) {
         this.session      = session;
-        this.overlay      = session.getOverlay();
         this.reachability = new ChannelReachability();
     }
 
@@ -214,7 +214,7 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
      */
     @Override
     public @NotNull DatagramLink<LinkParticipant> openPort(int port) {
-        return this.overlay.openPort(port);
+        return this.session.getOverlay().openPort(port);
     }
 
     /**

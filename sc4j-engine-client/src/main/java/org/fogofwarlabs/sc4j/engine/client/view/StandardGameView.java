@@ -308,11 +308,15 @@ public final class StandardGameView implements GameView {
     }
 
     /**
-     * @return the rules of where buildings may stand: those of the game's construction system
+     * Finds the rules of where buildings may stand, which the placement footprint shows.
+     *
+     * @return the placement rules of the game's construction system, or {@code null} if the game has none
      */
     @Override
-    public @NotNull PlacementRules getPlacementRules() {
-        return this.game.getSystem(ConstructionSystem.KEY).getPlacementRules();
+    public @Nullable PlacementRules findPlacementRules() {
+        ConstructionSystem construction = this.game.findSystem(ConstructionSystem.KEY);
+
+        return construction != null ? construction.getPlacementRules() : null;
     }
 
     /**

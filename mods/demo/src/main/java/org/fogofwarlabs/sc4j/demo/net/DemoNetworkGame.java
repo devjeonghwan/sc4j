@@ -1,115 +1,67 @@
 package org.fogofwarlabs.sc4j.demo.net;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
-import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.lockstep.DepartureKind;
-import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
-import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
-import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMember;
+import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart;
-import org.fogofwarlabs.sc4j.engine.net.transport.NetworkTransport;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
-import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.Closeable;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.locks.LockSupport;
+import java.io.IOException;
 
 /**
- * Runs one machine's part of a demo network game as its room started it: the game of the start's setup, the engine's lockstep transport on
- * the room's network, the engine network session the start names (the turn-based lockstep session, or the tick-stamped rollback session at
- * the demo's tick time) bound to the game and the headless network game session of the engine's {@link SessionFactory}, with a replay
- * recorder of the confirmed ticks on the game's simulation. Every machine records the same commands at the same ticks, so the replays of one
- * game are equal on every machine.
+ * Runs one machine's part of a demo network game once its room started: the engine's {@link NetworkGame} of the room (the game of the start's
+ * setup, the engine's lockstep transport on the room's network and the network session the room's rules name), with a replay recorder of the
+ * confirmed ticks on the game's simulation. Every machine records the same commands at the same ticks, so the replays of one game are equal on
+ * every machine.
  * <p>
  * The computer players of the setup run on every machine (the engine computer player system); the person at this machine plays the slot of
  * its member and submits to the session's command sink.
  */
 public final class DemoNetworkGame implements Closeable {
-    /**
-     * The departure reason of a machine that leaves the game.
-     */
-    public static final int LEAVE_REASON = 1;
-    /**
-     * The longest time a machine that leaves answers the other machines until they acknowledged its departure.
-     */
-    public static final long DEPARTURE_MILLIS = 2000L;
-
-    private static final long POLL_WAIT_NANOS = TimeUnit.MICROSECONDS.toNanos(200L);
-
-    private static @Nullable Player findLocalPlayer(@NotNull NetworkGameStart<?> start, @NotNull Game game) {
-        for (LobbyMember member : start.getMembers()) {
-            if (member.getPeer() == start.getLocalPeer() && !member.isObserver()) {
-                return game.getPlayer(member.getSlotIndex());
-            }
-        }
-
-        return null;
-    }
-
-
-    private final @NotNull NetworkGameStart<?> start;
     private final @NotNull DemoLobby<?> room;
-    private final @NotNull NetworkTransport transport;
-    private final @NotNull Game game;
-    private final @NotNull NetworkSession network;
+    private final @NotNull NetworkGame<?> game;
+    private final @NotNull NetworkGameStart<?> start;
+    private final @NotNull Game created;
     private final @NotNull GameSession session;
+    private final @NotNull NetworkSession network;
     private final @NotNull ReplayRecorder recorder;
 
-    private boolean left;
-
     /**
-     * Creates a {@link DemoNetworkGame} instance before the game's first tick. The game keeps the room's connections open while it runs, so
-     * that the start reaches every member, and closes the room with itself.
+     * Creates a {@link DemoNetworkGame} instance before the game's first tick, over a room that started. The game keeps the room answering
+     * while it runs, so that the start reaches every member, and closes the room with itself.
      *
-     * @param <A>                the type of the network's addresses
-     * @param start              the started game of the room
-     * @param room               the machine's room, which creates the game's transport
-     * @param clock              the clock of the transport's resends and timeouts
-     * @param settings           the network settings with the transport's timing
-     * @param content            the demo content
-     * @param games              the demo's games
+     * @param room               the machine's room, whose network game started
      * @param format             the replay format of the recording
      * @param checkpointInterval the ticks between two state hash checkpoints of the recording
-     * @throws IllegalArgumentException if the demo has no map of the start's setup
+     * @throws IllegalStateException if the room's game has not started
      */
-    public <A> DemoNetworkGame(@NotNull NetworkGameStart<A> start, @NotNull DemoLobby<A> room, @NotNull NetworkClock clock,
-                               @NotNull DemoNetworkSettings settings, @NotNull DemoContent content, @NotNull DemoGames games,
-                               @NotNull EngineReplayFormat format, int checkpointInterval) {
-        Game created = games.createGame(start.getSetup());
-        NetworkTransport createdTransport;
-        NetworkSession createdNetwork;
-        GameSession createdSession;
+    public DemoNetworkGame(@NotNull DemoLobby<?> room, @NotNull EngineReplayFormat format, int checkpointInterval) {
+        NetworkGame<?> started = room.getNetworkGame();
+        NetworkGameStart<?> startedGame = started.getStart();
+        Game startedState = started.getGame();
+        GameSession startedSession = started.getSession();
+        NetworkSession startedNetwork = started.getNetworkSession();
 
-        try {
-            createdTransport = room.createTransport(start, clock, settings);
-            createdNetwork   = start.createNetworkSession(created, createdTransport, content.getOrders().getCommands(), null, null);
-            createdSession   = SessionFactory.createNetwork(createdNetwork, findLocalPlayer(start, created));
-        } catch (RuntimeException exception) {
-            IgnoreException.execute(
-                    room::close
-            );
-
-            throw exception;
+        if (startedGame == null || startedState == null || startedSession == null || startedNetwork == null) {
+            throw Exceptions.newIllegalStateException("The room's game has not started.");
         }
 
-        this.start     = start;
-        this.room      = room;
-        this.transport = createdTransport;
-        this.game      = created;
-        this.network   = createdNetwork;
-        this.session   = createdSession;
-        this.recorder  = format.createRecorder(start.getSetup(), checkpointInterval);
-
-        this.left = false;
+        this.room     = room;
+        this.game     = started;
+        this.start    = startedGame;
+        this.created  = startedState;
+        this.session  = startedSession;
+        this.network  = startedNetwork;
+        this.recorder = format.createRecorder(startedGame.getSetup(), checkpointInterval);
 
         this.session.getSimulation().setRecorder(this.recorder);
     }
@@ -125,7 +77,7 @@ public final class DemoNetworkGame implements Closeable {
      * @return the game
      */
     public @NotNull Game getGame() {
-        return this.game;
+        return this.created;
     }
 
     /**
@@ -160,83 +112,62 @@ public final class DemoNetworkGame implements Closeable {
      * @return {@code true} if the game is decided, {@code false} otherwise
      */
     public boolean isOver() {
-        return DemoGames.isOver(this.game);
+        return DemoGames.isOver(this.created);
     }
 
 
     /**
-     * Runs the game's next tick once the other machines' turns for it arrived: first receives the network's datagrams and answers the
-     * transport's waiting ones.
+     * Runs the game's next tick once the other machines' turns for it arrived ({@link NetworkGame#runTick()}).
      *
      * @return {@code true} if the tick ran, {@code false} while a turn is missing or after this machine left
      */
     public boolean runTick() {
-        if (this.left) {
-            return false;
-        }
-
-        this.poll();
-
-        return this.session.runTick();
+        return this.game.runTick();
     }
 
     /**
-     * Brings the game up to date without running a new tick ({@link NetworkSession#update}): first receives the network's datagrams.
+     * Brings the game up to date without running a new tick ({@link NetworkGame#update()}).
      *
-     * @return {@code true} if every tick that ran is final ({@link NetworkSession#isSettled()}), {@code false} otherwise
+     * @return {@code true} if every tick that ran is final, {@code false} otherwise
      */
     public boolean update() {
-        if (this.left) {
-            return false;
-        }
-
-        this.poll();
-
-        return this.network.update() && this.network.isSettled();
+        return this.game.update();
     }
 
     /**
-     * Leaves the game: the other machines take this machine's departure once they received its last turns. {@link #poll()} keeps answering
+     * Leaves the game: the other machines take this machine's departure once they received its last turns; {@link #poll()} keeps answering
      * until they acknowledged it.
      */
     public void leave() {
-        if (!this.left) {
-            this.left = true;
-            this.network.leave(LEAVE_REASON);
-        }
+        this.game.leave();
     }
 
     /**
      * Answers the other machines between ticks, for example after leaving.
+     *
+     * @throws java.io.UncheckedIOException if the network fails
      */
     public void poll() {
-        this.room.pollNetwork();
-        this.transport.poll();
+        try {
+            this.game.poll();
+        } catch (IOException exception) {
+            throw Exceptions.newUncheckedIOException(exception);
+        }
     }
 
     /**
-     * Leaves the game if this machine has not left yet, then answers the other machines until they acknowledged the departure or dropped this
-     * machine, at most {@value #DEPARTURE_MILLIS} ms: the others so receive every turn this machine ran, and take its departure instead of
-     * dropping it.
+     * Leaves the game if this machine has not left yet and answers the other machines until the departure is complete
+     * ({@link NetworkGame#finish()}).
      */
     public void finishDeparture() {
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(DEPARTURE_MILLIS);
-
-        this.leave();
-
-        while (!this.isDepartureComplete() && System.nanoTime() < deadline) {
-            this.poll();
-            LockSupport.parkNanos(POLL_WAIT_NANOS);
-        }
+        this.game.finish();
     }
 
     /**
      * @return {@code true} if this machine left and every other machine acknowledged it, or the others dropped this machine, {@code false} otherwise
      */
     public boolean isDepartureComplete() {
-        PeerDeparture departure = this.transport.getLocalDeparture();
-
-        return this.transport.isDepartureComplete() || departure != null && departure.getKind() == DepartureKind.DROPPED;
+        return this.game.isDepartureComplete();
     }
 
     /**

@@ -167,12 +167,7 @@ public final class GameSetupCodec {
         }
 
         output.writeLong(setup.getSeed());
-        output.writeShort(options.getCount());
-
-        for (int index = 0; index < options.getCount(); index++) {
-            this.writeOption(options, options.getOption(index), output);
-        }
-
+        this.writeOptions(options, output);
         output.writeBoolean(limits != null);
 
         if (limits != null) {
@@ -261,7 +256,31 @@ public final class GameSetupCodec {
         }
     }
 
-    private @NotNull GameOptions readOptions(@NotNull DataInput input) throws IOException {
+    /**
+     * Writes option values in the wire form: the option count (two bytes) and per option its position (two bytes), its value kind (one byte)
+     * and its value, for a lobby that negotiates the options before the start.
+     *
+     * @param options the option values
+     * @param output  the output
+     * @throws IOException              if the output cannot be written
+     * @throws IllegalArgumentException if the codec does not know an option or cannot write its value
+     */
+    public void writeOptions(@NotNull GameOptions options, @NotNull DataOutput output) throws IOException {
+        output.writeShort(options.getCount());
+
+        for (int index = 0; index < options.getCount(); index++) {
+            this.writeOption(options, options.getOption(index), output);
+        }
+    }
+
+    /**
+     * Reads option values in the wire form.
+     *
+     * @param input the input
+     * @return the created {@link GameOptions} instance
+     * @throws IOException if the input ends early or names an option or a value kind the codec does not know
+     */
+    public @NotNull GameOptions readOptions(@NotNull DataInput input) throws IOException {
         GameOptions.Builder builder = new GameOptions.Builder();
         int count = input.readUnsignedShort();
 

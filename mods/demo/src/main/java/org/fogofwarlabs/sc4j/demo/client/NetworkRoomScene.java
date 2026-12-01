@@ -11,7 +11,6 @@ import org.fogofwarlabs.sc4j.engine.client.dialog.Control;
 import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
-import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.jetbrains.annotations.NotNull;
 
@@ -147,16 +146,19 @@ public final class NetworkRoomScene extends DemoMenuScene {
      */
     @Override
     public void update(long time) {
-        NetworkLobby<?> room = this.lobby.getLobby();
+        GameLobby<?> room = this.lobby.getLobby();
 
         try {
             this.lobby.poll();
 
             int faction = ((ComboBox) this.requireControl(FACTION_ID)).getSelection();
+            RoomState current = room.getRoom();
+            RoomMember local = room.getLocalMember();
+            RoomSlot slot = current == null || local == null ? null : current.findSlot(local);
 
-            if (faction != this.shownFaction && room.getLobbyState() == LobbyState.OPEN && room.getLocalMember() != null) {
+            if (faction != this.shownFaction && room.getLobbyState() == LobbyState.OPEN && slot != null) {
                 this.shownFaction = faction;
-                room.setFaction(faction < 0 ? null : this.getDemo().getContent().getFactions().get(faction));
+                room.request(RoomChange.faction(slot.getIndex(), faction < 0 ? null : this.getDemo().getContent().getFactions().get(faction)));
             }
         } catch (IOException exception) {
             this.showStatus("The room failed: " + exception.getMessage());
@@ -184,14 +186,14 @@ public final class NetworkRoomScene extends DemoMenuScene {
      */
     @Override
     protected void onActivated(int id) {
-        NetworkLobby<?> room = this.lobby.getLobby();
-        LobbyMember local = room.getLocalMember();
+        GameLobby<?> room = this.lobby.getLobby();
+        RoomMember local = room.getLocalMember();
 
         try {
             if (id == READY_ID && local != null && room.getLobbyState() == LobbyState.OPEN) {
-                room.setReady(!local.isReady());
-            } else if (id == START_ID && room.isReadyToStart()) {
-                this.lobby.start(this.getDemo().getGames(), ControllerKind.HUMAN, this.getDemo().getClient().getTime());
+                room.request(RoomChange.ready(!local.isReady()));
+            } else if (id == START_ID && this.lobby.isReadyToStart()) {
+                this.lobby.start(ControllerKind.HUMAN, this.getDemo().getClient().getTime());
                 this.openGame(this.lobby);
             } else if (id == LEAVE_ID) {
                 this.leave("");
@@ -215,29 +217,28 @@ public final class NetworkRoomScene extends DemoMenuScene {
     /**
      * Opens the game scene over the room's started game.
      */
-    private <A> void openGame(@NotNull DemoLobby<A> room) {
-        NetworkGameStart<A> start = room.getLobby().getStart();
-
-        if (this.started || start == null) {
+    private void openGame(@NotNull DemoLobby<?> room) {
+        if (this.started || !room.getNetworkGame().isStarted()) {
             return;
         }
 
         DemoClient demo = this.getDemo();
-        DemoNetworkGame network = new DemoNetworkGame(start, room, NetworkClock.SYSTEM, this.settings, demo.getContent(),
-                                                      demo.getGames(), demo.getReplayFormat(), DemoGameScene.CHECKPOINT_INTERVAL);
+        DemoNetworkGame network = new DemoNetworkGame(room, demo.getReplayFormat(), DemoGameScene.CHECKPOINT_INTERVAL);
 
         this.started = true;
         demo.getClient().getScenes().replace(new DemoGameScene(demo, this.menu, network));
     }
 
     private void showRoom() {
-        NetworkLobby<?> room = this.lobby.getLobby();
-        MapReference map = room.getMap();
+        GameLobby<?> room = this.lobby.getLobby();
+        RoomState current = room.getRoom();
+        MapReference map = current == null ? null : current.getMap();
         List<TableRow> rows = new ArrayList<>();
-        LobbyMember local = room.getLocalMember();
+        RoomMember local = room.getLocalMember();
 
-        for (LobbyMember member : room.getMembers()) {
-            Faction faction = member.getFaction();
+        for (RoomMember member : current == null ? List.<RoomMember>of() : current.getMembers()) {
+            RoomSlot slot = current.findSlot(member);
+            Faction faction = slot == null ? null : slot.getFaction();
             String status = switch (member.getMapState()) {
                 case PRESENT -> member.isReady() ? READY : NOT_READY;
                 case TRANSFERRING -> RECEIVING_MAP;
@@ -245,7 +246,7 @@ public final class NetworkRoomScene extends DemoMenuScene {
                 case UNKNOWN -> CHECKING_MAP;
             };
 
-            rows.add(new TableRow(List.of(member.getName(), member.isObserver() ? OBSERVER : SLOT_PREFIX + (member.getSlotIndex() + 1),
+            rows.add(new TableRow(List.of(member.getName(), slot == null ? OBSERVER : SLOT_PREFIX + (slot.getIndex() + 1),
                                           faction == null ? ANY_FACTION : DemoClient.getName(faction), status),
                                   member.isReady() ? READY_COLOR : WAITING_COLOR, null));
         }
@@ -258,9 +259,9 @@ public final class NetworkRoomScene extends DemoMenuScene {
 
         this.requireControl(TITLE_ID).setText(map == null ? "Joining the room" : "Room on " + map.getName());
         this.requireControl(READY_ID).setText(local != null && local.isReady() ? "Not ready" : "Ready");
-        this.requireControl(START_ID).setEnabled(room.isReadyToStart());
+        this.requireControl(START_ID).setEnabled(this.lobby.isReadyToStart());
         this.requireControl(START_ID).setVisible(room.isHost());
-        this.showStatus(room.isHost() ? room.isReadyToStart() ? "Everyone is ready: start the game." : "Waiting until everyone is ready."
+        this.showStatus(room.isHost() ? this.lobby.isReadyToStart() ? "Everyone is ready: start the game." : "Waiting until everyone is ready."
                                       : "Waiting for the host to start.");
     }
 

@@ -11,6 +11,8 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.message.NodeEndpoint;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
 import org.fogofwarlabs.sc4j.engine.net.udp.UdpDatagramEndpoint;
+import org.fogofwarlabs.sc4j.engine.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.engine.net.discovery.RoomDescription;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
@@ -28,7 +30,7 @@ import java.util.List;
  */
 final class EmbeddedPeerTest {
     private static final @NotNull ParticipantIdentity IDENTITY = ClientScenario.createParticipant("1.0.0");
-    private static final @NotNull RoomSettings SETTINGS = new RoomSettings("Embedded game", "Ashen Ford", 1, 4);
+    private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Embedded game", "Ashen Ford", 1, 4);
     private static final long GOSSIP_MILLIS = 1_000L;
     private static final long FEDERATION_MILLIS = 30_000L;
 
@@ -120,8 +122,8 @@ final class EmbeddedPeerTest {
         Assertions.assertTrue(isRegistered(host));
     }
 
-    private @NotNull List<@NotNull FoundRoom> findRooms(@NotNull BeaconLinkClient client) {
-        RoomSearch search = client.searchRooms();
+    private @NotNull List<@NotNull FoundRoom<LinkParticipant>> findRooms(@NotNull BeaconLinkClient client) {
+        LinkRoomSearch search = client.searchRooms();
 
         try {
             this.scenario.await(search::isComplete, "the search completes");

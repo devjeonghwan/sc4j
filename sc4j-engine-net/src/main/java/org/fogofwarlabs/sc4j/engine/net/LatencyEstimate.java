@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.engine.net.beaconlink;
+package org.fogofwarlabs.sc4j.engine.net;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;

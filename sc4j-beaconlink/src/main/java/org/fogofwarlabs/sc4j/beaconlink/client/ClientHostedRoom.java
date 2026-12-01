@@ -70,7 +70,7 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
     private final @NotNull String password;
     private final @Nullable EphemeralKeyPair joinKeyPair;
 
-    private @NotNull RoomSettings settings;
+    private @NotNull org.fogofwarlabs.sc4j.engine.net.discovery.RoomDescription settings;
     private @NotNull RoomDescription description;
     private long sequence;
     private @NotNull List<@NotNull NodeEndpoint> homePeers;
@@ -83,13 +83,13 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
      *
      * @param client    the client
      * @param number    the room number, an unsigned 32-bit value
-     * @param settings  the room's settings
+     * @param settings  the room's description
      * @param password  the password a joiner must prove, empty for a public room
      * @param joinKey   the room's join key pair when it has a password, otherwise {@code null}
      * @param nowMillis the protocol clock time
      * @throws IllegalArgumentException if a name is longer than the room advertisement allows
      */
-    ClientHostedRoom(@NotNull BeaconLinkClient client, long number, @NotNull RoomSettings settings, @NotNull String password,
+    ClientHostedRoom(@NotNull BeaconLinkClient client, long number, @NotNull org.fogofwarlabs.sc4j.engine.net.discovery.RoomDescription settings, @NotNull String password,
                      @Nullable EphemeralKeyPair joinKey, long nowMillis) {
         this.client         = client;
         this.number         = number;
@@ -138,17 +138,18 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
     }
 
     /**
-     * @return {@code true} if the room was withdrawn, {@code false} otherwise (while it is published)
+     * @return {@code true} if the room was withdrawn, {@code false} while it is published
      */
-    boolean isWithdrawn() {
+    @Override
+    public boolean isWithdrawn() {
         return this.withdrawal != null;
     }
 
     /**
-     * @return the room's current settings
+     * @return the room's current description; it says the room is private if the room has a password
      */
     @Override
-    public @NotNull RoomSettings getSettings() {
+    public @NotNull org.fogofwarlabs.sc4j.engine.net.discovery.RoomDescription getDescription() {
         return this.settings;
     }
 
@@ -235,22 +236,24 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
 
 
     /**
-     * Replaces the room's settings, for example its player count; the nodes receive the new settings with the next poll.
+     * Replaces the room's description, for example its member count; the nodes receive the new description with the next poll. The privacy
+     * stays the room's.
      *
-     * @param settings the new settings
+     * @param description the new description
      * @throws IllegalArgumentException if a name is longer than the room advertisement allows
      * @throws IllegalStateException    if the room was withdrawn
      */
     @Override
-    public void update(@NotNull RoomSettings settings) {
+    public void update(@NotNull org.fogofwarlabs.sc4j.engine.net.discovery.RoomDescription description) {
         if (this.withdrawal != null) {
             throw Exceptions.newIllegalStateException("The room {0} was withdrawn.", this.settings);
         }
 
         long nowMillis = this.client.getEpochMillis();
+        org.fogofwarlabs.sc4j.engine.net.discovery.RoomDescription published = description.withPrivate(this.joinKeyPair != null);
 
-        this.description = this.client.createDescription(settings, this.getJoinKey());
-        this.settings    = settings;
+        this.description = this.client.createDescription(published, this.getJoinKey());
+        this.settings    = published;
         this.renew(nowMillis);
     }
 

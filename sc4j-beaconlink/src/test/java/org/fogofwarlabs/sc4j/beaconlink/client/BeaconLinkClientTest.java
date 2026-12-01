@@ -22,6 +22,8 @@ import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
 import org.fogofwarlabs.sc4j.engine.net.udp.DatagramEndpoint;
 import org.fogofwarlabs.sc4j.engine.net.udp.UdpDatagramEndpoint;
+import org.fogofwarlabs.sc4j.engine.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.engine.net.discovery.RoomDescription;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
@@ -50,7 +52,7 @@ import java.util.SplittableRandom;
 final class BeaconLinkClientTest {
     private static final @NotNull ParticipantIdentity IDENTITY = ClientScenario.createParticipant("1.0.0");
     private static final @NotNull ParticipantIdentity OTHER_IDENTITY = ClientScenario.createParticipant("1.0.1");
-    private static final @NotNull RoomSettings SETTINGS = new RoomSettings("Evening game", "Ashen Ford", 1, 4);
+    private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Ashen Ford", 1, 4);
     private static final long REGISTRATION_REFRESH_MILLIS = 61_000L;
     private static final long NODE_DEATH_MILLIS = 70_000L;
     private static final long TIMEOUT_MILLIS = 10_000L;
@@ -150,8 +152,8 @@ final class BeaconLinkClientTest {
         this.scenario.close();
     }
 
-    private @NotNull List<@NotNull FoundRoom> search(@NotNull BeaconLinkClient client) throws IOException {
-        RoomSearch search = client.searchRooms();
+    private @NotNull List<@NotNull FoundRoom<LinkParticipant>> search(@NotNull BeaconLinkClient client) throws IOException {
+        LinkRoomSearch search = client.searchRooms();
 
         this.scenario.await(search::isComplete, "the search completes");
 
@@ -334,14 +336,14 @@ final class BeaconLinkClientTest {
         this.scenario.await(() -> room.getState() == HostedRoomState.PUBLISHED && isRegistered(player) && isRegistered(stranger),
                             "the room is published");
 
-        List<FoundRoom> found = this.search(player);
+        List<FoundRoom<LinkParticipant>> found = this.search(player);
 
         Assertions.assertEquals(1, found.size());
         Assertions.assertEquals(host.getParticipant(), found.getFirst().getHost());
-        Assertions.assertEquals(SETTINGS.toString(), found.getFirst().getSettings().toString());
+        Assertions.assertEquals(SETTINGS.toString(), found.getFirst().getDescription().toString());
         Assertions.assertEquals(List.of(), this.search(stranger));
 
-        room.update(new RoomSettings(SETTINGS.getRoomName(), SETTINGS.getMapName(), 2, SETTINGS.getCapacity()));
+        room.update(new RoomDescription(SETTINGS.getRoomName(), SETTINGS.getMapName(), 2, SETTINGS.getCapacity()));
         this.scenario.await(() -> this.countPlayers(player) == 2, "the update is listed");
 
         room.withdraw();
@@ -443,7 +445,7 @@ final class BeaconLinkClientTest {
         }
 
         BeaconLinkClient silent = this.scenario.openClient(IDENTITY, List.of(ConfiguredNode.parse("127.0.0.1:" + closedPort, null)));
-        RoomSearch search = silent.searchRooms();
+        LinkRoomSearch search = silent.searchRooms();
 
         Assertions.assertNull(silent.getFailure());
 
@@ -534,15 +536,15 @@ final class BeaconLinkClientTest {
     }
 
     private int countPlayers(@NotNull BeaconLinkClient client) {
-        List<FoundRoom> rooms = this.searchQuietly(client);
+        List<FoundRoom<LinkParticipant>> rooms = this.searchQuietly(client);
 
-        return rooms.isEmpty() ? 0 : rooms.getFirst().getSettings().getPlayers();
+        return rooms.isEmpty() ? 0 : rooms.getFirst().getDescription().getMemberCount();
     }
 
     /**
      * Runs a search inside a condition: the condition is checked between polls, so the search is polled by its own loop.
      */
-    private @NotNull List<@NotNull FoundRoom> searchQuietly(@NotNull BeaconLinkClient client) {
+    private @NotNull List<@NotNull FoundRoom<LinkParticipant>> searchQuietly(@NotNull BeaconLinkClient client) {
         try {
             return this.search(client);
         } catch (IOException exception) {

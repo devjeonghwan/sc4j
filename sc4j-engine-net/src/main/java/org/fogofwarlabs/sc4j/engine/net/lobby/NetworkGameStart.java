@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.net.*;
 import org.fogofwarlabs.sc4j.engine.net.transport.*;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy;
 import org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy;
 import org.fogofwarlabs.sc4j.engine.rollback.InputPrediction;
@@ -27,7 +28,7 @@ import java.util.List;
 
 /**
  * Holds a network game as its lobby started it, the same on every machine: the session id, the session rules, the game setup (with its seed),
- * the members with their slots, and every participant's address on the network in execution order (peer number order). It creates this
+ * the room with its members and slots, and every participant's address on the network in execution order (peer number order). It creates this
  * machine's transport (the engine's lockstep transport on the network's game port, with a {@link RedundantDelivery} for a tick-stamped game
  * and a {@link ResendDelivery} otherwise) and the network session the rules name ({@link #createNetworkSession}); the mod creates the game
  * from the setup.
@@ -38,7 +39,7 @@ public final class NetworkGameStart<A> {
     private final int sessionId;
     private final @NotNull SessionRules rules;
     private final @NotNull GameSetup setup;
-    private final @NotNull List<@NotNull LobbyMember> members;
+    private final @NotNull RoomState room;
     private final @NotNull List<@NotNull PeerRoute<A>> routes;
     private final @NotNull LockstepPeer localPeer;
 
@@ -48,16 +49,16 @@ public final class NetworkGameStart<A> {
      * @param sessionId the session id of the game's transport
      * @param rules     the rules of the game's session
      * @param setup     the game setup
-     * @param members   the members in peer number order; copied
+     * @param room      the room as it started
      * @param routes    the participants' addresses on the network in the members' order; copied
      * @param localPeer the local participant
      */
-    NetworkGameStart(int sessionId, @NotNull SessionRules rules, @NotNull GameSetup setup, @NotNull List<@NotNull LobbyMember> members,
+    NetworkGameStart(int sessionId, @NotNull SessionRules rules, @NotNull GameSetup setup, @NotNull RoomState room,
                      @NotNull List<@NotNull PeerRoute<A>> routes, @NotNull LockstepPeer localPeer) {
         this.sessionId = sessionId;
         this.rules     = rules;
         this.setup     = setup;
-        this.members   = List.copyOf(members);
+        this.room      = room;
         this.routes    = List.copyOf(routes);
         this.localPeer = localPeer;
     }
@@ -84,10 +85,10 @@ public final class NetworkGameStart<A> {
     }
 
     /**
-     * @return the members in peer number order
+     * @return the room as it started: its members, slots, options and rules
      */
-    public @NotNull List<@NotNull LobbyMember> getMembers() {
-        return this.members;
+    public @NotNull RoomState getRoom() {
+        return this.room;
     }
 
     /**
@@ -146,6 +147,30 @@ public final class NetworkGameStart<A> {
     }
 
     /**
+     * Finds the player a participant plays in the game: the game's player of the member's slot.
+     *
+     * @param game this machine's game, created from the setup
+     * @param peer the participant
+     * @return the player, or {@code null} for an observer
+     */
+    public @Nullable Player findPlayer(@NotNull Game game, @NotNull LockstepPeer peer) {
+        RoomMember member = this.room.findMember(peer);
+        RoomSlot slot = member == null ? null : this.room.findSlot(member);
+
+        return slot == null ? null : game.getPlayer(slot.getIndex());
+    }
+
+    /**
+     * Finds the player the person at this machine plays.
+     *
+     * @param game this machine's game, created from the setup
+     * @return the player, or {@code null} for an observer
+     */
+    public @Nullable Player findLocalPlayer(@NotNull Game game) {
+        return this.findPlayer(game, this.localPeer);
+    }
+
+    /**
      * Creates the participants of the game on this machine: every member in peer number order, each playing the game's player of its slot,
      * an observer none.
      *
@@ -153,10 +178,10 @@ public final class NetworkGameStart<A> {
      * @return the created {@link SessionRoster} instance
      */
     public @NotNull SessionRoster createRoster(@NotNull Game game) {
-        List<Participant> participants = new ArrayList<>(this.members.size());
+        List<Participant> participants = new ArrayList<>(this.routes.size());
 
-        for (LobbyMember member : this.members) {
-            participants.add(new Participant(member.getPeer(), member.isObserver() ? null : game.getPlayer(member.getSlotIndex())));
+        for (PeerRoute<A> route : this.routes) {
+            participants.add(new Participant(route.getPeer(), this.findPlayer(game, route.getPeer())));
         }
 
         return new SessionRoster(participants, this.localPeer);

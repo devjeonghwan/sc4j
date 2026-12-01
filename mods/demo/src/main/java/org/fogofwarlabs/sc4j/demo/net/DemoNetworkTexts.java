@@ -35,6 +35,7 @@ public final class DemoNetworkTexts {
             case HOST_UNREACHABLE -> "The host did not answer.";
             case MEMBER_UNREACHABLE -> "No connection to " + failure.getMemberName() + ".";
             case CONNECTION_LOST -> "The connection to the host was lost.";
+            case KICKED -> "The host removed you from the room.";
         };
     }
 

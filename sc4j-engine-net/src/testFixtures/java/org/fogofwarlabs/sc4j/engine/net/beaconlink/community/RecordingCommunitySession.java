@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.net.beaconlink.community;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LatencyEstimate;
+import org.fogofwarlabs.sc4j.engine.net.LatencyEstimate;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkPlayer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

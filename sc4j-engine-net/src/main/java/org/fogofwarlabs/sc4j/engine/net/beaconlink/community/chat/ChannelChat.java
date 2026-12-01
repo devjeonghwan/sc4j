@@ -1,8 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat;
 
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.FoundRoom;
+import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkPlayer;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.*;
+import org.fogofwarlabs.sc4j.engine.net.discovery.FoundRoom;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -539,10 +540,10 @@ public final class ChannelChat implements CommunityListener {
      * @param rooms the found rooms
      * @return the rooms whose host is not blocked, in their order
      */
-    public @NotNull List<@NotNull FoundRoom> listUnblockedRooms(@NotNull List<@NotNull FoundRoom> rooms) {
-        List<FoundRoom> unblocked = new ArrayList<>(rooms.size());
+    public @NotNull List<@NotNull FoundRoom<LinkParticipant>> listUnblockedRooms(@NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms) {
+        List<FoundRoom<LinkParticipant>> unblocked = new ArrayList<>(rooms.size());
 
-        for (FoundRoom room : rooms) {
+        for (FoundRoom<LinkParticipant> room : rooms) {
             if (!this.community.isIgnored(room.getHost().getPlayer())) {
                 unblocked.add(room);
             }

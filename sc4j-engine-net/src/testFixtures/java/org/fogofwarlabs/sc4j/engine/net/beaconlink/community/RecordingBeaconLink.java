@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.engine.net.beaconlink.community;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
+import org.fogofwarlabs.sc4j.engine.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.engine.net.discovery.RoomDescription;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -67,10 +69,10 @@ public final class RecordingBeaconLink implements BeaconLink {
     /**
      * A room search that finds the fixed rooms at once: those without a join refusal are this run's, the others another version's.
      */
-    private static final class FixedSearch implements RoomSearch {
-        private final @NotNull List<@NotNull FoundRoom> rooms;
+    private static final class FixedSearch implements LinkRoomSearch {
+        private final @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms;
 
-        private FixedSearch(@NotNull List<@NotNull FoundRoom> rooms) {
+        private FixedSearch(@NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms) {
             this.rooms = rooms;
         }
 
@@ -86,7 +88,7 @@ public final class RecordingBeaconLink implements BeaconLink {
          * @return the rooms of this game found so far
          */
         @Override
-        public @NotNull List<@NotNull FoundRoom> getRooms() {
+        public @NotNull List<@NotNull FoundRoom<LinkParticipant>> getRooms() {
             return this.rooms.stream().filter(room -> room.getJoinRefusal() == null).toList();
         }
 
@@ -94,7 +96,7 @@ public final class RecordingBeaconLink implements BeaconLink {
          * @return the rooms of other games found so far
          */
         @Override
-        public @NotNull List<@NotNull FoundRoom> getOtherRooms() {
+        public @NotNull List<@NotNull FoundRoom<LinkParticipant>> getOtherRooms() {
             return this.rooms.stream().filter(room -> room.getJoinRefusal() != null).toList();
         }
 
@@ -112,11 +114,11 @@ public final class RecordingBeaconLink implements BeaconLink {
      */
     private final class Session implements BeaconLinkSession {
         private final @NotNull CommunitySession community;
-        private final @NotNull List<@NotNull FoundRoom> rooms;
+        private final @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms;
         private final @Nullable InetSocketAddress observedAddress;
         private final @NotNull LinkParticipant participant;
 
-        private Session(@NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom> rooms, @Nullable InetSocketAddress observedAddress) {
+        private Session(@NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms, @Nullable InetSocketAddress observedAddress) {
             this.community       = community;
             this.rooms           = rooms;
             this.observedAddress = observedAddress;
@@ -173,13 +175,13 @@ public final class RecordingBeaconLink implements BeaconLink {
         /**
          * Publishes a room; the recorded session publishes none.
          *
-         * @param settings the room's settings
-         * @param password the password a joiner must prove, empty for a public room
+         * @param description the room's description
+         * @param password    the password a joiner must prove, empty for a public room
          * @return never
          * @throws UnsupportedOperationException always
          */
         @Override
-        public @NotNull HostedRoom publishRoom(@NotNull RoomSettings settings, @NotNull String password) {
+        public @NotNull HostedRoom publishRoom(@NotNull RoomDescription description, @NotNull String password) {
             throw Exceptions.newUnsupportedOperationException(UNUSED_MESSAGE);
         }
 
@@ -189,7 +191,7 @@ public final class RecordingBeaconLink implements BeaconLink {
          * @return the search
          */
         @Override
-        public @NotNull RoomSearch searchRooms() {
+        public @NotNull LinkRoomSearch searchRooms() {
             return new FixedSearch(this.rooms);
         }
 
@@ -214,7 +216,7 @@ public final class RecordingBeaconLink implements BeaconLink {
          * @throws UnsupportedOperationException always
          */
         @Override
-        public @NotNull ParticipantChannel joinRoom(@NotNull FoundRoom room, @NotNull String password) {
+        public @NotNull ParticipantChannel joinRoom(@NotNull FoundRoom<LinkParticipant> room, @NotNull String password) {
             throw Exceptions.newUnsupportedOperationException(UNUSED_MESSAGE);
         }
 
@@ -270,7 +272,7 @@ public final class RecordingBeaconLink implements BeaconLink {
 
 
     private final @NotNull CommunitySession community;
-    private final @NotNull List<@NotNull FoundRoom> rooms;
+    private final @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms;
     private final @Nullable InetSocketAddress observedAddress;
     private final @Nullable String accountName;
 
@@ -285,7 +287,7 @@ public final class RecordingBeaconLink implements BeaconLink {
      * @param observedAddress the address the node observed for the sessions, or {@code null} for none
      * @param accountName     the name of the run's account, whose key is the sessions' key, or {@code null} for a run without an account
      */
-    public RecordingBeaconLink(@NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom> rooms,
+    public RecordingBeaconLink(@NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms,
                                @Nullable InetSocketAddress observedAddress, @Nullable String accountName) {
         this.community       = community;
         this.rooms           = List.copyOf(rooms);

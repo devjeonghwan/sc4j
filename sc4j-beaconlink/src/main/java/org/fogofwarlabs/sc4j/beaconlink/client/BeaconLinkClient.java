@@ -34,8 +34,10 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireReader;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireWriter;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.identity.SessionIdentityMismatch;
+import org.fogofwarlabs.sc4j.engine.net.LatencyEstimate;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.CommunitySession;
+import org.fogofwarlabs.sc4j.engine.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal;
 import org.fogofwarlabs.sc4j.engine.net.udp.DatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
@@ -835,15 +837,16 @@ public final class BeaconLinkClient implements BeaconLinkSession {
      * password is private: its advertisement says so, and its host refuses a joiner that does not prove the password
      * ({@link JoinRefusal#WRONG_PASSWORD}); the password itself is never sent.
      *
-     * @param settings the room's settings
-     * @param password the password a joiner must prove, empty for a public room
+     * @param description the room's description; its privacy follows from the password
+     * @param password    the password a joiner must prove, empty for a public room
      * @return the published room
      * @throws IllegalArgumentException if a name is longer than the room advertisement allows
      */
     @Override
-    public @NotNull HostedRoom publishRoom(@NotNull RoomSettings settings, @NotNull String password) {
+    public @NotNull HostedRoom publishRoom(@NotNull org.fogofwarlabs.sc4j.engine.net.discovery.RoomDescription description, @NotNull String password) {
         EphemeralKeyPair joinKey = password.isEmpty() ? null : EphemeralKeyPair.generate(this.keyRandom);
-        ClientHostedRoom room = new ClientHostedRoom(this, this.random.nextLong() & RoomKey.MAXIMUM_NUMBER, settings, password, joinKey,
+        ClientHostedRoom room = new ClientHostedRoom(this, this.random.nextLong() & RoomKey.MAXIMUM_NUMBER, description.withPrivate(joinKey != null),
+                                                     password, joinKey,
                                                      this.clock.getEpochMillis());
 
         this.rooms.add(room);
@@ -857,7 +860,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
      * @return the search
      */
     @Override
-    public @NotNull RoomSearch searchRooms() {
+    public @NotNull LinkRoomSearch searchRooms() {
         ClientRoomSearch search = new ClientRoomSearch(this);
 
         this.searches.add(search);
@@ -924,7 +927,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
      * @throws IllegalStateException    if the session already has a channel to the host or holds the most channels it allows
      */
     @Override
-    public @NotNull ParticipantChannel joinRoom(@NotNull FoundRoom room, @NotNull String password) {
+    public @NotNull ParticipantChannel joinRoom(@NotNull FoundRoom<LinkParticipant> room, @NotNull String password) {
         LinkParticipant host = room.getHost();
 
         if (host.equals(this.participant)) {
@@ -1271,8 +1274,8 @@ public final class BeaconLinkClient implements BeaconLinkSession {
      * @return the created {@link RoomDescription} instance
      * @throws IllegalArgumentException if a name is longer than the room advertisement allows or the capacity is too large
      */
-    @NotNull RoomDescription createDescription(@NotNull RoomSettings settings, byte @Nullable [] joinKey) {
-        return new RoomDescription(this.fingerprint, settings.getRoomName(), settings.getMapName(), settings.getPlayers(), settings.getCapacity(),
+    @NotNull RoomDescription createDescription(@NotNull org.fogofwarlabs.sc4j.engine.net.discovery.RoomDescription settings, byte @Nullable [] joinKey) {
+        return new RoomDescription(this.fingerprint, settings.getRoomName(), settings.getMapName(), settings.getMemberCount(), settings.getCapacity(),
                                    settings.isStarted(), joinKey, settings.getModData());
     }
 

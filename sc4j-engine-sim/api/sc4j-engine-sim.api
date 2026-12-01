@@ -1933,12 +1933,14 @@ public final class org.fogofwarlabs.sc4j.engine.game.GameSetup$Builder {
 
 public final class org.fogofwarlabs.sc4j.engine.game.GameSetupCodec {
   public org.fogofwarlabs.sc4j.engine.content.faction.Faction readFaction(java.io.DataInput) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.game.GameOptions readOptions(java.io.DataInput) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.game.GameSetup read(java.io.DataInput) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.game.GameSetupCodec(java.util.List<org.fogofwarlabs.sc4j.engine.content.faction.Faction>, java.util.List<org.fogofwarlabs.sc4j.engine.game.GameOption<?>>);
   public org.fogofwarlabs.sc4j.engine.game.MapReference readMap(java.io.DataInput) throws java.io.IOException;
   public void write(org.fogofwarlabs.sc4j.engine.game.GameSetup, java.io.DataOutput) throws java.io.IOException;
   public void writeFaction(org.fogofwarlabs.sc4j.engine.content.faction.Faction, java.io.DataOutput) throws java.io.IOException;
   public void writeMap(org.fogofwarlabs.sc4j.engine.game.MapReference, java.io.DataOutput) throws java.io.IOException;
+  public void writeOptions(org.fogofwarlabs.sc4j.engine.game.GameOptions, java.io.DataOutput) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.game.MapReference {

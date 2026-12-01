@@ -7,7 +7,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Locale;
 
 /**
- * Names why a {@link NetworkLobby} host refused a joiner: another lobby protocol, a session identity that differs (by its first differing part,
+ * Names why the host of a room refused a joiner ({@link JoinCheck}): another lobby protocol, a session identity that differs (by its first differing part,
  * {@link SessionIdentityMismatch}), a full room, a started game or a wrong password of a private room. The code is the reason's byte on the wire;
  * the client shows the reason by its translation key ({@link #getTranslationKey()}).
  */

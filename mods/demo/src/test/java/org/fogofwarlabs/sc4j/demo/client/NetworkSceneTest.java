@@ -24,12 +24,19 @@ import org.fogofwarlabs.sc4j.engine.client.lobby.RecentMaps;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
+import org.fogofwarlabs.sc4j.engine.net.LatencyClass;
+import org.fogofwarlabs.sc4j.engine.net.LatencyEstimate;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.*;
 import org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState;
-import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMember;
+import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
+import org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot;
+import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
+import org.fogofwarlabs.sc4j.engine.net.lobby.SlotState;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
+import org.fogofwarlabs.sc4j.engine.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.engine.net.discovery.RoomDescription;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -133,23 +140,35 @@ final class NetworkSceneTest {
         return Assertions.assertInstanceOf(type, scenario.getScene());
     }
 
-    private static @NotNull FoundRoom createRoom(int key, @NotNull String name, int capacity, int turnRate, @Nullable JoinRefusal refusal,
+    private static @NotNull List<@NotNull RoomMember> findMembers(@NotNull NetworkRoomScene scene) {
+        RoomState room = scene.getLobby().getLobby().getRoom();
+
+        return room == null ? List.of() : room.getMembers();
+    }
+
+    private static @NotNull List<@NotNull RoomSlot> findSlots(@NotNull NetworkRoomScene scene) {
+        RoomState room = scene.getLobby().getLobby().getRoom();
+
+        return room == null ? List.of() : room.getSlots().stream().filter(slot -> slot.getState() == SlotState.HUMAN).toList();
+    }
+
+    private static @NotNull FoundRoom<LinkParticipant> createRoom(int key, @NotNull String name, int capacity, int turnRate, @Nullable JoinRefusal refusal,
                                                  @NotNull LatencyEstimate latency) {
         byte[] bytes = new byte[LinkPlayer.KEY_LENGTH];
 
         Arrays.fill(bytes, (byte) key);
 
-        return new FoundRoom(LinkParticipant.of(LinkPlayer.of(bytes), 1L), 1,
-                             new RoomSettings(name, "Ashen Ford", 1, capacity, new byte[]{(byte) turnRate}), refusal, latency);
+        return new FoundRoom<>(LinkParticipant.of(LinkPlayer.of(bytes), 1L), 1,
+                               new RoomDescription(name, "Ashen Ford", 1, capacity, new byte[]{(byte) turnRate}), refusal, latency);
     }
 
-    private static @NotNull FoundRoom createPrivateRoom(int key, @NotNull String name, int capacity, @NotNull LatencyEstimate latency) {
+    private static @NotNull FoundRoom<LinkParticipant> createPrivateRoom(int key, @NotNull String name, int capacity, @NotNull LatencyEstimate latency) {
         byte[] bytes = new byte[LinkPlayer.KEY_LENGTH];
 
         Arrays.fill(bytes, (byte) key);
 
-        return new FoundRoom(LinkParticipant.of(LinkPlayer.of(bytes), 1L), 1, new RoomSettings(name, "Ashen Ford", 1, capacity),
-                             MOD_ID, MOD_VERSION, bytes, null, latency);
+        return new FoundRoom<>(LinkParticipant.of(LinkPlayer.of(bytes), 1L), 1, new RoomDescription(name, "Ashen Ford", 1, capacity), null, bytes,
+                               null, latency);
     }
 
     /**
@@ -185,7 +204,7 @@ final class NetworkSceneTest {
         return community;
     }
 
-    private static @NotNull List<FoundRoom> createRooms() {
+    private static @NotNull List<FoundRoom<LinkParticipant>> createRooms() {
         return List.of(createRoom(KIRA_KEY, "Kira's game", TWO_PLAYERS, FAST_TURN_RATE, null, LatencyEstimate.of(GOOD_MILLISECONDS)),
                        createPrivateRoom(ARI_KEY, "Open field", FOUR_PLAYERS, LatencyEstimate.of(POOR_MILLISECONDS)),
                        createRoom(TAMSIN_KEY, "Old rules", TWO_PLAYERS, SLOW_TURN_RATE, JoinRefusal.MOD_VERSION,
@@ -193,7 +212,7 @@ final class NetworkSceneTest {
     }
 
     private static @NotNull List<String> getRoomNames(@NotNull BeaconLinkScene tab) {
-        return tab.getShownRooms().stream().map(room -> room.getSettings().getRoomName()).toList();
+        return tab.getShownRooms().stream().map(room -> room.getDescription().getRoomName()).toList();
     }
 
     /**
@@ -259,18 +278,18 @@ final class NetworkSceneTest {
             NetworkRoomScene joinerRoom = requireScene(joiner, NetworkRoomScene.class);
 
             runUntil("the joiner is in the room with the map", () -> {
-                LobbyMember local = joinerRoom.getLobby().getLobby().getLocalMember();
+                RoomMember local = joinerRoom.getLobby().getLobby().getLocalMember();
 
                 return local != null && local.getMapState() == LobbyMapState.PRESENT &&
-                       hostRoom.getLobby().getLobby().getMembers().size() == TWO_PLAYERS;
+                       findMembers(hostRoom).size() == TWO_PLAYERS;
             }, host, joiner);
             ((ComboBox) joinerRoom.requireControl(NetworkRoomScene.FACTION_ID)).setSelection(1);
             ((ComboBox) hostRoom.requireControl(NetworkRoomScene.FACTION_ID)).setSelection(0);
             runUntil("both factions are chosen",
-                     () -> hostRoom.getLobby().getLobby().getMembers().stream().allMatch(member -> member.getFaction() != null), host, joiner);
+                     () -> findSlots(hostRoom).stream().allMatch(slot -> slot.getFaction() != null), host, joiner);
             joiner.type("y");
             host.type("y");
-            runUntil("everyone is ready", () -> hostRoom.getLobby().getLobby().isReadyToStart(), host, joiner);
+            runUntil("everyone is ready", () -> hostRoom.getLobby().isReadyToStart(), host, joiner);
             host.runFrame();
 
             TableBox members = Assertions.assertInstanceOf(TableBox.class, hostRoom.requireControl(NetworkRoomScene.MEMBERS_ID),
@@ -358,18 +377,18 @@ final class NetworkSceneTest {
             NetworkRoomScene joinerRoom = requireScene(joiner, NetworkRoomScene.class);
 
             runUntil("the joiner is in the room with the map", () -> {
-                LobbyMember local = joinerRoom.getLobby().getLobby().getLocalMember();
+                RoomMember local = joinerRoom.getLobby().getLobby().getLocalMember();
 
                 return local != null && local.getMapState() == LobbyMapState.PRESENT &&
-                       hostRoom.getLobby().getLobby().getMembers().size() == TWO_PLAYERS;
+                       findMembers(hostRoom).size() == TWO_PLAYERS;
             }, host, joiner);
             ((ComboBox) joinerRoom.requireControl(NetworkRoomScene.FACTION_ID)).setSelection(1);
             ((ComboBox) hostRoom.requireControl(NetworkRoomScene.FACTION_ID)).setSelection(0);
             runUntil("both factions are chosen",
-                     () -> hostRoom.getLobby().getLobby().getMembers().stream().allMatch(member -> member.getFaction() != null), host, joiner);
+                     () -> findSlots(hostRoom).stream().allMatch(slot -> slot.getFaction() != null), host, joiner);
             joiner.type("y");
             host.type("y");
-            runUntil("everyone is ready", () -> hostRoom.getLobby().getLobby().isReadyToStart(), host, joiner);
+            runUntil("everyone is ready", () -> hostRoom.getLobby().isReadyToStart(), host, joiner);
             host.type("s");
             host.runUpdate(UPDATE_MILLISECONDS);
             runUntil("both clients play the game", () -> host.getScene() instanceof DemoGameScene && joiner.getScene() instanceof DemoGameScene,
@@ -528,19 +547,19 @@ final class NetworkSceneTest {
                 NetworkRoomScene joinerRoom = requireScene(joiner, NetworkRoomScene.class);
 
                 runUntil("the joiner is in the room with the map", () -> {
-                    LobbyMember local = joinerRoom.getLobby().getLobby().getLocalMember();
+                    RoomMember local = joinerRoom.getLobby().getLobby().getLocalMember();
 
                     return local != null && local.getMapState() == LobbyMapState.PRESENT &&
-                           hostRoom.getLobby().getLobby().getMembers().size() == TWO_PLAYERS;
+                           findMembers(hostRoom).size() == TWO_PLAYERS;
                 }, host, joiner, pollNode);
                 Assertions.assertEquals(FAST_TURN_RATE, joinerRoom.getLobby().getTurnRate(), "the joiner knows the room's turn rate");
                 joiner.type("y");
                 host.type("y");
-                runUntil("everyone is ready", () -> hostRoom.getLobby().getLobby().isReadyToStart(), host, joiner, pollNode);
+                runUntil("everyone is ready", () -> hostRoom.getLobby().isReadyToStart(), host, joiner, pollNode);
                 host.runFrame();
 
                 Assertions.assertEquals(List.of(hostDemo.getTaggedPlayerName(), joinerDemo.getTaggedPlayerName()),
-                                        hostRoom.getLobby().getLobby().getMembers().stream().map(LobbyMember::getName).toList(),
+                                        findMembers(hostRoom).stream().map(RoomMember::getName).toList(),
                                         "the room names the players by their account names with their tags");
                 host.type("s");
                 host.runUpdate(UPDATE_MILLISECONDS);

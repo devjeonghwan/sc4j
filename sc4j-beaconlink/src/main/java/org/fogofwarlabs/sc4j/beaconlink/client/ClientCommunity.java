@@ -14,7 +14,7 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.message.*;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.topic.*;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireReader;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireWriter;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LatencyEstimate;
+import org.fogofwarlabs.sc4j.engine.net.LatencyEstimate;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkPlayer;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.*;

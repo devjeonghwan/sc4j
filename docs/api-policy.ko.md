@@ -85,8 +85,8 @@ SC4J 버전은 0.x입니다(엔진 API 버전 `0.MINOR`). 0.x에서는 안정성
 | 형식 | 버전 | 위치 |
 |---|---|---|
 | 데이터그램 위의 락스텝 전송: 턴, 재전송, 이탈, 탈락 합의 | 1 | `DatagramLockstepTransport.PROTOCOL_VERSION`(`sc4j-engine-net`) |
-| LAN 방 탐색 | 1 | `LanRoomDiscovery.PROTOCOL_VERSION`(`sc4j-engine-net`) |
-| 네트워크 로비 | 1 | `NetworkLobby.PROTOCOL_VERSION`(`sc4j-engine-net`) |
+| LAN 방 디렉터리 | 1 | `LanRoomDirectory.PROTOCOL_VERSION`(`sc4j-engine-net`) |
+| 네트워크 로비 | 1 | `JoinCheck.PROTOCOL_VERSION`(`sc4j-engine-net`, 와이어 형식은 `LobbyHost`) |
 | Beacon.Link 프로토콜: 엔벨로프, 메시지, 레코드, 채널 신호와 데이터그램 | 1 | `Envelope.PROTOCOL_VERSION`(`sc4j-beaconlink-protocol`, [프로토콜 참조](beaconlink/protocol.ko.md)) |
 | Beacon.Link 파일: 노드 목록, 학습한 피어, 키 파일, 계정, 친구와 무시한 플레이어 | 1 | `NodeListFile.FORMAT`, `PeerStore.FORMAT`, `IdentityKeyFileUtils.VERSION`, `AccountStore`, `PlayerListStore.FORMAT`([프로토콜 참조, "파일"](beaconlink/protocol.ko.md#파일)) |
 | Beacon.Link 계정 백업(`.sc4jaccount`) | 1 | `AccountBackup.VERSION`(`sc4j-beaconlink-peer`) |

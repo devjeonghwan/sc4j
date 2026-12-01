@@ -182,7 +182,7 @@ Every failure is counted and penalized.
 
 **Description**: mod fingerprint (length byte, 1 to 192 bytes: the mod identity's wire form, naming mod id, version and engine version), room name and map name (text, at most 48 bytes each, room name not empty), players and capacity (1 each; players at most capacity, capacity at least 1), room flags (1: bit 0 private, bit 1 started, other bits zero), join key (32, private rooms only), mod data (length byte, at most 64 bytes, and the bytes).
 
-**Mod data** (`RoomSettings.getModData`): defined and documented by the mod, carried unread by peers and clients. The demo publishes one byte, the turn rate (`DemoLobby`).
+**Mod data** (`RoomDescription.getModData`, engine package `discovery`): defined and documented by the mod, carried unread by peers and clients. The demo publishes one byte, the turn rate (`DemoRoomRules.describe`).
 
 **Room key** (`RoomKey`): host key + host connection + room number. A higher sequence replaces a lower one; a withdrawal stays until its expiry. Hosts refresh every 40 s with a 120 s expiry. Peers check topic, signature, expiry and host rate and list a topic's rooms. A client lists the rooms of its own fingerprint apart from the mod's other versions (with the refusal their hosts would give) and shows each room's mod id and version. A room is joinable with the client's mod identity, players below capacity and the game not started; others are closed.
 

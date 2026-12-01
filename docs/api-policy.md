@@ -85,8 +85,8 @@ Each format has its own version. Before 1.0 every number is 1 and a format may c
 | Format | Version | Where |
 |---|---|---|
 | Lockstep transport over datagrams: turns, resends, departures, drop agreement | 1 | `DatagramLockstepTransport.PROTOCOL_VERSION` (`sc4j-engine-net`) |
-| LAN room discovery | 1 | `LanRoomDiscovery.PROTOCOL_VERSION` (`sc4j-engine-net`) |
-| Network lobby | 1 | `NetworkLobby.PROTOCOL_VERSION` (`sc4j-engine-net`) |
+| LAN room directory | 1 | `LanRoomDirectory.PROTOCOL_VERSION` (`sc4j-engine-net`) |
+| Network lobby | 1 | `JoinCheck.PROTOCOL_VERSION` (`sc4j-engine-net`, wire format in `LobbyHost`) |
 | Beacon.Link protocol: envelope, messages, records, channel signals and datagrams | 1 | `Envelope.PROTOCOL_VERSION` (`sc4j-beaconlink-protocol`, [protocol reference](beaconlink/protocol.md)) |
 | Beacon.Link files: node list, learned peers, key file, account, friends and ignored players | 1 | `NodeListFile.FORMAT`, `PeerStore.FORMAT`, `IdentityKeyFileUtils.VERSION`, `AccountStore`, `PlayerListStore.FORMAT` ([protocol reference, "Files"](beaconlink/protocol.md#files)) |
 | Beacon.Link account backup (`.sc4jaccount`) | 1 | `AccountBackup.VERSION` (`sc4j-beaconlink-peer`) |

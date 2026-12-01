@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.net.beaconlink;
 
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.CommunitySession;
+import org.fogofwarlabs.sc4j.engine.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.engine.net.discovery.RoomDescription;
 import org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -59,27 +61,27 @@ public interface BeaconLinkSession extends Closeable {
     void poll() throws IOException;
 
     /**
-     * Starts publishing a public room at every registered node ({@link #publishRoom(RoomSettings, String)} without a password).
+     * Starts publishing a public room at every registered node ({@link #publishRoom(RoomDescription, String)} without a password).
      *
-     * @param settings the room's settings
+     * @param description the room's description
      * @return the published room
      * @throws IllegalArgumentException if a name is longer than the room advertisement allows
      */
-    default @NotNull HostedRoom publishRoom(@NotNull RoomSettings settings) {
-        return this.publishRoom(settings, "");
+    default @NotNull HostedRoom publishRoom(@NotNull RoomDescription description) {
+        return this.publishRoom(description, "");
     }
 
     /**
      * Starts publishing a room at every registered node; the session refreshes it until it is withdrawn or the session closes. A room with a
      * password is private: its advertisement says so, and its host refuses a joiner that does not prove the password
-     * ({@link JoinRefusal#WRONG_PASSWORD}); the password itself is never sent.
+     * ({@link JoinRefusal#WRONG_PASSWORD}); the password itself is never sent. The advertisement carries no host name.
      *
-     * @param settings the room's settings
-     * @param password the password a joiner must prove, empty for a public room
+     * @param description the room's description; its privacy follows from the password
+     * @param password    the password a joiner must prove, empty for a public room
      * @return the published room
      * @throws IllegalArgumentException if a name is longer than the room advertisement allows
      */
-    @NotNull HostedRoom publishRoom(@NotNull RoomSettings settings, @NotNull String password);
+    @NotNull HostedRoom publishRoom(@NotNull RoomDescription description, @NotNull String password);
 
     /**
      * Starts a search for the rooms of the run's mod, of every version of it, at every registered node, and at the nodes that register while
@@ -87,7 +89,7 @@ public interface BeaconLinkSession extends Closeable {
      *
      * @return the search
      */
-    @NotNull RoomSearch searchRooms();
+    @NotNull LinkRoomSearch searchRooms();
 
     /**
      * Opens a channel to another participant, or returns the channel the session already has to it; another connection of the session's own
@@ -109,7 +111,7 @@ public interface BeaconLinkSession extends Closeable {
      * @throws IllegalArgumentException if the room is the session's own
      * @throws IllegalStateException    if the session already has a channel to the host or holds the most channels it allows
      */
-    default @NotNull ParticipantChannel joinRoom(@NotNull FoundRoom room) {
+    default @NotNull ParticipantChannel joinRoom(@NotNull FoundRoom<LinkParticipant> room) {
         return this.joinRoom(room, "");
     }
 
@@ -125,7 +127,7 @@ public interface BeaconLinkSession extends Closeable {
      * @throws IllegalArgumentException if the room is the session's own
      * @throws IllegalStateException    if the session already has a channel to the host or holds the most channels it allows
      */
-    @NotNull ParticipantChannel joinRoom(@NotNull FoundRoom room, @NotNull String password);
+    @NotNull ParticipantChannel joinRoom(@NotNull FoundRoom<LinkParticipant> room, @NotNull String password);
 
     /**
      * Signs the account out everywhere else: every other connection of the account that started before now ends with

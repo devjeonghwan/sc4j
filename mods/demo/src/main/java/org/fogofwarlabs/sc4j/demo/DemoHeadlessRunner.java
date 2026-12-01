@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.net.NetworkClock;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
+import org.fogofwarlabs.sc4j.engine.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -315,7 +316,6 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
                                           @NotNull List<@NotNull Long> tickHashes) throws ModException, IOException {
         String jitterText = this.findArgument(JITTER_ARGUMENT);
         DemoNetworkSettings settings = DemoNetworkSettings.ANY_PORTS;
-        GameSetupCodec codec = this.content.createSetupCodec();
         InetSocketAddress address = join == null ? null : join.findAddress();
 
         if (jitterText != null) {
@@ -332,9 +332,9 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
         }
 
         try {
-            lobby = hostFile != null ? DemoLobby.host(settings, run.getIdentity(), codec, this.maps, HOST_NAME, DemoLobby.createRoomName(HOST_NAME),
-                                                      map, NetworkClock.SYSTEM)
-                                     : DemoLobby.join(settings, run.getIdentity(), codec, this.maps, JOINER_NAME, address, NetworkClock.SYSTEM);
+            lobby = hostFile != null ? DemoLobby.host(settings, run.getIdentity(), games, HOST_NAME, DemoLobby.createRoomName(HOST_NAME), map,
+                                                      NetworkClock.SYSTEM)
+                                     : DemoLobby.join(settings, run.getIdentity(), games, JOINER_NAME, address, NetworkClock.SYSTEM);
         } catch (IllegalArgumentException exception) {
             throw ModException.create(exception, "The demo cannot join {0}.", join);
         }
@@ -350,14 +350,14 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
                 Files.move(partFile, portFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             }
 
-            start = this.waitForStart(lobby, games, seed, deadline);
+            start = this.waitForStart(lobby, seed, deadline);
         } catch (IOException | ModException | RuntimeException exception) {
             lobby.close();
 
             throw exception;
         }
 
-        return this.playStartedGame(games, format, map, lobby, start, settings, tickHashes);
+        return this.playStartedGame(games, format, map, lobby, start, tickHashes);
     }
 
     /**
@@ -369,8 +369,6 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
                                        @NotNull MapReference map, long seed, boolean host,
                                        @NotNull List<@NotNull Long> tickHashes) throws ModException, IOException {
         BeaconLink beaconLink = run.getServices().findBeaconLink();
-        DemoNetworkSettings settings = DemoNetworkSettings.ANY_PORTS;
-        GameSetupCodec codec = this.content.createSetupCodec();
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(NETWORK_TIMEOUT_MILLIS);
 
         if (beaconLink == null) {
@@ -390,10 +388,9 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
 
         try {
             this.waitForRegistration(session, deadline);
-            lobby = host ? DemoLobby.host(session, run.getIdentity(), codec, this.maps, HOST_NAME, DemoLobby.createRoomName(HOST_NAME), map,
+            lobby = host ? DemoLobby.host(session, run.getIdentity(), games, HOST_NAME, DemoLobby.createRoomName(HOST_NAME), map,
                                           DemoNetworkSettings.ROOM_CAPACITY, DemoNetworkSettings.DEFAULT_TURN_RATE, "", NetworkClock.SYSTEM)
-                         : DemoLobby.join(session, this.findRoom(session, deadline), run.getIdentity(), codec, this.maps, JOINER_NAME, "",
-                                          NetworkClock.SYSTEM);
+                         : DemoLobby.join(session, this.findRoom(session, deadline), run.getIdentity(), games, JOINER_NAME, "", NetworkClock.SYSTEM);
         } catch (IOException | ModException | RuntimeException exception) {
             session.close();
 
@@ -401,14 +398,14 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
         }
 
         try {
-            start = this.waitForStart(lobby, games, seed, deadline);
+            start = this.waitForStart(lobby, seed, deadline);
         } catch (IOException | ModException | RuntimeException exception) {
             lobby.close();
 
             throw exception;
         }
 
-        return this.playStartedGame(games, format, map, lobby, start, settings, tickHashes);
+        return this.playStartedGame(games, format, map, lobby, start, tickHashes);
     }
 
     private void waitForRegistration(@NotNull BeaconLinkSession session, long deadline) throws ModException, IOException {
@@ -432,9 +429,9 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
     /**
      * Searches the rooms of the demo until a search finds one.
      */
-    private @NotNull FoundRoom findRoom(@NotNull BeaconLinkSession session, long deadline) throws ModException, IOException {
+    private @NotNull FoundRoom<LinkParticipant> findRoom(@NotNull BeaconLinkSession session, long deadline) throws ModException, IOException {
         while (true) {
-            RoomSearch search = session.searchRooms();
+            LinkRoomSearch search = session.searchRooms();
 
             while (!search.isComplete()) {
                 session.poll();
@@ -454,10 +451,9 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
     }
 
     private <A> @NotNull Game playStartedGame(@NotNull DemoGames games, @NotNull EngineReplayFormat format, @NotNull MapReference map,
-                                              @NotNull DemoLobby<A> lobby, @NotNull NetworkGameStart<A> start, @NotNull DemoNetworkSettings settings,
+                                              @NotNull DemoLobby<A> lobby, @NotNull NetworkGameStart<A> start,
                                               @NotNull List<@NotNull Long> tickHashes) throws ModException, IOException {
-        try (DemoNetworkGame network = new DemoNetworkGame(start, lobby, NetworkClock.SYSTEM, settings, this.content, games, format,
-                                                           CHECKPOINT_INTERVAL)) {
+        try (DemoNetworkGame network = new DemoNetworkGame(lobby, format, CHECKPOINT_INTERVAL)) {
             this.playNetworkTicks(network, games, tickHashes);
             network.finishDeparture();
             this.writeReplay(NETWORK_REPLAY_PATH, format.write(network.getRecorder().createReplay()));
@@ -467,15 +463,25 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
         }
     }
 
-    private <A> @NotNull NetworkGameStart<A> waitForStart(@NotNull DemoLobby<A> room, @NotNull DemoGames games, long seed, long deadline) throws ModException, IOException {
-        NetworkLobby<A> lobby = room.getLobby();
+    /**
+     * Polls the room until it started: every member says it is ready once it has the map (a joiner once the room is full), and the host starts
+     * the game once the room is full and ready, tick-stamped with {@value #ROLLBACK_ARGUMENT}.
+     */
+    private <A> @NotNull NetworkGameStart<A> waitForStart(@NotNull DemoLobby<A> room, long seed, long deadline) throws ModException, IOException {
+        GameLobby<A> lobby = room.getLobby();
         boolean readySent = false;
+
+        if (lobby.isHost() && this.arguments.contains(ROLLBACK_ARGUMENT)) {
+            room.setSessionRules(SessionRules.TICK_STAMPED_DEFAULTS);
+        }
 
         while (true) {
             room.poll();
 
-            NetworkGameStart<A> start = lobby.getStart();
-            LobbyMember local = lobby.getLocalMember();
+            NetworkGameStart<A> start = room.getNetworkGame().getStart();
+            RoomMember local = lobby.getLocalMember();
+            RoomState current = lobby.getRoom();
+            int members = current == null ? 0 : current.getMembers().size();
 
             if (start != null) {
                 return start;
@@ -489,15 +495,13 @@ public final class DemoHeadlessRunner implements HeadlessRunner {
             }
 
             if (!readySent && local != null && local.getMapState() == LobbyMapState.PRESENT &&
-                (lobby.isHost() || lobby.getMembers().size() == DemoNetworkSettings.ROOM_CAPACITY)) {
-                lobby.setReady(true);
+                (lobby.isHost() || members == DemoNetworkSettings.ROOM_CAPACITY)) {
+                lobby.request(RoomChange.ready(true));
                 readySent = true;
             }
 
-            if (lobby.isHost() && lobby.getMembers().size() == DemoNetworkSettings.ROOM_CAPACITY && lobby.isReadyToStart()) {
-                room.setSessionRules(this.arguments.contains(ROLLBACK_ARGUMENT) ? SessionRules.TICK_STAMPED_DEFAULTS : null);
-
-                return room.start(games, ControllerKind.COMPUTER, seed);
+            if (lobby.isHost() && members == DemoNetworkSettings.ROOM_CAPACITY && room.isReadyToStart()) {
+                return room.start(ControllerKind.COMPUTER, seed);
             }
 
             if (System.nanoTime() > deadline) {

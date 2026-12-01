@@ -2,8 +2,9 @@
  * Defines what a mod sees of Beacon.Link, the network of nodes that anyone runs: a session that registers at the nodes of the run's command
  * line and learns the observed address ({@link org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLinkSession}), rooms the mod publishes
  * ({@link org.fogofwarlabs.sc4j.engine.net.beaconlink.HostedRoom}) and room searches in the topic of the run's mod, which tell the joinable
- * rooms of the run's session identity from the rooms of the mod's other versions ({@link org.fogofwarlabs.sc4j.engine.net.beaconlink.RoomSearch})
- * with the estimated round trip time to each host ({@link org.fogofwarlabs.sc4j.engine.net.beaconlink.LatencyEstimate}), and channels to
+ * rooms of the run's session identity from the rooms of the mod's other versions ({@link org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkRoomSearch})
+ * with the estimated round trip time to each host ({@link org.fogofwarlabs.sc4j.engine.net.LatencyEstimate}), all on the room directory types
+ * of every network ({@link org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkRoomDirectory}), and channels to
  * other participants ({@link org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantChannel}): to a room's host when joining a room (the host
  * checks the engine version and the session identity), or to another participant, directly or through a third participant, and the overlay over
  * those channels ({@link org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkOverlay}), which the game network of a session

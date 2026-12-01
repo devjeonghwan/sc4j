@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat;
 
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.FoundRoom;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.RoomSettings;
+import org.fogofwarlabs.sc4j.engine.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.engine.net.discovery.RoomDescription;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -561,9 +561,9 @@ final class ChannelChatTest {
         });
 
         ChannelChat chat = new ChannelChat(this.community, ENGLISH, BASE);
-        FoundRoom kiraRoom = new FoundRoom(LinkParticipant.of(this.kira.getPlayer(), 1L), 1, new RoomSettings("Kira's game", "Ashen Ford", 1, 2));
-        FoundRoom tamsinRoom = new FoundRoom(LinkParticipant.of(this.tamsin.getPlayer(), 1L), 1,
-                                             new RoomSettings("Tamsin's game", "Ashen Ford", 1, 2));
+        FoundRoom<LinkParticipant> kiraRoom = new FoundRoom<>(LinkParticipant.of(this.kira.getPlayer(), 1L), 1, new RoomDescription("Kira's game", "Ashen Ford", 1, 2));
+        FoundRoom<LinkParticipant> tamsinRoom = new FoundRoom<>(LinkParticipant.of(this.tamsin.getPlayer(), 1L), 1,
+                                             new RoomDescription("Tamsin's game", "Ashen Ford", 1, 2));
         RecordingCommunitySession.Channel channel;
 
         chat.addLog(this.log, false);

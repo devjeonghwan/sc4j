@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.community;
 
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.FoundRoom;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LatencyClass;
+import org.fogofwarlabs.sc4j.engine.net.LatencyClass;
+import org.fogofwarlabs.sc4j.engine.net.discovery.FoundRoom;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -38,7 +38,7 @@ public final class RoomFilter {
          * @param room a found room
          * @return {@code true} if the mod's own choices pass the room, {@code false} otherwise
          */
-        default boolean accepts(@NotNull FoundRoom room) {
+        default boolean accepts(@NotNull FoundRoom<?> room) {
             return true;
         }
 
@@ -49,12 +49,12 @@ public final class RoomFilter {
          * @param room a found room
          * @return the texts, empty for none
          */
-        default @NotNull List<@NotNull String> getSearchTexts(@NotNull FoundRoom room) {
+        default @NotNull List<@NotNull String> getSearchTexts(@NotNull FoundRoom<?> room) {
             return List.of();
         }
     }
 
-    private static int getLatencyRank(@NotNull FoundRoom room) {
+    private static int getLatencyRank(@NotNull FoundRoom<?> room) {
         LatencyClass latency = room.getLatencyEstimate().getLatencyClass();
 
         return latency == LatencyClass.UNKNOWN ? LatencyClass.values().length : latency.ordinal();
@@ -168,37 +168,39 @@ public final class RoomFilter {
     /**
      * Filters and orders found rooms without choices of the mod.
      *
+     * @param <A>   the type of the network's addresses
      * @param rooms the found rooms, joinable and closed
      * @return the rooms that pass the filter: the joinable ones first, each part by latency (best first, unknown last) and then by name
      */
-    public @NotNull List<@NotNull FoundRoom> select(@NotNull List<@NotNull FoundRoom> rooms) {
+    public <A> @NotNull List<@NotNull FoundRoom<A>> select(@NotNull List<@NotNull FoundRoom<A>> rooms) {
         return this.select(rooms, NO_MOD_FILTER);
     }
 
     /**
      * Filters and orders found rooms.
      *
+     * @param <A>       the type of the network's addresses
      * @param rooms     the found rooms, joinable and closed
      * @param modFilter the mod's own choices and search texts
      * @return the rooms that pass the filter: the joinable ones first, each part by latency (best first, unknown last) and then by name
      */
-    public @NotNull List<@NotNull FoundRoom> select(@NotNull List<@NotNull FoundRoom> rooms, @NotNull ModFilter modFilter) {
-        List<FoundRoom> selected = new ArrayList<>(rooms.size());
+    public <A> @NotNull List<@NotNull FoundRoom<A>> select(@NotNull List<@NotNull FoundRoom<A>> rooms, @NotNull ModFilter modFilter) {
+        List<FoundRoom<A>> selected = new ArrayList<>(rooms.size());
 
-        for (FoundRoom room : rooms) {
+        for (FoundRoom<A> room : rooms) {
             if (this.accepts(room, modFilter)) {
                 selected.add(room);
             }
         }
 
-        selected.sort(Comparator.comparing((FoundRoom room) -> !room.isJoinable())
+        selected.sort(Comparator.comparing((FoundRoom<A> room) -> !room.isJoinable())
                                 .thenComparingInt(RoomFilter::getLatencyRank)
-                                .thenComparing(room -> room.getSettings().getRoomName().toLowerCase(Locale.ROOT)));
+                                .thenComparing(room -> room.getDescription().getRoomName().toLowerCase(Locale.ROOT)));
 
         return selected;
     }
 
-    private boolean accepts(@NotNull FoundRoom room, @NotNull ModFilter modFilter) {
+    private boolean accepts(@NotNull FoundRoom<?> room, @NotNull ModFilter modFilter) {
         LatencyClass latency = room.getLatencyEstimate().getLatencyClass();
         LatencyClass worst = this.worstLatency;
 
@@ -214,13 +216,13 @@ public final class RoomFilter {
             return false;
         }
 
-        if (this.maximumCapacity != ANY_CAPACITY && room.getSettings().getCapacity() > this.maximumCapacity) {
+        if (this.maximumCapacity != ANY_CAPACITY && room.getDescription().getCapacity() > this.maximumCapacity) {
             return false;
         }
 
         String search = this.query.trim().toLowerCase(Locale.ROOT);
 
-        if (search.isEmpty() || contains(room.getSettings().getRoomName(), search) || contains(room.getSettings().getMapName(), search)) {
+        if (search.isEmpty() || contains(room.getDescription().getRoomName(), search) || contains(room.getDescription().getMapName(), search)) {
             return true;
         }
 

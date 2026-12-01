@@ -2,7 +2,7 @@ public final class org.fogofwarlabs.sc4j.engine.net.beaconlink.community.Recordi
   public java.util.List<java.lang.String> getDisplayNames();
   public org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLinkSession open();
   public org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkAccount getAccount();
-  public org.fogofwarlabs.sc4j.engine.net.beaconlink.community.RecordingBeaconLink(org.fogofwarlabs.sc4j.engine.net.beaconlink.community.CommunitySession, java.util.List<org.fogofwarlabs.sc4j.engine.net.beaconlink.FoundRoom>, java.net.InetSocketAddress, java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.net.beaconlink.community.RecordingBeaconLink(org.fogofwarlabs.sc4j.engine.net.beaconlink.community.CommunitySession, java.util.List<org.fogofwarlabs.sc4j.engine.net.discovery.FoundRoom<org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant>>, java.net.InetSocketAddress, java.lang.String);
   public static final java.lang.String NODE_ADDRESS = "127.0.0.1:7455";
   public void setFailure(org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkFailure);
 }
@@ -23,7 +23,7 @@ public final class org.fogofwarlabs.sc4j.engine.net.beaconlink.community.Recordi
   public org.fogofwarlabs.sc4j.engine.net.beaconlink.community.Whisper whisper(org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkPlayer, java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.net.beaconlink.community.PlayerPresence createAwayPresence(int, java.lang.String, java.lang.String, java.lang.String, java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.net.beaconlink.community.PlayerPresence createPresence(int, java.lang.String, java.lang.String, java.lang.String, boolean, org.fogofwarlabs.sc4j.engine.net.beaconlink.community.PlayerStatus);
-  public static org.fogofwarlabs.sc4j.engine.net.beaconlink.community.PlayerPresence createPresence(int, java.lang.String, java.lang.String, java.lang.String, boolean, org.fogofwarlabs.sc4j.engine.net.beaconlink.community.PlayerStatus, org.fogofwarlabs.sc4j.engine.net.beaconlink.LatencyEstimate);
+  public static org.fogofwarlabs.sc4j.engine.net.beaconlink.community.PlayerPresence createPresence(int, java.lang.String, java.lang.String, java.lang.String, boolean, org.fogofwarlabs.sc4j.engine.net.beaconlink.community.PlayerStatus, org.fogofwarlabs.sc4j.engine.net.LatencyEstimate);
   public void addFriend(org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkPlayer);
   public void addListener(org.fogofwarlabs.sc4j.engine.net.beaconlink.community.CommunityListener);
   public void addSummary(java.lang.String, int);

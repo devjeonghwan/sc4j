@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountStore;
 import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.KnownNodes;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
+import org.fogofwarlabs.sc4j.engine.mod.JoinTarget;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
@@ -26,18 +27,19 @@ import org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.fogofwarlabs.sc4j.install.TranslationFiles;
-import org.fogofwarlabs.sc4j.launcher.link.LauncherLinkAddress;
-import org.fogofwarlabs.sc4j.launcher.link.LauncherLinkClient;
-import org.fogofwarlabs.sc4j.launcher.link.LauncherLinkException;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
-import org.fogofwarlabs.sc4j.runtime.cli.ExitCode;
-import org.fogofwarlabs.sc4j.runtime.cli.RuntimeCommandLine;
+import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress;
+import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkClient;
+import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkException;
+import org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments;
+import org.fogofwarlabs.sc4j.runtime.link.RuntimeExitCode;
 import org.fogofwarlabs.sc4j.translate.Translator;
 import org.fogofwarlabs.sc4j.translate.service.TranslationPresetUtils;
 import org.fogofwarlabs.sc4j.translate.service.TranslationService;
 import org.fogofwarlabs.sc4j.translate.service.link.LinkTranslator;
+import org.fogofwarlabs.sc4j.translate.service.model.TranslationDevice;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationModelOptions;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationPreset;
 import org.jetbrains.annotations.NotNull;
@@ -67,14 +69,15 @@ import java.util.function.Supplier;
  * <li>boot the mod in a {@link ModHost} with the player's language ({@code --language}), the mod's arguments and a Beacon.Link factory for the
  * account, the seeds and the peers file ({@code --peers}) when the command line names a seed source (the Beacon.Link opens nothing until the
  * mod opens a session; without an account it plays as a guest);</li>
- * <li>run the tool the command line names ({@code --tool}), or launch the mod with the launch request of the command line: headless or not,
- * the {@code --replay} with the mod's format it is in, and the {@code --join} target;</li>
+ * <li>run the tool the command line names ({@code --tool}), or launch the mod with the launch request of the command line: the headless task
+ * ({@code --task}) or the client, the {@code --replay} with the mod's format it is in, and the {@code --join} target;</li>
  * <li>shut down in the reverse order of what was opened.</li>
  * </ol>
- * A failure ends the sequence with its {@link ExitCode}: command line and settings errors with {@link ExitCode#CONFIGURATION_ERROR}, a mod
- * that cannot be loaded, validated or that refuses the run with {@link ExitCode#MOD_FAILURE}, and a failure while the mod runs with
- * {@link ExitCode#RUN_FAILURE}. A mod's refusal is logged with its message; the stack trace is logged for unexpected exceptions and for the
- * cause a refusal carries. A tool that runs to its end gives the process its own exit status ({@link #getToolStatus()}).
+ * A failure ends the sequence with its {@link RuntimeExitCode}: command line and settings errors with
+ * {@link RuntimeExitCode#CONFIGURATION_ERROR}, a mod that cannot be loaded, validated or that refuses the run with
+ * {@link RuntimeExitCode#MOD_FAILURE}, and a failure while the mod runs with {@link RuntimeExitCode#RUN_FAILURE}. A mod's refusal is logged with
+ * its message; the stack trace is logged for unexpected exceptions and for the cause a refusal carries. A tool that runs to its end gives the
+ * process its own exit status ({@link #getToolStatus()}).
  */
 public final class RuntimeSession {
     private static final @NotNull Logger LOGGER = Logger.of(RuntimeSession.class);
@@ -85,38 +88,38 @@ public final class RuntimeSession {
      * @param arguments the process arguments
      * @return the exit code of the run
      */
-    public static @NotNull ExitCode run(@NotNull String @NotNull [] arguments) {
-        RuntimeCommandLine commandLine = parseCommandLine(arguments);
+    public static @NotNull RuntimeExitCode run(@NotNull String @NotNull [] arguments) {
+        RuntimeArguments commandLine = parseCommandLine(arguments);
 
         if (commandLine == null) {
-            return ExitCode.CONFIGURATION_ERROR;
+            return RuntimeExitCode.CONFIGURATION_ERROR;
         }
 
-        return commandLine.isHelp() ? ExitCode.SUCCESS : new RuntimeSession(commandLine, RuntimeSession.class.getClassLoader()).run();
+        return commandLine.isHelp() ? RuntimeExitCode.SUCCESS : new RuntimeSession(commandLine, RuntimeSession.class.getClassLoader()).run();
     }
 
     /**
-     * Parses the command line, runs the session it describes and gives the process's exit status: the status of the run's {@link ExitCode},
+     * Parses the command line, runs the session it describes and gives the process's exit status: the status of the run's {@link RuntimeExitCode},
      * or the tool's own status when a tool ran to its end.
      *
      * @param arguments the process arguments
      * @return the exit status of the process
      */
     public static int runProcess(@NotNull String @NotNull [] arguments) {
-        RuntimeCommandLine commandLine = parseCommandLine(arguments);
+        RuntimeArguments commandLine = parseCommandLine(arguments);
 
         if (commandLine == null) {
-            return ExitCode.CONFIGURATION_ERROR.getStatus();
+            return RuntimeExitCode.CONFIGURATION_ERROR.getStatus();
         }
 
         if (commandLine.isHelp()) {
-            return ExitCode.SUCCESS.getStatus();
+            return RuntimeExitCode.SUCCESS.getStatus();
         }
 
         RuntimeSession session = new RuntimeSession(commandLine, RuntimeSession.class.getClassLoader());
-        ExitCode exitCode = session.run();
+        RuntimeExitCode exitCode = session.run();
 
-        return exitCode == ExitCode.SUCCESS ? session.getToolStatus() : exitCode.getStatus();
+        return exitCode == RuntimeExitCode.SUCCESS ? session.getToolStatus() : exitCode.getStatus();
     }
 
     /**
@@ -124,27 +127,27 @@ public final class RuntimeSession {
      *
      * @return the command line, or {@code null} after an error
      */
-    private static @Nullable RuntimeCommandLine parseCommandLine(@NotNull String @NotNull [] arguments) {
-        RuntimeCommandLine commandLine;
+    private static @Nullable RuntimeArguments parseCommandLine(@NotNull String @NotNull [] arguments) {
+        RuntimeArguments commandLine;
 
         try {
-            commandLine = RuntimeCommandLine.parse(arguments);
+            commandLine = RuntimeArguments.parse(arguments);
         } catch (IllegalArgumentException exception) {
             LOGGER.error("COMMAND LINE: {0}", exception.getMessage());
-            System.err.print(RuntimeCommandLine.USAGE);
+            System.err.print(RuntimeArguments.USAGE);
 
             return null;
         }
 
         if (commandLine.isHelp()) {
-            System.out.print(RuntimeCommandLine.USAGE);
+            System.out.print(RuntimeArguments.USAGE);
         }
 
         return commandLine;
     }
 
 
-    private final @NotNull RuntimeCommandLine commandLine;
+    private final @NotNull RuntimeArguments commandLine;
     private final @NotNull ClassLoader modParent;
 
     private final @NotNull Deque<IgnoreException.@NotNull Callback> shutdownSteps;
@@ -158,14 +161,14 @@ public final class RuntimeSession {
      * @param commandLine the parsed command line, with a mod jar
      * @param modParent   the parent class loader of the mod, which provides the engine and the runtime's libraries
      */
-    public RuntimeSession(@NotNull RuntimeCommandLine commandLine, @NotNull ClassLoader modParent) {
+    public RuntimeSession(@NotNull RuntimeArguments commandLine, @NotNull ClassLoader modParent) {
         this.commandLine = commandLine;
         this.modParent   = modParent;
 
         this.shutdownSteps = new ArrayDeque<>();
         this.logFile       = null;
         this.launcherLink  = null;
-        this.toolStatus    = ExitCode.SUCCESS.getStatus();
+        this.toolStatus    = RuntimeExitCode.SUCCESS.getStatus();
     }
 
     /**
@@ -187,16 +190,16 @@ public final class RuntimeSession {
      *
      * @return the exit code of the run
      */
-    public @NotNull ExitCode run() {
-        ExitCode exitCode;
+    public @NotNull RuntimeExitCode run() {
+        RuntimeExitCode exitCode;
 
         try {
             this.runSequence();
-            exitCode = ExitCode.SUCCESS;
+            exitCode = RuntimeExitCode.SUCCESS;
         } catch (SessionFailure failure) {
             Throwable cause = failure.getCause();
 
-            if (cause != null && failure.getExitCode() != ExitCode.CONFIGURATION_ERROR) {
+            if (cause != null && failure.getExitCode() != RuntimeExitCode.CONFIGURATION_ERROR) {
                 LOGGER.exception(LogLevel.ERROR, cause, "RUNTIME FAILURE: {0}", failure.getMessage());
             } else {
                 LOGGER.error("RUNTIME FAILURE: {0}", failure.getMessage());
@@ -205,7 +208,7 @@ public final class RuntimeSession {
             exitCode = failure.getExitCode();
         } catch (RuntimeException | Error throwable) {
             LOGGER.exception(LogLevel.ERROR, throwable, "RUNTIME FAILURE: unexpected error");
-            exitCode = ExitCode.RUN_FAILURE;
+            exitCode = RuntimeExitCode.RUN_FAILURE;
         }
 
         LOGGER.info("RUNTIME END: exit code {0} ({1})", exitCode.getStatus(), exitCode);
@@ -223,7 +226,7 @@ public final class RuntimeSession {
         Path modJar = this.commandLine.getMod();
 
         if (modJar == null) {
-            throw SessionFailure.create(ExitCode.CONFIGURATION_ERROR, null, "No mod jar is given (--mod).");
+            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null, "No mod jar is given (--mod).");
         }
 
         this.openLog(this.commandLine.getLog(), true);
@@ -233,7 +236,7 @@ public final class RuntimeSession {
         ClientSetup beaconLinkSetup = this.readBeaconLinkSetup(this.useAccount());
 
         if (!Files.isRegularFile(modJar)) {
-            throw SessionFailure.create(ExitCode.CONFIGURATION_ERROR, null, "The mod jar does not exist: {0}", modJar);
+            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null, "The mod jar does not exist: {0}", modJar);
         }
 
         JarModSource source = readSource(modJar);
@@ -246,9 +249,10 @@ public final class RuntimeSession {
         this.connectLauncherLink();
 
         String toolId = this.commandLine.getTool();
+        Locale language = this.commandLine.getLanguage();
         ModHostOptions options = ModHostOptions.builder(install)
                                                .setFiles(files)
-                                               .setLocale(this.commandLine.getLanguage())
+                                               .setLocale(language != null ? language : Locale.getDefault())
                                                .setArguments(toolId == null ? this.commandLine.getModArguments() : List.of())
                                                .setTranslator(this.openTranslator(install))
                                                .setParentClassLoader(this.modParent)
@@ -270,7 +274,7 @@ public final class RuntimeSession {
         try {
             return JarModSource.read(modJar);
         } catch (ModException exception) {
-            throw SessionFailure.create(ExitCode.MOD_FAILURE, exception.getCause(), "{0}", exception.getMessage());
+            throw SessionFailure.create(RuntimeExitCode.MOD_FAILURE, exception.getCause(), "{0}", exception.getMessage());
         }
     }
 
@@ -278,12 +282,12 @@ public final class RuntimeSession {
         try {
             return ModHost.open(source, options);
         } catch (ModException exception) {
-            throw SessionFailure.create(ExitCode.MOD_FAILURE, exception.getCause(), "{0}", exception.getMessage());
+            throw SessionFailure.create(RuntimeExitCode.MOD_FAILURE, exception.getCause(), "{0}", exception.getMessage());
         } catch (IOException exception) {
-            throw SessionFailure.create(ExitCode.CONFIGURATION_ERROR, exception, "The settings files or the storage folder cannot be used: {0}",
+            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception, "The settings files or the storage folder cannot be used: {0}",
                                         exception.getMessage());
         } catch (SettingValuesException exception) {
-            throw SessionFailure.create(ExitCode.CONFIGURATION_ERROR, null, "The saved settings of {0} are missing or invalid.",
+            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null, "The saved settings of {0} are missing or invalid.",
                                         source.getManifest().getId());
         }
     }
@@ -292,9 +296,9 @@ public final class RuntimeSession {
         try {
             host.launch(request);
         } catch (ModException exception) {
-            throw SessionFailure.create(ExitCode.MOD_FAILURE, exception.getCause(), "The mod refused the launch: {0}", exception.getMessage());
+            throw SessionFailure.create(RuntimeExitCode.MOD_FAILURE, exception.getCause(), "The mod refused the launch: {0}", exception.getMessage());
         } catch (IOException | RuntimeException | Error exception) {
-            throw SessionFailure.create(ExitCode.RUN_FAILURE, exception, "The mod failed while running: {0}", exception.toString());
+            throw SessionFailure.create(RuntimeExitCode.RUN_FAILURE, exception, "The mod failed while running: {0}", exception.toString());
         }
     }
 
@@ -302,24 +306,32 @@ public final class RuntimeSession {
         try {
             this.toolStatus = host.runTool(toolId, this.commandLine.getModArguments());
         } catch (ModException exception) {
-            throw SessionFailure.create(ExitCode.MOD_FAILURE, exception.getCause(), "The tool {0} failed: {1}", toolId, exception.getMessage());
+            throw SessionFailure.create(RuntimeExitCode.MOD_FAILURE, exception.getCause(), "The tool {0} failed: {1}", toolId, exception.getMessage());
         } catch (RuntimeException | Error exception) {
-            throw SessionFailure.create(ExitCode.RUN_FAILURE, exception, "The tool {0} failed: {1}", toolId, exception.toString());
+            throw SessionFailure.create(RuntimeExitCode.RUN_FAILURE, exception, "The tool {0} failed: {1}", toolId, exception.toString());
         }
 
         LOGGER.info("TOOL END: {0} status {1}", toolId, this.toolStatus);
     }
 
     /**
-     * Creates the launch request of the command line: headless or not, the replay with the mod's format it is in, and the game to join.
+     * Creates the launch request of the command line: the headless task or the client, the replay with the mod's format it is in, and the game to join.
      */
     private @NotNull LaunchRequest createLaunchRequest(@NotNull ModHost host) throws SessionFailure {
         Path replay = this.commandLine.getReplay();
+        String joinText = this.commandLine.getJoin();
         ReplayRequest replayRequest = replay == null ? null : findReplay(replay, host);
+        JoinTarget join;
 
-        return new LaunchRequest.Builder().setHeadless(this.commandLine.isHeadless())
+        try {
+            join = joinText == null ? null : JoinTarget.parse(joinText);
+        } catch (IllegalArgumentException exception) {
+            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null, "{0}", exception.getMessage());
+        }
+
+        return new LaunchRequest.Builder().setTask(this.commandLine.getTask())
                                           .setReplay(replayRequest)
-                                          .setJoin(this.commandLine.getJoin())
+                                          .setJoin(join)
                                           .build();
     }
 
@@ -330,7 +342,7 @@ public final class RuntimeSession {
         try {
             request = ReplayRequest.find(replay, replayFormats);
         } catch (IOException exception) {
-            throw SessionFailure.create(ExitCode.CONFIGURATION_ERROR, exception, "The replay cannot be read: {0} ({1})", replay,
+            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception, "The replay cannot be read: {0} ({1})", replay,
                                         exception.getMessage());
         }
 
@@ -341,7 +353,7 @@ public final class RuntimeSession {
                 names.add(known.getName());
             }
 
-            throw SessionFailure.create(ExitCode.CONFIGURATION_ERROR, null, "The file {0} is no replay of the mod {1}, whose replay formats are {2}.",
+            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null, "The file {0} is no replay of the mod {1}, whose replay formats are {2}.",
                                         replay, host.getManifest().getId(), names);
         }
 
@@ -399,7 +411,7 @@ public final class RuntimeSession {
             this.shutdownSteps.push(() -> Logging.removeSink(opened));
         } catch (IOException exception) {
             if (explicit) {
-                throw SessionFailure.create(ExitCode.CONFIGURATION_ERROR, exception, "The log folder cannot be opened: {0} ({1})", directory,
+                throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception, "The log folder cannot be opened: {0} ({1})", directory,
                                             exception.getMessage());
             }
 
@@ -449,11 +461,11 @@ public final class RuntimeSession {
      * @param install the install, whose translation files hold the presets
      * @return the translator of the run
      */
-    private @NotNull Translator openTranslator(@NotNull InstallLayout install) {
+    private @NotNull Translator openTranslator(@NotNull InstallLayout install) throws SessionFailure {
         String presetId = this.commandLine.getTranslationPreset();
         TranslationPreset preset = presetId == null ? null : TranslationPresetUtils.findPreset(presetId);
         TranslationFiles translationFiles = install.getTranslationFiles();
-        TranslationModelOptions options = new TranslationModelOptions(this.commandLine.getTranslationDevice());
+        TranslationModelOptions options = new TranslationModelOptions(this.readTranslationDevice());
         Supplier<TranslationService> localFactory = preset == null ? null : () -> new TranslationService(preset, options, translationFiles);
         LauncherLinkClient link = this.launcherLink;
 
@@ -485,6 +497,28 @@ public final class RuntimeSession {
     }
 
     /**
+     * Reads the device of the translation model the command line names ({@code --translation-device}).
+     *
+     * @return the device, {@link TranslationDevice#AUTOMATIC} when none is named
+     * @throws SessionFailure if the command line names an unknown device
+     */
+    private @NotNull TranslationDevice readTranslationDevice() throws SessionFailure {
+        String name = this.commandLine.getTranslationDevice();
+
+        if (name == null) {
+            return TranslationDevice.AUTOMATIC;
+        }
+
+        for (TranslationDevice device : TranslationDevice.values()) {
+            if (device.name().toLowerCase(Locale.ROOT).equals(name)) {
+                return device;
+            }
+        }
+
+        throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null, "The translation device {0} is unknown.", name);
+    }
+
+    /**
      * Reads the account folder the command line names ({@code --account}) and starts using the account for the run, so that it cannot be
      * deleted meanwhile; other runs of the account are welcome.
      *
@@ -504,7 +538,7 @@ public final class RuntimeSession {
             account = AccountStore.read(folder);
             use     = AccountLock.acquire(account);
         } catch (IOException exception) {
-            throw SessionFailure.create(ExitCode.CONFIGURATION_ERROR, exception, "The account folder {0} cannot be used: {1}", folder,
+            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception, "The account folder {0} cannot be used: {1}", folder,
                                         exception.getMessage());
         }
 
@@ -530,17 +564,23 @@ public final class RuntimeSession {
 
         if (seedsFile != null) {
             if (!Files.isRegularFile(seedsFile)) {
-                throw SessionFailure.create(ExitCode.CONFIGURATION_ERROR, null, "The seed list does not exist: {0}", seedsFile);
+                throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null, "The seed list does not exist: {0}", seedsFile);
             }
 
             try {
                 seeds.addAll(KnownNodes.readSeeds(seedsFile, null));
             } catch (IOException exception) {
-                throw SessionFailure.create(ExitCode.CONFIGURATION_ERROR, exception, "The seed list cannot be used: {0}", exception.getMessage());
+                throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception, "The seed list cannot be used: {0}", exception.getMessage());
             }
         }
 
-        seeds.addAll(this.commandLine.getSeeds());
+        for (String seed : this.commandLine.getSeeds()) {
+            try {
+                seeds.add(ConfiguredNode.parse(seed, null));
+            } catch (IllegalArgumentException exception) {
+                throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null, "The seed {0} is invalid: {1}", seed, exception.getMessage());
+            }
+        }
         LOGGER.info("BEACON.LINK: {0} seeds, peers file {1}", seeds.size(), this.commandLine.getPeersFile());
 
         return ClientSetup.of(account, seeds, this.commandLine.getPeersFile());
@@ -552,12 +592,12 @@ public final class RuntimeSession {
                                                    : InstallLayout.detect(RuntimeSession.class, InstallLayout.RUNTIME_FOLDER);
 
         if (install == null) {
-            throw SessionFailure.create(ExitCode.CONFIGURATION_ERROR, null,
+            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null,
                                         "The install folder cannot be found from the runtime location; pass --install.");
         }
 
         if (!Files.isDirectory(install.getRoot())) {
-            throw SessionFailure.create(ExitCode.CONFIGURATION_ERROR, null, "The install folder does not exist: {0}", install.getRoot());
+            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null, "The install folder does not exist: {0}", install.getRoot());
         }
 
         LOGGER.info("INSTALL: {0}", install.getRoot());

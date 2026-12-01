@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.launch;
 
 import org.fogofwarlabs.sc4j.install.InstallLayout;
-import org.fogofwarlabs.sc4j.launcher.link.LauncherLinkAddress;
+import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationDevice;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -66,7 +66,7 @@ final class RuntimeCommandLineTest {
                                         "-XX:-UsePerfData", "-Djava.io.tmpdir=" + runtime + "/.cache/tmp", "-cp", runtime + "/lib/*", "main.Main",
                                         "--install", root.toString(),
                                         "--mod", jar.toString(),
-                                        "--settings", userData.resolve("settings").resolve("my-mod.json").toString(),
+                                        "--settings", userData.resolve("mods").resolve("my-mod").resolve("settings.json").toString(),
                                         "--storage", userData.resolve("mods").resolve("my-mod").toString(),
                                         "--log", userData.resolve("logs").resolve("my-mod").toString(),
                                         "--language", "en",
@@ -75,7 +75,7 @@ final class RuntimeCommandLineTest {
                                         "--peers", userData.resolve("beaconlink").resolve("peers.json").toString()),
                                 commandLine.getArguments());
         Assertions.assertEquals(root, commandLine.getWorkingDirectory());
-        Assertions.assertEquals(userData.resolve("settings").resolve("my-mod.json"), commandLine.getSettingsFile());
+        Assertions.assertEquals(userData.resolve("mods").resolve("my-mod").resolve("settings.json"), commandLine.getSettingsFile());
         Assertions.assertEquals(userData.resolve("logs").resolve("my-mod"), commandLine.getLogDirectory());
         Assertions.assertNull(commandLine.getMissingProgram());
         Assertions.assertEquals(Path.of(runtime + "/.cache/tmp"), commandLine.getTemporaryDirectory());

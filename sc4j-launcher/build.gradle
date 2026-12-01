@@ -20,7 +20,7 @@ dependencies {
     implementation project(':sc4j-beaconlink-peer')
     implementation project(':sc4j-beaconlink')
     implementation project(':sc4j-catalog')
-    implementation project(':sc4j-launcher-link')
+    implementation project(':sc4j-runtime-link')
     implementation project(':sc4j-translate-service')
 
     // The native libraries of the translation service (CTranslate2 and JavaCPP) for lib/natives of the distribution.

@@ -9,7 +9,7 @@ SC4J 엔진용 게임(모드)을 만드는 방법입니다. 각 장은 그 부�
 모드는 루트에 매니페스트 `sc4j-mod.json`(id, 이름, 버전, 엔진 API 버전, 진입 클래스)이 있는 **jar 하나**입니다. 엔진과 그 라이브러리는 SC4J 설치본의 런타임이 제공합니다.
 
 - 런타임 세션 하나에서 모드 하나가 자체 클래스 로더에서 실행됩니다.
-- **모드 id**는 설정 파일 `userdata/settings/<id>.json`, 저장 폴더 `userdata/mods/<id>/`(`ModFiles`: 리플레이, 저장 게임, 맵, 옵션), 로그 폴더 `userdata/logs/<id>/`의 이름입니다.
+- **모드 id**는 저장 폴더 `userdata/mods/<id>/`(`ModFiles`: 실행 전 설정 `settings.json`, 게임 내 옵션 `options.json`, 리플레이, 저장 게임, 맵), 로그 폴더 `userdata/logs/<id>/`의 이름입니다.
 - **모드 정체성**(`ModIdentity`, 모드 실행의 엔진 `SessionIdentity`)은 엔진 API 버전, 모드 id와 버전, jar 내용의 다이제스트, 모드가 추가한 정체성 데이터의 다이제스트입니다. 정체성이 같아야 함께 플레이하고 리플레이를 재생할 수 있습니다.
 - 엔진의 모드 호스트(`ModHost`)가 진입 클래스를 만들고(인자 없는 public 생성자), `Mod.load(ModContext, ModRegistration)`을 호출하고, 등록된 것을 실행한 뒤 `Mod.close()`를 호출합니다. 런타임은 모드 jar를 이 호스트로 띄우고, 테스트와 도구는 자기 프로세스에서 모드 인스턴스를 이 호스트로 띄웁니다.
 - 모드는 다른 모드 위에 만들 수 있습니다(`requires`, 3장). 그 jar는 따로 두고 모드는 그 클래스를 씁니다.
@@ -51,23 +51,36 @@ JDK 25와 이 저장소(Gradle 래퍼와 개발용 설치본)가 필요합니다
 
 `version`과 `engine`은 모드 플러그인이 넣습니다(3장).
 
-진입 클래스는 한 줄을 로그에 쓰는 헤드리스 러너와 창 실행의 첫 화면을 등록합니다.
+진입 클래스는 한 줄을 로그에 쓰는 헤드리스 태스크와, 창 실행이 첫 화면을 여는 클라이언트를 등록합니다.
 
 ```java
 package com.example.mymod;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.engine.mod.HeadlessTask;
+import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.Mod;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
+import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 
 public final class MyMod implements Mod {
     @Override
     public void load(ModContext context, ModRegistration registration) {
         Logger log = context.getLogger();
 
-        registration.registerHeadlessRunner((run, request) -> log.info("MOD: headless run of {0}", run.getIdentity()));
-        registration.registerFirstScene(FirstScene::new);
+        registration.registerHeadlessTask(new HeadlessTask() {
+            @Override
+            public String getName() {
+                return "hello";
+            }
+
+            @Override
+            public void run(ModRun run, LaunchRequest request) {
+                log.info("MOD: headless run of {0}", run.getIdentity());
+            }
+        });
+        registration.registerClient(FirstScene::new);
     }
 
     @Override
@@ -137,7 +150,7 @@ final class FirstScene implements ClientScene {
 ### 2.4 헤드리스로 실행
 
 ```text
-<install>\runtime\bin\sc4j-runtime.bat --mod <install>\mods\my-mod.jar --headless
+<install>\runtime\bin\sc4j-runtime.bat --mod <install>\mods\my-mod.jar --task hello
 ```
 
 종료 코드 0으로 끝나며, 마지막 로그 줄은 다음과 같습니다.
@@ -166,14 +179,14 @@ READY   my-mod               my-mod.jar
 ### 2.6 게임으로 만들기
 
 1. **콘텐츠**(5장): `src/main/resources/<id>/pack/`의 표준 데이터 팩(`pack.json`, `content.json`). `load`가 `StandardPack.openResources(MyMod.class.getClassLoader(), "my-mod/pack")`과 `readContent`로 읽고, `PackContent.register(registration.getContent())`를 호출하고 팩을 리소스 제공자로 등록합니다.
-2. **규칙**(6장): `registration.getSimulation()`의 엔진 기본 시스템과 틱 단계.
+2. **규칙**(6장): `registration.getGameDefinition()`의 엔진 기본 시스템과 틱 단계.
 3. **맵**(8장): `src/main/resources/<id>/seed/maps/`의 맵. 첫 실행 때 저장 폴더로 복사되며, `"victory": "annihilation"`(유닛이 없으면 패배) 또는 `"elimination"`(건물이 없으면 패배).
 4. **유닛**(`content.json`): 건물에는 `"traits": ["building"]`, `placementWidth`, `placementHeight`, `collision` 상자가 있습니다. 진영의 `townHall`은 그 진영 플레이어마다 시작 위치에, `startUnits`는 그 옆에 놓입니다. 전투 유닛에는 `groundWeapon`(`weapons` 항목), `targetAcquisitionRange`, `buildTime`(틱), `"idleOrders": {"human": "guard", "computer": "guard"}`를 줍니다. `cost`에는 `resourceKinds`와 시작 자원량(`Game.create` 뒤 `game.getEconomy().setAmount`)이, `supplyRequired`에는 `supplyProvided`가 있는 유닛이 필요합니다. `"spearman": [{"actor": "keep"}]` 같은 `requirements`로 건물이 유닛을 훈련합니다. `StandardSpatialIndex`는 가장 큰 유닛의 너비와 높이로 만들며, 그보다 큰 유닛은 찾지 못합니다.
 5. **명령**: 대기 명령과 커맨드가 쓰는 명령 타입(`guard`, `attack`, `attack-move`)은 `readContent`에, `(StandardCombatSystem) game.getCombat()` 위의 `GuardBehavior`, `AttackBehavior`, `AttackMoveBehavior`는 명령 시스템에 넘깁니다.
 6. **훈련**: `TrainUnitCommandType`을 다음 id로 등록하고(레지스트리 크기 = 가장 큰 id + 1), `train.create(game, building, type)`을 `CommandSink`로 보냅니다. `StandardProductionSystem`이 실행합니다(`new StandardProductionSystem.Builder(capacity)`, `StandardProductionSystem.addColumns(builder, capacity)`).
 7. **승리**: 마지막 틱 단계로 `StandardMapData.getTriggers()` 위의 `StandardTriggerSystem`. `((StandardTriggerSystem) game.getTriggers()).isGameOver()`와 `getOutcome(player)`(`VICTORY`, `DEFEAT`)로 루프를 끝냅니다.
-8. **화면과 헤드리스 러너**(9장, 10장).
-9. **확인**(12장): 헤드리스 실행 두 번과 리플레이가 틱마다 같은 상태 해시를 냅니다.
+8. **화면과 헤드리스 태스크**(9장, 10장). `registerGames`를 등록하면 엔진의 기본 태스크를 씁니다.
+9. **확인**(12장): `simulate` 실행 두 번과 그 리플레이의 `play-replay`가 틱마다 같은 상태 해시를 냅니다.
 
 ## 3. 매니페스트와 정체성
 
@@ -197,7 +210,9 @@ jar 루트의 `sc4j-mod.json`([데모](../mods/demo/src/main/resources/sc4j-mod.
 
 모드 플러그인이 jar의 매니페스트에 `version`과 `engine`을 씁니다. 소스 매니페스트에 둘 중 하나가 있거나, 플러그인 엔진이 읽는 `format`이 없으면 빌드가 실패합니다.
 
-**실행 전 설정**: `key`, `type`(`directory`, `file`, `choice`, `integer`, `string`, `boolean`), `label`, `description`, `required`, `default`, `message`와 타입별 필드를 가진 항목입니다(`SettingsSchema`). 런처가 검사해 `userdata/settings/<id>.json`에 저장하고, 모드는 `ModContext.getSettings()`로 읽습니다. `"systemDefault": true`인 로캘 `choice`의 기본값은 운영 체제 로캘의 선택지(한국의 한국어면 `koKR`)이고, 없으면 `default`입니다. 필수 설정이 비어 있으면 모드는 `WARNING`입니다.
+**실행 전 설정**: `key`, `type`(`directory`, `file`, `choice`, `integer`, `string`, `boolean`), `label`, `description`, `required`, `default`, `message`와 타입별 필드를 가진 항목입니다(`SettingDefinition<T>`의 `SettingsSchema`). 모든 모드에서 엔진 설정이 그 뒤에 붙습니다(`EngineSettings`: `uiScale`, `vsync`, `windowMode`, `windowWidth`, `windowHeight`, `frameLimit`, `soundVolume`, `musicVolume`. `ModManifest.getRunSettings()`). 매니페스트는 이 키를 쓸 수 없습니다. 런처가 둘 다 보여 주고 검사해 `userdata/mods/<id>/settings.json`에 저장하고, 실행은 타입이 있는 키로 읽습니다: `ModContext.getSettings().get(SettingKey.of("dataDirectory", Path.class))`, `get(EngineSettings.UI_SCALE)`. `"systemDefault": true`인 로캘 `choice`의 기본값은 운영 체제 로캘의 선택지(한국의 한국어면 `koKR`)이고, 없으면 `default`입니다. 필수 설정이 비어 있으면 모드는 `WARNING`입니다.
+
+**게임 내 옵션**: 모드의 옵션 화면이 바꾸는 같은 모델의 설정입니다. 코드에서 `registerOptions(SettingsSchema)`로 등록하고(옵션마다 기본값 필요) `userdata/mods/<id>/options.json`에 둡니다(`ModRun.getOptions()`). 화면은 엔진 설정도 바꿀 수 있으며(`SettingValues.set`), 클라이언트가 바로 적용하고 `ModRun.saveSettings()`가 두 파일을 씁니다.
 
 **폴더 설정**에는 폴더 선택기와 선택 필드 세 개가 있습니다.
 
@@ -205,7 +220,7 @@ jar 루트의 `sc4j-mod.json`([데모](../mods/demo/src/main/resources/sc4j-mod.
 - `detect`: 제거 항목 이름(`uninstallEntries`)과 프로그램 폴더 아래 폴더 이름(`programFolders`). 설정이 비어 있는 동안 런처와 런타임이 그곳을 읽기만 하며 찾아보고, `check`를 통과한 첫 폴더를 저장합니다. 프로그램 폴더는 Windows의 프로그램 폴더, macOS의 `/Applications`와 `~/Applications`, 그리고 Linux와 macOS에서 기본 위치의 Wine 접두사(`WINEPREFIX`, `~/.wine`, Steam Proton `steamapps/compatdata/<app>/pfx`, Lutris `~/Games/<game>`, Bottles, CrossOver)의 `drive_c/Program Files (x86)`와 `drive_c/Program Files`입니다. 제거 항목은 Windows에서만 읽습니다.
 - `shared`: 여러 모드가 값 하나를 함께 쓰는 이름. `userdata/shared-settings.json`에 저장됩니다.
 
-모드는 `ModContext.getSettings().getDirectory(key)`로 읽습니다.
+모드는 `ModContext.getSettings().get(SettingKey.of(key, Path.class))`로 읽습니다.
 
 **정체성 데이터**: 외부 데이터를 읽는 모드는 그 버전이나 다이제스트를 `ModRegistration.addIdentityData`로 추가합니다.
 
@@ -219,13 +234,14 @@ jar 루트의 `sc4j-mod.json`([데모](../mods/demo/src/main/resources/sc4j-mod.
 
 | 등록 | 내용 | 데모 |
 |---|---|---|
-| `getSimulation()` | 게임 정의(6장) | `DemoRules.define` |
+| `getGameDefinition()` | 게임 정의(6장) | `DemoRules.define` |
 | `getContent()` | 콘텐츠 레지스트리(5장) | `DemoContent.register` |
 | `registerResourceProvider` | 클라이언트 리소스 | 팩 |
 | `registerReplayFormat`, `registerSaveFormat` | 13장 | 엔진 형식 |
-| `registerHeadlessRunner` | `--headless` 실행(9장) | `DemoHeadlessRunner` |
-| `registerFirstScene` | 첫 화면(10장) | `MainMenuScene` |
-| `registerApplication` | 자체 프레임 루프(19장) | - |
+| `registerGames` | 엔진 기본 태스크가 쓰는 모드의 게임(9장) | `DemoModGames` |
+| `registerHeadlessTask` | 모드 자체의 `--task`(9장) | `DemoNetworkTask` |
+| `registerClient` | 클라이언트의 첫 화면(10장) | `MainMenuScene` |
+| `registerOptions` | 게임 내 옵션(3장) | `DemoOptions.SCHEMA` |
 | `registerTool` | 매니페스트 도구의 코드(15장) | `maps` 도구 |
 | `addIdentityData` | 정체성 데이터 | - |
 
@@ -239,14 +255,14 @@ jar 폴더 하나 아래의 JSON 정의, PNG 그림, WAV 소리이며, `Standard
 
 ## 6. 규칙: 게임 정의, 시스템, 명령, 커맨드
 
-**게임 정의**: `ModRegistration.getSimulation()`은 `GameDefinition.Builder`입니다. 틱 하나의 기준 길이(`setTickRate(TickRate.ofMilliseconds(...))`, 기본값 `TickRate.DEFAULT`. 클라이언트는 이 값으로 틱 속도를 맞추고 게임 시간을 표시합니다), 개체 한계(`EngineLimits`), `useSystem(KEY, factory)`로 슬롯마다 시스템 하나(기본값은 `Standard*` 클래스: 공간 인덱스, 경로 탐색, 이동, 충돌, 시야, 경제, 채집, 요구 조건, 전투, 투사체, 생산, 명령, 트리거, 컴퓨터 플레이어. 같은 인터페이스의 클래스로 바꿀 수 있음), 확장 열(`StandardCombatSystem.addColumns` 등), 훅(`addHook`), 순서대로 틱 단계(`addTickPhase`). 팩토리는 게임마다 실행됩니다.
+**게임 정의**: `ModRegistration.getGameDefinition()`은 `GameDefinition.Builder`입니다. 틱 하나의 기준 길이(`setTickRate(TickRate.ofMilliseconds(...))`, 기본값 `TickRate.DEFAULT`. 클라이언트는 이 값으로 틱 속도를 맞추고 게임 시간을 표시합니다), 개체 한계(`EngineLimits`), `useSystem(KEY, factory)`로 슬롯마다 시스템 하나(기본값은 `Standard*` 클래스: 공간 인덱스, 경로 탐색, 이동, 충돌, 시야, 경제, 채집, 요구 조건, 전투, 투사체, 생산, 명령, 트리거, 컴퓨터 플레이어. 같은 인터페이스의 클래스로 바꿀 수 있음), 확장 열(`StandardCombatSystem.addColumns` 등), 훅(`addHook`), 순서대로 틱 단계(`addTickPhase`). 팩토리는 게임마다 실행됩니다.
 
 기본값은 중립적이므로 모드가 값을 정합니다: 이동과 투사체의 `new MotionModel.Builder(directionCount)`(한 바퀴의 방향 수, 즉시 정지 속도, 회전 전 감속), `new StandardProductionSystem.Builder(capacity)`(비율이 없으면 비용 전액 환불, 건물은 체력이 가득 찬 채 시작), `StandardCombatSystem.Builder`(스플래시 비율과 최소 피해가 없으면 스플래시가 닿은 모든 유닛이 피해를 전부 받고, 공격이 피해를 주지 못할 수 있음).
 
 배치되고, 보고, 경로를 찾고, 움직이는 유닛에는 `TableUnitBounds`, 공간 인덱스, 경로 탐색, 이동, 충돌, 시야와 틱 단계 명령, 이동, 충돌, 시야가 필요합니다.
 
 ```java
-registration.getSimulation()
+registration.getGameDefinition()
         .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(new MotionModel.Builder(64).build()))
         .addTickPhase(MovementSystem.KEY, system -> (StandardMovementSystem) system);
 ```
@@ -303,7 +319,7 @@ plugins {
 | 컴파일 | 모드의 모든 소스 세트(빌드의 어느 프로젝트에 있든)를 플러그인 버전의 SC4J 모드 API, 곧 런타임이 제공하는 엔진 모듈 대상으로 컴파일. jar에는 넣지 않음 |
 | `processResources` | `sc4j-mod.json`에 `version`과 `engine`을 씀(3장) |
 | `jar` | `build/libs/<id>.jar`, 재현 가능(시간 기록 없음, 고정 순서, 중복이면 실패), `META-INF/`에 `LICENSE`와 `NOTICE`. `sc4j-mod.json`이 다른 id, 다른 버전, 없는 진입 클래스를 가리키면 실패 |
-| `run` | 플러그인 버전의 엔진 런타임에서 설치본의 사용자 데이터(없으면 `build/sc4j-run`)로 실행. `--args=--headless`, `--debug-jvm` |
+| `run` | 플러그인 버전의 엔진 런타임에서 설치본의 사용자 데이터(없으면 `build/sc4j-run`)로 실행. `--args='--task simulate'`, `--debug-jvm` |
 | `installMod` | jar를 `<install>/mods/`에 복사(Gradle 속성 `sc4j.install`) |
 | `sc4jMod` | `id`(선택, 매니페스트 `id`와 같아야 함. 빌드 태스크가 매니페스트를 쓰면 필요), `sourceSets`(jar에 더 넣을 소스 세트), `install`, `licenses`(`META-INF/`의 파일) |
 
@@ -344,15 +360,23 @@ for (String file : List.of("maps/first-field.json")) {
 
 바꾼 맵은 덮어쓰지 않고, 지운 맵은 다시 생깁니다. 그 뒤 `maps/`의 모든 `*.json`을 파일 이름 순서로 읽고, 올바르지 않은 맵은 경고와 함께 뺍니다. 새 맵은 고유한 `name`으로 `src/main/resources/<id>/seed/maps/`에 두고 목록에 넣습니다(`"maps/second-field.json"`). 시드를 바꿔도 이미 있는 복사본은 바뀌지 않으므로, 지우거나 다른 `--storage`로 실행합니다. 데모는 맵을 jar에서 읽고([`DemoMaps`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/map/DemoMaps.java)) 받은 맵을 그 옆에 둡니다.
 
-## 9. 헤드리스 러너
+## 9. 헤드리스 태스크
 
-`HeadlessRunner.run(ModRun, LaunchRequest)`이 `--headless` 실행입니다(창, 오디오, 입력 없음). `ModRun`은 실행이 받는 것으로 컨텍스트, 정체성, 게임 정의, 리소스 제공자, 형식, 서비스(`getServices().findBeaconLink()`)를 줍니다. `LaunchRequest`는 시작할 것으로 요청된 리플레이(`getReplay()`: 파일과 그 파일의 모드 형식을 가진 `ReplayRequest`)나 참가할 게임(`getJoin()`: 주소 `host:port`나 Beacon.Link 방 `beaconlink:<room id>`인 `JoinTarget`)을 줍니다.
+런타임의 `--task <name>`은 `HeadlessTask`를 실행합니다(창, 오디오, 입력 없음): `getName()`, `run(ModRun, LaunchRequest)`. 태스크의 인자는 `--` 뒤의 모드 인자입니다(`TaskArguments`가 읽고 모르는 인자는 거부합니다). `ModRun`은 실행이 받는 것으로 컨텍스트, 정체성, 게임 정의, 게임(`findGames()`), 리소스 제공자, 형식, 옵션, 서비스(`getServices().findBeaconLink()`)를 줍니다. `LaunchRequest`는 시작할 것으로 태스크(`getTask()`), 요청된 리플레이(`getReplay()`: 파일과 그 파일의 모드 형식을 가진 `ReplayRequest`)나 참가할 게임(`getJoin()`: 주소 `host:port`나 Beacon.Link 방 `beaconlink:<room id>`인 `JoinTarget`)을 줍니다.
 
-데모: [`DemoHeadlessRunner`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/DemoHeadlessRunner.java). `--map`은 컴퓨터 플레이어 둘의 게임을 진행하고 리플레이를 기록하며, `--replay`는 재생하고 체크포인트가 다르면 실패하고, `--tick-hashes`는 틱마다 해시를 씁니다. `--host`와 런타임의 `--join`, 그리고 `--seed <host:port>`와 함께 `--beaconlink-host`, `--beaconlink-join`은 네트워크 게임을 진행합니다.
+게임을 등록한 모드(`registerGames(definition -> new MyGames(...))`, `ModGames`: 맵, 컴퓨터 플레이어 게임의 설정, 설정의 게임, 게임의 끝과 결과, 설정 코덱, 커맨드, 로비 맵)는 엔진 기본 태스크(`engine.mod.task`)를 가집니다. 같은 이름의 자체 태스크는 기본 태스크를 대신합니다.
+
+| 태스크 | 인자 | 하는 일 |
+|---|---|---|
+| `simulate` | `--map`, `--seed`, `--ticks`, `--tick-hashes <file>`, `--outcome <file>`, `--record <file>` | 끝나거나 틱 수에 이를 때까지 컴퓨터 플레이어 게임 |
+| `play-replay` | 런타임 `--replay`, `--tick-hashes`, `--outcome` | 엔진 리플레이를 재생하고 체크포인트가 다르면 실패 |
+| `network-test` | `--map`, `--seed`, `--ticks`, `--rollback`, `--tick-hashes` | 한 프로세스에서 루프백 LAN 네트워크 둘로 호스트와 손님(`NetworkTestTask.play`는 어떤 `GameNetwork`든), 해시가 다르면 실패 |
+
+데모: [`DemoNetworkTask`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/DemoNetworkTask.java)(`network-game`). `--host`와 런타임의 `--join`, 그리고 `--seed <host:port>`와 함께 `--beaconlink-host`, `--beaconlink-join`은 런타임 둘의 데모 네트워크 게임을 진행합니다.
 
 ## 10. 클라이언트 화면
 
-모드 호스트는 클라이언트 플랫폼에서 창, 오디오, 입력을 열고, `FirstSceneFactory`로 첫 씬을 만들어 `SceneClient`(`getRun()`, `getLaunchRequest()`, `getPlatform()`, `Canvas`, `AudioMixer`, 커서 표면) 위에서 프레임을 실행합니다. 화면은 `ClientScene`(`open`, `update`, `draw`, `handleInput`, `close`)이며, `client.getScenes().replace(...)`로 바꾸고 `pushModal`로 팝업을 열고 `client.requestQuit()`로 끝냅니다.
+엔진의 `ClientShell`은 엔진 설정의 크기와 디스플레이 모드로 클라이언트 플랫폼에서 창, 오디오, 입력을 열고, 모드의 `ClientFactory`로 첫 씬을 만들어 `SceneClient`(`getRun()`, `getLaunchRequest()`, `getPlatform()`, `getDisplay()`, `Canvas`, `AudioMixer`, 커서 표면) 위에서 프레임을 실행합니다. `ClientDisplay`는 창(`getWindow()`)을 주고 디스플레이 모드, 창 모드 크기, 수직 동기화, 프레임 제한을 바꿉니다(`setDisplayMode`, `setWindowSize`, `setVsync`, `setFrameLimit`). 이것들과 인터페이스 크기, 볼륨은 엔진 설정이며 바뀌는 즉시 적용됩니다. 화면은 `ClientScene`(`open`, `update`, `draw`, `handleInput`, `close`)이며, `client.getScenes().replace(...)`로 바꾸고 `pushModal`로 팝업을 열고 `client.requestQuit()`로 끝냅니다.
 
 **게임 보여 주기**:
 
@@ -369,9 +393,9 @@ for (String file : List.of("maps/first-field.json")) {
 - `ClientPlatform`이 모든 장치를 고릅니다: `createHost()`(입력, 커서, 입력기, `getGraphicsDevice()`를 가진 창), `openAudio()`, `getSoundDecoder()`, `getVideoDecoder()`, `getTickClock()`, 선택적인 `getExtras()`(`PlatformExtras.findPointerSpeed()`, `findGammaControl(window)`). 애플리케이션이 고릅니다: 데스크톱은 `LwjglPlatform`과 `FfmpegVideoDecoder`(`ModHost`의 기본값, `ModHostOptions.setClientPlatform`), 테스트와 도구는 `HeadlessPlatform`.
 - `Canvas`는 인터페이스를 그립니다: 텍스처, `GlyphAtlas`의 `drawDistanceField` 글리프, 도형. 창이나 `RenderTarget`(`begin(target, width, height)`)에 그립니다.
 - 렌더러가 직접 그릴 때는 `GraphicsDevice`를 씁니다: `createTexture`(`TextureFormat`, `TextureSampling`), `createTextureArray`, `createTextureBuffer`, `createRenderTarget`(번호별 색 타깃), `createShaderProgram`(GLSL 3.30, 타입이 있는 유니폼 `getIntUniform`, `getFloatUniform`, `getVector2Uniform`, `getVector4Uniform`), `createVertexBuffer`(`VertexLayout`), 그다음 `beginPass(target)`: 뷰포트, 시저, `BlendMode`, `ColorMask`, `clear`, `setProgram`, `setTexture`, `draw`, `copyToTexture`, `end`. 로더 스레드는 `createSharedContext()`로 올립니다. OpenGL 호출은 필요 없습니다.
-- `HostWindow.setVsync(VsyncMode)`, `present()`. 오디오 스트림은 `StreamVoice`에서 재생되고, `MusicPlayer.fadeOut`은 `update`로 진행됩니다.
+- `HostWindow.setVsync(VsyncMode)`, `setWindowedSize`, `present()`(셸은 `ClientDisplay`로 호출). 오디오 스트림은 `StreamVoice`에서 재생되고, `MusicPlayer.fadeOut`은 `update`로 진행됩니다.
 
-**화면 밖 테스트**: `TestModHost`로 모드를 띄우고(18장), `host.getRun()`으로 무음 오디오 장치와 `ImageCanvas` 위의 `SceneClient`(헤드리스 플랫폼)를 만들어 `host.findFirstScene()`으로 시작하고, `client.handleInput`으로 입력을 보내고 `client.runFrame`을 실행합니다(데모: `DemoClientScenario`). `ImageIO.write(canvas.getImage(), "png", file)`로 그림을 저장합니다.
+**화면 밖 테스트**: `TestModHost`로 모드를 띄우고(18장), `host.getRun()`으로 무음 오디오 장치와 `ImageCanvas` 위의 `SceneClient`(헤드리스 플랫폼)를 만들어 `host.findClient()`로 시작하고, `client.handleInput`으로 입력을 보내고 `client.runFrame`을 실행합니다(데모: `DemoClientScenario`). `ImageIO.write(canvas.getImage(), "png", file)`로 그림을 저장합니다.
 
 ## 11. 컴퓨터 플레이어
 
@@ -418,7 +442,7 @@ for (String file : List.of("maps/first-field.json")) {
 - **참가**: `joinRoom(room, password)`는 `ParticipantChannel`을 엽니다: `CONNECTING` 다음 `OPEN`, 또는 `ChannelFailure`와 함께 `CLOSED`. `JOIN_REFUSED`에는 `JoinRefusal`이 따릅니다.
 - **플레이**: `new LinkNetwork(session)`은 세션의 `GameNetwork`입니다(`LinkOverlay` 위의 참가자 단위 데이터그램, 포트당 최대 1023바이트, 신뢰성 없음). 포트는 LAN과 같습니다. `NetworkLobby.host(room, network, ...)`와 `NetworkLobby.join(channel, network, ...)`는 LAN과 같은 로비와 게임을 줍니다.
 
-데모: `DemoLobby`, [`BeaconLinkScene`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/BeaconLinkScene.java), `DemoHeadlessRunner`.
+데모: `DemoLobby`, [`BeaconLinkScene`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/BeaconLinkScene.java), `DemoNetworkTask`.
 
 ### 14.2 Beacon.Link 커뮤니티
 
@@ -434,8 +458,8 @@ for (String file : List.of("maps/first-field.json")) {
 
 ## 15. 빌드, 설치, 실행
 
-- **설치**: jar를 `<install>/mods/`에 넣습니다. 런처는 `READY`, `WARNING`(고칠 설정), `ERROR`(망가진 jar나 매니페스트, 지원하지 않는 엔진 버전, 없는 그림, 중복 id)로 보여 줍니다.
-- **런타임**: `sc4j-runtime --mod <jar> [--install <dir>] [--settings <json>] [--storage <dir>] [--log <dir>] [--account <dir>] [--seeds <file>] [--seed <host:port>]... [--peers <file>] [--no-port-mapping] [--launcher-link <file>] [--translation-preset <id>] [--translation-device automatic|cpu] [--language <tag>] [--headless] [--replay <file>] [--join <host:port>|beaconlink:<room id>] [--tool <id>] [-- <mod or tool arguments>]`(`--help`). 종료 코드: 0 정상, 1 실행 실패, 2 명령줄이나 설정 오류, 3 모드 로드나 검증 실패이며, 끝까지 실행된 도구는 자기 종료 코드를 줍니다. 로그: `<install>/userdata/logs/<id>/sc4j.log`.
+- **설치**: jar를 `<install>/mods/`에 넣습니다. 런처는 `READY`, `WARNING`(고칠 설정), `ERROR`(망가진 jar나 매니페스트, 지원하지 않는 엔진 버전, 없는 그림, 중복 id, `requires`의 모드가 없거나 낮은 버전)로 보여 줍니다.
+- **런타임**: `sc4j-runtime --mod <jar> [--install <dir>] [--settings <json>] [--storage <dir>] [--log <dir>] [--account <dir>] [--seeds <file>] [--seed <host:port>]... [--peers <file>] [--no-port-mapping] [--launcher-link <file>] [--translation-preset <id>] [--translation-device automatic|cpu] [--language <tag>] [--task <name>] [--replay <file>] [--join <host:port>|beaconlink:<room id>] [--tool <id>] [-- <mod or tool arguments>]`(`--help`). 종료 코드: 0 정상, 1 실행 실패, 2 명령줄이나 설정 오류, 3 모드 로드나 검증 실패이며, 끝까지 실행된 도구는 자기 종료 코드를 줍니다. 명령줄과 종료 코드는 `sc4j-runtime-link` 모듈의 한 계약(`RuntimeArguments`, `RuntimeExitCode`)이며 런처가 쓰고 런타임이 읽습니다. 로그: `<install>/userdata/logs/<id>/sc4j.log`.
 - **런처**: 모드의 설정, 저장 폴더, 로그 폴더와 런처의 표시 언어(`--language`)로 런타임을 시작합니다.
 - **모드 도구**: `SC4J.bat tool <mod id> <tool id> [arguments]`(Linux와 macOS는 `SC4J`, Windows 콘솔은 `SC4J-cli.exe`)는 호출한 곳의 현재 폴더에서 `--tool <tool id> -- <arguments>`로 런타임을 시작합니다. 런타임은 게임처럼 모드를 로드하고 클라이언트 대신 모드가 등록한 `ModTool`(`int run(ModRun, List<String>)`)을 실행합니다. 도구의 인수는 모드의 인수가 아니며(`ModContext.getArguments()`는 빈 목록), 반환값이 종료 코드입니다. `tool`은 설치된 모드의 도구를 설명과 함께, `tool <mod id>`는 한 모드의 도구를 보여 줍니다.
 
@@ -456,19 +480,18 @@ for (String file : List.of("maps/first-field.json")) {
 ## 18. 모드 테스트
 
 - 테스트 프로세스 안: `testImplementation testFixtures('org.fogofwarlabs.sc4j:sc4j-engine:<version>')`이 `TestModHost`를 줍니다. `TestModHost.open(TestModHost.readManifest(MyMod.class), new MyMod(), folder, arguments...)`는 임시 폴더를 설치본으로 삼아 엔진의 `ModHost`로 모드를 띄웁니다(jar도 가짜 구현도 없음). 그다음 `host.launch(...)`, `host.runTool(...)`이나 화면 밖 클라이언트(10장)를 씁니다. `ModHost.open(JarModSource.read(jar), TestModHost.createOptions(folder).build())`는 빌드한 jar를 런타임처럼 자체 클래스 로더에서 띄웁니다.
-- 테스트 프로세스 밖: jar를 임시 설치본에 설치하고, 런타임을 헤드리스로 두 번, 리플레이로 한 번 실행해 틱 해시를 비교합니다.
+- 테스트 프로세스 밖: jar를 임시 설치본에 설치하고 `--task simulate`를 두 번(`--record` 한 번), 그 리플레이로 `--task play-replay`를 실행해 틱 해시를 비교합니다. `--task network-test`는 한 프로세스에서 네트워크 게임을 확인합니다.
 - 배포되는 테스트 픽스처([API 정책](api-policy.ko.md#1-api란)): `TestModHost`(`sc4j-engine`), `RecordingCommunitySession`, `RecordingBeaconLink`(`sc4j-engine-net`), 127.0.0.1에서 NAT를 에뮬레이션하는 `ClientScenario`(`sc4j-beaconlink`), `FakeInstallationRecords`(`sc4j-install`).
 - 이 저장소 안: `TestModHost`로 띄운 데모와 그 jar(`DemoModTest`), 화면 밖 클라이언트(`DemoClientScenario`), 런타임 JVM 둘(`determinismCheck`).
 
-## 19. 모드가 실행되는 두 방식
+## 19. 하나의 애플리케이션 모델
 
-모드는 `load`에서 둘 중 하나를 등록합니다. 둘 다 등록하면 `IllegalStateException`이 발생합니다.
+프로세스는 엔진이 가집니다. 모드는 부품을 등록하며 루프나 `main`을 두지 않습니다.
 
-| | 엔진 씬 | 자체 애플리케이션 |
-|---|---|---|
-| 등록 | `registerFirstScene(FirstSceneFactory)`, `registerHeadlessRunner(HeadlessRunner)` | `registerApplication(ModApplication)` |
-| 창 실행 | 모드 호스트가 클라이언트 플랫폼에서 창, 캔버스, 오디오, 커서, 입력을 열고 `ClientHost` 위에서 `WindowClient`(`HostApplication`: 이벤트 폴링, 씬에 입력 전달, `SceneClient` 프레임 실행, 수직 동기화로 표시)를 실행 | 모드 호스트가 `ModApplication.run(ModRun, LaunchRequest)`을 호출하고, 모드가 창, 캔버스, 오디오, 커서를 열고 `ClientPlatform.createHost()`, `createWindow`, `ClientHost.run`으로 자기 `HostApplication`(`runFrame`, `getFrameRateLimit`)을 실행 |
-| `--headless` | `HeadlessRunner` | `isHeadlessCapable()`이면 같은 `run` |
-| 사용 | 첫 모드, 데모 | 자체 프레임 루프를 가진 모드 |
+| 실행 | 실행되는 것 |
+|---|---|
+| 창(`--task` 없음) | 클라이언트 플랫폼 위의 `ClientShell`: 엔진 설정으로 연 창과 장치, `SceneClient` 위의 모드 `ClientFactory` 씬, 설정의 수직 동기화와 프레임 제한 아래 `ClientHost.run`의 프레임 |
+| `--task <name>` | 그 이름의 모드 `HeadlessTask`, 없으면 게임을 등록한 모드의 엔진 기본 태스크 |
+| `--tool <id>` | 모드의 `ModTool` |
 
-모드가 프레임 루프를 직접 가져야 하지 않으면 엔진 씬을 씁니다.
+클라이언트가 없는 모드는 헤드리스 태스크만 실행하고, 게임이 없는 모드는 자체 태스크만 가집니다.

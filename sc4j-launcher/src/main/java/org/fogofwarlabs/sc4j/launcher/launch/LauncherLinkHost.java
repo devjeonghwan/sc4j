@@ -2,9 +2,9 @@ package org.fogofwarlabs.sc4j.launcher.launch;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
-import org.fogofwarlabs.sc4j.launcher.link.LauncherLinkAddress;
-import org.fogofwarlabs.sc4j.launcher.link.LauncherLinkServer;
-import org.fogofwarlabs.sc4j.launcher.link.LinkRequestHandler;
+import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress;
+import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkServer;
+import org.fogofwarlabs.sc4j.runtime.link.LinkRequestHandler;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

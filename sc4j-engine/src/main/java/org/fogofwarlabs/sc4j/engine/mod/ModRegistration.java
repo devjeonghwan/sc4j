@@ -1,58 +1,69 @@
 package org.fogofwarlabs.sc4j.engine.mod;
 
-import org.fogofwarlabs.sc4j.engine.client.app.FirstSceneFactory;
+import org.fogofwarlabs.sc4j.engine.client.app.ClientFactory;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Receives what a mod adds to the engine during {@link Mod#load}. The mod host closes the registration when {@link Mod#load} returns; later
  * calls fail.
  * <p>
- * The mod registers its simulation ({@link #getSimulation()}: random generator, limits, systems, tick phases and
- * extension columns), its content ({@link #getContent()}: types, definitions, table columns and modifiers), how it runs, the
- * {@link ResourceProvider} of its resources, the formats of its replays and saved games, the code of the tools its manifest declares, and may add data
- * to its identity.
+ * The mod registers the definition of its games ({@link #getGameDefinition()}: random generator, limits, systems, tick phases and extension
+ * columns), its content ({@link #getContent()}: types, definitions, table columns and modifiers), the {@link ResourceProvider} of its
+ * resources, the formats of its replays and saved games, how the engine creates its games ({@link #registerGames}), its client
+ * ({@link #registerClient}), its own headless tasks ({@link #registerHeadlessTask}), its in-game options ({@link #registerOptions}), the code of
+ * the tools its manifest declares, and may add data to its identity.
  * <p>
- * How it runs: an engine-only mod registers the first scene of its client ({@link #registerFirstScene}), which the mod host opens on its
- * own window and main loop, and a {@link HeadlessRunner} for {@code --headless} runs ({@link #registerHeadlessRunner}). A mod with its own
- * application loop registers a {@link ModApplication} instead ({@link #registerApplication}); a mod registers either the application or the
- * first scene and headless runner, not both.
+ * How it runs: the engine owns the process. A run with a window opens the client's first scene on the engine's {@link
+ * org.fogofwarlabs.sc4j.engine.client.app.ClientShell}; a headless run ({@code --task}) runs a named task: one of the mod's own, or one of the
+ * engine's defaults ({@link org.fogofwarlabs.sc4j.engine.mod.task}) for a mod that registered its games.
  */
 public interface ModRegistration {
     /**
-     * Registers the application the mod host runs after the registration is closed, for a mod with its own application loop. A
-     * mod registers at most one, and then neither a first scene nor a headless runner.
+     * Registers the factory of the mod's client: the mod host opens the window and the devices on the engine's client shell, creates the first
+     * scene and runs the main loop. A mod registers at most one; without one it runs headless tasks only.
      *
-     * @param application the application
-     * @throws IllegalStateException if the registration is closed, or an application, a first scene or a headless runner is already registered
+     * @param factory the factory of the client's first scene
+     * @throws IllegalStateException if the registration is closed or a client is already registered
      */
-    void registerApplication(@NotNull ModApplication application);
+    void registerClient(@NotNull ClientFactory factory);
 
     /**
-     * Registers the factory of the first scene of the mod's client: the mod host opens the window and the devices, creates the scene and
-     * runs its own main loop ({@link org.fogofwarlabs.sc4j.engine.client.app.WindowClient}). A mod registers at most one.
+     * Registers a headless task of the mod. A task of the name of an engine default task replaces it for this mod.
      *
-     * @param factory the factory of the first scene
-     * @throws IllegalStateException if the registration is closed, or a first scene or an application is already registered
+     * @param task the task
+     * @throws IllegalArgumentException if the task's name is not lower case letters and digits separated by single hyphens
+     * @throws IllegalStateException    if the registration is closed or a task of the name is already registered
      */
-    void registerFirstScene(@NotNull FirstSceneFactory factory);
+    void registerHeadlessTask(@NotNull HeadlessTask task);
 
     /**
-     * Registers the runner of the mod's {@code --headless} runs. A mod registers at most one; without one it cannot run headless.
+     * Registers how the engine creates the mod's games, which the engine's default headless tasks need. A mod registers at most one.
      *
-     * @param runner the runner
-     * @throws IllegalStateException if the registration is closed, or a headless runner or an application is already registered
+     * @param factory the factory of the mod's games, called once the game definition is built
+     * @throws IllegalStateException if the registration is closed or the games are already registered
      */
-    void registerHeadlessRunner(@NotNull HeadlessRunner runner);
+    void registerGames(@NotNull ModGames.Factory factory);
+
+    /**
+     * Registers the mod's in-game options: settings of the same model as the pre-run settings, which the mod's options screen changes and the
+     * mod host keeps in the mod's options file ({@link org.fogofwarlabs.sc4j.install.ModFiles#getOptionsFile()}). The run holds their values
+     * ({@link ModRun#getOptions()}). A mod registers at most one schema; its keys differ from the pre-run and engine settings.
+     *
+     * @param options the schema of the options, every option with a default
+     * @throws IllegalStateException if the registration is closed or options are already registered
+     */
+    void registerOptions(@NotNull SettingsSchema options);
 
     /**
      * Registers the code of a command line tool that the manifest declares ({@code tools}); the mod host runs it on request instead of a
-     * client or headless runner.
+     * client or headless task.
      *
      * @param toolId the tool id, an entry of the manifest's {@code tools}
      * @param tool   the tool
@@ -108,16 +119,16 @@ public interface ModRegistration {
      * @return the open definition builder of the mod's games
      * @throws IllegalStateException if the registration is closed
      */
-    GameDefinition.@NotNull Builder getSimulation();
+    GameDefinition.@NotNull Builder getGameDefinition();
 
     /**
-     * Returns the content of the mod's games, part of the simulation: the mod registers its types with their
-     * definitions, the extension columns of the type tables and the stat modifiers, in a fixed order.
+     * Returns the content of the mod's games, part of the game definition: the mod registers its types with their definitions, the extension
+     * columns of the type tables and the stat modifiers, in a fixed order.
      *
      * @return the open content registry of the mod's games
      * @throws IllegalStateException if the registration is closed
      */
     default @NotNull ContentRegistry getContent() {
-        return this.getSimulation().getContent();
+        return this.getGameDefinition().getContent();
     }
 }

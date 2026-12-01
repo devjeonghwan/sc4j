@@ -175,4 +175,21 @@ final class SettingsSchemaTest {
 
         Assertions.assertEquals(List.of(ProblemCode.VALUE_DIRECTORY), result.getProblems().stream().map(ValidationProblem::getCode).toList());
     }
+
+    @Test
+    void read_should_refuse_the_key_of_an_engine_setting_and_merge_should_follow_with_the_engine_settings() throws IOException {
+        ValidationResult.Builder problems = new ValidationResult.Builder();
+        String json = """
+                      [{"key": "vsync", "type": "boolean", "label": {"en": "Sync"}}]
+                      """;
+        SettingsSchema refused = SettingsSchema.read((List<?>) JsonReader.parse(json.getBytes(StandardCharsets.UTF_8)), "settings", problems);
+        SettingsSchema merged = readValid(SCHEMA).merge(EngineSettings.SCHEMA);
+
+        Assertions.assertTrue(problems.build().hasProblem(ProblemCode.SETTING_DUPLICATE));
+        Assertions.assertTrue(refused.getDefinitions().isEmpty());
+        Assertions.assertEquals("folder", merged.getDefinitions().getFirst().getName());
+        Assertions.assertSame(EngineSettings.SCHEMA.findDefinition(EngineSettings.VSYNC), merged.findDefinition(EngineSettings.VSYNC));
+        Assertions.assertNull(merged.findDefinition(SettingKey.of("vsync", Boolean.class)));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> EngineSettings.SCHEMA.merge(EngineSettings.SCHEMA));
+    }
 }

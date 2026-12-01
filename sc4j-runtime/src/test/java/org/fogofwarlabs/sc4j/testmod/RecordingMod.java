@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -72,8 +73,11 @@ public final class RecordingMod implements Mod {
         this.closedFile = context.getFiles().resolve(CLOSED_FILE);
 
         registration.addIdentityData(context.getManifest().getId().getBytes(StandardCharsets.UTF_8));
-        registration.getSimulation().setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).build());
-        registration.registerApplication(new RecordingApplication(context.getSettings().getBoolean(HEADLESS_SETTING)));
+        registration.getGameDefinition().setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).build());
+        if (context.getSettings().get(SettingKey.of(HEADLESS_SETTING, Boolean.class))) {
+            registration.registerHeadlessTask(new TestTask(new RecordingTask()));
+        }
+
         registration.registerTool(ECHO_TOOL, RecordingMod::echo);
 
         CommandRegistry<CommandType<?>> commands = new CommandRegistry<>(0);

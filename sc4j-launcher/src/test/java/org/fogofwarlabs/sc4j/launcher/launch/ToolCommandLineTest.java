@@ -53,7 +53,7 @@ final class ToolCommandLineTest {
                                         "-XX:-UsePerfData", "-Djava.io.tmpdir=" + runtime + "/.cache/tmp", "-cp", runtime + "/lib/*", "main.Main",
                                         "--install", root.toString(),
                                         "--mod", jar.toString(),
-                                        "--settings", userData.resolve("settings").resolve("my-mod.json").toString(),
+                                        "--settings", userData.resolve("mods").resolve("my-mod").resolve("settings.json").toString(),
                                         "--storage", userData.resolve("mods").resolve("my-mod").toString(),
                                         "--log", userData.resolve("logs").resolve("my-mod").toString(),
                                         "--tool", "script", "--", "check", "my folder"),

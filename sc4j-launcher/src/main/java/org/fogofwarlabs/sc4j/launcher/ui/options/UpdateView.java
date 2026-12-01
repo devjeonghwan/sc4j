@@ -55,18 +55,18 @@ public final class UpdateView {
 
         this.texts  = texts;
         this.source = new TextField(source);
-        this.check  = ComponentUtils.createSmallButton(texts.get("update.check"), ButtonRole.SECONDARY);
-        this.status = ComponentUtils.createLabel("");
-        this.update = ComponentUtils.createButton(texts.get("update.start"), ButtonRole.PRIMARY);
+        this.check  = ButtonUtils.createSmallButton(texts.get("update.check"), ButtonRole.SECONDARY);
+        this.status = LabelUtils.createLabel("");
+        this.update = ButtonUtils.createButton(texts.get("update.start"), ButtonRole.PRIMARY);
 
-        ComponentUtils.setControlWidth(this.source, ControlWidth.L);
+        ControlWidth.L.applyTo(this.source);
         this.check.setOnAction(event -> actions.onCheck(this.source.getText()));
         this.update.setOnAction(event -> actions.onUpdate());
 
-        versionLine = ComponentUtils.createRow(Spacing.XS, ComponentUtils.createLabel(version), this.status);
+        versionLine = LayoutUtils.createRow(Spacing.XS, LabelUtils.createLabel(version), this.status);
 
-        this.versionField = ComponentUtils.createField(texts.get("update.version"), ComponentUtils.createRow(Spacing.M, versionLine, this.update));
-        this.sourceField  = ComponentUtils.createField(texts.get("update.source"), this.source);
+        this.versionField = LayoutUtils.createField(texts.get("update.version"), LayoutUtils.createRow(Spacing.M, versionLine, this.update));
+        this.sourceField  = LayoutUtils.createField(texts.get("update.source"), this.source);
 
         this.showStatus(null, Tone.NEUTRAL, false);
     }

@@ -50,6 +50,16 @@ public interface HostWindow extends AutoCloseable {
     void setDisplayMode(@NotNull DisplayMode mode, int defaultWidth, int defaultHeight);
 
     /**
+     * Sets the size of the window in windowed mode, in the units of the window's size ({@link WindowSettings#isScaledToMonitor}): a window in
+     * windowed mode takes it at once, a fullscreen or borderless window when it returns to windowed mode.
+     *
+     * @param width  the width of the content area
+     * @param height the height of the content area
+     * @throws IllegalArgumentException if a size is not positive
+     */
+    void setWindowedSize(int width, int height);
+
+    /**
      * Sets how presented frames wait for the display when it differs from the applied mode. An adaptive request falls back to
      * {@link VsyncMode#ON} when the platform cannot tear late frames.
      *

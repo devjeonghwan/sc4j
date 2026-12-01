@@ -17,7 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Represents a settings value file, a mod's {@code userdata/settings/<modId>.json} or the shared
+ * Represents a settings value file, a mod's {@code userdata/mods/<modId>/settings.json} or the shared
  * {@code userdata/shared-settings.json}: the launcher writes the values of the form, the runtime reads them before it validates
  * them against the mod's schema.
  * <p>
@@ -45,7 +45,7 @@ public final class SettingValuesFile {
     /**
      * Creates a {@link SettingValuesFile} instance.
      *
-     * @param path the file path, such as {@code <install>/userdata/settings/my-mod.json}
+     * @param path the file path, such as {@code <install>/userdata/mods/my-mod/settings.json}
      */
     public SettingValuesFile(@NotNull Path path) {
         this.path = path;

@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.translate.service.link;
 
-import org.fogofwarlabs.sc4j.launcher.link.LinkRequestHandler;
+import org.fogofwarlabs.sc4j.runtime.link.LinkRequestHandler;
 import org.fogofwarlabs.sc4j.translate.TranslationRequest;
 import org.fogofwarlabs.sc4j.translate.Translator;
 import org.jetbrains.annotations.NotNull;

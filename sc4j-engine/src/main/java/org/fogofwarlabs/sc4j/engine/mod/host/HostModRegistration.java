@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.mod.host;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.client.app.FirstSceneFactory;
+import org.fogofwarlabs.sc4j.engine.client.app.ClientFactory;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.mod.*;
@@ -9,26 +9,28 @@ import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.regex.Pattern;
 
 /**
  * Collects what a mod registers during {@link Mod#load} until the host closes the registration.
  */
 final class HostModRegistration implements ModRegistration {
+    private static final @NotNull Pattern TASK_NAME_PATTERN = Pattern.compile("[a-z0-9]+(-[a-z0-9]+)*");
+
     private final @NotNull ModManifest manifest;
 
-    private @Nullable ModApplication application;
-    private @Nullable FirstSceneFactory firstScene;
-    private @Nullable HeadlessRunner headlessRunner;
+    private @Nullable ClientFactory client;
+    private final @NotNull Map<@NotNull String, @NotNull HeadlessTask> tasks;
+    private ModGames.@Nullable Factory games;
+    private @NotNull SettingsSchema options;
 
     private final @NotNull List<byte @NotNull []> identityData;
-    private final GameDefinition.@NotNull Builder simulation;
+    private final GameDefinition.@NotNull Builder gameDefinition;
     private @Nullable ResourceProvider resourceProvider;
     private final @NotNull List<@NotNull GameFileFormatFactory> replayFormats;
     private final @NotNull List<@NotNull GameFileFormatFactory> saveFormats;
@@ -44,12 +46,13 @@ final class HostModRegistration implements ModRegistration {
     HostModRegistration(@NotNull ModManifest manifest) {
         this.manifest = manifest;
 
-        this.application    = null;
-        this.firstScene     = null;
-        this.headlessRunner = null;
+        this.client  = null;
+        this.tasks   = new LinkedHashMap<>();
+        this.games   = null;
+        this.options = SettingsSchema.EMPTY;
 
         this.identityData     = new ArrayList<>();
-        this.simulation       = new GameDefinition.Builder();
+        this.gameDefinition   = new GameDefinition.Builder();
         this.resourceProvider = null;
         this.replayFormats    = new ArrayList<>();
         this.saveFormats      = new ArrayList<>();
@@ -59,24 +62,31 @@ final class HostModRegistration implements ModRegistration {
     }
 
     /**
-     * @return the registered application, or {@code null} when the mod registered none
+     * @return the registered factory of the client, or {@code null} when the mod registered none
      */
-    @Nullable ModApplication getApplication() {
-        return this.application;
+    @Nullable ClientFactory getClient() {
+        return this.client;
     }
 
     /**
-     * @return the registered factory of the first scene, or {@code null} when the mod registered none
+     * @return the registered headless tasks by name, in registration order
      */
-    @Nullable FirstSceneFactory getFirstScene() {
-        return this.firstScene;
+    @NotNull Map<@NotNull String, @NotNull HeadlessTask> getTasks() {
+        return Collections.unmodifiableMap(new LinkedHashMap<>(this.tasks));
     }
 
     /**
-     * @return the registered headless runner, or {@code null} when the mod registered none
+     * @return the registered factory of the games, or {@code null} when the mod registered none
      */
-    @Nullable HeadlessRunner getHeadlessRunner() {
-        return this.headlessRunner;
+    ModGames.@Nullable Factory getGames() {
+        return this.games;
+    }
+
+    /**
+     * @return the registered schema of the in-game options, empty when the mod registered none
+     */
+    @NotNull SettingsSchema getOptions() {
+        return this.options;
     }
 
     /**
@@ -116,67 +126,85 @@ final class HostModRegistration implements ModRegistration {
 
 
     /**
-     * Registers the application the mod host runs after the registration is closed, for a mod with its own application loop. A
-     * mod registers at most one, and then neither a first scene nor a headless runner.
+     * Registers the factory of the mod's client: the mod host opens the window and the devices on the engine's client shell, creates the first
+     * scene and runs the main loop. A mod registers at most one; without one it runs headless tasks only.
      *
-     * @param application the application
-     * @throws IllegalStateException if the registration is closed, or an application, a first scene or a headless runner is already registered
+     * @param factory the factory of the client's first scene
+     * @throws IllegalStateException if the registration is closed or a client is already registered
      */
     @Override
-    public void registerApplication(@NotNull ModApplication application) {
+    public void registerClient(@NotNull ClientFactory factory) {
         this.requireOpen();
 
-        if (this.application != null) {
-            throw Exceptions.newIllegalStateException("The mod already registered an application.");
+        if (this.client != null) {
+            throw Exceptions.newIllegalStateException("The mod already registered its client.");
         }
 
-        if (this.firstScene != null || this.headlessRunner != null) {
-            throw Exceptions.newIllegalStateException("The mod registered its first scene or headless runner; it runs no own application.");
-        }
-
-        this.application = application;
+        this.client = factory;
     }
 
     /**
-     * Registers the factory of the first scene of the mod's client: the mod host opens the window and the devices, creates the scene and
-     * runs its own main loop ({@link org.fogofwarlabs.sc4j.engine.client.app.WindowClient}). A mod registers at most one.
+     * Registers a headless task of the mod. A task of the name of an engine default task replaces it for this mod.
      *
-     * @param factory the factory of the first scene
-     * @throws IllegalStateException if the registration is closed, or a first scene or an application is already registered
+     * @param task the task
+     * @throws IllegalArgumentException if the task's name is not lower case letters and digits separated by single hyphens
+     * @throws IllegalStateException    if the registration is closed or a task of the name is already registered
      */
     @Override
-    public void registerFirstScene(@NotNull FirstSceneFactory factory) {
+    public void registerHeadlessTask(@NotNull HeadlessTask task) {
         this.requireOpen();
 
-        if (this.firstScene != null) {
-            throw Exceptions.newIllegalStateException("The mod already registered its first scene.");
+        String name = task.getName();
+
+        if (!TASK_NAME_PATTERN.matcher(name).matches()) {
+            throw Exceptions.newIllegalArgumentException("Invalid task name {0}: expected lower case letters and digits separated by single hyphens.",
+                                                         name);
         }
 
-        this.requireNoApplication();
-        this.firstScene = factory;
+        if (this.tasks.putIfAbsent(name, task) != null) {
+            throw Exceptions.newIllegalStateException("The mod already registered its task {0}.", name);
+        }
     }
 
     /**
-     * Registers the runner of the mod's {@code --headless} runs. A mod registers at most one; without one it cannot run headless.
+     * Registers how the engine creates the mod's games, which the engine's default headless tasks need. A mod registers at most one.
      *
-     * @param runner the runner
-     * @throws IllegalStateException if the registration is closed, or a headless runner or an application is already registered
+     * @param factory the factory of the mod's games, called once the game definition is built
+     * @throws IllegalStateException if the registration is closed or the games are already registered
      */
     @Override
-    public void registerHeadlessRunner(@NotNull HeadlessRunner runner) {
+    public void registerGames(ModGames.@NotNull Factory factory) {
         this.requireOpen();
 
-        if (this.headlessRunner != null) {
-            throw Exceptions.newIllegalStateException("The mod already registered a headless runner.");
+        if (this.games != null) {
+            throw Exceptions.newIllegalStateException("The mod already registered its games.");
         }
 
-        this.requireNoApplication();
-        this.headlessRunner = runner;
+        this.games = factory;
+    }
+
+    /**
+     * Registers the mod's in-game options: settings of the same model as the pre-run settings, which the mod's options screen changes and the
+     * mod host keeps in the mod's options file ({@link org.fogofwarlabs.sc4j.install.ModFiles#getOptionsFile()}). The run holds their values
+     * ({@link ModRun#getOptions()}). A mod registers at most one schema; its keys differ from the pre-run and engine settings.
+     *
+     * @param options the schema of the options, every option with a default
+     * @throws IllegalStateException if the registration is closed or options are already registered
+     */
+    @Override
+    public void registerOptions(@NotNull SettingsSchema options) {
+        this.requireOpen();
+
+        if (!this.options.getDefinitions().isEmpty()) {
+            throw Exceptions.newIllegalStateException("The mod already registered its options.");
+        }
+
+        this.options = options;
     }
 
     /**
      * Registers the code of a command line tool that the manifest declares ({@code tools}); the mod host runs it on request instead of a
-     * client or headless runner.
+     * client or headless task.
      *
      * @param toolId the tool id, an entry of the manifest's {@code tools}
      * @param tool   the tool
@@ -260,34 +288,27 @@ final class HostModRegistration implements ModRegistration {
 
     /**
      * Returns the definition of the mod's games, open while the registration is open: the mod sets its random generator,
-     * limits, slot policies, extension columns, systems and frame phases on it. The mod host builds the definition when
+     * limits, slot policies, extension columns, systems and tick phases on it. The mod host builds the definition when
      * the registration is closed and hands it to the mod's run ({@link ModRun#getGameDefinition()}).
      *
      * @return the open definition builder of the mod's games
      * @throws IllegalStateException if the registration is closed
      */
     @Override
-    public GameDefinition.@NotNull Builder getSimulation() {
+    public GameDefinition.@NotNull Builder getGameDefinition() {
         this.requireOpen();
 
-        return this.simulation;
+        return this.gameDefinition;
     }
 
     /**
-     * Builds the definition of the mod's games from what the mod registered; the first call closes the simulation
-     * registration.
+     * Builds the definition of the mod's games from what the mod registered; the first call closes the game definition.
      *
      * @return the definition
-     * @throws IllegalStateException if a frame phase names a system the mod did not register
+     * @throws IllegalStateException if a tick phase names a system the mod did not register
      */
     @NotNull GameDefinition buildGameDefinition() {
-        return this.simulation.build();
-    }
-
-    private void requireNoApplication() {
-        if (this.application != null) {
-            throw Exceptions.newIllegalStateException("The mod registered its own application; it registers no first scene or headless runner.");
-        }
+        return this.gameDefinition.build();
     }
 
     private void requireOpen() {

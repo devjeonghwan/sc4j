@@ -54,7 +54,17 @@ final class ModHostTest {
         @Override
         public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
             this.events.add("load " + context.getLocale() + " " + context.getArguments() + " " + Files.isDirectory(context.getFiles().getStorageDirectory()));
-            registration.registerHeadlessRunner((run, request) -> this.events.add("headless " + run.getIdentity().getModId() + " " + request.getJoin()));
+            registration.registerHeadlessTask(new HeadlessTask() {
+                @Override
+                public @NotNull String getName() {
+                    return "record";
+                }
+
+                @Override
+                public void run(@NotNull ModRun run, @NotNull LaunchRequest request) {
+                    RecordingMod.this.events.add("task " + run.getIdentity().getModId() + " " + request.getJoin());
+                }
+            });
             registration.registerTool("count", (run, arguments) -> arguments.size());
         }
 
@@ -68,7 +78,7 @@ final class ModHostTest {
     void open_should_load_the_mod_and_close_it_after_its_launch(@TempDir @NotNull Path directory) throws ManifestException, ModException,
                                                                                                          IOException, SettingValuesException {
         List<String> events = new ArrayList<>();
-        LaunchRequest request = new LaunchRequest.Builder().setHeadless(true).setJoin(JoinTarget.parse("localhost:6112")).build();
+        LaunchRequest request = new LaunchRequest.Builder().setTask("record").setJoin(JoinTarget.parse("localhost:6112")).build();
 
         try (ModHost host = TestModHost.open(parseManifest(MANIFEST), new RecordingMod(events), directory, "--fast")) {
             ModRun run = host.getRun();
@@ -81,8 +91,10 @@ final class ModHostTest {
 
             host.launch(request);
 
-            Assertions.assertEquals("headless recording localhost:6112", events.getLast());
+            Assertions.assertEquals("task recording localhost:6112", events.getLast());
+            Assertions.assertEquals(List.of("record"), host.getTaskNames(), "a mod without games has no default task");
             Assertions.assertThrows(ModException.class, () -> host.launch(LaunchRequest.CLIENT), "the mod has no client");
+            Assertions.assertThrows(ModException.class, () -> host.launch(new LaunchRequest.Builder().setTask("simulate").build()));
         }
 
         Assertions.assertEquals("close", events.getLast());

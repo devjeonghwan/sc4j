@@ -64,9 +64,10 @@ public final class org.fogofwarlabs.sc4j.install.ModFiles {
   public org.fogofwarlabs.sc4j.install.ModFiles withStorageDirectory(java.nio.file.Path);
   public static final java.lang.String CACHE_FOLDER = "cache";
   public static final java.lang.String MAPS_FOLDER = "maps";
-  public static final java.lang.String OPTIONS_FILE = "sc4j-settings.json";
+  public static final java.lang.String OPTIONS_FILE = "options.json";
   public static final java.lang.String REPLAYS_FOLDER = "replays";
   public static final java.lang.String SAVES_FOLDER = "saves";
+  public static final java.lang.String SETTINGS_FILE = "settings.json";
 }
 
 public final class org.fogofwarlabs.sc4j.install.TranslationFiles {

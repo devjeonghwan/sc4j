@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.testmod;
 
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.mod.Mod;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
@@ -65,7 +65,7 @@ public final class InvalidSimulationMod implements Mod {
      */
     @Override
     public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
-        registration.getSimulation().addTickPhase(IDLE);
+        registration.getGameDefinition().addTickPhase(IDLE);
     }
 
     /**

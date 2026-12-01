@@ -87,9 +87,9 @@ public final class ModHostOptions {
         }
 
         /**
-         * Sets the mod's pre-run settings instead of the values saved in its settings files.
+         * Sets the run's settings instead of the values saved in the mod's settings files.
          *
-         * @param settings the validated settings
+         * @param settings the validated values of the manifest's run settings ({@link org.fogofwarlabs.sc4j.manifest.ModManifest#getRunSettings()})
          * @return this builder
          */
         public @NotNull Builder setSettings(@NotNull SettingValues settings) {

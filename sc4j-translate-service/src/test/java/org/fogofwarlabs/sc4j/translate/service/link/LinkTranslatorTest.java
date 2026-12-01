@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.translate.service.link;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.launcher.link.LauncherLinkAddress;
-import org.fogofwarlabs.sc4j.launcher.link.LauncherLinkClient;
-import org.fogofwarlabs.sc4j.launcher.link.LauncherLinkServer;
-import org.fogofwarlabs.sc4j.launcher.link.SocketTempDirFactory;
+import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress;
+import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkClient;
+import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkServer;
+import org.fogofwarlabs.sc4j.runtime.link.SocketTempDirFactory;
 import org.fogofwarlabs.sc4j.translate.*;
 import org.fogofwarlabs.sc4j.translate.service.FakeTranslationPreset;
 import org.fogofwarlabs.sc4j.translate.service.TranslationService;

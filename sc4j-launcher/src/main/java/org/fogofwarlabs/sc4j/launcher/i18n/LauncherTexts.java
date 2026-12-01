@@ -178,7 +178,7 @@ public final class LauncherTexts {
      * @param definition the setting the value belongs to
      * @return the localized message
      */
-    public @NotNull String describeSettingProblem(@NotNull ValidationProblem problem, @NotNull SettingDefinition definition) {
+    public @NotNull String describeSettingProblem(@NotNull ValidationProblem problem, @NotNull SettingDefinition<?> definition) {
         LocalizedText message = problem.getMessage();
 
         if (message != null) {

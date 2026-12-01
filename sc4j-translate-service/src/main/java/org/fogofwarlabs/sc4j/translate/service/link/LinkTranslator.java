@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.translate.service.link;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.launcher.link.LauncherLinkClient;
+import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkClient;
 import org.fogofwarlabs.sc4j.translate.Translation;
 import org.fogofwarlabs.sc4j.translate.TranslationRequest;
 import org.fogofwarlabs.sc4j.translate.TranslationStatus;

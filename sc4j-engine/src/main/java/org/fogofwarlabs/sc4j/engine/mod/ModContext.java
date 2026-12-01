@@ -59,7 +59,11 @@ public final class ModContext {
     }
 
     /**
-     * @return the validated values of the pre-run settings the launcher saved, with the defaults of the settings that have none
+     * Returns the run's settings: the validated values of the mod's pre-run settings and of the engine's settings
+     * ({@link org.fogofwarlabs.sc4j.manifest.settings.EngineSettings}) the launcher saved, with the defaults of the settings that have none. They
+     * are read by typed key and may change while the run lasts, for example on the mod's options screen ({@link ModRun#saveSettings}).
+     *
+     * @return the run's settings
      */
     public @NotNull SettingValues getSettings() {
         return this.settings;

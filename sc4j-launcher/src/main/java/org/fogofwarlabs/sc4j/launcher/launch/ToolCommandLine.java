@@ -15,15 +15,12 @@ import java.util.List;
  * {@snippet lang = "text":
  * <java home>/bin/java <the lines of <install>/runtime/bin/sc4j-runtime.launch, ${APP_HOME} being <install>/runtime>
  *     --install <install> --mod <mod jar>
- *     --settings <install>/userdata/settings/<modId>.json --storage <install>/userdata/mods/<modId> --log <install>/userdata/logs/<modId>
+ *     --settings <install>/userdata/mods/<modId>/settings.json --storage <install>/userdata/mods/<modId> --log <install>/userdata/logs/<modId>
  *     --tool <tool id> -- <tool arguments>
  *}
  * A program file the install lacks is reported by {@link #getMissingProgram()}.
  */
 public final class ToolCommandLine {
-    private static final @NotNull String TOOL_OPTION = "--tool";
-    private static final @NotNull String TOOL_ARGUMENTS_SEPARATOR = "--";
-
     /**
      * Creates a {@link ToolCommandLine} instance for a tool of a mod of an install.
      *
@@ -42,11 +39,11 @@ public final class ToolCommandLine {
         List<String> arguments = new ArrayList<>();
         Path missingProgram = RuntimeCommandLine.addProgram(arguments, install, RuntimeCommandLine.getJavaProgram(javaHome, windows));
 
-        RuntimeCommandLine.addModOptions(arguments, install, install.getModFiles(modId), modJar);
-        arguments.add(TOOL_OPTION);
-        arguments.add(tool.getId());
-        arguments.add(TOOL_ARGUMENTS_SEPARATOR);
-        arguments.addAll(toolArguments);
+        arguments.addAll(RuntimeCommandLine.createModArguments(install, install.getModFiles(modId), modJar)
+                                           .setTool(tool.getId())
+                                           .addModArguments(toolArguments)
+                                           .build()
+                                           .toArguments());
 
         return new ToolCommandLine(arguments, missingProgram);
     }

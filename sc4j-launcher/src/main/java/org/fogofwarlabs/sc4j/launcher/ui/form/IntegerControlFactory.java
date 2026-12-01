@@ -6,7 +6,6 @@ import javafx.scene.control.SpinnerValueFactory;
 import javafx.util.converter.IntegerStringConverter;
 import org.fogofwarlabs.sc4j.launcher.form.FormField;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
-import org.fogofwarlabs.sc4j.launcher.ui.ComponentUtils;
 import org.fogofwarlabs.sc4j.launcher.ui.ControlWidth;
 import org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting;
 import org.jetbrains.annotations.NotNull;
@@ -70,7 +69,7 @@ public final class IntegerControlFactory implements FieldControlFactory {
             this.spinner = new Spinner<>(values);
 
             this.spinner.setEditable(true);
-            ComponentUtils.setControlWidth(this.spinner, ControlWidth.S);
+            ControlWidth.S.applyTo(this.spinner);
             this.showValue();
             this.spinner.getEditor().textProperty().addListener((observable, previous, current) -> {
                 field.setInput(current);

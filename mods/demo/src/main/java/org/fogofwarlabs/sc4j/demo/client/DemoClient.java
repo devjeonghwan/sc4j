@@ -36,7 +36,7 @@ import java.util.Locale;
  * Holds the shared services of the demo's scenes on one client: the client, the demo's content, maps and games, the pack font, the unit sprites, the
  * notification sounds, the demo's look made of the pack's pictures ({@link DemoSkin}: screens, emblems, dialog look, HUD skins and cursors), the
  * dialogs of the pack, the shown names of the content, the music of the menus and the games ({@link #playMusic}) and the options
- * ({@link DemoOptions}, read from the demo's settings file and applied to the client when it opens). The main menu owns it and closes it when the
+ * ({@link DemoOptions}, over the run's settings and options). The main menu owns it and closes it when the
  * client ends.
  */
 public final class DemoClient implements AutoCloseable {
@@ -146,9 +146,7 @@ public final class DemoClient implements AutoCloseable {
             throw exception;
         }
 
-        DemoOptions options = DemoOptions.read(client.getRun().getContext().getFiles().getOptionsFile());
-
-        options.apply(client);
+        DemoOptions options = new DemoOptions(client.getRun());
 
         try {
             return new DemoClient(client, content, maps, games, font, sprites, sounds, DemoSkin.open(client, content, font), options);

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.platform;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.cursor.HeadlessCursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.*;
@@ -62,6 +63,8 @@ public final class HeadlessHostWindow implements HostWindow {
     private final @NotNull ImageGraphicsDevice device;
 
     private @Nullable DisplayMode displayMode;
+    private int windowedWidth;
+    private int windowedHeight;
     private @Nullable VsyncMode vsync;
     private boolean closeRequested;
     private boolean shown;
@@ -87,6 +90,8 @@ public final class HeadlessHostWindow implements HostWindow {
         this.device   = new ImageGraphicsDevice(settings.getWidth(), settings.getHeight());
 
         this.displayMode     = null;
+        this.windowedWidth   = settings.getWidth();
+        this.windowedHeight  = settings.getHeight();
         this.vsync           = null;
         this.closeRequested  = false;
         this.shown           = false;
@@ -139,6 +144,37 @@ public final class HeadlessHostWindow implements HostWindow {
     @Override
     public void setDisplayMode(@NotNull DisplayMode mode, int defaultWidth, int defaultHeight) {
         this.displayMode = mode;
+    }
+
+    /**
+     * @return the width in windowed mode last set, the settings' width before the first
+     */
+    public int getWindowedWidth() {
+        return this.windowedWidth;
+    }
+
+    /**
+     * @return the height in windowed mode last set, the settings' height before the first
+     */
+    public int getWindowedHeight() {
+        return this.windowedHeight;
+    }
+
+    /**
+     * Records the size of the window in windowed mode; the framebuffer keeps the settings' size.
+     *
+     * @param width  the width of the content area
+     * @param height the height of the content area
+     * @throws IllegalArgumentException if a size is not positive
+     */
+    @Override
+    public void setWindowedSize(int width, int height) {
+        if (width <= 0 || height <= 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid window size {0}x{1}", width, height);
+        }
+
+        this.windowedWidth  = width;
+        this.windowedHeight = height;
     }
 
     /**

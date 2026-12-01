@@ -15,14 +15,16 @@ import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
 /**
- * Holds the pre-run settings a mod declares in its manifest ({@code settings}), in the order the launcher's form shows
- * them, and validates saved values against them.
+ * Holds the definitions of a group of settings in the order a form shows them, and validates saved values against them: the pre-run settings
+ * a mod declares in its manifest ({@code settings}), the engine's settings ({@link EngineSettings}) and the in-game options a mod registers.
+ * Schemas merge ({@link #merge}) as long as no key and no shared name repeats.
  * <p>
  * Each entry has the common fields {@code key}, {@code type}, {@code label}, {@code description}, {@code required},
  * {@code default} and {@code message}, and the fields of its type: {@code check.contains}, {@code check.containsAny},
  * {@code detect.uninstallEntries}, {@code detect.programFolders} and {@code shared} ({@code directory}), {@code extensions} ({@code file}), {@code options} and
  * {@code systemDefault} ({@code choice}), {@code min} and {@code max} ({@code integer}) and {@code pattern} ({@code string}).
- * No two settings of one mod have the same {@code shared} name.
+ * No two settings of one mod have the same {@code shared} name, and no setting of the manifest has the key of an engine setting
+ * ({@link EngineSettings}).
  */
 public final class SettingsSchema {
     /**
@@ -63,15 +65,15 @@ public final class SettingsSchema {
      * @return the created {@link SettingsSchema} instance
      * @throws IllegalArgumentException if two definitions have the same key or the same shared name
      */
-    public static @NotNull SettingsSchema of(@NotNull List<@NotNull SettingDefinition> definitions) {
-        Map<String, SettingDefinition> byKey = new LinkedHashMap<>();
+    public static @NotNull SettingsSchema of(@NotNull List<? extends @NotNull SettingDefinition<?>> definitions) {
+        Map<String, SettingDefinition<?>> byKey = new LinkedHashMap<>();
         Set<String> sharedNames = new HashSet<>();
 
-        for (SettingDefinition definition : definitions) {
+        for (SettingDefinition<?> definition : definitions) {
             String sharedName = definition.getSharedName();
 
-            if (byKey.putIfAbsent(definition.getKey(), definition) != null) {
-                throw Exceptions.newIllegalArgumentException("Duplicate setting key: {0}", definition.getKey());
+            if (byKey.putIfAbsent(definition.getName(), definition) != null) {
+                throw Exceptions.newIllegalArgumentException("Duplicate setting key: {0}", definition.getName());
             }
 
             if (sharedName != null && !sharedNames.add(sharedName)) {
@@ -95,13 +97,13 @@ public final class SettingsSchema {
             return EMPTY;
         }
 
-        Map<String, SettingDefinition> byKey = new LinkedHashMap<>();
+        Map<String, SettingDefinition<?>> byKey = new LinkedHashMap<>();
         Set<String> sharedNames = new HashSet<>();
 
         for (int index = 0; index < settings.size(); index++) {
             String entryPath = path + "[" + index + "]";
             JsonFieldReader entry = JsonFieldReader.of(settings.get(index), entryPath, problems);
-            SettingDefinition definition = entry == null ? null : readDefinition(entry);
+            SettingDefinition<?> definition = entry == null ? null : readDefinition(entry);
 
             if (definition == null) {
                 continue;
@@ -109,9 +111,9 @@ public final class SettingsSchema {
 
             String sharedName = definition.getSharedName();
 
-            if (byKey.putIfAbsent(definition.getKey(), definition) != null) {
+            if (byKey.putIfAbsent(definition.getName(), definition) != null) {
                 problems.add(ProblemCode.SETTING_DUPLICATE, entry.getPath(KEY_FIELD),
-                             "Another setting already has the key {0}.", definition.getKey());
+                             "Another setting already has the key {0}.", definition.getName());
             }
 
             if (sharedName != null && !sharedNames.add(sharedName)) {
@@ -123,7 +125,7 @@ public final class SettingsSchema {
         return new SettingsSchema(byKey);
     }
 
-    private static @Nullable SettingDefinition readDefinition(@NotNull JsonFieldReader entry) {
+    private static @Nullable SettingDefinition<?> readDefinition(@NotNull JsonFieldReader entry) {
         ValidationResult.Builder problems = entry.getProblems();
         String key = entry.readRequiredString(KEY_FIELD);
         String typeName = entry.readRequiredString(TYPE_FIELD);
@@ -138,6 +140,11 @@ public final class SettingsSchema {
             key = null;
         }
 
+        if (key != null && EngineSettings.isEngineSetting(key)) {
+            problems.add(ProblemCode.SETTING_DUPLICATE, entry.getPath(KEY_FIELD), "The key {0} is the key of an engine setting.", key);
+            key = null;
+        }
+
         SettingType type = typeName == null ? null : SettingType.fromName(typeName);
 
         if (typeName != null && type == null) {
@@ -148,32 +155,54 @@ public final class SettingsSchema {
             return null;
         }
 
-        Object savedDefault = entry.get(DEFAULT_FIELD);
-        Object defaultValue = savedDefault == null ? null : type.convert(savedDefault);
+        boolean isRequired = required != null && required;
+        SettingDefinition<?> definition = switch (type) {
+            case DIRECTORY -> readDirectorySetting(entry, key, label, description, isRequired, message);
+            case FILE -> new FileSetting(key, label, description, isRequired, null, message, readList(entry, EXTENSIONS_FIELD));
+            case CHOICE -> readChoiceSetting(entry, key, label, description, isRequired, message);
+            case BOOLEAN -> new BooleanSetting(key, label, description, isRequired, null, message);
+            case INTEGER -> readIntegerSetting(entry, key, label, description, isRequired, message);
+            case STRING -> readStringSetting(entry, key, label, description, isRequired, message);
+        };
 
-        if (savedDefault != null && defaultValue == null) {
-            problems.add(ProblemCode.SETTING_INVALID, entry.getPath(DEFAULT_FIELD), "The default must be {0}.", type.getExpectation());
+        return definition == null ? null : readDefault(entry, definition);
+    }
+
+    /**
+     * Reads the {@code default} of a setting: converts it with the setting and checks it, except for paths, which a default may name before they
+     * exist.
+     *
+     * @param <T>        the Java type of the setting's value
+     * @param entry      the setting's JSON object
+     * @param definition the setting without a default
+     * @return the setting with its default, the setting itself without a {@code default}, or {@code null} when the default is invalid
+     */
+    private static <T> @Nullable SettingDefinition<T> readDefault(@NotNull JsonFieldReader entry, @NotNull SettingDefinition<T> definition) {
+        ValidationResult.Builder problems = entry.getProblems();
+        Object savedDefault = entry.get(DEFAULT_FIELD);
+
+        if (savedDefault == null) {
+            return definition;
+        }
+
+        T defaultValue = definition.convert(savedDefault);
+
+        if (defaultValue == null) {
+            problems.add(ProblemCode.SETTING_INVALID, entry.getPath(DEFAULT_FIELD), "The default must be {0}.", definition.getType().getExpectation());
 
             return null;
         }
 
-        boolean isRequired = required != null && required;
-        SettingDefinition definition = switch (type) {
-            case DIRECTORY -> readDirectorySetting(entry, key, label, description, isRequired, (Path) defaultValue, message);
-            case FILE -> new FileSetting(key, label, description, isRequired, (Path) defaultValue, message, readList(entry, EXTENSIONS_FIELD));
-            case CHOICE -> readChoiceSetting(entry, key, label, description, isRequired, (String) defaultValue, message);
-            case BOOLEAN -> new BooleanSetting(key, label, description, isRequired, (Boolean) defaultValue, message);
-            case INTEGER -> readIntegerSetting(entry, key, label, description, isRequired, (Integer) defaultValue, message);
-            case STRING -> readStringSetting(entry, key, label, description, isRequired, (String) defaultValue, message);
-        };
+        SettingDefinition<T> withDefault = definition.withDefaultValue(defaultValue);
+        SettingType type = definition.getType();
 
-        if (definition == null || defaultValue == null || type == SettingType.DIRECTORY || type == SettingType.FILE) {
-            return definition;
+        if (type == SettingType.DIRECTORY || type == SettingType.FILE) {
+            return withDefault;
         }
 
         ValidationResult.Builder defaultProblems = new ValidationResult.Builder();
 
-        definition.check(defaultValue, defaultProblems);
+        withDefault.check(defaultValue, defaultProblems);
 
         if (!defaultProblems.isValid()) {
             problems.add(ProblemCode.SETTING_INVALID, entry.getPath(DEFAULT_FIELD), "The default {0} fails the setting's own checks.", defaultValue);
@@ -181,7 +210,7 @@ public final class SettingsSchema {
             return null;
         }
 
-        return definition;
+        return withDefault;
     }
 
     /**
@@ -193,13 +222,12 @@ public final class SettingsSchema {
      * @param label        the label
      * @param description  the description, or {@code null}
      * @param required     whether a value must exist before the mod runs
-     * @param defaultValue the default directory, or {@code null}
      * @param message      the message of a failed check, or {@code null}
-     * @return the created setting, or {@code null} when a type field is invalid
+     * @return the created setting without a default, or {@code null} when a type field is invalid
      */
     private static @Nullable DirectorySetting readDirectorySetting(@NotNull JsonFieldReader entry, @NotNull String key, @NotNull LocalizedText label,
                                                                    @Nullable LocalizedText description, boolean required,
-                                                                   @Nullable Path defaultValue, @Nullable LocalizedText message) {
+                                                                   @Nullable LocalizedText message) {
         ValidationResult.Builder problems = entry.getProblems();
         JsonFieldReader check = entry.readOptionalObject(CHECK_FIELD);
         JsonFieldReader detect = entry.readOptionalObject(DETECT_FIELD);
@@ -252,13 +280,13 @@ public final class SettingsSchema {
             return null;
         }
 
-        return new DirectorySetting(key, label, description, required, defaultValue, message,
+        return new DirectorySetting(key, label, description, required, null, message,
                                     containedPaths, anyContainedPaths, uninstallEntries, programFolders, sharedName);
     }
 
     private static @Nullable ChoiceSetting readChoiceSetting(@NotNull JsonFieldReader entry, @NotNull String key, @NotNull LocalizedText label,
                                                              @Nullable LocalizedText description, boolean required,
-                                                             @Nullable String defaultValue, @Nullable LocalizedText message) {
+                                                             @Nullable LocalizedText message) {
         List<String> options = readList(entry, OPTIONS_FIELD);
         Boolean systemDefault = entry.readOptionalBoolean(SYSTEM_DEFAULT_FIELD);
 
@@ -268,12 +296,12 @@ public final class SettingsSchema {
             return null;
         }
 
-        return new ChoiceSetting(key, label, description, required, defaultValue, message, options, systemDefault != null && systemDefault);
+        return new ChoiceSetting(key, label, description, required, null, message, options, systemDefault != null && systemDefault);
     }
 
     private static @Nullable IntegerSetting readIntegerSetting(@NotNull JsonFieldReader entry, @NotNull String key, @NotNull LocalizedText label,
                                                                @Nullable LocalizedText description, boolean required,
-                                                               @Nullable Integer defaultValue, @Nullable LocalizedText message) {
+                                                               @Nullable LocalizedText message) {
         Integer minimum = readBound(entry, MINIMUM_FIELD);
         Integer maximum = readBound(entry, MAXIMUM_FIELD);
 
@@ -283,12 +311,12 @@ public final class SettingsSchema {
             return null;
         }
 
-        return new IntegerSetting(key, label, description, required, defaultValue, message, minimum, maximum);
+        return new IntegerSetting(key, label, description, required, null, message, minimum, maximum);
     }
 
     private static @Nullable StringSetting readStringSetting(@NotNull JsonFieldReader entry, @NotNull String key, @NotNull LocalizedText label,
                                                              @Nullable LocalizedText description, boolean required,
-                                                             @Nullable String defaultValue, @Nullable LocalizedText message) {
+                                                             @Nullable LocalizedText message) {
         String expression = entry.readOptionalString(PATTERN_FIELD);
         Pattern pattern;
 
@@ -301,7 +329,7 @@ public final class SettingsSchema {
             return null;
         }
 
-        return new StringSetting(key, label, description, required, defaultValue, message, pattern);
+        return new StringSetting(key, label, description, required, null, message, pattern);
     }
 
     /**
@@ -324,13 +352,13 @@ public final class SettingsSchema {
             return null;
         }
 
-        Object converted = SettingType.INTEGER.convert(bound);
-
-        if (converted == null) {
+        if (bound < Integer.MIN_VALUE || bound > Integer.MAX_VALUE) {
             entry.getProblems().add(ProblemCode.SETTING_INVALID, entry.getPath(name), "{0} is not a 32-bit integer.", bound);
+
+            return null;
         }
 
-        return (Integer) converted;
+        return bound.intValue();
     }
 
     /**
@@ -351,15 +379,15 @@ public final class SettingsSchema {
     }
 
 
-    private final @NotNull List<@NotNull SettingDefinition> definitions;
-    private final @NotNull Map<@NotNull String, @NotNull SettingDefinition> definitionsByKey;
+    private final @NotNull List<@NotNull SettingDefinition<?>> definitions;
+    private final @NotNull Map<@NotNull String, @NotNull SettingDefinition<?>> definitionsByKey;
 
     /**
      * Creates a {@link SettingsSchema} instance.
      *
      * @param definitionsByKey the definitions by key, in form order
      */
-    private SettingsSchema(@NotNull Map<@NotNull String, @NotNull SettingDefinition> definitionsByKey) {
+    private SettingsSchema(@NotNull Map<@NotNull String, @NotNull SettingDefinition<?>> definitionsByKey) {
         this.definitions      = List.copyOf(definitionsByKey.values());
         this.definitionsByKey = Map.copyOf(definitionsByKey);
     }
@@ -367,18 +395,47 @@ public final class SettingsSchema {
     /**
      * @return the definitions in form order
      */
-    public @NotNull List<@NotNull SettingDefinition> getDefinitions() {
+    public @NotNull List<@NotNull SettingDefinition<?>> getDefinitions() {
         return this.definitions;
     }
 
     /**
-     * Returns the definition of a key.
+     * Returns the definition of a setting name, as a form or a settings value file names it.
      *
-     * @param key the setting key
-     * @return the definition, or {@code null} when the schema has no setting with the key
+     * @param name the setting's name
+     * @return the definition, or {@code null} when the schema has no setting of the name
      */
-    public @Nullable SettingDefinition findDefinition(@NotNull String key) {
-        return this.definitionsByKey.get(key);
+    public @Nullable SettingDefinition<?> findDefinition(@NotNull String name) {
+        return this.definitionsByKey.get(name);
+    }
+
+    /**
+     * Returns the definition of a typed key.
+     *
+     * @param <T> the Java type of the setting's value
+     * @param key the key
+     * @return the definition, or {@code null} when the schema has no setting of the key's name and value type
+     */
+    @SuppressWarnings("unchecked")
+    public <T> @Nullable SettingDefinition<T> findDefinition(@NotNull SettingKey<T> key) {
+        SettingDefinition<?> definition = this.definitionsByKey.get(key.getName());
+
+        return definition != null && definition.getKey().equals(key) ? (SettingDefinition<T>) definition : null;
+    }
+
+    /**
+     * Merges this schema with another: this schema's definitions first, then the other's.
+     *
+     * @param other the other schema
+     * @return the created {@link SettingsSchema} instance
+     * @throws IllegalArgumentException if a key or a shared name is in both schemas
+     */
+    public @NotNull SettingsSchema merge(@NotNull SettingsSchema other) {
+        List<SettingDefinition<?>> merged = new ArrayList<>(this.definitions);
+
+        merged.addAll(other.definitions);
+
+        return of(merged);
     }
 
     /**
@@ -391,8 +448,8 @@ public final class SettingsSchema {
     public @NotNull ValidationResult validate(@NotNull Map<@NotNull String, ?> savedValues) {
         ValidationResult.Builder problems = new ValidationResult.Builder();
 
-        for (SettingDefinition definition : this.definitions) {
-            definition.validate(savedValues.get(definition.getKey()), problems);
+        for (SettingDefinition<?> definition : this.definitions) {
+            definition.validate(savedValues.get(definition.getName()), problems);
         }
 
         return problems.build();

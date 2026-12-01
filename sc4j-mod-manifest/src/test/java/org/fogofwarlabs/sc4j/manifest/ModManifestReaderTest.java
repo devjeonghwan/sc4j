@@ -130,14 +130,14 @@ final class ModManifestReaderTest {
         Assertions.assertEquals("https://example.org", manifest.getWebsite());
         Assertions.assertEquals(List.of(ICON_ENTRY, SCREENSHOT_ENTRY), manifest.getImages().getEntries());
 
-        List<SettingDefinition> settings = manifest.getSettings().getDefinitions();
+        List<SettingDefinition<?>> settings = manifest.getSettings().getDefinitions();
 
         Assertions.assertEquals(3, settings.size());
 
         DirectorySetting folder = (DirectorySetting) settings.get(0);
         DirectorySetting data = (DirectorySetting) settings.get(1);
 
-        Assertions.assertEquals("gameFolder", folder.getKey());
+        Assertions.assertEquals("gameFolder", folder.getName());
         Assertions.assertTrue(folder.isRequired());
         Assertions.assertEquals(List.of("game.info", "bin/game.exe"), folder.getContainedPaths());
         Assertions.assertEquals("게임 폴더를 선택하세요.", folder.getMessage() == null ? null : folder.getMessage().get("ko"));

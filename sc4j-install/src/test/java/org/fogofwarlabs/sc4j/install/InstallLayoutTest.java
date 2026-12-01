@@ -54,10 +54,10 @@ final class InstallLayoutTest {
         Path userData = directory.resolve("userdata");
         Path storage = userData.resolve("mods").resolve("my-mod");
 
-        Assertions.assertEquals(userData.resolve("settings").resolve("my-mod.json"), files.getSettingsFile());
+        Assertions.assertEquals(storage.resolve("settings.json"), files.getSettingsFile());
         Assertions.assertEquals(userData.resolve("logs").resolve("my-mod"), files.getLogDirectory());
         Assertions.assertEquals(storage, files.getStorageDirectory());
-        Assertions.assertEquals(storage.resolve("sc4j-settings.json"), files.getOptionsFile());
+        Assertions.assertEquals(storage.resolve("options.json"), files.getOptionsFile());
         Assertions.assertEquals(storage.resolve("maps"), files.getMapsDirectory());
         Assertions.assertEquals(storage.resolve("replays"), files.getReplaysDirectory());
         Assertions.assertEquals(storage.resolve("saves"), files.getSavesDirectory());

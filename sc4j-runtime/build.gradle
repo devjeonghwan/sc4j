@@ -12,7 +12,7 @@ dependencies {
     // The Beacon.Link client behind the engine's Beacon.Link interface of the launch request; it opens nothing until a mod asks.
     implementation project(':sc4j-beaconlink')
     // The link to the launcher that started the run; a run without it goes on alone.
-    implementation project(':sc4j-launcher-link')
+    implementation project(':sc4j-runtime-link')
     // The mod's translator: the launcher's translation service over the link, else a local one of the preset the command line names.
     implementation project(':sc4j-translate-service')
     // The catalog reader (releases and the mod catalog) that a mod may use; the runtime ships it once on the class path the mod class

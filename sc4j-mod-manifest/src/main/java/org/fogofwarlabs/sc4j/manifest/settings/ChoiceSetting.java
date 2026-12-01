@@ -16,7 +16,7 @@ import java.util.Locale;
  * With {@code systemDefault} the options name locales, such as {@code enUS} or {@code ko-KR}, and the default is the option of the
  * operating system's locale ({@link #findOption}); the declared {@code default} stands in when no option matches.
  */
-public final class ChoiceSetting extends SettingDefinition {
+public final class ChoiceSetting extends SettingDefinition<String> {
     private static final @NotNull String SEPARATORS = "[-_]";
 
     private final @NotNull List<@NotNull String> options;
@@ -26,11 +26,11 @@ public final class ChoiceSetting extends SettingDefinition {
      * Creates a {@link ChoiceSetting} instance.
      *
      * @param key           the key of the value in the settings value file
-     * @param label         the label of the launcher's form field
+     * @param label         the label of the form field
      * @param description   the longer description, or {@code null}
      * @param required      whether a value (or a default) must exist before the mod runs
      * @param defaultValue  the option used when none is saved, or {@code null}
-     * @param message       the localized message the launcher shows when a check fails, or {@code null} for the generic one
+     * @param message       the localized message a form shows when a check fails, or {@code null} for the generic one
      * @param options       the allowed values, in the order the form shows them
      * @param systemDefault whether the options name locales and the option of the operating system's locale is the default
      * @throws IllegalArgumentException if there is no option
@@ -38,7 +38,7 @@ public final class ChoiceSetting extends SettingDefinition {
     public ChoiceSetting(@NotNull String key, @NotNull LocalizedText label, @Nullable LocalizedText description,
                          boolean required, @Nullable String defaultValue, @Nullable LocalizedText message,
                          @NotNull List<@NotNull String> options, boolean systemDefault) {
-        super(key, label, description, required, defaultValue, message);
+        super(SettingKey.of(key, String.class), label, description, required, defaultValue, message);
 
         if (options.isEmpty()) {
             throw Exceptions.newIllegalArgumentException("The choice setting {0} has no option.", key);
@@ -62,7 +62,7 @@ public final class ChoiceSetting extends SettingDefinition {
      * @return the locale's option, otherwise the declared default or {@code null}
      */
     @Override
-    public @Nullable Object getDefaultValue() {
+    public @Nullable String getDefaultValue() {
         String systemOption = this.systemDefault ? this.findOption(Locale.getDefault()) : null;
 
         return systemOption != null ? systemOption : super.getDefaultValue();
@@ -114,15 +114,49 @@ public final class ChoiceSetting extends SettingDefinition {
     }
 
     /**
+     * Creates the same setting with another default value; the schema reader converts the manifest's {@code default} with the setting first.
+     *
+     * @param defaultValue the value used when none is saved, or {@code null}
+     * @return the created setting
+     */
+    @Override
+    @NotNull ChoiceSetting withDefaultValue(@Nullable String defaultValue) {
+        return new ChoiceSetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), defaultValue, this.getMessage(),
+                                 this.options, this.systemDefault);
+    }
+
+    /**
+     * Converts a parsed JSON value to the Java value of this setting's type. A value of the wrong JSON type is not valid.
+     *
+     * @param json the parsed JSON value
+     * @return the value, or {@code null} if the JSON value is not a string
+     */
+    @Override
+    public @Nullable String convert(@NotNull Object json) {
+        return json instanceof String text ? text : null;
+    }
+
+    /**
+     * Converts a value to its JSON value.
+     *
+     * @param value the value
+     * @return the JSON value: the string
+     */
+    @Override
+    public @NotNull Object toJson(@NotNull String value) {
+        return value;
+    }
+
+    /**
      * Runs the type's declarative checks on a value.
      *
-     * @param value    the value, of the type's Java type
+     * @param value    the value
      * @param problems receives a problem for each failed check, with this setting's {@link #getMessage() message}
      */
     @Override
-    void check(@NotNull Object value, @NotNull ValidationResult.Builder problems) {
-        if (!this.options.contains((String) value)) {
-            problems.addCheckFailure(ProblemCode.VALUE_OPTION, this.getKey(), this.getMessage(), "{0} is not one of {1}.", value, this.options);
+    public void check(@NotNull String value, @NotNull ValidationResult.Builder problems) {
+        if (!this.options.contains(value)) {
+            problems.addCheckFailure(ProblemCode.VALUE_OPTION, this.getName(), this.getMessage(), "{0} is not one of {1}.", value, this.options);
         }
     }
 }

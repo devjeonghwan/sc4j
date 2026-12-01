@@ -11,7 +11,7 @@ import java.util.Map;
 
 /**
  * Reads and saves the values of one mod's settings where the install keeps them: the value of a setting without {@code shared} in the
- * mod's settings value file ({@code userdata/settings/<modId>.json}) under its key, the value of a setting with {@code shared} in the
+ * mod's settings value file ({@code userdata/mods/<modId>/settings.json}) under its key, the value of a setting with {@code shared} in the
  * shared settings value file ({@code userdata/shared-settings.json}) under its shared name, so every mod that declares the same shared name
  * reads and saves one value. Both files have the settings value file format ({@link SettingValuesFile}); the shared one is read and written
  * only for a mod with shared settings.
@@ -32,7 +32,7 @@ public final class SettingValueStore {
     public SettingValueStore(@NotNull SettingsSchema schema, @NotNull SettingValuesFile modFile, @NotNull SettingValuesFile sharedFile) {
         boolean anyShared = false;
 
-        for (SettingDefinition definition : schema.getDefinitions()) {
+        for (SettingDefinition<?> definition : schema.getDefinitions()) {
             anyShared |= definition.getSharedName() != null;
         }
 
@@ -40,6 +40,13 @@ public final class SettingValueStore {
         this.modFile    = modFile;
         this.sharedFile = sharedFile;
         this.shared     = anyShared;
+    }
+
+    /**
+     * @return the schema of the settings the store reads and saves
+     */
+    public @NotNull SettingsSchema getSchema() {
+        return this.schema;
     }
 
     /**
@@ -84,22 +91,23 @@ public final class SettingValueStore {
         boolean modDetected = false;
         boolean sharedDetected = false;
 
-        for (SettingDefinition definition : this.schema.getDefinitions()) {
+        for (SettingDefinition<?> definition : this.schema.getDefinitions()) {
             String sharedName = definition.getSharedName();
             Map<String, Object> source = sharedName == null ? modValues : sharedValues;
-            String name = sharedName == null ? definition.getKey() : sharedName;
+            String name = sharedName == null ? definition.getName() : sharedName;
             Object value = source.get(name);
-            Path detected = value == null && definition instanceof DirectorySetting directory ? directory.detect(records) : null;
+            DirectorySetting directory = value == null && definition instanceof DirectorySetting setting ? setting : null;
+            Path detected = directory == null ? null : directory.detect(records);
 
-            if (detected != null) {
-                value = SettingType.DIRECTORY.toJson(detected);
+            if (directory != null && detected != null) {
+                value = directory.toJson(detected);
                 source.put(name, value);
                 modDetected |= sharedName == null;
                 sharedDetected |= sharedName != null;
             }
 
             if (value != null) {
-                values.put(definition.getKey(), value);
+                values.put(definition.getName(), value);
             }
         }
 
@@ -127,16 +135,16 @@ public final class SettingValueStore {
         Map<String, Object> modValues = new LinkedHashMap<>();
         Map<String, Object> sharedValues = this.shared ? new LinkedHashMap<>(this.sharedFile.read()) : new LinkedHashMap<>();
 
-        for (SettingDefinition definition : this.schema.getDefinitions()) {
+        for (SettingDefinition<?> definition : this.schema.getDefinitions()) {
             String sharedName = definition.getSharedName();
-            Object value = savedValues.get(definition.getKey());
+            Object value = savedValues.get(definition.getName());
 
             if (sharedName != null && value == null) {
                 sharedValues.remove(sharedName);
             } else if (sharedName != null) {
                 sharedValues.put(sharedName, value);
             } else if (value != null) {
-                modValues.put(definition.getKey(), value);
+                modValues.put(definition.getName(), value);
             }
         }
 

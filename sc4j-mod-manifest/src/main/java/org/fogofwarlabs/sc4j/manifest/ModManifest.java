@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.manifest;
 
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
+import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
@@ -35,6 +36,7 @@ public final class ModManifest {
     private final @NotNull ModImages images;
 
     private final @NotNull SettingsSchema settings;
+    private final @NotNull SettingsSchema runSettings;
     private final @NotNull List<@NotNull ModToolEntry> tools;
     private final @NotNull List<@NotNull ModFolder> folders;
 
@@ -78,9 +80,10 @@ public final class ModManifest {
         this.website     = website;
         this.images      = images;
 
-        this.settings = settings;
-        this.tools    = List.copyOf(tools);
-        this.folders  = List.copyOf(folders);
+        this.settings    = settings;
+        this.runSettings = settings.merge(EngineSettings.SCHEMA);
+        this.tools       = List.copyOf(tools);
+        this.folders     = List.copyOf(folders);
     }
 
     /**
@@ -179,6 +182,14 @@ public final class ModManifest {
      */
     public @NotNull SettingsSchema getSettings() {
         return this.settings;
+    }
+
+    /**
+     * @return the settings of the mod's runs: the pre-run settings schema ({@code settings}) followed by the engine's settings
+     *         ({@link EngineSettings#SCHEMA}), which the launcher's form shows and the runtime reads
+     */
+    public @NotNull SettingsSchema getRunSettings() {
+        return this.runSettings;
     }
 
     /**

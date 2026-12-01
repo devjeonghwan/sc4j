@@ -19,6 +19,9 @@ import org.fogofwarlabs.sc4j.engine.client.scene.SceneStack;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
+import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -26,9 +29,11 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Runs the scenes of an engine-only mod's client, independent of the window: the shared services its {@link ClientScene}s open with (the mod's
- * run with its context and files, the launch request, the canvas, the audio mixer, the music ({@link MusicPlaylist}, which plays across the scenes), the cursor surface and the
- * scene stack) and the frame of its main loop. Each frame ({@link #runFrame}) applies the requested scene switch, updates the music and the scenes
+ * Runs the scenes of a mod's client, independent of the window: the shared services its {@link ClientScene}s open with (the mod's run with its
+ * context, settings and files, the launch request, the display of the window ({@link ClientDisplay}: display mode, window size, vertical sync,
+ * frame limit), the canvas, the audio mixer, the music ({@link MusicPlaylist}, which plays across the scenes), the cursor surface and the scene
+ * stack) and the frame of its main loop. The interface scale and the volumes follow the run's engine settings ({@link EngineSettings}), at
+ * the start and whenever they change. Each frame ({@link #runFrame}) applies the requested scene switch, updates the music and the scenes
  * and draws the scenes on the canvas over a black background; input events go to the top scene ({@link #handleInput}). A scene asks the client to end
  * with {@link #requestQuit}; the frame that follows is the last.
  * <p>
@@ -38,12 +43,13 @@ import java.util.List;
  * converted from framebuffer pixels to logical units before a scene sees them. The cursor surface shows the pointer pictures at the whole
  * number nearest the scale.
  * <p>
- * The {@link WindowClient} runs it on a window of a client platform; an offscreen run (a test, a screenshot) drives the same frames on an
+ * The {@link ClientShell} runs it on a window of a client platform; an offscreen run (a test, a screenshot) drives the same frames on an
  * {@link org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas} of the {@link HeadlessPlatform}.
  */
 public final class SceneClient implements AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(SceneClient.class);
     private static final int BACKGROUND_COLOR = 0x000000FF;
+    private static final float PERCENT = 100f;
 
     /**
      * Logs the switches of the client's scenes.
@@ -75,12 +81,15 @@ public final class SceneClient implements AutoCloseable {
     private final @NotNull ClientPlatform platform;
     private final @NotNull ModRun run;
     private final @NotNull LaunchRequest request;
+    private final @NotNull ClientDisplay display;
+    private final boolean ownsDisplay;
     private final @NotNull Canvas canvas;
     private final @NotNull AudioMixer audio;
     private final @NotNull MusicPlaylist music;
     private final @NotNull CursorSurface cursor;
 
     private final @NotNull SceneStack<SceneClient, Canvas, ClientScene> scenes;
+    private final SettingValues.@NotNull Listener settingsListener;
 
     private long time;
     private @NotNull DisplayScale displayScale;
@@ -90,16 +99,18 @@ public final class SceneClient implements AutoCloseable {
     private boolean quitRequested;
 
     /**
-     * Creates a {@link SceneClient} instance of an offscreen client without scenes: on the {@link HeadlessPlatform}, without window pointer (its
-     * cursor surface shows nothing).
+     * Creates a {@link SceneClient} instance of an offscreen client without scenes: on the {@link HeadlessPlatform}, with an offscreen display
+     * of the canvas's size that the client closes, without window pointer (its cursor surface shows nothing).
      *
      * @param run     the mod's run
      * @param request the launch request of the run
      * @param canvas  the canvas the scenes draw on
      * @param audio   the audio mixer of the scenes' sounds
+     * @throws IllegalArgumentException if the run's settings hold no engine settings
      */
     public SceneClient(@NotNull ModRun run, @NotNull LaunchRequest request, @NotNull Canvas canvas, @NotNull AudioMixer audio) {
-        this(new HeadlessPlatform(), run, request, canvas, audio, new HeadlessCursorSurface());
+        this(new HeadlessPlatform(), run, request, ClientDisplay.createOffscreen(run.getContext().getSettings(), canvas.getWidth(), canvas.getHeight()),
+             true, canvas, audio, new HeadlessCursorSurface());
     }
 
     /**
@@ -108,21 +119,32 @@ public final class SceneClient implements AutoCloseable {
      * @param platform the client platform of the run: its decoders and extras
      * @param run      the mod's run
      * @param request  the launch request of the run
+     * @param display  the display of the client's window, closed by the caller
      * @param canvas   the canvas the scenes draw on
      * @param audio    the audio mixer of the scenes' sounds
      * @param cursor   the surface that shows the window's pointer, closed by the caller
+     * @throws IllegalArgumentException if the run's settings hold no engine settings
      */
-    public SceneClient(@NotNull ClientPlatform platform, @NotNull ModRun run, @NotNull LaunchRequest request,
+    public SceneClient(@NotNull ClientPlatform platform, @NotNull ModRun run, @NotNull LaunchRequest request, @NotNull ClientDisplay display,
                        @NotNull Canvas canvas, @NotNull AudioMixer audio, @NotNull CursorSurface cursor) {
-        this.platform = platform;
-        this.run      = run;
-        this.request  = request;
-        this.canvas   = canvas;
-        this.audio    = audio;
-        this.music    = new MusicPlaylist(audio);
-        this.cursor   = cursor;
+        this(platform, run, request, display, false, canvas, audio, cursor);
+    }
 
-        this.scenes = new SceneStack<>(this, new SwitchLog());
+    private SceneClient(@NotNull ClientPlatform platform, @NotNull ModRun run, @NotNull LaunchRequest request,
+                        @NotNull ClientDisplay display, boolean ownsDisplay,
+                        @NotNull Canvas canvas, @NotNull AudioMixer audio, @NotNull CursorSurface cursor) {
+        this.platform    = platform;
+        this.run         = run;
+        this.request     = request;
+        this.display     = display;
+        this.ownsDisplay = ownsDisplay;
+        this.canvas      = canvas;
+        this.audio       = audio;
+        this.music       = new MusicPlaylist(audio);
+        this.cursor      = cursor;
+
+        this.scenes           = new SceneStack<>(this, new SwitchLog());
+        this.settingsListener = this::applySetting;
 
         this.time          = 0;
         this.displayScale  = DisplayScale.ONE;
@@ -130,6 +152,13 @@ public final class SceneClient implements AutoCloseable {
         this.width         = canvas.getWidth();
         this.height        = canvas.getHeight();
         this.quitRequested = false;
+
+        SettingValues settings = run.getContext().getSettings();
+
+        this.applySetting(EngineSettings.UI_SCALE);
+        this.applySetting(EngineSettings.SOUND_VOLUME);
+        this.applySetting(EngineSettings.MUSIC_VOLUME);
+        settings.addListener(this.settingsListener);
     }
 
     /**
@@ -152,6 +181,13 @@ public final class SceneClient implements AutoCloseable {
      */
     public @NotNull LaunchRequest getLaunchRequest() {
         return this.request;
+    }
+
+    /**
+     * @return the display of the client's window: its display mode, window size, vertical sync and frame limit, and the window itself
+     */
+    public @NotNull ClientDisplay getDisplay() {
+        return this.display;
     }
 
     /**
@@ -214,8 +250,9 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * Sets the user's interface scale of the mod, for example from the mod's options screen: the next frames are drawn at the window's content
-     * scale times the new user scale.
+     * Sets the user's interface scale for the next frames, drawn at the window's content scale times the new user scale. The client sets it from
+     * the interface scale of the run's engine settings, so an options screen changes that setting
+     * ({@link EngineSettings#UI_SCALE}) instead.
      *
      * @param userScale the user's interface scale, {@code 1} for the operating system's scale
      * @throws IllegalArgumentException if the scale is not positive and finite
@@ -261,7 +298,7 @@ public final class SceneClient implements AutoCloseable {
      * @throws IOException           if the first scene cannot be opened
      * @throws IllegalStateException if the client was started already
      */
-    public void start(@NotNull FirstSceneFactory factory) throws ModException, IOException {
+    public void start(@NotNull ClientFactory factory) throws ModException, IOException {
         if (this.scenes.getScene() != null) {
             throw Exceptions.newIllegalStateException("The client was started already.");
         }
@@ -356,14 +393,34 @@ public final class SceneClient implements AutoCloseable {
         return height;
     }
 
+    private void applySetting(@NotNull SettingKey<?> key) {
+        SettingValues settings = this.run.getContext().getSettings();
+
+        if (key.equals(EngineSettings.UI_SCALE)) {
+            this.setUserScale(DisplayScale.toUserScale(settings.get(EngineSettings.UI_SCALE)));
+        } else if (key.equals(EngineSettings.SOUND_VOLUME)) {
+            this.audio.getMasterBus().setGain(settings.get(EngineSettings.SOUND_VOLUME) / PERCENT);
+        } else if (key.equals(EngineSettings.MUSIC_VOLUME)) {
+            this.music.setVolume(settings.get(EngineSettings.MUSIC_VOLUME) / PERCENT);
+        }
+    }
+
     /**
-     * Disposes resources: closes every scene, the modal scenes first, then stops the music and closes its player.
+     * Disposes resources: closes every scene, the modal scenes first, then stops the music and closes its player, stops following the run's
+     * settings and closes an offscreen display the client made.
      */
     @Override
     public void close() {
         IgnoreException.execute(
                 this.scenes::close,
-                this.music::close
+                this.music::close,
+                () -> this.run.getContext().getSettings().removeListener(this.settingsListener)
         );
+
+        if (this.ownsDisplay) {
+            IgnoreException.execute(
+                    this.display::close
+            );
+        }
     }
 }

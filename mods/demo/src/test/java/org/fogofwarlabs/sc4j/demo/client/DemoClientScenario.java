@@ -13,8 +13,8 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.demo.DemoMod;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
+import org.fogofwarlabs.sc4j.engine.client.app.ClientFactory;
 import org.fogofwarlabs.sc4j.engine.client.app.ClientScene;
-import org.fogofwarlabs.sc4j.engine.client.app.FirstSceneFactory;
 import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
@@ -168,10 +168,10 @@ public final class DemoClientScenario implements Closeable {
             throw ModException.create(exception, "The demo has no settings to read: {0}", exception.getMessage());
         }
 
-        FirstSceneFactory factory = this.host.findFirstScene();
+        ClientFactory factory = this.host.findClient();
         ClientScene[] first = new ClientScene[1];
 
-        Assertions.assertNotNull(factory, "the demo registers its first scene");
+        Assertions.assertNotNull(factory, "the demo registers its client");
 
         this.width  = width;
         this.height = height;

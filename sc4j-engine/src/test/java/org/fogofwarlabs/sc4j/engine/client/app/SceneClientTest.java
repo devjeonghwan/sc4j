@@ -5,9 +5,12 @@ import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.cursor.HeadlessCursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
+import org.fogofwarlabs.sc4j.engine.client.host.DisplayMode;
 import org.fogofwarlabs.sc4j.engine.client.host.FrameResult;
+import org.fogofwarlabs.sc4j.engine.client.host.VsyncMode;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessHostWindow;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
@@ -15,6 +18,8 @@ import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
+import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -184,7 +189,8 @@ final class SceneClientTest {
         HeadlessCursorSurface cursor = new HeadlessCursorSurface();
 
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
-             SceneClient client = new SceneClient(new HeadlessPlatform(), host.getRun(), LaunchRequest.CLIENT, canvas,
+             ClientDisplay display = ClientDisplay.createOffscreen(host.getRun().getContext().getSettings(), framebufferWidth, framebufferHeight);
+             SceneClient client = new SceneClient(new HeadlessPlatform(), host.getRun(), LaunchRequest.CLIENT, display, canvas,
                                                   new AudioMixer(new SilentAudioDevice(() -> 0)), cursor)) {
             client.setDisplayScale(DisplayScale.of(scale, 1));
             client.start(started -> scene);
@@ -220,7 +226,8 @@ final class SceneClientTest {
         int windowHeight = Math.round(framebufferHeight / scale);
 
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
-             SceneClient client = new SceneClient(new HeadlessPlatform(), host.getRun(), LaunchRequest.CLIENT, canvas,
+             ClientDisplay display = ClientDisplay.createOffscreen(host.getRun().getContext().getSettings(), framebufferWidth, framebufferHeight);
+             SceneClient client = new SceneClient(new HeadlessPlatform(), host.getRun(), LaunchRequest.CLIENT, display, canvas,
                                                   new AudioMixer(new SilentAudioDevice(() -> 0)), cursor)) {
             client.setDisplayScale(DisplayScale.of(scale, 1));
             client.start(started -> scene);
@@ -242,5 +249,35 @@ final class SceneClientTest {
 
         Assertions.assertEquals(POINTER_X, scene.pointers.getFirst()[0], TOLERANCE);
         Assertions.assertEquals(POINTER_Y, scene.pointers.getFirst()[1], TOLERANCE);
+    }
+
+    @Test
+    void scene_client_follows_the_engine_settings_of_the_run(@TempDir @NotNull Path storage) throws ManifestException, ModException, IOException {
+        ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = new SceneClient(host.getRun(), LaunchRequest.CLIENT, canvas, new AudioMixer(new SilentAudioDevice(() -> 0)))) {
+            SettingValues settings = host.getRun().getContext().getSettings();
+            ClientDisplay display = client.getDisplay();
+            HeadlessHostWindow window = (HeadlessHostWindow) display.getWindow();
+
+            Assertions.assertEquals(1, client.getDisplayScale().getUserScale(), TOLERANCE);
+            Assertions.assertEquals(VsyncMode.ON, window.getVsync());
+
+            settings.set(EngineSettings.UI_SCALE, 150);
+            display.setVsync(VsyncMode.OFF);
+            display.setDisplayMode(DisplayMode.BORDERLESS);
+            display.setWindowSize(1600, 900);
+            display.setFrameLimit(120);
+
+            Assertions.assertEquals(1.5f, client.getDisplayScale().getUserScale(), TOLERANCE);
+            Assertions.assertEquals(VsyncMode.OFF, window.getVsync());
+            Assertions.assertEquals(DisplayMode.BORDERLESS, window.getDisplayMode());
+            Assertions.assertEquals(1600, window.getWindowedWidth());
+            Assertions.assertEquals(900, window.getWindowedHeight());
+            Assertions.assertEquals(120, display.getFrameLimit());
+            Assertions.assertEquals("borderless", settings.get(EngineSettings.WINDOW_MODE));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> display.setFrameLimit(-1));
+        }
     }
 }

@@ -1,8 +1,11 @@
 package org.fogofwarlabs.sc4j.demo;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.demo.client.DemoOptions;
 import org.fogofwarlabs.sc4j.demo.client.MainMenuScene;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
+import org.fogofwarlabs.sc4j.demo.game.DemoGames;
+import org.fogofwarlabs.sc4j.demo.game.DemoModGames;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
@@ -23,7 +26,8 @@ import java.util.Deque;
 /**
  * Represents the demo, a small real-time strategy game made only of the engine: its content comes from the engine standard data pack in the
  * demo's jar, its maps are files of the engine map format, its rules are the engine default systems with declarative requirements, and its
- * replays and saved games are the engine formats. It needs no external data and has no pre-run settings.
+ * replays and saved games are the engine formats. It needs no external data and declares no pre-run settings of its own (the engine's
+ * settings apply), only in-game options.
  */
 public final class DemoMod implements Mod {
     /**
@@ -44,8 +48,8 @@ public final class DemoMod implements Mod {
      * Opens and validates what the mod needs, such as external data and its version, and registers what the mod adds to the engine.
      * <p>
      * Opens the demo's pack and reads its content and maps from the demo's class loader, then registers the rules and content of the demo's
-     * games, the pack as the resource provider, the engine replay and save formats, the headless runner, the first scene of the demo's
-     * client, the main menu, and the tool {@value #MAPS_TOOL}.
+     * games, the pack as the resource provider, the engine replay and save formats, its games for the engine's default headless tasks, its
+     * in-game options, its network game task, its client (the main menu first) and the tool {@value #MAPS_TOOL}.
      *
      * @param context      the manifest, settings, files, logger, translator, locale and arguments of the run
      * @param registration receives the mod's registrations
@@ -77,12 +81,14 @@ public final class DemoMod implements Mod {
 
         GameSetupCodec setupCodec = content.createSetupCodec();
 
-        new DemoRules(content, maps).define(registration.getSimulation());
+        new DemoRules(content, maps).define(registration.getGameDefinition());
         registration.registerResourceProvider(content.getPack());
         registration.registerReplayFormat(identity -> new EngineReplayFormat(identity, content.getOrders().getCommands(), setupCodec));
         registration.registerSaveFormat(identity -> new EngineSaveFormat(identity, setupCodec));
-        registration.registerHeadlessRunner(new DemoHeadlessRunner(content, maps, context.getFiles(), context.getArguments(), context.getLogger()));
-        registration.registerFirstScene(client -> MainMenuScene.createFirstScene(client, content, maps));
+        registration.registerGames(definition -> new DemoModGames(new DemoGames(definition, content, maps), content, maps));
+        registration.registerOptions(DemoOptions.SCHEMA);
+        registration.registerHeadlessTask(new DemoNetworkTask(content, maps, context.getFiles(), context.getArguments(), context.getLogger()));
+        registration.registerClient(client -> MainMenuScene.createFirstScene(client, content, maps));
         registration.registerTool(MAPS_TOOL, (run, arguments) -> printMaps(maps));
     }
 

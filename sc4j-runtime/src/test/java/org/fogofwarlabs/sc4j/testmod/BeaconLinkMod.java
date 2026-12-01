@@ -59,7 +59,7 @@ public final class BeaconLinkMod implements Mod {
      */
     @Override
     public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
-        registration.registerHeadlessRunner((run, request) -> openSession(run));
+        registration.registerHeadlessTask(new TestTask((run, request) -> openSession(run)));
     }
 
     private static void openSession(@NotNull ModRun run) throws ModException {

@@ -9,7 +9,7 @@ How to make a game (a mod) for the SC4J engine. Each chapter names the demo clas
 A mod is **one jar** with the manifest `sc4j-mod.json` at its root (id, name, version, engine API version, entry class). The runtime of an SC4J install provides the engine and its libraries.
 
 - One mod runs per runtime session, in its own class loader.
-- The **mod id** names the mod's settings file `userdata/settings/<id>.json`, storage folder `userdata/mods/<id>/` (`ModFiles`: replays, saves, maps, options) and log folder `userdata/logs/<id>/`.
+- The **mod id** names the mod's storage folder `userdata/mods/<id>/` (`ModFiles`: pre-run settings `settings.json`, in-game options `options.json`, replays, saves, maps) and log folder `userdata/logs/<id>/`.
 - The **mod identity** (`ModIdentity`, the engine's `SessionIdentity` of a mod run) is the engine API version, the mod id and version, the digest of the jar's content and the digest of the identity data the mod adds. Machines play together, and replays play back, only with equal identities.
 - The engine's mod host (`ModHost`) creates the entry class (public no-argument constructor), calls `Mod.load(ModContext, ModRegistration)`, runs what was registered, and calls `Mod.close()`. The runtime boots a mod jar through it; tests and tools boot a mod instance through it in their own process.
 - A mod can build on other mods (`requires`, chapter 3): their jars stay separate and the mod uses their classes.
@@ -51,23 +51,36 @@ A mod id is lower-case letters and digits in groups joined by single hyphens (`m
 
 The mod plugin adds `version` and `engine` (chapter 3).
 
-The entry registers a headless runner that logs one line and the first screen of the window run:
+The entry registers a headless task that logs one line and the client whose first screen the window run opens:
 
 ```java
 package com.example.mymod;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.engine.mod.HeadlessTask;
+import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.Mod;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
+import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 
 public final class MyMod implements Mod {
     @Override
     public void load(ModContext context, ModRegistration registration) {
         Logger log = context.getLogger();
 
-        registration.registerHeadlessRunner((run, request) -> log.info("MOD: headless run of {0}", run.getIdentity()));
-        registration.registerFirstScene(FirstScene::new);
+        registration.registerHeadlessTask(new HeadlessTask() {
+            @Override
+            public String getName() {
+                return "hello";
+            }
+
+            @Override
+            public void run(ModRun run, LaunchRequest request) {
+                log.info("MOD: headless run of {0}", run.getIdentity());
+            }
+        });
+        registration.registerClient(FirstScene::new);
     }
 
     @Override
@@ -137,7 +150,7 @@ builds `..\my-mod\build\libs\my-mod.jar` and copies it into `<install>/mods/`; `
 ### 2.4 Run headless
 
 ```text
-<install>\runtime\bin\sc4j-runtime.bat --mod <install>\mods\my-mod.jar --headless
+<install>\runtime\bin\sc4j-runtime.bat --mod <install>\mods\my-mod.jar --task hello
 ```
 
 ends with exit code 0; the last log lines are:
@@ -166,14 +179,14 @@ Players install a released mod from the launcher: the latest GitHub release of t
 ### 2.6 Make it a game
 
 1. **Content** (chapter 5): a standard data pack in `src/main/resources/<id>/pack/` (`pack.json`, `content.json`). `load` opens it with `StandardPack.openResources(MyMod.class.getClassLoader(), "my-mod/pack")` and `readContent`, calls `PackContent.register(registration.getContent())` and registers the pack as resource provider.
-2. **Rules** (chapter 6): engine default systems and tick phases in `registration.getSimulation()`.
+2. **Rules** (chapter 6): engine default systems and tick phases in `registration.getGameDefinition()`.
 3. **Map** (chapter 8): a map in `src/main/resources/<id>/seed/maps/`, copied into the storage at the first run, with `"victory": "annihilation"` (no units loses) or `"elimination"` (no buildings loses).
 4. **Units** in `content.json`: a building has `"traits": ["building"]`, `placementWidth`, `placementHeight` and a `collision` box; a faction's `townHall` is placed at each of its players' start locations, its `startUnits` beside it. Fighters get a `groundWeapon` (a `weapons` entry), `targetAcquisitionRange`, `buildTime` (ticks) and `"idleOrders": {"human": "guard", "computer": "guard"}`. A `cost` needs `resourceKinds` and a start amount (`game.getEconomy().setAmount` after `Game.create`); `supplyRequired` needs a unit with `supplyProvided`. `requirements` such as `"spearman": [{"actor": "keep"}]` let a building train a unit. Create `StandardSpatialIndex` with the width and height of the largest unit; it finds no larger unit.
 5. **Orders**: the order types that idle orders and commands name (`guard`, `attack`, `attack-move`) go to `readContent`; `GuardBehavior`, `AttackBehavior` and `AttackMoveBehavior` over `(StandardCombatSystem) game.getCombat()` go to the order system.
 6. **Training**: register a `TrainUnitCommandType` under the next id (registry size = highest id + 1); send `train.create(game, building, type)` through a `CommandSink`. `StandardProductionSystem` runs it (`new StandardProductionSystem.Builder(capacity)`, `StandardProductionSystem.addColumns(builder, capacity)`).
 7. **Winning**: `StandardTriggerSystem` over `StandardMapData.getTriggers()` as the last tick phase; `((StandardTriggerSystem) game.getTriggers()).isGameOver()` and `getOutcome(player)` (`VICTORY`, `DEFEAT`) end the loops.
-8. **Screen and headless runner** (chapters 9, 10).
-9. **Check** (chapter 12): two headless runs and the replay give the same state hash after every tick.
+8. **Screens and headless tasks** (chapters 9, 10); `registerGames` gives every mod the engine's default tasks.
+9. **Check** (chapter 12): two `simulate` runs and `play-replay` of the replay give the same state hash after every tick.
 
 ## 3. Manifest and identity
 
@@ -197,7 +210,9 @@ Players install a released mod from the launcher: the latest GitHub release of t
 
 The mod plugin writes `version` and `engine` into the manifest of the jar. A source manifest with either field, or without a `format` that the plugin's engine reads, fails the build.
 
-**Pre-run settings**: entries with `key`, `type` (`directory`, `file`, `choice`, `integer`, `string`, `boolean`), `label`, `description`, `required`, `default`, `message` and type fields (`SettingsSchema`). The launcher validates them and saves `userdata/settings/<id>.json`; the mod reads `ModContext.getSettings()`. A locale `choice` with `"systemDefault": true` defaults to the operating system's locale option (`koKR` for Korean in Korea), else `default`. Missing required settings make the mod `WARNING`.
+**Pre-run settings**: entries with `key`, `type` (`directory`, `file`, `choice`, `integer`, `string`, `boolean`), `label`, `description`, `required`, `default`, `message` and type fields (`SettingsSchema` of `SettingDefinition<T>`). The engine's settings follow them in every mod (`EngineSettings`: `uiScale`, `vsync`, `windowMode`, `windowWidth`, `windowHeight`, `frameLimit`, `soundVolume`, `musicVolume`; `ModManifest.getRunSettings()`); a manifest may not use their keys. The launcher shows and validates both and saves `userdata/mods/<id>/settings.json`; the run reads them by typed key: `ModContext.getSettings().get(SettingKey.of("dataDirectory", Path.class))`, `get(EngineSettings.UI_SCALE)`. A locale `choice` with `"systemDefault": true` defaults to the operating system's locale option (`koKR` for Korean in Korea), else `default`. Missing required settings make the mod `WARNING`.
+
+**In-game options**: settings of the same model that the mod's options screen changes, registered in code with `registerOptions(SettingsSchema)` (every option with a default) and kept in `userdata/mods/<id>/options.json` (`ModRun.getOptions()`). A screen may also change the engine settings (`SettingValues.set`); the client applies them at once, and `ModRun.saveSettings()` writes both files.
 
 **Directory settings** have a folder picker and three optional fields:
 
@@ -205,7 +220,7 @@ The mod plugin writes `version` and `engine` into the manifest of the jar. A sou
 - `detect`: uninstall entry names (`uninstallEntries`) and folder names below the program folders (`programFolders`); while the setting is empty, the launcher and the runtime look there read-only and save the first folder that passes `check`. The program folders are those of Windows; on macOS `/Applications` and `~/Applications`; on Linux and macOS also `drive_c/Program Files (x86)` and `drive_c/Program Files` of the Wine prefixes at their default places (`WINEPREFIX`, `~/.wine`, Steam Proton `steamapps/compatdata/<app>/pfx`, Lutris `~/Games/<game>`, Bottles, CrossOver). Uninstall entries are read on Windows only.
 - `shared`: a name under which mods share one value, saved in `userdata/shared-settings.json`.
 
-The mod reads it with `ModContext.getSettings().getDirectory(key)`.
+The mod reads it with `ModContext.getSettings().get(SettingKey.of(key, Path.class))`.
 
 **Identity data**: a mod that reads external data adds its version or digest with `ModRegistration.addIdentityData`.
 
@@ -219,13 +234,14 @@ The mod reads it with `ModContext.getSettings().getDirectory(key)`.
 
 | Registration | What | Demo |
 |---|---|---|
-| `getSimulation()` | game definition (chapter 6) | `DemoRules.define` |
+| `getGameDefinition()` | game definition (chapter 6) | `DemoRules.define` |
 | `getContent()` | content registry (chapter 5) | `DemoContent.register` |
 | `registerResourceProvider` | client resources | the pack |
 | `registerReplayFormat`, `registerSaveFormat` | chapter 13 | engine formats |
-| `registerHeadlessRunner` | `--headless` run (chapter 9) | `DemoHeadlessRunner` |
-| `registerFirstScene` | first screen (chapter 10) | `MainMenuScene` |
-| `registerApplication` | own frame loop (chapter 19) | - |
+| `registerGames` | the mod's games for the engine's default tasks (chapter 9) | `DemoModGames` |
+| `registerHeadlessTask` | an own `--task` (chapter 9) | `DemoNetworkTask` |
+| `registerClient` | the client's first screen (chapter 10) | `MainMenuScene` |
+| `registerOptions` | in-game options (chapter 3) | `DemoOptions.SCHEMA` |
 | `registerTool` | code of a manifest tool (chapter 15) | the `maps` tool |
 | `addIdentityData` | identity data | - |
 
@@ -239,14 +255,14 @@ Demo: [pack](../mods/demo/src/main/resources/demo/pack/), [`DemoContent`](../mod
 
 ## 6. Rules: the game definition, systems, orders and commands
 
-**Game definition**: `ModRegistration.getSimulation()` is a `GameDefinition.Builder`: the nominal tick duration (`setTickRate(TickRate.ofMilliseconds(...))`, default `TickRate.DEFAULT`; clients pace ticks and show game time by it), entity limits (`EngineLimits`), one system per slot with `useSystem(KEY, factory)` (defaults are the `Standard*` classes: spatial index, path finding, movement, collision, visibility, economy, harvest, requirements, combat, projectiles, production, orders, triggers, computer players; any can be replaced by a class of the same interface), extension columns (`StandardCombatSystem.addColumns`, ...), hooks (`addHook`) and tick phases in order (`addTickPhase`). A factory runs per game.
+**Game definition**: `ModRegistration.getGameDefinition()` is a `GameDefinition.Builder`: the nominal tick duration (`setTickRate(TickRate.ofMilliseconds(...))`, default `TickRate.DEFAULT`; clients pace ticks and show game time by it), entity limits (`EngineLimits`), one system per slot with `useSystem(KEY, factory)` (defaults are the `Standard*` classes: spatial index, path finding, movement, collision, visibility, economy, harvest, requirements, combat, projectiles, production, orders, triggers, computer players; any can be replaced by a class of the same interface), extension columns (`StandardCombatSystem.addColumns`, ...), hooks (`addHook`) and tick phases in order (`addTickPhase`). A factory runs per game.
 
 The defaults are neutral; the mod sets its values: `new MotionModel.Builder(directionCount)` for movement and projectiles (directions per turn, instant stop speed, braking before a turn), `new StandardProductionSystem.Builder(capacity)` (without shares: full refunds, buildings start at full hit points), `StandardCombatSystem.Builder` (without splash shares and minimum damage: every unit a splash reaches takes full damage, and a hit may deal nothing).
 
 Units that are placed, see, find paths and move need `TableUnitBounds`, spatial index, path finding, movement, collision and visibility, with the phases orders, movement, collision, visibility:
 
 ```java
-registration.getSimulation()
+registration.getGameDefinition()
         .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(new MotionModel.Builder(64).build()))
         .addTickPhase(MovementSystem.KEY, system -> (StandardMovementSystem) system);
 ```
@@ -303,7 +319,7 @@ The mod id is the `id` of `src/main/resources/sc4j-mod.json`; the mod version is
 | compile | every source set of the mod, in whichever project of the build owns it, against the SC4J mod API of the plugin's version: the engine modules the runtime provides; not packed |
 | `processResources` | writes `version` and `engine` into `sc4j-mod.json` (chapter 3) |
 | `jar` | `build/libs/<id>.jar`, reproducible (no timestamps, fixed order, duplicates fail), `LICENSE` and `NOTICE` in `META-INF/`; fails when `sc4j-mod.json` names another id, other versions or a missing entry class |
-| `run` | runs the jar in the plugin's engine runtime with the install's user data (or `build/sc4j-run`); `--args=--headless`, `--debug-jvm` |
+| `run` | runs the jar in the plugin's engine runtime with the install's user data (or `build/sc4j-run`); `--args='--task simulate'`, `--debug-jvm` |
 | `installMod` | copies the jar into `<install>/mods/` (Gradle property `sc4j.install`) |
 | `sc4jMod` | `id` (optional, must equal the manifest `id`; needed when a build task writes the manifest), `sourceSets` (more source sets in the jar), `install`, `licenses` (files of `META-INF/`) |
 
@@ -344,15 +360,23 @@ for (String file : List.of("maps/first-field.json")) {
 
 Changed maps are never overwritten; deleted ones come back. Then read every `*.json` of `maps/` in file name order, skipping invalid maps with a warning. A new map gets a unique `name`, goes under `src/main/resources/<id>/seed/maps/` and into the list (`"maps/second-field.json"`). A changed seed does not replace an existing copy: delete it or run with another `--storage`. The demo reads its maps from the jar ([`DemoMaps`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/map/DemoMaps.java)) and keeps received maps beside them.
 
-## 9. The headless runner
+## 9. Headless tasks
 
-`HeadlessRunner.run(ModRun, LaunchRequest)` runs `--headless` (no window, audio or input). `ModRun` is what the run is given: the context, identity, game definition, resource provider, formats and services (`getServices().findBeaconLink()`); `LaunchRequest` is what to start: the requested replay (`getReplay()`, a `ReplayRequest` with the file and the mod's format it is in) or game to join (`getJoin()`, a `JoinTarget`: an address `host:port` or a Beacon.Link room `beaconlink:<room id>`).
+The runtime's `--task <name>` runs a `HeadlessTask` (no window, audio or input): `getName()`, `run(ModRun, LaunchRequest)`. Its arguments are the mod arguments after `--` (`TaskArguments` reads them and refuses unknown ones). `ModRun` is what the run is given: the context, identity, game definition, games (`findGames()`), resource provider, formats, options and services (`getServices().findBeaconLink()`); `LaunchRequest` is what to start: the task (`getTask()`), the requested replay (`getReplay()`, a `ReplayRequest` with the file and the mod's format it is in) or game to join (`getJoin()`, a `JoinTarget`: an address `host:port` or a Beacon.Link room `beaconlink:<room id>`).
 
-Demo: [`DemoHeadlessRunner`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/DemoHeadlessRunner.java): `--map` plays two computer players and records the replay; `--replay` plays back and fails on a differing checkpoint; `--tick-hashes` writes one hash per tick; `--host` with the runtime's `--join`, and `--beaconlink-host`, `--beaconlink-join` with `--seed <host:port>`, play network games.
+A mod that registers its games (`registerGames(definition -> new MyGames(...))`, a `ModGames`: maps, a setup of computer players, a game of a setup, its end and outcome, setup codec, commands, lobby maps) has the engine's default tasks (`engine.mod.task`); a task of its own with the same name replaces one:
+
+| Task | Arguments | Does |
+|---|---|---|
+| `simulate` | `--map`, `--seed`, `--ticks`, `--tick-hashes <file>`, `--outcome <file>`, `--record <file>` | a game of computer players until it ends or reaches the ticks |
+| `play-replay` | runtime `--replay`; `--tick-hashes`, `--outcome` | plays an engine replay back; fails on a differing checkpoint |
+| `network-test` | `--map`, `--seed`, `--ticks`, `--rollback`, `--tick-hashes` | host and guest in one process over two loopback LAN networks (`NetworkTestTask.play` on any `GameNetwork`); fails when their hashes differ |
+
+Demo: [`DemoNetworkTask`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/DemoNetworkTask.java) (`network-game`): `--host` with the runtime's `--join`, and `--beaconlink-host`, `--beaconlink-join` with `--seed <host:port>`, play the demo's network game of two runtimes.
 
 ## 10. Client screens
 
-The mod host opens window, audio and input on the client platform, creates the first scene with the `FirstSceneFactory` and runs frames on a `SceneClient` (`getRun()`, `getLaunchRequest()`, `getPlatform()`, `Canvas`, `AudioMixer`, cursor surface). A screen is a `ClientScene` (`open`, `update`, `draw`, `handleInput`, `close`); switch with `client.getScenes().replace(...)`, open popups with `pushModal`, end with `client.requestQuit()`.
+The engine's `ClientShell` opens window, audio and input on the client platform at the size and display mode of the engine settings, creates the first scene with the mod's `ClientFactory` and runs frames on a `SceneClient` (`getRun()`, `getLaunchRequest()`, `getPlatform()`, `getDisplay()`, `Canvas`, `AudioMixer`, cursor surface). `ClientDisplay` gives the window (`getWindow()`) and changes display mode, windowed size, vertical sync and frame limit (`setDisplayMode`, `setWindowSize`, `setVsync`, `setFrameLimit`); these and the interface scale and volumes are engine settings, applied as soon as they change. A screen is a `ClientScene` (`open`, `update`, `draw`, `handleInput`, `close`); switch with `client.getScenes().replace(...)`, open popups with `pushModal`, end with `client.requestQuit()`.
 
 **Showing a game**:
 
@@ -369,9 +393,9 @@ Demo: [client package](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/cli
 - `ClientPlatform` chooses every device: `createHost()` (windows with input, cursor, input method and `getGraphicsDevice()`), `openAudio()`, `getSoundDecoder()`, `getVideoDecoder()`, `getTickClock()` and the optional `getExtras()` (`PlatformExtras.findPointerSpeed()`, `findGammaControl(window)`). The application selects it: `LwjglPlatform` with `FfmpegVideoDecoder` on the desktop (default of `ModHost`, `ModHostOptions.setClientPlatform`), `HeadlessPlatform` in tests and tools.
 - `Canvas` draws the interface: textures, `drawDistanceField` glyphs of a `GlyphAtlas`, shapes; into the window or a `RenderTarget` (`begin(target, width, height)`).
 - A renderer's own drawing uses the `GraphicsDevice`: `createTexture` (`TextureFormat`, `TextureSampling`), `createTextureArray`, `createTextureBuffer`, `createRenderTarget` (color targets by index), `createShaderProgram` (GLSL 3.30, typed uniforms `getIntUniform`, `getFloatUniform`, `getVector2Uniform`, `getVector4Uniform`), `createVertexBuffer` (`VertexLayout`), then `beginPass(target)`: viewport, scissor, `BlendMode`, `ColorMask`, `clear`, `setProgram`, `setTexture`, `draw`, `copyToTexture`, `end`. A loader thread uploads through `createSharedContext()`. No OpenGL call is needed.
-- `HostWindow.setVsync(VsyncMode)`, `present()`; audio streams play on `StreamVoice`s; `MusicPlayer.fadeOut` runs on `update`.
+- `HostWindow.setVsync(VsyncMode)`, `setWindowedSize`, `present()` (the shell calls them through `ClientDisplay`); audio streams play on `StreamVoice`s; `MusicPlayer.fadeOut` runs on `update`.
 
-**Offscreen tests**: boot the mod with `TestModHost` (chapter 18), create a `SceneClient` over an `ImageCanvas` with a silent audio device from `host.getRun()` (the headless platform), start it with `host.findFirstScene()`, send input with `client.handleInput`, run `client.runFrame` (demo: `DemoClientScenario`); `ImageIO.write(canvas.getImage(), "png", file)` saves a picture.
+**Offscreen tests**: boot the mod with `TestModHost` (chapter 18), create a `SceneClient` over an `ImageCanvas` with a silent audio device from `host.getRun()` (the headless platform), start it with `host.findClient()`, send input with `client.handleInput`, run `client.runFrame` (demo: `DemoClientScenario`); `ImageIO.write(canvas.getImage(), "png", file)` saves a picture.
 
 ## 11. Computer players
 
@@ -418,7 +442,7 @@ Demo: [`DemoLobby`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/De
 - **Join**: `joinRoom(room, password)` opens a `ParticipantChannel`: `CONNECTING`, then `OPEN`, or `CLOSED` with a `ChannelFailure`; `JOIN_REFUSED` carries the `JoinRefusal`.
 - **Play**: `new LinkNetwork(session)` is the session's `GameNetwork` (datagrams by participant over the `LinkOverlay`, at most 1023 bytes per port, unreliable), with the same ports as a LAN. `NetworkLobby.host(room, network, ...)` and `NetworkLobby.join(channel, network, ...)` give the LAN lobby and game.
 
-Demo: `DemoLobby`, [`BeaconLinkScene`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/BeaconLinkScene.java), `DemoHeadlessRunner`.
+Demo: `DemoLobby`, [`BeaconLinkScene`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/BeaconLinkScene.java), `DemoNetworkTask`.
 
 ### 14.2 Beacon.Link community
 
@@ -434,8 +458,8 @@ Demo: `DemoLobby`, [`BeaconLinkScene`](../mods/demo/src/main/java/org/fogofwarla
 
 ## 15. Building, installing and running
 
-- **Install**: put the jar into `<install>/mods/`. The launcher shows `READY`, `WARNING` (settings to fix) or `ERROR` (broken jar or manifest, unsupported engine version, missing image, duplicate id).
-- **Runtime**: `sc4j-runtime --mod <jar> [--install <dir>] [--settings <json>] [--storage <dir>] [--log <dir>] [--account <dir>] [--seeds <file>] [--seed <host:port>]... [--peers <file>] [--no-port-mapping] [--launcher-link <file>] [--translation-preset <id>] [--translation-device automatic|cpu] [--language <tag>] [--headless] [--replay <file>] [--join <host:port>|beaconlink:<room id>] [--tool <id>] [-- <mod or tool arguments>]` (`--help`). Exit codes: 0 normal, 1 run failure, 2 command line or settings error, 3 mod load or validation failure; a tool that runs to its end gives its own status. Log: `<install>/userdata/logs/<id>/sc4j.log`.
+- **Install**: put the jar into `<install>/mods/`. The launcher shows `READY`, `WARNING` (settings to fix) or `ERROR` (broken jar or manifest, unsupported engine version, missing image, duplicate id, a `requires` mod missing or too old).
+- **Runtime**: `sc4j-runtime --mod <jar> [--install <dir>] [--settings <json>] [--storage <dir>] [--log <dir>] [--account <dir>] [--seeds <file>] [--seed <host:port>]... [--peers <file>] [--no-port-mapping] [--launcher-link <file>] [--translation-preset <id>] [--translation-device automatic|cpu] [--language <tag>] [--task <name>] [--replay <file>] [--join <host:port>|beaconlink:<room id>] [--tool <id>] [-- <mod or tool arguments>]` (`--help`). Exit codes: 0 normal, 1 run failure, 2 command line or settings error, 3 mod load or validation failure; a tool that runs to its end gives its own status. The command line and the exit codes are one contract of the module `sc4j-runtime-link` (`RuntimeArguments`, `RuntimeExitCode`), which the launcher writes and the runtime reads. Log: `<install>/userdata/logs/<id>/sc4j.log`.
 - **Launcher**: starts the runtime with the mod's settings, storage and log folders and its own display language (`--language`).
 - **Mod tools**: `SC4J.bat tool <mod id> <tool id> [arguments]` (Linux and macOS `SC4J`, Windows console `SC4J-cli.exe`) starts the runtime with `--tool <tool id> -- <arguments>` in the caller's current folder: the runtime loads the mod as for a game and runs the `ModTool` it registered (`int run(ModRun, List<String>)`) instead of a client; the tool's arguments are not the mod's (`ModContext.getArguments()` is empty) and its return value is the exit status. `tool` lists the tools of the installed mods with their descriptions, `tool <mod id>` those of one mod.
 
@@ -456,19 +480,18 @@ Details: [engine API policy](api-policy.md).
 ## 18. Testing your mod
 
 - In the test's process: `testImplementation testFixtures('org.fogofwarlabs.sc4j:sc4j-engine:<version>')` gives `TestModHost`: `TestModHost.open(TestModHost.readManifest(MyMod.class), new MyMod(), folder, arguments...)` boots the mod through the engine's `ModHost` (no jar, no fakes) with its install in a scratch folder; then `host.launch(...)`, `host.runTool(...)` or an offscreen client (chapter 10). `ModHost.open(JarModSource.read(jar), TestModHost.createOptions(folder).build())` boots the built jar in its own class loader as the runtime does.
-- Outside the test's process: install the jar into a scratch install, run the runtime headless twice and once on the replay, compare the tick hashes.
+- Outside the test's process: install the jar into a scratch install, run `--task simulate` twice (`--record` once) and `--task play-replay` on the replay, compare the tick hashes; `--task network-test` checks a network game in one process.
 - Published test fixtures ([API policy](api-policy.md#1-what-the-api-is)): `TestModHost` (`sc4j-engine`), `RecordingCommunitySession`, `RecordingBeaconLink` (`sc4j-engine-net`), `ClientScenario` with emulated NATs on 127.0.0.1 (`sc4j-beaconlink`), `FakeInstallationRecords` (`sc4j-install`).
 - Inside this repository: the demo and its jar through `TestModHost` (`DemoModTest`), the client offscreen (`DemoClientScenario`), two runtime JVMs (`determinismCheck`).
 
-## 19. Two ways a mod runs
+## 19. One application model
 
-A mod registers one of these in `load`; registering both throws an `IllegalStateException`.
+The engine owns the process: a mod registers parts, never a loop or a `main`.
 
-| | Engine scenes | Own application |
-|---|---|---|
-| Registration | `registerFirstScene(FirstSceneFactory)`, `registerHeadlessRunner(HeadlessRunner)` | `registerApplication(ModApplication)` |
-| Window run | the mod host opens window, canvas, audio, cursor and input on the client platform and runs `WindowClient` (a `HostApplication`: polls events, feeds the scenes, runs the `SceneClient` frame, presents with vertical sync) on `ClientHost` | the mod host calls `ModApplication.run(ModRun, LaunchRequest)`; the mod opens window, canvas, audio and cursor and runs its own `HostApplication` (`runFrame`, `getFrameRateLimit`) with `ClientPlatform.createHost()`, `createWindow`, `ClientHost.run` |
-| `--headless` | the `HeadlessRunner` | the same `run` if `isHeadlessCapable()` |
-| Used by | the first mod, the demo | mods that own their frame loop |
+| Run | What runs |
+|---|---|
+| window (no `--task`) | `ClientShell` on the client platform: window and devices from the engine settings, the mod's `ClientFactory` scene on a `SceneClient`, frames on `ClientHost.run` under the settings' vertical sync and frame limit |
+| `--task <name>` | the mod's `HeadlessTask` of that name, else the engine's default task of a mod with games |
+| `--tool <id>` | the mod's `ModTool` |
 
-Use engine scenes unless the mod must own the frame loop.
+A mod without a client runs headless tasks only; one without games has only its own tasks.

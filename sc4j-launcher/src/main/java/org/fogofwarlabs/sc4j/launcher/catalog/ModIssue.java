@@ -5,9 +5,9 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Describes one reason why a mod is not {@link ModStatus#READY}: a problem of its jar or manifest, an id shared with
- * another jar, or a problem of its saved settings.
+ * another jar, a required mod that is missing or does not fit, or a problem of its saved settings.
  */
-public sealed interface ModIssue permits ManifestIssue, IdConflictIssue, SettingsIssue {
+public sealed interface ModIssue permits ManifestIssue, IdConflictIssue, RequirementIssue, SettingsIssue {
     /**
      * @return the status the issue gives the mod, {@link ModStatus#WARNING} or {@link ModStatus#ERROR}
      */

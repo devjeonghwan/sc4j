@@ -17,8 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Represents the node settings file of an install, {@code <install>/userdata/beaconlink/}{@value #FILE_NAME}, next to the other Beacon.Link
- * files:
+ * Represents the node settings file of an install, {@code <install>/userdata/beaconlink/node.json}, next to the other Beacon.Link files:
  * {@snippet lang = "json":
  * {
  *   "format": 1,

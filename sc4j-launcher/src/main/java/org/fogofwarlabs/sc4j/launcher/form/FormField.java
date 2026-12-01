@@ -18,7 +18,7 @@ import java.util.List;
  * A field without a value uses the setting's default, as the runtime does.
  */
 public final class FormField {
-    private final @NotNull SettingDefinition definition;
+    private final @NotNull SettingDefinition<?> definition;
 
     private @Nullable Object value;
     private @NotNull ValidationResult result;
@@ -29,7 +29,7 @@ public final class FormField {
      * @param definition the setting the field edits
      * @param value      the first value, in the settings value file's form, or {@code null} for none
      */
-    FormField(@NotNull SettingDefinition definition, @Nullable Object value) {
+    FormField(@NotNull SettingDefinition<?> definition, @Nullable Object value) {
         this.definition = definition;
 
         this.value  = value;
@@ -39,7 +39,7 @@ public final class FormField {
     /**
      * @return the setting the field edits
      */
-    public @NotNull SettingDefinition getDefinition() {
+    public @NotNull SettingDefinition<?> getDefinition() {
         return this.definition;
     }
 

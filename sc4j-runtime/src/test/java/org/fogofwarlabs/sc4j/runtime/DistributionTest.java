@@ -12,8 +12,9 @@ import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
-import org.fogofwarlabs.sc4j.runtime.cli.ExitCode;
+import org.fogofwarlabs.sc4j.runtime.link.RuntimeExitCode;
 import org.fogofwarlabs.sc4j.testmod.BeaconLinkMod;
+import org.fogofwarlabs.sc4j.testmod.TestTask;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
@@ -341,7 +342,7 @@ final class DistributionTest {
         Path seedsFile = install.getBeaconLinkFiles().getSeedsFile();
 
         Assertions.assertFalse(Files.exists(install.getUserDataDirectory()));
-        TestJarUtils.write(modJar, TestJarUtils.createEntries(MANIFEST.formatted(BeaconLinkMod.class.getName()), BeaconLinkMod.class));
+        TestJarUtils.write(modJar, TestJarUtils.createEntries(MANIFEST.formatted(BeaconLinkMod.class.getName()), BeaconLinkMod.class, TestTask.class, TestTask.Body.class));
 
         try (PeerSocket node = PeerSocket.open(PeerConfiguration.createDefault(), IdentityKeyPair.generate(new SecureRandom()),
                                                new InetSocketAddress(LOOPBACK, 0), ProtocolClock.SYSTEM, new SecureRandom())) {
@@ -349,7 +350,7 @@ final class DistributionTest {
             Files.writeString(seedsFile, "{\"format\": 1, \"nodes\": [\"127.0.0.1:" + node.getLocalAddress().getPort() + "\"]}", StandardCharsets.UTF_8);
 
             ProcessBuilder builder = new ProcessBuilder(script.toString(), "--install", install.getRoot().toString(), "--mod", modJar.toString(),
-                                                        "--seeds", seedsFile.toString(), "--peers", peersFile.toString(), "--headless");
+                                                        "--seeds", seedsFile.toString(), "--peers", peersFile.toString(), "--task", TestTask.NAME);
 
             builder.directory(install.getRoot().toFile());
             builder.redirectErrorStream(true);
@@ -372,7 +373,7 @@ final class DistributionTest {
                 stop(runtime);
             }
 
-            Assertions.assertEquals(ExitCode.SUCCESS.getStatus(), runtime.exitValue(), readOutput(output));
+            Assertions.assertEquals(RuntimeExitCode.SUCCESS.getStatus(), runtime.exitValue(), readOutput(output));
             Assertions.assertTrue(PeerStore.open(peersFile).getPeers().stream().anyMatch(peer -> peer.getKey().equals(node.getPeer().getKey())),
                                   "the runtime keeps the node in the peers file");
         }

@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.launcher.ui.session;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.input.ContextMenuEvent;
-import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -100,7 +99,7 @@ public final class ChatScreen {
     public ChatScreen(@NotNull LauncherShell shell, @NotNull LauncherTexts texts, @NotNull String taggedName, @NotNull LauncherSessionView session,
                       @NotNull Conversations conversations, @NotNull ChatTranslations translations,
                       @NotNull Function<@NotNull String, @NotNull String> modNames, @NotNull Actions actions) {
-        Button join = ComponentUtils.createSmallButton(texts.get("chat.join"), ButtonRole.SECONDARY);
+        Button join = ButtonUtils.createSmallButton(texts.get("chat.join"), ButtonRole.SECONDARY);
 
         this.shell         = shell;
         this.texts         = texts;
@@ -111,18 +110,18 @@ public final class ChatScreen {
         this.playerTexts   = new PlayerTexts(texts, modNames);
         this.actions       = actions;
 
-        this.root             = ComponentUtils.createColumn(Spacing.L);
-        this.channelList      = ComponentUtils.createListView(ListItemSize.COMPACT);
-        this.conversationList = ComponentUtils.createListView(ListItemSize.COMPACT);
-        this.logTitle         = ComponentUtils.createLabel("");
-        this.leave            = ComponentUtils.createSmallButton(texts.get("chat.leave"), ButtonRole.SECONDARY);
+        this.root             = LayoutUtils.createColumn(Spacing.L);
+        this.channelList      = ListViewUtils.createListView(ListItemSize.COMPACT);
+        this.conversationList = ListViewUtils.createListView(ListItemSize.COMPACT);
+        this.logTitle         = LabelUtils.createLabel("");
+        this.leave            = ButtonUtils.createSmallButton(texts.get("chat.leave"), ButtonRole.SECONDARY);
         this.log              = new ChatLog(shell, texts, actions, this::openPlayerMenu);
         this.input            = new TextField();
-        this.send             = ComponentUtils.createButton(texts.get("session.whispers.send"), ButtonRole.PRIMARY);
-        this.inputMessage     = ComponentUtils.createLabel("", "field-message");
-        this.memberCount      = ComponentUtils.createLabel("", "text-caption");
-        this.memberList       = ComponentUtils.createListView(ListItemSize.COMPACT);
-        this.columns          = ComponentUtils.createRow(Spacing.L, this.createSide(join), this.createLog(), this.createMembers());
+        this.send             = ButtonUtils.createButton(texts.get("session.whispers.send"), ButtonRole.PRIMARY);
+        this.inputMessage     = LabelUtils.createLabel("", "field-message");
+        this.memberCount      = LabelUtils.createLabel("", "text-caption");
+        this.memberList       = ListViewUtils.createListView(ListItemSize.COMPACT);
+        this.columns          = LayoutUtils.createRow(Spacing.L, this.createSide(join), this.createLog(), this.createMembers());
 
         this.seenChannels      = new HashSet<>();
         this.shownChannel      = null;
@@ -173,7 +172,7 @@ public final class ChatScreen {
                           ? this.playerTexts.describe(self)
                           : this.texts.get("session.not.connected") + " " + this.playerTexts.describe(self);
 
-            this.root.getChildren().setAll(ComponentUtils.createPanel(ComponentUtils.createPanelBody(ComponentUtils.createNotice(Tone.NEUTRAL, text))));
+            this.root.getChildren().setAll(PanelUtils.createPanel(PanelUtils.createPanelBody(new Notice(Tone.NEUTRAL, text))));
 
             return;
         }
@@ -202,12 +201,12 @@ public final class ChatScreen {
     }
 
     private @NotNull VBox createSide(@NotNull Button join) {
-        VBox channels = ComponentUtils.createPanel(this.texts.get("chat.channels"), ComponentUtils.createFlushPanelBody(this.channelList), join);
-        VBox whispers = ComponentUtils.createPanel(this.texts.get("session.whispers.title"), ComponentUtils.createFlushPanelBody(this.conversationList));
-        VBox side = ComponentUtils.createColumn(Spacing.L, channels, whispers);
+        VBox channels = PanelUtils.createPanel(this.texts.get("chat.channels"), PanelUtils.createFlushPanelBody(this.channelList), join);
+        VBox whispers = PanelUtils.createPanel(this.texts.get("session.whispers.title"), PanelUtils.createFlushPanelBody(this.conversationList));
+        VBox side = LayoutUtils.createColumn(Spacing.L, channels, whispers);
 
         this.channelList.setCellFactory(view -> new ListItemCell<>(channel -> this.createChannelItem(channel, true)));
-        this.channelList.setPlaceholder(ComponentUtils.createParagraph(this.texts.get("chat.channels.empty"), "text-caption"));
+        this.channelList.setPlaceholder(LabelUtils.createParagraph(this.texts.get("chat.channels.empty"), "text-caption"));
         this.channelList.getSelectionModel().selectedItemProperty().addListener((observable, previous, current) -> {
             if (!this.updating && current != null) {
                 this.shownChannel      = current.getName();
@@ -217,7 +216,7 @@ public final class ChatScreen {
         });
 
         this.conversationList.setCellFactory(view -> new ListItemCell<>(this::createConversationItem));
-        this.conversationList.setPlaceholder(ComponentUtils.createParagraph(this.texts.get("session.whispers.empty"), "text-caption"));
+        this.conversationList.setPlaceholder(LabelUtils.createParagraph(this.texts.get("session.whispers.empty"), "text-caption"));
         this.conversationList.getSelectionModel().selectedItemProperty().addListener((observable, previous, current) -> {
             if (!this.updating && current != null) {
                 this.shownChannel      = null;
@@ -228,17 +227,17 @@ public final class ChatScreen {
 
         VBox.setVgrow(channels, Priority.ALWAYS);
         VBox.setVgrow(whispers, Priority.ALWAYS);
-        ComponentUtils.setColumnWidth(side, ColumnWidth.NARROW);
+        ColumnWidth.NARROW.applyTo(side);
 
         return side;
     }
 
     private @NotNull VBox createLog() {
-        VBox panel = ComponentUtils.createPanelWithFooter(this.logTitle, ComponentUtils.createFlushPanelBody(this.log.getView()),
-                                                          ComponentUtils.createInputFooter(this.input, this.send, this.inputMessage), this.leave);
+        VBox panel = PanelUtils.createPanelWithFooter(this.logTitle, PanelUtils.createFlushPanelBody(this.log.getView()),
+                                                      PanelUtils.createInputFooter(this.input, this.send, this.inputMessage), this.leave);
 
         HBox.setHgrow(panel, Priority.ALWAYS);
-        ComponentUtils.fillHeight(panel);
+        LayoutUtils.fillHeight(panel);
 
         VBox.setVgrow(this.log.getView(), Priority.ALWAYS);
         this.leave.setOnAction(event -> {
@@ -260,7 +259,7 @@ public final class ChatScreen {
     }
 
     private @NotNull VBox createMembers() {
-        VBox panel = ComponentUtils.createPanel(this.texts.get("chat.members"), ComponentUtils.createFlushPanelBody(this.memberList), this.memberCount);
+        VBox panel = PanelUtils.createPanel(this.texts.get("chat.members"), PanelUtils.createFlushPanelBody(this.memberList), this.memberCount);
 
         this.memberList.setCellFactory(view -> {
             ListItemCell<FriendView> cell = new ListItemCell<>(this.playerTexts::createItem);
@@ -275,8 +274,8 @@ public final class ChatScreen {
 
             return cell;
         });
-        this.memberList.setPlaceholder(ComponentUtils.createParagraph(this.texts.get("chat.members.empty"), "text-caption"));
-        ComponentUtils.setColumnWidth(panel, ColumnWidth.NARROW);
+        this.memberList.setPlaceholder(LabelUtils.createParagraph(this.texts.get("chat.members.empty"), "text-caption"));
+        ColumnWidth.NARROW.applyTo(panel);
 
         return panel;
     }
@@ -406,7 +405,7 @@ public final class ChatScreen {
 
         String placeholder = channel == null && conversation == null ? "chat.channels.empty" : "chat.log.empty";
 
-        this.log.getView().setPlaceholder(ComponentUtils.createParagraph(this.texts.get(placeholder), "text-caption"));
+        this.log.getView().setPlaceholder(LabelUtils.createParagraph(this.texts.get(placeholder), "text-caption"));
         this.memberCount.setText(channel == null ? "" : Integer.toString(members.size()));
         this.leave.setVisible(channel != null);
         this.leave.setManaged(channel != null);
@@ -514,15 +513,15 @@ public final class ChatScreen {
      */
     private void openJoin() {
         ModalDialog dialog = new ModalDialog(this.texts.get("chat.join.title"));
-        ListView<ChannelView> known = ComponentUtils.createSunkenListView(ListItemSize.REGULAR);
+        ListView<ChannelView> known = ListViewUtils.createSunkenListView(ListItemSize.REGULAR);
         TextField name = new TextField();
-        Button cancel = ComponentUtils.createButton(this.texts.get("session.cancel"), ButtonRole.SECONDARY);
-        Button joinButton = ComponentUtils.createButton(this.texts.get("chat.join"), ButtonRole.PRIMARY);
+        Button cancel = ButtonUtils.createButton(this.texts.get("session.cancel"), ButtonRole.SECONDARY);
+        Button joinButton = ButtonUtils.createButton(this.texts.get("chat.join"), ButtonRole.PRIMARY);
         boolean full = this.session.getChannels().size() >= CommunitySession.MAXIMUM_CHANNELS;
 
         known.getItems().setAll(this.session.getKnownChannels());
         known.setCellFactory(view -> new ListItemCell<>(channel -> this.createChannelItem(channel, false)));
-        known.setPlaceholder(ComponentUtils.createParagraph(this.texts.get("chat.channels.none"), "text-caption"));
+        known.setPlaceholder(LabelUtils.createParagraph(this.texts.get("chat.channels.none"), "text-caption"));
         known.getSelectionModel().selectedItemProperty().addListener((observable, previous, current) -> {
             if (current != null) {
                 name.setText(current.getName());
@@ -531,14 +530,14 @@ public final class ChatScreen {
 
         if (full) {
             joinButton.setDisable(true);
-            dialog.addContent(ComponentUtils.createNotice(Tone.WARNING,
-                                                          this.texts.format("chat.join.full", CommunitySession.MAXIMUM_CHANNELS)));
+            dialog.addContent(new Notice(Tone.WARNING,
+                                         this.texts.format("chat.join.full", CommunitySession.MAXIMUM_CHANNELS)));
         } else {
             joinButton.disableProperty().bind(name.textProperty().isEmpty());
         }
 
         dialog.addGrowingContent(known);
-        dialog.addContent(ComponentUtils.createField(this.texts.get("chat.join.name"), name));
+        dialog.addContent(LayoutUtils.createField(this.texts.get("chat.join.name"), name));
         dialog.setButtons(cancel, joinButton);
         cancel.setOnAction(event -> this.shell.closeDialog(dialog));
         joinButton.setOnAction(event -> {
@@ -568,13 +567,13 @@ public final class ChatScreen {
         boolean ignored = shown != null && shown.isIgnored();
         boolean full = this.session.getFriends().size() >= CommunitySession.MAXIMUM_FRIENDS;
         String status = shown == null ? this.texts.get("session.friend.offline") : this.playerTexts.describe(shown);
-        Button whisper = ComponentUtils.createMenuButton(this.texts.get("session.friends.whisper"));
-        Button friendButton = ComponentUtils.createMenuButton(this.texts.get(friend ? "chat.menu.remove.friend" : "chat.menu.add.friend"));
-        Button ignore = ComponentUtils.createMenuButton(this.texts.get(ignored ? "session.friends.unignore" : "session.friends.ignore"));
-        Button copy = ComponentUtils.createMenuButton(this.texts.get("chat.menu.copy.name"));
-        Button statusButton = ComponentUtils.createMenuButton(this.texts.get("chat.menu.status"));
-        VBox menu = ComponentUtils.createMenuPanel(this.createPlayerItem(code, playerName).createNode(), new Separator(), whisper, friendButton, ignore,
-                                                   copy, statusButton);
+        Button whisper = ButtonUtils.createMenuButton(this.texts.get("session.friends.whisper"));
+        Button friendButton = ButtonUtils.createMenuButton(this.texts.get(friend ? "chat.menu.remove.friend" : "chat.menu.add.friend"));
+        Button ignore = ButtonUtils.createMenuButton(this.texts.get(ignored ? "session.friends.unignore" : "session.friends.ignore"));
+        Button copy = ButtonUtils.createMenuButton(this.texts.get("chat.menu.copy.name"));
+        Button statusButton = ButtonUtils.createMenuButton(this.texts.get("chat.menu.status"));
+        VBox menu = PanelUtils.createMenuPanel(this.createPlayerItem(code, playerName).createNode(), new Separator(), whisper, friendButton, ignore,
+                                               copy, statusButton);
 
         whisper.setDisable(self);
         whisper.setOnAction(action -> {
@@ -617,7 +616,7 @@ public final class ChatScreen {
         ListItem item = new ListItem(channel.getName()).addCaption(this.texts.formatCount("chat.channel.members", channel.getMemberCount()));
 
         if (unread > 0) {
-            item.setBadge(ComponentUtils.createBadge(Integer.toString(unread), Tone.ACCENT));
+            item.setBadge(LabelUtils.createBadge(Integer.toString(unread), Tone.ACCENT));
         }
 
         return item;
@@ -631,7 +630,7 @@ public final class ChatScreen {
         ListItem item = this.createPlayerItem(conversation.getCode(), conversation.getTaggedName());
 
         if (unread > 0) {
-            item.setBadge(ComponentUtils.createBadge(Integer.toString(unread), Tone.ACCENT));
+            item.setBadge(LabelUtils.createBadge(Integer.toString(unread), Tone.ACCENT));
         }
 
         return item;
@@ -667,11 +666,11 @@ public final class ChatScreen {
 
     private void openStatus(@NotNull FriendCode code, @NotNull String playerName, @NotNull String status) {
         ModalDialog dialog = new ModalDialog(playerName);
-        Button close = ComponentUtils.createButton(this.texts.get("session.close"), ButtonRole.SECONDARY);
-        GridPane grid = ComponentUtils.createMetaGrid();
+        Button close = ButtonUtils.createButton(this.texts.get("session.close"), ButtonRole.SECONDARY);
+        MetaGrid grid = new MetaGrid();
 
-        ComponentUtils.addMetaRow(grid, this.texts.get("chat.status.state"), status);
-        ComponentUtils.addMetaRow(grid, this.texts.get("chat.status.code"), code.getGroupedText());
+        grid.addEntry(this.texts.get("chat.status.state"), status);
+        grid.addEntry(this.texts.get("chat.status.code"), code.getGroupedText());
         dialog.addContent(grid);
         dialog.setButtons(close, null);
         close.setOnAction(action -> this.shell.closeDialog(dialog));

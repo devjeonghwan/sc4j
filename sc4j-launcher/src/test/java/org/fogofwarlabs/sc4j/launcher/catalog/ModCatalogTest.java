@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.launcher.catalog;
 
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
+import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
+import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
@@ -19,7 +21,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tests the mod list of an install: the status and reasons of valid, broken, unsupported, incomplete and conflicting jars.
+ * Tests the mod list of an install: the status and reasons of valid, broken, unsupported, incomplete and conflicting jars, and of jars whose
+ * required mods are missing, installed more than once or installed in a version that does not fit.
  */
 final class ModCatalogTest {
     private static final @NotNull String MANIFEST = """
@@ -36,6 +39,17 @@ final class ModCatalogTest {
                                                       ]
                                                     }
                                                     """;
+    private static final @NotNull String REQUIRING_MANIFEST = """
+                                                              {
+                                                                "format": 1,
+                                                                "id": "%s",
+                                                                "name": {"en": "Example"},
+                                                                "version": "%s",
+                                                                "engine": "0.1",
+                                                                "entry": "org.example.ExampleMod",
+                                                                "requires": [%s]
+                                                              }
+                                                              """;
 
     @Test
     void scan_should_report_a_valid_jar_with_valid_settings_as_ready(@TempDir @NotNull Path directory) throws IOException {
@@ -129,8 +143,50 @@ final class ModCatalogTest {
     }
 
     @Test
+    void scan_should_report_a_required_mod_that_is_missing_duplicated_or_too_old_as_an_error(@TempDir @NotNull Path directory) throws IOException {
+        InstallLayout install = InstallLayout.of(directory);
+
+        writeMod(install, "base.jar", REQUIRING_MANIFEST.formatted("base", "1.2.0", ""), false);
+        writeMod(install, "twin-a.jar", REQUIRING_MANIFEST.formatted("twin", "1.0.0", ""), false);
+        writeMod(install, "twin-b.jar", REQUIRING_MANIFEST.formatted("twin", "1.0.0", ""), false);
+        writeMod(install, "fitting.jar", REQUIRING_MANIFEST.formatted("fitting", "1.0.0", "{\"id\": \"base\", \"version\": \"1.1.0\"}"), false);
+        writeMod(install, "missing.jar", REQUIRING_MANIFEST.formatted("missing", "1.0.0", "{\"id\": \"absent\", \"version\": \"1.0.0\"}"), false);
+        writeMod(install, "duplicate.jar", REQUIRING_MANIFEST.formatted("duplicate", "1.0.0", "{\"id\": \"twin\", \"version\": \"1.0.0\"}"), false);
+        writeMod(install, "newer.jar", REQUIRING_MANIFEST.formatted("newer", "1.0.0", "{\"id\": \"base\", \"version\": \"2.0.0\"}"), false);
+
+        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE);
+        ModEntry fitting = catalog.findByJarName("fitting.jar");
+        RequirementIssue missing = findRequirementIssue(catalog, "missing.jar");
+        RequirementIssue duplicate = findRequirementIssue(catalog, "duplicate.jar");
+        RequirementIssue newer = findRequirementIssue(catalog, "newer.jar");
+
+        Assertions.assertNotNull(fitting);
+        Assertions.assertEquals(ModStatus.READY, fitting.getStatus(), "an installed version that satisfies the requirement");
+        Assertions.assertEquals(RequirementIssue.Reason.MISSING, missing.getReason());
+        Assertions.assertEquals("absent", missing.getRequirement().getId());
+        Assertions.assertEquals("requires.missing: absent 1.0.0 is not installed", missing.describeDetail());
+        Assertions.assertEquals(RequirementIssue.Reason.DUPLICATE, duplicate.getReason());
+        Assertions.assertEquals(RequirementIssue.Reason.VERSION, newer.getReason());
+        Assertions.assertEquals("1.2.0", String.valueOf(newer.getInstalledVersion()));
+        Assertions.assertEquals("Needs mod base 2.0.0; 1.2.0 is installed.", newer.describe(LauncherTexts.of(UiLanguage.ENGLISH)));
+    }
+
+    @Test
     void scan_should_return_an_empty_list_without_a_mods_folder(@TempDir @NotNull Path directory) throws IOException {
         Assertions.assertEquals(List.of(), ModCatalog.scan(InstallLayout.of(directory), InstallationRecords.NONE).getEntries());
+    }
+
+    /**
+     * Finds the only issue of a listed jar, a requirement issue that makes the jar an error.
+     */
+    private static @NotNull RequirementIssue findRequirementIssue(@NotNull ModCatalog catalog, @NotNull String jarName) {
+        ModEntry entry = catalog.findByJarName(jarName);
+
+        Assertions.assertNotNull(entry, jarName);
+        Assertions.assertEquals(ModStatus.ERROR, entry.getStatus(), jarName);
+        Assertions.assertEquals(1, entry.getIssues().size(), jarName);
+
+        return Assertions.assertInstanceOf(RequirementIssue.class, entry.getIssues().getFirst(), jarName);
     }
 
     private static void writeMod(@NotNull InstallLayout install, @NotNull String jarName,

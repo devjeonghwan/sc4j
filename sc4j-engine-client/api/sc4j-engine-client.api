@@ -984,10 +984,8 @@ public final class org.fogofwarlabs.sc4j.engine.client.display.DisplayScale {
   public int getWholeScale();
   public int hashCode();
   public java.lang.String toString();
-  public static final java.lang.String SETTING_KEY = "uiScale";
-  public static final java.util.List<java.lang.String> USER_SCALE_OPTIONS;
   public static final org.fogofwarlabs.sc4j.engine.client.display.DisplayScale ONE;
-  public static float parseUserScale(java.lang.String);
+  public static float toUserScale(int);
   public static org.fogofwarlabs.sc4j.engine.client.display.DisplayScale of(float, float);
 }
 
@@ -1200,6 +1198,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.host.HostWindow extends jav
   public abstract void setPointerMode(org.fogofwarlabs.sc4j.engine.client.host.PointerMode);
   public abstract void setPointerPosition(double, double);
   public abstract void setVsync(org.fogofwarlabs.sc4j.engine.client.host.VsyncMode);
+  public abstract void setWindowedSize(int, int);
   public abstract void show();
 }
 
@@ -1836,6 +1835,8 @@ public final class org.fogofwarlabs.sc4j.engine.client.platform.HeadlessHostWind
   public int getHeight();
   public int getPresentedFrameCount();
   public int getWidth();
+  public int getWindowedHeight();
+  public int getWindowedWidth();
   public java.lang.String getClipboardText();
   public org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface createCursorSurface();
   public org.fogofwarlabs.sc4j.engine.client.host.DisplayMode getDisplayMode();
@@ -1861,6 +1862,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.platform.HeadlessHostWind
   public void setPointerMode(org.fogofwarlabs.sc4j.engine.client.host.PointerMode);
   public void setPointerPosition(double, double);
   public void setVsync(org.fogofwarlabs.sc4j.engine.client.host.VsyncMode);
+  public void setWindowedSize(int, int);
   public void show();
 }
 
@@ -2386,24 +2388,6 @@ public interface org.fogofwarlabs.sc4j.engine.client.scene.SceneTransition<S> {
   public abstract boolean update(long);
   public abstract void draw(S) throws java.io.IOException;
   public abstract void start(long);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.client.settings.SettingsGroup {
-  public boolean getBoolean(java.lang.String);
-  public boolean hasValue(java.lang.String);
-  public int getInteger(java.lang.String, int, int);
-  public java.lang.Object getValue(java.lang.String);
-  public java.lang.String getName();
-  public java.lang.String getQualifiedName(java.lang.String);
-  public java.lang.String getString(java.lang.String);
-  public java.util.List<java.lang.String> getKeys();
-}
-
-public final class org.fogofwarlabs.sc4j.engine.client.settings.SettingsStore {
-  public java.util.List<java.lang.String> getGroupNames();
-  public org.fogofwarlabs.sc4j.engine.client.settings.SettingsGroup getGroup(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.client.settings.SettingsStore read(java.nio.file.Path) throws java.io.IOException;
-  public static void write(java.nio.file.Path, java.lang.String, java.util.Map<java.lang.String, ?>) throws java.io.IOException;
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.skin.BoxStyle {

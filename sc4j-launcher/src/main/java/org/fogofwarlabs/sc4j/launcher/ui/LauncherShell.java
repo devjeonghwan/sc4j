@@ -113,9 +113,9 @@ public final class LauncherShell {
         this.screenScroll      = new ScrollPane(this.screenArea);
         this.navigation        = new HBox();
         this.navigationButtons = new EnumMap<>(Section.class);
-        this.accountButton     = ComponentUtils.createSmallButton("", ButtonRole.SECONDARY);
-        this.catalogStatus     = ComponentUtils.createLabel("");
-        this.nodeStatus        = ComponentUtils.createLabel("");
+        this.accountButton     = ButtonUtils.createSmallButton("", ButtonRole.SECONDARY);
+        this.catalogStatus     = LabelUtils.createLabel("");
+        this.nodeStatus        = LabelUtils.createLabel("");
         this.appBar            = this.createAppBar(texts, imageScale, navigate, about, accountMenu);
 
         this.menuLayer = null;
@@ -179,7 +179,7 @@ public final class LauncherShell {
      */
     public void setAccount(@NotNull String taggedName, @NotNull Tone tone) {
         this.accountButton.setText(taggedName);
-        this.accountButton.setGraphic(ComponentUtils.createStatusMarker(tone));
+        this.accountButton.setGraphic(new StatusMarker(tone));
     }
 
     /**
@@ -189,7 +189,7 @@ public final class LauncherShell {
      * @param shown   whether the dot is shown
      */
     public void setNavigationDotShown(@NotNull Section section, boolean shown) {
-        ComponentUtils.setDotBadgeShown(this.navigationButtons.get(section), shown);
+        DotBadge.setShown(this.navigationButtons.get(section), shown);
     }
 
     /**
@@ -301,10 +301,10 @@ public final class LauncherShell {
 
     private @NotNull HBox createAppBar(@NotNull LauncherTexts texts, double imageScale,
                                        @NotNull Consumer<@NotNull Section> navigate, @NotNull Runnable about, @NotNull Runnable accountMenu) {
-        VBox brand = new VBox(ComponentUtils.createLabel(PRODUCT_NAME, "app-title"), ComponentUtils.createLabel(texts.get("app.subtitle"), "app-subtitle"));
+        VBox brand = new VBox(LabelUtils.createLabel(PRODUCT_NAME, "app-title"), LabelUtils.createLabel(texts.get("app.subtitle"), "app-subtitle"));
         Region gap = new Region();
         ToggleGroup group = new ToggleGroup();
-        Button aboutButton = ComponentUtils.createSmallButton(texts.get("app.about"), ButtonRole.SECONDARY);
+        Button aboutButton = ButtonUtils.createSmallButton(texts.get("app.about"), ButtonRole.SECONDARY);
         HBox bar;
 
         brand.getStyleClass().add("app-brand");
@@ -316,7 +316,7 @@ public final class LauncherShell {
             ToggleButton button = new ToggleButton(texts.get(section.getTextKey()));
 
             button.getStyleClass().add("nav-button");
-            ComponentUtils.addDotBadge(button);
+            DotBadge.attach(button);
             button.setToggleGroup(group);
             // A toggle button would deselect itself on a second click; navigation keeps the current screen selected instead.
             button.setOnAction(event -> navigate.accept(section));
@@ -329,9 +329,9 @@ public final class LauncherShell {
         this.accountButton.setMinWidth(Region.USE_PREF_SIZE);
         this.accountButton.setOnAction(event -> accountMenu.run());
 
-        bar = new HBox(ComponentUtils.createImageView(ThemeUtils.loadImage(ThemeUtils.SC4J_LOGO, IconSize.M.getSize(), imageScale), IconSize.M.getSize()),
+        bar = new HBox(new SquareImageView(ThemeUtils.loadImage(ThemeUtils.SC4J_LOGO, IconSize.M.getSize(), imageScale), IconSize.M.getSize()),
                        brand, gap, this.navigation,
-                       ComponentUtils.createGrowingSpacer(), ComponentUtils.createLabel(texts.format("app.engine", EngineVersion.CURRENT), "text-caption"),
+                       LayoutUtils.createGrowingSpacer(), LabelUtils.createLabel(texts.format("app.engine", EngineVersion.CURRENT), "text-caption"),
                        aboutButton, this.accountButton);
         bar.getStyleClass().add("app-bar");
 
@@ -340,12 +340,12 @@ public final class LauncherShell {
 
     private @NotNull HBox createStatusBar(@NotNull LauncherTexts texts, @NotNull InstallLayout install, double imageScale) {
         double logoSize = IconSize.S.getSize();
-        HBox publisher = ComponentUtils.createRow(Spacing.XS,
-                                                  ComponentUtils.createImageView(ThemeUtils.loadImage(ThemeUtils.FOG_OF_WAR_LABS_LOGO, logoSize, imageScale),
-                                                                                 logoSize),
-                                                  ComponentUtils.createLabel(PUBLISHER_NAME));
-        HBox bar = new HBox(ComponentUtils.createLabel(texts.format("status.install", install.getRoot())), this.catalogStatus, this.nodeStatus,
-                            ComponentUtils.createGrowingSpacer(), publisher);
+        HBox publisher = LayoutUtils.createRow(Spacing.XS,
+                                               new SquareImageView(ThemeUtils.loadImage(ThemeUtils.FOG_OF_WAR_LABS_LOGO, logoSize, imageScale),
+                                                                   logoSize),
+                                               LabelUtils.createLabel(PUBLISHER_NAME));
+        HBox bar = new HBox(LabelUtils.createLabel(texts.format("status.install", install.getRoot())), this.catalogStatus, this.nodeStatus,
+                            LayoutUtils.createGrowingSpacer(), publisher);
 
         bar.getStyleClass().add("status-bar");
 

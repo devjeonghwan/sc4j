@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModArchive;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
+import org.fogofwarlabs.sc4j.manifest.ModRequirement;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
@@ -29,10 +30,11 @@ import java.util.*;
  * <p>
  * Each jar is read with {@link ModManifestReader} only: its manifest and the images the manifest names. No class of a mod
  * is loaded and no mod code runs, so a broken jar cannot harm the launcher. A jar whose manifest is broken or invalid,
- * whose images are missing, whose engine version this release does not support, or whose id another jar also declares is
- * an {@link ModStatus#ERROR}. A readable mod whose saved settings ({@code userdata/settings/<modId>.json} and the shared
- * {@code userdata/shared-settings.json}) are missing, unreadable or fail the schema is a {@link ModStatus#WARNING}. Every other mod is
- * {@link ModStatus#READY}.
+ * whose images are missing, whose engine version this release does not support, whose id another jar also declares, or that
+ * requires a mod ({@link ModManifest#getRequirements()}) that is not installed, installed in more than one jar or installed in a version
+ * that does not satisfy the requirement ({@link RequirementIssue}) is an {@link ModStatus#ERROR}. A readable mod whose saved settings
+ * ({@code userdata/mods/<modId>/settings.json} and the shared {@code userdata/shared-settings.json}) are missing, unreadable or fail the
+ * schema is a {@link ModStatus#WARNING}. Every other mod is {@link ModStatus#READY}.
  * <p>
  * An empty directory setting that declares {@code detect} is filled from the computer's records, and the directory found is saved
  * ({@link SettingValueStore#resolve}).
@@ -91,6 +93,7 @@ public final class ModCatalog {
         }
 
         addIdConflicts(scans);
+        addRequirementIssues(scans);
 
         List<ModEntry> entries = new ArrayList<>(scans.size());
 
@@ -116,7 +119,7 @@ public final class ModCatalog {
     public static @NotNull SettingValueStore createSettingValueStore(@NotNull InstallLayout install, @NotNull ModManifest manifest) {
         ModFiles files = install.getModFiles(manifest.getId());
 
-        return new SettingValueStore(manifest.getSettings(), new SettingValuesFile(files.getSettingsFile()),
+        return new SettingValueStore(manifest.getRunSettings(), new SettingValuesFile(files.getSettingsFile()),
                                      new SettingValuesFile(install.getSharedSettingsFile()));
     }
 
@@ -196,10 +199,40 @@ public final class ModCatalog {
         }
     }
 
+    private static void addRequirementIssues(@NotNull List<@NotNull JarScan> scans) {
+        Map<String, List<ModManifest>> manifestsById = new HashMap<>();
+
+        for (JarScan scan : scans) {
+            if (scan.archive != null) {
+                ModManifest manifest = scan.archive.getManifest();
+
+                manifestsById.computeIfAbsent(manifest.getId(), id -> new ArrayList<>()).add(manifest);
+            }
+        }
+
+        for (JarScan scan : scans) {
+            if (scan.archive == null) {
+                continue;
+            }
+
+            for (ModRequirement requirement : scan.archive.getManifest().getRequirements()) {
+                List<ModManifest> installed = manifestsById.getOrDefault(requirement.getId(), List.of());
+
+                if (installed.isEmpty()) {
+                    scan.issues.add(new RequirementIssue(requirement, RequirementIssue.Reason.MISSING, null));
+                } else if (installed.size() > 1) {
+                    scan.issues.add(new RequirementIssue(requirement, RequirementIssue.Reason.DUPLICATE, null));
+                } else if (!requirement.isSatisfiedBy(installed.getFirst().getVersion())) {
+                    scan.issues.add(new RequirementIssue(requirement, RequirementIssue.Reason.VERSION, installed.getFirst().getVersion()));
+                }
+            }
+        }
+    }
+
     private static void addSettingsIssues(@NotNull InstallLayout install, @NotNull InstallationRecords records, @NotNull ModManifest manifest,
                                           @NotNull List<@NotNull ModIssue> issues) {
         SettingValueStore store = createSettingValueStore(install, manifest);
-        SettingsSchema schema = manifest.getSettings();
+        SettingsSchema schema = manifest.getRunSettings();
         Map<String, Object> savedValues;
 
         try {

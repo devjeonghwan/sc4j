@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.testmod;
 
 import org.fogofwarlabs.sc4j.engine.mod.*;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.translate.Translation;
 import org.fogofwarlabs.sc4j.translate.TranslationRequest;
@@ -60,15 +61,16 @@ public final class HeadlessMod implements Mod {
      */
     @Override
     public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
-        if (context.getSettings().getBoolean(RecordingMod.HEADLESS_SETTING)) {
-            registration.registerHeadlessRunner(HeadlessMod::writeRun);
+        if (context.getSettings().get(SettingKey.of(RecordingMod.HEADLESS_SETTING, Boolean.class))) {
+            registration.registerHeadlessTask(new TestTask(HeadlessMod::writeRun));
         }
     }
 
     private static void writeRun(@NotNull ModRun run, @NotNull LaunchRequest request) throws ModException {
         ModContext context = run.getContext();
         SettingValues settings = context.getSettings();
-        Path game = settings.hasValue(GAME_FOLDER_SETTING) ? settings.getDirectory(GAME_FOLDER_SETTING) : null;
+        SettingKey<Path> gameFolder = SettingKey.of(GAME_FOLDER_SETTING, Path.class);
+        Path game = settings.getSchema().findDefinition(gameFolder) == null ? null : settings.find(gameFolder);
         String text = "headless=" + request.isHeadless() + " identity=" + run.getIdentity().getModId() +
                       " beaconLink=" + (run.getServices().findBeaconLink() != null) + " game=" + game;
 

@@ -8,10 +8,10 @@ import java.nio.file.Path;
 /**
  * Resolves the files of one mod in an install ({@link InstallLayout#getModFiles}). Every mod has its own files, so mods never share them:
  * {@snippet lang = "text":
- * <userdata>/settings/<modId>.json             the pre-run settings the launcher asks for
  * <userdata>/logs/<modId>/                     the runtime logs of the mod's runs
  * <userdata>/mods/<modId>/                     the mod's storage
- * <userdata>/mods/<modId>/sc4j-settings.json   the in-game options
+ * <userdata>/mods/<modId>/settings.json        the pre-run settings the launcher asks for, with the engine's
+ * <userdata>/mods/<modId>/options.json         the in-game options the mod registers
  * <userdata>/mods/<modId>/maps/                the maps, with the received ones in maps/downloads
  * <userdata>/mods/<modId>/replays/             the replays
  * <userdata>/mods/<modId>/saves/               the saved games
@@ -20,9 +20,13 @@ import java.nio.file.Path;
  */
 public final class ModFiles {
     /**
+     * The pre-run settings file in the mod's storage folder.
+     */
+    public static final @NotNull String SETTINGS_FILE = "settings.json";
+    /**
      * The in-game options file in the mod's storage folder.
      */
-    public static final @NotNull String OPTIONS_FILE = "sc4j-settings.json";
+    public static final @NotNull String OPTIONS_FILE = "options.json";
     /**
      * The map folder in the mod's storage folder.
      */
@@ -40,8 +44,6 @@ public final class ModFiles {
      */
     public static final @NotNull String CACHE_FOLDER = "cache";
 
-    private static final @NotNull String SETTINGS_FOLDER = "settings";
-    private static final @NotNull String SETTINGS_EXTENSION = ".json";
     private static final @NotNull String LOG_FOLDER = "logs";
     private static final @NotNull String STORAGE_FOLDER = "mods";
 
@@ -66,7 +68,7 @@ public final class ModFiles {
         }
 
         this.modId            = modId;
-        this.settingsFile     = userData.resolve(SETTINGS_FOLDER).resolve(modId + SETTINGS_EXTENSION);
+        this.settingsFile     = modStorage.resolve(SETTINGS_FILE);
         this.logDirectory     = userData.resolve(LOG_FOLDER).resolve(modId);
         this.storageDirectory = modStorage;
     }
@@ -94,7 +96,7 @@ public final class ModFiles {
     }
 
     /**
-     * @return {@code <userdata>/settings/<modId>.json}, the values of the pre-run settings of the mod
+     * @return {@code <userdata>/mods/<modId>/settings.json}, the values of the pre-run settings of the mod
      */
     public @NotNull Path getSettingsFile() {
         return this.settingsFile;
@@ -115,7 +117,7 @@ public final class ModFiles {
     }
 
     /**
-     * @return {@code <storage>/sc4j-settings.json}, the in-game options of the mod
+     * @return {@code <storage>/options.json}, the values of the in-game options of the mod
      */
     public @NotNull Path getOptionsFile() {
         return this.storageDirectory.resolve(OPTIONS_FILE);

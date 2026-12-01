@@ -13,7 +13,9 @@ import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
 import org.fogofwarlabs.sc4j.launcher.form.FormField;
 import org.fogofwarlabs.sc4j.launcher.form.SettingsForm;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
-import org.fogofwarlabs.sc4j.launcher.ui.ComponentUtils;
+import org.fogofwarlabs.sc4j.launcher.ui.LabelUtils;
+import org.fogofwarlabs.sc4j.launcher.ui.LayoutUtils;
+import org.fogofwarlabs.sc4j.launcher.ui.PanelUtils;
 import org.fogofwarlabs.sc4j.launcher.ui.Spacing;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
@@ -89,7 +91,7 @@ public final class ModsScreen {
      */
     public ModsScreen(@NotNull InstallLayout install, @NotNull ModCatalog catalog, @NotNull LauncherTexts texts, double imageScale,
                       @NotNull ObservableBooleanValue running, @NotNull Actions actions) {
-        VBox prompt = ComponentUtils.createPanel(ComponentUtils.createPanelBody(ComponentUtils.createParagraph(texts.get("mods.select"), "text-caption")));
+        VBox prompt = PanelUtils.createPanel(PanelUtils.createPanelBody(LabelUtils.createParagraph(texts.get("mods.select"), "text-caption")));
 
         this.install      = install;
         this.texts        = texts;
@@ -101,7 +103,7 @@ public final class ModsScreen {
         this.listPanel    = new ModListPanel(catalog, texts, this.art, this::showDetail, actions::onOpenModsFolder, actions::onRefresh,
                                              actions::onInstall);
         this.detailArea   = new StackPane(prompt);
-        this.root         = ComponentUtils.createRow(Spacing.L, this.listPanel.getRoot(), this.detailArea);
+        this.root         = LayoutUtils.createRow(Spacing.L, this.listPanel.getRoot(), this.detailArea);
 
         this.updates = Map.of();
         this.shown   = null;
@@ -155,7 +157,7 @@ public final class ModsScreen {
             return null;
         }
 
-        return this.forms.computeIfAbsent(entry.getJarName(), jarName -> SettingsForm.create(manifest.getSettings(), this.readSavedValues(manifest),
+        return this.forms.computeIfAbsent(entry.getJarName(), jarName -> SettingsForm.create(manifest.getRunSettings(), this.readSavedValues(manifest),
                                                                                              this.sharedFields));
     }
 

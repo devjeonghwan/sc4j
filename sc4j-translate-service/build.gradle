@@ -13,7 +13,7 @@ dependencies {
     // The translation files of an install (presets and cache).
     api project(':sc4j-install')
     // The launcher's translation service and the runtime's translator that sends to it.
-    api project(':sc4j-launcher-link')
+    api project(':sc4j-runtime-link')
 
     // The encoder and decoder inference of the model presets through the JavaCPP binding of CTranslate2. Its native libraries and those of
     // JavaCPP are those of this platform only, in lib/natives of the applications that use the service; CTranslate2 has none for the other
@@ -33,7 +33,7 @@ dependencies {
         nativeLibraries "org.fogofwarlabs:llama-java:$LLAMA_VERSION:$JAVACPP_PLATFORM"
     }
 
-    testImplementation testFixtures(project(':sc4j-launcher-link'))
+    testImplementation testFixtures(project(':sc4j-runtime-link'))
 }
 
 // The tests that need the files of a preset read them from <folder>/<preset id>/, the folder named by the Gradle property

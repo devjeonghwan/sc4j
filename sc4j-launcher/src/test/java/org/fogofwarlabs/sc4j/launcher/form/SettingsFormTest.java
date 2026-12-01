@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingType;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore;
@@ -136,10 +137,10 @@ final class SettingsFormTest {
         Map<String, Object> saved = file.read();
         SettingValues values = SettingValues.resolve(schema, saved);
 
-        Assertions.assertEquals(directory, values.getDirectory("folder"));
-        Assertions.assertEquals(144, values.getInteger("frames"));
-        Assertions.assertEquals("Commander", values.getString("player"));
-        Assertions.assertFalse(values.getBoolean("windowed"));
+        Assertions.assertEquals(directory, values.get(SettingKey.of("folder", Path.class)));
+        Assertions.assertEquals(144, values.get(SettingKey.of("frames", Integer.class)));
+        Assertions.assertEquals("Commander", values.get(SettingKey.of("player", String.class)));
+        Assertions.assertFalse(values.get(SettingKey.of("windowed", Boolean.class)));
         Assertions.assertFalse(saved.containsKey("replay"));
         Assertions.assertTrue(SettingsForm.create(schema, saved).isValid());
         Assertions.assertFalse(Files.exists(directory.resolve("userdata").resolve("shared-settings.json")));

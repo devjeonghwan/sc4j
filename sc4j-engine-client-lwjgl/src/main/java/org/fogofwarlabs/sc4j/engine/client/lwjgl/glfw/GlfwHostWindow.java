@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.*;
@@ -214,6 +215,33 @@ public final class GlfwHostWindow implements HostWindow {
         this.changeDisplayMode(mode, defaultWidth, defaultHeight);
         // The content area moved or changed size: the pointer clip follows it.
         this.applyPointerClip();
+    }
+
+    /**
+     * Sets the size of the window in windowed mode, in the units of the window's size ({@link WindowSettings#isScaledToMonitor}): a window in
+     * windowed mode takes it at once, a fullscreen or borderless window when it returns to windowed mode.
+     *
+     * @param width  the width of the content area
+     * @param height the height of the content area
+     * @throws IllegalArgumentException if a size is not positive
+     */
+    @Override
+    public void setWindowedSize(int width, int height) {
+        if (width <= 0 || height <= 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid window size {0}x{1}", width, height);
+        }
+
+        float scale = this.settings.isScaledToMonitor() ? this.getContentScale() : 1;
+        int scaledWidth = Math.round(width * scale);
+        int scaledHeight = Math.round(height * scale);
+
+        if (this.displayMode == null || this.displayMode == DisplayMode.WINDOWED) {
+            GLFW.glfwSetWindowSize(this.handle, scaledWidth, scaledHeight);
+            this.applyPointerClip();
+        } else {
+            this.windowedWidth  = scaledWidth;
+            this.windowedHeight = scaledHeight;
+        }
     }
 
     private void changeDisplayMode(@NotNull DisplayMode mode, int defaultWidth, int defaultHeight) {

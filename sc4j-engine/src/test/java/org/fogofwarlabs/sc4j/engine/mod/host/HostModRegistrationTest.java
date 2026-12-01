@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.engine.mod.host;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
-import org.fogofwarlabs.sc4j.engine.client.app.FirstSceneFactory;
+import org.fogofwarlabs.sc4j.engine.client.app.ClientFactory;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory;
@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Tests the registration of a mod's resource provider (one per mod), content, formats, tools (only those of the manifest) and how it runs
@@ -135,15 +136,34 @@ final class HostModRegistrationTest {
     }
 
     @Test
-    void register_first_scene_should_exclude_an_own_application() {
-        HostModRegistration engineOnly = createRegistration();
-        HostModRegistration ownLoop = createRegistration();
-        FirstSceneFactory scene = client -> Assertions.fail("the registration creates no scene");
-        HeadlessRunner runner = (run, request) -> Assertions.fail("the registration runs nothing");
-        ModApplication application = new ModApplication() {
+    void register_client_and_tasks_should_take_one_client_and_tasks_of_unique_valid_names() {
+        HostModRegistration registration = createRegistration();
+        ClientFactory client = started -> Assertions.fail("the registration creates no scene");
+        HeadlessTask task = createTask("check-map");
+
+        registration.registerClient(client);
+        registration.registerHeadlessTask(task);
+
+        Assertions.assertSame(client, registration.getClient());
+        Assertions.assertEquals(Map.of("check-map", task), registration.getTasks());
+        Assertions.assertThrows(IllegalStateException.class, () -> registration.registerClient(client));
+        Assertions.assertThrows(IllegalStateException.class, () -> registration.registerHeadlessTask(createTask("check-map")));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> registration.registerHeadlessTask(createTask("Check map")));
+
+        HostModRegistration closed = createRegistration();
+
+        closed.close();
+
+        Assertions.assertThrows(IllegalStateException.class, () -> closed.registerClient(client));
+        Assertions.assertThrows(IllegalStateException.class, () -> closed.registerHeadlessTask(task));
+        Assertions.assertThrows(IllegalStateException.class, () -> closed.registerGames(definition -> Assertions.fail("no games")));
+    }
+
+    private static @NotNull HeadlessTask createTask(@NotNull String name) {
+        return new HeadlessTask() {
             @Override
-            public boolean isHeadlessCapable() {
-                return true;
+            public @NotNull String getName() {
+                return name;
             }
 
             @Override
@@ -151,28 +171,6 @@ final class HostModRegistrationTest {
                 Assertions.fail("the registration runs nothing");
             }
         };
-
-        engineOnly.registerFirstScene(scene);
-        engineOnly.registerHeadlessRunner(runner);
-
-        Assertions.assertSame(scene, engineOnly.getFirstScene());
-        Assertions.assertSame(runner, engineOnly.getHeadlessRunner());
-        Assertions.assertThrows(IllegalStateException.class, () -> engineOnly.registerFirstScene(scene));
-        Assertions.assertThrows(IllegalStateException.class, () -> engineOnly.registerHeadlessRunner(runner));
-        Assertions.assertThrows(IllegalStateException.class, () -> engineOnly.registerApplication(application));
-
-        ownLoop.registerApplication(application);
-
-        Assertions.assertThrows(IllegalStateException.class, () -> ownLoop.registerFirstScene(scene));
-        Assertions.assertThrows(IllegalStateException.class, () -> ownLoop.registerHeadlessRunner(runner));
-        Assertions.assertNull(ownLoop.getFirstScene());
-
-        HostModRegistration closed = createRegistration();
-
-        closed.close();
-
-        Assertions.assertThrows(IllegalStateException.class, () -> closed.registerFirstScene(scene));
-        Assertions.assertThrows(IllegalStateException.class, () -> closed.registerHeadlessRunner(runner));
     }
 
     @Test

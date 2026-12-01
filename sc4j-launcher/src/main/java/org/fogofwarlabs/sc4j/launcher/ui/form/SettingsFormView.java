@@ -9,7 +9,8 @@ import javafx.scene.layout.VBox;
 import org.fogofwarlabs.sc4j.launcher.form.FormField;
 import org.fogofwarlabs.sc4j.launcher.form.SettingsForm;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
-import org.fogofwarlabs.sc4j.launcher.ui.ComponentUtils;
+import org.fogofwarlabs.sc4j.launcher.ui.LabelUtils;
+import org.fogofwarlabs.sc4j.launcher.ui.LayoutUtils;
 import org.fogofwarlabs.sc4j.launcher.ui.ThemeUtils;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingType;
@@ -83,10 +84,10 @@ public final class SettingsFormView {
         this.onChange     = onChange;
         this.fieldViews   = new ArrayList<>();
         this.invalidCount = new ReadOnlyIntegerWrapper();
-        this.root         = ComponentUtils.createForm();
+        this.root         = LayoutUtils.createForm();
 
         if (form.getFields().isEmpty()) {
-            this.root.getChildren().add(ComponentUtils.createParagraph(texts.get("form.empty"), "text-caption"));
+            this.root.getChildren().add(LabelUtils.createParagraph(texts.get("form.empty"), "text-caption"));
         }
 
         for (FormField field : form.getFields()) {
@@ -133,9 +134,9 @@ public final class SettingsFormView {
     }
 
     private @NotNull VBox createField(@NotNull FormField field) {
-        SettingDefinition definition = field.getDefinition();
+        SettingDefinition<?> definition = field.getDefinition();
         FieldControl control = FACTORIES.get(definition.getType()).create(field, this.texts, this::reportChange);
-        Label message = ComponentUtils.createLabel("", "field-message");
+        Label message = LabelUtils.createLabel("", "field-message");
         Region messageIcon = new Region();
         LocalizedText description = definition.getDescription();
         VBox fieldNode = new VBox();
@@ -146,10 +147,10 @@ public final class SettingsFormView {
         fieldNode.getStyleClass().add("field");
 
         if (!control.isLabelled()) {
-            HBox labelRow = new HBox(ComponentUtils.createLabel(this.texts.localize(definition.getLabel()), "field-label"));
+            HBox labelRow = new HBox(LabelUtils.createLabel(this.texts.localize(definition.getLabel()), "field-label"));
 
             if (definition.isRequired()) {
-                labelRow.getChildren().add(ComponentUtils.createLabel(REQUIRED_MARK, "field-required"));
+                labelRow.getChildren().add(LabelUtils.createLabel(REQUIRED_MARK, "field-required"));
             }
 
             fieldNode.getChildren().add(labelRow);
@@ -158,7 +159,7 @@ public final class SettingsFormView {
         fieldNode.getChildren().addAll(control.getNode(), message);
 
         if (description != null) {
-            fieldNode.getChildren().add(ComponentUtils.createParagraph(this.texts.localize(description), "field-help"));
+            fieldNode.getChildren().add(LabelUtils.createParagraph(this.texts.localize(description), "field-help"));
         }
 
         this.fieldViews.add(new FieldView(field, control, message));

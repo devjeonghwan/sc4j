@@ -279,7 +279,7 @@ final class ChatLog {
             this.nameFlow = null;
             this.textFlow = null;
 
-            ComponentUtils.markFirstRow(this);
+            ListViewUtils.markFirstRow(this);
             this.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> ChatLog.this.press(this, event));
             this.addEventFilter(MouseEvent.MOUSE_DRAGGED, ChatLog.this::drag);
             this.addEventFilter(MouseEvent.MOUSE_RELEASED, ChatLog.this::release);
@@ -314,12 +314,12 @@ final class ChatLog {
 
             if (!line.prefix.isEmpty()) {
                 this.nameFlow = new LineFlow(this, 0, line.prefix, List.of(), "text-heading", "text-accent-strong");
-                row           = ComponentUtils.createTextRow(Spacing.S, this.nameFlow, text);
+                row           = LayoutUtils.createTextRow(Spacing.S, this.nameFlow, text);
             }
 
             if (line.mark != null) {
-                Label mark = ComponentUtils.createLabel(line.mark, "text-caption");
-                HBox markedRow = ComponentUtils.createRow(Spacing.S, row, mark);
+                Label mark = LabelUtils.createLabel(line.mark, "text-caption");
+                HBox markedRow = LayoutUtils.createRow(Spacing.S, row, mark);
 
                 mark.setMinWidth(Region.USE_PREF_SIZE);
                 row.setMinWidth(0);
@@ -328,14 +328,14 @@ final class ChatLog {
                 row = markedRow;
             }
 
-            VBox graphic = ComponentUtils.createColumn(Spacing.XS, row);
+            VBox graphic = LayoutUtils.createColumn(Spacing.XS, row);
 
             if (line.caption != null) {
-                graphic.getChildren().add(ComponentUtils.createLabel(line.caption, "text-caption"));
+                graphic.getChildren().add(LabelUtils.createLabel(line.caption, "text-caption"));
             }
 
             graphic.setMouseTransparent(true);
-            ComponentUtils.setCellGraphic(this, graphic);
+            ListViewUtils.setCellGraphic(this, graphic);
         }
 
         /**
@@ -460,7 +460,7 @@ final class ChatLog {
         this.actions    = actions;
         this.playerMenu = playerMenu;
 
-        this.view          = ComponentUtils.createLogListView();
+        this.view          = ListViewUtils.createLogListView();
         this.selection     = new LogSelectionModel();
         this.cells         = Collections.newSetFromMap(new WeakHashMap<>());
         this.pressedLink   = null;
@@ -510,7 +510,7 @@ final class ChatLog {
         this.view.getItems().setAll(lines);
 
         if (!this.selection.isDragging()) {
-            ComponentUtils.scrollToLast(this.view);
+            ListViewUtils.scrollToLast(this.view);
         }
     }
 
@@ -675,8 +675,8 @@ final class ChatLog {
             return;
         }
 
-        Button copy = ComponentUtils.createMenuButton(this.texts.get("chat.log.copy"));
-        Button selectAll = ComponentUtils.createMenuButton(this.texts.get("chat.log.select.all"));
+        Button copy = ButtonUtils.createMenuButton(this.texts.get("chat.log.copy"));
+        Button selectAll = ButtonUtils.createMenuButton(this.texts.get("chat.log.select.all"));
 
         copy.setDisable(!this.selection.hasSelection());
         copy.setOnAction(action -> {
@@ -689,6 +689,6 @@ final class ChatLog {
             this.selectAll();
         });
 
-        this.shell.openMenu(ComponentUtils.createMenuPanel(null, copy, selectAll), event.getSceneX(), event.getSceneY());
+        this.shell.openMenu(PanelUtils.createMenuPanel(null, copy, selectAll), event.getSceneX(), event.getSceneY());
     }
 }

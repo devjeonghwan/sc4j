@@ -2,11 +2,9 @@ package org.fogofwarlabs.sc4j.engine.mod.host;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.engine.client.app.FirstSceneFactory;
-import org.fogofwarlabs.sc4j.engine.client.app.WindowClient;
-import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
+import org.fogofwarlabs.sc4j.engine.client.app.ClientFactory;
+import org.fogofwarlabs.sc4j.engine.client.app.ClientShell;
 import org.fogofwarlabs.sc4j.engine.client.ffmpeg.FfmpegVideoDecoder;
-import org.fogofwarlabs.sc4j.engine.client.host.WindowSettings;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
@@ -14,11 +12,16 @@ import org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
+import org.fogofwarlabs.sc4j.engine.mod.task.NetworkTestTask;
+import org.fogofwarlabs.sc4j.engine.mod.task.PlayReplayTask;
+import org.fogofwarlabs.sc4j.engine.mod.task.SimulateTask;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.ModToolEntry;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
@@ -38,30 +41,25 @@ import java.util.*;
  * {@link #open} boots the mod:
  * <ol>
  * <li>check the manifest's engine version;</li>
- * <li>resolve the mod's files ({@link ModHostOptions#getFiles()}, by default the install's) and its pre-run settings (the given values, else
- * the mod's and the shared settings files, an empty directory setting that declares {@code detect} filled from the installation records and
- * saved), validated against the manifest's schema;</li>
+ * <li>resolve the mod's files ({@link ModHostOptions#getFiles()}, by default the install's) and the run's settings: the mod's pre-run
+ * settings and the engine's ({@link ModManifest#getRunSettings()}), from the given values, else the mod's and the shared settings files, an
+ * empty directory setting that declares {@code detect} filled from the installation records and saved;</li>
  * <li>create the mod's storage folder;</li>
  * <li>create the mod from its source with the class loaders it needs ({@link ModSource}), which becomes the thread's context class loader;</li>
  * <li>{@link Mod#load} with the {@link ModContext} of the run;</li>
- * <li>close the registration, build the game definition and compute the mod identity;</li>
+ * <li>close the registration, build the game definition, create the mod's games, read the mod's in-game options from its options file and
+ * compute the mod identity;</li>
  * <li>create the mod's replay and save formats with the identity and the run's Beacon.Link
  * ({@link ModHostOptions#getBeaconLinkFactory()}), and hand everything to the {@link ModRun}.</li>
  * </ol>
- * Then the caller asks for a launch ({@link #launch}: the mod's application, headless runner or first scene on a window) or a tool
+ * Then the caller asks for a launch ({@link #launch}: a headless task, or the mod's client on the engine's {@link ClientShell}) or a tool
  * ({@link #runTool}), and {@link #close} shuts down in the reverse order of the boot. A failed boot releases what it opened before it throws.
+ * The headless tasks of a run are the mod's own and, for a mod that registered its games, the engine's defaults
+ * ({@link org.fogofwarlabs.sc4j.engine.mod.task}) that the mod does not replace.
  */
 public final class ModHost implements AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(ModHost.class);
 
-    /**
-     * The width of the client window of an engine-only mod, in logical units of its monitor.
-     */
-    private static final int WINDOW_WIDTH = 1280;
-    /**
-     * The height of the client window of an engine-only mod, in logical units of its monitor.
-     */
-    private static final int WINDOW_HEIGHT = 720;
 
     /**
      * Boots a mod.
@@ -103,7 +101,8 @@ public final class ModHost implements AutoCloseable {
 
         LOGGER.info("MOD: {0} {1} (engine {2}, entry {3})", manifest.getId(), manifest.getVersion(), manifest.getEngine(), manifest.getEntry());
 
-        SettingValues settings = options.getSettings() != null ? options.getSettings() : readSettings(options, files, manifest);
+        SettingValueStore settingsStore = createSettingsStore(options, files, manifest);
+        SettingValues settings = options.getSettings() != null ? options.getSettings() : readSettings(options, settingsStore);
 
         Files.createDirectories(files.getStorageDirectory());
         LOGGER.info("STORAGE: {0}", files.getStorageDirectory());
@@ -124,6 +123,9 @@ public final class ModHost implements AutoCloseable {
         shutdownSteps.push(mod::close);
 
         GameDefinition gameDefinition = buildGameDefinition(registration);
+        ModGames games = createGames(registration, gameDefinition);
+        SettingValuesFile optionsFile = new SettingValuesFile(files.getOptionsFile());
+        SettingValues optionValues = readOptions(registration.getOptions(), manifest, optionsFile);
         List<byte[]> identityData = new ArrayList<>(loaded.getRequirementData());
 
         identityData.addAll(registration.getIdentityData());
@@ -150,7 +152,8 @@ public final class ModHost implements AutoCloseable {
         ModHostOptions.BeaconLinkFactory beaconLinkFactory = options.getBeaconLinkFactory();
         BeaconLink beaconLink = beaconLinkFactory == null ? null : beaconLinkFactory.create(identity);
         ModServices services = new ModServices.Builder().setBeaconLink(beaconLink).build();
-        ModRun run = new ModRun(context, identity, gameDefinition, registration.getResourceProvider(), replayFormats, saveFormats, services);
+        ModRun run = new ModRun(context, identity, gameDefinition, games, registration.getResourceProvider(), replayFormats, saveFormats,
+                                optionValues, settingsStore, optionsFile, services);
 
         return new ModHost(shutdownSteps, run, registration, options.getClientPlatform());
     }
@@ -169,16 +172,20 @@ public final class ModHost implements AutoCloseable {
         return files;
     }
 
-    private static @NotNull SettingValues readSettings(@NotNull ModHostOptions options, @NotNull ModFiles files,
-                                                       @NotNull ModManifest manifest) throws IOException, SettingValuesException {
+    private static @NotNull SettingValueStore createSettingsStore(@NotNull ModHostOptions options, @NotNull ModFiles files,
+                                                                  @NotNull ModManifest manifest) {
         InstallLayout install = options.getInstall();
-        SettingValueStore store = new SettingValueStore(manifest.getSettings(), new SettingValuesFile(files.getSettingsFile()),
-                                                        new SettingValuesFile(install.getSharedSettingsFile()));
 
+        return new SettingValueStore(manifest.getRunSettings(), new SettingValuesFile(files.getSettingsFile()),
+                                     new SettingValuesFile(install.getSharedSettingsFile()));
+    }
+
+    private static @NotNull SettingValues readSettings(@NotNull ModHostOptions options, @NotNull SettingValueStore store) throws IOException,
+                                                                                                                                SettingValuesException {
         LOGGER.info("SETTINGS: {0}, shared {1}", store.getModFile().getPath(), store.getSharedFile().getPath());
 
         try {
-            return SettingValues.resolve(manifest.getSettings(), store.resolve(options.getInstallationRecords()));
+            return SettingValues.resolve(store.getSchema(), store.resolve(options.getInstallationRecords()));
         } catch (SettingValuesException exception) {
             logProblems("SETTING", exception.getResult());
 
@@ -213,16 +220,61 @@ public final class ModHost implements AutoCloseable {
         }
     }
 
-    private static float readUserScale(@NotNull SettingValues settings) throws ModException {
-        if (!settings.hasValue(DisplayScale.SETTING_KEY)) {
-            return 1;
+    private static @Nullable ModGames createGames(@NotNull HostModRegistration registration, @NotNull GameDefinition definition) throws ModException {
+        ModGames.Factory factory = registration.getGames();
+
+        if (factory == null) {
+            return null;
         }
 
         try {
-            return DisplayScale.parseUserScale(settings.getChoice(DisplayScale.SETTING_KEY));
-        } catch (IllegalArgumentException exception) {
-            throw ModException.create(exception, "The interface scale setting is invalid: {0}", exception.getMessage());
+            return factory.create(definition);
+        } catch (RuntimeException | LinkageError exception) {
+            throw ModException.create(exception, "The mod failed to create its games: {0}", exception.toString());
         }
+    }
+
+    /**
+     * Reads the mod's in-game options from its options file; a missing file, and a file whose values do not pass the options' checks, give the
+     * defaults (the problems are logged).
+     */
+    private static @NotNull SettingValues readOptions(@NotNull SettingsSchema schema, @NotNull ModManifest manifest,
+                                                      @NotNull SettingValuesFile file) throws ModException, IOException {
+        for (SettingDefinition<?> definition : schema.getDefinitions()) {
+            if (manifest.getRunSettings().findDefinition(definition.getName()) != null) {
+                throw ModException.create("The option {0} of the mod has the key of one of its settings.", definition.getName());
+            }
+        }
+
+        try {
+            return SettingValues.resolve(schema, file.read());
+        } catch (SettingValuesException exception) {
+            logProblems("OPTION", exception.getResult());
+        }
+
+        try {
+            return SettingValues.ofDefaults(schema);
+        } catch (SettingValuesException exception) {
+            logProblems("OPTION", exception.getResult());
+
+            throw ModException.create("The options of the mod {0} need a default for each option.", manifest.getId());
+        }
+    }
+
+    /**
+     * Collects the headless tasks of a run: the mod's own in registration order, then, for a mod with games, the engine's defaults whose names
+     * the mod does not use.
+     */
+    private static @NotNull Map<@NotNull String, @NotNull HeadlessTask> collectTasks(@NotNull HostModRegistration registration, @NotNull ModRun run) {
+        Map<String, HeadlessTask> tasks = new LinkedHashMap<>(registration.getTasks());
+
+        if (run.findGames() != null) {
+            for (HeadlessTask task : List.of(new SimulateTask(), new PlayReplayTask(), new NetworkTestTask())) {
+                tasks.putIfAbsent(task.getName(), task);
+            }
+        }
+
+        return Collections.unmodifiableMap(tasks);
     }
 
     private static void logProblems(@NotNull String subject, @NotNull ValidationResult result) {
@@ -243,9 +295,8 @@ public final class ModHost implements AutoCloseable {
     private final @NotNull Deque<IgnoreException.@NotNull Callback> shutdownSteps;
     private final @NotNull ModRun run;
 
-    private final @Nullable ModApplication application;
-    private final @Nullable FirstSceneFactory firstScene;
-    private final @Nullable HeadlessRunner headlessRunner;
+    private final @Nullable ClientFactory client;
+    private final @NotNull Map<@NotNull String, @NotNull HeadlessTask> tasks;
     private final @NotNull Map<@NotNull String, @NotNull ModTool> tools;
 
     private final @Nullable ClientPlatform clientPlatform;
@@ -263,10 +314,9 @@ public final class ModHost implements AutoCloseable {
         this.shutdownSteps = shutdownSteps;
         this.run           = run;
 
-        this.application    = registration.getApplication();
-        this.firstScene     = registration.getFirstScene();
-        this.headlessRunner = registration.getHeadlessRunner();
-        this.tools          = registration.getTools();
+        this.client = registration.getClient();
+        this.tasks  = collectTasks(registration, run);
+        this.tools  = registration.getTools();
 
         this.clientPlatform = clientPlatform;
     }
@@ -286,65 +336,67 @@ public final class ModHost implements AutoCloseable {
     }
 
     /**
-     * Finds the factory of the first scene the mod registered, for a client the caller runs itself, such as an offscreen client of a test
+     * Finds the factory of the client the mod registered, for a client the caller runs itself, such as an offscreen client of a test
      * ({@link org.fogofwarlabs.sc4j.engine.client.app.SceneClient#start}).
      *
-     * @return the factory, or {@code null} if the mod registered no first scene
+     * @return the factory, or {@code null} if the mod registered no client
      */
-    public @Nullable FirstSceneFactory findFirstScene() {
-        return this.firstScene;
+    public @Nullable ClientFactory findClient() {
+        return this.client;
+    }
+
+    /**
+     * @return the names of the run's headless tasks: the mod's own in registration order, then the engine's defaults it does not replace
+     */
+    public @NotNull List<@NotNull String> getTaskNames() {
+        return List.copyOf(this.tasks.keySet());
+    }
+
+    /**
+     * Finds a headless task of the run.
+     *
+     * @param name the name of the task
+     * @return the task, or {@code null} if the run has no task of the name
+     */
+    public @Nullable HeadlessTask findTask(@NotNull String name) {
+        return this.tasks.get(name);
     }
 
 
     /**
-     * Launches the mod and returns when its run ends: the mod's application when it registered one, its headless runner for a headless request,
-     * else its first scene on a window of the engine's client ({@link WindowClient}) on the options' client platform (the desktop platform of
-     * LWJGL and FFmpeg by default), titled with the manifest's name in the player's locale and drawn at the user's interface scale of the mod's
-     * settings.
+     * Launches the mod and returns when its run ends: the headless task the request names, else the mod's client on a window of the engine's
+     * {@link ClientShell} on the options' client platform (the desktop platform of LWJGL and FFmpeg by default).
      *
      * @param request what to start
-     * @throws ModException if the mod has nothing that runs the request (no client for a windowed request, no headless runner or headless
-     *                      application for a headless one) or refuses the request
+     * @throws ModException if the run has no task of the requested name, the mod has no client for a request without a task, or the task or
+     *                      the client refuses the request or fails
      * @throws IOException  if the client cannot read a resource it opens or draws
      */
     public void launch(@NotNull LaunchRequest request) throws ModException, IOException {
-        ModApplication modApplication = this.application;
-        FirstSceneFactory factory = this.firstScene;
-        HeadlessRunner runner = this.headlessRunner;
+        String taskName = request.getTask();
+        ClientFactory factory = this.client;
         String modId = this.getManifest().getId();
-        boolean headless = request.isHeadless();
 
-        if (modApplication == null && factory == null && runner == null) {
-            throw ModException.create("The mod registered no first scene, headless runner or application.");
+        if (taskName != null) {
+            HeadlessTask task = this.tasks.get(taskName);
+
+            if (task == null) {
+                throw ModException.create("The mod {0} has no task {1}; its tasks are {2}.", modId, taskName, this.getTaskNames());
+            }
+
+            LOGGER.info("TASK: {0}", taskName);
+            task.run(this.run, request);
+
+            return;
         }
 
-        if (modApplication != null) {
-            if (headless && !modApplication.isHeadlessCapable()) {
-                throw ModException.create("The mod {0} cannot run headless (--headless).", modId);
-            }
-
-            modApplication.run(this.run, request);
-        } else if (headless) {
-            if (runner == null) {
-                throw ModException.create("The mod {0} cannot run headless (--headless).", modId);
-            }
-
-            runner.run(this.run, request);
-        } else {
-            if (factory == null) {
-                throw ModException.create("The mod {0} has no client; run it with --headless.", modId);
-            }
-
-            ModContext context = this.run.getContext();
-            WindowSettings window = WindowSettings.builder(this.getManifest().getName().get(context.getLocale().toLanguageTag()), WINDOW_WIDTH,
-                                                           WINDOW_HEIGHT)
-                                                  .setScaledToMonitor(true)
-                                                  .build();
-
-            ClientPlatform platform = this.clientPlatform != null ? this.clientPlatform : new LwjglPlatform(new FfmpegVideoDecoder());
-
-            WindowClient.run(platform, this.run, request, window, readUserScale(context.getSettings()), factory);
+        if (factory == null) {
+            throw ModException.create("The mod {0} has no client; run one of its tasks {1} with --task.", modId, this.getTaskNames());
         }
+
+        ClientPlatform platform = this.clientPlatform != null ? this.clientPlatform : new LwjglPlatform(new FfmpegVideoDecoder());
+
+        ClientShell.run(platform, this.run, request, factory);
     }
 
     /**

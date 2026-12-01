@@ -752,11 +752,12 @@ def publishedModules = [
     'sc4j-beaconlink-peer'     : 'Beacon.Link peer library of SC4J: the node roles that the launcher, the runtime and the node program run.',
     'sc4j-beaconlink'          : 'Beacon.Link client of SC4J: node sessions, rooms, participant channels and the overlay that a mod plays over.',
     'sc4j-catalog'             : 'SC4J catalog reader: GitHub releases, release versions, the check for a newer release and the mod catalog.',
-    'sc4j-launcher-link'       : 'SC4J launcher link: the local channel between the launcher and the runtimes it starts, with named services.',
+    'sc4j-runtime-link'        : 'SC4J runtime link: the runtime command line and exit codes, and the local channel between the launcher and ' +
+                                 'the runtimes it starts, with named services.',
     'sc4j-translate'           : 'SC4J translation contract: the translator of texts shown to the player, its requests and its answers.',
     'sc4j-translate-service'   : 'SC4J translation service: model presets and their download, the NLLB preset over CTranslate2, the worker with ' +
                                  'its batches and cache and the service on the launcher link.',
-    'sc4j-runtime'             : 'SC4J runtime: reads a mod jar, loads the mod in its own class loader and runs it in a window or headless.'
+    'sc4j-runtime'             : 'SC4J runtime: reads a mod jar, loads the mod in its own class loader and runs its client in a window or a headless task.'
 ]
 // Inside this build the coordinates of the published modules (as the mod plugin names them) resolve to their projects.
 allprojects {

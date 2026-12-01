@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.manifest.settings.value;
 
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationResult;
@@ -13,6 +14,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,11 +57,11 @@ final class SettingValuesFileTest {
 
         SettingValues values = SettingValues.resolve(schema, file.read());
 
-        Assertions.assertEquals(directory, values.getDirectory("folder"));
-        Assertions.assertEquals("ko-KR", values.getChoice("locale"));
-        Assertions.assertFalse(values.getBoolean("music"));
-        Assertions.assertEquals(5, values.getInteger("speed"));
-        Assertions.assertEquals("플레이어", values.getString("name"));
+        Assertions.assertEquals(directory, values.get(SettingKey.of("folder", Path.class)));
+        Assertions.assertEquals("ko-KR", values.get(SettingKey.of("locale", String.class)));
+        Assertions.assertFalse(values.get(SettingKey.of("music", Boolean.class)));
+        Assertions.assertEquals(5, values.get(SettingKey.of("speed", Integer.class)));
+        Assertions.assertEquals("플레이어", values.get(SettingKey.of("name", String.class)));
 
         file.write(values.toSavedValues());
 
@@ -80,10 +82,34 @@ final class SettingValuesFileTest {
 
         SettingValues values = SettingValues.resolve(schema, Map.of("folder", directory.toString()));
 
-        Assertions.assertFalse(values.hasValue("music"));
-        Assertions.assertThrows(IllegalStateException.class, () -> values.getBoolean("music"));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> values.getString("locale"));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> values.getString("unknown"));
+        SettingKey<Boolean> music = SettingKey.of("music", Boolean.class);
+        SettingKey<Integer> speed = SettingKey.of("speed", Integer.class);
+
+        Assertions.assertFalse(values.hasValue(music));
+        Assertions.assertThrows(IllegalStateException.class, () -> values.get(music));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> values.get(SettingKey.of("locale", Integer.class)));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> values.get(SettingKey.of("unknown", String.class)));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> values.set(speed, -1));
+    }
+
+    @Test
+    void set_should_check_the_value_and_tell_the_listeners_of_a_change(@TempDir @NotNull Path directory) throws IOException, SettingValuesException {
+        SettingValues values = SettingValues.resolve(readSchema(), Map.of("folder", directory.toString()));
+        SettingKey<Boolean> music = SettingKey.of("music", Boolean.class);
+        List<SettingKey<?>> changes = new ArrayList<>();
+
+        values.addListener(changes::add);
+        values.set(music, true);
+        values.set(music, true);
+
+        Assertions.assertTrue(values.get(music));
+        Assertions.assertEquals(List.of(music), changes);
+        Assertions.assertEquals(true, values.toSavedValues().get("music"));
+
+        values.set(music, null);
+
+        Assertions.assertFalse(values.hasValue(music));
+        Assertions.assertEquals(List.of(music, music), changes);
     }
 
     @Test

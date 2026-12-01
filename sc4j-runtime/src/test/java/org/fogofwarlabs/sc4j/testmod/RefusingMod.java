@@ -4,7 +4,10 @@ import org.fogofwarlabs.sc4j.engine.mod.Mod;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.jetbrains.annotations.NotNull;
+
+import java.nio.file.Path;
 
 /**
  * A test mod that refuses every run in {@link #load}, as a mod does for an unsupported installation.
@@ -26,7 +29,7 @@ public final class RefusingMod implements Mod {
      */
     @Override
     public void load(@NotNull ModContext context, @NotNull ModRegistration registration) throws ModException {
-        throw ModException.create("The installation {0} is not supported.", context.getSettings().getDirectory("dataDirectory"));
+        throw ModException.create("The installation {0} is not supported.", context.getSettings().get(SettingKey.of("dataDirectory", Path.class)));
     }
 
     /**

@@ -11,8 +11,9 @@ import java.util.List;
 
 /**
  * Shows the demo's options ({@link DemoOptions}) in the {@value #DIALOG} popup from the main menu or the game menu: the sound volume, the music
- * volume, the game speed a local game starts at, the scroll speed and the interface size, each a list of its choices. OK applies the chosen options
- * to the client, tells the owner (for example a running game's camera) and stores them in the demo's settings file; Cancel leaves them as they were.
+ * volume, the game speed a local game starts at, the scroll speed and the interface size, each a list of its choices. OK sets the chosen options
+ * (the client applies the engine settings among them at once), tells the owner (for example a running game's camera) and saves them in the
+ * demo's settings and options files; Cancel leaves them as they were.
  */
 public final class OptionsPopup implements DemoPopup.Listener {
     /**
@@ -122,7 +123,7 @@ public final class OptionsPopup implements DemoPopup.Listener {
     }
 
     /**
-     * Reads the chosen options from the popup, applies them to the client and stores them.
+     * Reads the chosen options from the popup, sets them and saves them.
      */
     private void apply(@NotNull DemoPopup popup) {
         DemoOptions options = this.demo.getOptions();
@@ -132,10 +133,9 @@ public final class OptionsPopup implements DemoPopup.Listener {
         options.setGameSpeed(DemoGameScene.SPEEDS.get(readSelection(popup, GAME_SPEED_ID)));
         options.setScrollSpeed(DemoOptions.SCROLL_SPEEDS.get(readSelection(popup, SCROLL_SPEED_ID)));
         options.setInterfaceSize(DemoOptions.INTERFACE_SIZES.get(readSelection(popup, INTERFACE_SIZE_ID)));
-        options.apply(this.demo.getClient());
 
         try {
-            options.write(this.demo.getClient().getRun().getContext().getFiles().getOptionsFile());
+            options.save();
         } catch (IOException exception) {
             LOGGER.warning("OPTIONS NOT STORED: {0}", exception.getMessage());
         }

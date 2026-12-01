@@ -38,7 +38,7 @@ final class PanelHeaderTest {
 
         content.setPrefHeight(BODY_CONTENT_HEIGHT);
 
-        return ComponentUtils.createPanelBody(content);
+        return PanelUtils.createPanelBody(content);
     }
 
     private static @NotNull List<@NotNull Double> layOut(@NotNull VBox root) {
@@ -63,11 +63,11 @@ final class PanelHeaderTest {
         UiLanguage language = LauncherFxScenario.requireLanguage(languageCode);
 
         LauncherFxScenario.run(() -> {
-            Label count = ComponentUtils.createLabel("3 peers", "text-caption");
-            Button button = ComponentUtils.createSmallButton("Peers", ButtonRole.SECONDARY);
-            VBox titleOnly = ComponentUtils.createPanel("TITLE", createBody());
-            VBox withLabel = ComponentUtils.createPanel("LABEL", createBody(), count);
-            VBox withButton = ComponentUtils.createPanel("BUTTON", createBody(), button);
+            Label count = LabelUtils.createLabel("3 peers", "text-caption");
+            Button button = ButtonUtils.createSmallButton("Peers", ButtonRole.SECONDARY);
+            VBox titleOnly = PanelUtils.createPanel("TITLE", createBody());
+            VBox withLabel = PanelUtils.createPanel("LABEL", createBody(), count);
+            VBox withButton = PanelUtils.createPanel("BUTTON", createBody(), button);
             VBox root = new VBox(titleOnly, withLabel, withButton);
             double height;
 

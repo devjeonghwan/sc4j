@@ -3,11 +3,12 @@ package org.fogofwarlabs.sc4j.demo.client;
 import org.fogofwarlabs.sc4j.engine.client.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.client.dialog.ComboBox;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
-import org.fogofwarlabs.sc4j.engine.client.settings.SettingsGroup;
-import org.fogofwarlabs.sc4j.engine.client.settings.SettingsStore;
 import org.fogofwarlabs.sc4j.engine.client.world.ContinuousScrollRate;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
+import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -17,10 +18,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Tests the demo's options from the main menu and the game menu: OK applies the chosen sound volume, music volume and interface size to the
- * client and stores the options in the demo's own settings file, Cancel changes nothing, a new run reads them back, and a game starts at the
+ * client and saves the options in the demo's own settings and options files, Cancel changes nothing, a new run reads them back, and a game starts at the
  * chosen game speed with the camera at the chosen scroll speed, which the game menu's options change at once. The menus play the menu music
  * and a game the game music.
  */
@@ -61,7 +63,8 @@ final class OptionsPopupTest {
     @Test
     void options_apply_on_ok_are_stored_per_mod_and_read_back_by_the_next_run(@TempDir @NotNull Path storage) throws IOException,
                                                                                                                      ManifestException,
-                                                                                                                     ModException {
+                                                                                                                     ModException,
+                                                                                                                     SettingValuesException {
         try (DemoClientScenario scenario = new DemoClientScenario(storage)) {
             scenario.runFrame();
 
@@ -92,15 +95,19 @@ final class OptionsPopupTest {
             scenario.runFrame();
             scenario.press(Key.ENTER);
 
-            SettingsGroup stored = SettingsStore.read(scenario.getClient().getRun().getContext().getFiles().getOptionsFile()).getGroup(DemoOptions.GROUP);
+            ModFiles files = scenario.getClient().getRun().getContext().getFiles();
+            Map<String, Object> storedOptions = new SettingValuesFile(files.getOptionsFile()).read();
+            Map<String, Object> storedSettings = new SettingValuesFile(files.getSettingsFile()).read();
 
             Assertions.assertTrue(scenario.getClient().getScenes().getModalScenes().isEmpty(), "OK closes the options");
             Assertions.assertEquals(HALF_GAIN, scenario.getClient().getAudio().getMasterBus().getGain(), DELTA, "the sound plays at half volume");
             Assertions.assertEquals(QUARTER_GAIN, scenario.getClient().getMusic().getVolume(), DELTA, "the music plays at a quarter volume");
             Assertions.assertEquals(CHOSEN_USER_SCALE, scenario.getClient().getDisplayScale().getUserScale(), DELTA,
                                     "the interface is half as large again");
-            Assertions.assertNotNull(stored, "the options are stored in the demo's settings file");
-            Assertions.assertEquals(List.of("soundVolume", "musicVolume", "gameSpeed", "scrollSpeed", "interfaceSize"), stored.getKeys());
+            Assertions.assertEquals(List.of("gameSpeed", "scrollSpeed"), List.copyOf(storedOptions.keySet()), "the demo's options file");
+            Assertions.assertEquals((long) DemoOptions.SOUND_VOLUMES.get(HALF_VOLUME), storedSettings.get("soundVolume"),
+                                    "the engine settings are saved with the demo's settings");
+            Assertions.assertEquals((long) DemoOptions.INTERFACE_SIZES.get(ONE_AND_A_HALF), storedSettings.get("uiScale"));
         }
 
         try (DemoClientScenario scenario = new DemoClientScenario(storage)) {

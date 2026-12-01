@@ -47,12 +47,12 @@ public final class SettingsForm {
                                                @NotNull Map<@NotNull String, @NotNull FormField> sharedFields) {
         Map<String, FormField> fields = new LinkedHashMap<>();
 
-        for (SettingDefinition definition : schema.getDefinitions()) {
+        for (SettingDefinition<?> definition : schema.getDefinitions()) {
             String sharedName = definition.getSharedName();
             FormField field = sharedName == null ? null : sharedFields.get(sharedName);
 
             if (field == null) {
-                Object saved = savedValues.get(definition.getKey());
+                Object saved = savedValues.get(definition.getName());
 
                 field = new FormField(definition, saved != null ? saved : getDefaultValue(definition));
             }
@@ -61,7 +61,7 @@ public final class SettingsForm {
                 sharedFields.putIfAbsent(sharedName, field);
             }
 
-            fields.put(definition.getKey(), field);
+            fields.put(definition.getName(), field);
         }
 
         return new SettingsForm(fields);
@@ -74,14 +74,14 @@ public final class SettingsForm {
      * @param definition the setting
      * @return the value in the settings value file's form, or {@code null} for an empty field
      */
-    private static @Nullable Object getDefaultValue(@NotNull SettingDefinition definition) {
-        Object defaultValue = definition.getDefaultValue();
+    private static <T> @Nullable Object getDefaultValue(@NotNull SettingDefinition<T> definition) {
+        T defaultValue = definition.getDefaultValue();
 
         if (defaultValue == null) {
             return definition.getType() == SettingType.BOOLEAN ? Boolean.FALSE : null;
         }
 
-        return definition.getType().toJson(defaultValue);
+        return definition.toJson(defaultValue);
     }
 
 

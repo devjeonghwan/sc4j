@@ -28,7 +28,7 @@ final class ComputerSettingsTest {
         Assertions.assertSame(this.attackMove, settings.getAttackMoveOrder());
         Assertions.assertEquals(3, settings.getDecisionInterval());
         Assertions.assertEquals(4, settings.getWorkerTarget());
-        Assertions.assertEquals(5, settings.getSupplyMargin());
+        Assertions.assertEquals(5, settings.getCapacityMargin());
         Assertions.assertEquals(6, settings.getProductionBuildingTarget());
         Assertions.assertEquals(FIRST_WAVE_SIZE, settings.getFirstWaveSize());
         Assertions.assertEquals(8, settings.getWaveGrowth());
@@ -49,7 +49,7 @@ final class ComputerSettingsTest {
     private ComputerSettings.@NotNull Builder createBuilder() {
         return new ComputerSettings.Builder(this.gather, this.attackMove).setDecisionInterval(3)
                                                                          .setWorkerTarget(4)
-                                                                         .setSupplyMargin(5)
+                                                                         .setCapacityMargin(5)
                                                                          .setProductionBuildingTarget(6)
                                                                          .setFirstWaveSize(FIRST_WAVE_SIZE)
                                                                          .setWaveGrowth(8)

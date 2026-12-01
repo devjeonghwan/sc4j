@@ -276,7 +276,7 @@ final class GameScreenTest {
              BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), font,
                                                 new SquareProjection(), new TerrainColors(), type -> type.getId().getName(),
-                                                "supply", type -> type.getId().getName())) {
+                                                kind -> "supply", type -> type.getId().getName())) {
             ConsoleCommandRegistry registry = new ConsoleCommandRegistry(Integer.MAX_VALUE);
 
             screen.registerCommands(registry);
@@ -354,7 +354,7 @@ final class GameScreenTest {
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, new PointerCapture(), font,
                                                 new SquareProjection(), new TerrainColors(),
-                                                type -> type.getId().getName(), "supply", type -> type.getId().getName())) {
+                                                type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
             screen.draw(UiSurface.of(WIDTH * DISPLAY_SCALE, HEIGHT * DISPLAY_SCALE, DisplayScale.of(DISPLAY_SCALE, 1)));
 
             Assertions.assertEquals(WIDTH, screen.getCamera().getScreenWidth());
@@ -381,7 +381,7 @@ final class GameScreenTest {
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, new PointerCapture(), font,
                                                 new SquareProjection(), new TerrainColors(),
-                                                type -> type.getId().getName(), "supply", type -> type.getId().getName())) {
+                                                type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
             HudBlock[] sections = {screen.getMinimap(), screen.getSelectionPanel(), panel, screen.getCommandCard()};
             float sectionTop = height - GameScreen.getConsoleHeight(height) + GameScreen.SECTION_GAP;
 
@@ -454,7 +454,7 @@ final class GameScreenTest {
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), font,
                                                 new SquareProjection(), new TerrainColors(), type -> type.getId().getName(),
-                                                "supply", type -> type.getId().getName())) {
+                                                kind -> "supply", type -> type.getId().getName())) {
             screen.setListener(listener);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
             screen.getSelection().select(keep);
@@ -500,7 +500,7 @@ final class GameScreenTest {
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), font,
                                                 new SquareProjection(), new TerrainColors(), type -> type.getId().getName(),
-                                                "supply", type -> type.getId().getName())) {
+                                                kind -> "supply", type -> type.getId().getName())) {
             screen.setListener(listener);
             screen.setCommands(List.of(new CommandButton("Keeper", Key.K, train)), null);
             screen.getSelection().select(keep);
@@ -549,7 +549,7 @@ final class GameScreenTest {
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), font,
                                                 new SquareProjection(), new TerrainColors(), type -> type.getId().getName(),
-                                                "supply", type -> type.getId().getName())) {
+                                                kind -> "supply", type -> type.getId().getName())) {
             PlacementLayer placement = screen.getPlacement();
 
             placement.setGhost((viewport, type, x, y, color) -> ghosts.add(type.getId().getName() + " " + Integer.toHexString(color)));
@@ -591,7 +591,7 @@ final class GameScreenTest {
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, stack.getPointerCapture(), font,
                                                 new SquareProjection(), new TerrainColors(),
-                                                type -> type.getId().getName(), "supply", type -> type.getId().getName())) {
+                                                type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
             Minimap minimap = screen.getMinimap();
             Camera camera = screen.getCamera();
 
@@ -638,7 +638,7 @@ final class GameScreenTest {
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), font,
                                                 new SquareProjection(), new TerrainColors(),
-                                                type -> type.getId().getName(), "supply", type -> type.getId().getName())) {
+                                                type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
             draw(screen);
 
             UnitView scoutView = skirmish.getView().getUnitView(scout);

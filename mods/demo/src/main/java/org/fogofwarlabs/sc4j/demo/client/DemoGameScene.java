@@ -17,8 +17,8 @@ import org.fogofwarlabs.sc4j.engine.client.hud.WaitingDialog;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
@@ -232,7 +232,7 @@ public final class DemoGameScene implements ClientScene {
                                             new OrderButton(orders.getAttack(), orders.getAttackMove(), "Attack", Key.A, true, null),
                                             new OrderButton(orders.getPatrol(), "Patrol", Key.P, true),
                                             new OrderButton(orders.getHoldPosition(), "Hold", Key.H, false),
-                                            new OrderButton(orders.getGather(), "Gather", Key.G, true, UnitTrait.WORKER));
+                                            new OrderButton(orders.getGather(), "Gather", Key.G, true, UnitTag.WORKER));
 
         StandardCommandCardSource commandCard = new StandardCommandCardSource(created, orders.getOrderCommand(), orders.getTrainCommand(),
                                                                               orders.getConstructCommand(), orders.getCancelCommand(),

@@ -2,8 +2,13 @@ package org.fogofwarlabs.sc4j.engine.client.view;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
@@ -23,7 +28,7 @@ import java.util.List;
 
 /**
  * Shows an engine {@link Game} to the client: the engine default {@link GameView}. Units come from the game's unit pool, visibility from its
- * {@link org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem}, resources and supply from its
+ * {@link org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem}, resources and capacities from its
  * {@link org.fogofwarlabs.sc4j.engine.economy.EconomySystem}; the mod supplies the unit bounds, the terrain, the resource kinds and the team
  * colours by colour index. A player's faction and colour come from the setup's slot of the same index; a player without setup slot has no faction and
  * the colour of its own index.
@@ -336,27 +341,59 @@ public final class StandardGameView implements GameView {
     }
 
     /**
-     * Returns the supply a player's units of a faction use.
-     *
-     * @param player  the player
-     * @param faction the faction
-     * @return the used supply
+     * @return the capacity kinds of the content in content order, the capacities the resource bar shows
      */
     @Override
-    public int getSupplyUsed(@NotNull Player player, @NotNull Faction faction) {
-        return this.game.getEconomy().getSupplyUsed(player, faction);
+    public @NotNull List<@NotNull CapacityKind> getCapacityKinds() {
+        return this.game.getContent().getDefinition().getTypes(CapacityKind.KIND).getTypes();
     }
 
     /**
-     * Returns the supply a player's units of a faction provide.
+     * Returns the capacity of a kind a player's units use, of the player's faction for a kind that counts per faction.
      *
-     * @param player  the player
-     * @param faction the faction
-     * @return the provided supply
+     * @param player the player
+     * @param kind   the capacity kind
+     * @return the used capacity
      */
     @Override
-    public int getSupplyProvided(@NotNull Player player, @NotNull Faction faction) {
-        return this.game.getEconomy().getSupplyProvided(player, faction);
+    public int getCapacityUsed(@NotNull Player player, @NotNull CapacityKind kind) {
+        return this.game.getEconomy().getCapacityUsed(player, kind, this.getFaction(player));
+    }
+
+    /**
+     * Returns the capacity of a kind a player's units provide, of the player's faction for a kind that counts per faction.
+     *
+     * @param player the player
+     * @param kind   the capacity kind
+     * @return the provided capacity
+     */
+    @Override
+    public int getCapacityProvided(@NotNull Player player, @NotNull CapacityKind kind) {
+        return this.game.getEconomy().getCapacityProvided(player, kind, this.getFaction(player));
+    }
+
+    /**
+     * Finds the first capacity kind of which a player lacks the free capacity one more unit of a type uses.
+     *
+     * @param player the player
+     * @param type   the unit type
+     * @return the capacity kind, or {@code null} if the player has the capacity of every kind the type uses
+     */
+    @Override
+    public @Nullable CapacityKind findMissingCapacity(@NotNull Player player, @NotNull UnitType type) {
+        EconomySystem economy = this.game.getEconomy();
+        TypeTable<UnitType> unitTypes = this.game.getContent().getTable(UnitType.KIND);
+        Faction faction = unitTypes.get(UnitProperties.FACTION, type);
+
+        for (CapacityKind kind : this.getCapacityKinds()) {
+            int amount = unitTypes.get(UnitProperties.CAPACITY_USED, type, kind);
+
+            if (amount > 0 && economy.getCapacityUsed(player, kind, faction) + amount > economy.getCapacityProvided(player, kind, faction)) {
+                return kind;
+            }
+        }
+
+        return null;
     }
 
     /**

@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.economy;
 
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
@@ -9,7 +9,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds the resources on the map and in the hands of workers: what a resource container ({@link UnitTrait#RESOURCE_CONTAINER}) holds and what a
+ * Holds the resources on the map and in the hands of workers: what a resource container ({@link UnitTag#RESOURCE_CONTAINER}) holds and what a
  * worker carries. The gather and return orders of workers use it; the map setup fills the containers; computer players ask it where the
  * resources are.
  * <p>

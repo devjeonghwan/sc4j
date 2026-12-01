@@ -1,24 +1,31 @@
 package org.fogofwarlabs.sc4j.engine.content;
 
 import org.fogofwarlabs.sc4j.engine.content.definition.*;
-import org.fogofwarlabs.sc4j.engine.content.definition.FactionProperties;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
-import org.fogofwarlabs.sc4j.engine.content.modifier.ArmorUpgradeModifier;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
-import org.fogofwarlabs.sc4j.engine.content.requirement.*;
-import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.CompletedUnitCondition;
-import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.DeclarativeRequirementSystem;
-import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.DeclarativeRequirements;
-import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.Requirement;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
+import org.fogofwarlabs.sc4j.engine.content.value.LevelCost;
+import org.fogofwarlabs.sc4j.engine.content.value.LevelCurve;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.rules.combat.TargetFilter;
+import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
+import org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery;
+import org.fogofwarlabs.sc4j.engine.rules.modifier.UpgradeLevelModifier;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.*;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.CompletedUnitCondition;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirementSystem;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirements;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.Requirement;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 /**
  * Tests the content model headless, without a mod: types of every kind registered through the game definition, per-game
@@ -31,6 +38,7 @@ final class ContentModelTest {
     private static final int PLAYER_COUNT = 4;
     private static final int HUMAN = 0;
     private static final int ORC = 1;
+    private static final @NotNull TargetFilter GROUND_TARGETS = new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build();
 
     private static final int FOOTMAN_HIT_POINTS = 60;
     private static final int FOOTMAN_SIGHT_RANGE = 7;
@@ -97,8 +105,8 @@ final class ContentModelTest {
         int footmanArmor = units.getColumn(UnitProperties.ARMOR).get(footmanIndex);
 
         Assertions.assertEquals(TRIGGER_FOOTMAN_HIT_POINTS, units.getColumn(UnitProperties.HIT_POINTS).get(footmanIndex));
-        Assertions.assertEquals(FOOTMAN_ARMOR + 1, content.applyModifiers(Stat.ARMOR, game.getPlayer(HUMAN), this.footman, null, footmanArmor));
-        Assertions.assertEquals(FOOTMAN_ARMOR, content.applyModifiers(Stat.ARMOR, game.getPlayer(ORC), this.footman, null, footmanArmor));
+        Assertions.assertEquals(FOOTMAN_ARMOR + 1, this.applyArmor(content, game.getPlayer(HUMAN), footmanArmor));
+        Assertions.assertEquals(FOOTMAN_ARMOR, this.applyArmor(content, game.getPlayer(ORC), footmanArmor));
         Assertions.assertEquals(StandardRequirementResult.MET, this.checkFootman(game, requirements));
         Assertions.assertEquals(StandardRequirementResult.MAXIMUM_LEVEL_REACHED,
                                 requirements.check(RequirementAction.RESEARCH_UPGRADE, this.shields, game.getPlayer(HUMAN), null));
@@ -122,6 +130,12 @@ final class ContentModelTest {
         Assertions.assertNotEquals(first.computeStateHash(), other.computeStateHash());
     }
 
+    private int applyArmor(@NotNull GameContent content, @NotNull Player player, int armor) {
+        StatQuery<UnitType> query = new StatQuery<UnitType>(content).set(player, this.footman, this.footman, null);
+
+        return content.getDefinition().getRules().apply(Stat.ARMOR, query, armor);
+    }
+
     private @NotNull RequirementResult checkFootman(@NotNull Game game, @NotNull RequirementSystem requirements) {
         Unit barracks = new Unit(1);
 
@@ -141,44 +155,37 @@ final class ContentModelTest {
                                                                                 .add(FactionProperties.START_UNITS, this.townHall)
                                                                                 .add(FactionProperties.START_UNITS, this.peasant).build());
         content.register(this.orcs, new TypeDefinition.Builder<>(Faction.KIND).add(FactionProperties.RESOURCE_KINDS, this.gold).build());
-        content.register(this.clash, new TypeDefinition.Builder<>(SoundType.KIND).set(SoundProperties.PRIORITY, 1)
-                                                                                 .set(SoundProperties.VOLUME, 100)
-                                                                                 .build());
-        content.register(this.footmanImage, new TypeDefinition.Builder<>(ImageType.KIND).set(ImageProperties.TURNING, true)
-                                                                                        .set(ImageProperties.CLICKABLE, true)
-                                                                                        .build());
+        content.register(this.clash, new TypeDefinition.Builder<>(SoundType.KIND).set(SoundProperties.VOLUME, 100).build());
+        content.register(this.footmanImage);
         content.register(this.footmanSprite, new TypeDefinition.Builder<>(SpriteType.KIND).set(SpriteProperties.IMAGE, this.footmanImage).build());
-        content.register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.SPRITE, this.footmanSprite)
-                                                                                      .set(MotionProperties.TOP_SPEED, 4)
-                                                                                      .build());
+        content.register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 4).build());
         content.register(this.shields, new TypeDefinition.Builder<>(UpgradeType.KIND).set(UpgradeProperties.FACTION, this.humans)
                                                                                      .set(UpgradeProperties.MAXIMUM_LEVEL, 1)
-                                                                                     .set(UpgradeProperties.BASE_COST, ResourceCost.of(this.gold, 100))
+                                                                                     .set(UpgradeProperties.COST, new LevelCost.Builder()
+                                                                                             .set(this.gold, LevelCurve.constant(100))
+                                                                                             .build())
                                                                                      .build());
         content.register(this.rally, new TypeDefinition.Builder<>(TechType.KIND).set(TechProperties.FACTION, this.humans).build());
         content.register(this.sword, new TypeDefinition.Builder<>(WeaponType.KIND).set(WeaponProperties.DAMAGE, 6)
                                                                                   .set(WeaponProperties.COOLDOWN, 15)
-                                                                                  .add(WeaponProperties.TARGETS, WeaponTarget.GROUND)
+                                                                                  .set(WeaponProperties.TARGETS, GROUND_TARGETS)
                                                                                   .build());
-        content.register(this.attack, new TypeDefinition.Builder<>(OrderType.KIND).set(OrderProperties.WEAPON, this.sword)
-                                                                                  .set(OrderProperties.INTERRUPTIBLE, true)
-                                                                                  .build());
-        content.register(this.peasant, this.createUnit(this.humans, 30).add(UnitProperties.TRAITS, UnitTrait.WORKER).build());
-        content.register(this.townHall, this.createUnit(this.humans, 1200).add(UnitProperties.TRAITS, UnitTrait.BUILDING)
-                                                                          .add(UnitProperties.TRAITS, UnitTrait.RESOURCE_DEPOT).build());
-        content.register(this.barracks, this.createUnit(this.humans, 800).add(UnitProperties.TRAITS, UnitTrait.BUILDING).build());
+        content.register(this.attack, new TypeDefinition.Builder<>(OrderType.KIND).set(OrderProperties.INTERRUPTIBLE, true).build());
+        content.register(this.peasant, this.createUnit(this.humans, 30).add(UnitProperties.TAGS, UnitTag.WORKER).build());
+        content.register(this.townHall, this.createUnit(this.humans, 1200).add(UnitProperties.TAGS, UnitTag.STRUCTURE)
+                                                                          .add(UnitProperties.TAGS, UnitTag.RESOURCE_DEPOT).build());
+        content.register(this.barracks, this.createUnit(this.humans, 800).add(UnitProperties.TAGS, UnitTag.STRUCTURE).build());
 
         TypeDefinition<UnitType> footmanDefinition = this.createUnit(this.humans, FOOTMAN_HIT_POINTS).set(UnitProperties.ARMOR, FOOTMAN_ARMOR)
-                                                                                                     .set(UnitProperties.ARMOR_UPGRADE, this.shields)
                                                                                                      .set(UnitProperties.MOTION_PROFILE, this.walker)
                                                                                                      .set(UnitProperties.SIGHT_RANGE, footmanSightRange)
-                                                                                                     .set(UnitProperties.GROUND_WEAPON, this.sword)
+                                                                                                     .set(UnitProperties.WEAPONS, List.of(WeaponMount.of(this.sword)))
                                                                                                      .set(UnitProperties.COST, ResourceCost.of(this.gold, FOOTMAN_GOLD))
                                                                                                      .build();
 
         content.register(this.footman, footmanDefinition);
-        content.register(this.grunt, this.createUnit(this.orcs, 70).set(UnitProperties.GROUND_WEAPON, this.sword).build());
-        content.addModifier(Stat.ARMOR, new ArmorUpgradeModifier(1));
+        content.register(this.grunt, this.createUnit(this.orcs, 70).set(UnitProperties.WEAPONS, List.of(WeaponMount.of(this.sword))).build());
+        content.addModifier(Stat.ARMOR, new UpgradeLevelModifier<>(this.shields, 1, this.footman));
 
         DeclarativeRequirements requirements = new DeclarativeRequirements.Builder()
                 .requireBuild(this.footman, Requirement.allOf(new CompletedUnitCondition(this.barracks)))

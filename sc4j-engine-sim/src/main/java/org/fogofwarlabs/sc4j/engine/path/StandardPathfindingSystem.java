@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.engine.path;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -11,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
+import org.fogofwarlabs.sc4j.engine.movement.UnitLayerRules;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
@@ -32,9 +32,9 @@ import java.io.IOException;
  * <p>
  * The search works on the walk grid of the terrain through its {@link org.fogofwarlabs.sc4j.engine.map.grid.GridTopology} (cells, centres,
  * neighbours), so it serves any grid layout and any client projection. Each walk cell has a clearance: how many neighbour steps it lies from the
- * nearest blocked cell. A cell is blocked by unwalkable terrain and, while they stand, by the bounds of the structures: placed units whose type is
- * a {@link UnitTrait#BUILDING} or a {@link UnitTrait#RESOURCE_CONTAINER} and not a {@link UnitTrait#FLYER}. The structures are read again once
- * per tick, at the first path query of the tick, and a change recomputes the clearance.
+ * nearest blocked cell. A cell is blocked by unwalkable terrain and, while they stand, by the bounds of the obstacles: placed units whose type is
+ * a structure on a movement layer with collision ({@link UnitLayerRules#isObstacle}). The obstacles are read again once per tick, at the first
+ * path query of the tick, and a change recomputes the clearance.
  * <p>
  * A path is an A* search over the cells from the unit's cell to the destination's cell, where a cell narrower than the unit (a clearance below
  * the unit's requirement, from the unit's bounds and the cell size) costs more, then string pulled into at most {@value #WAYPOINT_CAPACITY}
@@ -108,7 +108,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
     private @Nullable WalkClearance clearance;
     private @Nullable GridPathSearch search;
     private @Nullable EntityPool<Unit> units;
-    private @Nullable TypeTable<UnitType> unitTypes;
+    private @Nullable UnitLayerRules layerRules;
     private @Nullable GameClock clock;
     private int arrivalDistance;
     private int lookaheadDistance;
@@ -155,7 +155,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
         this.clearance         = null;
         this.search            = null;
         this.units             = null;
-        this.unitTypes         = null;
+        this.layerRules        = null;
         this.clock             = null;
         this.arrivalDistance   = 0;
         this.lookaheadDistance = 0;
@@ -205,7 +205,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
         this.clearance         = attachedClearance;
         this.search            = new GridPathSearch(attachedClearance);
         this.units             = game.getUnits();
-        this.unitTypes         = game.getContent().getTable(UnitType.KIND);
+        this.layerRules        = new UnitLayerRules(game.getContent());
         this.clock             = game.getClock();
         this.arrivalDistance   = Math.max(1, attachedClearance.getCellSize() / ARRIVAL_DIVISOR);
         this.lookaheadDistance = attachedClearance.getCellSize() * LOOKAHEAD_CELLS;
@@ -692,14 +692,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
     private boolean isStructure(@NotNull Unit unit) {
         UnitType type = unit.getType();
 
-        if (type == null || !this.bounds.isPlaced(unit)) {
-            return false;
-        }
-
-        TypeTable<UnitType> table = requireAttached(this.unitTypes);
-
-        return (table.has(UnitProperties.TRAITS, type, UnitTrait.BUILDING) || table.has(UnitProperties.TRAITS, type, UnitTrait.RESOURCE_CONTAINER)) &&
-               !table.has(UnitProperties.TRAITS, type, UnitTrait.FLYER);
+        return type != null && this.bounds.isPlaced(unit) && requireAttached(this.layerRules).isObstacle(type);
     }
 
     private int getWaypointX(int slot, int index) {

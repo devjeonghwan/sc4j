@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.engine.map;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema;
@@ -11,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.terrain.ArrayTerrainGrid;
 import org.fogofwarlabs.sc4j.engine.trigger.*;
@@ -22,7 +22,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -35,32 +34,27 @@ import java.util.Set;
  * <p>
  * The file is one object (format {@value #FORMAT}, version {@value #VERSION}); every field name outside this list is an error:
  * <ul>
- *     <li>{@code format}, {@code version}: the format name and version.</li>
- *     <li>{@code name}, {@code tileset}: the map name and the name of its tileset graphics.</li>
- *     <li>{@code tileSize}, {@code walkCellSize}: pixels; the walk cell size divides the tile size.</li>
- *     <li>{@code width}, {@code height}: the map size in tiles.</li>
- *     <li>{@code terrain}: {@code legend}, an object from one-character tile codes to {@code walkable} (default {@code true}),
- *     {@code buildable} (default the walkable value) and {@code elevation} ({@code 0} up to {@value ArrayTerrainGrid#MAXIMUM_ELEVATION}, default
- *     {@code 0}); and {@code rows}, {@code height} strings of {@code width} codes, top row first. Every walk cell of a tile gets the tile's
- *     walkable flag and elevation; the codes are kept as the map data's {@link StandardMapData#getTileCodes()}, which a {@link TilesetLegend}
- *     gives pictures.</li>
- *     <li>{@code neutralSlot}: the player slot that owns the resources.</li>
- *     <li>{@code startLocations}: objects with {@code slot}, {@code x}, {@code y}.</li>
- *     <li>{@code units}: preplaced units, objects with {@code type}, {@code slot}, {@code x}, {@code y}.</li>
- *     <li>{@code resources}: resource containers, objects with {@code type}, {@code kind}, {@code amount}, {@code x}, {@code y}.</li>
- *     <li>{@code locations}: objects with {@code name}, {@code left}, {@code top}, {@code right}, {@code bottom} (pixels, inclusive).</li>
- *     <li>{@code victory}: {@code "annihilation"}, {@code "elimination"} or {@code "none"} (default): the triggers of
- *     {@link StandardTriggerUtils} that come before the map's own.</li>
- *     <li>{@code content}: optional content settings, an object from kind names to objects from type ids to objects from property names to
- *     values, like the content file of a pack ({@link org.fogofwarlabs.sc4j.engine.pack.StandardPack}): each value replaces the initial value of
- *     the property of the type in every game of the map.</li>
- *     <li>{@code playerContent}: optional per-player settings, objects with {@code slot} and, like {@code content}, kind names to type ids to
- *     per-player property names to values, such as {@code "units": {"demo:pikeward": {"available": false}}}.</li>
- *     <li>{@code triggers}: objects with {@code players} ({@code "all"} or an array of slots), {@code repeating} (default {@code false}),
- *     {@code conditions} and {@code actions}. A condition or action names its {@code type} (the standard type names below) and its operands:
- *     {@code player} and {@code targetPlayer} ({@code "current"}, the default, or a slot), {@code unitType}, {@code unitTrait} (a
- *     {@link UnitTrait} name in lower case with hyphens), {@code location} (a location name), {@code resourceKind}, {@code comparison}
- *     ({@code "at-least"}, the default, {@code "at-most"} or {@code "exactly"}), {@code amount}, {@code timer} and {@code text}.</li>
+ * <li>{@code format}, {@code version}: the format name and version.</li> <li>{@code name}, {@code tileset}: the map name and the name of its tileset
+ * graphics.</li> <li>{@code tileSize}, {@code walkCellSize}: pixels; the walk cell size divides the tile size.</li> <li>{@code width},
+ * {@code height}: the map size in tiles.</li> <li>{@code terrain}: {@code legend}, an object from one-character tile codes to {@code walkable}
+ * (default {@code true}), {@code buildable} (default the walkable value) and {@code elevation} ({@code 0} up to
+ * {@value ArrayTerrainGrid#MAXIMUM_ELEVATION}, default {@code 0}); and {@code rows}, {@code height} strings of {@code width} codes, top row first.
+ * Every walk cell of a tile gets the tile's walkable flag and elevation; the codes are kept as the map data's {@link StandardMapData#getTileCodes()},
+ * which a {@link TilesetLegend} gives pictures.</li> <li>{@code neutralSlot}: the player slot that owns the resources.</li>
+ * <li>{@code startLocations}: objects with {@code slot}, {@code x}, {@code y}.</li> <li>{@code units}: preplaced units, objects with {@code type},
+ * {@code slot}, {@code x}, {@code y}.</li> <li>{@code resources}: resource containers, objects with {@code type}, {@code kind}, {@code amount},
+ * {@code x}, {@code y}.</li> <li>{@code locations}: objects with {@code name}, {@code left}, {@code top}, {@code right}, {@code bottom} (pixels,
+ * inclusive).</li> <li>{@code victory}: {@code "annihilation"}, {@code "elimination"} or {@code "none"} (default): the triggers of
+ * {@link StandardTriggerUtils} that come before the map's own.</li> <li>{@code content}: optional content settings, an object from kind names to
+ * objects from type ids to objects from property names to values, like the content file of a pack
+ * ({@link org.fogofwarlabs.sc4j.engine.pack.StandardPack}): each value replaces the initial value of the property of the type in every game of the
+ * map.</li> <li>{@code playerContent}: optional per-player settings, objects with {@code slot} and, like {@code content}, kind names to type ids to
+ * per-player property names to values, such as {@code "units": {"demo:pikeward": {"available": false}}}.</li> <li>{@code triggers}: objects with
+ * {@code players} ({@code "all"} or an array of slots), {@code repeating} (default {@code false}), {@code conditions} and {@code actions}. A
+ * condition or action names its {@code type} (the standard type names below) and its operands: {@code player} and {@code targetPlayer}
+ * ({@code "current"}, the default, or a slot), {@code unitType}, {@code unitTag} (the content id of a {@link UnitTag}, such as
+ * {@code "sc4j:structure"}), {@code location} (a location name), {@code resourceKind}, {@code comparison} ({@code "at-least"}, the default,
+ * {@code "at-most"} or {@code "exactly"}), {@code amount}, {@code timer} and {@code text}.</li>
  * </ul>
  * Condition type names: {@code always}, {@code never}, {@code elapsed-ticks}, {@code unit-count}, {@code opponents-defeated}, {@code timer},
  * {@code resource-amount}. Action type names: {@code victory}, {@code defeat}, {@code display-message}, {@code set-timer}, {@code wait},
@@ -369,13 +363,14 @@ public final class JsonMapLoader implements MapLoader {
     private @NotNull ConditionRecord readCondition(@NotNull JsonObjectReader condition, @NotNull List<@NotNull TriggerArea> locations) throws IOException {
         int type = findName(CONDITION_NAMES, condition.getText("type"), condition.getLocation("type"));
         String unitType = condition.findText("unitType");
-        String unitTrait = condition.findText("unitTrait");
+        String unitTagId = condition.findText("unitTag");
+        UnitTag unitTag = unitTagId != null ? this.findType(UnitTag.KIND, unitTagId, condition.getLocation("unitTag")) : null;
         String resourceKind = condition.findText("resourceKind");
         String comparison = condition.findText("comparison");
 
         return new ConditionRecord.Builder(type).setPlayer(readPlayer(condition, "player"))
                                                 .setUnitType(unitType != null ? this.findUnitType(unitType, condition.getLocation("unitType")) : null)
-                                                .setUnitTrait(unitTrait != null ? findTrait(unitTrait, condition.getLocation("unitTrait")) : null)
+                                                .setUnitTag(unitTag)
                                                 .setArea(findArea(condition, locations))
                                                 .setResourceKind(resourceKind != null ? this.findResourceKind(resourceKind,
                                                                                                               condition.getLocation("resourceKind"))
@@ -517,16 +512,6 @@ public final class JsonMapLoader implements MapLoader {
         } else {
             settings.setPlayer(slot, type, property, read);
         }
-    }
-
-    private static @NotNull UnitTrait findTrait(@NotNull String name, @NotNull String location) throws IOException {
-        for (UnitTrait trait : UnitTrait.values()) {
-            if (trait.name().toLowerCase(Locale.ROOT).replace('_', '-').equals(name)) {
-                return trait;
-            }
-        }
-
-        throw Exceptions.newIOException("{0}: unknown unit trait {1}.", location, name);
     }
 
     private static int findName(@NotNull List<@NotNull String> names, @NotNull String name, @NotNull String location) throws IOException {

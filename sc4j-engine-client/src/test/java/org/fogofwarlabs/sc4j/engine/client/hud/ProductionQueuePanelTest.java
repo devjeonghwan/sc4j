@@ -16,9 +16,6 @@ import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.client.world.TerrainColors;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.type.Faction;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
@@ -173,9 +170,9 @@ final class ProductionQueuePanelTest {
         production.enqueueUnit(keep, content.getKeeper());
 
         try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), new EmptyFont(), new SquareProjection(),
-                                                new TerrainColors(), type -> type.getId().getName(), "supply", type -> type.getId().getName())) {
+                                                new TerrainColors(), type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
             ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getTranslator(), new EmptyFont(),
-                                                                  type -> type.getId().getName(), "supply");
+                                                                  type -> type.getId().getName(), kind -> "supply");
 
             CancelAction cancel = new CancelAction(game, new CancelProductionCommandType(CANCEL_ID, 0));
 
@@ -257,9 +254,9 @@ final class ProductionQueuePanelTest {
         Unit building = placeBuilding(production, worker, content);
 
         try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), new EmptyFont(), new SquareProjection(),
-                                                new TerrainColors(), type -> type.getId().getName(), "supply", type -> type.getId().getName())) {
+                                                new TerrainColors(), type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
             ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getTranslator(), new EmptyFont(),
-                                                                  type -> type.getId().getName(), "supply");
+                                                                  type -> type.getId().getName(), kind -> "supply");
 
             screen.setQueuePanel(panel, NARROW_PANEL_WIDTH);
             screen.getSelection().select(keep);
@@ -294,22 +291,20 @@ final class ProductionQueuePanelTest {
 
         Assertions.assertNotNull(player);
 
-        Faction faction = game.getContent().getTable(UnitType.KIND).get(UnitProperties.FACTION, content.getKeeper());
         Unit keep = production.createUnit(player, content.getKeep(), KEEP_X, KEEP_Y, 0);
 
-        Assertions.assertNotNull(faction);
         Assertions.assertNotNull(keep);
 
-        while (game.getEconomy().getSupplyUsed(player, faction) < game.getEconomy().getSupplyProvided(player, faction)) {
+        while (game.getEconomy().hasCapacityFor(player, content.getKeeper())) {
             Assertions.assertNotNull(production.createUnit(player, content.getKeeper(), KEEP_X, KEEP_Y, 0));
         }
 
         game.getEconomy().setAmount(player, content.getGold(), GOLD);
 
         try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), new EmptyFont(), new SquareProjection(),
-                                                new TerrainColors(), type -> type.getId().getName(), "supply", type -> type.getId().getName())) {
+                                                new TerrainColors(), type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
             ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getTranslator(), new EmptyFont(),
-                                                                  type -> type.getId().getName(), "supply");
+                                                                  type -> type.getId().getName(), kind -> "supply");
 
             screen.setQueuePanel(panel, PANEL_WIDTH);
             screen.setListener(listener);
@@ -319,7 +314,7 @@ final class ProductionQueuePanelTest {
             screen.update(0);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
-            Assertions.assertTrue(skirmish.getView().getUnitView(keep).isWaitingForSupply());
+            Assertions.assertTrue(skirmish.getView().getUnitView(keep).isWaitingForCapacity());
             Assertions.assertEquals(List.of(SUPPLY_MESSAGE), listener.messages, "the wait is told");
 
             session.runTick();
@@ -333,7 +328,7 @@ final class ProductionQueuePanelTest {
             screen.update(0);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
-            Assertions.assertFalse(skirmish.getView().getUnitView(keep).isWaitingForSupply(), "a new keep's supply starts the entry");
+            Assertions.assertFalse(skirmish.getView().getUnitView(keep).isWaitingForCapacity(), "a new keep's supply starts the entry");
         }
     }
 }

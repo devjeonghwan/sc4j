@@ -7,11 +7,13 @@ import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.definition.ResourceKindProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
+import org.fogofwarlabs.sc4j.engine.content.property.TypeSetProperty;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -28,19 +30,22 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Holds the resources of containers and workers in unit columns and carries out the gathering and delivery steps of the engine
  * {@link GatherBehavior} and {@link ReturnResourcesBehavior}: the engine default {@link HarvestSystem}. A mod registers it under
- * {@link HarvestSystem#KEY} with the bounds of its units and its gathering settings, adds its unit columns to the game definition
+ * {@link HarvestSystem#KEY} with the bounds of its units and the reach of its workers, adds its unit columns to the game definition
  * ({@link #addColumns}), and registers the two behaviors for its gather and return orders.
  * {@snippet :
  * StandardHarvestSystem.addColumns(builder);
- * builder.useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(context.require(TableUnitBounds.KEY), 8, 40, 4))
+ * builder.useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(context.require(TableUnitBounds.KEY), 4))
  *        .addHook(CollisionSystem.BLOCKING, context -> (StandardHarvestSystem) context.require(HarvestSystem.KEY));
  *}
  * <p>
  * A worker gathers from a container within its reach: the gap between their bounds ({@link UnitBounds#getGap}) is at most the reach. One trip
- * takes the gather time in ticks, then the worker carries the gather amount, or what the container has left, of the container's kind; a
+ * takes the gather time of the container's resource kind in ticks ({@link ResourceKindProperties#GATHER_TIME}, at least one), then the worker
+ * carries the gather amount, or what the container has left, of the kind: the worker type's amount of the kind
+ * ({@link UnitProperties#GATHER_AMOUNTS}) or, without one, the kind's amount ({@link ResourceKindProperties#GATHER_AMOUNT}), at least one; a
  * container that is emptied leaves the game ({@link UnitAccountingUtils#removeUnit}, not as a death). A worker delivers at a drop-off within its
- * reach: the nearest completed unit of its owner whose type is a {@link UnitTrait#RESOURCE_DEPOT}; what it carries is added to the owner's amount
- * of the kind ({@link EconomySystem#setAmount}). Distances of the searches are the Euclidean distances between the unit positions; equally near
+ * reach: the nearest completed unit of its owner whose type has the tag {@link UnitTag#RESOURCE_DEPOT} and accepts the carried kind
+ * ({@link UnitProperties#ACCEPTED_RESOURCES}, every kind when it names none); what it carries is added to the owner's amount of the kind
+ * ({@link EconomySystem#setAmount}). Distances of the searches are the Euclidean distances between the unit positions; equally near
  * units go in slot order.
  * <p>
  * As a {@link CollisionSystem#BLOCKING} hook, the system lets two harvesting workers (each has a container to gather from or carries
@@ -81,6 +86,14 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
      * The column value of no kind and no handle.
      */
     private static final int NONE = 0;
+    /**
+     * The shortest gathering trip in ticks.
+     */
+    private static final int MINIMUM_GATHER_TIME = 1;
+    /**
+     * The smallest amount of one gathering trip.
+     */
+    private static final int MINIMUM_GATHER_AMOUNT = 1;
 
     /**
      * Adds the unit columns of this system to a game definition; a game that registers this system needs them.
@@ -111,14 +124,20 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
     }
 
     private final @NotNull UnitBounds<Unit> bounds;
-    private final int gatherAmount;
-    private final int gatherTime;
     private final int reach;
 
     private @Nullable Game game;
     private @Nullable EntityPool<Unit> units;
     private @Nullable TypeTable<UnitType> unitTypes;
     private @Nullable TypeRegistry<ResourceKind> resourceKinds;
+    private @Nullable IntColumn gatherAmounts;
+    private @Nullable IntColumn gatherTimes;
+    private @Nullable IntColumn workerGatherAmounts;
+    private @Nullable IntColumn tags;
+    private @Nullable IntColumn acceptedResources;
+    private int tagWordCount;
+    private int resourceWordCount;
+    private int depotTagIndex;
     private @Nullable IntColumn resourceKindColumn;
     private @Nullable IntColumn resourceAmounts;
     private @Nullable IntColumn carriedKinds;
@@ -129,27 +148,31 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
     /**
      * Creates a {@link StandardHarvestSystem} instance; it serves nothing until it is attached.
      *
-     * @param bounds       reads the bounds of a unit, for the reach of workers
-     * @param gatherAmount the amount a worker carries from one trip, at least {@code 1}
-     * @param gatherTime   the ticks one gathering trip takes at the container, at least {@code 1}
-     * @param reach        the largest gap in pixels between a worker's bounds and a container's or drop-off's bounds at which it gathers or delivers, at least {@code 0}
-     * @throws IllegalArgumentException if the amount or the time is below {@code 1} or the reach is negative
+     * @param bounds reads the bounds of a unit, for the reach of workers
+     * @param reach  the largest gap in world units between a worker's bounds and a container's or drop-off's bounds at which it gathers or
+     *               delivers, at least {@code 0}
+     * @throws IllegalArgumentException if the reach is negative
      */
-    public StandardHarvestSystem(@NotNull UnitBounds<Unit> bounds, int gatherAmount, int gatherTime, int reach) {
-        if (gatherAmount < 1 || gatherTime < 1 || reach < 0) {
-            throw Exceptions.newIllegalArgumentException("Invalid gathering settings: amount {0}, time {1}, reach {2}",
-                                                         gatherAmount, gatherTime, reach);
+    public StandardHarvestSystem(@NotNull UnitBounds<Unit> bounds, int reach) {
+        if (reach < 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid gathering reach: {0}", reach);
         }
 
-        this.bounds       = bounds;
-        this.gatherAmount = gatherAmount;
-        this.gatherTime   = gatherTime;
-        this.reach        = reach;
+        this.bounds = bounds;
+        this.reach  = reach;
 
         this.game                 = null;
         this.units                = null;
         this.unitTypes            = null;
         this.resourceKinds        = null;
+        this.gatherAmounts        = null;
+        this.gatherTimes          = null;
+        this.workerGatherAmounts  = null;
+        this.tags                 = null;
+        this.acceptedResources    = null;
+        this.tagWordCount         = 0;
+        this.resourceWordCount    = 0;
+        this.depotTagIndex        = TypeRegistry.NO_INDEX;
         this.resourceKindColumn   = null;
         this.resourceAmounts      = null;
         this.carriedKinds         = null;
@@ -161,7 +184,8 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit pool with this system's columns, the unit type table and the resource kinds of the content.
+     * Binds the unit pool with this system's columns, the unit type table, the resource kinds of the content and the table columns of the harvest
+     * rates, tags and accepted resources.
      *
      * @param game the game
      * @throws IllegalArgumentException if the unit pool lacks a column of this system ({@link #addColumns})
@@ -169,11 +193,21 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
     @Override
     public void attach(@NotNull Game game) {
         EntityPool<Unit> pool = game.getUnits();
+        TypeTable<UnitType> unitTable = game.getContent().getTable(UnitType.KIND);
+        TypeTable<ResourceKind> kindTable = game.getContent().getTable(ResourceKind.KIND);
 
         this.game                 = game;
         this.units                = pool;
-        this.unitTypes            = game.getContent().getTable(UnitType.KIND);
+        this.unitTypes            = unitTable;
         this.resourceKinds        = game.getContent().getDefinition().getTypes(ResourceKind.KIND);
+        this.gatherAmounts        = kindTable.getColumn(ResourceKindProperties.GATHER_AMOUNT);
+        this.gatherTimes          = kindTable.getColumn(ResourceKindProperties.GATHER_TIME);
+        this.workerGatherAmounts  = unitTable.getColumn(UnitProperties.GATHER_AMOUNTS);
+        this.tags                 = unitTable.getColumn(UnitProperties.TAGS);
+        this.acceptedResources    = unitTable.getColumn(UnitProperties.ACCEPTED_RESOURCES);
+        this.tagWordCount         = UnitProperties.TAGS.getWidth(game.getContent().getDefinition());
+        this.resourceWordCount    = UnitProperties.ACCEPTED_RESOURCES.getWidth(game.getContent().getDefinition());
+        this.depotTagIndex        = game.getContent().getDefinition().getTypes(UnitTag.KIND).indexOf(UnitTag.RESOURCE_DEPOT);
         this.resourceKindColumn   = pool.getColumn(RESOURCE_KIND);
         this.resourceAmounts      = pool.getColumn(RESOURCE_AMOUNT);
         this.carriedKinds         = pool.getColumn(CARRIED_KIND);
@@ -336,9 +370,9 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
     }
 
     /**
-     * Runs one tick of a worker's gathering trip at a container in reach: the first tick starts the trip, and when the gather time has passed
-     * the worker takes the gather amount, or what is left, of the container's kind, adding it to what it carries; an emptied container leaves the
-     * game.
+     * Runs one tick of a worker's gathering trip at a container in reach: the first tick starts the trip, and when the gather time of the
+     * container's kind has passed the worker takes its gather amount of the kind, or what is left, adding it to what it carries; an emptied
+     * container leaves the game.
      *
      * @param worker    the worker, which carries nothing of another kind
      * @param container the container, which holds resources
@@ -350,9 +384,10 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
         IntColumn amounts = requireAttached(this.resourceAmounts);
         int index = worker.getIndex();
         int remaining = remainingTimes.get(index);
+        int kindIndex = requireAttached(this.resourceKindColumn).get(container.getIndex()) - 1;
 
         if (remaining == 0) {
-            remaining = this.gatherTime;
+            remaining = kindIndex >= 0 ? Math.max(MINIMUM_GATHER_TIME, requireAttached(this.gatherTimes).get(kindIndex)) : MINIMUM_GATHER_TIME;
         }
 
         remainingTimes.set(index, --remaining);
@@ -362,7 +397,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
         }
 
         int containerIndex = container.getIndex();
-        int taken = Math.min(this.gatherAmount, amounts.get(containerIndex));
+        int taken = Math.min(this.getGatherAmount(worker, kindIndex), amounts.get(containerIndex));
         IntColumn carried = requireAttached(this.carriedAmounts);
 
         amounts.set(containerIndex, amounts.get(containerIndex) - taken);
@@ -407,7 +442,8 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
     }
 
     /**
-     * Finds where a worker delivers: the nearest completed unit of the worker's owner whose type is a {@link UnitTrait#RESOURCE_DEPOT}.
+     * Finds where a worker delivers: the nearest completed unit of the worker's owner whose type has the tag {@link UnitTag#RESOURCE_DEPOT} and
+     * accepts the kind the worker carries.
      *
      * @param worker the worker
      * @return the drop-off, the first in slot order among equally near ones, or {@code null} if the owner has none
@@ -416,6 +452,9 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
     public @Nullable Unit findDropOff(@NotNull Unit worker) {
         EntityPool<Unit> pool = requireAttached(this.units);
         TypeTable<UnitType> table = requireAttached(this.unitTypes);
+        IntColumn tagColumn = requireAttached(this.tags);
+        IntColumn acceptedColumn = requireAttached(this.acceptedResources);
+        int carriedKindIndex = requireAttached(this.carriedKinds).get(worker.getIndex()) - 1;
         Game attachedGame = requireAttached(this.game);
         ProductionSystem production = attachedGame.hasSystem(ProductionSystem.KEY) ? attachedGame.getProduction() : null;
         Player owner = worker.getOwner();
@@ -428,9 +467,11 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
 
         for (Unit candidate = pool.getFirstUsed(); candidate != null; candidate = pool.getNextUsed(candidate)) {
             UnitType type = candidate.getType();
+            int typeIndex = type != null ? table.indexOf(type) : TypeRegistry.NO_INDEX;
 
-            if (candidate.getOwner() != owner || type == null || !table.has(UnitProperties.TRAITS, type, UnitTrait.RESOURCE_DEPOT) ||
-                production != null && production.isUnderConstruction(candidate)) {
+            if (candidate.getOwner() != owner || typeIndex == TypeRegistry.NO_INDEX ||
+                !TypeSetProperty.contains(tagColumn, this.tagWordCount, typeIndex, this.depotTagIndex) ||
+                !this.accepts(acceptedColumn, typeIndex, carriedKindIndex) || production != null && production.isUnderConstruction(candidate)) {
                 continue;
             }
 
@@ -449,6 +490,35 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
         int index = unit.getIndex();
 
         return requireAttached(this.gatherTargets).get(index) != NONE || requireAttached(this.carriedAmounts).get(index) > 0;
+    }
+
+    /**
+     * Returns the amount a worker carries from one trip of a kind: the worker type's amount of the kind, or the kind's amount, at least one.
+     */
+    private int getGatherAmount(@NotNull Unit worker, int kindIndex) {
+        if (kindIndex < 0) {
+            return MINIMUM_GATHER_AMOUNT;
+        }
+
+        UnitType type = worker.getType();
+        int typeIndex = type != null ? requireAttached(this.unitTypes).indexOf(type) : TypeRegistry.NO_INDEX;
+        int kindCount = requireAttached(this.resourceKinds).getCount();
+        int amount = typeIndex != TypeRegistry.NO_INDEX ? requireAttached(this.workerGatherAmounts).get(typeIndex * kindCount + kindIndex) : 0;
+
+        return Math.max(MINIMUM_GATHER_AMOUNT, amount > 0 ? amount : requireAttached(this.gatherAmounts).get(kindIndex));
+    }
+
+    /**
+     * Checks whether a drop-off type accepts a resource kind: it names the kind, or it names none.
+     */
+    private boolean accepts(@NotNull IntColumn acceptedColumn, int typeIndex, int kindIndex) {
+        for (int word = 0; word < this.resourceWordCount; word++) {
+            if (acceptedColumn.get(typeIndex * this.resourceWordCount + word) != 0) {
+                return kindIndex >= 0 && TypeSetProperty.contains(acceptedColumn, this.resourceWordCount, typeIndex, kindIndex);
+            }
+        }
+
+        return true;
     }
 
     private @Nullable ResourceKind findKind(int value) {

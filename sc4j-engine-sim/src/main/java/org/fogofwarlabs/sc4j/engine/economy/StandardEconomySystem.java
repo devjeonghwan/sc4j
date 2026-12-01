@@ -1,11 +1,17 @@
 package org.fogofwarlabs.sc4j.engine.economy;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.definition.CapacityKindProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
@@ -19,40 +25,75 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Holds the resources and supply of every player in flat arrays addressed by the player, kind and faction indices: the engine
- * default {@link EconomySystem}. A mod registers it under {@link EconomySystem#KEY}; the arrays are sized when it is
- * attached, from the game's player count and the content's resource kind and faction counts, and start at {@code 0}.
+ * Holds the resources and capacities of every player in flat arrays: the engine default {@link EconomySystem}. A mod registers it under
+ * {@link EconomySystem#KEY}; the arrays are sized when it is attached, from the game's player count, the content's resource kinds and capacity
+ * kinds, and the factions for the capacity kinds that count per faction (read from the definitions of the capacity kinds), and start at
+ * {@code 0}.
  * {@snippet :
  * builder.useSystem(EconomySystem.KEY, context -> new StandardEconomySystem());
  *}
  * <p>
- * Determinism contract: the system mixes the amounts, then the provided and the used supply into the state hash, each in
- * player order, then kind or faction order.
+ * The capacity a unit type provides and uses ({@link UnitProperties#CAPACITY_PROVIDED}, {@link UnitProperties#CAPACITY_USED}) and its faction
+ * ({@link UnitProperties#FACTION}) are read from the game's unit type table at every call, so a change a map or a trigger makes counts at once.
+ * <p>
+ * Determinism contract: the system mixes the amounts, then the provided and the used capacities into the state hash, each in player order, then
+ * capacity kind order, then faction order for a kind that counts per faction.
  */
 public final class StandardEconomySystem implements EconomySystem, StateHashContributor, SnapshotContributor {
+    /**
+     * The capacity slot of a kind that counts per faction for a unit without faction: none.
+     */
+    private static final int NO_SLOT = -1;
+
+    private static <T> @NotNull T requireAttached(@Nullable T value) {
+        if (value == null) {
+            throw Exceptions.newIllegalStateException("The standard economy system is not attached.");
+        }
+
+        return value;
+    }
+
     private @Nullable TypeRegistry<ResourceKind> resourceKinds;
+    private @Nullable TypeRegistry<CapacityKind> capacityKinds;
     private @Nullable TypeRegistry<Faction> factions;
+    private @Nullable TypeRegistry<UnitType> unitTypes;
+    private @Nullable IntColumn unitFactions;
+    private @Nullable IntColumn capacitiesProvided;
+    private @Nullable IntColumn capacitiesUsed;
+
     private int playerCount;
     private int resourceKindCount;
-    private int factionCount;
+    private int capacityKindCount;
+    private int capacitySlotCount;
+    private int @NotNull [] capacityOffsets;
+    private boolean @NotNull [] perFaction;
 
     private int @NotNull [] amounts;
-    private int @NotNull [] supplyProvided;
-    private int @NotNull [] supplyUsed;
+    private int @NotNull [] provided;
+    private int @NotNull [] used;
 
     /**
      * Creates a {@link StandardEconomySystem} instance; it holds no value until it is attached.
      */
     public StandardEconomySystem() {
-        this.resourceKinds     = null;
-        this.factions          = null;
+        this.resourceKinds      = null;
+        this.capacityKinds      = null;
+        this.factions           = null;
+        this.unitTypes          = null;
+        this.unitFactions       = null;
+        this.capacitiesProvided = null;
+        this.capacitiesUsed     = null;
+
         this.playerCount       = 0;
         this.resourceKindCount = 0;
-        this.factionCount      = 0;
+        this.capacityKindCount = 0;
+        this.capacitySlotCount = 0;
+        this.capacityOffsets   = new int[0];
+        this.perFaction        = new boolean[0];
 
-        this.amounts        = new int[0];
-        this.supplyProvided = new int[0];
-        this.supplyUsed     = new int[0];
+        this.amounts  = new int[0];
+        this.provided = new int[0];
+        this.used     = new int[0];
     }
 
     /**
@@ -63,16 +104,39 @@ public final class StandardEconomySystem implements EconomySystem, StateHashCont
     @Override
     public void attach(@NotNull Game game) {
         ContentDefinition content = game.getContent().getDefinition();
+        TypeTable<UnitType> unitTable = game.getContent().getTable(UnitType.KIND);
+        TypeRegistry<CapacityKind> capacities = content.getTypes(CapacityKind.KIND);
+        int factionCount = content.getTypes(Faction.KIND).getCount();
+        int[] offsets = new int[capacities.getCount()];
+        boolean[] factionKinds = new boolean[capacities.getCount()];
+        int slotCount = 0;
 
-        this.resourceKinds     = content.getTypes(ResourceKind.KIND);
-        this.factions          = content.getTypes(Faction.KIND);
+        for (int kind = 0; kind < offsets.length; kind++) {
+            Boolean scoped = content.getDefinition(CapacityKind.KIND, kind).get(CapacityKindProperties.PER_FACTION);
+
+            factionKinds[kind] = scoped != null && scoped;
+            offsets[kind]      = slotCount;
+            slotCount += factionKinds[kind] ? factionCount : 1;
+        }
+
+        this.resourceKinds      = content.getTypes(ResourceKind.KIND);
+        this.capacityKinds      = capacities;
+        this.factions           = content.getTypes(Faction.KIND);
+        this.unitTypes          = content.getTypes(UnitType.KIND);
+        this.unitFactions       = unitTable.getColumn(UnitProperties.FACTION);
+        this.capacitiesProvided = unitTable.getColumn(UnitProperties.CAPACITY_PROVIDED);
+        this.capacitiesUsed     = unitTable.getColumn(UnitProperties.CAPACITY_USED);
+
         this.playerCount       = game.getPlayerCount();
         this.resourceKindCount = content.getTypes(ResourceKind.KIND).getCount();
-        this.factionCount      = content.getTypes(Faction.KIND).getCount();
+        this.capacityKindCount = capacities.getCount();
+        this.capacitySlotCount = slotCount;
+        this.capacityOffsets   = offsets;
+        this.perFaction        = factionKinds;
 
-        this.amounts        = new int[this.playerCount * this.resourceKindCount];
-        this.supplyProvided = new int[this.playerCount * this.factionCount];
-        this.supplyUsed     = new int[this.playerCount * this.factionCount];
+        this.amounts  = new int[this.playerCount * this.resourceKindCount];
+        this.provided = new int[this.playerCount * slotCount];
+        this.used     = new int[this.playerCount * slotCount];
     }
 
     /**
@@ -151,51 +215,131 @@ public final class StandardEconomySystem implements EconomySystem, StateHashCont
     }
 
     /**
-     * Returns the supply the units of a faction provide to a player.
+     * Returns the capacity of a kind the units of a player provide.
      *
      * @param player  the player
-     * @param faction the faction
-     * @return the provided supply
+     * @param kind    the capacity kind
+     * @param faction the faction of a kind that counts per faction; ignored for any other kind
+     * @return the provided capacity, {@code 0} for a kind that counts per faction without a faction
      */
     @Override
-    public int getSupplyProvided(@NotNull Player player, @NotNull Faction faction) {
-        return this.supplyProvided[this.getSupplyIndex(player, faction)];
+    public int getCapacityProvided(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction) {
+        int slot = this.getCapacitySlot(player, this.requireCapacityKindIndex(kind), this.getFactionIndex(faction));
+
+        return slot != NO_SLOT ? this.provided[slot] : 0;
     }
 
     /**
-     * Returns the supply the units of a faction use for a player.
+     * Returns the capacity of a kind the units of a player use.
      *
      * @param player  the player
-     * @param faction the faction
-     * @return the used supply
+     * @param kind    the capacity kind
+     * @param faction the faction of a kind that counts per faction; ignored for any other kind
+     * @return the used capacity, {@code 0} for a kind that counts per faction without a faction
      */
     @Override
-    public int getSupplyUsed(@NotNull Player player, @NotNull Faction faction) {
-        return this.supplyUsed[this.getSupplyIndex(player, faction)];
+    public int getCapacityUsed(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction) {
+        int slot = this.getCapacitySlot(player, this.requireCapacityKindIndex(kind), this.getFactionIndex(faction));
+
+        return slot != NO_SLOT ? this.used[slot] : 0;
     }
 
     /**
-     * Changes the supply the units of a faction provide to a player.
+     * Changes the capacity of a kind the units of a player provide.
      *
      * @param player  the player
-     * @param faction the faction
+     * @param kind    the capacity kind
+     * @param faction the faction of a kind that counts per faction, for which {@code null} changes nothing; ignored for any other kind
      * @param change  the change, negative when a provider is lost
      */
     @Override
-    public void addSupplyProvided(@NotNull Player player, @NotNull Faction faction, int change) {
-        this.supplyProvided[this.getSupplyIndex(player, faction)] += change;
+    public void addCapacityProvided(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction, int change) {
+        int slot = this.getCapacitySlot(player, this.requireCapacityKindIndex(kind), this.getFactionIndex(faction));
+
+        if (slot != NO_SLOT) {
+            this.provided[slot] += change;
+        }
     }
 
     /**
-     * Changes the supply the units of a faction use for a player.
+     * Changes the capacity of a kind the units of a player use.
      *
      * @param player  the player
-     * @param faction the faction
+     * @param kind    the capacity kind
+     * @param faction the faction of a kind that counts per faction, for which {@code null} changes nothing; ignored for any other kind
      * @param change  the change, negative when a unit is lost
      */
     @Override
-    public void addSupplyUsed(@NotNull Player player, @NotNull Faction faction, int change) {
-        this.supplyUsed[this.getSupplyIndex(player, faction)] += change;
+    public void addCapacityUsed(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction, int change) {
+        int slot = this.getCapacitySlot(player, this.requireCapacityKindIndex(kind), this.getFactionIndex(faction));
+
+        if (slot != NO_SLOT) {
+            this.used[slot] += change;
+        }
+    }
+
+    /**
+     * Changes the capacity of every kind a number of units of a type provide to a player.
+     *
+     * @param player the player
+     * @param type   the unit type
+     * @param count  the number of units, negative when they are lost
+     */
+    @Override
+    public void addCapacityProvided(@NotNull Player player, @NotNull UnitType type, int count) {
+        this.addUnitCapacity(this.provided, requireAttached(this.capacitiesProvided), player, type, count);
+    }
+
+    /**
+     * Changes the capacity of every kind a number of units of a type use for a player.
+     *
+     * @param player the player
+     * @param type   the unit type
+     * @param count  the number of units, negative when they are lost
+     */
+    @Override
+    public void addCapacityUsed(@NotNull Player player, @NotNull UnitType type, int count) {
+        this.addUnitCapacity(this.used, requireAttached(this.capacitiesUsed), player, type, count);
+    }
+
+    /**
+     * Checks whether a player has the free capacity of every kind one more unit of a type uses.
+     *
+     * @param player the player
+     * @param type   the unit type
+     * @return {@code true} if the used capacity of every kind the type uses stays within the provided capacity with one more unit, {@code false}
+     *         otherwise
+     */
+    @Override
+    public boolean hasCapacityFor(@NotNull Player player, @NotNull UnitType type) {
+        IntColumn amounts = requireAttached(this.capacitiesUsed);
+        int typeIndex = requireAttached(this.unitTypes).requireIndex(type);
+        int factionIndex = requireAttached(this.unitFactions).get(typeIndex);
+
+        for (int kind = 0; kind < this.capacityKindCount; kind++) {
+            int amount = amounts.get(typeIndex * this.capacityKindCount + kind);
+            int slot = amount > 0 ? this.getCapacitySlot(player, kind, factionIndex) : NO_SLOT;
+
+            if (slot != NO_SLOT && this.used[slot] + amount > this.provided[slot]) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private void addUnitCapacity(int @NotNull [] values, @NotNull IntColumn amounts, @NotNull Player player, @NotNull UnitType type, int count) {
+        int typeIndex = requireAttached(this.unitTypes).requireIndex(type);
+        int factionIndex = requireAttached(this.unitFactions).get(typeIndex);
+
+        for (int kind = 0; kind < this.capacityKindCount; kind++) {
+            int amount = amounts.get(typeIndex * this.capacityKindCount + kind);
+            int slot = amount != 0 ? this.getCapacitySlot(player, kind, factionIndex) : NO_SLOT;
+
+            if (slot != NO_SLOT) {
+                values[slot] += count * amount;
+            }
+        }
     }
 
     private int getAmountIndex(@NotNull Player player, @NotNull ResourceKind resourceKind) {
@@ -210,40 +354,75 @@ public final class StandardEconomySystem implements EconomySystem, StateHashCont
         return playerIndex * this.resourceKindCount + kindIndex;
     }
 
-    private int getSupplyIndex(@NotNull Player player, @NotNull Faction faction) {
-        int playerIndex = player.getIndex();
-        TypeRegistry<Faction> attachedFactions = this.factions;
-        int factionIndex = attachedFactions != null ? attachedFactions.indexOf(faction) : TypeRegistry.NO_INDEX;
+    private int requireCapacityKindIndex(@NotNull CapacityKind kind) {
+        TypeRegistry<CapacityKind> kinds = this.capacityKinds;
+        int kindIndex = kinds != null ? kinds.indexOf(kind) : TypeRegistry.NO_INDEX;
 
-        if (playerIndex < 0 || playerIndex >= this.playerCount || factionIndex < 0 || factionIndex >= this.factionCount) {
-            throw Exceptions.newIndexOutOfBoundsException("No supply of faction {0} of {1} in this game.", faction, player);
+        if (kindIndex == TypeRegistry.NO_INDEX) {
+            throw Exceptions.newIndexOutOfBoundsException("No capacity {0} in this game.", kind);
         }
 
-        return playerIndex * this.factionCount + factionIndex;
+        return kindIndex;
+    }
+
+    private int getFactionIndex(@Nullable Faction faction) {
+        if (faction == null) {
+            return TypeRegistry.NO_INDEX;
+        }
+
+        int factionIndex = requireAttached(this.factions).indexOf(faction);
+
+        if (factionIndex == TypeRegistry.NO_INDEX) {
+            throw Exceptions.newIndexOutOfBoundsException("No faction {0} in this game.", faction);
+        }
+
+        return factionIndex;
     }
 
     /**
-     * Mixes this part of the simulation state into the hash: the amounts, the provided and the used supply.
+     * Returns the index of a player's capacity of a kind in the capacity arrays.
+     *
+     * @param player       the player
+     * @param kind         the capacity kind index
+     * @param factionIndex the faction index, or {@link TypeRegistry#NO_INDEX} for none
+     * @return the index, or {@link #NO_SLOT} for a kind that counts per faction without a faction
+     */
+    private int getCapacitySlot(@NotNull Player player, int kind, int factionIndex) {
+        int playerIndex = player.getIndex();
+
+        if (playerIndex < 0 || playerIndex >= this.playerCount) {
+            throw Exceptions.newIndexOutOfBoundsException("No capacity of {0} in this game.", player);
+        }
+
+        if (!this.perFaction[kind]) {
+            return playerIndex * this.capacitySlotCount + this.capacityOffsets[kind];
+        }
+
+        return factionIndex != TypeRegistry.NO_INDEX ? playerIndex * this.capacitySlotCount + this.capacityOffsets[kind] + factionIndex : NO_SLOT;
+    }
+
+    /**
+     * Mixes this part of the simulation state into the hash: the amounts, the provided and the used capacities.
      *
      * @param hash the hash being computed
      */
     @Override
     public void contributeStateHash(@NotNull StateHash hash) {
         hash.mixArray(this.amounts);
-        hash.mixArray(this.supplyProvided);
-        hash.mixArray(this.supplyUsed);
+        hash.mixArray(this.provided);
+        hash.mixArray(this.used);
     }
 
     /**
-     * Writes this part of the simulation state: the resource amounts, then the supply provided and used.
+     * Writes this part of the simulation state: the resource amounts, then the capacities provided and used.
      *
      * @param writer the writer of the snapshot
      */
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         writer.writeInts(this.amounts);
-        writer.writeInts(this.supplyProvided);
-        writer.writeInts(this.supplyUsed);
+        writer.writeInts(this.provided);
+        writer.writeInts(this.used);
     }
 
     /**
@@ -255,7 +434,7 @@ public final class StandardEconomySystem implements EconomySystem, StateHashCont
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         reader.readInts(this.amounts);
-        reader.readInts(this.supplyProvided);
-        reader.readInts(this.supplyUsed);
+        reader.readInts(this.provided);
+        reader.readInts(this.used);
     }
 }

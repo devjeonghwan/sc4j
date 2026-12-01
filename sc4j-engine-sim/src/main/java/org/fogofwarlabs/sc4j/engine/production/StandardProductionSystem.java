@@ -7,16 +7,15 @@ import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
-import org.fogofwarlabs.sc4j.engine.content.combat.DamageLayer;
 import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.TechProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.definition.UpgradeProperties;
-import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementAction;
-import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementSystem;
+import org.fogofwarlabs.sc4j.engine.content.property.CollisionShapeProperty;
+import org.fogofwarlabs.sc4j.engine.content.property.FootprintProperty;
 import org.fogofwarlabs.sc4j.engine.content.table.*;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
+import org.fogofwarlabs.sc4j.engine.content.value.LevelCost;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -30,8 +29,14 @@ import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.movement.MotionModel;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
+import org.fogofwarlabs.sc4j.engine.movement.UnitLayerRules;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.rules.RuleSet;
+import org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer;
+import org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitList;
@@ -52,36 +57,38 @@ import java.util.List;
  *        .addTickPhase(ProductionSystem.KEY, production -> (StandardProductionSystem) production);
  *}
  * <p>
- * A producer queues up to the queue capacity the mod declares ({@link Builder#Builder(int)}) unit types; the game definition needs the entry
- * columns of that capacity ({@link #addColumns(GameDefinition.Builder, int)}). An entry is accepted when the producer has an owner and is not
- * under construction, the queue has room, the requirement system (if the game has one) allows {@link RequirementAction#BUILD_UNIT} for the
- * owner and the producer, and the owner holds the whole cost of the unit type in every resource kind; the cost is spent at once. The supply
- * (supply provided by the faction of the unit type minus supply used, if the game has an economy system) is held from the start of the front
- * entry, which waits until the owner has it; with {@link Builder#setSupplyHeldWhenQueued} it is held from the enqueue instead, which the owner
- * must have then. The front entry takes the build time of the unit type, at least one tick; then the unit is created next to the producer
- * ({@link #createUnit}), the slot is announced ({@link ProductionSystem#QUEUE_SLOT_CLEARED}) and the next entry moves up. A unit that finds
- * no free position waits a tick. A producer with a rally point ({@link #setRallyPoint}) sends each unit it makes there with the rally order
- * of the settings ({@link Builder#setRallyOrder}), if there is one. The animation programs the phase starts run with the phase instruction
+ * A producer queues up to the queue capacity the mod declares ({@link Builder#Builder(int)}) unit types; the game definition needs the entry columns
+ * of that capacity ({@link #addColumns(GameDefinition.Builder, int)}). An entry is accepted when the producer has an owner and is not under
+ * construction, the queue has room, the requirement system (if the game has one) allows {@link RequirementAction#BUILD_UNIT} for the owner and the
+ * producer, and the owner holds the whole cost of the unit type in every resource kind; the cost is spent at once. The capacity the unit type uses
+ * ({@link UnitProperties#CAPACITY_USED}; the free capacity of each kind, if the game has an economy system, {@link EconomySystem#hasCapacityFor}) is
+ * held from the start of the front entry, which waits until the owner has it; with {@link Builder#setCapacityHeldWhenQueued} it is held from the
+ * enqueue instead, which the owner must have then. The front entry takes the build time of the unit type, at least one tick; then the unit is created
+ * next to the producer ({@link #createUnit}), the slot is announced ({@link ProductionSystem#QUEUE_SLOT_CLEARED}) and the next entry moves up. A unit
+ * that finds no free position waits a tick. A producer with a rally point ({@link #setRallyPoint}) sends each unit it makes there with the rally
+ * order of the settings ({@link Builder#setRallyOrder}), if there is one. The animation programs the phase starts run with the phase instruction
  * limit of the settings ({@link Builder#setPhaseInstructionLimit}). Cancelling an entry refunds the refund share of its cost
- * ({@link Builder#setQueueRefundPercent}, the whole cost unless the mod sets a share) and the supply it holds; each later entry moves up one
- * slot ({@link ProductionSystem#QUEUE_SLOT_MOVED}). A producer that leaves the game ({@link #clearProduction}) gives back the supply its
- * entries hold; their cost is lost.
+ * ({@link Builder#setQueueRefundPercent}, the whole cost unless the mod sets a share) and the capacity it holds; each later entry moves up one slot
+ * ({@link ProductionSystem#QUEUE_SLOT_MOVED}). A producer that leaves the game ({@link #clearProduction}) gives back the capacity its entries hold;
+ * their cost is lost.
  * <p>
  * A research runs at most one at a time per producer, techs and upgrades alike, besides the queue: it needs the requirement system's
- * {@link RequirementAction#RESEARCH_TECH} or {@link RequirementAction#RESEARCH_UPGRADE} (without one: a tech not researched yet, an upgrade below
- * its maximum level), costs the tech's cost or the upgrade's base cost plus its cost factor per reached level, and takes the research time or the
- * upgrade's base time plus its time factor per reached level. A finished tech is researched for the owner, a finished upgrade one level higher.
+ * {@link RequirementAction#RESEARCH_TECH} or {@link RequirementAction#RESEARCH_UPGRADE} (without one: a tech not researched yet, an upgrade below its
+ * maximum level), costs the tech's cost or the upgrade's cost of the next level ({@link UpgradeProperties#COST}), and takes the research time or the
+ * upgrade's time of the next level ({@link UpgradeProperties#TIME}). A finished tech is researched for the owner, a finished upgrade one level
+ * higher.
  * <p>
- * Workers construct buildings ({@link #orderConstruction}, {@link BuildBehavior}). A building's footprint is its placement width and height
- * centered on its position (its collision bounds when the type has no placement size); it can be placed where every tile under it is buildable
- * on the terrain of the settings ({@link Builder#setTerrain}) and no unit that cannot be pushed aside (a building, a resource container or an
- * immovable unit) overlaps it. Placing a building ({@link #placeBuilding}) needs the requirement system's {@link RequirementAction#BUILD_UNIT}
- * with the worker as actor, the supply and the whole cost, which is spent at once; the building then stands under construction for its build
- * time with a share of its hit points ({@link Builder#setConstructionStartPercent}, the full hit points unless the mod sets a share) that grows
- * each tick to the full hit points. Under construction it counts towards its owner's unit count but neither towards the completed count nor
- * the supply it provides, and it neither queues nor researches; when the time has passed it is complete, gets its idle order and is announced
- * as completed. Cancelling a construction ({@link #cancelConstruction}) refunds a share of the cost
- * ({@link Builder#setConstructionRefundPercent}, the whole cost unless the mod sets a share) and takes the building out of the game.
+ * Workers construct buildings ({@link #orderConstruction}, {@link BuildBehavior}). A building's footprint is the block of cells of its type's
+ * footprint ({@link UnitProperties#FOOTPRINT}) on the tile grid of the terrain of the settings ({@link Builder#setTerrain}), centered on its position
+ * (its collision bounds without a terrain or when the type has no footprint); it can be placed where every tile under it is buildable on the terrain
+ * and no unit that cannot be pushed aside (an obstacle, {@link UnitLayerRules#isObstacle}, or an immovable unit) overlaps it. Placing a building
+ * ({@link #placeBuilding}) needs the requirement system's {@link RequirementAction#BUILD_UNIT} with the worker as actor, the capacity and the whole
+ * cost, which is spent at once; the building then stands under construction for its build time with a share of its hit points
+ * ({@link Builder#setConstructionStartPercent}, the full hit points unless the mod sets a share) that grows each tick to the full hit points. Under
+ * construction it counts towards its owner's unit count but neither towards the completed count nor the capacity it provides, and it neither queues
+ * nor researches; when the time has passed it is complete, gets its idle order and is announced as completed. Cancelling a construction
+ * ({@link #cancelConstruction}) refunds a share of the cost ({@link Builder#setConstructionRefundPercent}, the whole cost unless the mod sets a
+ * share) and takes the building out of the game.
  * <p>
  * Determinism contract: the phase visits the producers in unit slot order, each tick first the queue, then the research; the system draws no
  * random value and allocates nothing after it is attached. Its state is in its unit columns, which the unit pool mixes into the state hash.
@@ -180,14 +187,14 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         private @Nullable TerrainGrid terrain;
         private final int queueCapacity;
         private int queueRefundPercent;
-        private boolean supplyHeldWhenQueued;
+        private boolean capacityHeldWhenQueued;
         private int constructionRefundPercent;
         private int constructionStartPercent;
         private int phaseInstructionLimit;
 
         /**
          * Creates a {@link Builder} instance for a queue capacity, without rally order, build order and terrain, with the neutral shares (a
-         * cancelled entry or construction refunds the whole cost, a building starts its construction with its full hit points), the supply
+         * cancelled entry or construction refunds the whole cost, a building starts its construction with its full hit points), the capacity
          * held from the start of an entry and the phase instruction limit {@code 0}. The game definition needs the entry columns of the queue
          * capacity ({@link StandardProductionSystem#addColumns(GameDefinition.Builder, int)}).
          *
@@ -200,7 +207,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
             this.terrain                   = null;
             this.queueCapacity             = requireQueueCapacity(queueCapacity);
             this.queueRefundPercent        = PERCENT;
-            this.supplyHeldWhenQueued      = false;
+            this.capacityHeldWhenQueued      = false;
             this.constructionRefundPercent = PERCENT;
             this.constructionStartPercent  = PERCENT;
             this.phaseInstructionLimit     = 0;
@@ -256,14 +263,14 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         }
 
         /**
-         * Sets when a queue entry holds the supply of its unit type: from the enqueue, which the owner's free supply must allow then, or from
-         * the start of the front entry, which waits until the owner has the supply.
+         * Sets when a queue entry holds the capacity of its unit type: from the enqueue, which the owner's free capacity must allow then, or from
+         * the start of the front entry, which waits until the owner has the capacity.
          *
-         * @param supplyHeldWhenQueued {@code true} to hold the supply from the enqueue, {@code false} from the start
+         * @param capacityHeldWhenQueued {@code true} to hold the capacity from the enqueue, {@code false} from the start
          * @return this instance for chaining
          */
-        public @NotNull Builder setSupplyHeldWhenQueued(boolean supplyHeldWhenQueued) {
-            this.supplyHeldWhenQueued = supplyHeldWhenQueued;
+        public @NotNull Builder setCapacityHeldWhenQueued(boolean capacityHeldWhenQueued) {
+            this.capacityHeldWhenQueued = capacityHeldWhenQueued;
 
             return this;
         }
@@ -386,7 +393,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
     private final @Nullable TerrainGrid terrain;
     private final int queueCapacity;
     private final int queueRefundPercent;
-    private final boolean supplyHeldWhenQueued;
+    private final boolean capacityHeldWhenQueued;
     private final int constructionRefundPercent;
     private final int constructionStartPercent;
     private final int phaseInstructionLimit;
@@ -400,6 +407,9 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
 
     private @Nullable Game game;
     private @Nullable GameContent content;
+    private @Nullable RuleSet rules;
+    private @Nullable StatQuery<UnitType> statQuery;
+    private @Nullable UnitLayerRules layerRules;
     private @Nullable EntityPool<Unit> units;
     private @Nullable List<@NotNull ResourceKind> resourceKinds;
     private @Nullable HookList<QueueSlotClearedHook> slotClearedHooks;
@@ -423,7 +433,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         this.terrain                   = builder.terrain;
         this.queueCapacity             = builder.queueCapacity;
         this.queueRefundPercent        = builder.queueRefundPercent;
-        this.supplyHeldWhenQueued      = builder.supplyHeldWhenQueued;
+        this.capacityHeldWhenQueued      = builder.capacityHeldWhenQueued;
         this.constructionRefundPercent = builder.constructionRefundPercent;
         this.constructionStartPercent  = builder.constructionStartPercent;
         this.phaseInstructionLimit     = builder.phaseInstructionLimit;
@@ -437,6 +447,9 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
 
         this.game                       = null;
         this.content                    = null;
+        this.rules                      = null;
+        this.statQuery                  = null;
+        this.layerRules                 = null;
         this.units                      = null;
         this.resourceKinds              = null;
         this.slotClearedHooks           = null;
@@ -470,13 +483,13 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
     }
 
     /**
-     * Checks whether a queue entry holds its supply from the enqueue, which then refuses an entry without free supply, or from the start of the
+     * Checks whether a queue entry holds its capacity from the enqueue, which then refuses an entry without free capacity, or from the start of the
      * front entry.
      *
-     * @return {@code true} if an entry holds its supply from the enqueue, {@code false} if from the start of the front entry
+     * @return {@code true} if an entry holds its capacity from the enqueue, {@code false} if from the start of the front entry
      */
-    public boolean isSupplyHeldWhenQueued() {
-        return this.supplyHeldWhenQueued;
+    public boolean isCapacityHeldWhenQueued() {
+        return this.capacityHeldWhenQueued;
     }
 
 
@@ -495,6 +508,9 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
 
         this.game                       = game;
         this.content                    = game.getContent();
+        this.rules                      = game.getContent().getDefinition().getRules();
+        this.statQuery                  = new StatQuery<>(game.getContent());
+        this.layerRules                 = new UnitLayerRules(game.getContent());
         this.units                      = pool;
         this.resourceKinds              = game.getContent().getDefinition().getTypes(ResourceKind.KIND).getTypes();
         this.cost                       = new int[this.resourceKinds.size()];
@@ -523,7 +539,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
      * starts, as the implementation documents.
      * <p>
      * The standard queue also refuses an entry the requirement system does not allow or of a producer under construction, and spends the cost
-     * now; with the supply held when queued it also refuses an entry whose supply the owner lacks, and holds it now.
+     * now; with the capacity held when queued it also refuses an entry whose capacity the owner lacks, and holds it now.
      *
      * @param producer the producing unit
      * @param type     the unit type to make
@@ -542,7 +558,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
             return -1;
         }
 
-        if (this.supplyHeldWhenQueued && !this.hasSupply(owner, type)) {
+        if (this.capacityHeldWhenQueued && !this.hasCapacity(owner, type)) {
             return -1;
         }
 
@@ -552,8 +568,8 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
             return -1;
         }
 
-        if (this.supplyHeldWhenQueued) {
-            this.addSupplyUsed(owner, type, 1);
+        if (this.capacityHeldWhenQueued) {
+            this.addCapacityUsed(owner, type, 1);
         }
 
         this.entries[length].set(index, requireAttached(this.content).getTable(UnitType.KIND).indexOf(type) + 1);
@@ -631,17 +647,17 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         }
 
         List<ResourceKind> kinds = requireAttached(this.resourceKinds);
+        LevelCost levelCost = upgrades.get(UpgradeProperties.COST, type);
 
         for (int kind = 0; kind < kinds.size(); kind++) {
-            this.cost[kind] = upgrades.get(UpgradeProperties.BASE_COST, type, kinds.get(kind)) +
-                              level * upgrades.get(UpgradeProperties.COST_FACTOR, type, kinds.get(kind));
+            this.cost[kind] = levelCost.getAmount(kinds.get(kind), level + 1);
         }
 
         if (!this.spendCost(owner)) {
             return false;
         }
 
-        int time = upgrades.get(UpgradeProperties.BASE_TIME, type) + level * upgrades.get(UpgradeProperties.TIME_FACTOR, type);
+        int time = upgrades.get(UpgradeProperties.TIME, type).getValue(level + 1);
 
         requireAttached(this.researchUpgrades).set(producer.getIndex(), requireAttached(this.content).getTable(UpgradeType.KIND).indexOf(type) + 1);
         requireAttached(this.researchRemainingTimes).set(producer.getIndex(), Math.max(MINIMUM_TIME, time));
@@ -652,7 +668,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
     /**
      * Cancels one entry of a producer's queue; the later entries move up.
      * <p>
-     * The standard queue refunds the queue refund share of the entry's cost and the supply the entry holds.
+     * The standard queue refunds the queue refund share of the entry's cost and the capacity the entry holds.
      *
      * @param producer         the producing unit
      * @param slot             the queue slot
@@ -676,8 +692,8 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
             this.fillUnitCost(type);
             this.refundCost(owner, this.queueRefundPercent);
 
-            if (this.holdsSupply(producer, slot)) {
-                this.addSupplyUsed(owner, type, -1);
+            if (this.holdsCapacity(producer, slot)) {
+                this.addCapacityUsed(owner, type, -1);
             }
         }
 
@@ -692,8 +708,8 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
     }
 
     /**
-     * Clears the production of a producer that leaves the game, before its counts and supply leave its owner: the queue and the research end,
-     * the supply the queue entries hold is given back, and their spent cost is lost. The default has nothing to clear.
+     * Clears the production of a producer that leaves the game, before its counts and capacity leave its owner: the queue and the research end,
+     * the capacity the queue entries hold is given back, and their spent cost is lost. The default has nothing to clear.
      * <p>
      * The standard system clears the queue, its front entry's time and the research without announcing the emptied slots.
      *
@@ -708,8 +724,8 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         int length = queueLengths.get(index);
 
         for (int slot = 0; slot < length; slot++) {
-            if (owner != null && this.holdsSupply(producer, slot)) {
-                this.addSupplyUsed(owner, this.getQueuedType(producer, slot), -1);
+            if (owner != null && this.holdsCapacity(producer, slot)) {
+                this.addCapacityUsed(owner, this.getQueuedType(producer, slot), -1);
             }
         }
 
@@ -778,23 +794,23 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
     }
 
     /**
-     * Checks whether the front entry of a producer's queue waits for its owner's supply: it has not started, the supply is held from the
-     * start ({@link Builder#setSupplyHeldWhenQueued} not set) and the owner lacks the supply of its unit type now. Reads the state only.
+     * Checks whether the front entry of a producer's queue waits for its owner's capacity: it has not started, the capacity is held from the
+     * start ({@link Builder#setCapacityHeldWhenQueued} not set) and the owner lacks the capacity of its unit type now. Reads the state only.
      *
      * @param producer the producing unit
-     * @return {@code true} if the front entry waits for supply, {@code false} otherwise
+     * @return {@code true} if the front entry waits for capacity, {@code false} otherwise
      * @throws IllegalStateException if the system is not attached
      */
-    public boolean isWaitingForSupply(@NotNull Unit producer) {
+    public boolean isWaitingForCapacity(@NotNull Unit producer) {
         Player owner = producer.getOwner();
         int index = producer.getIndex();
 
-        if (owner == null || this.supplyHeldWhenQueued || requireAttached(this.lengths).get(index) == 0 ||
+        if (owner == null || this.capacityHeldWhenQueued || requireAttached(this.lengths).get(index) == 0 ||
             requireAttached(this.started).get(index) || this.isUnderConstruction(producer)) {
             return false;
         }
 
-        return !this.hasSupply(owner, this.getQueuedType(producer, 0));
+        return !this.hasCapacity(owner, this.getQueuedType(producer, 0));
     }
 
     /**
@@ -857,7 +873,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
     /**
      * Creates a completed unit of a type for a player at the free position nearest to a point: the hit points of the type after the
      * {@link Stat#HIT_POINTS} modifiers, every damage layer of the type full, the motion profile and speed of the type, standing at its
-     * position; the owner's unit counts, the supply the type provides and the supply it requires grow, the unit enters the spatial index, gets
+     * position; the owner's unit counts, the capacity the type provides and the capacity it uses grow, the unit enters the spatial index, gets
      * its idle order and is announced as completed ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle#notifyCompleted}). The free
      * position comes from the collision system, if the game has one.
      *
@@ -873,38 +889,55 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         Unit unit = this.spawnUnit(owner, type, x, y, true, instructionLimit);
 
         if (unit != null) {
-            this.addSupplyUsed(owner, type, 1);
+            this.addCapacityUsed(owner, type, 1);
         }
 
         return unit;
     }
 
     /**
-     * Returns the width of a building's footprint: its placement width, or the width of its collision bounds when it has none.
+     * Returns the width of a building's footprint in world units: its footprint's columns times the cell width of the terrain's tile grid, or the
+     * width of its collision bounds without a terrain or a footprint.
      *
      * @param type the unit type
-     * @return the width in pixels
+     * @return the width in world units
      * @throws IllegalStateException if the system is not attached
      */
     public int getFootprintWidth(@NotNull UnitType type) {
-        TypeTable<UnitType> unitTypes = requireAttached(this.content).getTable(UnitType.KIND);
-        int width = unitTypes.get(UnitProperties.PLACEMENT_WIDTH, type);
-
-        return width > 0 ? width : unitTypes.get(UnitProperties.COLLISION_LEFT, type) + unitTypes.get(UnitProperties.COLLISION_RIGHT, type) + 1;
+        return this.getFootprintExtent(type, FootprintProperty.WIDTH_OFFSET);
     }
 
     /**
-     * Returns the height of a building's footprint: its placement height, or the height of its collision bounds when it has none.
+     * Returns the height of a building's footprint in world units: its footprint's rows times the cell height of the terrain's tile grid, or the
+     * height of its collision bounds without a terrain or a footprint.
      *
      * @param type the unit type
-     * @return the height in pixels
+     * @return the height in world units
      * @throws IllegalStateException if the system is not attached
      */
     public int getFootprintHeight(@NotNull UnitType type) {
-        TypeTable<UnitType> unitTypes = requireAttached(this.content).getTable(UnitType.KIND);
-        int height = unitTypes.get(UnitProperties.PLACEMENT_HEIGHT, type);
+        return this.getFootprintExtent(type, FootprintProperty.HEIGHT_OFFSET);
+    }
 
-        return height > 0 ? height : unitTypes.get(UnitProperties.COLLISION_UP, type) + unitTypes.get(UnitProperties.COLLISION_DOWN, type) + 1;
+    private int getFootprintExtent(@NotNull UnitType type, int offset) {
+        TypeTable<UnitType> unitTypes = requireAttached(this.content).getTable(UnitType.KIND);
+        int typeIndex = unitTypes.indexOf(type);
+        int cells = unitTypes.getColumn(UnitProperties.FOOTPRINT).get(typeIndex * FootprintProperty.VALUE_COUNT + offset);
+        TerrainGrid attachedTerrain = this.terrain;
+        boolean horizontal = offset == FootprintProperty.WIDTH_OFFSET;
+
+        if (cells > 0 && attachedTerrain != null) {
+            GridTopology tiles = attachedTerrain.getTileGrid();
+
+            return cells * (horizontal ? tiles.getCellWidth() : tiles.getCellHeight());
+        }
+
+        IntColumn shapes = unitTypes.getColumn(UnitProperties.COLLISION);
+        int shape = typeIndex * CollisionShapeProperty.VALUE_COUNT;
+
+        return horizontal
+               ? shapes.get(shape + CollisionShapeProperty.LEFT_OFFSET) + shapes.get(shape + CollisionShapeProperty.RIGHT_OFFSET) + 1
+               : shapes.get(shape + CollisionShapeProperty.UP_OFFSET) + shapes.get(shape + CollisionShapeProperty.DOWN_OFFSET) + 1;
     }
 
     /**
@@ -957,8 +990,8 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
     }
 
     /**
-     * Checks whether a unit keeps a building from being placed over it ({@link #canPlace}): a building, a resource container or an immovable
-     * unit, which cannot be pushed aside.
+     * Checks whether a unit keeps a building from being placed over it ({@link #canPlace}): an obstacle ({@link UnitLayerRules#isObstacle}) or an
+     * immovable unit, which cannot be pushed aside.
      *
      * @param unit the unit
      * @return {@code true} if the unit blocks a building's placement, {@code false} otherwise
@@ -971,11 +1004,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
             return false;
         }
 
-        TypeTable<UnitType> unitTypes = requireAttached(this.content).getTable(UnitType.KIND);
-
-        return unitTypes.has(UnitProperties.TRAITS, type, UnitTrait.BUILDING) ||
-               unitTypes.has(UnitProperties.TRAITS, type, UnitTrait.RESOURCE_CONTAINER) ||
-               unit.isImmovable();
+        return requireAttached(this.layerRules).isObstacle(type) || unit.isImmovable();
     }
 
     /**
@@ -1081,7 +1110,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
 
     /**
      * Places a building under construction for a worker's owner, centered on a point, as the class description says. No building is placed
-     * when the worker has no owner, the requirement system does not allow it, the site is not free, the owner lacks the supply or the cost, or
+     * when the worker has no owner, the requirement system does not allow it, the site is not free, the owner lacks the capacity or the cost, or
      * the unit pool is full.
      *
      * @param worker           the worker, the actor of the requirement check
@@ -1096,7 +1125,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         Player owner = worker.getOwner();
 
         if (owner == null || !this.isAllowed(RequirementAction.BUILD_UNIT, type, owner, worker) || !this.canPlace(type, x, y) ||
-            !this.hasSupply(owner, type)) {
+            !this.hasCapacity(owner, type)) {
             return null;
         }
 
@@ -1114,7 +1143,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
             return null;
         }
 
-        this.addSupplyUsed(owner, type, 1);
+        this.addCapacityUsed(owner, type, 1);
 
         return building;
     }
@@ -1177,7 +1206,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
     }
 
     /**
-     * Creates a unit, complete or under construction; a complete unit gets the supply it provides, its idle order and the completed
+     * Creates a unit, complete or under construction; a complete unit gets the capacity it provides, its idle order and the completed
      * announcement, a building under construction its construction time and the start share of its hit points. A unit under construction is
      * placed where it is asked, a complete one at the free position the collision system finds.
      */
@@ -1212,8 +1241,8 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
 
         int positionX = unit.getPositionX();
         int positionY = unit.getPositionY();
-        int hitPoints = attachedContent.applyModifiers(Stat.HIT_POINTS, owner, type, null, unitTypes.get(UnitProperties.HIT_POINTS, type));
-        List<DamageLayer> layers = attachedContent.getDamageLayers(type);
+        int hitPoints = this.getHitPoints(owner, type, unit);
+        List<DamageLayer> layers = requireAttached(this.rules).getDamageLayers(type);
 
         unit.setFixedPositionX(positionX << MotionModel.FRACTION_BITS);
         unit.setFixedPositionY(positionY << MotionModel.FRACTION_BITS);
@@ -1226,7 +1255,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         unit.setHitPoints((completed ? hitPoints : hitPoints * this.constructionStartPercent / PERCENT) << StandardCombatSystem.FRACTION_BITS);
 
         for (int index = 0; index < layers.size(); index++) {
-            layers.get(index).setPoints(unit, layers.get(index).getMaximumPoints(unit));
+            layers.get(index).setPoints(attachedGame, unit, layers.get(index).getMaximumPoints(attachedGame, unit));
         }
 
 
@@ -1256,7 +1285,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
     }
 
     /**
-     * Completes a unit: its completed count and the supply it provides grow, it gets its idle order and is announced as completed.
+     * Completes a unit: its completed count and the capacity it provides grow, it gets its idle order and is announced as completed.
      */
     private void complete(@NotNull Unit unit, int instructionLimit) {
         Game attachedGame = requireAttached(this.game);
@@ -1269,14 +1298,12 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
             return;
         }
 
-        Faction faction = unitTypes.get(UnitProperties.FACTION, type);
-
         PlayerTable<UnitType> progress = attachedContent.getPlayerTable(UnitType.KIND);
 
         progress.set(PlayerProperties.COMPLETED_UNIT_COUNT, owner, type, progress.get(PlayerProperties.COMPLETED_UNIT_COUNT, owner, type) + 1);
 
-        if (faction != null && attachedGame.hasSystem(EconomySystem.KEY)) {
-            attachedGame.getEconomy().addSupplyProvided(owner, faction, unitTypes.get(UnitProperties.SUPPLY_PROVIDED, type));
+        if (attachedGame.hasSystem(EconomySystem.KEY)) {
+            attachedGame.getEconomy().addCapacityProvided(owner, type, 1);
         }
 
         if (attachedGame.hasSystem(OrderSystem.KEY)) {
@@ -1303,8 +1330,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
 
         GameContent attachedContent = requireAttached(this.content);
         TypeTable<UnitType> unitTypes = attachedContent.getTable(UnitType.KIND);
-        int fullHitPoints = attachedContent.applyModifiers(Stat.HIT_POINTS, owner, type, null, unitTypes.get(UnitProperties.HIT_POINTS, type)) <<
-                            StandardCombatSystem.FRACTION_BITS;
+        int fullHitPoints = this.getHitPoints(owner, type, building) << StandardCombatSystem.FRACTION_BITS;
         int buildTime = Math.max(MINIMUM_TIME, unitTypes.get(UnitProperties.BUILD_TIME, type));
         int step = Math.max(1, (fullHitPoints - fullHitPoints * this.constructionStartPercent / PERCENT) / buildTime);
 
@@ -1356,12 +1382,12 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         UnitType type = this.getQueuedType(producer, 0);
 
         if (!startedEntries.get(index)) {
-            if (!this.supplyHeldWhenQueued) {
-                if (!this.hasSupply(owner, type)) {
+            if (!this.capacityHeldWhenQueued) {
+                if (!this.hasCapacity(owner, type)) {
                     return;
                 }
 
-                this.addSupplyUsed(owner, type, 1);
+                this.addCapacityUsed(owner, type, 1);
             }
 
             startedEntries.set(index, true);
@@ -1456,42 +1482,42 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         queueLengths.set(index, length - 1);
     }
 
-    private boolean isAllowed(@NotNull RequirementAction action, @NotNull ContentType type, @NotNull Player owner, @NotNull Unit producer) {
+    private <T extends ContentType> boolean isAllowed(@NotNull RequirementAction<T> action, @NotNull T type, @NotNull Player owner,
+                                                      @NotNull Unit producer) {
         Game attachedGame = requireAttached(this.game);
 
         return !attachedGame.hasSystem(RequirementSystem.KEY) || attachedGame.getRequirements().check(action, type, owner, producer).isMet();
     }
 
     /**
-     * Checks whether a queue entry holds the supply of its unit type: every entry when the supply is held when queued, else a started front entry.
+     * Checks whether a queue entry holds the capacity of its unit type: every entry when the capacity is held when queued, else a started front
+     * entry.
      */
-    private boolean holdsSupply(@NotNull Unit producer, int slot) {
-        return this.supplyHeldWhenQueued || slot == 0 && requireAttached(this.started).get(producer.getIndex());
+    private boolean holdsCapacity(@NotNull Unit producer, int slot) {
+        return this.capacityHeldWhenQueued || slot == 0 && requireAttached(this.started).get(producer.getIndex());
     }
 
-    private boolean hasSupply(@NotNull Player owner, @NotNull UnitType type) {
+    private boolean hasCapacity(@NotNull Player owner, @NotNull UnitType type) {
         Game attachedGame = requireAttached(this.game);
-        TypeTable<UnitType> unitTypes = requireAttached(this.content).getTable(UnitType.KIND);
-        Faction faction = unitTypes.get(UnitProperties.FACTION, type);
-        int required = unitTypes.get(UnitProperties.SUPPLY_REQUIRED, type);
 
-        if (faction == null || required <= 0 || !attachedGame.hasSystem(EconomySystem.KEY)) {
-            return true;
-        }
-
-        EconomySystem economy = attachedGame.getEconomy();
-
-        return economy.getSupplyUsed(owner, faction) + required <= economy.getSupplyProvided(owner, faction);
+        return !attachedGame.hasSystem(EconomySystem.KEY) || attachedGame.getEconomy().hasCapacityFor(owner, type);
     }
 
-    private void addSupplyUsed(@NotNull Player owner, @NotNull UnitType type, int sign) {
+    private void addCapacityUsed(@NotNull Player owner, @NotNull UnitType type, int count) {
         Game attachedGame = requireAttached(this.game);
-        TypeTable<UnitType> unitTypes = requireAttached(this.content).getTable(UnitType.KIND);
-        Faction faction = unitTypes.get(UnitProperties.FACTION, type);
 
-        if (faction != null && attachedGame.hasSystem(EconomySystem.KEY)) {
-            attachedGame.getEconomy().addSupplyUsed(owner, faction, sign * unitTypes.get(UnitProperties.SUPPLY_REQUIRED, type));
+        if (attachedGame.hasSystem(EconomySystem.KEY)) {
+            attachedGame.getEconomy().addCapacityUsed(owner, type, count);
         }
+    }
+
+    /**
+     * Returns the maximum hit points of a unit of a type: the table value after the owner's {@link Stat#HIT_POINTS} modifiers.
+     */
+    private int getHitPoints(@NotNull Player owner, @NotNull UnitType type, @NotNull Unit unit) {
+        int hitPoints = requireAttached(this.content).getTable(UnitType.KIND).get(UnitProperties.HIT_POINTS, type);
+
+        return requireAttached(this.rules).apply(Stat.HIT_POINTS, requireAttached(this.statQuery).set(owner, type, type, unit), hitPoints);
     }
 
     private void fillUnitCost(@NotNull UnitType type) {

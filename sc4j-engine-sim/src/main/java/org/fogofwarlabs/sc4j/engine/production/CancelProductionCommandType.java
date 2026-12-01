@@ -26,7 +26,7 @@ import java.io.IOException;
  * the issuing player does not own does nothing. A building under construction cancels its construction, whatever the slot; any other unit
  * cancels the entry in the slot, and an empty slot does nothing. The refunds are the production system's.
  * <p>
- * Determinism contract: executing a command changes only the producer's queue or construction and the owner's resources and supply, through
+ * Determinism contract: executing a command changes only the producer's queue or construction and the owner's resources and capacity, through
  * the game's production system.
  */
 public final class CancelProductionCommandType implements CommandType<CancelProductionCommand> {

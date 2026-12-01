@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.collision;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
+import org.fogofwarlabs.sc4j.engine.movement.UnitLayerRules;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
@@ -45,16 +46,16 @@ import java.io.IOException;
  * row, then the left and right columns top to bottom. A position is free when no unit that blocks the unit overlaps its bounds there and, over
  * a terrain, every walk cell under its bounds is walkable.
  * <p>
- * The phase separates overlapping ground units, which is also how moving units avoid each other locally: they slide off what they run into. A
- * unit is pushable when it is placed, can move (top speed above {@code 0}), is not immovable and its type is neither a
- * {@link UnitTrait#BUILDING}, a {@link UnitTrait#RESOURCE_CONTAINER} nor a {@link UnitTrait#FLYER}. For every pushable unit in slot order, the
- * ground units that block it and overlap its bounds (in spatial index order, at most {@value #MAXIMUM_CONTACTS}) are pushed apart along the axis
- * of the smaller overlap, by at most the push distance per tick: a unit that cannot be pushed stays and the pushable one takes the whole push;
- * two idle units (ones that stand at their destinations) that overlap by at most {@value #IDLE_OVERLAP_TOLERANCE} pixels along the axis are
- * not pushed, so that a settled crowd stands still; of two pushable units an idle unit gives way to a moving one, of two moving units that go
- * the same way the one behind (whose velocity points at the other) gives way, so that a column queues through a narrow gap, and otherwise each
- * takes half, the unit of the lower slot the larger half. A pair of pushable units is resolved once, from its lower slot. The push goes away
- * from the other unit's position, for equal positions towards the lower coordinate for the lower slot.
+ * The phase separates overlapping ground units, which is also how moving units avoid each other locally: they slide off what they run into. A unit is
+ * pushable when it is placed, can move (top speed above {@code 0}), is not immovable and its type moves on a movement layer with collision and is no
+ * structure ({@link UnitLayerRules}); units collide only with the units of their own layer. For every pushable unit in slot order, the ground units
+ * that block it and overlap its bounds (in spatial index order, at most {@value #MAXIMUM_CONTACTS}) are pushed apart along the axis of the smaller
+ * overlap, by at most the push distance per tick: a unit that cannot be pushed stays and the pushable one takes the whole push; two idle units (ones
+ * that stand at their destinations) that overlap by at most {@value #IDLE_OVERLAP_TOLERANCE} pixels along the axis are not pushed, so that a settled
+ * crowd stands still; of two pushable units an idle unit gives way to a moving one, of two moving units that go the same way the one behind (whose
+ * velocity points at the other) gives way, so that a column queues through a narrow gap, and otherwise each takes half, the unit of the lower slot
+ * the larger half. A pair of pushable units is resolved once, from its lower slot. The push goes away from the other unit's position, for equal
+ * positions towards the lower coordinate for the lower slot.
  * <p>
  * A moving unit that runs head-on (its velocity along that axis points at the other unit) into a unit that cannot be pushed, into an idle unit
  * or into a moving unit that comes the other way also steers around it: it gives back its move towards the other unit along the axis in this
@@ -148,7 +149,7 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
     private @Nullable SpatialIndex spatialIndex;
     private @Nullable MovementSystem movement;
     private @Nullable EntityPool<Unit> units;
-    private @Nullable TypeTable<UnitType> unitTypes;
+    private @Nullable UnitLayerRules layerRules;
 
     private @Nullable Unit searchedUnit;
     private @Nullable Unit pushSource;
@@ -211,7 +212,7 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
         this.spatialIndex  = null;
         this.movement      = null;
         this.units         = null;
-        this.unitTypes     = null;
+        this.layerRules    = null;
 
         this.searchedUnit = null;
         this.pushSource   = null;
@@ -239,7 +240,7 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
         this.spatialIndex  = game.getSpatialIndex();
         this.movement      = game.getMovement();
         this.units         = game.getUnits();
-        this.unitTypes     = game.getContent().getTable(UnitType.KIND);
+        this.layerRules    = new UnitLayerRules(game.getContent());
 
         this.slides  = new int[slotCount];
         this.originX = new int[slotCount];
@@ -410,7 +411,8 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
      * Checks whether the phase pushes a unit when it overlaps another.
      *
      * @param unit the unit
-     * @return {@code true} if the unit is placed, can move, is not immovable and is no building, resource container or flyer, {@code false} otherwise
+     * @return {@code true} if the unit is placed, can move, is not immovable, moves on a layer with collision and is no structure, {@code false}
+     *         otherwise
      * @throws IllegalStateException if the system is not attached
      */
     public boolean isPushable(@NotNull Unit unit) {
@@ -418,16 +420,10 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
             return false;
         }
 
+        UnitLayerRules rules = requireAttached(this.layerRules);
         UnitType type = unit.getType();
 
-        if (type == null) {
-            return true;
-        }
-
-        TypeTable<UnitType> table = requireAttached(this.unitTypes);
-
-        return !table.has(UnitProperties.TRAITS, type, UnitTrait.BUILDING) && !table.has(UnitProperties.TRAITS, type, UnitTrait.RESOURCE_CONTAINER) &&
-               !table.has(UnitProperties.TRAITS, type, UnitTrait.FLYER);
+        return rules.hasCollision(type) && !rules.hasTag(type, UnitTag.STRUCTURE);
     }
 
     private void separate(@NotNull SpatialIndex index, @NotNull Unit unit) {
@@ -835,8 +831,6 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
             return false;
         }
 
-        UnitType type = otherUnit.getType();
-
-        return type == null || !requireAttached(this.unitTypes).has(UnitProperties.TRAITS, type, UnitTrait.FLYER);
+        return requireAttached(this.layerRules).isColliding(unit.getType(), otherUnit.getType());
     }
 }

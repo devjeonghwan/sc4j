@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.trigger;
 
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -21,19 +21,19 @@ public final class StandardTriggerUtils {
     }
 
     /**
-     * Creates the triggers of an elimination game: a player who has no {@link UnitTrait#BUILDING} left loses, and a player whose opponents all
+     * Creates the triggers of an elimination game: a player who has no {@link UnitTag#STRUCTURE} left loses, and a player whose opponents all
      * lost wins.
      *
      * @return the triggers, in run order
      */
     public static @NotNull List<@NotNull TriggerDefinition> createElimination() {
-        return create(UnitTrait.BUILDING);
+        return create(UnitTag.STRUCTURE);
     }
 
-    private static @NotNull List<@NotNull TriggerDefinition> create(@Nullable UnitTrait counted) {
+    private static @NotNull List<@NotNull TriggerDefinition> create(@Nullable UnitTag counted) {
         TriggerDefinition defeat = new TriggerDefinition.Builder()
                 .forAllPlayers()
-                .addCondition(new ConditionRecord.Builder(StandardTriggerConditionUtils.UNIT_COUNT).setUnitTrait(counted)
+                .addCondition(new ConditionRecord.Builder(StandardTriggerConditionUtils.UNIT_COUNT).setUnitTag(counted)
                                                                                                    .setComparison(Comparison.AT_MOST)
                                                                                                    .setAmount(0)
                                                                                                    .build())

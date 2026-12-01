@@ -7,9 +7,9 @@ import org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator;
 import org.fogofwarlabs.sc4j.engine.client.command.RallyAction;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -80,7 +80,7 @@ public final class DemoSmartAction implements CommandAction {
                 continue;
             }
 
-            if (table.has(UnitProperties.TRAITS, type, UnitTrait.BUILDING)) {
+            if (table.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE)) {
                 building = true;
 
                 continue;
@@ -109,7 +109,7 @@ public final class DemoSmartAction implements CommandAction {
 
         TypeTable<UnitType> table = this.game.getContent().getTable(UnitType.KIND);
 
-        if (table.has(UnitProperties.TRAITS, type, UnitTrait.WORKER) && table.has(UnitProperties.TRAITS, targetType, UnitTrait.RESOURCE_CONTAINER)) {
+        if (table.has(UnitProperties.TAGS, type, UnitTag.WORKER) && table.has(UnitProperties.TAGS, targetType, UnitTag.RESOURCE_CONTAINER)) {
             return this.orders.getGather();
         }
 

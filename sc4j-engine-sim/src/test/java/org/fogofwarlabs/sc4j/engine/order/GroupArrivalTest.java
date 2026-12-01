@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
@@ -136,11 +137,8 @@ final class GroupArrivalTest {
                                                                                                    .build());
         builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
                                                                                                .set(UnitProperties.HIT_POINTS, 10)
-                                                                                               .set(UnitProperties.COLLISION_LEFT, UNIT_EXTENT)
-                                                                                               .set(UnitProperties.COLLISION_UP, UNIT_EXTENT)
-                                                                                               .set(UnitProperties.COLLISION_RIGHT, UNIT_EXTENT)
-                                                                                               .set(UnitProperties.COLLISION_DOWN, UNIT_EXTENT)
-                                                                                               .put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.idle)
+                                                                                               .set(UnitProperties.COLLISION, CollisionShape.box(UNIT_EXTENT))
+                                                                                               .set(UnitProperties.IDLE_ORDER, this.idle)
                                                                                                .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))

@@ -12,7 +12,7 @@
  * The replaceable engine systems have their interfaces and keys in their own packages ({@code engine.movement},
  * {@code engine.path}, {@code engine.collision}, {@code engine.spatial}, {@code engine.visibility},
  * {@code engine.animation.system}, {@code engine.combat}, {@code engine.economy}, {@code engine.production},
- * {@code engine.content.requirement}, {@code engine.order}); the game resolves each into its own field when it is
+ * {@code engine.rules.requirement}, {@code engine.order}); the game resolves each into its own field when it is
  * created ({@link org.fogofwarlabs.sc4j.engine.game.Game#getMovement} and the other getters). Systems only a mod has
  * use their own keys and {@link org.fogofwarlabs.sc4j.engine.game.Game#getModSystem}. Smaller differences inside a
  * system are hooks ({@code engine.hook}).

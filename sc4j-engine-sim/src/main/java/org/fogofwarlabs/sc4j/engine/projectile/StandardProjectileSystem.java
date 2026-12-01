@@ -1,10 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.projectile;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
+import org.fogofwarlabs.sc4j.engine.content.property.CollisionShapeProperty;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
@@ -386,10 +388,12 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
         }
 
         TypeTable<UnitType> unitTypes = requireAttached(this.game).getContent().getTable(UnitType.KIND);
-        int left = unit.getPositionX() - unitTypes.get(UnitProperties.COLLISION_LEFT, type);
-        int right = unit.getPositionX() + unitTypes.get(UnitProperties.COLLISION_RIGHT, type);
-        int top = unit.getPositionY() - unitTypes.get(UnitProperties.COLLISION_UP, type);
-        int bottom = unit.getPositionY() + unitTypes.get(UnitProperties.COLLISION_DOWN, type);
+        IntColumn shapes = unitTypes.getColumn(UnitProperties.COLLISION);
+        int offset = unitTypes.indexOf(type) * CollisionShapeProperty.VALUE_COUNT;
+        int left = unit.getPositionX() - shapes.get(offset + CollisionShapeProperty.LEFT_OFFSET);
+        int right = unit.getPositionX() + shapes.get(offset + CollisionShapeProperty.RIGHT_OFFSET);
+        int top = unit.getPositionY() - shapes.get(offset + CollisionShapeProperty.UP_OFFSET);
+        int bottom = unit.getPositionY() + shapes.get(offset + CollisionShapeProperty.DOWN_OFFSET);
 
         return x >= left && x <= right && y >= top && y <= bottom;
     }

@@ -104,7 +104,7 @@ final class HudSkinTest {
 
         try (GameScreen screen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, new PointerCapture(), new EmptyFont(),
                                                 new SquareProjection(), new TerrainColors(),
-                                                type -> type.getId().getName(), "supply", type -> type.getId().getName())) {
+                                                type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
             screen.setSkins(table);
             screen.update(0);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));

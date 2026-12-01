@@ -1,18 +1,18 @@
 package org.fogofwarlabs.sc4j.engine.client.command;
 
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
-import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementAction;
-import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementResult;
-import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementSystem;
-import org.fogofwarlabs.sc4j.engine.content.requirement.StandardRequirementResult;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.SetRallyPointCommandType;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementResult;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.StandardRequirementResult;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -58,7 +58,7 @@ public final class RallyAction implements CommandAction {
         UnitType unitType = unit.getType();
         Player owner = unit.getOwner();
 
-        if (unitType == null || owner == null || !table.has(UnitProperties.TRAITS, unitType, UnitTrait.BUILDING)) {
+        if (unitType == null || owner == null || !table.has(UnitProperties.TAGS, unitType, UnitTag.STRUCTURE)) {
             return false;
         }
 
@@ -69,7 +69,7 @@ public final class RallyAction implements CommandAction {
         }
 
         for (UnitType type : this.game.getContent().getDefinition().getTypes(UnitType.KIND).getTypes()) {
-            if (table.get(UnitProperties.FACTION, type) != faction || table.has(UnitProperties.TRAITS, type, UnitTrait.BUILDING)) {
+            if (table.get(UnitProperties.FACTION, type) != faction || table.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE)) {
                 continue;
             }
 

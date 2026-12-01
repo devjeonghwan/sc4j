@@ -26,6 +26,7 @@ import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.client.world.*;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -44,35 +45,35 @@ import java.util.List;
 import java.util.function.Function;
 
 /**
- * Shows a headless {@link GameSession} through its read-only {@link GameView} as the engine default in-game screen of an RTS client, built
- * only from engine defaults: the world view (terrain, units, selection, rally points of the selection ({@link RallyLayer}), placement
- * footprint, fog) of a {@link Camera} in the mod's {@link WorldProjection} over the whole framebuffer, over the screen's backdrop where no map
- * lies ({@link #setBackdrop}, by default black, so a mod can set the ground beyond the map's edge apart from unexplored ground), and the HUD
- * over it: the {@link ResourceBar} along the top, and along the bottom the
- * console: its plate ({@link ConsolePlate}) and on it, in sections apart by a gap, the {@link Minimap}, the {@link SelectionPanel}, a queue panel the
- * mod hosts ({@link #setQueuePanel}, for example a {@link ProductionQueuePanel}) and the {@link CommandCard}. The console spans the whole width at
- * {@link #PANEL_HEIGHT}, or at {@link #CONSOLE_HEIGHT_SHARE} of a lower screen ({@link #getConsoleHeight}); the minimap is as high as the console's
- * inside and as wide as the map's projected aspect asks (a square from above), at most {@link #MINIMAP_WIDTH_SHARE} of the width, so the map shows
- * undistorted; the command card (none without local player, a replay) keeps its width (a narrow screen gives the card at most a third of the room
- * right of the minimap) and the selection panel and the queue panel share the room between them while the queue panel shows something
- * ({@link HudBlock#isShown}); otherwise the selection panel takes the whole room and no queue region is drawn. The minimap's camera outline shows the
- * world between the resource bar and the console. The terrain and unit layers are the mod's choice (for example a
- * {@link org.fogofwarlabs.sc4j.engine.client.world.TilesetLayer} and a {@link org.fogofwarlabs.sc4j.engine.client.world.UnitSpriteLayer}), by default
- * the colour {@link TerrainLayer} and the footprint {@link UnitLayer}. The command card shows the buttons the mod sets, or those its
- * {@link CommandCardSource} creates for the current selection; while a {@link ConstructAction} waits for its site, the building's footprint follows
- * the pointer with the building's ghost ({@link PlacementLayer#setGhost}) and a press on buildable ground points at the snapped site. A replay or an
- * observer without local player shows the resources of the viewed player ({@link #setViewedPlayer}) in the resource bar. Input goes, in this order,
- * to the running drag of the client's {@link PointerCapture} (the minimap's or the selection box's, which takes the release wherever the pointer
- * is), the command translator (hotkeys, and pointer presses while an action waits for its target or the right button), the HUD blocks (the one
- * drawn last first), and the {@link SelectionBox}; the arrow keys and the pointer at a screen edge scroll the camera through its
- * {@link CameraScroll} at a {@link ContinuousScrollRate}. Camera extras are the slash commands of {@link CameraCommandUtils} ({@link #registerCommands}). The HUD blocks draw
+ * Shows a headless {@link GameSession} through its read-only {@link GameView} as the engine default in-game screen of an RTS client, built only from
+ * engine defaults: the world view (terrain, units, selection, rally points of the selection ({@link RallyLayer}), placement footprint, fog) of a
+ * {@link Camera} in the mod's {@link WorldProjection} over the whole framebuffer, over the screen's backdrop where no map lies ({@link #setBackdrop},
+ * by default black, so a mod can set the ground beyond the map's edge apart from unexplored ground), and the HUD over it: the {@link ResourceBar}
+ * along the top, and along the bottom the console: its plate ({@link ConsolePlate}) and on it, in sections apart by a gap, the {@link Minimap}, the
+ * {@link SelectionPanel}, a queue panel the mod hosts ({@link #setQueuePanel}, for example a {@link ProductionQueuePanel}) and the
+ * {@link CommandCard}. The console spans the whole width at {@link #PANEL_HEIGHT}, or at {@link #CONSOLE_HEIGHT_SHARE} of a lower screen
+ * ({@link #getConsoleHeight}); the minimap is as high as the console's inside and as wide as the map's projected aspect asks (a square from above),
+ * at most {@link #MINIMAP_WIDTH_SHARE} of the width, so the map shows undistorted; the command card (none without local player, a replay) keeps its
+ * width (a narrow screen gives the card at most a third of the room right of the minimap) and the selection panel and the queue panel share the room
+ * between them while the queue panel shows something ({@link HudBlock#isShown}); otherwise the selection panel takes the whole room and no queue
+ * region is drawn. The minimap's camera outline shows the world between the resource bar and the console. The terrain and unit layers are the mod's
+ * choice (for example a {@link org.fogofwarlabs.sc4j.engine.client.world.TilesetLayer} and a
+ * {@link org.fogofwarlabs.sc4j.engine.client.world.UnitSpriteLayer}), by default the colour {@link TerrainLayer} and the footprint {@link UnitLayer}.
+ * The command card shows the buttons the mod sets, or those its {@link CommandCardSource} creates for the current selection; while a
+ * {@link ConstructAction} waits for its site, the building's footprint follows the pointer with the building's ghost
+ * ({@link PlacementLayer#setGhost}) and a press on buildable ground points at the snapped site. A replay or an observer without local player shows
+ * the resources of the viewed player ({@link #setViewedPlayer}) in the resource bar. Input goes, in this order, to the running drag of the client's
+ * {@link PointerCapture} (the minimap's or the selection box's, which takes the release wherever the pointer is), the command translator (hotkeys,
+ * and pointer presses while an action waits for its target or the right button), the HUD blocks (the one drawn last first), and the
+ * {@link SelectionBox}; the arrow keys and the pointer at a screen edge scroll the camera through its {@link CameraScroll} at a
+ * {@link ContinuousScrollRate}. Camera extras are the slash commands of {@link CameraCommandUtils} ({@link #registerCommands}). The HUD blocks draw
  * in one {@link HudSkin} ({@link #setSkin}) or in the skin a {@link HudSkinTable} chooses by the local (or viewed) player's faction
  * ({@link #setSkins}), by default the engine default look. With a {@link CursorController} ({@link #setCursor}) the screen shows the cursor of its
  * {@link CursorContext} at every update ({@link #findCursorContext}). A {@link HudListener} ({@link #setListener}) hears each press that runs a
  * command card button or a queue slot, each change of the selection by the player's input, each refused action ({@link CommandRefusal}) with its
- * message line, and each producer of the local player whose front entry starts waiting for supply ({@link UnitView#isWaitingForSupply}), once per
- * wait. A network session ({@link GameSession#getNetworkSession()}) shows the {@link WaitingDialog} over the world's
- * centre while the session waits for overdue participants ({@link #getWaitingDialog}); it takes the input first.
+ * message line, and each producer of the local player whose front entry starts waiting for capacity ({@link UnitView#isWaitingForCapacity}), once per
+ * wait. A network session ({@link GameSession#getNetworkSession()}) shows the {@link WaitingDialog} over the world's centre while the session waits
+ * for overdue participants ({@link #getWaitingDialog}); it takes the input first.
  * <p>
  * A replay session has no local player: its screen shows everything and issues nothing.
  * <p>
@@ -160,7 +161,7 @@ public final class GameScreen implements AutoCloseable {
     private final @NotNull Canvas canvas;
     private final @NotNull PointerCapture capture;
     private final @NotNull Function<ResourceKind, String> resourceNames;
-    private final @NotNull String supplyName;
+    private final @NotNull Function<CapacityKind, String> capacityNames;
     private final @NotNull Function<UnitType, String> typeNames;
 
     private final @NotNull Camera camera;
@@ -217,7 +218,7 @@ public final class GameScreen implements AutoCloseable {
      * @param projection    the projection of the world view and the minimap
      * @param colors        the terrain colours of the world view and the minimap
      * @param resourceNames the shown name of each resource kind
-     * @param supplyName    the shown name of the supply
+     * @param capacityNames the shown name of each capacity kind
      * @param typeNames     the shown name of each unit type
      */
     public GameScreen(@NotNull GameSession session,
@@ -228,10 +229,10 @@ public final class GameScreen implements AutoCloseable {
                       @NotNull WorldProjection projection,
                       @NotNull TerrainColors colors,
                       @NotNull Function<ResourceKind, String> resourceNames,
-                      @NotNull String supplyName,
+                      @NotNull Function<CapacityKind, String> capacityNames,
                       @NotNull Function<UnitType, String> typeNames) {
         this(session, view, canvas, capture, font, projection, colors, new TerrainLayer(canvas, view, colors), new UnitLayer(canvas, view),
-             resourceNames, supplyName, typeNames);
+             resourceNames, capacityNames, typeNames);
     }
 
     /**
@@ -248,7 +249,7 @@ public final class GameScreen implements AutoCloseable {
      * @param terrainLayer  the terrain layer of the world view, drawn first
      * @param unitLayer     the unit layer of the world view, drawn over the terrain
      * @param resourceNames the shown name of each resource kind
-     * @param supplyName    the shown name of the supply
+     * @param capacityNames the shown name of each capacity kind
      * @param typeNames     the shown name of each unit type
      */
     public GameScreen(@NotNull GameSession session,
@@ -261,7 +262,7 @@ public final class GameScreen implements AutoCloseable {
                       @NotNull WorldLayer terrainLayer,
                       @NotNull WorldLayer unitLayer,
                       @NotNull Function<ResourceKind, String> resourceNames,
-                      @NotNull String supplyName,
+                      @NotNull Function<CapacityKind, String> capacityNames,
                       @NotNull Function<UnitType, String> typeNames) {
         Player player = session.getLocalPlayer();
         CommandSink sink = session.getCommandSink();
@@ -272,7 +273,7 @@ public final class GameScreen implements AutoCloseable {
         this.canvas        = canvas;
         this.capture       = capture;
         this.resourceNames = resourceNames;
-        this.supplyName    = supplyName;
+        this.capacityNames = capacityNames;
         this.typeNames     = typeNames;
 
         this.camera       = new Camera(projection, view.getMapWidth(), view.getMapHeight());
@@ -290,7 +291,7 @@ public final class GameScreen implements AutoCloseable {
                                                   this.placement,
                                                   new FogLayer(canvas, view)));
 
-        this.resourceBar    = new ResourceBar(view, font, resourceNames, supplyName);
+        this.resourceBar    = new ResourceBar(view, font, resourceNames, capacityNames);
         this.consolePlate   = new ConsolePlate();
         this.minimap        = new Minimap(view, this.camera, colors, capture);
         this.selectionPanel = new SelectionPanel(view, this.selection, font, typeNames, resourceNames);
@@ -299,7 +300,7 @@ public final class GameScreen implements AutoCloseable {
                                                     this.selection,
                                                     new KeyBindingTable<>(),
                                                     this::pickTarget);
-        this.commandCard    = new CommandCard(this.translator, font, typeNames, resourceNames, supplyName, COMMAND_COLUMNS, COMMAND_ROWS);
+        this.commandCard    = new CommandCard(this.translator, font, typeNames, resourceNames, capacityNames, COMMAND_COLUMNS, COMMAND_ROWS);
         this.waitingDialog  = network != null ? new WaitingDialog(network, font) : null;
         this.blocks         = new ArrayList<>(List.of(this.resourceBar, this.minimap, this.selectionPanel, this.commandCard));
 
@@ -472,7 +473,7 @@ public final class GameScreen implements AutoCloseable {
     }
 
     /**
-     * Sets the player whose resources and supply the resource bar and whose forces the selection panel show while the session has no local
+     * Sets the player whose resources and capacities the resource bar and whose forces the selection panel show while the session has no local
      * player (a replay or an observer); with a skin table ({@link #setSkins}) the HUD wears the skin of the viewed player's faction.
      *
      * @param player the player, or {@code null} for an empty resource bar
@@ -592,7 +593,7 @@ public final class GameScreen implements AutoCloseable {
     /**
      * Updates the screen for the time since the last frame: drops selected units that left the game or are no longer seen, scrolls the
      * camera while arrow keys are held or the pointer rests at a screen edge, moves the minimap's pings on, refreshes the command card from its
-     * source, tells the listener of a producer that starts waiting for supply and shows the placement footprint while a construction waits for
+     * source, tells the listener of a producer that starts waiting for capacity and shows the placement footprint while a construction waits for
      * its site; then it applies the skin of its skin table and shows the cursor of the cursor context.
      *
      * @param milliseconds the time since the last frame
@@ -674,7 +675,7 @@ public final class GameScreen implements AutoCloseable {
     }
 
     /**
-     * Finds the local player's producers whose front entry waits for supply and tells the listener of the first one that started waiting since
+     * Finds the local player's producers whose front entry waits for capacity and tells the listener of the first one that started waiting since
      * the last update; the others that started meanwhile count as told.
      *
      * @param player the local player, or {@code null} for none
@@ -693,7 +694,7 @@ public final class GameScreen implements AutoCloseable {
                 Unit unit = units.get(index);
                 UnitView unitView = view.getUnitView(unit);
 
-                if (unitView.getOwner() != player || !unitView.isWaitingForSupply()) {
+                if (unitView.getOwner() != player || !unitView.isWaitingForCapacity()) {
                     continue;
                 }
 
@@ -710,9 +711,15 @@ public final class GameScreen implements AutoCloseable {
 
         HudListener current = this.listener;
 
-        if (started != null && current != null) {
-            current.onProductionWaiting(started, CommandRefusal.MISSING_SUPPLY,
-                                        CommandRefusal.MISSING_SUPPLY.describe(this.typeNames, this.resourceNames, this.supplyName) + MESSAGE_END);
+        UnitView startedView = started != null ? view.getUnitView(started) : null;
+        CapacityKind missing = startedView != null && player != null && startedView.getQueueLength() > 0
+                               ? view.findMissingCapacity(player, startedView.getQueuedType(0))
+                               : null;
+
+        if (started != null && current != null && missing != null) {
+            CommandRefusal refusal = CommandRefusal.ofMissingCapacity(missing);
+
+            current.onProductionWaiting(started, refusal, refusal.describe(this.typeNames, this.resourceNames, this.capacityNames) + MESSAGE_END);
         }
     }
 
@@ -954,7 +961,7 @@ public final class GameScreen implements AutoCloseable {
         this.refusedInEvent = true;
 
         if (current != null) {
-            current.onCommandRefused(refusal, refusal.describe(this.typeNames, this.resourceNames, this.supplyName) + MESSAGE_END);
+            current.onCommandRefused(refusal, refusal.describe(this.typeNames, this.resourceNames, this.capacityNames) + MESSAGE_END);
         }
     }
 

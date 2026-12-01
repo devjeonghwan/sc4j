@@ -11,7 +11,6 @@ import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -102,29 +101,26 @@ final class OrderRegistryTest {
     }
 
     @Test
-    void unit_type_table_should_keep_an_idle_order_per_controller_kind() {
+    void unit_type_table_should_keep_the_idle_order_of_a_type() {
         ContentRegistry content = new ContentRegistry();
         UnitType worker = new UnitType(ContentId.of("test", "worker"));
+        UnitType wall = new UnitType(ContentId.of("test", "wall"));
 
         content.register(this.move);
         content.register(this.stop);
-        content.register(worker, new TypeDefinition.Builder<>(UnitType.KIND).put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.stop)
-                                                                            .put(UnitProperties.IDLE_ORDERS, ControllerKind.COMPUTER, this.move)
-                                                                            .build());
+        content.register(worker, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.IDLE_ORDER, this.stop).build());
+        content.register(wall);
 
         ContentDefinition definition = content.build();
         TypeTable<UnitType> units = GameContent.create(definition, PLAYER_COUNT).getTable(UnitType.KIND);
 
-        Assertions.assertSame(this.stop, units.get(UnitProperties.IDLE_ORDERS, worker, ControllerKind.HUMAN));
-        Assertions.assertSame(this.move, units.get(UnitProperties.IDLE_ORDERS, worker, ControllerKind.COMPUTER));
-        Assertions.assertNull(units.get(UnitProperties.IDLE_ORDERS, worker, ControllerKind.NEUTRAL));
-        int row = units.indexOf(worker) * ControllerKind.values().length;
+        Assertions.assertSame(this.stop, units.get(UnitProperties.IDLE_ORDER, worker));
+        Assertions.assertNull(units.get(UnitProperties.IDLE_ORDER, wall));
+        Assertions.assertEquals(TypeRegistry.NO_INDEX, units.getColumn(UnitProperties.IDLE_ORDER).get(units.indexOf(wall)));
 
-        Assertions.assertEquals(TypeRegistry.NO_INDEX, units.getColumn(UnitProperties.IDLE_ORDERS).get(row + ControllerKind.OBSERVER.ordinal()));
+        units.set(UnitProperties.IDLE_ORDER, worker, this.move);
 
-        units.set(UnitProperties.IDLE_ORDERS, worker, ControllerKind.NEUTRAL, this.stop);
-
-        Assertions.assertEquals(definition.getTypes(OrderType.KIND).indexOf(this.stop),
-                                units.getColumn(UnitProperties.IDLE_ORDERS).get(row + ControllerKind.NEUTRAL.ordinal()));
+        Assertions.assertEquals(definition.getTypes(OrderType.KIND).indexOf(this.move),
+                                units.getColumn(UnitProperties.IDLE_ORDER).get(units.indexOf(worker)));
     }
 }

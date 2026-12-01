@@ -199,28 +199,29 @@ public final class org.fogofwarlabs.sc4j.engine.client.command.CancelAction impl
 public interface org.fogofwarlabs.sc4j.engine.client.command.CommandAction {
   public abstract boolean isTargeted();
   public abstract boolean issue(org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator, org.fogofwarlabs.sc4j.engine.client.command.CommandTarget, boolean);
-  public default int getSupplyCost();
   public default org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal findRefusal(org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator);
   public default org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal findWarning(org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator);
   public default org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost getCost();
+  public default org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts<org.fogofwarlabs.sc4j.engine.content.type.CapacityKind> getCapacityCost();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal {
-  public java.lang.String describe(java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.UnitType, java.lang.String>, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind, java.lang.String>, java.lang.String);
+  public java.lang.String describe(java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.UnitType, java.lang.String>, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind, java.lang.String>, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.CapacityKind, java.lang.String>);
   public org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal$Reason getReason();
+  public org.fogofwarlabs.sc4j.engine.content.type.CapacityKind getCapacityKind();
   public org.fogofwarlabs.sc4j.engine.content.type.ResourceKind getResourceKind();
   public org.fogofwarlabs.sc4j.engine.content.type.UnitType getUnitType();
-  public static final org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal MISSING_SUPPLY;
   public static final org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal NOT_AVAILABLE;
   public static final org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal QUEUE_FULL;
+  public static org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal ofMissingCapacity(org.fogofwarlabs.sc4j.engine.content.type.CapacityKind);
   public static org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal ofMissingResource(org.fogofwarlabs.sc4j.engine.content.type.ResourceKind);
   public static org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal ofMissingUnit(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal$Reason extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal$Reason> {
+  public static final org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal$Reason MISSING_CAPACITY;
   public static final org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal$Reason MISSING_REQUIREMENT;
   public static final org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal$Reason MISSING_RESOURCE;
-  public static final org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal$Reason MISSING_SUPPLY;
   public static final org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal$Reason QUEUE_FULL;
   public static org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal$Reason valueOf(java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal$Reason[] values();
@@ -258,10 +259,10 @@ public final class org.fogofwarlabs.sc4j.engine.client.command.ConstructAction i
   public boolean issue(org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator, org.fogofwarlabs.sc4j.engine.client.command.CommandTarget, boolean);
   public int getFootprintHeight();
   public int getFootprintWidth();
-  public int getSupplyCost();
   public org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal findRefusal(org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator);
   public org.fogofwarlabs.sc4j.engine.client.command.ConstructAction(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.production.ConstructBuildingCommandType, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
   public org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost getCost();
+  public org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts<org.fogofwarlabs.sc4j.engine.content.type.CapacityKind> getCapacityCost();
   public org.fogofwarlabs.sc4j.engine.content.type.UnitType getBuildingType();
 }
 
@@ -305,10 +306,10 @@ public final class org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection 
 
 public final class org.fogofwarlabs.sc4j.engine.client.command.ProductionCheck {
   public boolean isAllowed(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public int getSupplyCost();
   public org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal findRefusal(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit, boolean);
   public org.fogofwarlabs.sc4j.engine.client.command.ProductionCheck(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost getCost();
+  public org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts<org.fogofwarlabs.sc4j.engine.content.type.CapacityKind> getCapacityCost();
   public org.fogofwarlabs.sc4j.engine.content.type.UnitType getUnitType();
 }
 
@@ -368,11 +369,11 @@ public final class org.fogofwarlabs.sc4j.engine.client.command.TargetingMode {
 public final class org.fogofwarlabs.sc4j.engine.client.command.TrainAction implements org.fogofwarlabs.sc4j.engine.client.command.CommandAction {
   public boolean isTargeted();
   public boolean issue(org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator, org.fogofwarlabs.sc4j.engine.client.command.CommandTarget, boolean);
-  public int getSupplyCost();
   public org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal findRefusal(org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator);
   public org.fogofwarlabs.sc4j.engine.client.command.CommandRefusal findWarning(org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator);
   public org.fogofwarlabs.sc4j.engine.client.command.TrainAction(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.production.TrainUnitCommandType, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost getCost();
+  public org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts<org.fogofwarlabs.sc4j.engine.content.type.CapacityKind> getCapacityCost();
   public org.fogofwarlabs.sc4j.engine.content.type.UnitType getUnitType();
 }
 
@@ -1031,8 +1032,8 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen implement
   public org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator getTranslator();
   public org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection getSelection();
   public org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext findCursorContext();
-  public org.fogofwarlabs.sc4j.engine.client.game.GameScreen(org.fogofwarlabs.sc4j.engine.session.GameSession, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.input.PointerCapture, org.fogofwarlabs.sc4j.engine.client.text.Font, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection, org.fogofwarlabs.sc4j.engine.client.world.TerrainColors, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind, java.lang.String>, java.lang.String, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.UnitType, java.lang.String>);
-  public org.fogofwarlabs.sc4j.engine.client.game.GameScreen(org.fogofwarlabs.sc4j.engine.session.GameSession, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.input.PointerCapture, org.fogofwarlabs.sc4j.engine.client.text.Font, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection, org.fogofwarlabs.sc4j.engine.client.world.TerrainColors, org.fogofwarlabs.sc4j.engine.client.render.WorldLayer, org.fogofwarlabs.sc4j.engine.client.render.WorldLayer, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind, java.lang.String>, java.lang.String, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.UnitType, java.lang.String>);
+  public org.fogofwarlabs.sc4j.engine.client.game.GameScreen(org.fogofwarlabs.sc4j.engine.session.GameSession, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.input.PointerCapture, org.fogofwarlabs.sc4j.engine.client.text.Font, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection, org.fogofwarlabs.sc4j.engine.client.world.TerrainColors, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind, java.lang.String>, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.CapacityKind, java.lang.String>, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.UnitType, java.lang.String>);
+  public org.fogofwarlabs.sc4j.engine.client.game.GameScreen(org.fogofwarlabs.sc4j.engine.session.GameSession, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.input.PointerCapture, org.fogofwarlabs.sc4j.engine.client.text.Font, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection, org.fogofwarlabs.sc4j.engine.client.world.TerrainColors, org.fogofwarlabs.sc4j.engine.client.render.WorldLayer, org.fogofwarlabs.sc4j.engine.client.render.WorldLayer, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind, java.lang.String>, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.CapacityKind, java.lang.String>, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.UnitType, java.lang.String>);
   public org.fogofwarlabs.sc4j.engine.client.hud.CommandCard getCommandCard();
   public org.fogofwarlabs.sc4j.engine.client.hud.ConsolePlate getConsolePlate();
   public org.fogofwarlabs.sc4j.engine.client.hud.HudBlock getQueuePanel();
@@ -1333,7 +1334,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.CommandCard extends o
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public java.util.List<org.fogofwarlabs.sc4j.engine.client.hud.CommandButton> getButtons();
   public org.fogofwarlabs.sc4j.engine.client.hud.CommandButton findButtonAt(float, float);
-  public org.fogofwarlabs.sc4j.engine.client.hud.CommandCard(org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator, org.fogofwarlabs.sc4j.engine.client.text.Font, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.UnitType, java.lang.String>, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind, java.lang.String>, java.lang.String, int, int);
+  public org.fogofwarlabs.sc4j.engine.client.hud.CommandCard(org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator, org.fogofwarlabs.sc4j.engine.client.text.Font, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.UnitType, java.lang.String>, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind, java.lang.String>, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.CapacityKind, java.lang.String>, int, int);
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas);
   public void setButtons(java.util.List<org.fogofwarlabs.sc4j.engine.client.hud.CommandButton>);
 }
@@ -1421,12 +1422,12 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.OrderButton {
   public boolean isTargeted();
   public java.lang.String getLabel();
   public org.fogofwarlabs.sc4j.engine.client.hud.OrderButton(org.fogofwarlabs.sc4j.engine.content.type.OrderType, java.lang.String, org.fogofwarlabs.sc4j.engine.client.input.Key, boolean);
-  public org.fogofwarlabs.sc4j.engine.client.hud.OrderButton(org.fogofwarlabs.sc4j.engine.content.type.OrderType, java.lang.String, org.fogofwarlabs.sc4j.engine.client.input.Key, boolean, org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait);
-  public org.fogofwarlabs.sc4j.engine.client.hud.OrderButton(org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.content.type.OrderType, java.lang.String, org.fogofwarlabs.sc4j.engine.client.input.Key, boolean, org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait);
+  public org.fogofwarlabs.sc4j.engine.client.hud.OrderButton(org.fogofwarlabs.sc4j.engine.content.type.OrderType, java.lang.String, org.fogofwarlabs.sc4j.engine.client.input.Key, boolean, org.fogofwarlabs.sc4j.engine.content.type.UnitTag);
+  public org.fogofwarlabs.sc4j.engine.client.hud.OrderButton(org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.content.type.OrderType, java.lang.String, org.fogofwarlabs.sc4j.engine.client.input.Key, boolean, org.fogofwarlabs.sc4j.engine.content.type.UnitTag);
   public org.fogofwarlabs.sc4j.engine.client.input.Key getHotkey();
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait getRequiredTrait();
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType getOrderType();
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType getPointOrderType();
+  public org.fogofwarlabs.sc4j.engine.content.type.UnitTag getRequiredTag();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.hud.OrderTexts {
@@ -1441,7 +1442,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.ProductionQueuePanel 
   public boolean isShown();
   public int findSlotAt(float, float);
   public org.fogofwarlabs.sc4j.engine.client.command.CancelAction getCancelAction();
-  public org.fogofwarlabs.sc4j.engine.client.hud.ProductionQueuePanel(org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection, org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator, org.fogofwarlabs.sc4j.engine.client.text.Font, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.UnitType, java.lang.String>, java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.client.hud.ProductionQueuePanel(org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection, org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator, org.fogofwarlabs.sc4j.engine.client.text.Font, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.UnitType, java.lang.String>, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.CapacityKind, java.lang.String>);
   public org.fogofwarlabs.sc4j.engine.client.view.UnitView findShownUnit();
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas);
   public void setCancelAction(org.fogofwarlabs.sc4j.engine.client.command.CancelAction);
@@ -1476,7 +1477,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel$Viewer {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.hud.ResourceBar extends org.fogofwarlabs.sc4j.engine.client.hud.HudBlock {
-  public org.fogofwarlabs.sc4j.engine.client.hud.ResourceBar(org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.text.Font, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind, java.lang.String>, java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.client.hud.ResourceBar(org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.text.Font, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind, java.lang.String>, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.CapacityKind, java.lang.String>);
   public org.fogofwarlabs.sc4j.engine.player.Player getViewedPlayer();
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas);
   public void setViewedPlayer(org.fogofwarlabs.sc4j.engine.player.Player, java.lang.String);
@@ -2434,11 +2435,11 @@ public final class org.fogofwarlabs.sc4j.engine.client.skin.HudSkin {
   public org.fogofwarlabs.sc4j.engine.client.skin.ButtonStyle getCommandButton();
   public org.fogofwarlabs.sc4j.engine.resource.graphics.Picture findButtonIcon(org.fogofwarlabs.sc4j.engine.client.command.CommandAction);
   public org.fogofwarlabs.sc4j.engine.resource.graphics.Picture findCancelIcon();
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.Picture findCapacityIcon(org.fogofwarlabs.sc4j.engine.content.type.CapacityKind, org.fogofwarlabs.sc4j.engine.content.type.Faction);
   public org.fogofwarlabs.sc4j.engine.resource.graphics.Picture findOrderIcon(org.fogofwarlabs.sc4j.engine.content.type.OrderType);
   public org.fogofwarlabs.sc4j.engine.resource.graphics.Picture findPortrait(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public org.fogofwarlabs.sc4j.engine.resource.graphics.Picture findRallyIcon();
   public org.fogofwarlabs.sc4j.engine.resource.graphics.Picture findResourceIcon(org.fogofwarlabs.sc4j.engine.content.type.ResourceKind);
-  public org.fogofwarlabs.sc4j.engine.resource.graphics.Picture findSupplyIcon(org.fogofwarlabs.sc4j.engine.content.type.Faction);
   public org.fogofwarlabs.sc4j.engine.resource.graphics.Picture findUnitIcon(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public static final float DEFAULT_DIALOG_PADDING = 8.0f;
   public static final float DEFAULT_SLOT_SIZE = 32.0f;
@@ -2452,6 +2453,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.skin.HudSkin {
 public final class org.fogofwarlabs.sc4j.engine.client.skin.HudSkin$Builder {
   public org.fogofwarlabs.sc4j.engine.client.skin.HudSkin build();
   public org.fogofwarlabs.sc4j.engine.client.skin.HudSkin$Builder setCancelIcon(org.fogofwarlabs.sc4j.engine.resource.graphics.Picture);
+  public org.fogofwarlabs.sc4j.engine.client.skin.HudSkin$Builder setCapacityIcon(org.fogofwarlabs.sc4j.engine.content.type.CapacityKind, org.fogofwarlabs.sc4j.engine.content.type.Faction, org.fogofwarlabs.sc4j.engine.resource.graphics.Picture);
   public org.fogofwarlabs.sc4j.engine.client.skin.HudSkin$Builder setCommandButton(org.fogofwarlabs.sc4j.engine.client.skin.ButtonStyle);
   public org.fogofwarlabs.sc4j.engine.client.skin.HudSkin$Builder setCommandCardBackground(org.fogofwarlabs.sc4j.engine.client.skin.BoxStyle);
   public org.fogofwarlabs.sc4j.engine.client.skin.HudSkin$Builder setConsoleBackground(org.fogofwarlabs.sc4j.engine.client.skin.BoxStyle);
@@ -2466,7 +2468,6 @@ public final class org.fogofwarlabs.sc4j.engine.client.skin.HudSkin$Builder {
   public org.fogofwarlabs.sc4j.engine.client.skin.HudSkin$Builder setResourceIcon(org.fogofwarlabs.sc4j.engine.content.type.ResourceKind, org.fogofwarlabs.sc4j.engine.resource.graphics.Picture);
   public org.fogofwarlabs.sc4j.engine.client.skin.HudSkin$Builder setSelectionPanelBackground(org.fogofwarlabs.sc4j.engine.client.skin.BoxStyle);
   public org.fogofwarlabs.sc4j.engine.client.skin.HudSkin$Builder setSelectionSlot(org.fogofwarlabs.sc4j.engine.client.skin.BoxStyle, float);
-  public org.fogofwarlabs.sc4j.engine.client.skin.HudSkin$Builder setSupplyIcon(org.fogofwarlabs.sc4j.engine.content.type.Faction, org.fogofwarlabs.sc4j.engine.resource.graphics.Picture);
   public org.fogofwarlabs.sc4j.engine.client.skin.HudSkin$Builder setTooltip(org.fogofwarlabs.sc4j.engine.client.skin.BoxStyle, float);
   public org.fogofwarlabs.sc4j.engine.client.skin.HudSkin$Builder setUnitIcon(org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.resource.graphics.Picture);
 }
@@ -2634,15 +2635,17 @@ public interface org.fogofwarlabs.sc4j.engine.client.view.GameView {
   public abstract boolean isExplored(org.fogofwarlabs.sc4j.engine.player.Player, int, int);
   public abstract boolean isUnitVisible(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract boolean isVisible(org.fogofwarlabs.sc4j.engine.player.Player, int, int);
+  public abstract int getCapacityProvided(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.CapacityKind);
+  public abstract int getCapacityUsed(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.CapacityKind);
   public abstract int getGameTime();
   public abstract int getResourceAmount(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.ResourceKind);
-  public abstract int getSupplyProvided(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.Faction);
-  public abstract int getSupplyUsed(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.Faction);
   public abstract int getTeamColor(org.fogofwarlabs.sc4j.engine.player.Player);
+  public abstract java.util.List<org.fogofwarlabs.sc4j.engine.content.type.CapacityKind> getCapacityKinds();
   public abstract java.util.List<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind> getResourceKinds();
   public abstract java.util.List<org.fogofwarlabs.sc4j.engine.entity.Unit> getUnits();
   public abstract java.util.List<org.fogofwarlabs.sc4j.engine.player.Player> getPlayers();
   public abstract org.fogofwarlabs.sc4j.engine.client.view.UnitView getUnitView(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public abstract org.fogofwarlabs.sc4j.engine.content.type.CapacityKind findMissingCapacity(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public abstract org.fogofwarlabs.sc4j.engine.content.type.Faction getFaction(org.fogofwarlabs.sc4j.engine.player.Player);
   public abstract org.fogofwarlabs.sc4j.engine.entity.Unit findUnitAt(int, int);
   public abstract org.fogofwarlabs.sc4j.engine.player.Player getLocalPlayer();
@@ -2666,17 +2669,19 @@ public final class org.fogofwarlabs.sc4j.engine.client.view.StandardGameView imp
   public boolean isExplored(org.fogofwarlabs.sc4j.engine.player.Player, int, int);
   public boolean isUnitVisible(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public boolean isVisible(org.fogofwarlabs.sc4j.engine.player.Player, int, int);
+  public int getCapacityProvided(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.CapacityKind);
+  public int getCapacityUsed(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.CapacityKind);
   public int getGameTime();
   public int getResourceAmount(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.ResourceKind);
-  public int getSupplyProvided(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.Faction);
-  public int getSupplyUsed(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.Faction);
   public int getTeamColor(org.fogofwarlabs.sc4j.engine.player.Player);
   public java.util.List<org.fogofwarlabs.sc4j.engine.client.view.ProjectileView> getProjectiles();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.content.type.CapacityKind> getCapacityKinds();
   public java.util.List<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind> getResourceKinds();
   public java.util.List<org.fogofwarlabs.sc4j.engine.entity.Unit> getUnits();
   public java.util.List<org.fogofwarlabs.sc4j.engine.player.Player> getPlayers();
   public org.fogofwarlabs.sc4j.engine.client.view.StandardGameView(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid, org.fogofwarlabs.sc4j.engine.spatial.UnitBounds<org.fogofwarlabs.sc4j.engine.entity.Unit>, int, java.util.List<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind>, int[]);
   public org.fogofwarlabs.sc4j.engine.client.view.UnitView getUnitView(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public org.fogofwarlabs.sc4j.engine.content.type.CapacityKind findMissingCapacity(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public org.fogofwarlabs.sc4j.engine.content.type.Faction getFaction(org.fogofwarlabs.sc4j.engine.player.Player);
   public org.fogofwarlabs.sc4j.engine.entity.Unit findUnitAt(int, int);
   public org.fogofwarlabs.sc4j.engine.player.Player getLocalPlayer();
@@ -2700,7 +2705,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.view.StandardUnitView imp
   public boolean isMoving();
   public boolean isPlaced();
   public boolean isPlacementBlocker();
-  public boolean isWaitingForSupply();
+  public boolean isWaitingForCapacity();
   public int getArmor();
   public int getBottom();
   public int getCarriedAmount();
@@ -2754,7 +2759,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.view.UnitView {
   public default boolean isAttacking();
   public default boolean isMoving();
   public default boolean isPlacementBlocker();
-  public default boolean isWaitingForSupply();
+  public default boolean isWaitingForCapacity();
   public default int getArmor();
   public default int getCarriedAmount();
   public default int getConstructionProgress();

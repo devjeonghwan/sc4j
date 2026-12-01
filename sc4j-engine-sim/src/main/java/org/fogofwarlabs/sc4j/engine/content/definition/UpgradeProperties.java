@@ -1,11 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.content.definition;
 
-import org.fogofwarlabs.sc4j.engine.content.property.CostProperty;
+import org.fogofwarlabs.sc4j.engine.content.property.ConstantProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
+import org.fogofwarlabs.sc4j.engine.content.value.LevelCost;
+import org.fogofwarlabs.sc4j.engine.content.value.LevelCurve;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -13,6 +15,7 @@ import java.util.List;
 /**
  * Declares the engine properties of the upgrade types ({@link UpgradeType#KIND}), which every content registers in the order of
  * {@link #getProperties()}. A data file names each property by its name; a mod adds its own properties to the kind through the content registry.
+ * What a level of an upgrade changes is a stat modifier, not a property of the upgrade.
  */
 public final class UpgradeProperties {
     /**
@@ -20,28 +23,19 @@ public final class UpgradeProperties {
      */
     public static final @NotNull ReferenceProperty<Faction> FACTION = new ReferenceProperty<>("faction", Faction.KIND);
     /**
-     * The cost of the first level.
+     * The cost of each level, a constant curve per resource kind; nothing by default.
      */
-    public static final @NotNull CostProperty BASE_COST = new CostProperty("baseCost");
+    public static final @NotNull ConstantProperty<LevelCost> COST = new ConstantProperty<>("cost", LevelCost.NONE, LevelCost::readJson);
     /**
-     * The cost each further level adds.
+     * The research time of each level in ticks, a constant curve; {@code 0} by default.
      */
-    public static final @NotNull CostProperty COST_FACTOR = new CostProperty("costFactor");
-    /**
-     * The research time of the first level, in ticks.
-     */
-    public static final @NotNull IntProperty BASE_TIME = new IntProperty("baseTime");
-    /**
-     * The research time each further level adds, in ticks.
-     */
-    public static final @NotNull IntProperty TIME_FACTOR = new IntProperty("timeFactor");
+    public static final @NotNull ConstantProperty<LevelCurve> TIME = new ConstantProperty<>("time", LevelCurve.ZERO, LevelCurve::readJson);
     /**
      * The default maximum level, the initial maximum level of every player.
      */
     public static final @NotNull IntProperty MAXIMUM_LEVEL = new IntProperty("maximumLevel");
 
-    private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(FACTION, BASE_COST, COST_FACTOR, BASE_TIME, TIME_FACTOR,
-                                                                                      MAXIMUM_LEVEL);
+    private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(FACTION, COST, TIME, MAXIMUM_LEVEL);
 
     /**
      * @return the engine properties of the kind in registration order

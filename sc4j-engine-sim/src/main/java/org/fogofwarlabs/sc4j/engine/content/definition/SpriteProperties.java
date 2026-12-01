@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.engine.content.definition;
 
-import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
 import org.fogofwarlabs.sc4j.engine.content.type.ImageType;
@@ -18,12 +17,8 @@ public final class SpriteProperties {
      * The main image of the sprite; none by default.
      */
     public static final @NotNull ReferenceProperty<ImageType> IMAGE = new ReferenceProperty<>("image", ImageType.KIND);
-    /**
-     * The size of the selection circle.
-     */
-    public static final @NotNull IntProperty SELECTION_SIZE = new IntProperty("selectionSize");
 
-    private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(IMAGE, SELECTION_SIZE);
+    private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(IMAGE);
 
     /**
      * @return the engine properties of the kind in registration order

@@ -12,8 +12,6 @@ import org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem;
 import org.fogofwarlabs.sc4j.engine.computer.ComputerSettings;
 import org.fogofwarlabs.sc4j.engine.computer.StandardComputerController;
 import org.fogofwarlabs.sc4j.engine.computer.StandardComputerPlayerSystem;
-import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementSystem;
-import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.DeclarativeRequirementSystem;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
@@ -34,6 +32,8 @@ import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.projectile.StandardProjectileSystem;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirementSystem;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
@@ -57,9 +57,9 @@ import org.jetbrains.annotations.NotNull;
  * destination; a unit within {@value #BRAKING_CHECK_DISTANCE} pixels of its waypoint brakes for a turn that takes longer than
  * {@value #BRAKING_MARGIN_PERCENT} percent of the way left.
  * <p>
- * Combat: a splash hits a unit within its inner radius with {@value #INNER_SPLASH_PERCENT}, its middle radius with
- * {@value #MIDDLE_SPLASH_PERCENT} and its outer radius with {@value #OUTER_SPLASH_PERCENT} percent of the damage; a hit deals at least half a
- * point.
+ * Combat: every unit type has at most {@value #MOUNT_COUNT} weapon mount; the splash rings of a weapon are its content; a hit deals at least
+ * half a point. Harvesting: the gather amounts and times are the content of the resource kinds; a worker gathers and delivers within
+ * {@value #HARVEST_REACH} world units.
  * <p>
  * The demo's games run {@value #TICK_MILLISECONDS} milliseconds per tick at normal speed ({@link #TICK_RATE}).
  * <p>
@@ -99,17 +99,9 @@ public final class DemoRules {
      */
     public static final int BRAKING_MARGIN_PERCENT = 150;
     /**
-     * The share in percent of a hit's damage a unit within the inner splash radius takes.
+     * The largest number of weapon mounts of a unit type of the demo.
      */
-    public static final int INNER_SPLASH_PERCENT = 100;
-    /**
-     * The share in percent of a hit's damage a unit within the middle splash radius takes.
-     */
-    public static final int MIDDLE_SPLASH_PERCENT = 50;
-    /**
-     * The share in percent of a hit's damage a unit within the outer splash radius takes.
-     */
-    public static final int OUTER_SPLASH_PERCENT = 25;
+    public static final int MOUNT_COUNT = 1;
     /**
      * The share in percent of its cost a cancelled queue entry or construction refunds.
      */
@@ -144,15 +136,7 @@ public final class DemoRules {
      */
     private static final int MAXIMUM_SIGHT_RANGE = 10;
     /**
-     * The gold of one gathering trip.
-     */
-    private static final int GATHER_AMOUNT = 8;
-    /**
-     * The ticks of one gathering trip at the mine.
-     */
-    private static final int GATHER_TIME = 24;
-    /**
-     * The gap in pixels within which a worker gathers and delivers.
+     * The gap in world units within which a worker gathers and delivers.
      */
     private static final int HARVEST_REACH = 6;
     /**
@@ -205,10 +189,7 @@ public final class DemoRules {
                .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem(this.requireTerrain(context), MAXIMUM_SIGHT_RANGE))
                .useSystem(EconomySystem.KEY, context -> new StandardEconomySystem())
                .useSystem(RequirementSystem.KEY, context -> new DeclarativeRequirementSystem(this.content.getRequirements()))
-               .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder()
-                       .setSplashShares(INNER_SPLASH_PERCENT, MIDDLE_SPLASH_PERCENT, OUTER_SPLASH_PERCENT)
-                       .setMinimumDamage(MINIMUM_DAMAGE)
-                       .build())
+               .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setMinimumDamage(MINIMUM_DAMAGE).build())
                .useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(MAXIMUM_FLIGHT_TIME, this.motionModel))
                .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(QUEUE_CAPACITY)
                        .setTerrain(this.requireTerrain(context))
@@ -218,8 +199,7 @@ public final class DemoRules {
                        .setConstructionRefundPercent(REFUND_PERCENT)
                        .setConstructionStartPercent(CONSTRUCTION_START_PERCENT)
                        .build())
-               .useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(context.require(TableUnitBounds.KEY),
-                                                                                  GATHER_AMOUNT, GATHER_TIME, HARVEST_REACH))
+               .useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(context.require(TableUnitBounds.KEY), HARVEST_REACH))
                .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(orders::registerBehaviors))
                .useSystem(TriggerSystem.KEY, this::createTriggers)
                .useSystem(ComputerPlayerSystem.KEY,
@@ -234,7 +214,7 @@ public final class DemoRules {
                .addTickPhase(VisibilitySystem.KEY, system -> (StandardVisibilitySystem) system)
                .addTickPhase(TriggerSystem.KEY);
 
-        StandardCombatSystem.addColumns(builder);
+        StandardCombatSystem.addColumns(builder, MOUNT_COUNT);
         StandardProductionSystem.addColumns(builder, QUEUE_CAPACITY);
         StandardHarvestSystem.addColumns(builder);
         PatrolBehavior.addColumns(builder);

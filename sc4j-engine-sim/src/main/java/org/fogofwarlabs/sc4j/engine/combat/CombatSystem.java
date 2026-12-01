@@ -52,13 +52,21 @@ public interface CombatSystem extends GameSystem {
     boolean isInRange(@NotNull Unit unit, @NotNull Unit targetUnit);
 
     /**
-     * Returns the weapon of a unit for a kind of target.
+     * Returns the number of weapon mounts of a unit.
      *
      * @param unit the unit
-     * @param slot the kind of target
-     * @return the weapon, or {@code null} if the unit has no such weapon
+     * @return the mount count, {@code 0} for a unit without weapons
      */
-    @Nullable WeaponType getWeapon(@NotNull Unit unit, @NotNull WeaponSlot slot);
+    int getMountCount(@NotNull Unit unit);
+
+    /**
+     * Returns the weapon of one mount of a unit.
+     *
+     * @param unit       the unit
+     * @param mountIndex the mount index
+     * @return the weapon, or {@code null} if the unit has no mount of the index
+     */
+    @Nullable WeaponType getWeapon(@NotNull Unit unit, int mountIndex);
 
     /**
      * Keeps a unit after the target of its attack: it moves towards the target until the target is in range.
@@ -82,7 +90,7 @@ public interface CombatSystem extends GameSystem {
 
     /**
      * Deals the damage of one hit of a weapon to a unit: the weapon's damage after the attacker's modifiers, reduced by the unit's damage layers
-     * ({@link org.fogofwarlabs.sc4j.engine.content.combat.DamageLayer}) and armor by the rules of the implementation, then {@link #dealDamage}. A
+     * ({@link org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer}) and armor by the rules of the implementation, then {@link #dealDamage}. A
      * projectile system calls it when a projectile arrives.
      *
      * @param weapon           the weapon

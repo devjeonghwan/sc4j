@@ -1,14 +1,15 @@
 package org.fogofwarlabs.sc4j.engine.content.definition;
 
 import org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty;
+import org.fogofwarlabs.sc4j.engine.content.property.ConstantProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty;
-import org.fogofwarlabs.sc4j.engine.content.property.TagSetProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
 import org.fogofwarlabs.sc4j.engine.content.type.DamageKind;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
-import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
+import org.fogofwarlabs.sc4j.engine.rules.combat.SplashProfile;
+import org.fogofwarlabs.sc4j.engine.rules.combat.TargetFilter;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -16,16 +17,13 @@ import java.util.List;
 /**
  * Declares the engine properties of the weapon types ({@link WeaponType#KIND}), which every content registers in the order of
  * {@link #getProperties()}. A data file names each property by its name; a mod adds its own properties to the kind through the content registry.
+ * What an upgrade adds to a weapon is a stat modifier ({@code Stat.WEAPON_DAMAGE}), not a property of the weapon.
  */
 public final class WeaponProperties {
     /**
      * The damage of one hit.
      */
     public static final @NotNull IntProperty DAMAGE = new IntProperty("damage");
-    /**
-     * The damage one upgrade level adds.
-     */
-    public static final @NotNull IntProperty DAMAGE_BONUS = new IntProperty("damageBonus");
     /**
      * The number of times one hit applies the damage; {@code 1} by default.
      */
@@ -35,25 +33,22 @@ public final class WeaponProperties {
      */
     public static final @NotNull ReferenceProperty<DamageKind> DAMAGE_KIND = new ReferenceProperty<>("damageKind", DamageKind.KIND);
     /**
-     * The upgrade that raises the damage; none by default.
-     */
-    public static final @NotNull ReferenceProperty<UpgradeType> UPGRADE = new ReferenceProperty<>("upgrade", UpgradeType.KIND);
-    /**
      * The ticks between two attacks.
      */
     public static final @NotNull IntProperty COOLDOWN = new IntProperty("cooldown");
     /**
-     * The minimum range, in the distance unit of the mod.
+     * The minimum range, in world units.
      */
     public static final @NotNull IntProperty MINIMUM_RANGE = new IntProperty("minimumRange");
     /**
-     * The maximum range, in the distance unit of the mod.
+     * The maximum range, in world units.
      */
     public static final @NotNull IntProperty MAXIMUM_RANGE = new IntProperty("maximumRange");
     /**
-     * The targets the weapon may hit; none by default.
+     * The units the weapon may hit, a constant filter; every unit by default.
      */
-    public static final @NotNull TagSetProperty<WeaponTarget> TARGETS = new TagSetProperty<>("targets", WeaponTarget.class);
+    public static final @NotNull ConstantProperty<TargetFilter> TARGETS = new ConstantProperty<>("targets", TargetFilter.ANY,
+                                                                                                TargetFilter::readJson);
     /**
      * The motion profile of the projectile; none for a weapon that hits at once.
      */
@@ -63,22 +58,13 @@ public final class WeaponProperties {
      */
     public static final @NotNull BooleanProperty HOMING = new BooleanProperty("homing", true);
     /**
-     * The radius of the inner splash share.
+     * The splash around the point of a hit, a constant profile; none by default.
      */
-    public static final @NotNull IntProperty SPLASH_INNER_RADIUS = new IntProperty("splashInnerRadius");
-    /**
-     * The radius of the middle splash share.
-     */
-    public static final @NotNull IntProperty SPLASH_MIDDLE_RADIUS = new IntProperty("splashMiddleRadius");
-    /**
-     * The radius of the outer splash share; {@code 0} for a weapon without splash.
-     */
-    public static final @NotNull IntProperty SPLASH_OUTER_RADIUS = new IntProperty("splashOuterRadius");
+    public static final @NotNull ConstantProperty<SplashProfile> SPLASH = new ConstantProperty<>("splash", SplashProfile.NONE,
+                                                                                               SplashProfile::readJson);
 
-    private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(DAMAGE, DAMAGE_BONUS, DAMAGE_FACTOR, DAMAGE_KIND, UPGRADE,
-                                                                                      COOLDOWN, MINIMUM_RANGE, MAXIMUM_RANGE, TARGETS, PROJECTILE,
-                                                                                      HOMING, SPLASH_INNER_RADIUS, SPLASH_MIDDLE_RADIUS,
-                                                                                      SPLASH_OUTER_RADIUS);
+    private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(DAMAGE, DAMAGE_FACTOR, DAMAGE_KIND, COOLDOWN, MINIMUM_RANGE,
+                                                                                      MAXIMUM_RANGE, TARGETS, PROJECTILE, HOMING, SPLASH);
 
     /**
      * @return the engine properties of the kind in registration order

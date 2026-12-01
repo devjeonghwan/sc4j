@@ -1,8 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.client.command;
 
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
+import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
+import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -16,7 +18,7 @@ import org.jetbrains.annotations.Nullable;
  * {@link ConstructBuildingCommandType} command for the first selected worker the requirements allow to build the type. While it waits for its
  * target, the game screen shows the building's footprint ({@link #getFootprintWidth()}, {@link #getFootprintHeight()}) under the pointer and
  * points at the snapped site; the game checks the command again when it runs. The action is refused ({@link #findRefusal}) while no selected
- * worker meets the requirement or the player lacks a resource of the cost or the building's supply.
+ * worker meets the requirement or the player lacks a resource of the cost or the building's capacity.
  */
 public final class ConstructAction implements CommandAction {
     private final @NotNull Game game;
@@ -85,13 +87,13 @@ public final class ConstructAction implements CommandAction {
     }
 
     /**
-     * Returns the supply the action's unit takes.
+     * Returns the capacity of each kind the action's unit uses.
      *
-     * @return the supply of the building type
+     * @return the capacity amounts of the building type
      */
     @Override
-    public int getSupplyCost() {
-        return this.check.getSupplyCost();
+    public @NotNull TypeAmounts<CapacityKind> getCapacityCost() {
+        return this.check.getCapacityCost();
     }
 
 
@@ -123,7 +125,7 @@ public final class ConstructAction implements CommandAction {
     /**
      * Finds why the action cannot run now for the translator's player and selection, for example a missing requirement or resource.
      * <p>
-     * Checks the first selected worker of the local player that may build the type: each resource of the cost and the building's supply;
+     * Checks the first selected worker of the local player that may build the type: each resource of the cost and the building's capacity;
      * without such a worker the requirement of the first selected worker of the player.
      *
      * @param translator the translator: the local player and the selection
@@ -162,6 +164,6 @@ public final class ConstructAction implements CommandAction {
     private boolean isWorker(@NotNull Unit unit) {
         UnitType type = unit.getType();
 
-        return type != null && this.game.getContent().getTable(UnitType.KIND).has(UnitProperties.TRAITS, type, UnitTrait.WORKER);
+        return type != null && this.game.getContent().getTable(UnitType.KIND).has(UnitProperties.TAGS, type, UnitTag.WORKER);
     }
 }

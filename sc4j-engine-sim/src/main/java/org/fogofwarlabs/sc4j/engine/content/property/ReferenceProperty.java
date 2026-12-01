@@ -22,6 +22,7 @@ import java.io.IOException;
  */
 public final class ReferenceProperty<R extends ContentType> extends TypeProperty<R> {
     private final @NotNull ContentKind<R> referencedKind;
+    private final @Nullable R defaultValue;
     private final @NotNull ColumnKey<IntColumn> columnKey;
 
     /**
@@ -32,9 +33,22 @@ public final class ReferenceProperty<R extends ContentType> extends TypeProperty
      * @throws IllegalArgumentException if the name is not a valid property name
      */
     public ReferenceProperty(@NotNull String name, @NotNull ContentKind<R> referencedKind) {
+        this(name, referencedKind, null);
+    }
+
+    /**
+     * Creates a {@link ReferenceProperty} instance with a default type, which every content that uses the property must register.
+     *
+     * @param name           the field name in data files
+     * @param referencedKind the kind of the referenced types
+     * @param defaultValue   the type of a type whose definition does not set the property, or {@code null} for none
+     * @throws IllegalArgumentException if the name is not a valid property name
+     */
+    public ReferenceProperty(@NotNull String name, @NotNull ContentKind<R> referencedKind, @Nullable R defaultValue) {
         super(name);
 
         this.referencedKind = referencedKind;
+        this.defaultValue   = defaultValue;
         this.columnKey      = ColumnKey.ofInt(name, TypeRegistry.NO_INDEX, ColumnReset.KEEP);
     }
 
@@ -46,11 +60,11 @@ public final class ReferenceProperty<R extends ContentType> extends TypeProperty
     }
 
     /**
-     * @return {@code null}, no type
+     * @return the type of a type whose definition does not set the property, or {@code null} for none
      */
     @Override
     public @Nullable R getDefaultValue() {
-        return null;
+        return this.defaultValue;
     }
 
     /**
@@ -63,7 +77,8 @@ public final class ReferenceProperty<R extends ContentType> extends TypeProperty
 
 
     /**
-     * Creates the column of the property for a table, every value at {@link TypeRegistry#NO_INDEX}.
+     * Creates the column of the property for a table, every value at {@link TypeRegistry#NO_INDEX}; a type table writes the default of every
+     * type that has one when it is created.
      *
      * @param rowCount the number of rows, the type count or the player count times the type count
      * @param content  the content the table is created for

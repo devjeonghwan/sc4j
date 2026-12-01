@@ -151,9 +151,9 @@ final class WaitingDialogTest {
 
         try (GameScreen localScreen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, new PointerCapture(), new FixedFont(),
                                                      new SquareProjection(), new TerrainColors(),
-                                                     type -> type.getId().getName(), "supply", type -> type.getId().getName());
+                                                     type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName());
              GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), new FixedFont(), new SquareProjection(),
-                                                new TerrainColors(), type -> type.getId().getName(), "supply", type -> type.getId().getName())) {
+                                                new TerrainColors(), type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
             WaitingDialog dialog = screen.getWaitingDialog();
 
             Assertions.assertNull(localScreen.getWaitingDialog(), "a local game has no waiting dialog");
@@ -213,7 +213,7 @@ final class WaitingDialogTest {
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
         try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new PointerCapture(), new FixedFont(), new SquareProjection(),
-                                                new TerrainColors(), type -> type.getId().getName(), "supply", type -> type.getId().getName())) {
+                                                new TerrainColors(), type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
             WaitingDialog dialog = screen.getWaitingDialog();
             Minimap minimap = screen.getMinimap();
             Camera camera = screen.getCamera();

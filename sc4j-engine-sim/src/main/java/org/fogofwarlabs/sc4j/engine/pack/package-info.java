@@ -107,26 +107,37 @@
  *   "resourceKinds": ["gold"],
  *   "orders": {"idle": {}, "move": {"interruptible": true, "queueable": true}},
  *   "motionProfiles": {"walker": {"topSpeed": 320, "acceleration": 64, "stoppingDistance": 1024, "turnRate": 40}},
- *   "weapons": {"spear": {"damage": 7, "cooldown": 22, "maximumRange": 20, "targets": ["ground"]}},
- *   "upgrades": {"armor": {"baseCost": {"gold": 100}, "costFactor": {"gold": 50}, "baseTime": 600, "maximumLevel": 3}},
- *   "factions": {"valley": {"worker": "farmer", "townHall": "hall", "supplyProvider": "barn", "resourceKinds": ["gold"],
+ *   "weapons": {"spear": {"damage": 7, "cooldown": 22, "maximumRange": 20, "targets": {"layers": ["ground"]}},
+ *               "stone": {"damage": 4, "maximumRange": 88, "splash": [{"radius": 6, "percent": 100}, {"radius": 18, "percent": 25}]}},
+ *   "upgrades": {"armor": {"cost": {"gold": {"first": 100, "increment": 50}}, "time": 600, "maximumLevel": 3}},
+ *   "capacityKinds": {"supply": {"perFaction": true}},
+ *   "factions": {"valley": {"worker": "farmer", "townHall": "hall", "capacityProvider": "barn", "resourceKinds": ["gold"],
  *                           "startUnits": ["farmer", "farmer"]}},
  *   "units": {"farmer": {"faction": "valley", "motionProfile": "walker", "hitPoints": 40, "sightRange": 7, "cost": {"gold": 50},
- *                        "buildTime": 60, "supplyRequired": 1, "collisionLeft": 6, "collisionUp": 6, "collisionRight": 6,
- *                        "collisionDown": 6, "traits": ["worker"], "idleOrders": {"human": "idle", "computer": "idle"}}},
+ *                        "buildTime": 60, "capacityUsed": {"supply": 1}, "collision": {"left": 6, "up": 6, "right": 6, "down": 6},
+ *                        "tags": ["worker"], "idleOrder": "idle"},
+ *             "hall": {"faction": "valley", "hitPoints": 600, "capacityProvided": {"supply": 10}, "footprint": {"width": 3, "height": 3},
+ *                      "collision": {"left": 47, "up": 47, "right": 47, "down": 47}, "tags": ["structure", "resource-depot"]},
+ *             "archer": {"faction": "valley", "weapons": ["spear", {"weapon": "stone", "targets": {"layers": ["air"]}}]}},
  *   "requirements": {"farmer": [{"actor": "hall"}], "barracks": [{"actor": "farmer"}, {"completed": "hall"}]}
  * }
  *}
  * The engine sections are {@code units}, {@code weapons}, {@code motionProfiles}, {@code sprites}, {@code images}, {@code upgrades},
- * {@code techs}, {@code orders}, {@code sounds}, {@code factions}, {@code resourceKinds}, {@code damageKinds} and {@code stats}; their fields are
- * the engine properties ({@code UnitProperties} and the other property declarations of {@code content.definition}). A value is written by the
- * family of its property: an integer, {@code true} or {@code false}, a content id, an object from resource kind ids to amounts (a cost), an array
- * of tag names in lower case with hyphens ({@code traits}: {@code building}, {@code worker}, ..., {@code targets}: {@code ground}, {@code air},
- * {@code building}, {@code own-unit}), an object from key names to content ids ({@code idleOrders}: {@code human}, {@code computer},
- * {@code neutral}, {@code observer}) or an array of content ids ({@code resourceKinds}, {@code startUnits} of a faction). An absent value is the default
- * of its property; a field or section name the schema does not have is an error. A requirement lists the conditions that must all hold to build
- * or train a unit type, each one object: {@code actor} (a unit type id or an array of them: the producing or building unit),
- * {@code completed} (a unit type id, with an optional {@code count}, default {@code 1}) or {@code anyOf} (an array of conditions).
+ * {@code techs}, {@code orders}, {@code sounds}, {@code factions}, {@code resourceKinds}, {@code damageKinds}, {@code unitTags},
+ * {@code movementLayers} and {@code capacityKinds}; their fields are the engine properties ({@code UnitProperties} and the other property
+ * declarations of {@code content.definition}). A value is written by the family of its property: an integer, {@code true} or {@code false}, a
+ * content id, an object from content ids to amounts (a cost, {@code capacityProvided}, {@code capacityUsed}, {@code gatherAmounts}), an array of
+ * content ids (a type set such as {@code tags} and {@code acceptedResources}, a constant list such as {@code resourceKinds} and
+ * {@code startUnits} of a faction), an object from key names to content ids (a keyed reference), or the form of a value object: a footprint
+ * ({@code width}, {@code height} in cells), a collision box ({@code left}, {@code up}, {@code right}, {@code down} in world units), weapon mounts
+ * (weapon ids or objects of {@code weapon} and {@code targets}), a target filter ({@code layers}, {@code tags}, {@code excludedTags}), a splash
+ * profile (rings of {@code radius} and {@code percent}), a level curve (a number, {@code first} and {@code increment}, or one value per level) and
+ * a level cost (resource kind ids to level curves). A bare id that names no type in the pack's namespace names the type of the engine namespace,
+ * such as the engine tags {@code worker}, {@code structure}, {@code resource-depot}, {@code resource-container}, {@code detector} and the layers
+ * {@code ground} and {@code air}. An absent value is the default of its property; a field or section name the schema does not have is an error.
+ * A requirement lists the conditions that must all hold to build or train a unit type, each one object: {@code actor} (a unit type id or an
+ * array of them: the producing or building unit), {@code completed} (a unit type id, with an optional {@code count}, default {@code 1}) or
+ * {@code anyOf} (an array of conditions).
  * <p>
  * Every failure is an {@link java.io.IOException} that names the file and the field; a resource id the pack does not
  * list is a {@link org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException}.

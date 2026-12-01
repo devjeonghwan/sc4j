@@ -1,25 +1,31 @@
 package org.fogofwarlabs.sc4j.engine.content.table;
 
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.definition.MovementLayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.definition.UpgradeProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
+import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 /**
  * Tests that a {@link GameContent} copies the definitions into writable per-game tables that the state hash covers.
@@ -79,13 +85,12 @@ final class GameContentTest {
         this.registry.register(this.blades, new TypeDefinition.Builder<>(UpgradeType.KIND).set(UpgradeProperties.MAXIMUM_LEVEL, MAXIMUM_LEVEL)
                                                                                           .build());
         this.registry.register(this.sword, new TypeDefinition.Builder<>(WeaponType.KIND).set(WeaponProperties.DAMAGE, SWORD_DAMAGE)
-                                                                                        .set(WeaponProperties.UPGRADE, this.blades)
                                                                                         .build());
         this.registry.register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, SOLDIER_HIT_POINTS)
-                                                                                        .set(UnitProperties.GROUND_WEAPON, this.sword)
+                                                                                        .set(UnitProperties.WEAPONS, List.of(WeaponMount.of(this.sword)))
                                                                                         .set(UnitProperties.COST, ResourceCost.of(this.gold, SOLDIER_GOLD))
                                                                                         .build());
-        this.registry.register(this.fort, new TypeDefinition.Builder<>(UnitType.KIND).add(UnitProperties.TRAITS, UnitTrait.BUILDING)
+        this.registry.register(this.fort, new TypeDefinition.Builder<>(UnitType.KIND).add(UnitProperties.TAGS, UnitTag.STRUCTURE)
                                                                                      .set(UnitProperties.COST, new ResourceCost.Builder().add(this.gold, FORT_GOLD)
                                                                                                                                         .add(this.wood, FORT_WOOD)
                                                                                                                                         .build())
@@ -101,22 +106,23 @@ final class GameContentTest {
 
         Assertions.assertEquals(2, units.getTypeCount());
         Assertions.assertEquals(SOLDIER_HIT_POINTS, units.get(UnitProperties.HIT_POINTS, this.soldier));
-        Assertions.assertSame(this.sword, units.get(UnitProperties.GROUND_WEAPON, this.soldier));
-        Assertions.assertNull(units.get(UnitProperties.AIR_WEAPON, this.soldier));
+        Assertions.assertEquals(1, units.get(UnitProperties.WEAPONS, this.soldier).size());
+        Assertions.assertSame(this.sword, units.get(UnitProperties.WEAPONS, this.soldier).get(0).getWeapon());
+        Assertions.assertEquals(List.of(), units.get(UnitProperties.WEAPONS, this.fort));
         Assertions.assertEquals(SOLDIER_GOLD, units.get(UnitProperties.COST, this.soldier, this.gold));
         Assertions.assertEquals(0, units.get(UnitProperties.COST, this.soldier, this.wood));
         Assertions.assertEquals(FORT_WOOD, units.getColumn(UnitProperties.COST).get(FORT_INDEX * RESOURCE_KIND_COUNT + WOOD_INDEX));
-        Assertions.assertTrue(units.has(UnitProperties.TRAITS, this.fort, UnitTrait.BUILDING));
-        Assertions.assertFalse(units.has(UnitProperties.TRAITS, this.soldier, UnitTrait.BUILDING));
-        Assertions.assertSame(this.blades, content.getTable(WeaponType.KIND).get(WeaponProperties.UPGRADE, this.sword));
+        Assertions.assertTrue(units.has(UnitProperties.TAGS, this.fort, UnitTag.STRUCTURE));
+        Assertions.assertFalse(units.has(UnitProperties.TAGS, this.soldier, UnitTag.STRUCTURE));
+        Assertions.assertEquals(SWORD_DAMAGE, content.getTable(WeaponType.KIND).get(WeaponProperties.DAMAGE, this.sword));
         Assertions.assertEquals(MAXIMUM_LEVEL, upgrades.get(PlayerProperties.MAXIMUM_UPGRADE_LEVEL, new Player(1), this.blades));
         Assertions.assertTrue(content.getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_AVAILABLE, new Player(1), this.fort));
     }
 
     @Test
     void create_should_reject_a_reference_to_an_unregistered_type() {
-        TypeDefinition<UnitType> archer = new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.AIR_WEAPON, new WeaponType(ContentId.of("test", "bow")))
-                                                                                     .build();
+        OrderType aim = new OrderType(ContentId.of("test", "aim"));
+        TypeDefinition<UnitType> archer = new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.IDLE_ORDER, aim).build();
 
         this.registry.register(new UnitType(ContentId.of("test", "archer")), archer);
 
@@ -218,9 +224,15 @@ final class GameContentTest {
     }
 
     @Test
-    void empty_content_mixes_nothing() {
-        GameContent content = GameContent.create(new ContentRegistry().build(), PLAYER_COUNT);
+    void content_of_the_engine_types_alone_hashes_the_same_until_a_table_changes() {
+        GameContent first = GameContent.create(new ContentRegistry().build(), PLAYER_COUNT);
+        GameContent second = GameContent.create(new ContentRegistry().build(), PLAYER_COUNT);
+        long initial = hash(first);
 
-        Assertions.assertEquals(new StateHash().getValue(), hash(content));
+        Assertions.assertEquals(initial, hash(second));
+
+        second.getTable(MovementLayer.KIND).set(MovementLayerProperties.COLLISION, MovementLayer.AIR, true);
+
+        Assertions.assertNotEquals(initial, hash(second));
     }
 }

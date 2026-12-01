@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.command;
 
+import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.jetbrains.annotations.NotNull;
@@ -9,22 +10,18 @@ import java.util.function.Function;
 
 /**
  * Says why a {@link CommandAction} cannot run now ({@link CommandAction#findRefusal}): a missing requirement (with the unit type the player
- * lacks, when the requirement names one), a missing resource, missing supply or a full queue. The command card shows a refused button
+ * lacks, when the requirement names one), a missing resource, a missing capacity or a full queue. The command card shows a refused button
  * disabled with the refusal in its tooltip, and the translator does not run a refused action ({@link CommandTranslator#run}).
  */
 public final class CommandRefusal {
     /**
-     * The refusal of an action whose supply the player lacks.
-     */
-    public static final @NotNull CommandRefusal MISSING_SUPPLY = new CommandRefusal(Reason.MISSING_SUPPLY, null, null);
-    /**
      * The refusal of an action whose producers' queues are full.
      */
-    public static final @NotNull CommandRefusal QUEUE_FULL = new CommandRefusal(Reason.QUEUE_FULL, null, null);
+    public static final @NotNull CommandRefusal QUEUE_FULL = new CommandRefusal(Reason.QUEUE_FULL, null, null, null);
     /**
      * The refusal of an action whose requirement is not met and names no unit type.
      */
-    public static final @NotNull CommandRefusal NOT_AVAILABLE = new CommandRefusal(Reason.MISSING_REQUIREMENT, null, null);
+    public static final @NotNull CommandRefusal NOT_AVAILABLE = new CommandRefusal(Reason.MISSING_REQUIREMENT, null, null, null);
 
     private static final @NotNull String NEEDS = "Needs ";
     private static final @NotNull String NOT_ENOUGH = "Not enough ";
@@ -44,9 +41,9 @@ public final class CommandRefusal {
          */
         MISSING_RESOURCE,
         /**
-         * The player lacks the supply of the action's unit.
+         * The player lacks a capacity the action's unit uses.
          */
-        MISSING_SUPPLY,
+        MISSING_CAPACITY,
         /**
          * The queues of the producers are full.
          */
@@ -60,7 +57,7 @@ public final class CommandRefusal {
      * @return the created {@link CommandRefusal} instance
      */
     public static @NotNull CommandRefusal ofMissingUnit(@NotNull UnitType unitType) {
-        return new CommandRefusal(Reason.MISSING_REQUIREMENT, unitType, null);
+        return new CommandRefusal(Reason.MISSING_REQUIREMENT, unitType, null, null);
     }
 
     /**
@@ -70,17 +67,30 @@ public final class CommandRefusal {
      * @return the created {@link CommandRefusal} instance
      */
     public static @NotNull CommandRefusal ofMissingResource(@NotNull ResourceKind resourceKind) {
-        return new CommandRefusal(Reason.MISSING_RESOURCE, null, resourceKind);
+        return new CommandRefusal(Reason.MISSING_RESOURCE, null, resourceKind, null);
+    }
+
+    /**
+     * Creates a {@link CommandRefusal} instance of a capacity the player lacks.
+     *
+     * @param capacityKind the capacity kind
+     * @return the created {@link CommandRefusal} instance
+     */
+    public static @NotNull CommandRefusal ofMissingCapacity(@NotNull CapacityKind capacityKind) {
+        return new CommandRefusal(Reason.MISSING_CAPACITY, null, null, capacityKind);
     }
 
     private final @NotNull Reason reason;
     private final @Nullable UnitType unitType;
     private final @Nullable ResourceKind resourceKind;
+    private final @Nullable CapacityKind capacityKind;
 
-    private CommandRefusal(@NotNull Reason reason, @Nullable UnitType unitType, @Nullable ResourceKind resourceKind) {
+    private CommandRefusal(@NotNull Reason reason, @Nullable UnitType unitType, @Nullable ResourceKind resourceKind,
+                           @Nullable CapacityKind capacityKind) {
         this.reason       = reason;
         this.unitType     = unitType;
         this.resourceKind = resourceKind;
+        this.capacityKind = capacityKind;
     }
 
     /**
@@ -104,24 +114,32 @@ public final class CommandRefusal {
         return this.resourceKind;
     }
 
+    /**
+     * @return the capacity kind the player lacks, or {@code null} if the refusal is not about a capacity
+     */
+    public @Nullable CapacityKind getCapacityKind() {
+        return this.capacityKind;
+    }
+
 
     /**
      * Describes the refusal in a short line without a final period, for example {@code Not enough Gold} or {@code Needs Barracks}.
      *
      * @param typeNames     the shown name of each unit type
      * @param resourceNames the shown name of each resource kind
-     * @param supplyName    the shown name of the supply
+     * @param capacityNames the shown name of each capacity kind
      * @return the line
      */
     public @NotNull String describe(@NotNull Function<UnitType, String> typeNames, @NotNull Function<ResourceKind, String> resourceNames,
-                                    @NotNull String supplyName) {
+                                    @NotNull Function<CapacityKind, String> capacityNames) {
         UnitType missingType = this.unitType;
         ResourceKind missingResource = this.resourceKind;
+        CapacityKind missingCapacity = this.capacityKind;
 
         return switch (this.reason) {
             case MISSING_REQUIREMENT -> missingType != null ? NEEDS + typeNames.apply(missingType) : NOT_AVAILABLE_TEXT;
             case MISSING_RESOURCE -> NOT_ENOUGH + (missingResource != null ? resourceNames.apply(missingResource) : "");
-            case MISSING_SUPPLY -> NOT_ENOUGH + supplyName;
+            case MISSING_CAPACITY -> NOT_ENOUGH + (missingCapacity != null ? capacityNames.apply(missingCapacity) : "");
             case QUEUE_FULL -> QUEUE_FULL_TEXT;
         };
     }

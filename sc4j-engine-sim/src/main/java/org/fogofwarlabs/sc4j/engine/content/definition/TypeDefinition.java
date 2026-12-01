@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.content.property.KeyedReferenceProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.ReferenceListProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.TagSetProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
+import org.fogofwarlabs.sc4j.engine.content.property.TypeSetProperty;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.jetbrains.annotations.NotNull;
@@ -75,6 +76,25 @@ public final class TypeDefinition<T extends ContentType> {
             tags.add(tag);
 
             return this.set(property, tags);
+        }
+
+        /**
+         * Adds a member to the type set of a property.
+         *
+         * @param <R>      the member identity type
+         * @param property the property
+         * @param member   the member
+         * @return this instance for chaining
+         */
+        @SuppressWarnings("unchecked")
+        public <R extends ContentType> @NotNull Builder<T> add(@NotNull TypeSetProperty<R> property, @NotNull R member) {
+            // The builder stores a value of the property's type under the property.
+            Set<R> current = (Set<R>) this.values.get(property);
+            Set<R> members = new LinkedHashSet<>(current != null ? current : property.getDefaultValue());
+
+            members.add(member);
+
+            return this.set(property, members);
         }
 
         /**

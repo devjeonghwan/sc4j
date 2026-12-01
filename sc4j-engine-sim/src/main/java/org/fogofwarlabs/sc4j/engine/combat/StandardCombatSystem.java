@@ -5,16 +5,15 @@ import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
-import org.fogofwarlabs.sc4j.engine.content.combat.DamageHit;
-import org.fogofwarlabs.sc4j.engine.content.combat.DamageLayer;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.WeaponTarget;
+import org.fogofwarlabs.sc4j.engine.content.property.CollisionShapeProperty;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.DamageKind;
 import org.fogofwarlabs.sc4j.engine.content.type.Stat;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
@@ -35,6 +34,13 @@ import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
+import org.fogofwarlabs.sc4j.engine.rules.RuleSet;
+import org.fogofwarlabs.sc4j.engine.rules.combat.DamageHit;
+import org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer;
+import org.fogofwarlabs.sc4j.engine.rules.combat.SplashProfile;
+import org.fogofwarlabs.sc4j.engine.rules.combat.TargetFilter;
+import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
+import org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitList;
@@ -42,45 +48,48 @@ import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 /**
- * Attacks and deals damage with the weapons of the unit type table: the engine default {@link CombatSystem}. A mod registers it under
- * {@link CombatSystem#KEY}, adds its unit columns to the game definition ({@link #addColumns}) and registers an {@link AttackBehavior} for its
- * attack order and a {@link GuardBehavior} for the idle order of its fighting units.
+ * Attacks and deals damage with the weapon mounts of the unit types: the engine default {@link CombatSystem}. A mod registers it under
+ * {@link CombatSystem#KEY}, adds its unit columns to the game definition for the largest mount count of its unit types ({@link #addColumns}) and
+ * registers an {@link AttackBehavior} for its attack order and a {@link GuardBehavior} for the idle order of its fighting units.
  * {@snippet :
- * StandardCombatSystem.addColumns(builder);
+ * StandardCombatSystem.addColumns(builder, 2);
  * builder.useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setSplashTargets(SplashTargets.ALL).build());
  *}
  * <p>
  * Hit points are the engine {@link Unit} field with eight fraction bits ({@link #FRACTION_BITS}), as are the points of the damage layers; the table
  * values are whole points. Two units are enemies when both owners have a player slot in the setup that is not {@link ControllerKind#NEUTRAL} and the
  * slots' teams differ. A unit can attack only a target its owner detects ({@link VisibilitySystem#isDetected}), when the game has a visibility
- * system. A flying target ({@link UnitTrait#FLYER}) is attacked with the air weapon, any other with the ground weapon, if the weapon has the target
- * kind ({@link WeaponTarget#AIR} or {@link WeaponTarget#GROUND}). The range is the Euclidean distance between the collision bounds of the two unit
- * types around the unit positions ({@code 0} when they touch; a unit without type is its position), from the weapon's minimum range up to its maximum
- * range after the {@link Stat#WEAPON_RANGE} modifiers. A weapon fires when its unit column says it is ready; it is ready again after its cooldown
- * after the {@link Stat#WEAPON_COOLDOWN} modifiers, at least one tick. A unit acquires the nearest unit it can attack within its target acquisition
- * range after the {@link Stat#TARGET_ACQUISITION_RANGE} modifiers ({@link #findTarget}).
+ * system. A unit attacks a target with the first mount of its type ({@link UnitProperties#WEAPONS}) whose weapon filter
+ * ({@link WeaponProperties#TARGETS}) and mount filter both select the target's type, by its movement layer ({@link UnitProperties#MOVEMENT_LAYER})
+ * and tags ({@link UnitProperties#TAGS}); a unit without type is never a target. The range is the Euclidean distance between the collision boxes
+ * of the two unit types around the unit positions ({@link UnitProperties#COLLISION}, {@code 0} when they touch; a unit without type is its
+ * position), from the weapon's minimum range up to its maximum range after the {@link Stat#WEAPON_RANGE} modifiers. Each mount of a unit has its
+ * own cooldown in its unit column ({@link #getReadyTickColumn}); a mount fires when its column says it is ready, and is ready again after the
+ * weapon's cooldown after the {@link Stat#WEAPON_COOLDOWN} modifiers, at least one tick. A unit acquires the nearest unit it can attack within its
+ * target acquisition range after the {@link Stat#TARGET_ACQUISITION_RANGE} modifiers ({@link #findTarget}). The modifiers are the content's rule
+ * set ({@link RuleSet}).
  * <p>
  * A weapon hit ({@link #dealWeaponDamage}): the damage is the weapon damage after the {@link Stat#WEAPON_DAMAGE} modifiers times the damage factor.
- * The damage layers of the hit unit's type ({@link GameContent#getDamageLayers}) take their parts first, in chain order, each by its own rules
+ * The damage layers of the hit unit's type ({@link RuleSet#getDamageLayers}) take their parts first, in chain order, each by its own rules
  * ({@link DamageLayer#absorbDamage}), and lose the absorbed points at once; the armor ({@link Stat#ARMOR}) is taken off the rest, at most down to
  * {@code 0}. The {@link #DAMAGE_SCALE} hooks then change the rest by the weapon's damage kind, and a hit no layer absorbed any of deals at least the
  * minimum damage of the settings ({@link Builder#setMinimumDamage}, {@code 0} unless the mod sets one). Damage that leaves no hit point kills the
  * unit ({@link UnitAccountingUtils#removeUnit} as a death): the unit lifecycle announces its death ({@link UnitLifecycle#notifyDying},
- * {@link UnitLifecycle#notifyRemoved}), the owner loses its supply ({@link EconomySystem}) and its unit counts, the unit leaves the spatial index,
+ * {@link UnitLifecycle#notifyRemoved}), the owner loses its capacity ({@link EconomySystem}) and its unit counts, the unit leaves the spatial index,
  * its orders ({@link OrderSystem#removeOrders}) and its movement, loses its owner and its pool slot is freed. A unit that kills another, by a hit or
  * a projectile it launched while it still lives, counts the kill in its {@link #KILL_COUNT} column ({@link #getKillCount}).
  * <p>
  * A hit first asks the {@link #MISS} hooks in registration order whether it misses its target; without an answer it hits. A missed hit deals no
- * damage at all. A weapon with an outer splash radius above {@code 0} ({@link WeaponProperties#SPLASH_OUTER_RADIUS}) hits every unit around the point
- * of the hit (the target's position, or where a projectile lands) whose position is within the outer radius, with its share of the damage before
- * damage layers and armor: the inner share within the inner radius, the middle share within the middle radius and the outer share beyond
- * ({@link Builder#setSplashShares}; the whole damage in every radius unless the mod sets shares); the units are the ones the weapon has the target
- * kind of, other than the attacker, that the splash targets of the settings reach ({@link SplashTargets}); the target itself always takes at least
- * the inner share. The target comes first, then the other units in slot order; the distance is the Euclidean distance between the positions.
+ * damage at all. A weapon with a splash profile ({@link WeaponProperties#SPLASH}) hits every unit around the point of the hit (the target's
+ * position, or where a projectile lands) whose position is within its outermost ring, with the share of the first ring that reaches the unit,
+ * before damage layers and armor; the units are the ones the weapon's own filter selects, other than the attacker, that the splash targets of the
+ * settings reach ({@link SplashTargets}); the target itself always takes at least the share of the innermost ring. The target comes first, then
+ * the other units in slot order; the distance is the Euclidean distance between the positions.
  * <p>
  * Determinism contract: the system draws no random value and allocates nothing after it is attached; the miss and damage scale hooks run in
  * registration order. Its state is the engine unit fields and its unit columns, which the unit pool mixes into the state hash.
@@ -101,20 +110,22 @@ public final class StandardCombatSystem implements CombatSystem {
      */
     public static final @NotNull HookPoint<MissHook> MISS = HookPoint.of("combat.miss", MissHook.class, HookComposition.FIRST_ANSWER);
     /**
-     * The unit column holding the tick from which the ground weapon of a unit is ready, {@code 0} when it is.
-     */
-    public static final @NotNull ColumnKey<IntColumn> GROUND_WEAPON_READY_TICK = ColumnKey.ofInt("combat.ground-weapon-ready-tick", 0,
-                                                                                                  ColumnReset.ON_ALLOCATE);
-    /**
-     * The unit column holding the tick from which the air weapon of a unit is ready, {@code 0} when it is.
-     */
-    public static final @NotNull ColumnKey<IntColumn> AIR_WEAPON_READY_TICK = ColumnKey.ofInt("combat.air-weapon-ready-tick", 0,
-                                                                                               ColumnReset.ON_ALLOCATE);
-    /**
      * The unit column holding the number of units a unit killed, {@code 0} for a new unit.
      */
     public static final @NotNull ColumnKey<IntColumn> KILL_COUNT = ColumnKey.ofInt("combat.kill-count", 0, ColumnReset.ON_ALLOCATE);
 
+    /**
+     * The name of the unit column of a mount's ready tick, before the mount index.
+     */
+    private static final @NotNull String READY_TICK_COLUMN_NAME = "combat.mount-ready-tick.";
+    /**
+     * The unit columns holding the tick from which each mount of a unit is ready, by mount index, created when first asked for.
+     */
+    private static final @NotNull List<@NotNull ColumnKey<IntColumn>> READY_TICK_COLUMNS = new ArrayList<>();
+    /**
+     * The mount index of a unit that has no mount for a target.
+     */
+    private static final int NO_MOUNT = -1;
     /**
      * The team of a unit owner without a player slot in the setup.
      */
@@ -129,47 +140,18 @@ public final class StandardCombatSystem implements CombatSystem {
     private static final int PERCENT = 100;
 
     /**
-     * Builds {@link StandardCombatSystem} instances: the settings of the splash damage and the minimum damage.
+     * Builds {@link StandardCombatSystem} instances: which units a splash reaches and the minimum damage.
      */
     public static final class Builder {
-        private int innerSplashPercent;
-        private int middleSplashPercent;
-        private int outerSplashPercent;
         private @NotNull SplashTargets splashTargets;
         private int minimumDamage;
 
         /**
-         * Creates a {@link Builder} instance with the neutral settings: the whole damage in every splash radius, the splash reaching the
-         * enemies of the attacker and no minimum damage.
+         * Creates a {@link Builder} instance with the neutral settings: the splash reaching the enemies of the attacker and no minimum damage.
          */
         public Builder() {
-            this.innerSplashPercent  = PERCENT;
-            this.middleSplashPercent = PERCENT;
-            this.outerSplashPercent  = PERCENT;
-            this.splashTargets       = SplashTargets.ENEMIES;
-            this.minimumDamage       = 0;
-        }
-
-        /**
-         * Sets the shares of a hit's damage the units around the hit take.
-         *
-         * @param innerSplashPercent  the share in percent within the inner radius, at least {@code 0}
-         * @param middleSplashPercent the share in percent within the middle radius, at least {@code 0}
-         * @param outerSplashPercent  the share in percent within the outer radius, at least {@code 0}
-         * @return this instance for chaining
-         * @throws IllegalArgumentException if a share is negative
-         */
-        public @NotNull Builder setSplashShares(int innerSplashPercent, int middleSplashPercent, int outerSplashPercent) {
-            if (innerSplashPercent < 0 || middleSplashPercent < 0 || outerSplashPercent < 0) {
-                throw Exceptions.newIllegalArgumentException("Invalid splash shares: {0}, {1}, {2}", innerSplashPercent, middleSplashPercent,
-                                                             outerSplashPercent);
-            }
-
-            this.innerSplashPercent  = innerSplashPercent;
-            this.middleSplashPercent = middleSplashPercent;
-            this.outerSplashPercent  = outerSplashPercent;
-
-            return this;
+            this.splashTargets = SplashTargets.ENEMIES;
+            this.minimumDamage = 0;
         }
 
         /**
@@ -212,15 +194,42 @@ public final class StandardCombatSystem implements CombatSystem {
     }
 
     /**
-     * Adds the unit columns of this system to a game definition; a game that registers this system needs them.
+     * Returns the unit column of the ready tick of one mount: the tick from which the mount of a unit is ready, {@code 0} when it is.
      *
-     * @param builder the game definition builder
-     * @throws IllegalArgumentException if a column is already added
+     * @param mountIndex the mount index, at least {@code 0}
+     * @return the column key, the same instance for every call with the index
+     * @throws IllegalArgumentException if the mount index is negative
+     */
+    public static synchronized @NotNull ColumnKey<IntColumn> getReadyTickColumn(int mountIndex) {
+        if (mountIndex < 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid mount index: {0}", mountIndex);
+        }
+
+        while (READY_TICK_COLUMNS.size() <= mountIndex) {
+            READY_TICK_COLUMNS.add(ColumnKey.ofInt(READY_TICK_COLUMN_NAME + READY_TICK_COLUMNS.size(), 0, ColumnReset.ON_ALLOCATE));
+        }
+
+        return READY_TICK_COLUMNS.get(mountIndex);
+    }
+
+    /**
+     * Adds the unit columns of this system to a game definition: the kill count and one ready tick column per mount index; a game that
+     * registers this system needs them.
+     *
+     * @param builder    the game definition builder
+     * @param mountCount the largest number of weapon mounts of a unit type of the mod, at least {@code 0}
+     * @throws IllegalArgumentException if a column is already added or the mount count is negative
      * @throws IllegalStateException    if the builder is closed
      */
-    public static void addColumns(@NotNull GameDefinition.Builder builder) {
-        builder.addColumn(EntityKind.UNIT, GROUND_WEAPON_READY_TICK);
-        builder.addColumn(EntityKind.UNIT, AIR_WEAPON_READY_TICK);
+    public static void addColumns(@NotNull GameDefinition.Builder builder, int mountCount) {
+        if (mountCount < 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid mount count: {0}", mountCount);
+        }
+
+        for (int mountIndex = 0; mountIndex < mountCount; mountIndex++) {
+            builder.addColumn(EntityKind.UNIT, getReadyTickColumn(mountIndex));
+        }
+
         builder.addColumn(EntityKind.UNIT, KILL_COUNT);
     }
 
@@ -233,21 +242,36 @@ public final class StandardCombatSystem implements CombatSystem {
     }
 
 
-    private final int innerSplashPercent;
-    private final int middleSplashPercent;
-    private final int outerSplashPercent;
     private final @NotNull SplashTargets splashTargets;
     private final int minimumDamage;
 
     private @Nullable Game game;
-    private @Nullable GameContent content;
+    private @Nullable RuleSet rules;
+
     private @Nullable EntityPool<Unit> units;
-    private @Nullable IntColumn groundReadyTicks;
-    private @Nullable IntColumn airReadyTicks;
+    private @Nullable TypeRegistry<UnitType> unitTypes;
+    private @Nullable TypeRegistry<WeaponType> weaponTypes;
+
+    private @Nullable IntColumn layers;
+    private @Nullable IntColumn tags;
+    private @Nullable IntColumn collisions;
+    private @Nullable IntColumn targetAcquisitionRanges;
+    private @Nullable IntColumn armors;
+    private @Nullable TypeTable<WeaponType> weapons;
+
+    private @NotNull WeaponType @NotNull [] @NotNull [] mountWeapons;
+    private @Nullable TargetFilter.Resolved @NotNull [] @NotNull [] mountFilters;
+    private TargetFilter.@NotNull Resolved @NotNull [] weaponFilters;
+    private @NotNull SplashProfile @NotNull [] splashProfiles;
+    private @NotNull IntColumn @NotNull [] readyTicks;
     private @Nullable IntColumn killCounts;
+
     private @Nullable HookList<DamageScaleHook> damageScaleHooks;
     private @Nullable HookList<MissHook> missHooks;
     private @Nullable VisibilitySystem visibility;
+
+    private @Nullable StatQuery<UnitType> unitQuery;
+    private @Nullable StatQuery<WeaponType> weaponQuery;
     private @NotNull UnitList splashUnits;
     private int @NotNull [] teams;
     private final @NotNull DamageHit hit;
@@ -263,24 +287,39 @@ public final class StandardCombatSystem implements CombatSystem {
     }
 
     private StandardCombatSystem(@NotNull Builder builder) {
-        this.innerSplashPercent  = builder.innerSplashPercent;
-        this.middleSplashPercent = builder.middleSplashPercent;
-        this.outerSplashPercent  = builder.outerSplashPercent;
-        this.splashTargets       = builder.splashTargets;
-        this.minimumDamage       = builder.minimumDamage;
+        this.splashTargets = builder.splashTargets;
+        this.minimumDamage = builder.minimumDamage;
 
-        this.game             = null;
-        this.content          = null;
-        this.units            = null;
-        this.groundReadyTicks = null;
-        this.airReadyTicks    = null;
-        this.killCounts       = null;
+        this.game  = null;
+        this.rules = null;
+
+        this.units       = null;
+        this.unitTypes   = null;
+        this.weaponTypes = null;
+
+        this.layers                  = null;
+        this.tags                    = null;
+        this.collisions              = null;
+        this.targetAcquisitionRanges = null;
+        this.armors                  = null;
+        this.weapons                 = null;
+
+        this.mountWeapons   = new WeaponType[0][];
+        this.mountFilters   = new TargetFilter.Resolved[0][];
+        this.weaponFilters  = new TargetFilter.Resolved[0];
+        this.splashProfiles = new SplashProfile[0];
+        this.readyTicks     = new IntColumn[0];
+        this.killCounts     = null;
+
         this.damageScaleHooks = null;
         this.missHooks        = null;
         this.visibility       = null;
-        this.splashUnits      = new UnitList(1);
-        this.teams            = new int[0];
-        this.hit              = new DamageHit();
+
+        this.unitQuery   = null;
+        this.weaponQuery = null;
+        this.splashUnits = new UnitList(1);
+        this.teams       = new int[0];
+        this.hit         = new DamageHit();
 
         this.targetFilter  = this::isTargetCandidate;
         this.searchingUnit = null;
@@ -289,25 +328,90 @@ public final class StandardCombatSystem implements CombatSystem {
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the content, the unit pool with this system's columns, the miss and damage scale hooks and the visibility system if the game has
-     * one, holds the list of the units a splash reaches, and reads the team of each player slot that is not neutral.
+     * Binds the content, the rule set, the unit pool with this system's columns, the miss and damage scale hooks and the visibility system if
+     * the game has one; resolves the mounts and filters of every unit type and the filter and splash profile of every weapon type; holds the
+     * list of the units a splash reaches, and reads the team of each player slot that is not neutral.
      *
      * @param game the game
-     * @throws IllegalArgumentException if the unit pool lacks a column of this system ({@link #addColumns})
+     * @throws IllegalArgumentException if the unit pool lacks a column of this system ({@link #addColumns}), also for a unit type with more mounts
+     *                                  than the ready tick columns, or a filter names a type that is not registered
      */
     @Override
     public void attach(@NotNull Game game) {
-        this.game             = game;
-        this.content          = game.getContent();
-        this.units            = game.getUnits();
-        this.groundReadyTicks = game.getUnits().getColumn(GROUND_WEAPON_READY_TICK);
-        this.airReadyTicks    = game.getUnits().getColumn(AIR_WEAPON_READY_TICK);
-        this.killCounts       = game.getUnits().getColumn(KILL_COUNT);
+        GameContent gameContent = game.getContent();
+        ContentDefinition definition = gameContent.getDefinition();
+        TypeTable<UnitType> unitTable = gameContent.getTable(UnitType.KIND);
+        TypeTable<WeaponType> weaponTable = gameContent.getTable(WeaponType.KIND);
+        TypeRegistry<UnitType> unitRegistry = definition.getTypes(UnitType.KIND);
+        TypeRegistry<WeaponType> weaponRegistry = definition.getTypes(WeaponType.KIND);
+        WeaponType[][] typeWeapons = new WeaponType[unitRegistry.getCount()][];
+        TargetFilter.Resolved[][] typeFilters = new TargetFilter.Resolved[unitRegistry.getCount()][];
+        TargetFilter.Resolved[] filters = new TargetFilter.Resolved[weaponRegistry.getCount()];
+        SplashProfile[] profiles = new SplashProfile[weaponRegistry.getCount()];
+        int mountCount = 0;
+
+        for (int typeIndex = 0; typeIndex < typeWeapons.length; typeIndex++) {
+            List<WeaponMount> mounts = definition.getDefinition(UnitType.KIND, typeIndex).get(UnitProperties.WEAPONS);
+            List<WeaponMount> typeMounts = mounts != null ? mounts : List.of();
+
+            typeWeapons[typeIndex] = new WeaponType[typeMounts.size()];
+            typeFilters[typeIndex] = new TargetFilter.Resolved[typeMounts.size()];
+
+            for (int mountIndex = 0; mountIndex < typeMounts.size(); mountIndex++) {
+                WeaponMount mount = typeMounts.get(mountIndex);
+                TargetFilter mountTargets = mount.getTargets();
+
+                weaponRegistry.requireIndex(mount.getWeapon());
+
+                typeWeapons[typeIndex][mountIndex] = mount.getWeapon();
+                typeFilters[typeIndex][mountIndex] = mountTargets != null ? mountTargets.resolve(definition) : null;
+            }
+
+            mountCount = Math.max(mountCount, typeMounts.size());
+        }
+
+        for (int weaponIndex = 0; weaponIndex < filters.length; weaponIndex++) {
+            WeaponType weapon = weaponRegistry.get(weaponIndex);
+
+            filters[weaponIndex]  = weaponTable.get(WeaponProperties.TARGETS, weapon).resolve(definition);
+            profiles[weaponIndex] = weaponTable.get(WeaponProperties.SPLASH, weapon);
+        }
+
+        IntColumn[] mountReadyTicks = new IntColumn[mountCount];
+
+        for (int mountIndex = 0; mountIndex < mountCount; mountIndex++) {
+            mountReadyTicks[mountIndex] = game.getUnits().getColumn(getReadyTickColumn(mountIndex));
+        }
+
+        this.game  = game;
+        this.rules = definition.getRules();
+
+        this.units       = game.getUnits();
+        this.unitTypes   = unitRegistry;
+        this.weaponTypes = weaponRegistry;
+
+        this.layers                  = unitTable.getColumn(UnitProperties.MOVEMENT_LAYER);
+        this.tags                    = unitTable.getColumn(UnitProperties.TAGS);
+        this.collisions              = unitTable.getColumn(UnitProperties.COLLISION);
+        this.targetAcquisitionRanges = unitTable.getColumn(UnitProperties.TARGET_ACQUISITION_RANGE);
+        this.armors                  = unitTable.getColumn(UnitProperties.ARMOR);
+        this.weapons                 = weaponTable;
+
+        this.mountWeapons   = typeWeapons;
+        this.mountFilters   = typeFilters;
+        this.weaponFilters  = filters;
+        this.splashProfiles = profiles;
+        this.readyTicks     = mountReadyTicks;
+        this.killCounts     = game.getUnits().getColumn(KILL_COUNT);
+
         this.damageScaleHooks = game.getHooks(DAMAGE_SCALE);
         this.missHooks        = game.getHooks(MISS);
         this.visibility       = game.hasSystem(VisibilitySystem.KEY) ? game.getVisibility() : null;
-        this.splashUnits      = new UnitList(game.getUnits().getCapacity());
-        this.teams            = new int[game.getPlayerCount()];
+
+        this.unitQuery   = new StatQuery<>(gameContent);
+        this.weaponQuery = new StatQuery<>(gameContent);
+        this.splashUnits = new UnitList(game.getUnits().getCapacity());
+        this.teams       = new int[game.getPlayerCount()];
 
         Arrays.fill(this.teams, NO_TEAM);
 
@@ -338,8 +442,7 @@ public final class StandardCombatSystem implements CombatSystem {
     /**
      * Checks whether a unit can attack a target at all: it has a weapon for the target and the target can be attacked.
      * <p>
-     * The standard rule needs another living enemy unit the owner detects and a weapon of the unit for the target's kind that has that kind among
-     * its targets.
+     * The standard rule needs another living enemy unit the owner detects and a mount of the unit whose filters select the target.
      *
      * @param unit       the attacking unit
      * @param targetUnit the target unit, or {@code null} for none
@@ -359,7 +462,7 @@ public final class StandardCombatSystem implements CombatSystem {
             return false;
         }
 
-        return this.getTargetWeapon(unit, targetUnit) != null;
+        return this.getTargetMount(unit, targetUnit) != NO_MOUNT;
     }
 
     /**
@@ -378,63 +481,81 @@ public final class StandardCombatSystem implements CombatSystem {
             return false;
         }
 
-        GameContent attachedContent = requireAttached(this.content);
-        TypeTable<WeaponType> weapons = attachedContent.getTable(WeaponType.KIND);
-        long minimumRange = weapons.get(WeaponProperties.MINIMUM_RANGE, weapon);
-        long maximumRange = weapons.get(WeaponProperties.MAXIMUM_RANGE, weapon);
+        TypeTable<WeaponType> weaponTable = requireAttached(this.weapons);
+        long minimumRange = weaponTable.get(WeaponProperties.MINIMUM_RANGE, weapon);
+        long maximumRange = weaponTable.get(WeaponProperties.MAXIMUM_RANGE, weapon);
         Player owner = unit.getOwner();
 
         if (owner != null) {
-            maximumRange = attachedContent.applyModifiers(Stat.WEAPON_RANGE, owner, unit.getType(), weapon, (int) maximumRange);
+            maximumRange = this.getWeaponStat(Stat.WEAPON_RANGE, owner, weapon, unit, (int) maximumRange);
         }
 
-        TypeTable<UnitType> unitTypes = attachedContent.getTable(UnitType.KIND);
-        UnitType type = unit.getType();
-        UnitType targetType = targetUnit.getType();
-        long distanceX = Math.max(0, Math.max(getLeft(unitTypes, targetUnit, targetType) - getRight(unitTypes, unit, type),
-                                              getLeft(unitTypes, unit, type) - getRight(unitTypes, targetUnit, targetType)));
-        long distanceY = Math.max(0, Math.max(getTop(unitTypes, targetUnit, targetType) - getBottom(unitTypes, unit, type),
-                                              getTop(unitTypes, unit, type) - getBottom(unitTypes, targetUnit, targetType)));
+        int typeIndex = this.getTypeIndex(unit);
+        int targetTypeIndex = this.getTypeIndex(targetUnit);
+        long distanceX = Math.max(0, Math.max(this.getEdge(targetUnit, targetTypeIndex, CollisionShapeProperty.LEFT_OFFSET, -1) -
+                                              this.getEdge(unit, typeIndex, CollisionShapeProperty.RIGHT_OFFSET, 1),
+                                              this.getEdge(unit, typeIndex, CollisionShapeProperty.LEFT_OFFSET, -1) -
+                                              this.getEdge(targetUnit, targetTypeIndex, CollisionShapeProperty.RIGHT_OFFSET, 1)));
+        long distanceY = Math.max(0, Math.max(this.getEdge(targetUnit, targetTypeIndex, CollisionShapeProperty.UP_OFFSET, -1) -
+                                              this.getEdge(unit, typeIndex, CollisionShapeProperty.DOWN_OFFSET, 1),
+                                              this.getEdge(unit, typeIndex, CollisionShapeProperty.UP_OFFSET, -1) -
+                                              this.getEdge(targetUnit, targetTypeIndex, CollisionShapeProperty.DOWN_OFFSET, 1)));
         long distanceSquare = distanceX * distanceX + distanceY * distanceY;
 
         return distanceSquare >= minimumRange * minimumRange && distanceSquare <= maximumRange * maximumRange;
     }
 
-    private static int getLeft(@NotNull TypeTable<UnitType> unitTypes, @NotNull Unit unit, @Nullable UnitType type) {
-        return type != null ? unit.getPositionX() - unitTypes.get(UnitProperties.COLLISION_LEFT, type) : unit.getPositionX();
-    }
+    /**
+     * Returns one edge of a unit's collision box: its position plus or minus one extent of its type's collision shape.
+     *
+     * @param unit      the unit
+     * @param typeIndex the unit type index, or {@link TypeRegistry#NO_INDEX} for a unit without type, whose box is its position
+     * @param offset    the offset of the extent in a row of the collision column
+     * @param sign      {@code -1} for the left and top edges, {@code 1} for the right and bottom edges
+     * @return the coordinate of the edge
+     */
+    private int getEdge(@NotNull Unit unit, int typeIndex, int offset, int sign) {
+        boolean horizontal = offset == CollisionShapeProperty.LEFT_OFFSET || offset == CollisionShapeProperty.RIGHT_OFFSET;
+        int position = horizontal ? unit.getPositionX() : unit.getPositionY();
 
-    private static int getRight(@NotNull TypeTable<UnitType> unitTypes, @NotNull Unit unit, @Nullable UnitType type) {
-        return type != null ? unit.getPositionX() + unitTypes.get(UnitProperties.COLLISION_RIGHT, type) : unit.getPositionX();
-    }
+        if (typeIndex == TypeRegistry.NO_INDEX) {
+            return position;
+        }
 
-    private static int getTop(@NotNull TypeTable<UnitType> unitTypes, @NotNull Unit unit, @Nullable UnitType type) {
-        return type != null ? unit.getPositionY() - unitTypes.get(UnitProperties.COLLISION_UP, type) : unit.getPositionY();
-    }
-
-    private static int getBottom(@NotNull TypeTable<UnitType> unitTypes, @NotNull Unit unit, @Nullable UnitType type) {
-        return type != null ? unit.getPositionY() + unitTypes.get(UnitProperties.COLLISION_DOWN, type) : unit.getPositionY();
+        return position + sign * requireAttached(this.collisions).get(typeIndex * CollisionShapeProperty.VALUE_COUNT + offset);
     }
 
     /**
-     * Returns the weapon of a unit for a kind of target.
+     * Returns the number of weapon mounts of a unit: the mounts of its type.
      *
      * @param unit the unit
-     * @param slot the kind of target
-     * @return the weapon, or {@code null} if the unit has no such weapon
+     * @return the mount count, {@code 0} for a unit without type
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public @Nullable WeaponType getWeapon(@NotNull Unit unit, @NotNull WeaponSlot slot) {
-        UnitType type = unit.getType();
+    public int getMountCount(@NotNull Unit unit) {
+        int typeIndex = this.getTypeIndex(unit);
 
-        if (type == null) {
+        return typeIndex != TypeRegistry.NO_INDEX ? this.mountWeapons[typeIndex].length : 0;
+    }
+
+    /**
+     * Returns the weapon of one mount of a unit.
+     *
+     * @param unit       the unit
+     * @param mountIndex the mount index
+     * @return the weapon, or {@code null} if the unit has no mount of the index
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public @Nullable WeaponType getWeapon(@NotNull Unit unit, int mountIndex) {
+        int typeIndex = this.getTypeIndex(unit);
+
+        if (typeIndex == TypeRegistry.NO_INDEX || mountIndex < 0 || mountIndex >= this.mountWeapons[typeIndex].length) {
             return null;
         }
 
-        TypeTable<UnitType> unitTypes = requireAttached(this.content).getTable(UnitType.KIND);
-
-        return slot == WeaponSlot.GROUND ? unitTypes.get(UnitProperties.GROUND_WEAPON, type) : unitTypes.get(UnitProperties.AIR_WEAPON, type);
+        return this.mountWeapons[typeIndex][mountIndex];
     }
 
     /**
@@ -511,8 +632,41 @@ public final class StandardCombatSystem implements CombatSystem {
     }
 
     /**
-     * Returns the weapon a unit uses against a target: the air weapon against a flying target, the ground weapon against any other, if that
-     * weapon has the target's kind among its targets.
+     * Returns the mount a unit attacks a target with: the first mount of its type whose weapon filter and mount filter select the target's type.
+     *
+     * @param unit       the attacking unit
+     * @param targetUnit the target unit
+     * @return the mount index, or {@code -1} if the unit has no mount for the target or either unit has no type
+     * @throws IllegalStateException if the system is not attached
+     */
+    public int getTargetMount(@NotNull Unit unit, @NotNull Unit targetUnit) {
+        int typeIndex = this.getTypeIndex(unit);
+        int targetTypeIndex = this.getTypeIndex(targetUnit);
+
+        if (typeIndex == TypeRegistry.NO_INDEX || targetTypeIndex == TypeRegistry.NO_INDEX) {
+            return NO_MOUNT;
+        }
+
+        TypeRegistry<WeaponType> weaponRegistry = requireAttached(this.weaponTypes);
+        IntColumn tagColumn = requireAttached(this.tags);
+        int layerIndex = requireAttached(this.layers).get(targetTypeIndex);
+        WeaponType[] weaponsOfType = this.mountWeapons[typeIndex];
+        TargetFilter.Resolved[] filtersOfType = this.mountFilters[typeIndex];
+
+        for (int mountIndex = 0; mountIndex < weaponsOfType.length; mountIndex++) {
+            TargetFilter.Resolved mountFilter = filtersOfType[mountIndex];
+
+            if (this.weaponFilters[weaponRegistry.indexOf(weaponsOfType[mountIndex])].matches(layerIndex, tagColumn, targetTypeIndex) &&
+                (mountFilter == null || mountFilter.matches(layerIndex, tagColumn, targetTypeIndex))) {
+                return mountIndex;
+            }
+        }
+
+        return NO_MOUNT;
+    }
+
+    /**
+     * Returns the weapon a unit uses against a target: the weapon of the mount it attacks the target with ({@link #getTargetMount}).
      *
      * @param unit       the attacking unit
      * @param targetUnit the target unit
@@ -520,38 +674,14 @@ public final class StandardCombatSystem implements CombatSystem {
      * @throws IllegalStateException if the system is not attached
      */
     public @Nullable WeaponType getTargetWeapon(@NotNull Unit unit, @NotNull Unit targetUnit) {
-        WeaponSlot slot = this.getTargetSlot(targetUnit);
-        WeaponType weapon = this.getWeapon(unit, slot);
+        int mountIndex = this.getTargetMount(unit, targetUnit);
 
-        if (weapon == null) {
-            return null;
-        }
-
-        WeaponTarget target = slot == WeaponSlot.AIR ? WeaponTarget.AIR : WeaponTarget.GROUND;
-
-        return requireAttached(this.content).getTable(WeaponType.KIND).has(WeaponProperties.TARGETS, weapon, target) ? weapon : null;
-    }
-
-    /**
-     * Returns the kind of target a unit is: air for a flying unit type, ground otherwise.
-     *
-     * @param targetUnit the target unit
-     * @return the weapon slot used against the unit
-     * @throws IllegalStateException if the system is not attached
-     */
-    public @NotNull WeaponSlot getTargetSlot(@NotNull Unit targetUnit) {
-        UnitType type = targetUnit.getType();
-
-        if (type != null && requireAttached(this.content).getTable(UnitType.KIND).has(UnitProperties.TRAITS, type, UnitTrait.FLYER)) {
-            return WeaponSlot.AIR;
-        }
-
-        return WeaponSlot.GROUND;
+        return mountIndex != NO_MOUNT ? this.mountWeapons[this.getTypeIndex(unit)][mountIndex] : null;
     }
 
     /**
      * Finds the target a unit acquires on its own: the nearest unit it can attack ({@link #canAttack}) within its target acquisition range
-     * after the {@link Stat#TARGET_ACQUISITION_RANGE} modifiers, in pixels. With a spatial index the distance is measured to the unit bounds
+     * after the {@link Stat#TARGET_ACQUISITION_RANGE} modifiers, in world units. With a spatial index the distance is measured to the unit bounds
      * and equally near units go in index order ({@link SpatialIndex#findNearest}); without one the units of the pool are visited in slot order
      * and the Euclidean distance between the positions counts, the first of equally near ones winning.
      *
@@ -560,17 +690,16 @@ public final class StandardCombatSystem implements CombatSystem {
      * @throws IllegalStateException if the system is not attached
      */
     public @Nullable Unit findTarget(@NotNull Unit unit) {
-        GameContent attachedContent = requireAttached(this.content);
         Game attachedGame = requireAttached(this.game);
         UnitType type = unit.getType();
         Player owner = unit.getOwner();
+        int typeIndex = this.getTypeIndex(unit);
 
-        if (type == null || owner == null) {
+        if (type == null || owner == null || typeIndex == TypeRegistry.NO_INDEX) {
             return null;
         }
 
-        int range = attachedContent.applyModifiers(Stat.TARGET_ACQUISITION_RANGE, owner, type, null,
-                                                   attachedContent.getTable(UnitType.KIND).get(UnitProperties.TARGET_ACQUISITION_RANGE, type));
+        int range = this.getUnitStat(Stat.TARGET_ACQUISITION_RANGE, owner, type, unit, requireAttached(this.targetAcquisitionRanges).get(typeIndex));
 
         if (attachedGame.hasSystem(SpatialIndex.KEY)) {
             this.searchingUnit = unit;
@@ -601,15 +730,16 @@ public final class StandardCombatSystem implements CombatSystem {
     }
 
     /**
-     * Returns how many ticks a weapon of a unit still needs before it is ready.
+     * Returns how many ticks a mount of a unit still needs before it is ready.
      *
-     * @param unit the unit
-     * @param slot the weapon slot
-     * @return the remaining ticks, {@code 0} if the weapon is ready
-     * @throws IllegalStateException if the system is not attached
+     * @param unit       the unit
+     * @param mountIndex the mount index
+     * @return the remaining ticks, {@code 0} if the mount is ready
+     * @throws IllegalArgumentException if the game has no ready tick column of the mount index
+     * @throws IllegalStateException    if the system is not attached
      */
-    public int getRemainingCooldown(@NotNull Unit unit, @NotNull WeaponSlot slot) {
-        int readyTick = this.getReadyTicks(slot).get(unit.getIndex());
+    public int getRemainingCooldown(@NotNull Unit unit, int mountIndex) {
+        int readyTick = this.getReadyTicks(mountIndex).get(unit.getIndex());
 
         return Math.max(0, readyTick - requireAttached(this.game).getClock().getGameTime());
     }
@@ -626,9 +756,9 @@ public final class StandardCombatSystem implements CombatSystem {
     }
 
     /**
-     * Fires the weapon a unit uses against a target if the weapon is ready and the target can be attacked and is in range: a weapon with a
+     * Fires the mount a unit attacks a target with if the mount is ready and the target can be attacked and is in range: a weapon with a
      * projectile launches it when the game has a projectile system ({@link ProjectileSystem#launch}), which hits on arrival; otherwise the target
-     * takes the weapon hit at once ({@link #dealWeaponDamage}). The weapon then waits for its cooldown.
+     * takes the weapon hit at once ({@link #dealWeaponDamage}). The mount then waits for the weapon's cooldown.
      *
      * @param unit             the attacking unit
      * @param targetUnit       the target unit
@@ -641,33 +771,28 @@ public final class StandardCombatSystem implements CombatSystem {
             return false;
         }
 
-        WeaponSlot slot = this.getTargetSlot(targetUnit);
+        int mountIndex = this.getTargetMount(unit, targetUnit);
 
-        if (this.getRemainingCooldown(unit, slot) != 0) {
+        if (mountIndex == NO_MOUNT || this.getRemainingCooldown(unit, mountIndex) != 0) {
             return false;
         }
 
-        WeaponType weapon = this.getTargetWeapon(unit, targetUnit);
-
-        if (weapon == null) {
-            return false;
-        }
-
-        GameContent attachedContent = requireAttached(this.content);
+        WeaponType weapon = this.mountWeapons[this.getTypeIndex(unit)][mountIndex];
+        TypeTable<WeaponType> weaponTable = requireAttached(this.weapons);
         Game attachedGame = requireAttached(this.game);
         GameClock clock = attachedGame.getClock();
         Player owner = unit.getOwner();
-        int cooldown = attachedContent.getTable(WeaponType.KIND).get(WeaponProperties.COOLDOWN, weapon);
+        int cooldown = weaponTable.get(WeaponProperties.COOLDOWN, weapon);
 
         if (owner != null) {
-            cooldown = attachedContent.applyModifiers(Stat.WEAPON_COOLDOWN, owner, unit.getType(), weapon, cooldown);
+            cooldown = this.getWeaponStat(Stat.WEAPON_COOLDOWN, owner, weapon, unit, cooldown);
         }
 
-        this.getReadyTicks(slot).set(unit.getIndex(), clock.getGameTime() + Math.max(MINIMUM_COOLDOWN, cooldown));
+        this.getReadyTicks(mountIndex).set(unit.getIndex(), clock.getGameTime() + Math.max(MINIMUM_COOLDOWN, cooldown));
 
         ProjectileSystem projectiles = attachedGame.findModSystem(ProjectileSystem.KEY);
 
-        if (projectiles == null || attachedContent.getTable(WeaponType.KIND).get(WeaponProperties.PROJECTILE, weapon) == null ||
+        if (projectiles == null || weaponTable.get(WeaponProperties.PROJECTILE, weapon) == null ||
             !projectiles.launch(weapon, unit, targetUnit, instructionLimit)) {
             this.dealWeaponDamage(weapon, unit, targetUnit, instructionLimit);
         }
@@ -718,10 +843,10 @@ public final class StandardCombatSystem implements CombatSystem {
             return;
         }
 
-        TypeTable<WeaponType> weapons = requireAttached(this.content).getTable(WeaponType.KIND);
-        int outerRadius = weapons.get(WeaponProperties.SPLASH_OUTER_RADIUS, weapon);
+        int weaponIndex = requireAttached(this.weaponTypes).requireIndex(weapon);
+        SplashProfile splash = this.splashProfiles[weaponIndex];
 
-        if (outerRadius <= 0) {
+        if (splash.isEmpty()) {
             if (targetUnit != null) {
                 this.dealHit(weapon, attackerUnit, targetUnit, PERCENT, instructionLimit);
             }
@@ -729,33 +854,23 @@ public final class StandardCombatSystem implements CombatSystem {
             return;
         }
 
-        UnitList found = this.collectSplashUnits(weapon, attackerUnit, targetUnit, x, y, outerRadius);
-        long innerRadius = weapons.get(WeaponProperties.SPLASH_INNER_RADIUS, weapon);
-        long middleRadius = weapons.get(WeaponProperties.SPLASH_MIDDLE_RADIUS, weapon);
+        UnitList found = this.collectSplashUnits(weaponIndex, attackerUnit, targetUnit, x, y, splash.getOuterRadius());
+        int innerPercent = splash.getPercent(0);
 
         for (int index = 0; index < found.size(); index++) {
             Unit unit = found.get(index);
             long distanceX = unit.getPositionX() - x;
             long distanceY = unit.getPositionY() - y;
-            long distance = distanceX * distanceX + distanceY * distanceY;
-            int share;
+            int share = splash.getPercentAt(distanceX * distanceX + distanceY * distanceY);
 
-            if (distance <= innerRadius * innerRadius) {
-                share = this.innerSplashPercent;
-            } else if (distance <= middleRadius * middleRadius) {
-                share = this.middleSplashPercent;
-            } else {
-                share = this.outerSplashPercent;
-            }
-
-            this.dealHit(weapon, attackerUnit, unit, unit == targetUnit ? Math.max(share, this.innerSplashPercent) : share, instructionLimit);
+            this.dealHit(weapon, attackerUnit, unit, unit == targetUnit ? Math.max(share, innerPercent) : share, instructionLimit);
         }
     }
 
     /**
      * Collects the units a splash around a point reaches: the target first, then the other units in slot order.
      */
-    private @NotNull UnitList collectSplashUnits(@NotNull WeaponType weapon, @Nullable Unit attackerUnit, @Nullable Unit targetUnit, int x, int y,
+    private @NotNull UnitList collectSplashUnits(int weaponIndex, @Nullable Unit attackerUnit, @Nullable Unit targetUnit, int x, int y,
                                                  int outerRadius) {
         UnitList found = this.splashUnits;
         long radius = outerRadius;
@@ -773,7 +888,7 @@ public final class StandardCombatSystem implements CombatSystem {
             long distanceY = unit.getPositionY() - y;
 
             if (unit != targetUnit && distanceX * distanceX + distanceY * distanceY <= radius * radius &&
-                this.isSplashTarget(weapon, attackerUnit, unit)) {
+                this.isSplashTarget(weaponIndex, attackerUnit, unit)) {
                 found.add(unit);
             }
         }
@@ -781,14 +896,14 @@ public final class StandardCombatSystem implements CombatSystem {
         return found;
     }
 
-    private boolean isSplashTarget(@NotNull WeaponType weapon, @Nullable Unit attackerUnit, @NotNull Unit unit) {
-        if (unit == attackerUnit || unit.getHitPoints() <= 0 || unit.getType() == null) {
+    private boolean isSplashTarget(int weaponIndex, @Nullable Unit attackerUnit, @NotNull Unit unit) {
+        int typeIndex = this.getTypeIndex(unit);
+
+        if (unit == attackerUnit || unit.getHitPoints() <= 0 || typeIndex == TypeRegistry.NO_INDEX) {
             return false;
         }
 
-        WeaponTarget target = this.getTargetSlot(unit) == WeaponSlot.AIR ? WeaponTarget.AIR : WeaponTarget.GROUND;
-
-        if (!requireAttached(this.content).getTable(WeaponType.KIND).has(WeaponProperties.TARGETS, weapon, target)) {
+        if (!this.weaponFilters[weaponIndex].matches(requireAttached(this.layers).get(typeIndex), requireAttached(this.tags), typeIndex)) {
             return false;
         }
 
@@ -817,40 +932,43 @@ public final class StandardCombatSystem implements CombatSystem {
             return;
         }
 
-        GameContent attachedContent = requireAttached(this.content);
-        TypeTable<WeaponType> weapons = attachedContent.getTable(WeaponType.KIND);
+        Game attachedGame = requireAttached(this.game);
+        TypeTable<WeaponType> weaponTable = requireAttached(this.weapons);
         Player attackerOwner = attackerUnit != null ? attackerUnit.getOwner() : null;
         Player targetOwner = targetUnit.getOwner();
         UnitType targetType = targetUnit.getType();
-        int damage = weapons.get(WeaponProperties.DAMAGE, weapon);
+        int targetTypeIndex = this.getTypeIndex(targetUnit);
+        int damage = weaponTable.get(WeaponProperties.DAMAGE, weapon);
 
         if (attackerUnit != null && attackerOwner != null) {
-            damage = attachedContent.applyModifiers(Stat.WEAPON_DAMAGE, attackerOwner, attackerUnit.getType(), weapon, damage);
+            damage = this.getWeaponStat(Stat.WEAPON_DAMAGE, attackerOwner, weapon, attackerUnit, damage);
         }
 
-        damage = (damage * weapons.get(WeaponProperties.DAMAGE_FACTOR, weapon) << FRACTION_BITS) * share / PERCENT;
+        damage = (damage * weaponTable.get(WeaponProperties.DAMAGE_FACTOR, weapon) << FRACTION_BITS) * share / PERCENT;
 
-        DamageKind damageKind = weapons.get(WeaponProperties.DAMAGE_KIND, weapon);
+        DamageKind damageKind = weaponTable.get(WeaponProperties.DAMAGE_KIND, weapon);
         int absorbed = 0;
 
-        if (targetType != null) {
-            List<DamageLayer> layers = attachedContent.getDamageLayers(targetType);
+        if (targetTypeIndex != TypeRegistry.NO_INDEX) {
+            List<DamageLayer> layersOfType = requireAttached(this.rules).getDamageLayers(targetTypeIndex);
 
             this.hit.set(targetUnit, attackerUnit, damageKind, damage);
 
-            for (int index = 0; index < layers.size(); index++) {
-                DamageLayer layer = layers.get(index);
-                int layerDamage = layer.absorbDamage(this.hit);
+            for (int index = 0; index < layersOfType.size(); index++) {
+                DamageLayer layer = layersOfType.get(index);
+                int layerDamage = layer.absorbDamage(attachedGame, this.hit);
 
-                layer.setPoints(targetUnit, layer.getPoints(targetUnit) - layerDamage);
+                layer.setPoints(attachedGame, targetUnit, layer.getPoints(attachedGame, targetUnit) - layerDamage);
                 absorbed += layerDamage;
             }
 
             damage = this.hit.getDamage();
         }
 
-        int baseArmor = targetType != null ? attachedContent.getTable(UnitType.KIND).get(UnitProperties.ARMOR, targetType) : 0;
-        int armor = this.getUnitStat(Stat.ARMOR, targetOwner, targetType, baseArmor) << FRACTION_BITS;
+        int baseArmor = targetTypeIndex != TypeRegistry.NO_INDEX ? requireAttached(this.armors).get(targetTypeIndex) : 0;
+        int armor = (targetOwner != null && targetType != null
+                     ? this.getUnitStat(Stat.ARMOR, targetOwner, targetType, targetUnit, baseArmor)
+                     : baseArmor) << FRACTION_BITS;
 
         damage = damage > armor ? damage - armor : 0;
 
@@ -875,15 +993,31 @@ public final class StandardCombatSystem implements CombatSystem {
         return unit != null && this.canAttack(unit, candidate);
     }
 
-    private int getUnitStat(@NotNull Stat stat, @Nullable Player owner, @Nullable UnitType type, int value) {
-        return owner != null && type != null ? requireAttached(this.content).applyModifiers(stat, owner, type, null, value) : value;
+    private int getUnitStat(@NotNull Stat<UnitType> stat, @NotNull Player owner, @NotNull UnitType type, @NotNull Unit unit, int value) {
+        return requireAttached(this.rules).apply(stat, requireAttached(this.unitQuery).set(owner, type, type, unit), value);
+    }
+
+    private int getWeaponStat(@NotNull Stat<WeaponType> stat, @NotNull Player owner, @NotNull WeaponType weapon, @NotNull Unit unit, int value) {
+        return requireAttached(this.rules).apply(stat, requireAttached(this.weaponQuery).set(owner, weapon, unit.getType(), unit), value);
+    }
+
+    private int getTypeIndex(@NotNull Unit unit) {
+        UnitType type = unit.getType();
+
+        return type != null ? requireAttached(this.unitTypes).indexOf(type) : TypeRegistry.NO_INDEX;
     }
 
     private int getTeam(@Nullable Player owner) {
         return owner != null && owner.getIndex() < this.teams.length ? this.teams[owner.getIndex()] : NO_TEAM;
     }
 
-    private @NotNull IntColumn getReadyTicks(@NotNull WeaponSlot slot) {
-        return requireAttached(slot == WeaponSlot.GROUND ? this.groundReadyTicks : this.airReadyTicks);
+    private @NotNull IntColumn getReadyTicks(int mountIndex) {
+        requireAttached(this.game);
+
+        if (mountIndex < 0 || mountIndex >= this.readyTicks.length) {
+            throw Exceptions.newIllegalArgumentException("The game has no ready tick column of the mount {0}.", mountIndex);
+        }
+
+        return this.readyTicks[mountIndex];
     }
 }

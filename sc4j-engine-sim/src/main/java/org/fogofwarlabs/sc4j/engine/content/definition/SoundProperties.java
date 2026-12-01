@@ -13,15 +13,11 @@ import java.util.List;
  */
 public final class SoundProperties {
     /**
-     * The priority of the sound against other sounds.
-     */
-    public static final @NotNull IntProperty PRIORITY = new IntProperty("priority");
-    /**
      * The volume of the sound.
      */
     public static final @NotNull IntProperty VOLUME = new IntProperty("volume");
 
-    private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(PRIORITY, VOLUME);
+    private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(VOLUME);
 
     /**
      * @return the engine properties of the kind in registration order

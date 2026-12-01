@@ -7,9 +7,9 @@ import org.fogofwarlabs.sc4j.engine.client.world.ProjectileSprite;
 import org.fogofwarlabs.sc4j.engine.client.world.UnitPose;
 import org.fogofwarlabs.sc4j.engine.client.world.UnitSprite;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
@@ -74,7 +74,7 @@ public final class DemoSprites {
      * Loads the sprites of every unit type of the content that has a sheet in the pack, and of the projectiles of the demo art.
      *
      * @param content    the demo content with its pack
-     * @param definition the content definition of the demo's games, with the unit types' traits
+     * @param definition the content definition of the demo's games, with the unit types' tags
      * @return the created {@link DemoSprites} instance
      * @throws IOException if a sheet cannot be read
      */
@@ -88,15 +88,15 @@ public final class DemoSprites {
             }
 
             DetailSet<SpriteSheet> sheets = DetailUtils.loadSpriteSheets(content.getPack(), ResourceKey.of(id));
-            Set<UnitTrait> traits = definition.getDefinition(type).get(UnitProperties.TRAITS);
+            Set<UnitTag> tags = definition.getDefinition(type).get(UnitProperties.TAGS);
 
-            if (traits.contains(UnitTrait.BUILDING)) {
+            if (tags.contains(UnitTag.RESOURCE_CONTAINER)) {
+                sprites.put(type, new UnitSprite.Builder(sheets, 1).setColumns(UnitPose.IDLE, IDLE_COLUMN).build());
+            } else if (tags.contains(UnitTag.STRUCTURE)) {
                 sprites.put(type, new UnitSprite.Builder(sheets, 1)
                         .setColumns(UnitPose.CONSTRUCTING, FOUNDATION_COLUMN, FRAME_COLUMN, HALF_COLUMN)
                         .setColumns(UnitPose.IDLE, DONE_COLUMN)
                         .build());
-            } else if (traits.contains(UnitTrait.RESOURCE_CONTAINER)) {
-                sprites.put(type, new UnitSprite.Builder(sheets, 1).setColumns(UnitPose.IDLE, IDLE_COLUMN).build());
             } else {
                 sprites.put(type, new UnitSprite.Builder(sheets, UNIT_FACINGS)
                         .setColumns(UnitPose.IDLE, IDLE_COLUMN)

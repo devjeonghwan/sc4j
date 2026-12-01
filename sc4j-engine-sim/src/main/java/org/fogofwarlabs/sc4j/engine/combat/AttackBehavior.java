@@ -46,7 +46,7 @@ public final class AttackBehavior implements OrderBehavior<OrderContext> {
         Unit target = context.getOrders().getOrderTargetUnit(unit);
 
         if (target == null || !this.combat.canAttack(unit, target) || !this.combat.pursueTarget(unit, target)) {
-            game.getSystem(MovementSystem.KEY).getMotionState().setImmovable(unit, false);
+            game.getSystem(MovementSystem.KEY).requireMotionState().setImmovable(unit, false);
             context.getOrders().finishOrder(unit);
 
             return;

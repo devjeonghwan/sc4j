@@ -22,6 +22,7 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.movement.Direction;
@@ -64,7 +65,7 @@ import java.util.List;
  * Determinism contract: the system draws no random value and allocates nothing after it is attached; the projectiles move in slot order. Its
  * state is columns of the projectile pool, part of the pool's hash and snapshot.
  */
-public final class StandardProjectileSystem implements ProjectileSystem {
+public final class StandardProjectileSystem implements ProjectileSystem, TickPhase {
     /**
      * The ticks a projectile flies at most in the standard ruleset.
      */

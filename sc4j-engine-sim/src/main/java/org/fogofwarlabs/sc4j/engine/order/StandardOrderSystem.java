@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
 import org.fogofwarlabs.sc4j.engine.entity.pool.StandardSlotPolicy;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -68,7 +69,7 @@ import java.util.function.Function;
  * random value and allocate nothing. A freed queued order is reused first. The phase visits the slots in ascending order. The order columns are
  * part of the unit pool's hash and snapshot; the system hashes and snapshots its pool of queued orders.
  */
-public final class StandardOrderSystem implements OrderSystem, UnitLifecycleListener, StateHashContributor, SnapshotContributor {
+public final class StandardOrderSystem implements OrderSystem, UnitLifecycleListener, StateHashContributor, SnapshotContributor, TickPhase {
     /**
      * The pool capacity of the queued orders of a game.
      */

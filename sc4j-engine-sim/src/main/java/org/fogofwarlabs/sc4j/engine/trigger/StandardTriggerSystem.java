@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
@@ -41,12 +42,13 @@ import java.util.List;
  * to the first that does not finish, where the next run resumes. A trigger whose actions all finished starts over with its conditions if it
  * repeats, and is done otherwise.
  * <p>
- * The {@link #MESSAGE} hooks receive the messages of the triggers ({@link TriggerContext#displayMessage}), in registration order.
+ * The context of the conditions and actions has both optional services: the timers ({@link TriggerContext#findTimers}) and the messages
+ * ({@link TriggerContext#findMessages}), whose {@link #MESSAGE} hooks receive the messages of the triggers in registration order.
  * <p>
  * Determinism contract: the phase walks the running triggers in the order above, draws no random value itself and allocates nothing. The
  * timers and the running triggers in run order are mixed into the state hash.
  */
-public final class StandardTriggerSystem implements TriggerSystem, StateHashContributor, SnapshotContributor {
+public final class StandardTriggerSystem implements TriggerSystem, StateHashContributor, SnapshotContributor, TickPhase {
     /**
      * The number of timers unless the builder sets another.
      */
@@ -145,9 +147,10 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     }
 
     /**
-     * Carries the game, the current player, the timers and the message hooks to the conditions and actions.
+     * Carries the game, the current player, the timers and the message hooks to the conditions and actions; it is also the messages service
+     * of the context.
      */
-    private static final class Context implements TriggerContext {
+    private static final class Context implements TriggerContext, TriggerMessages {
         private final @NotNull Game game;
         private final @NotNull TriggerTimers timers;
         private final @NotNull HookList<TriggerMessageHook> messageHooks;
@@ -178,21 +181,37 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
             return this.currentPlayer;
         }
 
-        /**
-         * @return the timers of the trigger system
-         */
-        @Override
-        public @NotNull TriggerTimers getTimers() {
-            return this.timers;
-        }
-
         private void setCurrentPlayer(@Nullable Player currentPlayer) {
             this.currentPlayer = currentPlayer;
         }
 
 
         /**
-         * Displays a message of a trigger to a player: an event of the simulation, which a client shows as text.
+         * Finds the timers of the trigger system.
+         * <p>
+         * Always returns the timers of the standard trigger system.
+         *
+         * @return the timers
+         */
+        @Override
+        public @NotNull TriggerTimers findTimers() {
+            return this.timers;
+        }
+
+        /**
+         * Finds where the messages of triggers go.
+         * <p>
+         * Always returns this context, which passes the messages to the {@link #MESSAGE} hooks.
+         *
+         * @return this context
+         */
+        @Override
+        public @NotNull TriggerMessages findMessages() {
+            return this;
+        }
+
+        /**
+         * Displays a message of a trigger to a player.
          * <p>
          * The {@link #MESSAGE} hooks receive it in registration order.
          *

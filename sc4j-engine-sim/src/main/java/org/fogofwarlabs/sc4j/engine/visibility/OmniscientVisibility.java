@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.visibility;
 
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
@@ -10,7 +11,7 @@ import org.jetbrains.annotations.NotNull;
  * none. Every point is visible and explored, every unit visible and detected, no unit has a sight range, and cloaking hides nothing. It keeps no
  * state, and its phase does nothing.
  */
-public final class OmniscientVisibility implements VisibilitySystem {
+public final class OmniscientVisibility implements VisibilitySystem, TickPhase {
     /**
      * Creates an {@link OmniscientVisibility} instance.
      */

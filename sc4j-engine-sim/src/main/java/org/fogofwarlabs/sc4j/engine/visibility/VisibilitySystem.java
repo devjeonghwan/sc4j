@@ -19,8 +19,12 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * The system is a tick phase the mod lists where sight is updated; a game without visibility system gets {@link OmniscientVisibility}, under
  * which every player sees everything.
+ * <p>
+ * The interface does not force a tick phase: the standard implementation is also a {@link TickPhase} that the mod lists by the system's key
+ * (the default), and a game that runs this step inside its own sequence of another system implements the interface alone and calls its own
+ * implementation where its sequence needs it.
  */
-public interface VisibilitySystem extends GameSystem, TickPhase {
+public interface VisibilitySystem extends GameSystem {
     /**
      * The key of the visibility system.
      */

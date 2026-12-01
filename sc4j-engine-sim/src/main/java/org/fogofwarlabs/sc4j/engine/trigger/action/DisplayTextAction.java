@@ -5,11 +5,12 @@ import org.fogofwarlabs.sc4j.engine.trigger.PlayerSelector;
 import org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerAction;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.engine.trigger.TriggerMessages;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Displays a text to a player ({@link TriggerContext#displayMessage}). It does nothing when the player selector names no player of the game, and
- * always finishes.
+ * Displays a text to a player through the messages of the context ({@link TriggerContext#requireMessages}). It does nothing when the player
+ * selector names no player of the game, and always finishes.
  */
 public final class DisplayTextAction implements TriggerAction {
     private final @NotNull PlayerSelector player;
@@ -49,13 +50,15 @@ public final class DisplayTextAction implements TriggerAction {
      * @param context the context of the evaluation
      * @param trigger the running trigger
      * @return {@code true}: the action finishes
+     * @throws IllegalStateException if the context has no messages
      */
     @Override
     public boolean execute(@NotNull TriggerContext context, @NotNull RunningTrigger trigger) {
+        TriggerMessages messages = context.requireMessages();
         Player resolved = this.player.resolve(context);
 
         if (resolved != null) {
-            context.displayMessage(resolved, this.text);
+            messages.displayMessage(resolved, this.text);
         }
 
         return true;

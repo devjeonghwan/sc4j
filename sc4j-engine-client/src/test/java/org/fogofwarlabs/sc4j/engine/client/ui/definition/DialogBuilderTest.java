@@ -155,8 +155,7 @@ final class DialogBuilderTest {
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> label.set(ControlProperties.SELECTED, true));
         Assertions.assertThrows(IllegalArgumentException.class, () -> label.setBounds(0, 0, -1, 0).build());
-        Assertions.assertThrows(IllegalArgumentException.class,
-                                () -> new ControlKind("twice", List.of(ControlProperties.HOTKEY), ControlKinds.LABEL.getFactory()));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new ControlKind("twice", List.of(ControlProperties.HOTKEY)));
         Assertions.assertThrows(IllegalArgumentException.class, () -> builder.buildWidget(parentLabel), "a label holds no children");
         Assertions.assertThrows(IOException.class, () -> builder.buildWidget(picture), "the builder has no pictures");
         Assertions.assertThrows(IllegalArgumentException.class, () -> builder.buildWidget(panelHotkey), "a panel shows no text and takes no hotkey");

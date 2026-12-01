@@ -78,7 +78,7 @@ public final class BuildBehavior implements OrderBehavior<OrderContext> {
         int siteX = context.getOrders().getOrderTargetX(unit);
         int siteY = context.getOrders().getOrderTargetY(unit);
         MovementSystem movement = game.getSystem(MovementSystem.KEY);
-        MotionState motion = movement.getMotionState();
+        MotionState motion = movement.requireMotionState();
 
         if (!this.construction.isNearSite(unit, type, siteX, siteY, this.reach)) {
             if (!game.getSystem(PathfindingSystem.KEY).isReachable(unit, siteX, siteY)) {

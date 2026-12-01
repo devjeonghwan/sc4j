@@ -38,6 +38,7 @@ import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirementSystem;
 import org.fogofwarlabs.sc4j.engine.spatial.ScanningSpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
+import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -57,6 +58,7 @@ import java.util.stream.IntStream;
 final class GameDefinitionTest {
     private static final @NotNull ColumnKey<IntColumn> LEVEL = ColumnKey.ofInt("level", 1, ColumnReset.ON_ALLOCATE);
     private static final @NotNull SystemKey<IdlePhaseSystem> IDLE = SystemKey.of("idle", IdlePhaseSystem.class);
+    private static final @NotNull SystemKey<PassiveSystem> PASSIVE = SystemKey.of("passive", PassiveSystem.class);
     private static final @NotNull GameOption<Integer> START_RESOURCES = GameOption.of("startResources", Integer.class, 50);
     private static final @NotNull EntityKind<Marker> MARKER_KIND = new EntityKind<>("markers", Marker::new);
     private static final int UNIT_CAPACITY = 12;
@@ -73,6 +75,15 @@ final class GameDefinitionTest {
 
         @Override
         public void run(@NotNull Game game) {
+        }
+    }
+
+    /**
+     * A system that is no tick phase: a game runs it inside its own sequence.
+     */
+    private static final class PassiveSystem implements GameSystem {
+        @Override
+        public void attach(@NotNull Game game) {
         }
     }
 
@@ -104,6 +115,31 @@ final class GameDefinitionTest {
         private ModUnit(int index) {
             super(index);
         }
+    }
+
+    @Test
+    void a_game_rejects_a_listed_phase_system_that_is_no_phase() {
+        GameDefinition definition = new GameDefinition.Builder().useSystem(PASSIVE, context -> new PassiveSystem())
+                                                                .addTickPhase(PASSIVE)
+                                                                .build();
+        GameSetup setup = createSetup().build();
+
+        Assertions.assertThrows(IllegalStateException.class, () -> Game.create(definition, setup));
+    }
+
+    @Test
+    void unit_bounds_factory_receives_the_game_with_its_created_systems() {
+        List<Object> seen = new ArrayList<>();
+        GameDefinition definition = new GameDefinition.Builder().useSystem(PASSIVE, context -> new PassiveSystem())
+                                                                .setUnitBounds(game -> {
+                                                                    seen.add(game.getSystem(PASSIVE));
+
+                                                                    return new TableUnitBounds(game.getContent());
+                                                                })
+                                                                .build();
+        Game game = Game.create(definition, createSetup().build());
+
+        Assertions.assertEquals(List.of(game.getSystem(PASSIVE)), seen);
     }
 
     @Test

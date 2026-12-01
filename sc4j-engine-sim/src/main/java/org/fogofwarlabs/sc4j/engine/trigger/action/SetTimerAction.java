@@ -7,8 +7,8 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Sets a timer of the trigger system to a number of ticks ({@link TriggerTimers#set}). It does nothing for a timer the trigger system does not
- * have, and always finishes.
+ * Sets a timer of the trigger system to a number of ticks ({@link TriggerTimers#set}), through the timers of the context
+ * ({@link TriggerContext#requireTimers}). It does nothing for a timer the trigger system does not have, and always finishes.
  */
 public final class SetTimerAction implements TriggerAction {
     private final int timer;
@@ -48,10 +48,11 @@ public final class SetTimerAction implements TriggerAction {
      * @param context the context of the evaluation
      * @param trigger the running trigger
      * @return {@code true}: the action finishes
+     * @throws IllegalStateException if the context has no timers
      */
     @Override
     public boolean execute(@NotNull TriggerContext context, @NotNull RunningTrigger trigger) {
-        TriggerTimers timers = context.getTimers();
+        TriggerTimers timers = context.requireTimers();
 
         if (this.timer >= 0 && this.timer < timers.getCount()) {
             timers.set(this.timer, this.ticks);

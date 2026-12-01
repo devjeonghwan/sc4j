@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
@@ -31,7 +32,7 @@ import java.util.List;
  * Determinism contract: the controllers run in ascending slot index order; the system draws no random value itself and allocates nothing
  * per tick.
  */
-public final class StandardComputerPlayerSystem implements ComputerPlayerSystem, StateHashContributor, SnapshotContributor {
+public final class StandardComputerPlayerSystem implements ComputerPlayerSystem, StateHashContributor, SnapshotContributor, TickPhase {
     private final @NotNull ComputerControllerFactory factory;
     private final @NotNull PhaseSchedule schedule;
 

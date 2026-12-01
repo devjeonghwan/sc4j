@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
@@ -15,7 +16,7 @@ import org.jetbrains.annotations.Nullable;
  * No worker constructs, every construction is {@link ActionVerdict#UNSUPPORTED}, and its placement rules take no site. It keeps no state, and its
  * phase does nothing.
  */
-public final class NoConstruction implements ConstructionSystem {
+public final class NoConstruction implements ConstructionSystem, TickPhase {
     /**
      * Takes no building anywhere: the placement rules of a game without construction. A footprint is one world unit, and no unit blocks.
      */

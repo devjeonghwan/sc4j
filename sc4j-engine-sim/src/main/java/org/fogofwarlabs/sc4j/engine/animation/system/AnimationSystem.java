@@ -26,8 +26,12 @@ import org.jetbrains.annotations.Nullable;
  * Determinism contract: entities are updated once per running tick, kind by kind in the order the system animates them and each kind in pool
  * order of the used slots, after the phases registered before the animation phase; random values come only from the game generator; starting
  * and stopping an animation draws nothing and runs no instruction.
+ * <p>
+ * The interface does not force a tick phase: the standard implementation is also a {@link TickPhase} that the mod lists by the system's key
+ * (the default), and a game that runs this step inside its own sequence of another system implements the interface alone and calls its own
+ * implementation where its sequence needs it.
  */
-public interface AnimationSystem extends GameSystem, TickPhase {
+public interface AnimationSystem extends GameSystem {
     /**
      * The key of the animation system.
      */

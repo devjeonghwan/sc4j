@@ -7,8 +7,10 @@
  * indexed by the entity index, in declaration order ({@link org.fogofwarlabs.sc4j.engine.column.ColumnTable}). A column holds one value or a
  * fixed number of values per entity ({@link org.fogofwarlabs.sc4j.engine.column.ColumnKey#ofInts}); a content property creates its own column
  * through its key, one value or a fixed number of values per row. A system resolves its columns once, when it is attached, and keeps the typed
- * column in a field; the hot path then reads and writes plain arrays without lookup, boxing or allocation. A mod may add a column family by
- * extending {@link org.fogofwarlabs.sc4j.engine.column.Column}; the entity reference columns of the pools are one. The package depends on no
- * entity or content class, so both build on it.
+ * column in a field; the hot path then reads and writes plain arrays without lookup, boxing or allocation. A column of immutable value objects
+ * ({@link org.fogofwarlabs.sc4j.engine.column.ValueColumn}) mixes and writes its values through the codec of its value type
+ * ({@link org.fogofwarlabs.sc4j.engine.column.ValueCodec}). A mod may add a column family by extending
+ * {@link org.fogofwarlabs.sc4j.engine.column.Column}; the entity reference columns of the pools are one. The package depends on no entity or
+ * content class, so both build on it.
  */
 package org.fogofwarlabs.sc4j.engine.column;

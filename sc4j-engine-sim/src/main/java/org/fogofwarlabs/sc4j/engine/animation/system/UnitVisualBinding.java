@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.jetbrains.annotations.NotNull;
@@ -113,8 +114,9 @@ public final class UnitVisualBinding implements VisualBinding<Unit> {
         }
 
         MovementSystem attachedMovement = this.movement;
+        MotionState motion = attachedMovement != null ? attachedMovement.getMotionState() : null;
 
-        return attachedMovement != null && attachedMovement.getMotionState().getCurrentSpeed(unit) > 0 ? AnimationKind.WALK : AnimationKind.IDLE;
+        return motion != null && motion.getCurrentSpeed(unit) > 0 ? AnimationKind.WALK : AnimationKind.IDLE;
     }
 
     private boolean isAttacking(@NotNull Unit unit) {

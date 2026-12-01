@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
@@ -60,7 +61,7 @@ import java.util.List;
  * Determinism contract: the phase visits the producers that are not under construction in unit slot order; the system draws no random value and
  * allocates nothing after it is attached. Its state is in its unit columns, which the unit pool mixes into the state hash.
  */
-public final class StandardProductionSystem implements ProductionSystem, UnitLifecycleListener {
+public final class StandardProductionSystem implements ProductionSystem, UnitLifecycleListener, TickPhase {
     /**
      * The number of entries of a producer's queue in the standard ruleset.
      */

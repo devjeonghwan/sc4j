@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
@@ -58,7 +59,7 @@ import java.util.Arrays;
  * detect each unit, one bit per player in the words of a {@link PlayerSet}, are mixed into the state hash and written to the snapshot; the
  * cloaked flags are a unit column this system declares, part of the unit pool's hash and snapshot.
  */
-public final class StandardVisibilitySystem implements VisibilitySystem, StateHashContributor, SnapshotContributor {
+public final class StandardVisibilitySystem implements VisibilitySystem, StateHashContributor, SnapshotContributor, TickPhase {
     /**
      * The unit column of whether a unit is cloaked.
      */
@@ -162,7 +163,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
 
         this.units     = game.getPool(Unit.KIND);
         this.content   = game.getContent();
-        this.statQuery = new StatQuery<>(game.getContent());
+        this.statQuery = new StatQuery<>(game);
         this.cloaked   = this.units.getColumn(CLOAKED);
         this.relations = game.getRelations();
         this.cells     = topology;

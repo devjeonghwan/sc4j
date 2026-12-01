@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.column.BooleanColumn;
 import org.fogofwarlabs.sc4j.engine.column.Column;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.column.ValueColumn;
 import org.fogofwarlabs.sc4j.engine.content.property.*;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
@@ -29,8 +30,9 @@ import java.util.List;
  * <ul>
  *     <li>Only the simulation writes: tick phases, systems, commands, triggers and the loading of map settings or a saved game before the first
  *     tick. A write takes effect for every later read; there is no notification and no undo.</li>
- *     <li>A write never changes the rows or the columns; a value is any {@code int} (or {@code boolean}) the column holds, and the engine does
- *     not validate it. A mod that needs narrower values (its own storage widths) clamps or wraps them before it writes.</li>
+ *     <li>A write never changes the rows or the columns; a value is any {@code int} (or {@code boolean}, or immutable value object of a
+ *     {@link ValueProperty}) the column holds, and the engine does not validate it. A mod that needs narrower values (its own storage widths)
+ *     clamps or wraps them before it writes.</li>
  *     <li>The state hash mixes one {@code 64}-bit digest of the table: the hash of every column in registration order, each value in index
  *     order. The digest is recomputed only after a write: every write to a column counts one ({@link Column#getWriteCount()}), and an unchanged
  *     count reuses the last digest. A table without rows or columns mixes nothing.</li>
@@ -211,6 +213,20 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
      */
     public final @NotNull IntColumn getColumn(@NotNull CollisionShapeProperty property) {
         return (IntColumn) this.getColumn((TypeProperty<?>) property);
+    }
+
+    /**
+     * Returns the column of a per-game value property: one immutable value object per row.
+     *
+     * @param <V>      the value type
+     * @param property the property
+     * @return the column
+     * @throws IllegalArgumentException if the property is not a stored property of the table
+     */
+    @SuppressWarnings("unchecked")
+    public final <V> @NotNull ValueColumn<V> getColumn(@NotNull ValueProperty<V> property) {
+        // A value property creates a column of its own value type.
+        return (ValueColumn<V>) this.getColumn((TypeProperty<?>) property);
     }
 
     /**

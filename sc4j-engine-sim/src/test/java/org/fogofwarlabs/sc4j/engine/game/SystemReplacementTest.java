@@ -19,6 +19,7 @@ import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
@@ -184,7 +185,7 @@ final class SystemReplacementTest {
     /**
      * Makes a unit at once at its producer when it is queued, free of cost, and sends it to the producer's rally point; it has no queue.
      */
-    private static final class InstantProductionSystem implements ProductionSystem {
+    private static final class InstantProductionSystem implements ProductionSystem, TickPhase {
         private @Nullable Game game;
         private @Nullable RallyPoints rallyPoints;
 

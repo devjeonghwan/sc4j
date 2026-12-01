@@ -19,8 +19,12 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * Determinism contract: a launch takes the first free slot of the game's projectile pool and draws no random value; the projectiles move in
  * slot order once per running tick of the system's phase, and a projectile hits in its own step, in that order.
+ * <p>
+ * The interface does not force a tick phase: the standard implementation is also a {@link TickPhase} that the mod lists by the system's key
+ * (the default), and a game that runs this step inside its own sequence of another system implements the interface alone and calls its own
+ * implementation where its sequence needs it.
  */
-public interface ProjectileSystem extends GameSystem, TickPhase {
+public interface ProjectileSystem extends GameSystem {
     /**
      * The key of the projectile system.
      */

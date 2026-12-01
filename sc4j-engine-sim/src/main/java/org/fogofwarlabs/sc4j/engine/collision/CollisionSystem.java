@@ -23,8 +23,12 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * The system is a tick phase the mod lists where overlaps are resolved; a game without collision system gets {@link NoCollision}, under which
  * no unit blocks another.
+ * <p>
+ * The interface does not force a tick phase: the standard implementation is also a {@link TickPhase} that the mod lists by the system's key
+ * (the default), and a game that runs this step inside its own sequence of another system implements the interface alone and calls its own
+ * implementation where its sequence needs it.
  */
-public interface CollisionSystem extends GameSystem, UnitPlacement, TickPhase {
+public interface CollisionSystem extends GameSystem, UnitPlacement {
     /**
      * The key of the collision system.
      */

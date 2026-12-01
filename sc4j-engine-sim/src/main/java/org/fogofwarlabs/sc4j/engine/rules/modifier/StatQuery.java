@@ -5,19 +5,21 @@ import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Names what a stat value is computed for: the game content, the player, the subject of the stat (a unit type for a unit stat, a weapon type for
+ * Names what a stat value is computed for: the game (its content with the player tables, and every other part of its state a modifier reads,
+ * such as a system's per-unit state), the player, the subject of the stat (a unit type for a unit stat, a weapon type for
  * a weapon stat), the unit type the value is for and the unit, if there is one. A system keeps one query per subject kind and sets it before
  * every computation ({@link #set}), so a computation allocates nothing.
  *
  * @param <S> the subject identity type
  */
 public final class StatQuery<S extends ContentType> {
-    private final @NotNull GameContent content;
+    private final @NotNull Game game;
 
     private @Nullable Player player;
     private @Nullable S subject;
@@ -25,12 +27,12 @@ public final class StatQuery<S extends ContentType> {
     private @Nullable Unit unit;
 
     /**
-     * Creates a {@link StatQuery} instance over the content of a game; it is set before use ({@link #set}).
+     * Creates a {@link StatQuery} instance over a game; it is set before use ({@link #set}).
      *
-     * @param content the content of the game
+     * @param game the game
      */
-    public StatQuery(@NotNull GameContent content) {
-        this.content = content;
+    public StatQuery(@NotNull Game game) {
+        this.game = game;
 
         this.player   = null;
         this.subject  = null;
@@ -39,10 +41,17 @@ public final class StatQuery<S extends ContentType> {
     }
 
     /**
-     * @return the content of the game
+     * @return the game the value is computed in
+     */
+    public @NotNull Game getGame() {
+        return this.game;
+    }
+
+    /**
+     * @return the content of the game: its type tables and player tables
      */
     public @NotNull GameContent getContent() {
-        return this.content;
+        return this.game.getContent();
     }
 
     /**

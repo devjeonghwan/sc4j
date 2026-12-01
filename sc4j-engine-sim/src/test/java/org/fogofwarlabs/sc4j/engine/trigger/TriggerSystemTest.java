@@ -2,9 +2,16 @@ package org.fogofwarlabs.sc4j.engine.trigger;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.trigger.action.DisplayTextAction;
+import org.fogofwarlabs.sc4j.engine.trigger.action.OutcomeAction;
+import org.fogofwarlabs.sc4j.engine.trigger.action.SetTimerAction;
 import org.fogofwarlabs.sc4j.engine.trigger.condition.ConstantCondition;
+import org.fogofwarlabs.sc4j.engine.trigger.condition.ElapsedTimeCondition;
+import org.fogofwarlabs.sc4j.engine.trigger.condition.TimerCondition;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -15,24 +22,19 @@ import java.util.List;
 
 /**
  * Tests an engine-only trigger system without a mod: its tick phase also runs in paused ticks, the players' triggers run in the system's
- * order, conditions are tested in list order up to the first that fails, and an action that does not finish holds its trigger until a later
- * run resumes it.
+ * order, conditions are tested in list order up to the first that fails, an action that does not finish holds its trigger until a later
+ * run resumes it, and its context without timers and messages runs the engine conditions and actions that do not use them while the timer
+ * and message ones fail.
  */
 final class TriggerSystemTest {
     /**
-     * The context of the test system: the game, the current player and the log the messages write.
+     * The context of the test system: the game and the current player, without timers and messages.
      */
     private static final class ScriptContext implements TriggerContext {
-        private final @NotNull List<@NotNull String> log;
-        private final @NotNull TriggerTimers timers;
-
         private @Nullable Game game;
         private @Nullable Player currentPlayer;
 
-        private ScriptContext(@NotNull List<@NotNull String> log) {
-            this.log    = log;
-            this.timers = new TriggerTimers(0);
-
+        private ScriptContext() {
             this.game          = null;
             this.currentPlayer = null;
         }
@@ -52,29 +54,19 @@ final class TriggerSystemTest {
         public @Nullable Player getCurrentPlayer() {
             return this.currentPlayer;
         }
-
-        @Override
-        public @NotNull TriggerTimers getTimers() {
-            return this.timers;
-        }
-
-        @Override
-        public void displayMessage(@NotNull Player player, @NotNull String text) {
-            this.log.add("message " + player.getIndex() + " " + text);
-        }
     }
 
     /**
      * Runs the triggers of every player in player order, each player's in the order of the system's list; a trigger whose next action is its
      * first tests its conditions first, and a trigger that finished its actions does not run again.
      */
-    private static final class ScriptSystem implements TriggerSystem {
+    private static final class ScriptSystem implements TriggerSystem, TickPhase {
         private final @NotNull ScriptContext context;
         private final @NotNull List<@NotNull Trigger> triggers;
         private final @NotNull List<@NotNull RunningTrigger> running;
 
-        private ScriptSystem(@NotNull List<@NotNull String> log, @NotNull List<@NotNull Trigger> triggers) {
-            this.context  = new ScriptContext(log);
+        private ScriptSystem(@NotNull List<@NotNull Trigger> triggers) {
+            this.context  = new ScriptContext();
             this.triggers = triggers;
             this.running  = new ArrayList<>();
         }
@@ -103,6 +95,11 @@ final class TriggerSystemTest {
             }
 
             this.context.currentPlayer = null;
+        }
+
+        @Override
+        public @NotNull PhaseSchedule getSchedule() {
+            return PhaseSchedule.RUNNING_AND_PAUSED;
         }
 
         private void runTrigger(@NotNull RunningTrigger running) {
@@ -142,7 +139,7 @@ final class TriggerSystemTest {
                                                .addAction(TriggerSystemTest::unpause)
                                                .addAction(createLog(log, 2))
                                                .build();
-        Game game = createGame(log, List.of(trigger));
+        Game game = createGame(List.of(trigger));
         Simulation simulation = new Simulation(game);
 
         game.getClock().setPaused(true);
@@ -166,7 +163,7 @@ final class TriggerSystemTest {
                                                .build();
         Trigger later = new Trigger.Builder().addPlayer(0).addCondition(createTickAtLeast(log, 2)).addAction(createLog(log, 3)).build();
         Trigger second = new Trigger.Builder().addPlayer(1).addCondition(ConstantCondition.ALWAYS).addAction(createLog(log, 4)).build();
-        Game game = createGame(log, List.of(second, blocked, later));
+        Game game = createGame(List.of(second, blocked, later));
         Simulation simulation = new Simulation(game);
 
         for (int tick = 0; tick < 2; tick++) {
@@ -176,6 +173,49 @@ final class TriggerSystemTest {
         Assertions.assertEquals(List.of("never", "tick test 2", "player 1 action 4 tick 1",
                                         "never", "tick test 2", "player 0 action 3 tick 2"), log);
         Assertions.assertSame(game.getSystem(TriggerSystem.KEY), game.getSystem(TriggerSystem.KEY));
+    }
+
+    @Test
+    void trigger_context_without_timers_and_messages_runs_engine_conditions_and_actions_without_them() {
+        List<String> log = new ArrayList<>();
+        Trigger trigger = new Trigger.Builder().addPlayer(1)
+                                               .addCondition(new ElapsedTimeCondition(Comparison.AT_LEAST, 1))
+                                               .addAction(createLog(log, 1))
+                                               .addAction(new OutcomeAction(PlayerSelector.CURRENT, PlayerOutcome.VICTORY))
+                                               .build();
+        Game game = createGame(List.of(trigger));
+        Simulation simulation = new Simulation(game);
+
+        for (int tick = 0; tick < 3; tick++) {
+            simulation.tick();
+        }
+
+        Assertions.assertEquals(List.of("player 1 action 1 tick 1"), log);
+        Assertions.assertEquals(PlayerOutcome.VICTORY, game.getOutcome().getOutcome(game.getPlayer(1)));
+    }
+
+    @Test
+    void trigger_context_without_timers_and_messages_fails_engine_timer_and_message_conditions_and_actions() {
+        ScriptContext context = new ScriptContext();
+        Game game = createGame(List.of());
+        RunningTrigger running = new RunningTrigger(new Trigger.Builder().addPlayer(0).build(), game.getPlayer(0));
+        TimerCondition timerCondition = new TimerCondition(0, Comparison.EXACTLY, 0);
+        SetTimerAction setTimer = new SetTimerAction(0, 1);
+        DisplayTextAction displayText = new DisplayTextAction(PlayerSelector.CURRENT, "text");
+
+        context.game          = game;
+        context.currentPlayer = game.getPlayer(0);
+
+        Assertions.assertNull(context.findTimers());
+        Assertions.assertNull(context.findMessages());
+
+        IllegalStateException timerFailure = Assertions.assertThrows(IllegalStateException.class, () -> timerCondition.test(context));
+        IllegalStateException setFailure = Assertions.assertThrows(IllegalStateException.class, () -> setTimer.execute(context, running));
+        IllegalStateException messageFailure = Assertions.assertThrows(IllegalStateException.class, () -> displayText.execute(context, running));
+
+        Assertions.assertTrue(timerFailure.getMessage().contains("has no timers"), timerFailure.getMessage());
+        Assertions.assertTrue(setFailure.getMessage().contains("has no timers"), setFailure.getMessage());
+        Assertions.assertTrue(messageFailure.getMessage().contains("has no messages"), messageFailure.getMessage());
     }
 
     @Test
@@ -249,8 +289,8 @@ final class TriggerSystemTest {
         return true;
     }
 
-    private static @NotNull Game createGame(@NotNull List<@NotNull String> log, @NotNull List<@NotNull Trigger> triggers) {
-        GameDefinition definition = new GameDefinition.Builder().useSystem(TriggerSystem.KEY, context -> new ScriptSystem(log, triggers))
+    private static @NotNull Game createGame(@NotNull List<@NotNull Trigger> triggers) {
+        GameDefinition definition = new GameDefinition.Builder().useSystem(TriggerSystem.KEY, context -> new ScriptSystem(triggers))
                                                                 .addTickPhase(TriggerSystem.KEY)
                                                                 .build();
 

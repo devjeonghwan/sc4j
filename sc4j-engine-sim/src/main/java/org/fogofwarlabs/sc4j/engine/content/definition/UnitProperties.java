@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.engine.content.definition;
 
 import org.fogofwarlabs.sc4j.engine.content.property.AmountsProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.CollisionShapeProperty;
-import org.fogofwarlabs.sc4j.engine.content.property.ConstantProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.CostProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.FootprintProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
@@ -10,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.content.property.ReferenceListProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeSetProperty;
+import org.fogofwarlabs.sc4j.engine.content.property.ValueProperty;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
@@ -61,9 +61,10 @@ public final class UnitProperties {
      */
     public static final @NotNull IntProperty TARGET_ACQUISITION_RANGE = new IntProperty("targetAcquisitionRange");
     /**
-     * The weapons the unit fires, a constant list of mounts; none by default.
+     * The weapons the unit fires, a list of mounts the game may change; none by default.
      */
-    public static final @NotNull ConstantProperty<List<WeaponMount>> WEAPONS = new ConstantProperty<>("weapons", List.of(), WeaponMount::readList);
+    public static final @NotNull ValueProperty<List<WeaponMount>> WEAPONS = new ValueProperty<>("weapons", List.of(), WeaponMount::readList,
+                                                                                                WeaponMount.LIST_CODEC);
     /**
      * The cost of one unit.
      */

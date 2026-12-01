@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.content.definition;
 
-import org.fogofwarlabs.sc4j.engine.content.property.ConstantProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
+import org.fogofwarlabs.sc4j.engine.content.property.ValueProperty;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
 import org.fogofwarlabs.sc4j.engine.content.value.LevelCost;
@@ -23,13 +23,13 @@ public final class UpgradeProperties {
      */
     public static final @NotNull ReferenceProperty<Faction> FACTION = new ReferenceProperty<>("faction", Faction.KIND);
     /**
-     * The cost of each level, a constant curve per resource kind; nothing by default.
+     * The cost of each level, a curve per resource kind the game may change; nothing by default.
      */
-    public static final @NotNull ConstantProperty<LevelCost> COST = new ConstantProperty<>("cost", LevelCost.NONE, LevelCost::readJson);
+    public static final @NotNull ValueProperty<LevelCost> COST = new ValueProperty<>("cost", LevelCost.NONE, LevelCost::readJson, LevelCost.CODEC);
     /**
-     * The research time of each level in ticks, a constant curve; {@code 0} by default.
+     * The research time of each level in ticks, a curve the game may change; {@code 0} by default.
      */
-    public static final @NotNull ConstantProperty<LevelCurve> TIME = new ConstantProperty<>("time", LevelCurve.ZERO, LevelCurve::readJson);
+    public static final @NotNull ValueProperty<LevelCurve> TIME = new ValueProperty<>("time", LevelCurve.ZERO, LevelCurve::readJson, LevelCurve.CODEC);
     /**
      * The default maximum level, the initial maximum level of every player.
      */

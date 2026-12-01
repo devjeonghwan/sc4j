@@ -7,8 +7,9 @@ import org.jetbrains.annotations.NotNull;
  * so the policy decides which slot that is by where it links and unlinks the slots, and it decides when and to which
  * value a slot's generation advances.
  * <p>
- * Determinism contract: a policy depends only on its arguments and the list; it draws no random value and keeps no
- * state of its own. The pool calls {@link #initialize} once, when it is created, {@link #unlink} once per committed
+ * Determinism contract: a policy depends only on its arguments and the list; it draws no random value. A policy the definition shares between its
+ * games keeps no state of its own; a policy a pool layout creates for one game ({@code engine.game.PoolLayout}) may keep the list it is given and
+ * write its raw links, which the pool hashes and snapshots with the list. The pool calls {@link #initialize} once, when it is created, {@link #unlink} once per committed
  * allocation, before the slot is marked allocated, and {@link #release} once per freed slot, after the slot was unlinked
  * from the used slots.
  */

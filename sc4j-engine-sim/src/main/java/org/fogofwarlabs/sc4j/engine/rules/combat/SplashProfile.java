@@ -2,7 +2,11 @@ package org.fogofwarlabs.sc4j.engine.rules.combat;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
+import org.fogofwarlabs.sc4j.engine.column.ValueCodec;
 import org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -20,6 +24,41 @@ public final class SplashProfile {
      * The profile of a weapon without splash.
      */
     public static final @NotNull SplashProfile NONE = new SplashProfile(new int[0], new int[0]);
+
+    /**
+     * Mixes a splash profile into the state hash and writes it to the state snapshot: the radii, then the percents.
+     */
+    public static final @NotNull ValueCodec<SplashProfile> CODEC = new ValueCodec<>() {
+        @Override
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull SplashProfile value) {
+            hash.mixArray(value.radii);
+            hash.mixArray(value.percents);
+        }
+
+        @Override
+        public void writeValue(@NotNull StateSnapshotWriter writer, @NotNull SplashProfile value) {
+            writer.writeInt(value.radii.length);
+            writer.writeInts(value.radii);
+            writer.writeInts(value.percents);
+        }
+
+        @Override
+        public @NotNull SplashProfile readValue(@NotNull StateSnapshotReader reader) throws IOException {
+            int ringCount = reader.readInt();
+
+            if (ringCount < 0) {
+                throw Exceptions.newIOException("The snapshot holds a splash profile of {0} rings.", ringCount);
+            }
+
+            int[] radii = new int[ringCount];
+            int[] percents = new int[ringCount];
+
+            reader.readInts(radii);
+            reader.readInts(percents);
+
+            return new SplashProfile(radii, percents);
+        }
+    };
 
     private static final @NotNull String RADIUS_FIELD = "radius";
     private static final @NotNull String PERCENT_FIELD = "percent";

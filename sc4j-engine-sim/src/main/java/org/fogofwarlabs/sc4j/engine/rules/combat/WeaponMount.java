@@ -2,8 +2,13 @@ package org.fogofwarlabs.sc4j.engine.rules.combat;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
+import org.fogofwarlabs.sc4j.engine.column.ValueCodec;
 import org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -87,6 +92,63 @@ public final class WeaponMount {
 
         return List.copyOf(mounts);
     }
+
+
+    /**
+     * Mixes the weapon mounts of a unit type into the state hash and writes them to the state snapshot: the mount count, then each weapon with
+     * its mount filter ({@link TargetFilter#CODEC}) or none.
+     */
+    public static final @NotNull ValueCodec<List<WeaponMount>> LIST_CODEC = new ValueCodec<>() {
+        @Override
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull List<WeaponMount> value) {
+            hash.mix(value.size());
+
+            for (WeaponMount mount : value) {
+                TargetFilter targets = mount.targets;
+
+                hash.mix(ContentType.hashOf(mount.weapon));
+                hash.mixBoolean(targets != null);
+
+                if (targets != null) {
+                    TargetFilter.CODEC.contributeStateHash(hash, targets);
+                }
+            }
+        }
+
+        @Override
+        public void writeValue(@NotNull StateSnapshotWriter writer, @NotNull List<WeaponMount> value) {
+            writer.writeInt(value.size());
+
+            for (WeaponMount mount : value) {
+                TargetFilter targets = mount.targets;
+
+                writer.writeType(mount.weapon);
+                writer.writeBoolean(targets != null);
+
+                if (targets != null) {
+                    TargetFilter.CODEC.writeValue(writer, targets);
+                }
+            }
+        }
+
+        @Override
+        public @NotNull List<WeaponMount> readValue(@NotNull StateSnapshotReader reader) throws IOException {
+            int count = reader.readInt();
+            List<WeaponMount> mounts = new ArrayList<>(Math.max(0, count));
+
+            for (int index = 0; index < count; index++) {
+                WeaponType weapon = reader.readType(WeaponType.KIND);
+
+                if (weapon == null) {
+                    throw Exceptions.newIOException("The snapshot holds a weapon mount without weapon.");
+                }
+
+                mounts.add(new WeaponMount(weapon, reader.readBoolean() ? TargetFilter.CODEC.readValue(reader) : null));
+            }
+
+            return List.copyOf(mounts);
+        }
+    };
 
 
     private final @NotNull WeaponType weapon;

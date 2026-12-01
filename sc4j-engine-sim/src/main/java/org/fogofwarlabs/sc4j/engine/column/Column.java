@@ -11,9 +11,9 @@ import java.io.IOException;
  * Holds the values of one column of a pool, indexed by the entity index, or of one property of a content table, indexed by the row (and
  * the value within a row of a property of several values per row). In a pool, index {@code 0} exists but names no entity.
  * <p>
- * The engine families are {@link IntColumn}, {@link ByteColumn}, {@link BooleanColumn} and the entity reference column of the pools
- * ({@code engine.entity.pool.EntityRefColumn}); a mod may add a family by extending this class and creating its keys with
- * {@link ColumnKey#of}.
+ * The engine families are {@link IntColumn}, {@link ByteColumn}, {@link BooleanColumn}, {@link ValueColumn} (immutable value objects with
+ * their {@link ValueCodec}) and the entity reference column of the pools ({@code engine.entity.pool.EntityRefColumn}); a mod may add a family
+ * by extending this class and creating its keys with {@link ColumnKey#of}.
  */
 public abstract class Column {
     private final @NotNull ColumnKey<?> key;

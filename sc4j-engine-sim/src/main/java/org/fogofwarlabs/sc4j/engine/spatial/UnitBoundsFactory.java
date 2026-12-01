@@ -1,20 +1,21 @@
 package org.fogofwarlabs.sc4j.engine.spatial;
 
-import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Creates the unit bounds of a new game ({@link org.fogofwarlabs.sc4j.engine.game.Game#getUnitBounds()}) over its content tables, before its
- * systems are created; a game definition sets it with {@link org.fogofwarlabs.sc4j.engine.game.GameDefinition.Builder#setUnitBounds}. The
- * engine default is {@code TableUnitBounds::new}.
+ * Creates the unit bounds of a new game ({@link Game#getUnitBounds()}) once its systems are created and before they are attached: the factory
+ * may read the game's content tables, its terrain and its systems (such as a system that keeps the type data a game's memory writes change), but
+ * the systems are not attached yet. A game definition sets it with {@link org.fogofwarlabs.sc4j.engine.game.GameDefinition.Builder#setUnitBounds};
+ * the engine default reads the unit type table ({@link TableUnitBounds}).
  */
 @FunctionalInterface
 public interface UnitBoundsFactory {
     /**
      * Creates the unit bounds of a game.
      *
-     * @param content the content tables of the game
+     * @param game the new game, with its content, terrain and created systems
      * @return the created unit bounds
      */
-    @NotNull UnitBounds create(@NotNull GameContent content);
+    @NotNull UnitBounds create(@NotNull Game game);
 }

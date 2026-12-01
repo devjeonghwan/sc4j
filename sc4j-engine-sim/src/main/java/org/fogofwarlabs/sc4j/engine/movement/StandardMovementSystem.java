@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
@@ -61,7 +62,7 @@ import org.jetbrains.annotations.Nullable;
  * motion state and the followed units are columns of the unit pool, part of its hash and snapshot; the paths are part of the path finding
  * system's.
  */
-public final class StandardMovementSystem implements MovementSystem, UnitLifecycleListener {
+public final class StandardMovementSystem implements MovementSystem, UnitLifecycleListener, TickPhase {
     /**
      * The unit column of the unit each unit follows, none for a unit that does not follow.
      */
@@ -164,7 +165,7 @@ public final class StandardMovementSystem implements MovementSystem, UnitLifecyc
 
         this.content    = gameContent;
         this.rules      = gameContent.getDefinition().getRules();
-        this.statQuery  = new StatQuery<>(gameContent);
+        this.statQuery  = new StatQuery<>(game);
         this.layerRules = new UnitLayerRules(gameContent);
         this.properties = new TableMotionProfileSource(gameContent.getTable(MotionProfile.KIND));
 

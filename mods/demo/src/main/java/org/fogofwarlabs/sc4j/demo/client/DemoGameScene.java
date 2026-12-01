@@ -392,37 +392,36 @@ public final class DemoGameScene implements ClientScene {
      */
     private void openMenu() {
         boolean pausing = this.network == null && !this.pacer.isPaused();
+        DemoPopup menu;
 
         try {
-            DemoPopup.open(this.demo, MENU_DIALOG, (popup, id) -> {
-                if (id == OPTIONS_ID) {
-                    this.openOptions();
-
-                    return;
-                }
-
-                if (id != RESUME_ID && id != LEAVE_ID) {
-                    return;
-                }
-
-                popup.close();
-
-                if (pausing) {
-                    this.pacer.setPaused(false);
-                }
-
-                if (id == LEAVE_ID) {
-                    this.leave();
-                }
-            });
+            menu = DemoPopup.open(this.demo, MENU_DIALOG);
         } catch (IOException exception) {
             LOGGER.warning("GAME MENU: {0}", exception.getMessage());
 
             return;
         }
 
+        menu.getController().bind(OPTIONS_ID).onActivated(button -> this.openOptions());
+        menu.getController().bind(RESUME_ID).onActivated(button -> this.closeMenu(menu, pausing));
+        menu.getController().bind(LEAVE_ID).onActivated(button -> {
+            this.closeMenu(menu, pausing);
+            this.leave();
+        });
+
         if (pausing) {
             this.pacer.setPaused(true);
+        }
+    }
+
+    /**
+     * Closes the game menu; a local game the menu paused runs again.
+     */
+    private void closeMenu(@NotNull DemoPopup menu, boolean pausing) {
+        menu.close();
+
+        if (pausing) {
+            this.pacer.setPaused(false);
         }
     }
 

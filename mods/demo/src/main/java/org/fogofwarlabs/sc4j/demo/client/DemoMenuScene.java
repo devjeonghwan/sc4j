@@ -6,9 +6,8 @@ import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.ui.DialogController;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
-import org.fogofwarlabs.sc4j.engine.client.ui.UiListener;
-import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -18,11 +17,12 @@ import java.io.IOException;
 /**
  * Shows one dialog of the demo's pack as a screen: the dialog is built from the pack each time the scene opens, drawn centred over a screen picture
  * of the demo's skin (by default the menu background), and takes the input; the pointer shows the arrow cursor and the menu music plays. A subclass
- * fills the dialog's controls when it opens, acts on its activated controls, and may draw over the screen, for example the factions' emblems. The
+ * fills the dialog's controls and binds their handlers in the dialog's controller when it opens, and may draw over the screen, for example the
+ * factions' emblems. The
  * scene needs the dialog's size with a margin ({@link #getMinimumWidth}, {@link #getMinimumHeight}), so the client draws a smaller window at a lower
  * scale instead of cutting the dialog.
  */
-public abstract class DemoMenuScene implements ClientScene, UiListener {
+public abstract class DemoMenuScene implements ClientScene {
     /**
      * The largest side of an emblem drawn beside the dialog.
      */
@@ -77,20 +77,13 @@ public abstract class DemoMenuScene implements ClientScene, UiListener {
     }
 
     /**
-     * Returns a control of the dialog.
+     * Returns the controller of the open scene's dialog: typed access to its controls and the handlers bound to them.
      *
-     * @param id the control id
-     * @return the control
-     * @throws IllegalStateException if the scene is not open or its dialog has no such control
+     * @return the controller
+     * @throws IllegalStateException if the scene is not open
      */
-    public final @NotNull Widget requireWidget(int id) {
-        Widget control = this.requireLayer().findWidget(id);
-
-        if (control == null) {
-            throw Exceptions.newIllegalStateException("The {0} dialog has no control {1}.", this.dialogId, id);
-        }
-
-        return control;
+    public final @NotNull DialogController getController() {
+        return this.requireLayer().getController();
     }
 
     /**
@@ -120,21 +113,22 @@ public abstract class DemoMenuScene implements ClientScene, UiListener {
     /**
      * Opens the scene: loads what it shows. Called once, before the first {@link #update}.
      * <p>
-     * Builds the dialog from the pack, lets the subclass fill it, shows the arrow cursor and plays the menu music.
+     * Builds the dialog from the pack, lets the subclass fill it and bind its handlers, shows the arrow cursor and plays the menu music.
      *
      * @param context the client's shared services
      * @throws IOException if the dialog cannot be read
      */
     @Override
     public final void open(@NotNull SceneClient context) throws IOException {
-        this.dialog = this.demo.createDialog(this.dialogId, this);
+        this.dialog = this.demo.createDialog(this.dialogId);
         this.onOpened();
         this.demo.getSkin().getCursor().update(CursorContext.NORMAL, null);
         this.demo.playMusic(DemoClient.MENU_MUSIC);
     }
 
     /**
-     * Called when the scene opened and its dialog is built: fills the dialog's controls. The default fills nothing.
+     * Called when the scene opened and its dialog is built: fills the dialog's controls and binds their handlers in its controller
+     * ({@link #getController}). The default does nothing.
      */
     protected void onOpened() {
     }
@@ -222,26 +216,6 @@ public abstract class DemoMenuScene implements ClientScene, UiListener {
     public final boolean handleInput(@NotNull InputEvent event) {
         return this.requireLayer().handleInput(event);
     }
-
-    /**
-     * Called when a widget is activated: a released press, Enter, Escape or a hotkey.
-     * <p>
-     * Hands the control's id to the subclass.
-     *
-     * @param layer  the layer
-     * @param widget the activated widget
-     */
-    @Override
-    public final void onActivated(@NotNull UiLayer layer, @NotNull Widget widget) {
-        this.onActivated(widget.getId());
-    }
-
-    /**
-     * Called when a control of the dialog is activated.
-     *
-     * @param id the id of the activated control
-     */
-    protected abstract void onActivated(int id);
 
     /**
      * Closes the scene: releases what it holds. The dialog holds nothing to release.

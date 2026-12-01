@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.ui;
 
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.CheckModel;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
@@ -13,17 +12,12 @@ import java.util.Objects;
 
 /**
  * Holds a checked state on a {@link CheckModel}: a check box toggles it when activated; an option button ({@link #isOption}) checks itself
- * and clears the other option buttons of its layer in the same group ({@link #getGroup}, attribute {@value #GROUP_ATTRIBUTE}).
+ * and clears the other option buttons of its layer in the same group ({@link #getGroup}). Both report the change ({@link #reportChanged}).
  * <p>
  * Its look is the theme's {@link #SKIN}; the plain skin draws the box at the left edge, a square of the widget's height, with the text right
  * of it.
  */
 public class CheckBox extends Widget {
-    /**
-     * The attribute naming the group of an option button.
-     */
-    public static final @NotNull String GROUP_ATTRIBUTE = "group";
-
     /**
      * The look of check boxes and option buttons.
      */
@@ -54,7 +48,7 @@ public class CheckBox extends Widget {
     private @Nullable String group;
 
     /**
-     * Creates an unchecked {@link CheckBox} instance built in code, in no option group.
+     * Creates an unchecked {@link CheckBox} instance in no option group.
      *
      * @param text   the text
      * @param option {@code true} for an option button of a group, {@code false} for a check box
@@ -64,19 +58,6 @@ public class CheckBox extends Widget {
 
         this.model = new CheckModel(option);
         this.group = null;
-    }
-
-    /**
-     * Creates an unchecked {@link CheckBox} instance in the option group its definition names.
-     *
-     * @param definition the control definition
-     * @param option     {@code true} for an option button of a group, {@code false} for a check box
-     */
-    public CheckBox(@NotNull ControlDefinition definition, boolean option) {
-        super(definition);
-
-        this.model = new CheckModel(option);
-        this.group = definition.getAttributes().get(GROUP_ATTRIBUTE);
     }
 
     /**
@@ -136,7 +117,8 @@ public class CheckBox extends Widget {
 
 
     /**
-     * Activates the widget: a check box toggles; an option button checks itself and clears the rest of its group in its layer.
+     * Activates the widget: a check box toggles; an option button checks itself and clears the rest of its group in its layer. A change of the
+     * checked state is reported.
      *
      * @return {@code true} always: the layer reports the change
      */
@@ -152,7 +134,13 @@ public class CheckBox extends Widget {
             }
         }
 
+        boolean checked = this.model.isChecked();
+
         this.model.activate();
+
+        if (this.model.isChecked() != checked) {
+            this.reportChanged();
+        }
 
         return true;
     }

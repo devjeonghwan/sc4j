@@ -131,8 +131,7 @@ final class SelectionPanelTest {
             return layer;
         }
 
-        UiLayer host = new UiLayer("hud", Theme.EMPTY, (owner, pressed) -> {
-        }, false);
+        UiLayer host = new UiLayer("hud", Theme.EMPTY, false);
 
         host.add(panel);
 

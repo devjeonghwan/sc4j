@@ -57,7 +57,7 @@ final class OptionsPopupTest {
     }
 
     private static void choose(@NotNull DemoPopup popup, int id, int selection) {
-        ((ComboBox) popup.requireWidget(id)).setSelection(selection);
+        popup.getController().get(id, ComboBox.class).setSelection(selection);
     }
 
     @Test

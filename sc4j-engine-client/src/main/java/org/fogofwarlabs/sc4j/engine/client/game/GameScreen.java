@@ -326,7 +326,7 @@ public final class GameScreen implements AutoCloseable {
         this.commandCard    = new CommandCard(this.translator, font, typeNames, resourceNames, capacityNames, COMMAND_COLUMNS, COMMAND_ROWS);
         this.queueRegion    = new Panel();
         this.waitingDialog  = network != null ? new WaitingDialog(network, font, theme) : null;
-        this.hud            = new UiLayer("hud", theme, (layer, widget) -> this.reportPress(), false);
+        this.hud            = new UiLayer("hud", theme, false);
 
         this.queuePanel      = null;
         this.queuePanelWidth = 0;
@@ -363,9 +363,10 @@ public final class GameScreen implements AutoCloseable {
         this.hud.add(this.selectionPanel);
         this.hud.add(this.queueRegion);
         this.hud.add(this.commandCard);
+        this.hud.getController().bindAll().onActivated(widget -> this.reportPress());
 
         if (this.waitingDialog != null) {
-            this.waitingDialog.setListener((layer, widget) -> this.reportPress());
+            this.waitingDialog.getController().bindAll().onActivated(widget -> this.reportPress());
         }
     }
 

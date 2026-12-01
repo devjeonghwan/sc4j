@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextCutUtils;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.ListModel;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.net.LatencyClass;
@@ -52,7 +51,7 @@ public final class TableBox extends Widget {
     private final @NotNull StringBuilder shownCell;
 
     /**
-     * Creates an empty {@link TableBox} instance built in code.
+     * Creates an empty {@link TableBox} instance.
      *
      * @param rowHeight    the height of one row, at least {@code 1}
      * @param columnShares the share of each column of the width left of the latency bars, in order, summing to at most {@code 1}
@@ -60,28 +59,6 @@ public final class TableBox extends Widget {
      * @param latencyShown whether the rows' latency bars show at the right
      */
     public TableBox(int rowHeight, float @NotNull [] columnShares, @NotNull List<@NotNull String> headers, boolean latencyShown) {
-        this.rowHeight    = rowHeight;
-        this.columnShares = columnShares.clone();
-        this.headers      = List.copyOf(headers);
-        this.latencyShown = latencyShown;
-
-        this.rows      = new ListModel<>();
-        this.shownCell = new StringBuilder();
-    }
-
-    /**
-     * Creates an empty {@link TableBox} instance.
-     *
-     * @param definition   the control definition
-     * @param rowHeight    the height of one row, at least {@code 1}
-     * @param columnShares the share of each column of the width left of the latency bars, in order, summing to at most {@code 1}
-     * @param headers      the header texts of the columns, or an empty list for a table without a header row
-     * @param latencyShown whether the rows' latency bars show at the right
-     */
-    public TableBox(@NotNull ControlDefinition definition, int rowHeight, float @NotNull [] columnShares, @NotNull List<@NotNull String> headers,
-                    boolean latencyShown) {
-        super(definition);
-
         this.rowHeight    = rowHeight;
         this.columnShares = columnShares.clone();
         this.headers      = List.copyOf(headers);

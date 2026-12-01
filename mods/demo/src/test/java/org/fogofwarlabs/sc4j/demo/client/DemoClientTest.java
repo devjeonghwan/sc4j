@@ -626,8 +626,8 @@ final class DemoClientTest {
             DemoSkin skin = setup.getDemo().getSkin();
             Faction faction = setup.getDemo().getContent().getFactions().get(SECOND_FACTION);
 
-            ((ComboBox) setup.requireWidget(GameSetupScene.FACTION_ID)).setSelection(SECOND_FACTION);
-            ((ComboBox) setup.requireWidget(GameSetupScene.OPPONENT_FACTION_ID)).setSelection(0);
+            setup.getController().get(GameSetupScene.FACTION_ID, ComboBox.class).setSelection(SECOND_FACTION);
+            setup.getController().get(GameSetupScene.OPPONENT_FACTION_ID, ComboBox.class).setSelection(0);
             scenario.press(Key.ENTER);
             scenario.runFrame();
             scenario.runFrame();

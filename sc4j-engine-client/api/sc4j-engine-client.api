@@ -2186,7 +2186,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.text.TextCutUtils {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.text.TextLayout {
-  public float draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, java.lang.String, float, float, org.fogofwarlabs.sc4j.engine.client.ui.definition.TextAlignment, int);
+  public float draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, java.lang.String, float, float, org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment, int);
   public float getWidth();
   public java.util.List<java.lang.String> wrap(java.lang.String);
   public org.fogofwarlabs.sc4j.engine.client.text.Font getFont();
@@ -2243,8 +2243,6 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.Button extends org.fogofwarl
   public final void setSelected(boolean);
   public final void setStyleKey(org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.ButtonStyle>);
   public org.fogofwarlabs.sc4j.engine.client.ui.Button(java.lang.String);
-  public org.fogofwarlabs.sc4j.engine.client.ui.Button(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition);
-  public static final java.lang.String SELECTED_ATTRIBUTE = "selected";
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> ICON_INSET;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> TEXT_INSET;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.ButtonStyle> STYLE;
@@ -2266,8 +2264,6 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.CheckBox extends org.fogofwa
   public final void setChecked(boolean);
   public final void setGroup(java.lang.String);
   public org.fogofwarlabs.sc4j.engine.client.ui.CheckBox(java.lang.String, boolean);
-  public org.fogofwarlabs.sc4j.engine.client.ui.CheckBox(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition, boolean);
-  public static final java.lang.String GROUP_ATTRIBUTE = "group";
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin<org.fogofwarlabs.sc4j.engine.client.ui.CheckBox>> SKIN;
 }
 
@@ -2289,7 +2285,6 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.ComboBox extends org.fogofwa
   public final void setEntries(java.util.List<java.lang.String>);
   public final void setSelection(int);
   public org.fogofwarlabs.sc4j.engine.client.ui.ComboBox(int);
-  public org.fogofwarlabs.sc4j.engine.client.ui.ComboBox(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition, int);
   public static final int NO_SELECTION = -1;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin<org.fogofwarlabs.sc4j.engine.client.ui.ComboBox>> SKIN;
 }
@@ -2305,7 +2300,28 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.Container extends org.fogofw
   public final void removeAll();
   public final void setLayout(org.fogofwarlabs.sc4j.engine.client.ui.Layout);
   public org.fogofwarlabs.sc4j.engine.client.ui.Container();
-  public org.fogofwarlabs.sc4j.engine.client.ui.Container(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.ui.DialogController {
+  public <W extends org.fogofwarlabs.sc4j.engine.client.ui.Widget> W get(int, java.lang.Class<W>);
+  public <W extends org.fogofwarlabs.sc4j.engine.client.ui.Widget> W get(java.lang.String, java.lang.Class<W>);
+  public <W extends org.fogofwarlabs.sc4j.engine.client.ui.Widget> org.fogofwarlabs.sc4j.engine.client.ui.DialogController$Binding<W> bind(W);
+  public <W extends org.fogofwarlabs.sc4j.engine.client.ui.Widget> org.fogofwarlabs.sc4j.engine.client.ui.DialogController$Binding<W> bind(int, java.lang.Class<W>);
+  public <W extends org.fogofwarlabs.sc4j.engine.client.ui.Widget> org.fogofwarlabs.sc4j.engine.client.ui.DialogController$Binding<W> bind(java.lang.String, java.lang.Class<W>);
+  public org.fogofwarlabs.sc4j.engine.client.ui.DialogController$Binding<org.fogofwarlabs.sc4j.engine.client.ui.Widget> bind(int);
+  public org.fogofwarlabs.sc4j.engine.client.ui.DialogController$Binding<org.fogofwarlabs.sc4j.engine.client.ui.Widget> bind(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.client.ui.DialogController$Binding<org.fogofwarlabs.sc4j.engine.client.ui.Widget> bindAll();
+  public void onCancelled(java.lang.Runnable);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.ui.DialogController$Binding<W extends org.fogofwarlabs.sc4j.engine.client.ui.Widget> {
+  public org.fogofwarlabs.sc4j.engine.client.ui.DialogController$Binding<W> onActivated(org.fogofwarlabs.sc4j.engine.client.ui.DialogController$Handler<? super W>);
+  public org.fogofwarlabs.sc4j.engine.client.ui.DialogController$Binding<W> onChanged(org.fogofwarlabs.sc4j.engine.client.ui.DialogController$Handler<? super W>);
+  public org.fogofwarlabs.sc4j.engine.client.ui.DialogController$Binding<W> onHovered(org.fogofwarlabs.sc4j.engine.client.ui.DialogController$Handler<? super W>);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.ui.DialogController$Handler<W extends org.fogofwarlabs.sc4j.engine.client.ui.Widget> {
+  public abstract void handle(W);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.ui.GridLayout implements org.fogofwarlabs.sc4j.engine.client.ui.Layout {
@@ -2319,7 +2335,6 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.GridLayout implements 
 public class org.fogofwarlabs.sc4j.engine.client.ui.Label extends org.fogofwarlabs.sc4j.engine.client.ui.Widget {
   protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   public org.fogofwarlabs.sc4j.engine.client.ui.Label(java.lang.String);
-  public org.fogofwarlabs.sc4j.engine.client.ui.Label(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition);
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin<org.fogofwarlabs.sc4j.engine.client.ui.Label>> SKIN;
 }
 
@@ -2357,7 +2372,6 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.ListBox extends org.fogofwar
   public final void setEntries(java.util.List<java.lang.String>);
   public final void setSelection(int);
   public org.fogofwarlabs.sc4j.engine.client.ui.ListBox(int);
-  public org.fogofwarlabs.sc4j.engine.client.ui.ListBox(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition, int);
   public static final int NO_SELECTION = -1;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin<org.fogofwarlabs.sc4j.engine.client.ui.ListBox>> SKIN;
 }
@@ -2369,7 +2383,6 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.Panel extends org.fogofwarla
   public final void setImage(org.fogofwarlabs.sc4j.engine.client.render.Texture);
   public final void setStyleKey(org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle>);
   public org.fogofwarlabs.sc4j.engine.client.ui.Panel();
-  public org.fogofwarlabs.sc4j.engine.client.ui.Panel(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition);
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle> STYLE;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin<org.fogofwarlabs.sc4j.engine.client.ui.Panel>> SKIN;
 }
@@ -2393,8 +2406,15 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.ScrollBar extends org.fogofw
   public final void setRange(int, int);
   public final void setValue(int);
   public org.fogofwarlabs.sc4j.engine.client.ui.ScrollBar();
-  public org.fogofwarlabs.sc4j.engine.client.ui.ScrollBar(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition);
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin<org.fogofwarlabs.sc4j.engine.client.ui.ScrollBar>> SKIN;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment> {
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment CENTER;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment LEFT;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment RIGHT;
+  public static org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment[] values();
 }
 
 public class org.fogofwarlabs.sc4j.engine.client.ui.TextInput extends org.fogofwarlabs.sc4j.engine.client.ui.Widget {
@@ -2406,8 +2426,6 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.TextInput extends org.fogofw
   public boolean isPressable();
   public final int getCursor();
   public org.fogofwarlabs.sc4j.engine.client.ui.TextInput(int);
-  public org.fogofwarlabs.sc4j.engine.client.ui.TextInput(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition);
-  public static final java.lang.String MAXIMUM_LENGTH_ATTRIBUTE = "maximumLength";
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin<org.fogofwarlabs.sc4j.engine.client.ui.TextInput>> SKIN;
   public void setText(java.lang.String);
 }
@@ -2446,8 +2464,8 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.UiLayer extends org.fogofwar
   public final int getMinimumHeight();
   public final int getMinimumWidth();
   public final int getModifiers();
-  public final java.lang.String getName();
   public final java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.Widget> getAllWidgets();
+  public final org.fogofwarlabs.sc4j.engine.client.ui.DialogController getController();
   public final org.fogofwarlabs.sc4j.engine.client.ui.UiLayer$Placement getPlacement();
   public final org.fogofwarlabs.sc4j.engine.client.ui.Widget findSolidAt(float, float);
   public final org.fogofwarlabs.sc4j.engine.client.ui.Widget getFocused();
@@ -2462,13 +2480,13 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.UiLayer extends org.fogofwar
   public final void press(org.fogofwarlabs.sc4j.engine.client.ui.Widget, float, float);
   public final void setFocused(org.fogofwarlabs.sc4j.engine.client.ui.Widget);
   public final void setHovered(org.fogofwarlabs.sc4j.engine.client.ui.Widget);
-  public final void setListener(org.fogofwarlabs.sc4j.engine.client.ui.UiListener);
   public final void setMargin(float);
   public final void setPlacement(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer$Placement);
   public final void setPosition(float, float);
   public final void setTheme(org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme);
-  public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer(java.lang.String, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, org.fogofwarlabs.sc4j.engine.client.ui.UiListener, boolean);
+  public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer(java.lang.String, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, boolean);
   public org.fogofwarlabs.sc4j.engine.client.ui.Widget findWidget(int);
+  public org.fogofwarlabs.sc4j.engine.client.ui.Widget findWidget(java.lang.String);
   public org.fogofwarlabs.sc4j.engine.client.ui.Widget findWidgetAt(float, float);
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Integer> MODAL_BACKDROP_COLOR;
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas);
@@ -2500,19 +2518,13 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack {
   public void push(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer);
 }
 
-public interface org.fogofwarlabs.sc4j.engine.client.ui.UiListener {
-  public abstract void onActivated(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer, org.fogofwarlabs.sc4j.engine.client.ui.Widget);
-  public default void onCancelled(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer);
-  public default void onHovered(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer, org.fogofwarlabs.sc4j.engine.client.ui.Widget);
-}
-
 public abstract class org.fogofwarlabs.sc4j.engine.client.ui.Widget {
   protected abstract void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   protected boolean onPressed(float, float);
   protected boolean onReleased(float, float);
+  protected final void reportChanged();
   protected org.fogofwarlabs.sc4j.engine.client.ui.Widget();
   protected org.fogofwarlabs.sc4j.engine.client.ui.Widget(java.lang.String);
-  protected org.fogofwarlabs.sc4j.engine.client.ui.Widget(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition);
   protected void drawOverlay(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   protected void onBoundsChanged();
   protected void onDragged(float, float);
@@ -2547,11 +2559,11 @@ public abstract class org.fogofwarlabs.sc4j.engine.client.ui.Widget {
   public final int getHotkey();
   public final int getId();
   public final int getTextColor(org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme);
+  public final java.lang.String getName();
   public final java.lang.String getText();
   public final org.fogofwarlabs.sc4j.engine.client.ui.Container getParent();
+  public final org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment getTextAlignment();
   public final org.fogofwarlabs.sc4j.engine.client.ui.UiLayer getLayer();
-  public final org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition getDefinition();
-  public final org.fogofwarlabs.sc4j.engine.client.ui.definition.TextAlignment getTextAlignment();
   public final void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   public final void drawText(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, java.lang.String, float, float, float, float, int);
   public final void setBounds(float, float, float, float);
@@ -2560,17 +2572,12 @@ public abstract class org.fogofwarlabs.sc4j.engine.client.ui.Widget {
   public final void setEnabled(boolean);
   public final void setHotkey(int);
   public final void setId(int);
-  public final void setTextAlignment(org.fogofwarlabs.sc4j.engine.client.ui.definition.TextAlignment);
+  public final void setName(java.lang.String);
+  public final void setTextAlignment(org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment);
   public final void setVisible(boolean);
   public org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme getTheme();
   public static final int NO_HOTKEY = -1;
   public static final int NO_ID = -1;
-  public static final java.lang.String CANCEL_ATTRIBUTE = "cancel";
-  public static final java.lang.String DEFAULT_ATTRIBUTE = "default";
-  public static final java.lang.String DISABLED_ATTRIBUTE = "disabled";
-  public static final java.lang.String HIDDEN_ATTRIBUTE = "hidden";
-  public static final java.lang.String HOTKEY_ATTRIBUTE = "hotkey";
-  public static final java.lang.String TRUE_VALUE = "true";
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> FIELD_PADDING;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> FRAME_THICKNESS;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Integer> BACKGROUND_COLOR;
@@ -2597,45 +2604,102 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.WidgetDrawException ex
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition {
+  public <T> T find(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<T>);
+  public <T> T get(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<T>, T);
   public int getHeight();
   public int getId();
   public int getWidth();
   public int getX();
   public int getY();
+  public java.lang.String getName();
   public java.lang.String getText();
   public java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition> getChildren();
-  public java.util.Map<java.lang.String, java.lang.String> getAttributes();
-  public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition(int, org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind, int, int, int, int, java.lang.String, org.fogofwarlabs.sc4j.engine.client.ui.definition.TextAlignment, org.fogofwarlabs.sc4j.engine.resource.ResourceKey, java.util.Map<java.lang.String, java.lang.String>, java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition>);
+  public java.util.Set<org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<?>> getProperties();
+  public org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment getTextAlignment();
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition$Builder toBuilder();
   public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind getKind();
-  public org.fogofwarlabs.sc4j.engine.client.ui.definition.TextAlignment getTextAlignment();
-  public org.fogofwarlabs.sc4j.engine.resource.ResourceKey getImage();
+  public static org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition$Builder builder(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind> {
-  public static final org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind ANIMATION;
+public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition$Builder {
+  public <T> org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition$Builder set(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<T>, T);
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition build();
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition$Builder addChild(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition);
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition$Builder setBounds(int, int, int, int);
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition$Builder setId(int);
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition$Builder setName(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition$Builder setText(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition$Builder setTextAlignment(org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind {
+  public boolean declares(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<?>);
+  public java.lang.String getName();
+  public java.lang.String toString();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<?>> getProperties();
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind(java.lang.String, java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<?>>, org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactory);
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<?> findProperty(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactory getFactory();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKindRegistry {
+  public java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind> getKinds();
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind find(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKindRegistry();
+  public static org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKindRegistry createStandard();
+  public void register(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKinds {
+  public static final java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind> ENGINE_KINDS;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind BUTTON;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind CHECK_BOX;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind COMBO_BOX;
-  public static final org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind CUSTOM;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind LABEL;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind LIST_BOX;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind OPTION_BUTTON;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind PANEL;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind SCROLL_BAR;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind TEXT_INPUT;
-  public static org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind[] values();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.DefaultWidgetFactory implements org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactory {
-  public org.fogofwarlabs.sc4j.engine.client.ui.Widget createWidget(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition);
-  public org.fogofwarlabs.sc4j.engine.client.ui.definition.DefaultWidgetFactory(int);
+public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperties {
+  public static final java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<?>> COMMON;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<java.lang.Boolean> CANCEL;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<java.lang.Boolean> DEFAULT;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<java.lang.Boolean> DISABLED;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<java.lang.Boolean> HIDDEN;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<java.lang.Boolean> SELECTED;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<java.lang.Integer> HOTKEY;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<java.lang.Integer> MAXIMUM_LENGTH;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<java.lang.String> GROUP;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<org.fogofwarlabs.sc4j.engine.resource.ResourceKey> IMAGE;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<T> {
+  public T read(java.lang.Object, java.lang.String) throws java.io.IOException;
+  public java.lang.Class<T> getType();
+  public java.lang.String getName();
+  public java.lang.String toString();
+  public static <T> org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<T> of(java.lang.String, java.lang.Class<T>, org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty$Codec<T>);
+  public static org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<java.lang.Boolean> ofBoolean(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<java.lang.Integer> ofCharacter(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<java.lang.Integer> ofInt(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty<java.lang.String> ofText(java.lang.String);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperty$Codec<T> {
+  public abstract T read(java.lang.Object, java.lang.String) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogBuilder {
-  public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer build(org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, org.fogofwarlabs.sc4j.engine.client.ui.UiListener, boolean);
-  public org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogBuilder(org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactory);
-  public void fill(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer, org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition);
+  public int getRowHeight();
+  public org.fogofwarlabs.sc4j.engine.client.render.Texture loadImage(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer build(org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, boolean) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.client.ui.Widget buildWidget(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogBuilder(int);
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogBuilder(int, org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer);
+  public void fill(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer, org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition {
@@ -2646,20 +2710,37 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefin
   public java.lang.String getName();
   public java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition> getControls();
   public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition findControl(int);
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition findControl(java.lang.String);
   public org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition(java.lang.String, int, int, int, int, java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition>);
-  public static org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition read(org.fogofwarlabs.sc4j.engine.resource.RawFile, java.lang.String) throws java.io.IOException;
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.TextAlignment extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.ui.definition.TextAlignment> {
-  public static final org.fogofwarlabs.sc4j.engine.client.ui.definition.TextAlignment CENTER;
-  public static final org.fogofwarlabs.sc4j.engine.client.ui.definition.TextAlignment LEFT;
-  public static final org.fogofwarlabs.sc4j.engine.client.ui.definition.TextAlignment RIGHT;
-  public static org.fogofwarlabs.sc4j.engine.client.ui.definition.TextAlignment valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.client.ui.definition.TextAlignment[] values();
+public interface org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogFormat {
+  public abstract java.lang.String getFileSuffix();
+  public abstract java.lang.String getName();
+  public abstract org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition read(org.fogofwarlabs.sc4j.engine.resource.RawFile, java.lang.String, org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKindRegistry) throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogFormatRegistry {
+  public java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogFormat> getFormats();
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition read(org.fogofwarlabs.sc4j.engine.resource.RawFile, java.lang.String, org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKindRegistry) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogFormat find(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogFormat findForFile(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogFormatRegistry();
+  public static org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogFormatRegistry createStandard();
+  public void register(org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogFormat);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.JsonDialogFormat implements org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogFormat {
+  public java.lang.String getFileSuffix();
+  public java.lang.String getName();
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition read(org.fogofwarlabs.sc4j.engine.resource.RawFile, java.lang.String, org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKindRegistry) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.client.ui.definition.JsonDialogFormat();
+  public static final java.lang.String FILE_SUFFIX = ".json";
+  public static final java.lang.String NAME = "sc4j-json";
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactory {
-  public abstract org.fogofwarlabs.sc4j.engine.client.ui.Widget createWidget(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition);
+  public abstract org.fogofwarlabs.sc4j.engine.client.ui.Widget createWidget(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition, org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogBuilder) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.ui.model.CheckModel {

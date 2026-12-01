@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.engine.client.ui;
 
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.ListModel;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
@@ -14,7 +13,7 @@ import java.util.List;
 /**
  * Lists entries in rows of a fixed height to select one from, on a {@link ListModel}: a press selects the row under it, Up and Down move the
  * selection by one, Page Up and Page Down by the shown rows less one, Home and End to the ends, and the wheel scrolls. The selection stays
- * visible when it moves. Its look is the theme's {@link #SKIN}.
+ * visible when it moves, and a selection the user moves is reported ({@link #reportChanged}). Its look is the theme's {@link #SKIN}.
  */
 public class ListBox extends Widget {
     /**
@@ -57,24 +56,11 @@ public class ListBox extends Widget {
     private final @NotNull ListModel<String> model;
 
     /**
-     * Creates an empty {@link ListBox} instance built in code.
+     * Creates an empty {@link ListBox} instance.
      *
      * @param rowHeight the height of one row, at least {@code 1}
      */
     public ListBox(int rowHeight) {
-        this.rowHeight = rowHeight;
-        this.model     = new ListModel<>();
-    }
-
-    /**
-     * Creates an empty {@link ListBox} instance.
-     *
-     * @param definition the control definition
-     * @param rowHeight  the height of one row, at least {@code 1}
-     */
-    public ListBox(@NotNull ControlDefinition definition, int rowHeight) {
-        super(definition);
-
         this.rowHeight = rowHeight;
         this.model     = new ListModel<>();
     }
@@ -158,7 +144,10 @@ public class ListBox extends Widget {
      */
     @Override
     protected boolean onPressed(float x, float y) {
+        int selection = this.model.getSelection();
+
         this.model.selectAt(y, this.rowHeight, this.getVisibleRowCount());
+        this.reportChange(selection);
 
         return false;
     }
@@ -194,6 +183,8 @@ public class ListBox extends Widget {
      */
     @Override
     public boolean handleKey(@NotNull UiKey key) {
+        int selection = this.model.getSelection();
+
         switch (key) {
             case UP, DOWN -> this.model.step(key == UiKey.DOWN, this.getVisibleRowCount());
             case HOME, END, PAGE_UP, PAGE_DOWN -> this.model.moveSelection(key, this.getVisibleRowCount());
@@ -202,7 +193,15 @@ public class ListBox extends Widget {
             }
         }
 
+        this.reportChange(selection);
+
         return true;
+    }
+
+    private void reportChange(int previousSelection) {
+        if (this.model.getSelection() != previousSelection) {
+            this.reportChanged();
+        }
     }
 
     /**

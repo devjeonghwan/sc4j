@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.engine.client.ui;
 
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.ComboBoxModel;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
@@ -14,8 +13,8 @@ import java.util.List;
 /**
  * Shows the selected entry and opens a list below itself to select another, on a {@link ComboBoxModel}: a press on the closed box opens the
  * list. While the list is open it takes the next press first, wherever it lands: a press on a row selects it, and the press's release closes
- * the list. Up and Down move the selection; Enter opens or closes the list, and losing the focus closes it. Its look is the theme's
- * {@link #SKIN}, the open list its overlay.
+ * the list. Up and Down move the selection; Enter opens or closes the list, and losing the focus closes it. A selection the user moves is
+ * reported ({@link #reportChanged}). Its look is the theme's {@link #SKIN}, the open list its overlay.
  */
 public class ComboBox extends Widget {
     /**
@@ -122,27 +121,11 @@ public class ComboBox extends Widget {
     private boolean selectionChanged;
 
     /**
-     * Creates an empty, closed {@link ComboBox} instance built in code.
+     * Creates an empty, closed {@link ComboBox} instance.
      *
      * @param rowHeight the height of one row of the open list, at least {@code 1}
      */
     public ComboBox(int rowHeight) {
-        this.rowHeight = rowHeight;
-        this.model     = new ComboBoxModel<>();
-
-        this.listPressed      = false;
-        this.selectionChanged = false;
-    }
-
-    /**
-     * Creates an empty, closed {@link ComboBox} instance.
-     *
-     * @param definition the control definition
-     * @param rowHeight  the height of one row of the open list, at least {@code 1}
-     */
-    public ComboBox(@NotNull ControlDefinition definition, int rowHeight) {
-        super(definition);
-
         this.rowHeight = rowHeight;
         this.model     = new ComboBoxModel<>();
 
@@ -243,6 +226,10 @@ public class ComboBox extends Widget {
             int item = this.model.findItem(x, y - this.getHeight(), this.getWidth(), this.rowHeight);
 
             this.selectionChanged = this.model.chooseItem(item);
+
+            if (this.selectionChanged) {
+                this.reportChanged();
+            }
         } else {
             this.model.setOpen(true);
         }
@@ -298,7 +285,13 @@ public class ComboBox extends Widget {
             return false;
         }
 
+        int selection = this.model.getSelection();
+
         this.model.step(key == UiKey.DOWN);
+
+        if (this.model.getSelection() != selection) {
+            this.reportChanged();
+        }
 
         return true;
     }

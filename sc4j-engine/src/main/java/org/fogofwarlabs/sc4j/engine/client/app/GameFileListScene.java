@@ -1,17 +1,17 @@
 package org.fogofwarlabs.sc4j.engine.client.app;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.community.TableBox;
 import org.fogofwarlabs.sc4j.engine.client.community.TableRow;
 import org.fogofwarlabs.sc4j.engine.client.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.ui.Button;
+import org.fogofwarlabs.sc4j.engine.client.ui.DialogController;
 import org.fogofwarlabs.sc4j.engine.client.ui.Label;
 import org.fogofwarlabs.sc4j.engine.client.ui.Panel;
+import org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.TextAlignment;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
@@ -250,8 +250,7 @@ public final class GameFileListScene implements ClientScene {
         this.tickRate = tickRate;
         this.listener = listener;
 
-        this.layer       = new UiLayer(title, theme, (owner, widget) -> {
-        }, false);
+        this.layer       = new UiLayer(title, theme, false);
         this.table       = new TableBox(rowHeight, COLUMN_SHARES, HEADERS, false);
         this.entries     = new ArrayList<>();
         this.backdrop    = null;
@@ -261,11 +260,9 @@ public final class GameFileListScene implements ClientScene {
 
         open.setTextAlignment(TextAlignment.CENTER);
         open.setDefault(true);
-        open.setListener((button, modifiers) -> this.openSelected());
 
         back.setTextAlignment(TextAlignment.CENTER);
         back.setCancel(true);
-        back.setListener((button, modifiers) -> listener.onCancelled());
 
         panel.setBounds(0, 0, WIDTH, HEIGHT);
         panel.add(place(shownTitle, TITLE_ID, MARGIN, MARGIN, innerWidth, LINE_HEIGHT));
@@ -276,6 +273,8 @@ public final class GameFileListScene implements ClientScene {
 
         this.layer.setBounds(0, 0, WIDTH, HEIGHT);
         this.layer.add(panel);
+        this.layer.getController().bind(open).onActivated(button -> this.openSelected());
+        this.layer.getController().bind(back).onActivated(button -> listener.onCancelled());
     }
 
     /**
@@ -354,8 +353,11 @@ public final class GameFileListScene implements ClientScene {
 
         this.table.setRows(rows);
         this.table.setSelection(this.entries.isEmpty() ? TableBox.NO_SELECTION : 0);
-        this.requireWidget(STATUS_ID).setText(this.entries.isEmpty() ? "Nothing stored yet." : this.entries.size() + " stored.");
-        this.requireWidget(OPEN_ID).setEnabled(!this.entries.isEmpty());
+
+        DialogController controller = this.layer.getController();
+
+        controller.get(STATUS_ID, Label.class).setText(this.entries.isEmpty() ? "Nothing stored yet." : this.entries.size() + " stored.");
+        controller.get(OPEN_ID, Button.class).setEnabled(!this.entries.isEmpty());
     }
 
     /**
@@ -430,15 +432,4 @@ public final class GameFileListScene implements ClientScene {
             this.listener.onChosen(entry);
         }
     }
-
-    private @NotNull Widget requireWidget(int id) {
-        Widget widget = this.layer.findWidget(id);
-
-        if (widget == null) {
-            throw Exceptions.newIllegalStateException("The list layer has no widget {0}.", id);
-        }
-
-        return widget;
-    }
-
 }

@@ -116,8 +116,8 @@ final class DemoGameScreenTest {
 
         GameSetupScene setup = Assertions.assertInstanceOf(GameSetupScene.class, scenario.getScene());
 
-        ((ComboBox) setup.requireWidget(GameSetupScene.FACTION_ID)).setSelection(factionIndex);
-        ((ComboBox) setup.requireWidget(GameSetupScene.OPPONENT_FACTION_ID)).setSelection(1 - factionIndex);
+        setup.getController().get(GameSetupScene.FACTION_ID, ComboBox.class).setSelection(factionIndex);
+        setup.getController().get(GameSetupScene.OPPONENT_FACTION_ID, ComboBox.class).setSelection(1 - factionIndex);
         scenario.press(Key.ENTER);
         scenario.runFrame();
         scenario.runFrame();

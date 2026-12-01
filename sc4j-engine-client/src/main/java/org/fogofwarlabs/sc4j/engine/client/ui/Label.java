@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.ui;
 
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin;
@@ -24,21 +23,12 @@ public class Label extends Widget {
 
 
     /**
-     * Creates a {@link Label} instance built in code with a text.
+     * Creates a {@link Label} instance with a text.
      *
      * @param text the text
      */
     public Label(@NotNull String text) {
         super(text);
-    }
-
-    /**
-     * Creates a {@link Label} instance.
-     *
-     * @param definition the control definition
-     */
-    public Label(@NotNull ControlDefinition definition) {
-        super(definition);
     }
 
 

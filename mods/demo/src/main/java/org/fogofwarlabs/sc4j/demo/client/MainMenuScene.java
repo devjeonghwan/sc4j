@@ -13,6 +13,8 @@ import org.fogofwarlabs.sc4j.engine.client.app.GameFileEntry;
 import org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene;
 import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
+import org.fogofwarlabs.sc4j.engine.client.ui.DialogController;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.mod.JoinTarget;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
@@ -130,6 +132,25 @@ public final class MainMenuScene extends DemoMenuScene implements GameFileListSc
     }
 
     /**
+     * Called when the scene opened and its dialog is built: fills the dialog's controls and binds their handlers in its controller
+     * ({@link #getController}). The default does nothing.
+     * <p>
+     * Binds each button to the screen it starts, the options popup or the end of the client.
+     */
+    @Override
+    protected void onOpened() {
+        DemoClient demo = this.getDemo();
+        SceneSwitcher scenes = demo.getClient().getScenes();
+        DialogController controller = this.getController();
+
+        controller.bind(START_ID).onActivated(button -> scenes.replace(new GameSetupScene(demo, this)));
+        controller.bind(REPLAYS_ID).onActivated(button -> this.showReplays());
+        controller.bind(NETWORK_ID).onActivated(button -> scenes.replace(new NetworkScene(demo, this, DemoNetworkSettings.DEFAULTS)));
+        controller.bind(OPTIONS_ID).onActivated(button -> this.openOptions());
+        controller.bind(QUIT_ID).onActivated(button -> demo.getClient().requestQuit());
+    }
+
+    /**
      * Draws over the screen after the dialog.
      * <p>
      * Draws the first faction's emblem left of the menu and the second faction's right of it.
@@ -170,41 +191,23 @@ public final class MainMenuScene extends DemoMenuScene implements GameFileListSc
         this.show();
     }
 
-    /**
-     * Called when a control of the dialog is activated.
-     * <p>
-     * Starts the screen of the pressed button, or asks the client to end.
-     *
-     * @param id the id of the activated control
-     */
-    @Override
-    protected void onActivated(int id) {
+    private void showReplays() {
         DemoClient demo = this.getDemo();
+        GameFileListScene replays = GameFileListScene.createReplayList("Replays", demo.getTheme(), DemoClient.REPLAY_FOLDER, DemoRules.TICK_RATE,
+                                                                       this);
 
-        switch (id) {
-            case START_ID -> demo.getClient().getScenes().replace(new GameSetupScene(demo, this));
-            case REPLAYS_ID -> {
-                GameFileListScene replays = GameFileListScene.createReplayList("Replays", demo.getTheme(), DemoClient.REPLAY_FOLDER,
-                                                                               DemoRules.TICK_RATE, this);
+        replays.setBackdrop(surface -> demo.getSkin().drawScreen(surface, DemoSkin.MENU_BACKGROUND));
+        replays.setPlayerNames(DemoClient::getSlotName);
+        demo.getClient().getScenes().replace(replays);
+    }
 
-                replays.setBackdrop(surface -> demo.getSkin().drawScreen(surface, DemoSkin.MENU_BACKGROUND));
-                replays.setPlayerNames(DemoClient::getSlotName);
-                demo.getClient().getScenes().replace(replays);
-            }
-            case NETWORK_ID -> demo.getClient().getScenes().replace(new NetworkScene(demo, this, DemoNetworkSettings.DEFAULTS));
-            case OPTIONS_ID -> {
-                try {
-                    OptionsPopup.open(demo, () -> {
-                        // The menu shows nothing that the options change.
-                    });
-                } catch (IOException exception) {
-                    LOGGER.warning("OPTIONS: {0}", exception.getMessage());
-                }
-            }
-            case QUIT_ID -> demo.getClient().requestQuit();
-            default -> {
-                // Labels and the panel do nothing.
-            }
+    private void openOptions() {
+        try {
+            OptionsPopup.open(this.getDemo(), () -> {
+                // The menu shows nothing that the options change.
+            });
+        } catch (IOException exception) {
+            LOGGER.warning("OPTIONS: {0}", exception.getMessage());
         }
     }
 

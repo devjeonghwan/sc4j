@@ -2,8 +2,6 @@ package org.fogofwarlabs.sc4j.engine.client.ui;
 
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.TextAlignment;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
@@ -13,54 +11,28 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Holds one element of the interface: its bounds relative to its parent {@link Container}, whether it is shown, enabled, hovered, pressed and
  * focused, its text, hotkey and the default and cancel flags, and draws it in a {@link Theme}. The single base of every widget: dialog controls,
- * HUD panels and a game's own widgets.
+ * HUD panels and a game's own widgets. A widget is built and set up in code; it knows no file model. A dialog file ({@code ui.definition}) is
+ * one way to set widgets up, through the same setters.
  * <p>
  * The {@link UiLayer} at the root of the tree routes input to its widgets: a widget says through {@link #isPressable}, {@link #isFocusable},
  * {@link #isSolid} and {@link #contains} what it takes, and acts through {@link #onPressed}, {@link #onDragged}, {@link #onReleased},
  * {@link #onPointerMoved}, {@link #onFocusLost}, {@link #activate} (a released press, Enter or its hotkey), {@link #handleKey},
- * {@link #handleCharacter} and {@link #handleWheel}. Positions a widget receives are relative to its own left and top edges.
+ * {@link #handleCharacter} and {@link #handleWheel}. Positions a widget receives are relative to its own left and top edges. A widget whose
+ * value the user changes reports it ({@link #reportChanged}); the layer's {@link DialogController} hands activations, changes and hovers to the
+ * handlers bound to the widget, by the widget itself, its id ({@link #getId}) or its name ({@link #getName}).
  * <p>
  * A widget draws through {@link #drawWidget}; the engine's widgets draw through the {@link org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin}
  * their theme gives under their skin key, so a game restyles them without subclassing. The style keys of this class are shared by every
  * widget: the font, the text colours, the fill, frame, focus and selection colours, and the field and selection boxes. A widget whose look reads
  * resources that can fail reports the failure as a {@link WidgetDrawException}.
- * <p>
- * A widget built from a dialog definition ({@link org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogBuilder}) keeps it
- * ({@link #getDefinition}); the definition's attributes {@value #HOTKEY_ATTRIBUTE}, {@value #DEFAULT_ATTRIBUTE}, {@value #CANCEL_ATTRIBUTE},
- * {@value #HIDDEN_ATTRIBUTE} and {@value #DISABLED_ATTRIBUTE} set the hotkey, the default and cancel flags and the initial visibility and
- * enablement.
  */
 public abstract class Widget {
-    /**
-     * The attribute naming the hotkey character of a widget, a character of the localized dialog.
-     */
-    public static final @NotNull String HOTKEY_ATTRIBUTE = "hotkey";
-    /**
-     * The attribute ({@value #TRUE_VALUE}) of the widget Enter activates when no focused widget takes it.
-     */
-    public static final @NotNull String DEFAULT_ATTRIBUTE = "default";
-    /**
-     * The attribute ({@value #TRUE_VALUE}) of the widget Escape activates.
-     */
-    public static final @NotNull String CANCEL_ATTRIBUTE = "cancel";
-    /**
-     * The attribute ({@value #TRUE_VALUE}) of a widget that starts hidden.
-     */
-    public static final @NotNull String HIDDEN_ATTRIBUTE = "hidden";
-    /**
-     * The attribute ({@value #TRUE_VALUE}) of a widget that starts disabled.
-     */
-    public static final @NotNull String DISABLED_ATTRIBUTE = "disabled";
-    /**
-     * The value of a set flag attribute.
-     */
-    public static final @NotNull String TRUE_VALUE = "true";
     /**
      * The hotkey of a widget without one.
      */
     public static final int NO_HOTKEY = -1;
     /**
-     * The id of a widget built in code, without a definition id.
+     * The id of a widget without id.
      */
     public static final int NO_ID = -1;
 
@@ -194,13 +166,9 @@ public abstract class Widget {
         return Math.max(minimum, theme.getSize(FIELD_PADDING));
     }
 
-    private static boolean isFlagSet(@NotNull ControlDefinition definition, @NotNull String attribute) {
-        return TRUE_VALUE.equals(definition.getAttributes().get(attribute));
-    }
 
-
-    private final @Nullable ControlDefinition definition;
     private int id;
+    private @Nullable String name;
 
     private @Nullable Container parent;
 
@@ -222,20 +190,20 @@ public abstract class Widget {
     private boolean focused;
 
     /**
-     * Creates a {@link Widget} instance built in code: without id, at the origin with no size, shown and enabled, without text and hotkey.
+     * Creates a {@link Widget} instance without id, name and text, at the origin with no size, shown and enabled, without hotkey.
      */
     protected Widget() {
         this("");
     }
 
     /**
-     * Creates a {@link Widget} instance built in code with a text: without id, at the origin with no size, shown and enabled, without hotkey.
+     * Creates a {@link Widget} instance with a text: without id and name, at the origin with no size, shown and enabled, without hotkey.
      *
      * @param text the text the widget shows
      */
     protected Widget(@NotNull String text) {
-        this.definition = null;
-        this.id         = NO_ID;
+        this.id   = NO_ID;
+        this.name = null;
 
         this.parent = null;
 
@@ -258,58 +226,36 @@ public abstract class Widget {
     }
 
     /**
-     * Creates a {@link Widget} instance in the state a control definition gives: its id, bounds, text, alignment, hotkey and flags.
-     *
-     * @param definition the control definition
-     */
-    protected Widget(@NotNull ControlDefinition definition) {
-        String definedText = definition.getText();
-        String definedHotkey = definition.getAttributes().get(HOTKEY_ATTRIBUTE);
-
-        this.definition = definition;
-        this.id         = definition.getId();
-
-        this.parent = null;
-
-        this.x      = definition.getX();
-        this.y      = definition.getY();
-        this.width  = definition.getWidth();
-        this.height = definition.getHeight();
-
-        this.visible       = !isFlagSet(definition, HIDDEN_ATTRIBUTE);
-        this.enabled       = !isFlagSet(definition, DISABLED_ATTRIBUTE);
-        this.text          = definedText == null ? "" : definedText;
-        this.textAlignment = definition.getTextAlignment();
-        this.hotkey        = definedHotkey == null || definedHotkey.isEmpty() ? NO_HOTKEY : definedHotkey.codePointAt(0);
-        this.defaultWidget = isFlagSet(definition, DEFAULT_ATTRIBUTE);
-        this.cancelWidget  = isFlagSet(definition, CANCEL_ATTRIBUTE);
-
-        this.hovered = false;
-        this.pressed = false;
-        this.focused = false;
-    }
-
-    /**
-     * @return the control definition the widget was built from, or {@code null} for a widget built in code
-     */
-    public final @Nullable ControlDefinition getDefinition() {
-        return this.definition;
-    }
-
-    /**
-     * @return the widget's id (its definition's id), or {@link #NO_ID}
+     * @return the widget's id, or {@link #NO_ID}
      */
     public final int getId() {
         return this.id;
     }
 
     /**
-     * Sets the widget's id, for content that finds widgets by id ({@link UiLayer#findWidget}).
+     * Sets the widget's id, for content that finds widgets by id ({@link UiLayer#findWidget(int)}, {@link DialogController#bind(int)}).
      *
      * @param id the id, or {@link #NO_ID}
      */
     public final void setId(int id) {
         this.id = id;
+    }
+
+    /**
+     * @return the widget's name, or {@code null} for a widget without name
+     */
+    public final @Nullable String getName() {
+        return this.name;
+    }
+
+    /**
+     * Sets the widget's name, for content that finds widgets by name ({@link UiLayer#findWidget(String)},
+     * {@link DialogController#bind(String)}).
+     *
+     * @param name the name, or {@code null} for none
+     */
+    public final void setName(@Nullable String name) {
+        this.name = name;
     }
 
     /**
@@ -703,6 +649,18 @@ public abstract class Widget {
      * @param replaced the replaced widget, no longer in the layer
      */
     protected void onReplacing(@NotNull Widget replaced) {
+    }
+
+    /**
+     * Reports that the user changed the widget's value, for example a toggled check box or another selected entry: the layer's
+     * {@link DialogController} hands it to the change handlers bound to the widget. A widget outside a layer reports nothing.
+     */
+    protected final void reportChanged() {
+        UiLayer layer = this.getLayer();
+
+        if (layer != null) {
+            layer.getController().reportChanged(this);
+        }
     }
 
     /**

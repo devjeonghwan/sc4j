@@ -19,13 +19,14 @@ import java.util.List;
  * A left press goes to the topmost shown, enabled widget that takes presses at the pointer (an open list first) and focuses it when it takes the
  * focus; its release on the same widget activates it. A press of another button on a solid widget ({@link Widget#isSolid}) is taken without an
  * action. Keys and characters go to the focused widget first. Tab moves the focus through the focusable widgets in drawing order; Enter activates
- * the focused widget, else the default widget; Escape activates the cancel widget, else reports {@link UiListener#onCancelled}; a typed hotkey
- * activates the first widget with it. Activations, and each widget the pointer moves onto, are reported to the {@link UiListener}. A modal layer
- * takes all pointer input and every key while it is on a stack.
+ * the focused widget, else the default widget; Escape activates the cancel widget, else reports a cancel; a typed hotkey activates the first
+ * widget with it. Activations, value changes, each widget the pointer moves onto and cancels go to the layer's {@link DialogController}
+ * ({@link #getController}), which runs the handlers bound to them. A modal layer takes all pointer input and every key while it is on a stack.
  * <p>
  * A game whose layers follow other rules extends this class: {@link #findWidgetAt} chooses the widget a press or the pointer goes to and
  * {@link #isFocusedOnPress} whether a press moves the focus; its own key routing can replace {@link #handleKey} and {@link #handleCharacter}.
- * Widgets are addressed as objects; {@link #findWidget(int)} finds one by id, for content that names widgets by id.
+ * Widgets are addressed as objects; {@link #findWidget(int)} and {@link #findWidget(String)} find one by id or name, for content that names
+ * widgets.
  */
 public class UiLayer extends Container {
     /**
@@ -53,13 +54,12 @@ public class UiLayer extends Container {
         FILL
     }
 
-    private final @NotNull String name;
     private final boolean modal;
     private @NotNull Placement placement;
     private float margin;
 
     private @NotNull Theme theme;
-    private @NotNull UiListener listener;
+    private final @NotNull DialogController controller;
 
     private @Nullable Widget hovered;
     private @Nullable Widget pressed;
@@ -67,33 +67,27 @@ public class UiLayer extends Container {
     private int modifiers;
 
     /**
-     * Creates an empty {@link UiLayer} instance at the origin with the fixed placement.
+     * Creates an empty {@link UiLayer} instance at the origin with the fixed placement and a controller without bindings.
      *
-     * @param name     the layer name, for diagnostics
-     * @param theme    the theme its widgets draw in
-     * @param listener the receiver of activations
-     * @param modal    {@code true} if the layer takes all input while on a stack
+     * @param name  the layer name, its widget name ({@link #getName}), for diagnostics
+     * @param theme the theme its widgets draw in
+     * @param modal {@code true} if the layer takes all input while on a stack
      */
-    public UiLayer(@NotNull String name, @NotNull Theme theme, @NotNull UiListener listener, boolean modal) {
-        this.name      = name;
+    @SuppressWarnings("this-escape")
+    public UiLayer(@NotNull String name, @NotNull Theme theme, boolean modal) {
         this.modal     = modal;
         this.placement = Placement.FIXED;
         this.margin    = 0;
 
-        this.theme    = theme;
-        this.listener = listener;
+        this.theme      = theme;
+        this.controller = new DialogController(this);
 
         this.hovered   = null;
         this.pressed   = null;
         this.focused   = null;
         this.modifiers = 0;
-    }
 
-    /**
-     * @return the layer name, for diagnostics
-     */
-    public final @NotNull String getName() {
-        return this.name;
+        this.setName(name);
     }
 
     /**
@@ -167,12 +161,10 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Sets the receiver of activations.
-     *
-     * @param listener the listener
+     * @return the controller that runs the handlers bound to the layer's widgets
      */
-    public final void setListener(@NotNull UiListener listener) {
-        this.listener = listener;
+    public final @NotNull DialogController getController() {
+        return this.controller;
     }
 
     /**
@@ -200,7 +192,7 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Sets the hovered widget; a widget that was not hovered before is reported to the listener ({@link UiListener#onHovered}).
+     * Sets the hovered widget; a widget that was not hovered before is reported to the controller.
      *
      * @param widget the hovered widget, or {@code null} for none
      */
@@ -217,7 +209,7 @@ public class UiLayer extends Container {
             widget.setHovered(true);
 
             if (widget != previous) {
-                this.listener.onHovered(this, widget);
+                this.controller.reportHovered(widget);
             }
         }
     }
@@ -319,8 +311,24 @@ public class UiLayer extends Container {
     }
 
     /**
+     * Finds a widget by its name, for content that names widgets.
+     *
+     * @param name the name
+     * @return the first widget with the name, depth first in drawing order, or {@code null} if no widget has it
+     */
+    public @Nullable Widget findWidget(@NotNull String name) {
+        for (Widget widget : this.getAllWidgets()) {
+            if (name.equals(widget.getName())) {
+                return widget;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Puts a widget in the place of a widget of this layer: content that turns a built widget into a richer one (a list its screen fills, a
-     * widget a game attaches) uses it instead of a factory. The replacement takes the replaced widget's place in drawing order, its id, bounds,
+     * widget a game attaches) uses it instead of a factory. The replacement takes the replaced widget's place in drawing order, its id, name, bounds,
      * shown, enabled and text state, its children (a container's), and the hover, press and focus it held (the focus only when the replacement
      * takes it); then {@link Widget#onReplacing} lets the replacement take over its own state. The replaced widget leaves the layer.
      *
@@ -336,7 +344,7 @@ public class UiLayer extends Container {
         boolean replacedChildren = widget instanceof Container container && !container.getChildren().isEmpty();
 
         if (widget.getLayer() != this || parent == null) {
-            throw Exceptions.newIllegalArgumentException("The widget {0} is not a widget of the layer {1}.", widget.getId(), this.name);
+            throw Exceptions.newIllegalArgumentException("The widget {0} is not a widget of the layer {1}.", widget.getId(), this.getName());
         }
 
         if (replacement.getParent() != null || replacement instanceof Container target && !target.getChildren().isEmpty() ||
@@ -352,6 +360,7 @@ public class UiLayer extends Container {
         this.dropState(widget);
 
         replacement.setId(widget.getId());
+        replacement.setName(widget.getName());
         replacement.setBounds(widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight());
         replacement.setVisible(widget.isVisible());
         replacement.setEnabled(widget.isEnabled());
@@ -383,7 +392,8 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Drops the hover, the press and the focus a widget or one of its descendants holds, for a widget that leaves the layer.
+     * Drops the hover, the press and the focus a widget or one of its descendants holds, and the bindings of the widget and its descendants,
+     * for a widget that leaves the layer.
      *
      * @param widget the widget
      */
@@ -399,6 +409,8 @@ public class UiLayer extends Container {
         if (this.focused != null && isWithin(this.focused, widget)) {
             this.setFocused(null);
         }
+
+        this.controller.forget(widget);
     }
 
     private static boolean isWithin(@NotNull Widget widget, @NotNull Widget ancestor) {
@@ -465,7 +477,7 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Marks a widget pressed and focuses it, or presses the empty area; a widget its press activates is reported to the listener.
+     * Marks a widget pressed and focuses it, or presses the empty area; a widget its press activates is reported to the controller.
      *
      * @param widget the widget the press went to, or {@code null} for the layer's empty area
      * @param x      the x of the press relative to the layer
@@ -489,7 +501,7 @@ public class UiLayer extends Container {
         }
 
         if (widget.onPressed(x - widget.getLeft(), y - widget.getTop())) {
-            this.listener.onActivated(this, widget);
+            this.controller.reportActivated(widget);
         }
     }
 
@@ -531,7 +543,7 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Releases the held press; the widget activates when the pointer is still on it and reports it to the listener.
+     * Releases the held press; the widget activates when the pointer is still on it and is reported to the controller.
      *
      * @param x the x relative to the layer
      * @param y the y relative to the layer
@@ -552,7 +564,7 @@ public class UiLayer extends Container {
             return null;
         }
 
-        this.listener.onActivated(this, widget);
+        this.controller.reportActivated(widget);
 
         return widget;
     }
@@ -582,7 +594,7 @@ public class UiLayer extends Container {
         Widget current = this.focused;
 
         if (current != null && current.isInteractive() && current.activate()) {
-            this.listener.onActivated(this, current);
+            this.controller.reportActivated(current);
 
             return true;
         }
@@ -603,14 +615,14 @@ public class UiLayer extends Container {
             }
         }
 
-        this.listener.onCancelled(this);
+        this.controller.reportCancelled();
 
         return true;
     }
 
     private boolean activate(@NotNull Widget widget) {
         if (widget.activate()) {
-            this.listener.onActivated(this, widget);
+            this.controller.reportActivated(widget);
         }
 
         return true;

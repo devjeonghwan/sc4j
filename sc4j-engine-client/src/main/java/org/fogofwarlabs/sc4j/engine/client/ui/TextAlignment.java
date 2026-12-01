@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.engine.client.ui.definition;
+package org.fogofwarlabs.sc4j.engine.client.ui;
 
 /**
  * Names how the text of a control is aligned horizontally in its bounds.

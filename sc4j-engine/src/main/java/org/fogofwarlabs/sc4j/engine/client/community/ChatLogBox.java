@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextLayout;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -52,31 +51,11 @@ public final class ChatLogBox extends Widget {
     private int scrolledRows;
 
     /**
-     * Creates an empty {@link ChatLogBox} instance built in code.
+     * Creates an empty {@link ChatLogBox} instance.
      *
      * @param maximumLines the most lines the log keeps, at least {@code 1}; the oldest go first
      */
     public ChatLogBox(int maximumLines) {
-        this.maximumLines = maximumLines;
-        this.lines        = new ArrayList<>();
-
-        this.rows         = new ArrayList<>();
-        this.wrappedFont  = null;
-        this.wrappedWidth = 0;
-        this.visibleRows  = 1;
-
-        this.scrolledRows = 0;
-    }
-
-    /**
-     * Creates an empty {@link ChatLogBox} instance.
-     *
-     * @param definition   the control definition
-     * @param maximumLines the most lines the log keeps, at least {@code 1}; the oldest go first
-     */
-    public ChatLogBox(@NotNull ControlDefinition definition, int maximumLines) {
-        super(definition);
-
         this.maximumLines = maximumLines;
         this.lines        = new ArrayList<>();
 

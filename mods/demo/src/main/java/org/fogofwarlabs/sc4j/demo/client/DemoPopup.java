@@ -1,8 +1,9 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.client.ui.DialogController;
+import org.fogofwarlabs.sc4j.engine.client.ui.Label;
+import org.fogofwarlabs.sc4j.engine.client.ui.TextInput;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
-import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -11,10 +12,10 @@ import java.io.IOException;
  * Shows one dialog of the demo's pack as a popup over the current screen: a modal layer on the client's layer stack, centred over the screen, which
  * the theme dims ({@link DemoSkin#MODAL_BACKDROP_COLOR}) and which keeps updating under it; the popup takes every input while it is open and needs
  * its dialog's size with a margin, so the client draws a smaller window at a lower scale instead of cutting the dialog. Its owner fills its widgets
- * after it opened and acts on its activated widgets ({@link Listener}); the popup closes itself on {@link #close()}. The {@value #PROMPT} dialog asks
- * one question: a title ({@link #TITLE_ID}), a line of text ({@link #TEXT_ID}), an input ({@link #INPUT_ID}, hidden when the question needs none) and
- * OK ({@link #OK_ID}) and Cancel ({@link #CANCEL_ID}); the {@value #QUESTION} dialog asks one question without input in the same controls, a row
- * lower.
+ * after it opened and binds their handlers in its controller ({@link #getController}); the popup closes itself on {@link #close()}. The
+ * {@value #PROMPT} dialog asks one question: a title ({@link #TITLE_ID}), a line of text ({@link #TEXT_ID}), an input ({@link #INPUT_ID}, hidden when
+ * the question needs none) and OK ({@link #OK_ID}) and Cancel ({@link #CANCEL_ID}); the {@value #QUESTION} dialog asks one question without input in
+ * the same controls, a row lower.
  */
 public final class DemoPopup extends UiLayer {
     /**
@@ -52,31 +53,17 @@ public final class DemoPopup extends UiLayer {
     private static final int DIALOG_MARGIN = 16;
 
     /**
-     * Receives the activated controls of a popup.
-     */
-    public interface Listener {
-        /**
-         * Called when a control of the popup is activated.
-         *
-         * @param popup the popup
-         * @param id    the id of the activated control
-         */
-        void onActivated(@NotNull DemoPopup popup, int id);
-    }
-
-    /**
-     * Opens a popup over the client's current scene and plays the open sound.
+     * Opens a popup over the client's current scene and plays the open sound; the owner binds the handlers of its controls afterwards.
      *
      * @param demo     the demo's shared services
      * @param dialogId the pack id of the popup's dialog
-     * @param listener the receiver of its activated controls
      * @return the open popup
      * @throws IOException if the dialog cannot be read
      */
-    public static @NotNull DemoPopup open(@NotNull DemoClient demo, @NotNull String dialogId, @NotNull Listener listener) throws IOException {
-        DemoPopup popup = new DemoPopup(demo, dialogId, listener);
+    public static @NotNull DemoPopup open(@NotNull DemoClient demo, @NotNull String dialogId) throws IOException {
+        DemoPopup popup = new DemoPopup(demo, dialogId);
 
-        demo.fillDialog(popup, dialogId, (layer, widget) -> listener.onActivated(popup, widget.getId()));
+        demo.fillDialog(popup, dialogId);
         demo.getClient().getLayers().push(popup);
         demo.getSounds().play(DemoSounds.OPEN);
 
@@ -85,25 +72,25 @@ public final class DemoPopup extends UiLayer {
 
     /**
      * Opens the prompt over the client's current scene: one question with its title and line, with an input, or the question dialog
-     * without one.
+     * without one. The owner binds the handlers of OK and Cancel afterwards.
      *
-     * @param demo     the demo's shared services
-     * @param title    the title
-     * @param text     the line of text
-     * @param input    {@code true} to ask for a text, which the input starts empty and focused for, {@code false} for OK and Cancel alone
-     * @param listener the receiver of OK and Cancel
+     * @param demo  the demo's shared services
+     * @param title the title
+     * @param text  the line of text
+     * @param input {@code true} to ask for a text, which the input starts empty and focused for, {@code false} for OK and Cancel alone
      * @return the open prompt
      * @throws IOException if the dialog cannot be read
      */
-    public static @NotNull DemoPopup openPrompt(@NotNull DemoClient demo, @NotNull String title, @NotNull String text, boolean input,
-                                                @NotNull Listener listener) throws IOException {
-        DemoPopup popup = open(demo, input ? PROMPT : QUESTION, listener);
+    public static @NotNull DemoPopup openPrompt(@NotNull DemoClient demo, @NotNull String title, @NotNull String text,
+                                                boolean input) throws IOException {
+        DemoPopup popup = open(demo, input ? PROMPT : QUESTION);
+        DialogController controller = popup.getController();
 
-        popup.requireWidget(TITLE_ID).setText(title);
-        popup.requireWidget(TEXT_ID).setText(text);
+        controller.get(TITLE_ID, Label.class).setText(title);
+        controller.get(TEXT_ID, Label.class).setText(text);
 
         if (input) {
-            popup.setFocused(popup.requireWidget(INPUT_ID));
+            popup.setFocused(controller.get(INPUT_ID, TextInput.class));
         }
 
         return popup;
@@ -115,8 +102,8 @@ public final class DemoPopup extends UiLayer {
 
     private boolean closed;
 
-    private DemoPopup(@NotNull DemoClient demo, @NotNull String dialogId, @NotNull Listener listener) {
-        super(dialogId, demo.getTheme(), (layer, widget) -> listener.onActivated((DemoPopup) layer, widget.getId()), true);
+    private DemoPopup(@NotNull DemoClient demo, @NotNull String dialogId) {
+        super(dialogId, demo.getTheme(), true);
 
         this.demo     = demo;
         this.dialogId = dialogId;
@@ -139,23 +126,6 @@ public final class DemoPopup extends UiLayer {
      */
     public @NotNull UiLayer requireLayer() {
         return this;
-    }
-
-    /**
-     * Returns a widget of the popup.
-     *
-     * @param id the widget id
-     * @return the widget
-     * @throws IllegalStateException if the popup's dialog has no such widget
-     */
-    public @NotNull Widget requireWidget(int id) {
-        Widget widget = this.findWidget(id);
-
-        if (widget == null) {
-            throw Exceptions.newIllegalStateException("The {0} dialog has no widget {1}.", this.dialogId, id);
-        }
-
-        return widget;
     }
 
     /**

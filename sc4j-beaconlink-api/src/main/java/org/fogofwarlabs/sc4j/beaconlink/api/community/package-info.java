@@ -9,6 +9,6 @@
  * {@link org.fogofwarlabs.sc4j.beaconlink.api.community.CommunityListener}s on the session's thread. Players are objects
  * ({@link org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer}, the account's key, whichever device it uses), shown as {@code Name#tag}.
  * <p>
- * The channel chat over a community session is in {@link org.fogofwarlabs.sc4j.beaconlink.chat}.
+ * The channel chat over a community session is in the {@code sc4j-beaconlink-chat} module ({@code org.fogofwarlabs.sc4j.beaconlink.chat}).
  */
 package org.fogofwarlabs.sc4j.beaconlink.api.community;

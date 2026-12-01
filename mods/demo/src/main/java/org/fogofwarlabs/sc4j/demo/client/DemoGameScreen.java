@@ -199,7 +199,7 @@ public final class DemoGameScreen implements AutoCloseable {
      */
     public DemoGameScreen(@NotNull DemoClient demo, @NotNull GameSession session, @NotNull MapModel map, @Nullable Player focus) throws IOException {
         Canvas canvas = demo.getClient().getCanvas();
-        GameView view = DemoClient.createView(demo.getContent(), session.getGame(), map, session.getLocalPlayer());
+        GameView view = DemoClient.createView(demo.getContent(), session.getGame(), session.getLocalPlayer());
         DetailSet<TileGraphics> tiles = DemoWorldUtils.loadTileGraphics(demo.getContent(), map);
         WorldProjection projection = DemoWorldUtils.createProjection(map, tiles);
         UiLayerStack layers = demo.getClient().getLayers();

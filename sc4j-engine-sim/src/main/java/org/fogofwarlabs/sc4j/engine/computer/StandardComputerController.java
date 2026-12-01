@@ -19,6 +19,10 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
+import org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology;
+import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -31,7 +35,6 @@ import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
-import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -83,9 +86,9 @@ public final class StandardComputerController implements ComputerController, Sta
      */
     private static final int QUEUE_TARGET = 1;
     /**
-     * The number of positions on a ring of the building search per ring distance: the ring of distance {@code r} has {@code 8 * r} positions.
+     * The square lattice of one world unit the build site search walks in a game without a map, scaled to the building's footprint.
      */
-    private static final int RING_POSITIONS_PER_DISTANCE = 8;
+    private static final @NotNull GridTopology PLAIN_LATTICE = new SquareGridTopology(1, 1, 1);
 
     /**
      * Creates the factory of the controllers of a computer player system.
@@ -95,10 +98,6 @@ public final class StandardComputerController implements ComputerController, Sta
      */
     public static @NotNull ComputerControllerFactory createFactory(@NotNull ComputerSettings settings) {
         return (game, player) -> new StandardComputerController(game, player, settings);
-    }
-
-    private static long squareDistance(long horizontal, long vertical) {
-        return horizontal * horizontal + vertical * vertical;
     }
 
 
@@ -246,8 +245,10 @@ public final class StandardComputerController implements ComputerController, Sta
     }
 
     /**
-     * Finds a free site for a building around a base: the positions on square rings around the base, from ring {@value #FIRST_BUILD_RING} up to
-     * the build radius in tiles, one tile apart; each ring top row left to right, bottom row, then the left and right columns top to bottom.
+     * Finds a free site for a building around a base: the positions on the rings of the map's topology around the base
+     * ({@link GridTopology#getRingColumn}), from ring {@value #FIRST_BUILD_RING} up to the build radius, each ring in the topology's ring order;
+     * ring cell {@code (column, row)} lies at the world offset of the centre of cell {@code (column, row)} from the centre of cell
+     * {@code (0, 0)}, one tile apart. A game without a map walks the square lattice of the building's footprint instead.
      * A site is free when the building can be placed there ({@link StandardProductionSystem#canPlace}), keeps the building spacing from every
      * other building and the resource clearance from every resource container, and lies farther from the container nearest to the base than the
      * base itself, so that buildings stay out of the workers' way.
@@ -260,32 +261,19 @@ public final class StandardComputerController implements ComputerController, Sta
      */
     public boolean findBuildSite(@NotNull UnitType type, @NotNull Unit base, @NotNull MutablePoint site) {
         StandardProductionSystem production = this.requireProduction();
-        TerrainGrid terrain = production.getTerrain();
-        int step = terrain != null ? terrain.getTileSize() : production.getFootprintWidth(type);
+        MapModel map = this.game.findMap();
+        GridTopology lattice = map != null ? map.getTopology() : PLAIN_LATTICE;
+        int stepX = map != null ? lattice.getCellWidth() : production.getFootprintWidth(type);
+        int stepY = map != null ? lattice.getCellHeight() : production.getFootprintWidth(type);
         Unit container = this.game.getSystem(HarvestSystem.KEY).findResourceContainer(null, base.getPositionX(), base.getPositionY(),
                                                                                          this.settings.getResourceSearchRange());
 
         for (int ring = FIRST_BUILD_RING; ring <= this.settings.getBuildRadius(); ring++) {
-            for (int position = 0; position < ring * RING_POSITIONS_PER_DISTANCE; position++) {
-                int offsetX;
-                int offsetY;
-                int side = ring * 2 + 1;
-
-                if (position < side) {
-                    offsetX = position - ring;
-                    offsetY = -ring;
-                } else if (position < side * 2) {
-                    offsetX = position - side - ring;
-                    offsetY = ring;
-                } else {
-                    int row = (position - side * 2) / 2 + 1 - ring;
-
-                    offsetX = (position - side * 2) % 2 == 0 ? -ring : ring;
-                    offsetY = row;
-                }
-
-                int x = base.getPositionX() + offsetX * step;
-                int y = base.getPositionY() + offsetY * step;
+            for (int cell = 0; cell < lattice.getRingCellCount(ring); cell++) {
+                int column = lattice.getRingColumn(0, 0, ring, cell);
+                int row = lattice.getRingRow(0, 0, ring, cell);
+                int x = base.getPositionX() + (lattice.getCenterX(column, row) - lattice.getCenterX(0, 0)) * stepX / lattice.getCellWidth();
+                int y = base.getPositionY() + (lattice.getCenterY(column, row) - lattice.getCenterY(0, 0)) * stepY / lattice.getCellHeight();
 
                 if (this.isGoodSite(production, type, base, container, x, y)) {
                     site.set(x, y);
@@ -304,8 +292,9 @@ public final class StandardComputerController implements ComputerController, Sta
             return false;
         }
 
-        if (container != null && squareDistance(x - container.getPositionX(), y - container.getPositionY()) <=
-                                 squareDistance(base.getPositionX() - container.getPositionX(), base.getPositionY() - container.getPositionY())) {
+        if (container != null && IntegerMathUtils.getSquaredDistance(x, y, container.getPositionX(), container.getPositionY()) <=
+                                 IntegerMathUtils.getSquaredDistance(base.getPositionX(), base.getPositionY(), container.getPositionX(),
+                                                                     container.getPositionY())) {
             return false;
         }
 
@@ -321,7 +310,7 @@ public final class StandardComputerController implements ComputerController, Sta
             }
 
             if (table.has(UnitProperties.TAGS, unitType, UnitTag.RESOURCE_CONTAINER) &&
-                squareDistance(x - unit.getPositionX(), y - unit.getPositionY()) <= clearance * clearance) {
+                IntegerMathUtils.getSquaredDistance(x, y, unit.getPositionX(), unit.getPositionY()) <= clearance * clearance) {
                 return false;
             }
 
@@ -525,7 +514,8 @@ public final class StandardComputerController implements ComputerController, Sta
                 continue;
             }
 
-            long distance = squareDistance(unit.getPositionX() - reference.getPositionX(), unit.getPositionY() - reference.getPositionY());
+            long distance = IntegerMathUtils.getSquaredDistance(unit.getPositionX(), unit.getPositionY(), reference.getPositionX(),
+                                                                reference.getPositionY());
 
             if (table.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) && distance < buildingDistance) {
                 nearestBuilding  = unit;

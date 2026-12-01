@@ -25,6 +25,8 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.*;
@@ -32,8 +34,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex;
-import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
-import org.fogofwarlabs.sc4j.engine.terrain.ArrayTerrainGrid;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -47,7 +48,6 @@ final class BuildBehaviorTest {
     private static final int UNIT_LIMIT = 8;
     private static final int ORDER_LIMIT = 8;
     private static final int TILE_SIZE = 32;
-    private static final int WALK_CELL_SIZE = 8;
     private static final int MAP_TILES = 16;
     private static final int FARM_COST = 100;
     private static final int FARM_TIME = 30;
@@ -67,8 +67,7 @@ final class BuildBehaviorTest {
     private final @NotNull UnitType hall;
     private final @NotNull UnitType farm;
     private final @NotNull UnitType peasant;
-    private final @NotNull TableUnitBounds bounds;
-    private final @NotNull ArrayTerrainGrid terrain;
+    private final @NotNull MapModel map;
 
     BuildBehaviorTest() {
         this.gold    = new ResourceKind(ContentId.of("test", "gold"));
@@ -80,20 +79,16 @@ final class BuildBehaviorTest {
         this.hall    = new UnitType(ContentId.of("test", "hall"));
         this.farm    = new UnitType(ContentId.of("test", "farm"));
         this.peasant = new UnitType(ContentId.of("test", "peasant"));
-        this.bounds  = new TableUnitBounds();
-        this.terrain = new ArrayTerrainGrid(TILE_SIZE, WALK_CELL_SIZE, MAP_TILES, MAP_TILES);
+
+        TerrainGrid terrain = SkirmishScenario.createOpenTerrain(MAP_TILES, MAP_TILES);
 
         for (int tileY = 0; tileY < MAP_TILES; tileY++) {
             for (int tileX = 0; tileX < MAP_TILES; tileX++) {
-                this.terrain.setBuildable(tileX, tileY, tileX < MAP_TILES / 2);
+                terrain.setBuildable(tileX, tileY, tileX < MAP_TILES / 2);
             }
         }
 
-        for (int walkY = 0; walkY < this.terrain.getWalkHeight(); walkY++) {
-            for (int walkX = 0; walkX < this.terrain.getWalkWidth(); walkX++) {
-                this.terrain.setWalkable(walkX, walkY, true);
-            }
-        }
+        this.map = new MapModel.Builder("half-buildable", terrain).build();
     }
 
     @Test
@@ -140,7 +135,7 @@ final class BuildBehaviorTest {
         Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.farm));
         Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.farm));
         Assertions.assertEquals(0, game.getSystem(EconomySystem.KEY).getCapacityProvided(player, this.supply, this.humans));
-        Assertions.assertTrue(combat.getHitPoints(building) < FARM_HIT_POINTS << StandardCombatSystem.FRACTION_BITS);
+        Assertions.assertTrue(combat.getHitPoints(building) < FARM_HIT_POINTS << FixedPointUtils.FRACTION_BITS);
         Assertions.assertEquals(-1, production.enqueueUnit(building, this.peasant));
         Assertions.assertSame(this.build, orders.getOrderType(worker));
 
@@ -219,13 +214,12 @@ final class BuildBehaviorTest {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                 .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, ORDER_LIMIT)
-                .useSystem(TableUnitBounds.KEY, context -> this.bounds)
-                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(this.bounds, 2 * TILE_SIZE + 1, 2 * TILE_SIZE + 1))
+                .setMaps(reference -> this.map)
+                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex())
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(EconomySystem.KEY, context -> new StandardEconomySystem())
                 .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY)
-                        .setTerrain(this.terrain)
                         .setBuildOrder(this.build)
                         .setConstructionRefundPercent(REFUND_PERCENT)
                         .setConstructionStartPercent(START_PERCENT)

@@ -3,8 +3,8 @@ package org.fogofwarlabs.sc4j.engine.trigger;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Runs one kind of trigger action. A mod registers one action per action type id of its trigger format in a {@link TriggerRegistry}; one
- * instance may serve several types that share their effect.
+ * Runs one kind of trigger action. A mod registers one action per action type id of its trigger format in its trigger system (the standard
+ * one keeps them in a {@link org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable} by type id); one instance may serve several types that share their effect.
  * <p>
  * The trigger system runs the actions of a trigger whose conditions held in list order. An action that does not finish (a wait, or an effect
  * that cannot happen yet) ends the actions of the trigger for this run; the next run of the trigger resumes at that action, so an action keeps

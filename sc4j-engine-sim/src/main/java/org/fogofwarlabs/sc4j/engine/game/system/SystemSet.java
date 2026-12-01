@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.game.system;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -109,13 +110,14 @@ public final class SystemSet {
 
 
     /**
-     * Creates the context of the hook factories of the game: its setup and every system of this set.
+     * Creates the context of the hook factories of the game: its setup, its map and every system of this set.
      *
      * @param setup the setup of the game
+     * @param map   the map of the game, or {@code null} for none
      * @return the created context
      */
-    public @NotNull SystemContext createContext(@NotNull GameSetup setup) {
-        return new SystemCreationContext(setup, this.keys, this.systems, this.systems.length);
+    public @NotNull SystemContext createContext(@NotNull GameSetup setup, @Nullable MapModel map) {
+        return new SystemCreationContext(setup, map, this.keys, this.systems, this.systems.length);
     }
 
     /**

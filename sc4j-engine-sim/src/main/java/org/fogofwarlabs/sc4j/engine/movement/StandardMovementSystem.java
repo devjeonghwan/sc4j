@@ -16,9 +16,9 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
-import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
+import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -58,9 +58,9 @@ import org.jetbrains.annotations.Nullable;
  * model's rules.
  * <p>
  * Determinism contract: the motion step runs once per running tick for every unit of the pool in slot order, draws no random value and
- * allocates nothing; the path updates run in that order too. The operations change only the given unit and its path, run the
- * {@link MovementSystem#TRANSPORT_PICKUP} hooks in registration order until one answers, and allocate nothing. The motion state and the followed
- * units are columns of the unit pool, part of its hash and snapshot; the paths are part of the path finding system's.
+ * allocates nothing; the path updates run in that order too. The operations change only the given unit and its path and allocate nothing. The
+ * motion state and the followed units are columns of the unit pool, part of its hash and snapshot; the paths are part of the path finding
+ * system's.
  */
 public final class StandardMovementSystem implements MovementSystem, TickPhase, UnitLifecycleListener {
     /**
@@ -69,7 +69,7 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
     private static final @NotNull ColumnKey<EntityRefColumn<Unit>> TARGET_UNIT = EntityRefColumn.key("movement.target-unit", Unit.KIND,
                                                                                                     ColumnReset.ON_ALLOCATE);
     /**
-     * The distance in pixels of the direction target {@link #turnTo} sets ahead of a unit.
+     * The distance in world units of the direction target {@link #turnTo} sets ahead of a unit.
      */
     private static final int TURN_TARGET_DISTANCE = 256;
 
@@ -95,7 +95,6 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
     private @Nullable UnitLayerRules layerRules;
     private @Nullable MotionProfileProperties properties;
 
-    private @Nullable HookList<TransportPickupHook> pickupHooks;
     private @Nullable SpatialIndex spatialIndex;
     private @Nullable PathfindingSystem pathfinding;
 
@@ -119,7 +118,6 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
         this.layerRules = null;
         this.properties = null;
 
-        this.pickupHooks  = null;
         this.spatialIndex = null;
         this.pathfinding  = null;
     }
@@ -152,8 +150,8 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit pool with its motion state and followed-unit column, the motion profile table, the {@link MovementSystem#TRANSPORT_PICKUP}
-     * hooks, and the spatial index and the path finding system if the game has them.
+     * Binds the unit pool with its motion state and followed-unit column, the motion profile table, and the spatial index and the path finding
+     * system if the game has them.
      *
      * @param game the game
      */
@@ -171,7 +169,6 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
         this.layerRules = new UnitLayerRules(gameContent);
         this.properties = new TableMotionProfileProperties(gameContent.getTable(MotionProfile.KIND));
 
-        this.pickupHooks  = game.getHooks(MovementSystem.TRANSPORT_PICKUP);
         this.spatialIndex = game.findSystem(SpatialIndex.KEY);
         this.pathfinding  = game.findSystem(PathfindingSystem.KEY);
     }
@@ -179,8 +176,8 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
     /**
      * Sets the point a unit moves to; the motion starts in its next update.
      * <p>
-     * A transport pickup hook may take the unit instead; otherwise the unit stops following, the destination, the waypoint and the direction
-     * target become the point, the ordered flag is set, the braking flag cleared and the unit is no longer immovable.
+     * The unit stops following, the destination, the waypoint and the direction target become the point, the ordered flag is set, the braking
+     * flag cleared and the unit is no longer immovable.
      *
      * @param unit the unit
      * @param x    the x coordinate of the destination
@@ -189,14 +186,6 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
      */
     @Override
     public void setDestination(@NotNull Unit unit, int x, int y) {
-        HookList<TransportPickupHook> hooks = requireAttached(this.pickupHooks);
-
-        for (int index = 0; index < hooks.size(); index++) {
-            if (hooks.get(index).requiresPickup(unit, x, y)) {
-                return;
-            }
-        }
-
         requireAttached(this.targetUnits).set(unit.getIndex(), null);
 
         this.moveTo(unit, x, y);
@@ -342,8 +331,8 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
 
         this.setMotionProfile(unit);
 
-        state.setFixedPositionX(unit, positionX << MotionModel.FRACTION_BITS);
-        state.setFixedPositionY(unit, positionY << MotionModel.FRACTION_BITS);
+        state.setFixedPositionX(unit, positionX << FixedPointUtils.FRACTION_BITS);
+        state.setFixedPositionY(unit, positionY << FixedPointUtils.FRACTION_BITS);
         state.setMovementDestinationX(unit, positionX);
         state.setMovementDestinationY(unit, positionY);
         state.setMovementWaypointX(unit, positionX);
@@ -450,10 +439,10 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
             this.followPath(state, unit, attachedPathfinding);
         }
 
-        if (state.getFixedPositionX(unit) >> MotionModel.FRACTION_BITS != unit.getPositionX() ||
-            state.getFixedPositionY(unit) >> MotionModel.FRACTION_BITS != unit.getPositionY()) {
-            state.setFixedPositionX(unit, unit.getPositionX() << MotionModel.FRACTION_BITS);
-            state.setFixedPositionY(unit, unit.getPositionY() << MotionModel.FRACTION_BITS);
+        if (state.getFixedPositionX(unit) >> FixedPointUtils.FRACTION_BITS != unit.getPositionX() ||
+            state.getFixedPositionY(unit) >> FixedPointUtils.FRACTION_BITS != unit.getPositionY()) {
+            state.setFixedPositionX(unit, unit.getPositionX() << FixedPointUtils.FRACTION_BITS);
+            state.setFixedPositionY(unit, unit.getPositionY() << FixedPointUtils.FRACTION_BITS);
         }
 
         int previousX = unit.getPositionX();

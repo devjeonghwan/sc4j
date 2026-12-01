@@ -28,7 +28,7 @@ public final class FollowBehavior implements OrderBehavior<OrderContext> {
      * Creates a {@link FollowBehavior} instance.
      *
      * @param hooks       the hooks of {@link OrderSystem#FOLLOW_TARGET} of the game
-     * @param followRange the distance in pixels within which the unit stops after its target, at least {@code 0}
+     * @param followRange the distance in world units within which the unit stops after its target, at least {@code 0}
      */
     public FollowBehavior(@NotNull HookList<FollowTargetHook> hooks, int followRange) {
         this.hooks       = hooks;

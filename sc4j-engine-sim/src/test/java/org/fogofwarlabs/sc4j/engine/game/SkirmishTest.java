@@ -6,7 +6,9 @@ import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.map.*;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
+import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -229,21 +231,18 @@ final class SkirmishTest {
     private @NotNull Outcome play(@NotNull TickInputs inputs) throws IOException {
         byte[] contents = MapTestResources.read(MapTestResources.TWIN_ROCKS);
         MapModel map = new JsonMapLoader(this.scenario.createSchema()).read(contents, MapTestResources.TWIN_ROCKS);
-        StandardMapData data = map.requireModData(StandardMapData.class);
-        GameSetup setup = new GameSetup.Builder(new MapReference(data.getName(), contents))
+        GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), contents))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, this.scenario.getRaiders()))
                 .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))
                 .addPlayer(new PlayerSlot(SCOUT_SLOT, ControllerKind.HUMAN, 0, 3, null))
                 .setSeed(SEED)
                 .build();
-        Game game = Game.create(this.scenario.createDefinition(map.getTerrain(), data.getTriggers()).build(), setup);
+        Game game = Game.create(this.scenario.createDefinition(map).build(), setup);
         GameOutcome outcome = game.getOutcome();
         Simulation simulation = new Simulation(game, inputs);
         StateHash tickHashes = new StateHash();
 
-        this.scenario.prepare(game);
-        MapPlacementUtils.placeUnits(game, map);
         simulation.setHashListener((tick, hash) -> tickHashes.mixLong(hash), HashSchedule.EVERY_TICK);
 
         while (!outcome.isGameOver() && game.getClock().getGameTime() < FRAME_LIMIT) {

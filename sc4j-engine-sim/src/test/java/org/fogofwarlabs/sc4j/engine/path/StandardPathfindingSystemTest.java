@@ -3,16 +3,18 @@ package org.fogofwarlabs.sc4j.engine.path;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
-import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
-import org.fogofwarlabs.sc4j.engine.terrain.ArrayTerrainGrid;
+import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -24,8 +26,8 @@ import java.util.List;
 /**
  * Tests the engine default path finding over the walk cells of a terrain: a path around a wall in a few straight legs that keep the unit's size
  * off the wall, structures that block their cells while they stand, a destination on a structure, on unwalkable terrain and in an enclosed area,
- * a search around the end of a wall that keeps near its way, a unit whose way a new structure cuts searching only its way back to the path, and
- * the same paths in two games.
+ * a search around the end of a wall that keeps near its way, a unit whose way a new structure cuts searching only its way back to the path, the
+ * same paths in two games, and naval units that path over the water of their own movement layer only.
  */
 final class StandardPathfindingSystemTest {
     private static final int TILE_SIZE = 32;
@@ -39,21 +41,25 @@ final class StandardPathfindingSystemTest {
     private static final int LEG_LIMIT = StandardPathfindingSystem.WAYPOINT_CAPACITY + 1;
     private static final int SAMPLE_DISTANCE = 2;
     private static final int MAXIMUM_DETOUR_CELLS = 1200;
+    private static final int FIRST_LAKE_COLUMN = 1;
+    private static final int SECOND_LAKE_COLUMN = 9;
+    private static final int LAKE_WIDTH = 6;
 
     private final @NotNull UnitType soldier;
     private final @NotNull UnitType tower;
-    private final @NotNull TableUnitBounds bounds;
+    private final @NotNull MovementLayer naval;
+    private final @NotNull UnitType boat;
 
     StandardPathfindingSystemTest() {
         this.soldier = new UnitType(ContentId.of("test", "soldier"));
         this.tower   = new UnitType(ContentId.of("test", "tower"));
-        this.bounds  = new TableUnitBounds();
+        this.naval   = new MovementLayer(ContentId.of("test", "naval"));
+        this.boat    = new UnitType(ContentId.of("test", "boat"));
     }
 
     @Test
     void units_walk_around_a_wall_in_few_straight_legs_off_the_wall() {
-        ArrayTerrainGrid terrain = createWalledTerrain(WALL_END_ROW);
-        Game game = this.createGame(terrain);
+        Game game = this.createGame(createWalledTerrain(WALL_END_ROW));
         Unit unit = this.createUnit(game, this.soldier, 2 * TILE_SIZE, 2 * TILE_SIZE);
         int targetX = (WALL_COLUMN + 4) * TILE_SIZE;
         int targetY = 2 * TILE_SIZE;
@@ -67,7 +73,7 @@ final class StandardPathfindingSystemTest {
         int lowestY = previousY;
 
         for (int[] waypoint : waypoints) {
-            this.assertLegClear(terrain, null, previousX, previousY, waypoint[0], waypoint[1]);
+            this.assertLegClear(game, null, previousX, previousY, waypoint[0], waypoint[1]);
 
             previousX = waypoint[0];
             previousY = waypoint[1];
@@ -79,8 +85,7 @@ final class StandardPathfindingSystemTest {
 
     @Test
     void structures_block_their_cells_while_they_stand() {
-        ArrayTerrainGrid terrain = createWalledTerrain(0);
-        Game game = this.createGame(terrain);
+        Game game = this.createGame(createWalledTerrain(0));
         Simulation simulation = new Simulation(game);
         Unit unit = this.createUnit(game, this.soldier, 2 * TILE_SIZE, 4 * TILE_SIZE);
         Unit structure = this.createUnit(game, this.tower, 6 * TILE_SIZE, 4 * TILE_SIZE);
@@ -94,7 +99,7 @@ final class StandardPathfindingSystemTest {
         int previousY = 4 * TILE_SIZE;
 
         for (int[] waypoint : around) {
-            this.assertLegClear(terrain, structure, previousX, previousY, waypoint[0], waypoint[1]);
+            this.assertLegClear(game, structure, previousX, previousY, waypoint[0], waypoint[1]);
 
             previousX = waypoint[0];
             previousY = waypoint[1];
@@ -117,8 +122,7 @@ final class StandardPathfindingSystemTest {
 
     @Test
     void units_stop_short_of_unwalkable_terrain_and_miss_enclosed_areas() {
-        ArrayTerrainGrid terrain = createWalledTerrain(MAP_TILES);
-        Game game = this.createGame(terrain);
+        Game game = this.createGame(createWalledTerrain(MAP_TILES));
         Unit unit = this.createUnit(game, this.soldier, 2 * TILE_SIZE, 2 * TILE_SIZE);
         PathfindingSystem paths = game.getSystem(PathfindingSystem.KEY);
         MutablePoint waypoint = new MutablePoint();
@@ -158,8 +162,7 @@ final class StandardPathfindingSystemTest {
         long[] searchedCells = new long[2];
 
         for (int run = 0; run < searchedCells.length; run++) {
-            ArrayTerrainGrid terrain = createWalledTerrain(WALL_END_ROW);
-            Game game = this.createGame(terrain);
+            Game game = this.createGame(createWalledTerrain(WALL_END_ROW));
             Simulation simulation = new Simulation(game);
             Unit unit = this.createUnit(game, this.soldier, 2 * TILE_SIZE, 10 * TILE_SIZE);
             StandardPathfindingSystem paths = (StandardPathfindingSystem) game.getSystem(PathfindingSystem.KEY);
@@ -191,7 +194,7 @@ final class StandardPathfindingSystemTest {
             int previousY = unit.getPositionY();
 
             for (int[] leg : this.walkPath(game, unit, targetX, targetY)) {
-                this.assertLegClear(terrain, structure, previousX, previousY, leg[0], leg[1]);
+                this.assertLegClear(game, structure, previousX, previousY, leg[0], leg[1]);
 
                 previousX = leg[0];
                 previousY = leg[1];
@@ -220,6 +223,28 @@ final class StandardPathfindingSystemTest {
         }
     }
 
+    @Test
+    void naval_units_path_over_the_water_of_their_layer_only() {
+        Game game = this.createGame(this.createLakeTerrain());
+        PathfindingSystem paths = game.getSystem(PathfindingSystem.KEY);
+        TerrainGrid terrain = game.getMap().getTerrain();
+        int lakeX = (FIRST_LAKE_COLUMN + 2) * TILE_SIZE;
+        Unit boat = this.createUnit(game, this.boat, lakeX, 2 * TILE_SIZE);
+        Unit walker = this.createUnit(game, this.soldier, (FIRST_LAKE_COLUMN + LAKE_WIDTH) * TILE_SIZE + TILE_SIZE / 2, 8 * TILE_SIZE);
+
+        Assertions.assertTrue(paths.isReachable(boat, lakeX, (MAP_TILES - 3) * TILE_SIZE));
+        Assertions.assertFalse(paths.isReachable(boat, (SECOND_LAKE_COLUMN + 2) * TILE_SIZE, 8 * TILE_SIZE));
+        Assertions.assertTrue(paths.isReachable(walker, TILE_SIZE / 2, TILE_SIZE / 2));
+        Assertions.assertTrue(paths.isReachable(walker, (MAP_TILES - 1) * TILE_SIZE + TILE_SIZE / 2, TILE_SIZE / 2));
+
+        for (int[] waypoint : this.walkPath(game, boat, lakeX + 3 * TILE_SIZE, (MAP_TILES - 3) * TILE_SIZE)) {
+            int column = terrain.getWalkGrid().findColumn(waypoint[0], waypoint[1]);
+            int row = terrain.getWalkGrid().findRow(waypoint[0], waypoint[1]);
+
+            Assertions.assertTrue(terrain.isPassable(this.naval, column, row), "a waypoint on land at " + waypoint[0] + "," + waypoint[1]);
+        }
+    }
+
     /**
      * Follows a unit's path by putting the unit on each waypoint in turn, and returns the waypoints up to the destination.
      */
@@ -245,9 +270,11 @@ final class StandardPathfindingSystemTest {
     }
 
     /**
-     * Checks that a unit of the soldier's size walking a leg keeps its bounds on walkable terrain and off a structure.
+     * Checks that a unit of the soldier's size walking a leg keeps its bounds on ground-passable terrain of the game's map and off a structure.
      */
-    private void assertLegClear(@NotNull ArrayTerrainGrid terrain, @Nullable Unit structure, int fromX, int fromY, int toX, int toY) {
+    private void assertLegClear(@NotNull Game game, @Nullable Unit structure, int fromX, int fromY, int toX, int toY) {
+        TerrainGrid terrain = game.getMap().getTerrain();
+        UnitBounds bounds = game.getUnitBounds();
         int distance = Math.max(Math.abs(toX - fromX), Math.abs(toY - fromY));
         int steps = Math.max(1, distance / SAMPLE_DISTANCE);
 
@@ -257,14 +284,14 @@ final class StandardPathfindingSystemTest {
 
             for (int cornerY = y - UNIT_EXTENT; cornerY <= y + UNIT_EXTENT; cornerY += 2 * UNIT_EXTENT) {
                 for (int cornerX = x - UNIT_EXTENT; cornerX <= x + UNIT_EXTENT; cornerX += 2 * UNIT_EXTENT) {
-                    Assertions.assertTrue(terrain.isWalkable(cornerX / WALK_CELL_SIZE, cornerY / WALK_CELL_SIZE),
-                                          "the leg to " + toX + "," + toY + " reaches unwalkable terrain at " + cornerX + "," + cornerY);
+                    Assertions.assertTrue(terrain.isPassable(MovementLayer.GROUND, cornerX / WALK_CELL_SIZE, cornerY / WALK_CELL_SIZE),
+                                          "the leg to " + toX + "," + toY + " reaches impassable terrain at " + cornerX + "," + cornerY);
                 }
             }
 
             if (structure != null && (step < steps || toX != structure.getPositionX() || toY != structure.getPositionY())) {
-                boolean inside = this.bounds.getLeft(structure) <= x && x <= this.bounds.getRight(structure) &&
-                                 this.bounds.getTop(structure) <= y && y <= this.bounds.getBottom(structure);
+                boolean inside = bounds.getLeft(structure) <= x && x <= bounds.getRight(structure) &&
+                                 bounds.getTop(structure) <= y && y <= bounds.getBottom(structure);
 
                 Assertions.assertFalse(inside, "the leg to " + toX + "," + toY + " crosses the structure at " + x + "," + y);
             }
@@ -272,16 +299,39 @@ final class StandardPathfindingSystemTest {
     }
 
     /**
-     * Creates a walkable terrain with a wall of unwalkable tiles in tile column {@link #WALL_COLUMN} from the top down to the given row.
+     * Creates a ground-passable terrain with a wall of impassable tiles in tile column {@link #WALL_COLUMN} from the top down to the given row.
      */
-    private static @NotNull ArrayTerrainGrid createWalledTerrain(int wallEndRow) {
-        ArrayTerrainGrid terrain = new ArrayTerrainGrid(TILE_SIZE, WALK_CELL_SIZE, MAP_TILES, MAP_TILES);
+    private static @NotNull TerrainGrid createWalledTerrain(int wallEndRow) {
+        TerrainGrid terrain = SkirmishScenario.createOpenTerrain(MAP_TILES, MAP_TILES);
 
-        for (int walkY = 0; walkY < terrain.getWalkHeight(); walkY++) {
-            for (int walkX = 0; walkX < terrain.getWalkWidth(); walkX++) {
+        for (int walkY = 0; walkY < terrain.getWalkGrid().getRowCount(); walkY++) {
+            for (int walkX = 0; walkX < terrain.getWalkGrid().getColumnCount(); walkX++) {
                 boolean wall = walkX * WALK_CELL_SIZE / TILE_SIZE == WALL_COLUMN && walkY * WALK_CELL_SIZE / TILE_SIZE < wallEndRow;
 
-                terrain.setWalkable(walkX, walkY, !wall);
+                terrain.setPassable(MovementLayer.GROUND, walkX, walkY, !wall);
+            }
+        }
+
+        return terrain;
+    }
+
+    /**
+     * Creates a ground-passable terrain with two lakes of naval-passable water, {@link #LAKE_WIDTH} tiles wide, from tile row {@code 1} to the row
+     * before the last, separated by land.
+     */
+    private @NotNull TerrainGrid createLakeTerrain() {
+        TerrainGrid terrain = SkirmishScenario.createOpenTerrain(MAP_TILES, MAP_TILES);
+
+        for (int walkY = 0; walkY < terrain.getWalkGrid().getRowCount(); walkY++) {
+            for (int walkX = 0; walkX < terrain.getWalkGrid().getColumnCount(); walkX++) {
+                int column = walkX * WALK_CELL_SIZE / TILE_SIZE;
+                int row = walkY * WALK_CELL_SIZE / TILE_SIZE;
+                boolean water = row >= 1 && row < MAP_TILES - 1 &&
+                                (column >= FIRST_LAKE_COLUMN && column < FIRST_LAKE_COLUMN + LAKE_WIDTH ||
+                                 column >= SECOND_LAKE_COLUMN && column < SECOND_LAKE_COLUMN + LAKE_WIDTH);
+
+                terrain.setPassable(MovementLayer.GROUND, walkX, walkY, !water);
+                terrain.setPassable(this.naval, walkX, walkY, water);
             }
         }
 
@@ -299,14 +349,19 @@ final class StandardPathfindingSystemTest {
         return unit;
     }
 
-    private @NotNull Game createGame(@NotNull ArrayTerrainGrid terrain) {
+    private @NotNull Game createGame(@NotNull TerrainGrid terrain) {
+        MapModel map = new MapModel.Builder("walled", terrain).build();
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
-                .useSystem(TableUnitBounds.KEY, context -> this.bounds)
-                .useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem(terrain, this.bounds));
+                .setMaps(reference -> map)
+                .useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem());
 
         builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.COLLISION, CollisionShape.box(UNIT_EXTENT))
                                                                                                .build());
+        builder.getContent().register(this.naval);
+        builder.getContent().register(this.boat, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOVEMENT_LAYER, this.naval)
+                                                                                            .set(UnitProperties.COLLISION, CollisionShape.box(UNIT_EXTENT))
+                                                                                            .build());
         builder.getContent().register(this.tower, new TypeDefinition.Builder<>(UnitType.KIND).add(UnitProperties.TAGS, UnitTag.STRUCTURE)
                                                                                              .set(UnitProperties.COLLISION, CollisionShape.box(TOWER_EXTENT))
                                                                                              .build());

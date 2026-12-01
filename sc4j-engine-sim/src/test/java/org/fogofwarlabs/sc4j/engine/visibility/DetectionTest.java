@@ -19,8 +19,10 @@ import org.junit.jupiter.api.Test;
  * players of a detector whose sight range reaches it, until it leaves that range.
  */
 final class DetectionTest {
-    private static final int TILE_SIZE = 32;
-    private static final int SIGHT_RANGE = 3;
+    private static final int MAP_TILES = 8;
+    private static final int TILE_SIZE = SkirmishScenario.TILE_SIZE;
+    private static final int SIGHT_RANGE = 3 * TILE_SIZE;
+    private static final int ROGUE_SIGHT_RANGE = 2 * TILE_SIZE;
 
     private final @NotNull UnitType watchtower;
     private final @NotNull UnitType rogue;
@@ -54,7 +56,7 @@ final class DetectionTest {
         Assertions.assertTrue(visibility.isDetected(game.getPlayer(3), hidden));
         Assertions.assertFalse(visibility.isDetected(game.getPlayer(4), hidden));
 
-        hidden.setPosition(40 + SIGHT_RANGE * TILE_SIZE + 10, 40);
+        hidden.setPosition(40 + SIGHT_RANGE + 10, 40);
         simulation.tick();
 
         Assertions.assertFalse(visibility.isDetected(game.getPlayer(0), hidden));
@@ -63,8 +65,9 @@ final class DetectionTest {
     private @NotNull Game createGame() {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, 4)
+                .setMaps(reference -> SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES))
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
-                .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem(8, 8, TILE_SIZE, 4))
+                .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem())
                 .addTickPhase(VisibilitySystem.KEY, visibility -> (StandardVisibilitySystem) visibility);
 
         builder.getContent().register(this.watchtower, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 100)
@@ -72,7 +75,7 @@ final class DetectionTest {
                                                                                                   .add(UnitProperties.TAGS, UnitTag.DETECTOR)
                                                                                                   .build());
         builder.getContent().register(this.rogue, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 10)
-                                                                                             .set(UnitProperties.SIGHT_RANGE, 2)
+                                                                                             .set(UnitProperties.SIGHT_RANGE, ROGUE_SIGHT_RANGE)
                                                                                              .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))

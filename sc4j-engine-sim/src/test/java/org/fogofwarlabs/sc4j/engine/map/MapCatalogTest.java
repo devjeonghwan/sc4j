@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.map;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -17,8 +18,10 @@ import java.util.List;
  */
 final class MapCatalogTest {
     private static final @NotNull String MAP = """
-                                               {"format": "sc4j-map", "version": 1, "name": "%s", "tileset": "meadow", "tileSize": 32, "walkCellSize": 8, "width": 2,
-                                                "height": 2, "neutralSlot": 2, "terrain": {"legend": {".": {}}, "rows": ["..", ".."]}}
+                                               {"format": "sc4j-map", "version": 1, "name": "%s", "tileset": "meadow",
+                                                "grid": {"shape": "square", "cellWidth": 32, "cellHeight": 32, "columns": 2, "rows": 2,
+                                                         "walkDivisions": 4},
+                                                "neutralSlot": 2, "terrain": {"legend": {".": {"passable": ["sc4j:ground"]}}, "rows": ["..", ".."]}}
                                                """;
     private static final int DIGEST_LENGTH = 32;
 

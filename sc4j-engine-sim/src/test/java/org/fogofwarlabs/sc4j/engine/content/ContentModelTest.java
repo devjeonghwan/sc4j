@@ -42,7 +42,7 @@ final class ContentModelTest {
     private static final @NotNull TargetFilter GROUND_TARGETS = new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build();
 
     private static final int FOOTMAN_HIT_POINTS = 60;
-    private static final int FOOTMAN_SIGHT_RANGE = 7;
+    private static final int FOOTMAN_SIGHT_RANGE = 7 * SkirmishScenario.TILE_SIZE;
     private static final int MAP_FOOTMAN_HIT_POINTS = 75;
     private static final int TRIGGER_FOOTMAN_HIT_POINTS = 90;
     private static final int FOOTMAN_ARMOR = 2;

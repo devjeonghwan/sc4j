@@ -5,18 +5,14 @@ import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
 import org.fogofwarlabs.sc4j.engine.content.definition.FactionProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.*;
-import org.fogofwarlabs.sc4j.engine.map.MapModel;
-import org.fogofwarlabs.sc4j.engine.map.MapPlacementUtils;
-import org.fogofwarlabs.sc4j.engine.map.StandardMapData;
 import org.fogofwarlabs.sc4j.engine.map.StartLocation;
+import org.fogofwarlabs.sc4j.engine.map.format.json.StandardMapData;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
 import org.fogofwarlabs.sc4j.engine.net.lobby.SlotState;
@@ -29,14 +25,10 @@ import org.jetbrains.annotations.Nullable;
  * Creates the demo's games from the demo's game definition: the setups of the menu's game kinds and new games of a setup in their start
  * state, and reads how a game ends.
  * <p>
- * The start state: every unit type of the content is available to every player, each player has {@link #START_GOLD} gold, and the map places
+ * A game starts in the start state of {@link org.fogofwarlabs.sc4j.demo.rules.DemoRules}, then the engine default populator puts the map into it:
  * its gold mines for the neutral slot, then the town hall and the start workers of each player's faction at the player's start location.
  */
 public final class DemoGames {
-    /**
-     * The gold every player starts with.
-     */
-    public static final int START_GOLD = 50;
     /**
      * The slot of the first player, at the first start location.
      */
@@ -94,7 +86,7 @@ public final class DemoGames {
      * @throws IllegalArgumentException if the demo has no such map
      */
     public @NotNull GameSetup createComputerSetup(@NotNull MapReference map, long seed) {
-        int neutralSlot = this.maps.require(map).requireModData(StandardMapData.class).getNeutralSlotIndex();
+        int neutralSlot = this.maps.require(map).get(StandardMapData.KEY).getNeutralSlotIndex();
 
         return new GameSetup.Builder(map)
                 .addPlayer(new PlayerSlot(FIRST_SLOT, ControllerKind.COMPUTER, FIRST_SLOT, FIRST_SLOT, this.content.getDawnhold()))
@@ -116,7 +108,7 @@ public final class DemoGames {
      * @throws IllegalArgumentException if the demo has no such map
      */
     public @NotNull GameSetup createPersonSetup(@NotNull MapReference map, @NotNull Faction faction, @NotNull Faction opponentFaction, long seed) {
-        int neutralSlot = this.maps.require(map).requireModData(StandardMapData.class).getNeutralSlotIndex();
+        int neutralSlot = this.maps.require(map).get(StandardMapData.KEY).getNeutralSlotIndex();
 
         return new GameSetup.Builder(map)
                 .addPlayer(new PlayerSlot(FIRST_SLOT, ControllerKind.HUMAN, FIRST_SLOT, FIRST_SLOT, faction))
@@ -140,7 +132,7 @@ public final class DemoGames {
      */
     public @NotNull GameSetup createNetworkSetup(@NotNull RoomState room, @NotNull ControllerKind memberKind, long seed) {
         MapReference map = room.getMap();
-        int neutralSlot = this.maps.require(map).requireModData(StandardMapData.class).getNeutralSlotIndex();
+        int neutralSlot = this.maps.require(map).get(StandardMapData.KEY).getNeutralSlotIndex();
         GameSetup.Builder builder = new GameSetup.Builder(map);
         Faction[] defaultFactions = {this.content.getDawnhold(), this.content.getCindermaw()};
 
@@ -212,21 +204,6 @@ public final class DemoGames {
      * @throws IllegalArgumentException if the demo has no map of the setup's name and digest
      */
     public @NotNull Game createGame(@NotNull GameSetup setup) {
-        MapModel map = this.maps.require(setup);
-        Game game = Game.create(this.definition, setup);
-
-        for (int index = 0; index < game.getPlayerCount(); index++) {
-            Player player = game.getPlayer(index);
-
-            for (UnitType type : this.content.getUnitTypes()) {
-                game.getContent().getPlayerTable(UnitType.KIND).set(PlayerProperties.UNIT_AVAILABLE, player, type, true);
-            }
-
-            game.getSystem(EconomySystem.KEY).setAmount(player, this.content.getGold(), START_GOLD);
-        }
-
-        MapPlacementUtils.placeUnits(game, map);
-
-        return game;
+        return Game.create(this.definition, setup);
     }
 }

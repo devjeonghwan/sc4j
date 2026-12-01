@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
+import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.*;
@@ -36,7 +37,7 @@ final class StandardProjectileSystemTest {
     private static final int ORDER_LIMIT = 4;
     private static final int PROJECTILE_LIMIT = 4;
     private static final int FRAME_LIMIT = 400;
-    private static final int POINT = 1 << StandardCombatSystem.FRACTION_BITS;
+    private static final int POINT = 1 << FixedPointUtils.FRACTION_BITS;
     private static final int MOUNT_COUNT = 1;
     private static final @NotNull TargetFilter GROUND_TARGETS = new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build();
 

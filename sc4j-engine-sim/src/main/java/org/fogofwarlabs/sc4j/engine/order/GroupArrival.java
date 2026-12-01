@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.engine.order;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -19,9 +18,10 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Decides when a unit of a group sent to one point has arrived although it does not stand on the point: the move orders' rule that keeps a
  * group from pushing forever for the one point. A mod passes it to its move behaviors ({@link MoveBehavior},
- * {@link org.fogofwarlabs.sc4j.engine.combat.AttackMoveBehavior}) with the bounds of its units and the group distance.
+ * {@link org.fogofwarlabs.sc4j.engine.combat.AttackMoveBehavior}) with the group distance; it measures the unit bounds of the game
+ * ({@link Game#getUnitBounds()}).
  * {@snippet :
- * GroupArrival arrival = new GroupArrival(bounds, 96);
+ * GroupArrival arrival = new GroupArrival(96);
  * behaviors.register(move, new MoveBehavior(16, arrival));
  *}
  * <p>
@@ -35,7 +35,6 @@ import org.jetbrains.annotations.Nullable;
  * spatial index order.
  */
 public final class GroupArrival {
-    private final @NotNull UnitBounds bounds;
     private final int distance;
 
     private final @NotNull UnitFilter standingFilter;
@@ -50,16 +49,14 @@ public final class GroupArrival {
     /**
      * Creates a {@link GroupArrival} instance.
      *
-     * @param bounds   reads the bounds of a unit
-     * @param distance the group distance in pixels from the point within which a touching unit counts, at least {@code 0}
+     * @param distance the group distance in world units from the point within which a touching unit counts, at least {@code 0}
      * @throws IllegalArgumentException if the distance is negative
      */
-    public GroupArrival(@NotNull UnitBounds bounds, int distance) {
+    public GroupArrival(int distance) {
         if (distance < 0) {
             throw Exceptions.newIllegalArgumentException("The group arrival distance {0} is negative.", distance);
         }
 
-        this.bounds   = bounds;
         this.distance = distance;
 
         this.standingFilter = this::isStanding;
@@ -73,7 +70,7 @@ public final class GroupArrival {
     }
 
     /**
-     * @return the group distance in pixels
+     * @return the group distance in world units
      */
     public int getDistance() {
         return this.distance;
@@ -94,18 +91,17 @@ public final class GroupArrival {
             return false;
         }
 
-        long horizontal = (long) targetX - unit.getPositionX();
-        long vertical = (long) targetY - unit.getPositionY();
+        UnitBounds bounds = game.getUnitBounds();
 
         this.searchedGame        = game;
         this.searchedUnit        = unit;
         this.targetX             = targetX;
         this.targetY             = targetY;
-        this.unitDistanceSquared = horizontal * horizontal + vertical * vertical;
+        this.unitDistanceSquared = IntegerMathUtils.getSquaredDistance(unit.getPositionX(), unit.getPositionY(), targetX, targetY);
 
         try {
-            game.getSystem(SpatialIndex.KEY).findInRectangle(this.bounds.getLeft(unit) - 1, this.bounds.getTop(unit) - 1, this.bounds.getRight(unit) + 1,
-                                                   this.bounds.getBottom(unit) + 1, this.standingFilter, this.touching);
+            game.getSystem(SpatialIndex.KEY).findInRectangle(bounds.getLeft(unit) - 1, bounds.getTop(unit) - 1, bounds.getRight(unit) + 1,
+                                                             bounds.getBottom(unit) + 1, this.standingFilter, this.touching);
         } finally {
             this.searchedGame = null;
             this.searchedUnit = null;
@@ -118,21 +114,25 @@ public final class GroupArrival {
         Game game = this.searchedGame;
         Unit unit = this.searchedUnit;
 
-        if (game == null || unit == null || otherUnit == unit || !this.bounds.isPlaced(otherUnit)) {
+        if (game == null || unit == null || otherUnit == unit) {
             return false;
         }
 
+        UnitBounds bounds = game.getUnitBounds();
         UnitType type = otherUnit.getType();
 
-        if (type != null && game.getContent().getTable(UnitType.KIND).has(UnitProperties.TAGS, type, UnitTag.STRUCTURE)) {
-            return this.bounds.getLeft(otherUnit) <= this.targetX && this.targetX <= this.bounds.getRight(otherUnit) &&
-                   this.bounds.getTop(otherUnit) <= this.targetY && this.targetY <= this.bounds.getBottom(otherUnit);
+        if (!bounds.isPlaced(otherUnit)) {
+            return false;
         }
 
-        long horizontal = (long) this.targetX - otherUnit.getPositionX();
-        long vertical = (long) this.targetY - otherUnit.getPositionY();
+        if (type != null && game.getContent().getTable(UnitType.KIND).has(UnitProperties.TAGS, type, UnitTag.STRUCTURE)) {
+            return bounds.getLeft(otherUnit) <= this.targetX && this.targetX <= bounds.getRight(otherUnit) &&
+                   bounds.getTop(otherUnit) <= this.targetY && this.targetY <= bounds.getBottom(otherUnit);
+        }
 
-        return otherUnit.getOwner() == unit.getOwner() && horizontal * horizontal + vertical * vertical < this.unitDistanceSquared &&
+        long distanceSquared = IntegerMathUtils.getSquaredDistance(otherUnit.getPositionX(), otherUnit.getPositionY(), this.targetX, this.targetY);
+
+        return otherUnit.getOwner() == unit.getOwner() && distanceSquared < this.unitDistanceSquared &&
                game.getSystem(MovementSystem.KEY).isAtDestination(otherUnit);
     }
 }

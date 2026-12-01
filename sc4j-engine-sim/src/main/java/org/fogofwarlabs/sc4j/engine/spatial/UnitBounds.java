@@ -4,11 +4,13 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Reads the bounds of a unit as a {@link SortedEdgeIndex} indexes and searches them: the inclusive edges of its rectangle, its size, the point
- * a nearest search measures from and whether the unit is placed in the world. The mod supplies it, because the unit's size lives in its unit
- * type data and its position may live in its own pooled objects.
+ * Reads the bounds of a unit: the inclusive edges of its rectangle, its size, the point a nearest search measures from and whether the unit is
+ * placed in the world. It is a service of the game ({@link org.fogofwarlabs.sc4j.engine.game.Game#getUnitBounds()}) that the spatial index,
+ * collision, pathfinding, combat, harvesting and the group arrival share; the engine default reads the collision shape of the unit's type
+ * ({@link TableUnitBounds}), and a game definition sets another one with
+ * {@link org.fogofwarlabs.sc4j.engine.game.GameDefinition.Builder#setUnitBounds}.
  * <p>
- * Coordinates are signed 16-bit pixel values. Determinism contract: every method reads the game state only and changes nothing.
+ * Coordinates are world units. Determinism contract: every method reads the game state only, changes nothing and allocates nothing.
  */
 public interface UnitBounds {
     /**
@@ -37,13 +39,13 @@ public interface UnitBounds {
 
     /**
      * @param unit the unit
-     * @return the width of the unit's bounds in pixels
+     * @return the width of the unit's bounds in world units
      */
     int getWidth(@NotNull Unit unit);
 
     /**
      * @param unit the unit
-     * @return the height of the unit's bounds in pixels
+     * @return the height of the unit's bounds in world units
      */
     int getHeight(@NotNull Unit unit);
 
@@ -73,7 +75,7 @@ public interface UnitBounds {
      *
      * @param unit      the first unit
      * @param otherUnit the second unit
-     * @return the gap in pixels
+     * @return the gap in world units
      */
     default int getGap(@NotNull Unit unit, @NotNull Unit otherUnit) {
         int horizontalGap = Math.max(this.getLeft(otherUnit) - this.getRight(unit), this.getLeft(unit) - this.getRight(otherUnit)) - 1;

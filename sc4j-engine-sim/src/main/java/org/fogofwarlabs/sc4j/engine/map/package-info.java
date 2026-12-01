@@ -1,5 +1,8 @@
 /**
- * Defines the engine map model: the terrain, the tileset graphics reference, the start locations, the preplaced units and the mod's own map
- * data ({@link org.fogofwarlabs.sc4j.engine.map.MapModel}), read by the mod's {@link org.fogofwarlabs.sc4j.engine.map.MapLoader}.
+ * Defines the engine map model ({@link org.fogofwarlabs.sc4j.engine.map.MapModel}): the map's name, its grid topology and terrain, the start
+ * locations, the preplaced units, the content settings and typed extensions ({@link org.fogofwarlabs.sc4j.engine.map.MapDataKey}); the reading
+ * of a map format ({@link org.fogofwarlabs.sc4j.engine.map.MapLoader}), the maps a game definition serves
+ * ({@link org.fogofwarlabs.sc4j.engine.map.MapSource}, {@link org.fogofwarlabs.sc4j.engine.map.MapCatalog}) and how a map is put into a new game
+ * ({@link org.fogofwarlabs.sc4j.engine.map.MapPopulator}, engine default {@link org.fogofwarlabs.sc4j.engine.map.StandardMapPopulator}).
  */
 package org.fogofwarlabs.sc4j.engine.map;

@@ -22,7 +22,6 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
-import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -57,7 +56,6 @@ final class StandardHarvestSystemTest {
     private final @NotNull UnitType mine;
     private final @NotNull UnitType peasant;
     private final @NotNull UnitType lumberjack;
-    private final @NotNull TableUnitBounds bounds;
 
     StandardHarvestSystemTest() {
         this.gold            = new ResourceKind(ContentId.of("test", "gold"));
@@ -71,7 +69,6 @@ final class StandardHarvestSystemTest {
         this.mine            = new UnitType(ContentId.of("test", "mine"));
         this.peasant         = new UnitType(ContentId.of("test", "peasant"));
         this.lumberjack      = new UnitType(ContentId.of("test", "lumberjack"));
-        this.bounds          = new TableUnitBounds();
     }
 
     @Test
@@ -163,11 +160,10 @@ final class StandardHarvestSystemTest {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                 .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, ORDER_LIMIT)
-                .useSystem(TableUnitBounds.KEY, context -> this.bounds)
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(EconomySystem.KEY, context -> new StandardEconomySystem())
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
-                .useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(this.bounds, REACH))
+                .useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(REACH))
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
                 .addTickPhase(StandardHarvestSystemTest::updateOrders)
                 .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);

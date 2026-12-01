@@ -20,10 +20,16 @@ import org.fogofwarlabs.sc4j.engine.hook.HookFactory;
 import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.fogofwarlabs.sc4j.engine.hook.HookRegistry;
 import org.fogofwarlabs.sc4j.engine.hook.HookTable;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.map.MapPopulator;
+import org.fogofwarlabs.sc4j.engine.map.MapSource;
+import org.fogofwarlabs.sc4j.engine.map.StandardMapPopulator;
 import org.fogofwarlabs.sc4j.engine.pool.PoolCapacities;
 import org.fogofwarlabs.sc4j.engine.pool.PoolCapacityKey;
 import org.fogofwarlabs.sc4j.engine.random.PcgRandom;
 import org.fogofwarlabs.sc4j.engine.random.RandomFactory;
+import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
+import org.fogofwarlabs.sc4j.engine.spatial.UnitBoundsFactory;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -32,14 +38,15 @@ import java.util.List;
 
 /**
  * Holds what a mod registered for its games: the tick rate, the random generator, the pool capacities, the entity kinds with their factories,
- * slot policies and columns, the systems, the hooks, the tick phases, the initializers and the content. Every game of a session is created from the
- * same definition; the definition is immutable.
+ * slot policies and columns, the maps and how a map is put into a game, the unit bounds, the systems, the hooks, the tick phases, the initializers
+ * and the content. Every game of a session is created from the same definition; the definition is immutable.
  */
 public final class GameDefinition {
     /**
      * Builds the {@link GameDefinition} of a mod during its registration. Without registrations, a definition has {@link TickRate#DEFAULT},
      * the engine default generator ({@link PcgRandom}), the engine entity kinds {@link Unit#KIND} and {@link Projectile#KIND} with their own
-     * factories, {@link StandardSlotPolicy#REUSE_RECENT} and no column, every pool capacity {@code 0}, no system, hook, phase or initializer and an
+     * factories, {@link StandardSlotPolicy#REUSE_RECENT} and no column, every pool capacity {@code 0}, no maps (a game has no map), the engine
+     * default map populator ({@link StandardMapPopulator}) and unit bounds ({@link TableUnitBounds}), no system, hook, phase or initializer and an
      * empty content.
      * <p>
      * {@link #build()} closes the builder and builds the content ({@link ContentRegistry#build()}): later registrations fail, and later calls
@@ -54,6 +61,10 @@ public final class GameDefinition {
         private final @NotNull List<@NotNull EntityFactory<?>> factories;
         private final @NotNull List<@NotNull SlotPolicy> slotPolicies;
         private final @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns;
+
+        private @Nullable MapSource maps;
+        private @NotNull MapPopulator mapPopulator;
+        private @NotNull UnitBoundsFactory unitBounds;
 
         private final @NotNull SystemRegistry systems;
         private final @NotNull HookRegistry hooks;
@@ -75,6 +86,10 @@ public final class GameDefinition {
             this.factories    = new ArrayList<>();
             this.slotPolicies = new ArrayList<>();
             this.columns      = new ArrayList<>();
+
+            this.maps         = null;
+            this.mapPopulator = new StandardMapPopulator();
+            this.unitBounds   = TableUnitBounds::new;
 
             this.systems      = new SystemRegistry();
             this.hooks        = new HookRegistry();
@@ -112,6 +127,49 @@ public final class GameDefinition {
         public @NotNull Builder setRandomFactory(@NotNull RandomFactory randomFactory) {
             this.requireOpen();
             this.randomFactory = randomFactory;
+
+            return this;
+        }
+
+        /**
+         * Sets the maps the games are played on: every game resolves the map its setup names ({@link GameSetup#getMap()}) once, before its
+         * systems, and reads it through {@link Game#getMap()}.
+         *
+         * @param maps the source of the maps, such as a {@link org.fogofwarlabs.sc4j.engine.map.MapCatalog}
+         * @return this instance for chaining
+         * @throws IllegalStateException if the builder is closed
+         */
+        public @NotNull Builder setMaps(@NotNull MapSource maps) {
+            this.requireOpen();
+            this.maps = maps;
+
+            return this;
+        }
+
+        /**
+         * Sets how a map is put into a new game: a game with a map runs the populator after its initializers.
+         *
+         * @param mapPopulator the populator, {@link MapPopulator#NONE} for none
+         * @return this instance for chaining
+         * @throws IllegalStateException if the builder is closed
+         */
+        public @NotNull Builder setMapPopulator(@NotNull MapPopulator mapPopulator) {
+            this.requireOpen();
+            this.mapPopulator = mapPopulator;
+
+            return this;
+        }
+
+        /**
+         * Sets the unit bounds every game creates over its content tables ({@link Game#getUnitBounds()}).
+         *
+         * @param unitBounds the factory of the unit bounds
+         * @return this instance for chaining
+         * @throws IllegalStateException if the builder is closed
+         */
+        public @NotNull Builder setUnitBounds(@NotNull UnitBoundsFactory unitBounds) {
+            this.requireOpen();
+            this.unitBounds = unitBounds;
 
             return this;
         }
@@ -358,6 +416,7 @@ public final class GameDefinition {
 
             built = new GameDefinition(this.tickRate, this.randomFactory, this.poolCapacities.build(),
                                        List.copyOf(this.kinds), List.copyOf(this.factories), List.copyOf(this.slotPolicies), List.copyOf(frozenColumns),
+                                       this.maps, this.mapPopulator, this.unitBounds,
                                        new SystemRegistry(this.systems), new HookRegistry(this.hooks), new TickPhaseList.Builder(this.phases),
                                        List.copyOf(this.initializers), this.content.build());
 
@@ -392,6 +451,10 @@ public final class GameDefinition {
     private final @NotNull List<@NotNull SlotPolicy> slotPolicies;
     private final @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns;
 
+    private final @Nullable MapSource maps;
+    private final @NotNull MapPopulator mapPopulator;
+    private final @NotNull UnitBoundsFactory unitBounds;
+
     private final @NotNull SystemRegistry systems;
     private final @NotNull HookRegistry hooks;
     private final TickPhaseList.@NotNull Builder phases;
@@ -401,6 +464,7 @@ public final class GameDefinition {
     private GameDefinition(@NotNull TickRate tickRate, @NotNull RandomFactory randomFactory, @NotNull PoolCapacities poolCapacities,
                            @NotNull List<@NotNull EntityKind<?>> kinds, @NotNull List<@NotNull EntityFactory<?>> factories,
                            @NotNull List<@NotNull SlotPolicy> slotPolicies, @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns,
+                           @Nullable MapSource maps, @NotNull MapPopulator mapPopulator, @NotNull UnitBoundsFactory unitBounds,
                            @NotNull SystemRegistry systems, @NotNull HookRegistry hooks, TickPhaseList.@NotNull Builder phases,
                            @NotNull List<@NotNull GameInitializer> initializers, @NotNull ContentDefinition content) {
         this.tickRate       = tickRate;
@@ -411,6 +475,10 @@ public final class GameDefinition {
         this.factories    = factories;
         this.slotPolicies = slotPolicies;
         this.columns      = columns;
+
+        this.maps         = maps;
+        this.mapPopulator = mapPopulator;
+        this.unitBounds   = unitBounds;
 
         this.systems      = systems;
         this.hooks        = hooks;
@@ -507,6 +575,27 @@ public final class GameDefinition {
     }
 
     /**
+     * @return the source of the maps the games are played on, or {@code null} if the games have no map
+     */
+    public @Nullable MapSource getMaps() {
+        return this.maps;
+    }
+
+    /**
+     * @return how a map is put into a new game
+     */
+    public @NotNull MapPopulator getMapPopulator() {
+        return this.mapPopulator;
+    }
+
+    /**
+     * @return the factory of the unit bounds of every game
+     */
+    public @NotNull UnitBoundsFactory getUnitBounds() {
+        return this.unitBounds;
+    }
+
+    /**
      * @return the number of registered systems
      */
     public int getSystemCount() {
@@ -553,24 +642,39 @@ public final class GameDefinition {
 
 
     /**
+     * Finds the map of a new game.
+     *
+     * @param setup the game setup
+     * @return the map the setup names, or {@code null} if the games have no map
+     * @throws IllegalArgumentException if the maps have no map of the setup's name and digest
+     */
+    @Nullable MapModel findMap(@NotNull GameSetup setup) {
+        MapSource source = this.maps;
+
+        return source != null ? source.require(setup.getMap()) : null;
+    }
+
+    /**
      * Creates the systems of a new game, in registration order; they are not attached yet.
      *
      * @param setup the game setup
+     * @param map   the map of the game, or {@code null} for none
      * @return the created systems
      */
-    @NotNull SystemSet createSystems(@NotNull GameSetup setup) {
-        return this.systems.createSystems(setup);
+    @NotNull SystemSet createSystems(@NotNull GameSetup setup, @Nullable MapModel map) {
+        return this.systems.createSystems(setup, map);
     }
 
     /**
      * Creates the hooks of a new game, in registration order; they are not attached yet.
      *
      * @param setup   the game setup
+     * @param map     the map of the game, or {@code null} for none
      * @param systems the created systems of the game, which the hook factories may use
      * @return the created hooks
      */
-    @NotNull HookTable createHooks(@NotNull GameSetup setup, @NotNull SystemSet systems) {
-        return this.hooks.createHooks(systems.createContext(setup));
+    @NotNull HookTable createHooks(@NotNull GameSetup setup, @Nullable MapModel map, @NotNull SystemSet systems) {
+        return this.hooks.createHooks(systems.createContext(setup, map));
     }
 
     /**

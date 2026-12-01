@@ -24,6 +24,7 @@ import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
+import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.*;
@@ -49,7 +50,7 @@ final class StandardCombatSystemTest {
     private static final int UNIT_LIMIT = 8;
     private static final int ORDER_LIMIT = 8;
     private static final int FRAME_LIMIT = 400;
-    private static final int POINT = 1 << StandardCombatSystem.FRACTION_BITS;
+    private static final int POINT = 1 << FixedPointUtils.FRACTION_BITS;
     private static final int HALF_POINT = POINT / 2;
     private static final int MOUNT_COUNT = 2;
 

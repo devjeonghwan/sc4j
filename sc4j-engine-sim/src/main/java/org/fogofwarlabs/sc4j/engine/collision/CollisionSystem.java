@@ -14,7 +14,7 @@ import org.jetbrains.annotations.NotNull;
  * others cannot push. It uses the spatial index for the nearby units. Resolving overlaps while units move is part of the
  * movement implementation's motion step, not an operation other systems call.
  * <p>
- * Positions are pixels.
+ * Positions are world units.
  * <p>
  * Determinism contract: the operations run at the point of the tick their caller runs, draw no random value and
  * allocate nothing; {@link #isBlocking} and {@link #findFreePosition} change no unit (a failed search may leave the
@@ -30,13 +30,6 @@ public interface CollisionSystem extends GameSystem, UnitPlacement {
      * blocks or passes ({@link HookComposition#FIRST_ANSWER}; the default is that it blocks).
      */
     @NotNull HookPoint<BlockingHook> BLOCKING = HookPoint.of("collision.blocking", BlockingHook.class, HookComposition.FIRST_ANSWER);
-    /**
-     * The point a placement test asks once its general rule found that two units collide at all, before its layer rule: a hook may decide that the
-     * other unit blocks or does not block the unit being put down ({@link HookComposition#FIRST_ANSWER}; the default is that units on the same
-     * layer block each other).
-     */
-    @NotNull HookPoint<PlacementExemptionHook> PLACEMENT_EXEMPTION = HookPoint.of("collision.placement-exemption", PlacementExemptionHook.class,
-                                                                                  HookComposition.FIRST_ANSWER);
 
     /**
      * Checks whether one unit blocks the movement of another.

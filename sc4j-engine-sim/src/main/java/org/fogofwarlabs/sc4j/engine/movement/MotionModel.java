@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.movement;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.entity.PositionedEntity;
+import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
 import org.jetbrains.annotations.NotNull;
 
@@ -11,9 +12,9 @@ import org.jetbrains.annotations.NotNull;
  * ({@link MotionState}); a mod with its own motion algorithm moves its objects over the same state and {@link MotionStep} instead.
  * <p>
  * Directions have the steps of {@link #getDirectionResolution()} per full turn, growing clockwise from up; the direction toward a point is the nearest
- * step. Speeds, accelerations, exact positions and the components of a direction vector are fixed-point values with {@link #FRACTION_BITS}
- * fraction bits; positions are {@code int} pixels, so an exact position reaches {@code 2^(31 - FRACTION_BITS)} pixels on either side of
- * {@code 0}. Distances are Euclidean, rounded toward zero.
+ * step. Speeds, accelerations, exact positions and the components of a direction vector are fixed-point values of the engine's format
+ * ({@link FixedPointUtils#FRACTION_BITS} fraction bits); positions are {@code int} world units, so an exact position reaches
+ * {@code 2^(31 - FixedPointUtils.FRACTION_BITS)} world units on either side of {@code 0}. Distances are Euclidean, rounded toward zero.
  * <p>
  * One motion step ({@link #update}, the step's commit, then {@link #updateFacing}): the desired movement direction points at the waypoint, or at
  * the direction target when the object stands on its waypoint, and the movement direction turns toward it by the turn rate; the speed changes by
@@ -25,10 +26,6 @@ import org.jetbrains.annotations.NotNull;
  * only the moved object and the step it is given, draws no random value and allocates nothing.
  */
 public final class MotionModel {
-    /**
-     * The fraction bits of the fixed-point speeds, accelerations, exact positions and direction vector components.
-     */
-    public static final int FRACTION_BITS = 8;
 
     /**
      * The number of half turns of a full turn.
@@ -111,7 +108,7 @@ public final class MotionModel {
         /**
          * Sets the distance to its waypoint within which an object that must still turn brakes when the turn takes longer than the way left.
          *
-         * @param brakingCheckDistance the distance in pixels, at least {@code 0}; {@code 0} never brakes for a turn
+         * @param brakingCheckDistance the distance in world units, at least {@code 0}; {@code 0} never brakes for a turn
          * @return this instance for chaining
          * @throws IllegalArgumentException if the distance is negative
          */
@@ -164,10 +161,10 @@ public final class MotionModel {
     }
 
     /**
-     * Rounds a value with {@link #TABLE_FRACTION_BITS} fraction bits to {@link #FRACTION_BITS} fraction bits, halves away from zero.
+     * Rounds a value with {@link #TABLE_FRACTION_BITS} fraction bits to {@link FixedPointUtils#FRACTION_BITS} fraction bits, halves away from zero.
      */
     private static int roundComponent(long value) {
-        int shift = TABLE_FRACTION_BITS - FRACTION_BITS;
+        int shift = TABLE_FRACTION_BITS - FixedPointUtils.FRACTION_BITS;
         long half = 1L << (shift - 1);
 
         return (int) (value >= 0 ? value + half >> shift : -(-value + half >> shift));
@@ -242,7 +239,7 @@ public final class MotionModel {
     }
 
     /**
-     * @return the distance in pixels to its waypoint within which an object brakes for a turn
+     * @return the distance in world units to its waypoint within which an object brakes for a turn
      */
     public int getBrakingCheckDistance() {
         return this.brakingCheckDistance;
@@ -256,10 +253,10 @@ public final class MotionModel {
     }
 
     /**
-     * Calculates the nearest direction of a pixel delta: up for a delta of {@code (0, 0)}.
+     * Calculates the nearest direction of a delta in world units: up for a delta of {@code (0, 0)}.
      *
-     * @param horizontal the horizontal pixel delta
-     * @param vertical   the vertical pixel delta
+     * @param horizontal the horizontal delta in world units
+     * @param vertical   the vertical delta in world units
      * @return the direction, {@code 0} up to the direction count less one
      */
     public int calculateDirection(int horizontal, int vertical) {
@@ -298,7 +295,7 @@ public final class MotionModel {
      * @return the horizontal component, in the unit of the distance
      */
     public int getVectorX(int direction, int distance) {
-        return (int) ((long) this.horizontalComponents[this.directions.normalize(direction)] * distance >> FRACTION_BITS);
+        return (int) ((long) this.horizontalComponents[this.directions.normalize(direction)] * distance >> FixedPointUtils.FRACTION_BITS);
     }
 
     /**
@@ -309,7 +306,7 @@ public final class MotionModel {
      * @return the vertical component, in the unit of the distance
      */
     public int getVectorY(int direction, int distance) {
-        return (int) ((long) this.verticalComponents[this.directions.normalize(direction)] * distance >> FRACTION_BITS);
+        return (int) ((long) this.verticalComponents[this.directions.normalize(direction)] * distance >> FixedPointUtils.FRACTION_BITS);
     }
 
     /**
@@ -386,8 +383,8 @@ public final class MotionModel {
         step.setSpeed(speed);
 
         if (motion.getMovementFlags(object).contains(MovementFlag.ACCELERATING) && speed != 0) {
-            int targetX = motion.getMovementWaypointX(object) << FRACTION_BITS;
-            int targetY = motion.getMovementWaypointY(object) << FRACTION_BITS;
+            int targetX = motion.getMovementWaypointX(object) << FixedPointUtils.FRACTION_BITS;
+            int targetY = motion.getMovementWaypointY(object) << FixedPointUtils.FRACTION_BITS;
             int distance = IntegerMathUtils.getDistance(horizontal, vertical, targetX, targetY);
 
             if (speed >= distance) {
@@ -404,8 +401,8 @@ public final class MotionModel {
                 this.setSpeed(motion, object, 0);
             }
 
-            positionX = horizontal >> FRACTION_BITS;
-            positionY = vertical >> FRACTION_BITS;
+            positionX = horizontal >> FixedPointUtils.FRACTION_BITS;
+            positionY = vertical >> FixedPointUtils.FRACTION_BITS;
         }
 
         step.setPositionX(positionX);
@@ -534,8 +531,8 @@ public final class MotionModel {
             (!flags.contains(MovementFlag.PASSING_THROUGH) || motion.getMovementWaypointX(object) != motion.getMovementDestinationX(object) ||
              motion.getMovementWaypointY(object) != motion.getMovementDestinationY(object))) {
             int remaining = IntegerMathUtils.getDistance(motion.getFixedPositionX(object), motion.getFixedPositionY(object),
-                                                         motion.getMovementWaypointX(object) << FRACTION_BITS,
-                                                         motion.getMovementWaypointY(object) << FRACTION_BITS);
+                                                         motion.getMovementWaypointX(object) << FixedPointUtils.FRACTION_BITS,
+                                                         motion.getMovementWaypointY(object) << FixedPointUtils.FRACTION_BITS);
 
             decelerate = this.calculateStoppingDistance(properties, motion, object) >= remaining;
         }
@@ -582,7 +579,7 @@ public final class MotionModel {
         }
 
         long ticks = (difference + turn - 1L) / turn;
-        long turnDistance = (ticks * motion.getNextSpeed(object) >> FRACTION_BITS) * this.brakingMarginPercent / PERCENT;
+        long turnDistance = (ticks * motion.getNextSpeed(object) >> FixedPointUtils.FRACTION_BITS) * this.brakingMarginPercent / PERCENT;
 
         return turnDistance > distance;
     }

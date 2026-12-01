@@ -17,6 +17,15 @@ public final class org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils {
   public static void writeInt64(byte[], int, long);
 }
 
+public final class org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable<T> {
+  public T find(int);
+  public boolean isFrozen();
+  public int getSlotCount();
+  public org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable(int);
+  public void freeze();
+  public void set(int, T);
+}
+
 public final class org.fogofwarlabs.sc4j.base.exception.Exceptions {
   public static java.io.IOException newIOException(java.lang.String, java.lang.Object...);
   public static java.io.IOException newIOException(java.lang.Throwable, java.lang.String, java.lang.Object...);

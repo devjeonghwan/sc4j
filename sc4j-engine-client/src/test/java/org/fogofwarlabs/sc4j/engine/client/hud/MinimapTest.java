@@ -67,14 +67,15 @@ final class MinimapTest {
         Assertions.assertEquals(view.getMapHeight() / 2f, centre.getY(), DELTA);
         Assertions.assertEquals(0, minimap.toWorldX(MINIMAP_LEFT, MINIMAP_TOP));
         Assertions.assertEquals(view.getMapWidth() - 1, minimap.toWorldX(MINIMAP_LEFT + MINIMAP_SIZE, MINIMAP_TOP));
-        Assertions.assertEquals(view.getTerrain().getWidth(), new TerrainColors().getImageWidth(view.getTerrain(), camera.getProjection()),
-                                "one pixel per tile from above");
+        Assertions.assertEquals(view.getTerrain().getTileGrid().getColumnCount(),
+                                new TerrainColors().getImageWidth(view.getTerrain(), camera.getProjection()), "one pixel per tile from above");
     }
 
     @Test
     void minimap_shows_the_isometric_diamond_and_moves_the_camera_there() throws IOException {
         GameView view = new SkirmishSessionScenario().getView();
-        WorldProjection projection = new IsometricProjection(view.getTerrain().getTileSize(), ISOMETRIC_TILE_WIDTH, ISOMETRIC_TILE_HEIGHT);
+        int tileSize = view.getTerrain().getTileGrid().getCellWidth();
+        WorldProjection projection = new IsometricProjection(tileSize, ISOMETRIC_TILE_WIDTH, ISOMETRIC_TILE_HEIGHT);
         Camera camera = new Camera(projection, view.getMapWidth(), view.getMapHeight());
         Minimap minimap = createMinimap(view, camera);
         float top = minimap.getMapAreaTop();
@@ -95,7 +96,8 @@ final class MinimapTest {
     @Test
     void minimap_fills_its_map_area_at_the_aspect_of_the_projected_map_centred_in_its_rectangle() throws IOException {
         GameView view = new SkirmishSessionScenario().getView();
-        WorldProjection projection = new IsometricProjection(view.getTerrain().getTileSize(), ISOMETRIC_TILE_WIDTH, ISOMETRIC_TILE_HEIGHT);
+        int tileSize = view.getTerrain().getTileGrid().getCellWidth();
+        WorldProjection projection = new IsometricProjection(tileSize, ISOMETRIC_TILE_WIDTH, ISOMETRIC_TILE_HEIGHT);
         Camera camera = new Camera(projection, view.getMapWidth(), view.getMapHeight());
         Minimap minimap = createMinimap(view, camera);
         float aspect = (camera.getBoundsRight() - camera.getBoundsLeft()) / (camera.getBoundsBottom() - camera.getBoundsTop());

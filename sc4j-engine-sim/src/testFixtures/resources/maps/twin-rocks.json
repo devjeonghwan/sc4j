@@ -3,23 +3,26 @@
   "version": 1,
   "name": "Twin Rocks",
   "tileset": "meadow",
-  "tileSize": 32,
-  "walkCellSize": 8,
-  "width": 48,
-  "height": 48,
+  "grid": {
+    "shape": "square",
+    "cellWidth": 32,
+    "cellHeight": 32,
+    "columns": 48,
+    "rows": 48,
+    "walkDivisions": 4
+  },
   "terrain": {
     "legend": {
       ".": {
-        "walkable": true,
+        "passable": ["sc4j:ground"],
         "buildable": true,
         "elevation": 0
       },
       ",": {
-        "walkable": true,
+        "passable": ["sc4j:ground"],
         "buildable": false
       },
       "#": {
-        "walkable": false,
         "buildable": false,
         "elevation": 1
       }

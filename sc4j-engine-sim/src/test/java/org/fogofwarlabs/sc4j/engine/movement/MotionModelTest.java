@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.projectile.StandardProjectileSystem;
 import org.jetbrains.annotations.NotNull;
@@ -135,7 +136,7 @@ final class MotionModelTest {
         Assertions.assertNotNull(object);
 
         object.setPosition(positionX, 0);
-        motion.setFixedPositionX(object, positionX << MotionModel.FRACTION_BITS);
+        motion.setFixedPositionX(object, positionX << FixedPointUtils.FRACTION_BITS);
         motion.setFixedPositionY(object, 0);
         motion.setTopSpeed(object, TOP_SPEED);
         motion.setAcceleration(object, ACCELERATION);

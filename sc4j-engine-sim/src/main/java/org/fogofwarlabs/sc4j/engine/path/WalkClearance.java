@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.path;
 
+import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.jetbrains.annotations.NotNull;
@@ -7,8 +8,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Arrays;
 
 /**
- * Holds the clearance of the walk cells of a terrain for the {@link StandardPathfindingSystem}: which cells are blocked (unwalkable terrain or
- * the footprint of a structure), how many neighbour steps each free cell lies from the nearest blocked cell, and which free cells are connected.
+ * Holds the clearance of the walk cells of a terrain for the units of one movement layer for the {@link StandardPathfindingSystem}: which cells
+ * are blocked (terrain the layer does not pass or the footprint of a structure), how many neighbour steps each free cell lies from the nearest blocked cell, and which free cells are connected.
  * It goes through the terrain's walk {@link GridTopology} only (cells, centres and neighbours), so it serves any grid layout.
  * <p>
  * The clearance of a blocked cell is {@code 0}; a free cell next to a blocked cell, or next to the edge of the map, has clearance {@code 1}, its
@@ -61,8 +62,9 @@ final class WalkClearance {
      * Creates a {@link WalkClearance} instance over the walk cells of a terrain without structures.
      *
      * @param terrain the terrain
+     * @param layer   the movement layer whose passability blocks the cells it does not pass
      */
-    WalkClearance(@NotNull TerrainGrid terrain) {
+    WalkClearance(@NotNull TerrainGrid terrain, @NotNull MovementLayer layer) {
         GridTopology walkCells = terrain.getWalkGrid();
         int count = walkCells.getColumnCount() * walkCells.getRowCount();
 
@@ -100,7 +102,7 @@ final class WalkClearance {
 
             this.centerX[cell]        = walkCells.getCenterX(column, row);
             this.centerY[cell]        = walkCells.getCenterY(column, row);
-            this.terrainBlocked[cell] = !terrain.isWalkable(column, row);
+            this.terrainBlocked[cell] = !terrain.isPassable(layer, column, row);
         }
 
         this.update();
@@ -178,7 +180,7 @@ final class WalkClearance {
 
     /**
      * @param cell the cell index
-     * @return {@code true} if the terrain of the cell is not walkable, {@code false} otherwise
+     * @return {@code true} if the terrain of the cell is not passable for the layer, {@code false} otherwise
      */
     boolean isTerrainBlocked(int cell) {
         return this.terrainBlocked[cell];

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
+import org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
@@ -24,8 +25,7 @@ import java.util.List;
 public final class OrderRegistry<B extends OrderBehavior<?>> {
     private final @NotNull TypeRegistry<OrderType> types;
 
-    private final @Nullable Object @NotNull [] behaviors;
-    private boolean frozen;
+    private final @NotNull FrozenSlotTable<B> behaviors;
 
     /**
      * Creates an empty {@link OrderRegistry} instance over an order type registry.
@@ -35,8 +35,7 @@ public final class OrderRegistry<B extends OrderBehavior<?>> {
     public OrderRegistry(@NotNull TypeRegistry<OrderType> types) {
         this.types = types;
 
-        this.behaviors = new Object[types.getCount()];
-        this.frozen    = false;
+        this.behaviors = new FrozenSlotTable<>(types.getCount());
     }
 
     /**
@@ -50,14 +49,14 @@ public final class OrderRegistry<B extends OrderBehavior<?>> {
      * @return the number of slots: the number of order types
      */
     public int getCapacity() {
-        return this.behaviors.length;
+        return this.behaviors.getSlotCount();
     }
 
     /**
      * @return {@code true} if the registration has ended, {@code false} otherwise
      */
     public boolean isFrozen() {
-        return this.frozen;
+        return this.behaviors.isFrozen();
     }
 
 
@@ -87,7 +86,7 @@ public final class OrderRegistry<B extends OrderBehavior<?>> {
     public @Nullable B find(@NotNull OrderType type) {
         int slot = this.types.indexOf(type);
 
-        return slot >= 0 ? this.cast(this.behaviors[slot]) : null;
+        return this.behaviors.find(slot);
     }
 
     /**
@@ -97,7 +96,7 @@ public final class OrderRegistry<B extends OrderBehavior<?>> {
      * @return the behavior, or {@code null} if the type has none or the slot is outside the registry
      */
     public @Nullable B find(int slot) {
-        return slot >= 0 && slot < this.behaviors.length ? this.cast(this.behaviors[slot]) : null;
+        return this.behaviors.find(slot);
     }
 
     /**
@@ -109,7 +108,7 @@ public final class OrderRegistry<B extends OrderBehavior<?>> {
      * @throws IllegalStateException    if the registry is frozen
      */
     public void register(@NotNull OrderType type, @NotNull B behavior) {
-        if (this.frozen) {
+        if (this.behaviors.isFrozen()) {
             throw Exceptions.newIllegalStateException("The order registry is frozen; {0} cannot be registered.", type);
         }
 
@@ -119,18 +118,13 @@ public final class OrderRegistry<B extends OrderBehavior<?>> {
             throw Exceptions.newIllegalArgumentException("The order type {0} is not a type of this registry.", type);
         }
 
-        this.behaviors[slot] = behavior;
+        this.behaviors.set(slot, behavior);
     }
 
     /**
      * Ends the registration; later registrations fail. Freezing again has no effect.
      */
     public void freeze() {
-        this.frozen = true;
-    }
-
-    @SuppressWarnings("unchecked")
-    private @Nullable B cast(@Nullable Object behavior) {
-        return (B) behavior;
+        this.behaviors.freeze();
     }
 }

@@ -11,7 +11,7 @@ import org.jetbrains.annotations.NotNull;
  * up to date and walks its waypoints; orders and computer players ask whether a point is reachable. The search data
  * (regions, contours, the path pool) stays inside the implementation.
  * <p>
- * Positions are pixels.
+ * Positions are world units.
  * <p>
  * Determinism contract: a path update depends only on the game state and the unit; it draws no random value and takes
  * path storage from the implementation's pool without allocating. The queries change nothing and allocate nothing.

@@ -1,90 +1,189 @@
 package org.fogofwarlabs.sc4j.engine.terrain;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * Describes the terrain of a map: which walk cells ground units can stand on, how high each walk cell lies and which tiles take buildings. The
- * map is a grid of square tiles, each divided into square walk cells; the mod configures both sizes (the tile size is a multiple of the walk
- * cell size). The engine default storage is {@link ArrayTerrainGrid}; a mod may keep its own layout.
+ * Holds the terrain of a map as layers over two grids of the same world plane: the tile grid, the map's topology, whose cells take buildings,
+ * and the finer walk grid, whose cells units stand on. The layers are the buildability of every tile ({@link #getBuildability()}), the elevation
+ * of every walk cell ({@link #getElevations()}, {@code 0} for the lowest ground; a higher level hides the lower ones from sight) and, for every
+ * movement layer the map names, the passability of every walk cell for the units of that layer ({@link #findPassability}): ground units pass
+ * over land, naval units over water. A movement layer the terrain has no passability for passes no walk cell; a movement layer without pathing
+ * ({@code MovementLayerProperties.PATHING}), such as the air, ignores the terrain.
  * <p>
- * Walk cells and tiles are numbered from the top left: walk cell {@code (walkX, walkY)} covers the pixels from {@code walkX * getWalkCellSize()}
- * and {@code walkY * getWalkCellSize()}. Code that converts between world positions and cells goes through the two grid topologies
- * ({@link #getTileGrid()}, {@link #getWalkGrid()}), so the cell layout is stated in one place. Elevations are small levels from {@code 0}
- * (the lowest ground) upward; a higher level hides the lower ones from sight.
+ * A new terrain passes no cell, takes no building and is at elevation {@code 0} everywhere until the map loader fills it. The systems find a cell
+ * through the grids ({@link #getTileGrid()}, {@link #getWalkGrid()}), so the cell layout is stated in one place.
  * <p>
- * Determinism contract: the terrain changes only where the mod's rules change it inside the simulation frame; the queries change nothing and
- * allocate nothing. A cell outside the map reads as its storage defines it.
+ * Determinism contract: a loaded map is shared by every game of it, so its terrain does not change after loading; the queries change nothing and
+ * allocate nothing. A cell outside the map passes nothing, takes no building and is at elevation {@code 0}.
  */
-public interface TerrainGrid {
-    /**
-     * @return the size of a tile in pixels
-     */
-    int getTileSize();
+public final class TerrainGrid {
+    private final @NotNull GridTopology tileGrid;
+    private final @NotNull GridTopology walkGrid;
+
+    private final @NotNull TerrainLayer buildability;
+    private final @NotNull TerrainLayer elevations;
+    private final @NotNull List<@NotNull MovementLayer> movementLayers;
+    private final @NotNull List<@NotNull TerrainLayer> passabilities;
 
     /**
-     * @return the size of a walk cell in pixels, which divides the tile size
-     */
-    int getWalkCellSize();
-
-    /**
-     * @return the map width in tiles
-     */
-    int getWidth();
-
-    /**
-     * @return the map height in tiles
-     */
-    int getHeight();
-
-    /**
-     * @return the grid of the tiles over the world plane, the same instance on every call while the map size stays
-     */
-    @NotNull GridTopology getTileGrid();
-
-    /**
-     * @return the grid of the walk cells over the world plane, the same instance on every call while the map size stays
-     */
-    @NotNull GridTopology getWalkGrid();
-
-    /**
-     * @return the map width in walk cells
-     */
-    default int getWalkWidth() {
-        return this.getWidth() * (this.getTileSize() / this.getWalkCellSize());
-    }
-
-    /**
-     * @return the map height in walk cells
-     */
-    default int getWalkHeight() {
-        return this.getHeight() * (this.getTileSize() / this.getWalkCellSize());
-    }
-
-    /**
-     * Checks whether ground units can stand on a walk cell.
+     * Creates a {@link TerrainGrid} instance that passes no walk cell, takes no building and is at elevation {@code 0} everywhere.
      *
-     * @param walkX the horizontal walk cell
-     * @param walkY the vertical walk cell
-     * @return {@code true} if the walk cell is walkable, {@code false} otherwise
+     * @param tileGrid the grid of the tiles, the map's topology
+     * @param walkGrid the grid of the walk cells, over the same world plane
+     * @throws IllegalArgumentException if the grids cover world planes of different sizes
      */
-    boolean isWalkable(int walkX, int walkY);
+    public TerrainGrid(@NotNull GridTopology tileGrid, @NotNull GridTopology walkGrid) {
+        if (tileGrid.getWorldWidth() != walkGrid.getWorldWidth() || tileGrid.getWorldHeight() != walkGrid.getWorldHeight()) {
+            throw Exceptions.newIllegalArgumentException("The tile grid of {0}x{1} and the walk grid of {2}x{3} world units differ.",
+                                                         tileGrid.getWorldWidth(), tileGrid.getWorldHeight(), walkGrid.getWorldWidth(),
+                                                         walkGrid.getWorldHeight());
+        }
+
+        this.tileGrid = tileGrid;
+        this.walkGrid = walkGrid;
+
+        this.buildability   = new TerrainLayer(tileGrid);
+        this.elevations     = new TerrainLayer(walkGrid);
+        this.movementLayers = new ArrayList<>();
+        this.passabilities  = new ArrayList<>();
+    }
+
+    /**
+     * @return the grid of the tiles over the world plane, the map's topology
+     */
+    public @NotNull GridTopology getTileGrid() {
+        return this.tileGrid;
+    }
+
+    /**
+     * @return the grid of the walk cells over the world plane
+     */
+    public @NotNull GridTopology getWalkGrid() {
+        return this.walkGrid;
+    }
+
+    /**
+     * @return the layer over the tiles that is {@code 1} where a tile takes buildings
+     */
+    public @NotNull TerrainLayer getBuildability() {
+        return this.buildability;
+    }
+
+    /**
+     * @return the layer over the walk cells that holds their elevations
+     */
+    public @NotNull TerrainLayer getElevations() {
+        return this.elevations;
+    }
+
+    /**
+     * @return the movement layers the terrain has passability for, in the order they were first set
+     */
+    public @NotNull List<@NotNull MovementLayer> getMovementLayers() {
+        return List.copyOf(this.movementLayers);
+    }
+
+
+    /**
+     * Finds the passability of a movement layer.
+     *
+     * @param layer the movement layer
+     * @return the layer over the walk cells that is {@code 1} where the units of the movement layer pass, or {@code null} if the terrain has no
+     *         passability for it and they pass nowhere
+     */
+    public @Nullable TerrainLayer findPassability(@NotNull MovementLayer layer) {
+        int index = this.movementLayers.indexOf(layer);
+
+        return index >= 0 ? this.passabilities.get(index) : null;
+    }
+
+    /**
+     * Checks whether the units of a movement layer pass a walk cell.
+     *
+     * @param layer  the movement layer
+     * @param column the column of the walk cell
+     * @param row    the row of the walk cell
+     * @return {@code true} if the walk cell is passable for the layer, {@code false} otherwise
+     */
+    public boolean isPassable(@NotNull MovementLayer layer, int column, int row) {
+        TerrainLayer passability = this.findPassability(layer);
+
+        return passability != null && passability.isSet(column, row);
+    }
+
+    /**
+     * Sets whether the units of a movement layer pass a walk cell; the first call for a movement layer adds its passability, passable nowhere.
+     *
+     * @param layer    the movement layer
+     * @param column   the column of the walk cell
+     * @param row      the row of the walk cell
+     * @param passable whether the walk cell is passable for the layer
+     * @throws IndexOutOfBoundsException if the walk cell is outside the map
+     */
+    public void setPassable(@NotNull MovementLayer layer, int column, int row, boolean passable) {
+        TerrainLayer passability = this.findPassability(layer);
+
+        if (passability == null) {
+            passability = new TerrainLayer(this.walkGrid);
+
+            this.movementLayers.add(layer);
+            this.passabilities.add(passability);
+        }
+
+        passability.set(column, row, passable ? 1 : 0);
+    }
 
     /**
      * Checks whether a tile takes buildings.
      *
-     * @param tileX the horizontal tile
-     * @param tileY the vertical tile
+     * @param column the column of the tile
+     * @param row    the row of the tile
      * @return {@code true} if the tile is buildable, {@code false} otherwise
      */
-    boolean isBuildable(int tileX, int tileY);
+    public boolean isBuildable(int column, int row) {
+        return this.buildability.isSet(column, row);
+    }
+
+    /**
+     * Sets whether a tile takes buildings.
+     *
+     * @param column    the column of the tile
+     * @param row       the row of the tile
+     * @param buildable whether the tile is buildable
+     * @throws IndexOutOfBoundsException if the tile is outside the map
+     */
+    public void setBuildable(int column, int row, boolean buildable) {
+        this.buildability.set(column, row, buildable ? 1 : 0);
+    }
 
     /**
      * Reads the elevation of a walk cell.
      *
-     * @param walkX the horizontal walk cell
-     * @param walkY the vertical walk cell
+     * @param column the column of the walk cell
+     * @param row    the row of the walk cell
      * @return the elevation level, {@code 0} for the lowest ground
      */
-    int getElevation(int walkX, int walkY);
+    public int getElevation(int column, int row) {
+        return this.elevations.get(column, row);
+    }
+
+    /**
+     * Sets the elevation of a walk cell.
+     *
+     * @param column    the column of the walk cell
+     * @param row       the row of the walk cell
+     * @param elevation the elevation level, {@code 0} up to {@value TerrainLayer#MAXIMUM_VALUE}
+     * @throws IndexOutOfBoundsException if the walk cell is outside the map
+     * @throws IllegalArgumentException  if the elevation is outside its range
+     */
+    public void setElevation(int column, int row, int elevation) {
+        this.elevations.set(column, row, elevation);
+    }
 }

@@ -2,9 +2,10 @@ package org.fogofwarlabs.sc4j.engine.client;
 
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.StandardGameView;
-import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.game.*;
-import org.fogofwarlabs.sc4j.engine.map.*;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
+import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
@@ -45,22 +46,18 @@ public final class SkirmishSessionScenario {
         this.scenario = new SkirmishScenario();
         this.map      = new JsonMapLoader(this.scenario.createSchema()).read(contents, MapTestResources.TWIN_ROCKS);
 
-        StandardMapData data = this.map.requireModData(StandardMapData.class);
-        GameSetup setup = new GameSetup.Builder(new MapReference(data.getName(), contents))
+        GameSetup setup = new GameSetup.Builder(new MapReference(this.map.getName(), contents))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, this.scenario.getRaiders()))
                 .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))
                 .addPlayer(new PlayerSlot(LOCAL_SLOT, ControllerKind.HUMAN, 0, LOCAL_SLOT, this.scenario.getWardens()))
                 .setSeed(SEED)
                 .build();
-        Game game = Game.create(this.scenario.createDefinition(this.map.getTerrain(), data.getTriggers()).build(), setup);
+        Game game = Game.create(this.scenario.createDefinition(this.map).build(), setup);
         Player localPlayer = game.getPlayer(LOCAL_SLOT);
 
-        this.scenario.prepare(game);
-        MapPlacementUtils.placeUnits(game, this.map);
         this.session = SessionFactory.createLocal(game, localPlayer);
-        this.view    = new StandardGameView(game, localPlayer, this.map.getTerrain(), this.scenario.getBounds(), StandardCombatSystem.FRACTION_BITS,
-                                            this.scenario.getResourceKinds(), TEAM_COLORS);
+        this.view    = new StandardGameView(game, localPlayer, this.scenario.getResourceKinds(), TEAM_COLORS);
     }
 
     /**

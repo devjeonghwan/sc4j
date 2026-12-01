@@ -16,7 +16,7 @@ import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex;
-import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
+import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -43,13 +43,11 @@ final class StandardCollisionSystemTest {
     private final @NotNull MotionProfile walker;
     private final @NotNull UnitType soldier;
     private final @NotNull UnitType tower;
-    private final @NotNull TableUnitBounds bounds;
 
     StandardCollisionSystemTest() {
         this.walker  = new MotionProfile(ContentId.of("test", "walker"));
         this.soldier = new UnitType(ContentId.of("test", "soldier"));
         this.tower   = new UnitType(ContentId.of("test", "tower"));
-        this.bounds  = new TableUnitBounds();
     }
 
     @Test
@@ -58,12 +56,13 @@ final class StandardCollisionSystemTest {
         Unit first = this.createUnit(game, this.soldier, 100, 100);
         Unit second = this.createUnit(game, this.soldier, 100, 100);
         Unit third = this.createUnit(game, this.soldier, 101, 100);
+        UnitBounds bounds = game.getUnitBounds();
 
         this.runTicks(game, FRAME_LIMIT);
 
-        Assertions.assertFalse(this.overlapsBeyondTolerance(first, second));
-        Assertions.assertFalse(this.overlapsBeyondTolerance(first, third));
-        Assertions.assertFalse(this.overlapsBeyondTolerance(second, third));
+        Assertions.assertFalse(this.overlapsBeyondTolerance(bounds, first, second));
+        Assertions.assertFalse(this.overlapsBeyondTolerance(bounds, first, third));
+        Assertions.assertFalse(this.overlapsBeyondTolerance(bounds, second, third));
         Assertions.assertTrue(game.getSystem(MovementSystem.KEY).isAtDestination(first));
 
         int[] positions = {first.getPositionX(), first.getPositionY(), second.getPositionX(), second.getPositionY(), third.getPositionX(),
@@ -92,7 +91,7 @@ final class StandardCollisionSystemTest {
 
         Assertions.assertEquals(160, mover.getPositionX());
         Assertions.assertNotEquals(100, idle.getPositionX());
-        Assertions.assertFalse(this.overlaps(mover, idle));
+        Assertions.assertFalse(this.overlaps(game.getUnitBounds(), mover, idle));
     }
 
     @Test
@@ -111,7 +110,7 @@ final class StandardCollisionSystemTest {
         for (int tick = 0; tick < FRAME_LIMIT && !game.getSystem(MovementSystem.KEY).isAtDestination(mover); tick++) {
             simulation.tick();
 
-            Assertions.assertFalse(this.overlapsDeeply(mover, building));
+            Assertions.assertFalse(this.overlapsDeeply(game.getUnitBounds(), mover, building));
         }
 
         Assertions.assertEquals(160, mover.getPositionX());
@@ -164,7 +163,8 @@ final class StandardCollisionSystemTest {
 
         for (int first = 0; first < units.size(); first++) {
             for (int second = first + 1; second < units.size(); second++) {
-                Assertions.assertFalse(this.overlapsDeeply(units.get(first), units.get(second)), "units " + first + " and " + second + " overlap");
+                Assertions.assertFalse(this.overlapsDeeply(game.getUnitBounds(), units.get(first), units.get(second)),
+                                       "units " + first + " and " + second + " overlap");
             }
         }
     }
@@ -174,26 +174,25 @@ final class StandardCollisionSystemTest {
         Game game = this.createGame();
         Unit first = this.createUnit(game, this.soldier, 100, 100);
         Unit second = this.createUnit(game, this.tower, 100 + UNIT_EXTENT + BUILDING_EXTENT + 11, 100);
+        UnitBounds bounds = game.getUnitBounds();
 
-        Assertions.assertEquals(2 * UNIT_EXTENT + 1, this.bounds.getWidth(first));
-        Assertions.assertEquals(2 * BUILDING_EXTENT + 1, this.bounds.getHeight(second));
-        Assertions.assertEquals(10, this.bounds.getGap(first, second));
-        Assertions.assertEquals(10, this.bounds.getGap(second, first));
+        Assertions.assertEquals(2 * UNIT_EXTENT + 1, bounds.getWidth(first));
+        Assertions.assertEquals(2 * BUILDING_EXTENT + 1, bounds.getHeight(second));
+        Assertions.assertEquals(10, bounds.getGap(first, second));
+        Assertions.assertEquals(10, bounds.getGap(second, first));
     }
 
-    private boolean overlaps(@NotNull Unit first, @NotNull Unit second) {
-        return this.bounds.getLeft(first) <= this.bounds.getRight(second) && this.bounds.getLeft(second) <= this.bounds.getRight(first) &&
-               this.bounds.getTop(first) <= this.bounds.getBottom(second) && this.bounds.getTop(second) <= this.bounds.getBottom(first);
+    private boolean overlaps(@NotNull UnitBounds bounds, @NotNull Unit first, @NotNull Unit second) {
+        return bounds.getLeft(first) <= bounds.getRight(second) && bounds.getLeft(second) <= bounds.getRight(first) &&
+               bounds.getTop(first) <= bounds.getBottom(second) && bounds.getTop(second) <= bounds.getBottom(first);
     }
 
     /**
      * Checks whether two units overlap by more than the idle overlap tolerance on both axes.
      */
-    private boolean overlapsBeyondTolerance(@NotNull Unit first, @NotNull Unit second) {
-        int overlapX = Math.min(this.bounds.getRight(first), this.bounds.getRight(second)) -
-                       Math.max(this.bounds.getLeft(first), this.bounds.getLeft(second)) + 1;
-        int overlapY = Math.min(this.bounds.getBottom(first), this.bounds.getBottom(second)) -
-                       Math.max(this.bounds.getTop(first), this.bounds.getTop(second)) + 1;
+    private boolean overlapsBeyondTolerance(@NotNull UnitBounds bounds, @NotNull Unit first, @NotNull Unit second) {
+        int overlapX = Math.min(bounds.getRight(first), bounds.getRight(second)) - Math.max(bounds.getLeft(first), bounds.getLeft(second)) + 1;
+        int overlapY = Math.min(bounds.getBottom(first), bounds.getBottom(second)) - Math.max(bounds.getTop(first), bounds.getTop(second)) + 1;
 
         return overlapX > StandardCollisionSystem.IDLE_OVERLAP_TOLERANCE && overlapY > StandardCollisionSystem.IDLE_OVERLAP_TOLERANCE;
     }
@@ -201,11 +200,9 @@ final class StandardCollisionSystemTest {
     /**
      * Checks whether two units overlap by more than the push distance of one tick on both axes.
      */
-    private boolean overlapsDeeply(@NotNull Unit first, @NotNull Unit second) {
-        int overlapX = Math.min(this.bounds.getRight(first), this.bounds.getRight(second)) -
-                       Math.max(this.bounds.getLeft(first), this.bounds.getLeft(second)) + 1;
-        int overlapY = Math.min(this.bounds.getBottom(first), this.bounds.getBottom(second)) -
-                       Math.max(this.bounds.getTop(first), this.bounds.getTop(second)) + 1;
+    private boolean overlapsDeeply(@NotNull UnitBounds bounds, @NotNull Unit first, @NotNull Unit second) {
+        int overlapX = Math.min(bounds.getRight(first), bounds.getRight(second)) - Math.max(bounds.getLeft(first), bounds.getLeft(second)) + 1;
+        int overlapY = Math.min(bounds.getBottom(first), bounds.getBottom(second)) - Math.max(bounds.getTop(first), bounds.getTop(second)) + 1;
 
         return overlapX > 2 * StandardCollisionSystem.DEFAULT_PUSH_DISTANCE && overlapY > 2 * StandardCollisionSystem.DEFAULT_PUSH_DISTANCE;
     }
@@ -230,13 +227,11 @@ final class StandardCollisionSystemTest {
     }
 
     private @NotNull Game createGame() {
-        int largestSize = 2 * BUILDING_EXTENT + 1;
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
-                .useSystem(TableUnitBounds.KEY, context -> this.bounds)
-                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(this.bounds, largestSize, largestSize))
+                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex())
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
-                .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(this.bounds, SEARCH_DISTANCE))
+                .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(SEARCH_DISTANCE))
                 .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement)
                 .addTickPhase(CollisionSystem.KEY, collision -> (StandardCollisionSystem) collision);
 

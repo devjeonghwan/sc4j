@@ -29,6 +29,11 @@ import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.map.format.json.StandardMapData;
+import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
+import org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology;
+import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.movement.MotionModel;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
@@ -48,7 +53,6 @@ import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.*;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex;
-import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerDefinition;
@@ -69,20 +73,24 @@ import java.util.List;
  */
 public final class SkirmishScenario {
     /**
-     * The tile size of the maps in pixels.
+     * The tile size of the maps in world units.
      */
     public static final int TILE_SIZE = 32;
     /**
-     * The walk cell size of the maps in pixels.
+     * The walk cell size of the maps in world units.
      */
     public static final int WALK_CELL_SIZE = 8;
+    /**
+     * The number of walk cells along each side of a tile.
+     */
+    public static final int WALK_DIVISIONS = TILE_SIZE / WALK_CELL_SIZE;
     /**
      * The gold a player starts with.
      */
     public static final int START_GOLD = 50;
     /**
      * The motion model of the units and projectiles: 256 directions, an instant stop below three quarters of a pixel per tick, braking for a
-     * turn within 32 pixels of a waypoint with a margin of one and a half.
+     * turn within 32 world units of a waypoint with a margin of one and a half.
      */
     public static final @NotNull MotionModel MOTION_MODEL;
     /**
@@ -104,12 +112,10 @@ public final class SkirmishScenario {
     private static final int INNER_SPLASH_RADIUS = 6;
     private static final int MIDDLE_SPLASH_RADIUS = 12;
     private static final int OUTER_SPLASH_RADIUS = 18;
-    private static final int MINIMUM_DAMAGE = 1 << (StandardCombatSystem.FRACTION_BITS - 1);
+    private static final int MINIMUM_DAMAGE = FixedPointUtils.ONE / 2;
     private static final int CONSTRUCTION_REFUND_PERCENT = 75;
     private static final int CONSTRUCTION_START_PERCENT = 10;
-    private static final int LARGEST_UNIT_SIZE = 3 * TILE_SIZE;
     private static final int FREE_POSITION_DISTANCE = 128;
-    private static final int MAXIMUM_SIGHT_RANGE = 10;
     private static final int GATHER_AMOUNT = 8;
     private static final int GATHER_TIME = 24;
     private static final int REACH = 6;
@@ -121,6 +127,45 @@ public final class SkirmishScenario {
                                                                .setBrakingCheckDistance(BRAKING_CHECK_DISTANCE)
                                                                .setBrakingMarginPercent(BRAKING_MARGIN_PERCENT)
                                                                .build();
+    }
+
+    /**
+     * Creates an open square map: {@value #TILE_SIZE} world units per tile, {@value #WALK_DIVISIONS} walk cells per tile side, every walk cell
+     * passable for the ground and every tile buildable, without start locations and preplaced units.
+     *
+     * @param columns the number of tile columns
+     * @param rows    the number of tile rows
+     * @return the created {@link MapModel} instance
+     */
+    public static @NotNull MapModel createOpenMap(int columns, int rows) {
+        return new MapModel.Builder("open", createOpenTerrain(columns, rows)).build();
+    }
+
+    /**
+     * Creates the terrain of an open square map ({@link #createOpenMap}), for a test that changes cells of it before it builds its map.
+     *
+     * @param columns the number of tile columns
+     * @param rows    the number of tile rows
+     * @return the created {@link TerrainGrid} instance
+     */
+    public static @NotNull TerrainGrid createOpenTerrain(int columns, int rows) {
+        SquareGridTopology tiles = new SquareGridTopology(TILE_SIZE, columns, rows);
+        TerrainGrid terrain = new TerrainGrid(tiles, tiles.subdivide(WALK_DIVISIONS));
+        GridTopology walkCells = terrain.getWalkGrid();
+
+        for (int row = 0; row < walkCells.getRowCount(); row++) {
+            for (int column = 0; column < walkCells.getColumnCount(); column++) {
+                terrain.setPassable(MovementLayer.GROUND, column, row, true);
+            }
+        }
+
+        for (int row = 0; row < rows; row++) {
+            for (int column = 0; column < columns; column++) {
+                terrain.setBuildable(column, row, true);
+            }
+        }
+
+        return terrain;
     }
 
     /**
@@ -181,7 +226,6 @@ public final class SkirmishScenario {
     private final @NotNull UnitType brute;
     private final @NotNull UnitType slinger;
     private final @NotNull UnitType scout;
-    private final @NotNull TableUnitBounds bounds;
 
     /**
      * Creates a {@link SkirmishScenario} instance with its content types.
@@ -223,7 +267,6 @@ public final class SkirmishScenario {
         this.brute           = new UnitType(ContentId.of("test", "brute"));
         this.slinger         = new UnitType(ContentId.of("test", "slinger"));
         this.scout           = new UnitType(ContentId.of("test", "scout"));
-        this.bounds          = new TableUnitBounds();
     }
 
     /**
@@ -284,13 +327,6 @@ public final class SkirmishScenario {
     }
 
     /**
-     * @return the unit bounds every system of the scenario's games uses
-     */
-    public @NotNull TableUnitBounds getBounds() {
-        return this.bounds;
-    }
-
-    /**
      * @return the move order type
      */
     public @NotNull OrderType getMove() {
@@ -333,33 +369,47 @@ public final class SkirmishScenario {
     }
 
     /**
-     * Creates the game definition builder of a skirmish on a terrain: the content, every engine default system and the tick phases. The
-     * definition serves one game, since its systems are created with it.
+     * Creates the game definition builder of a skirmish on a map: the content, every engine default system, the tick phases and the start state
+     * of {@link #prepare} as an initializer; every game of it is played on the map, which the engine default populator puts into the game
+     * after the initializer. The standard trigger system runs the triggers of the map's {@link StandardMapData}, none for a map without it. The
+     * definition serves one game, since its harvest system is created with it.
      *
-     * @param terrain  the terrain of the map
+     * @param map the map of the games
+     * @return the builder, ready to build
+     */
+    public @NotNull GameDefinition.Builder createDefinition(@NotNull MapModel map) {
+        StandardMapData data = map.find(StandardMapData.KEY);
+
+        return this.createDefinition(map, data != null ? data.getTriggers() : List.of());
+    }
+
+    /**
+     * Creates the game definition builder of a skirmish on a map with the given triggers of the standard trigger system, as
+     * {@link #createDefinition(MapModel)} does.
+     *
+     * @param map      the map of the games
      * @param triggers the triggers of the standard trigger system
      * @return the builder, ready to build
      */
-    public @NotNull GameDefinition.Builder createDefinition(@NotNull TerrainGrid terrain, @NotNull List<@NotNull TriggerDefinition> triggers) {
+    public @NotNull GameDefinition.Builder createDefinition(@NotNull MapModel map, @NotNull List<@NotNull TriggerDefinition> triggers) {
         ComputerSettings settings = new ComputerSettings.Builder(this.gather, this.attackMove).build();
         DeclarativeRequirements requirements = this.createRequirements();
-        StandardHarvestSystem harvest = new StandardHarvestSystem(this.bounds, REACH);
+        StandardHarvestSystem harvest = new StandardHarvestSystem(REACH);
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                 .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, ORDER_LIMIT)
                 .setPoolCapacity(Projectile.KIND, PROJECTILE_LIMIT)
-                .useSystem(TableUnitBounds.KEY, context -> this.bounds)
-                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(this.bounds, LARGEST_UNIT_SIZE, LARGEST_UNIT_SIZE))
-                .useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem(terrain, this.bounds))
+                .setMaps(reference -> map)
+                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex())
+                .useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem())
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(MOTION_MODEL))
-                .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(this.bounds, FREE_POSITION_DISTANCE, terrain))
-                .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem(terrain, MAXIMUM_SIGHT_RANGE))
+                .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(FREE_POSITION_DISTANCE))
+                .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem())
                 .useSystem(EconomySystem.KEY, context -> new StandardEconomySystem())
                 .useSystem(RequirementSystem.KEY, context -> new DeclarativeRequirementSystem(requirements))
                 .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setMinimumDamage(MINIMUM_DAMAGE).build())
                 .useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(MAXIMUM_FLIGHT_TIME, MOTION_MODEL))
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(QUEUE_CAPACITY)
-                        .setTerrain(terrain)
                         .setRallyOrder(this.move)
                         .setBuildOrder(this.build)
                         .setConstructionRefundPercent(CONSTRUCTION_REFUND_PERCENT)
@@ -377,7 +427,8 @@ public final class SkirmishScenario {
                 .addTickPhase(CollisionSystem.KEY, collision -> (StandardCollisionSystem) collision)
                 .addTickPhase(ProjectileSystem.KEY, projectiles -> (StandardProjectileSystem) projectiles)
                 .addTickPhase(VisibilitySystem.KEY, visibility -> (StandardVisibilitySystem) visibility)
-                .addTickPhase(TriggerSystem.KEY);
+                .addTickPhase(TriggerSystem.KEY)
+                .addInitializer(this::prepare);
 
         this.registerContent(builder.getContent());
 
@@ -385,7 +436,8 @@ public final class SkirmishScenario {
     }
 
     /**
-     * Prepares a created game: every unit type of the factions is available to every player and every player starts with the start gold.
+     * Prepares a created game before its map is put into it: every unit type of the factions is available to every player and every player
+     * starts with the start gold. The definitions of {@link #createDefinition} run it as their initializer.
      *
      * @param game the game
      */
@@ -483,7 +535,7 @@ public final class SkirmishScenario {
                              this.sling);
         content.register(this.scout, this.createBox(5).set(UnitProperties.MOTION_PROFILE, this.runner)
                                                       .set(UnitProperties.HIT_POINTS, 30)
-                                                      .set(UnitProperties.SIGHT_RANGE, 9)
+                                                      .set(UnitProperties.SIGHT_RANGE, 9 * TILE_SIZE)
                                                       .set(UnitProperties.IDLE_ORDER, this.idle)
                                                       .build());
     }
@@ -516,7 +568,7 @@ public final class SkirmishScenario {
         return this.createBox(extent).set(UnitProperties.FACTION, faction)
                    .set(UnitProperties.MOTION_PROFILE, motionProfile)
                    .set(UnitProperties.HIT_POINTS, hitPoints)
-                   .set(UnitProperties.SIGHT_RANGE, 7)
+                   .set(UnitProperties.SIGHT_RANGE, 7 * TILE_SIZE)
                    .set(UnitProperties.COST, ResourceCost.of(this.gold, cost))
                    .set(UnitProperties.BUILD_TIME, buildTime)
                    .set(UnitProperties.CAPACITY_USED, TypeAmounts.of(this.supply, 1));
@@ -534,7 +586,7 @@ public final class SkirmishScenario {
                    .add(UnitProperties.TAGS, UnitTag.STRUCTURE)
                    .set(UnitProperties.HIT_POINTS, hitPoints)
                    .set(UnitProperties.ARMOR, 1)
-                   .set(UnitProperties.SIGHT_RANGE, 8)
+                   .set(UnitProperties.SIGHT_RANGE, 8 * TILE_SIZE)
                    .set(UnitProperties.COST, ResourceCost.of(this.gold, cost))
                    .set(UnitProperties.BUILD_TIME, buildTime)
                    .set(UnitProperties.FOOTPRINT, Footprint.of(tiles, tiles));

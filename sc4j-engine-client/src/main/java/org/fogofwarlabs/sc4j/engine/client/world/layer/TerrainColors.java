@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.world.layer;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
+import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.jetbrains.annotations.NotNull;
@@ -103,7 +104,7 @@ public final class TerrainColors {
         int walkX = walkCells.findColumn(centerX, centerY);
         int walkY = walkCells.findRow(centerX, centerY);
 
-        if (!terrain.isWalkable(walkX, walkY)) {
+        if (!terrain.isPassable(MovementLayer.GROUND, walkX, walkY)) {
             return this.obstacleColor;
         }
 

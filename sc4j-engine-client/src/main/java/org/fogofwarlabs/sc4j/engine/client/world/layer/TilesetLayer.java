@@ -8,7 +8,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.QuadrilateralUtils;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
-import org.fogofwarlabs.sc4j.engine.map.TileCodeGrid;
+import org.fogofwarlabs.sc4j.engine.map.format.json.TileCodeGrid;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelFormat;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
@@ -62,10 +62,11 @@ public final class TilesetLayer implements WorldLayer, AutoCloseable {
             throw Exceptions.newIllegalArgumentException("A tileset layer draws RGBA tile pictures, not {0}", format);
         }
 
-        if (codes.getWidth() != view.getTerrain().getWidth() || codes.getHeight() != view.getTerrain().getHeight()) {
+        GridTopology tiles = view.getTerrain().getTileGrid();
+
+        if (codes.getWidth() != tiles.getColumnCount() || codes.getHeight() != tiles.getRowCount()) {
             throw Exceptions.newIllegalArgumentException("The tile codes ({0}x{1}) do not cover the terrain ({2}x{3})",
-                                                         codes.getWidth(), codes.getHeight(),
-                                                         view.getTerrain().getWidth(), view.getTerrain().getHeight());
+                                                         codes.getWidth(), codes.getHeight(), tiles.getColumnCount(), tiles.getRowCount());
         }
 
         this.canvas   = canvas;

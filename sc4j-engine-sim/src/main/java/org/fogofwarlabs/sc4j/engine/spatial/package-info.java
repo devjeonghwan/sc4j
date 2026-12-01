@@ -1,5 +1,7 @@
 /**
- * Defines the spatial index, the area searches over unit bounds that range, rectangle and nearest-unit queries use, and its engine default:
- * the sorted-edge index ({@link org.fogofwarlabs.sc4j.engine.spatial.SortedEdgeIndex}) over the bounds a mod supplies.
+ * Defines the spatial index, the area searches over unit bounds that range, rectangle and nearest-unit queries use, the unit bounds the game
+ * shares as a service ({@link org.fogofwarlabs.sc4j.engine.spatial.UnitBounds}, engine default
+ * {@link org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds}) and the engine default index: a uniform bucket grid over the world plane
+ * ({@link org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex}).
  */
 package org.fogofwarlabs.sc4j.engine.spatial;

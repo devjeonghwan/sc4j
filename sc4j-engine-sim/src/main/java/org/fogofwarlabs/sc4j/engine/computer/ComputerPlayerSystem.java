@@ -17,7 +17,7 @@ import org.jetbrains.annotations.Nullable;
  * submits no commands, and a computer player hears the simulation through the unit lifecycle (a computer player system that implements
  * {@link UnitLifecycleListener} hears every spawn, completion, removal and owner change), the game outcome ({@link GameOutcome#PLAYER_DECIDED}) and
  * the hook points of the other systems ({@link HookPoint}). What a computer player decides, how its decisions are scheduled within the phase and
- * whether it runs scripts ({@link ComputerInstruction}) are the mod's. A mod without computer players registers no computer player system.
+ * whether it runs scripts are the mod's. A mod without computer players registers no computer player system.
  * <p>
  * Determinism contract: {@link #run} runs at the system's position in the tick phase list, in every tick its schedule names. It runs the
  * controllers in an order that depends only on the game state (the engine default: slot order), draws random values only from the game's

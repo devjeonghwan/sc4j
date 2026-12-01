@@ -34,7 +34,7 @@ public final class StandardMotionStep implements MotionStep {
     }
 
     /**
-     * @return the prospective horizontal position in pixels
+     * @return the prospective horizontal position in world units
      */
     public int getPositionX() {
         return this.positionX;
@@ -43,7 +43,7 @@ public final class StandardMotionStep implements MotionStep {
     /**
      * Sets the prospective horizontal position.
      *
-     * @param positionX the position in pixels
+     * @param positionX the position in world units
      */
     @Override
     public void setPositionX(int positionX) {
@@ -51,7 +51,7 @@ public final class StandardMotionStep implements MotionStep {
     }
 
     /**
-     * @return the prospective vertical position in pixels
+     * @return the prospective vertical position in world units
      */
     public int getPositionY() {
         return this.positionY;
@@ -60,7 +60,7 @@ public final class StandardMotionStep implements MotionStep {
     /**
      * Sets the prospective vertical position.
      *
-     * @param positionY the position in pixels
+     * @param positionY the position in world units
      */
     @Override
     public void setPositionY(int positionY) {

@@ -11,7 +11,7 @@ import org.jetbrains.annotations.NotNull;
  * Evaluates the triggers of a game: the map or mission script logic of a mod, as conditions that are tested and actions that run when they
  * hold. The engine fixes when the triggers run and what they are built from: the system is a tick phase of the mod's phase list (by default
  * also in paused ticks, so that a trigger can end a pause), and a trigger is made of the {@link TriggerCondition} and {@link TriggerAction}
- * of its types, which the mod registers by type id in a {@link TriggerRegistry} and which read a {@link TriggerContext}. Which conditions and
+ * of its types, which the mod registers by type id with its trigger system and which read a {@link TriggerContext}. Which conditions and
  * actions exist, how triggers are stored, the timer of the evaluation and the order of the players' triggers are the mod's. A mod without
  * triggers registers no trigger system.
  * <p>

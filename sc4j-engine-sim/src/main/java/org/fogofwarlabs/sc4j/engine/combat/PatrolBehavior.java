@@ -58,7 +58,7 @@ public final class PatrolBehavior implements OrderBehavior<OrderContext> {
      *
      * @param game            the game, whose unit pool holds the columns of this behavior
      * @param combat          the combat system of the game
-     * @param arrivalDistance the distance in pixels from a patrol end within which the unit turns back, at least {@code 0}
+     * @param arrivalDistance the distance in world units from a patrol end within which the unit turns back, at least {@code 0}
      * @throws IllegalArgumentException if the unit pool lacks a column of this behavior, which the standard combat system declares
      */
     public PatrolBehavior(@NotNull Game game, @NotNull StandardCombatSystem combat, int arrivalDistance) {

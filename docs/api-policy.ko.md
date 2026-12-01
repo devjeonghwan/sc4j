@@ -10,7 +10,7 @@
 
 | 모듈 | 내용 | 목록 |
 |---|---|---|
-| `sc4j-base` | 예외, 로깅, 바이너리, 파일, JSON, 텍스트 도우미 | `sc4j-base/api/sc4j-base.api` |
+| `sc4j-base` | 예외, 로깅, 바이너리, 파일, JSON, 텍스트 도우미, 레지스트리의 고정 슬롯 테이블 | `sc4j-base/api/sc4j-base.api` |
 | `sc4j-install` | 설치 폴더 구조, 모드, 런처, Beacon.Link, 번역의 파일, 개발 설치본, 설치 기록 | `sc4j-install/api/sc4j-install.api` |
 | `sc4j-mod-manifest` | 모드 매니페스트 `sc4j-mod.json`, 검증, 타입이 있는 설정(`SettingDefinition<T>`, `SettingKey<T>`, `SettingsSchema`, `SettingValues`)과 엔진 설정, 버전 | `sc4j-mod-manifest/api/sc4j-mod-manifest.api` |
 | `sc4j-engine-core` | 고정소수점 연산, 플레이어와 플레이어 집합, 세션 정체성 | `sc4j-engine-core/api/sc4j-engine-core.api` |

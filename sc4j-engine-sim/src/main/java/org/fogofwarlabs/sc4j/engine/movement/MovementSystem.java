@@ -3,15 +3,13 @@ package org.fogofwarlabs.sc4j.engine.movement;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
-import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
-import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Moves units: destinations, target following, stopping, turning and the speed of a unit. Orders and other systems ask it to move a unit; it
  * asks the path finding and collision systems how.
  * <p>
- * Units are the entities of the unit pool ({@link Unit#KIND}), of the mod's subclass if it sets one. Positions are pixels. The motion of the
+ * Units are the entities of the unit pool ({@link Unit#KIND}), of the mod's subclass if it sets one. Positions are world units. The motion of the
  * units is the motion state ({@link MotionState}) the implementation declares as unit columns; other systems and the client read it there.
  * <p>
  * The motion step of a tick is not an operation of the interface: the tick phase that owns the unit loop runs the motion of its movement
@@ -27,12 +25,6 @@ public interface MovementSystem extends GameSystem {
      * The key of the movement system.
      */
     @NotNull SystemKey<MovementSystem> KEY = SystemKey.of("movement", MovementSystem.class);
-    /**
-     * The point a destination is set at, before the unit moves by itself: a hook may arrange a transport pickup instead
-     * ({@link HookComposition#FIRST_ANSWER}; the default is that the unit moves by itself).
-     */
-    @NotNull HookPoint<TransportPickupHook> TRANSPORT_PICKUP = HookPoint.of("movement.transport-pickup", TransportPickupHook.class,
-                                                                            HookComposition.FIRST_ANSWER);
 
     /**
      * @return the motion state of the units, with the direction resolution of this system

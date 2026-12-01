@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.rules.combat.SplashProfile;
@@ -70,11 +71,11 @@ final class SplashDamageTest {
 
         combat.dealWeaponDamage(this.bomb, attacker, target);
 
-        Assertions.assertEquals(HIT_POINTS - DAMAGE << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(target));
-        Assertions.assertEquals(HIT_POINTS - DAMAGE / 2 << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(middle));
-        Assertions.assertEquals(HIT_POINTS - DAMAGE / 4 << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(outer));
-        Assertions.assertEquals(HIT_POINTS << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(far));
-        Assertions.assertEquals(HIT_POINTS << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(ally));
+        Assertions.assertEquals(HIT_POINTS - DAMAGE << FixedPointUtils.FRACTION_BITS, combat.getHitPoints(target));
+        Assertions.assertEquals(HIT_POINTS - DAMAGE / 2 << FixedPointUtils.FRACTION_BITS, combat.getHitPoints(middle));
+        Assertions.assertEquals(HIT_POINTS - DAMAGE / 4 << FixedPointUtils.FRACTION_BITS, combat.getHitPoints(outer));
+        Assertions.assertEquals(HIT_POINTS << FixedPointUtils.FRACTION_BITS, combat.getHitPoints(far));
+        Assertions.assertEquals(HIT_POINTS << FixedPointUtils.FRACTION_BITS, combat.getHitPoints(ally));
     }
 
     @Test
@@ -87,8 +88,8 @@ final class SplashDamageTest {
 
         combat.dealWeaponDamage(this.bomb, attacker, target);
 
-        Assertions.assertEquals(HIT_POINTS - DAMAGE << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(target));
-        Assertions.assertEquals(HIT_POINTS - DAMAGE << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(outer));
+        Assertions.assertEquals(HIT_POINTS - DAMAGE << FixedPointUtils.FRACTION_BITS, combat.getHitPoints(target));
+        Assertions.assertEquals(HIT_POINTS - DAMAGE << FixedPointUtils.FRACTION_BITS, combat.getHitPoints(outer));
     }
 
     @Test
@@ -101,13 +102,13 @@ final class SplashDamageTest {
 
         combat.dealWeaponDamageAt(this.bomb, attacker, null, 200, 200);
 
-        Assertions.assertEquals(HIT_POINTS - DAMAGE << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(ally));
-        Assertions.assertEquals(HIT_POINTS - DAMAGE << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(target));
+        Assertions.assertEquals(HIT_POINTS - DAMAGE << FixedPointUtils.FRACTION_BITS, combat.getHitPoints(ally));
+        Assertions.assertEquals(HIT_POINTS - DAMAGE << FixedPointUtils.FRACTION_BITS, combat.getHitPoints(target));
 
         this.missing = true;
         combat.dealWeaponDamage(this.bomb, attacker, target);
 
-        Assertions.assertEquals(HIT_POINTS - DAMAGE << StandardCombatSystem.FRACTION_BITS, combat.getHitPoints(target));
+        Assertions.assertEquals(HIT_POINTS - DAMAGE << FixedPointUtils.FRACTION_BITS, combat.getHitPoints(target));
     }
 
     @Test
@@ -142,9 +143,10 @@ final class SplashDamageTest {
     private @NotNull Game createGame(StandardCombatSystem.@NotNull Builder combat, @NotNull SplashProfile splash) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, 8)
+                .setMaps(reference -> SkirmishScenario.createOpenMap(8, 8))
                 .useSystem(CombatSystem.KEY, context -> combat.build())
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
-                .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem(8, 8, 32, 4))
+                .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem())
                 .addHook(StandardCombatSystem.MISS, context -> (weapon, attacker, target) -> this.missing ? MissAnswer.MISS : MissAnswer.NONE);
 
         builder.getContent().register(this.bomb, new TypeDefinition.Builder<>(WeaponType.KIND).set(WeaponProperties.DAMAGE, DAMAGE)

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.trigger;
 
+import org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -192,8 +193,8 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
 
     private final @NotNull List<@NotNull TriggerDefinition> definitions;
     private final int interval;
-    private final @NotNull TriggerRegistry<TriggerCondition<StandardTriggerContext, ConditionRecord>> conditions;
-    private final @NotNull TriggerRegistry<TriggerAction<StandardTriggerContext, RunningTrigger, ActionRecord>> actions;
+    private final @NotNull FrozenSlotTable<TriggerCondition<StandardTriggerContext, ConditionRecord>> conditions;
+    private final @NotNull FrozenSlotTable<TriggerAction<StandardTriggerContext, RunningTrigger, ActionRecord>> actions;
     private final int @NotNull [] timers;
 
     private @Nullable StandardTriggerContext context;
@@ -203,19 +204,19 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     private StandardTriggerSystem(@NotNull Builder builder) {
         this.definitions = List.copyOf(builder.triggers);
         this.interval    = builder.interval;
-        this.conditions  = new TriggerRegistry<>(getTypeCount(StandardTriggerConditionUtils.TYPE_COUNT, builder.conditionTypes));
-        this.actions     = new TriggerRegistry<>(getTypeCount(StandardTriggerActionUtils.TYPE_COUNT, builder.actionTypes));
+        this.conditions  = new FrozenSlotTable<>(getTypeCount(StandardTriggerConditionUtils.TYPE_COUNT, builder.conditionTypes));
+        this.actions     = new FrozenSlotTable<>(getTypeCount(StandardTriggerActionUtils.TYPE_COUNT, builder.actionTypes));
         this.timers      = new int[TIMER_COUNT];
 
         StandardTriggerConditionUtils.register(this.conditions);
         StandardTriggerActionUtils.register(this.actions);
 
         for (int index = 0; index < builder.conditionTypes.size(); index++) {
-            this.conditions.register(builder.conditionTypes.get(index), builder.conditions.get(index));
+            this.conditions.set(builder.conditionTypes.get(index), builder.conditions.get(index));
         }
 
         for (int index = 0; index < builder.actionTypes.size(); index++) {
-            this.actions.register(builder.actionTypes.get(index), builder.actions.get(index));
+            this.actions.set(builder.actionTypes.get(index), builder.actions.get(index));
         }
 
         this.conditions.freeze();

@@ -7,10 +7,12 @@ import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
+import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.path.StandardPathfindingSystem;
@@ -18,7 +20,6 @@ import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
-import org.fogofwarlabs.sc4j.engine.terrain.ArrayTerrainGrid;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -198,7 +199,7 @@ final class StandardMovementSystemTest {
 
     @Test
     void ground_units_follow_their_path_around_a_wall() {
-        ArrayTerrainGrid terrain = createWalledTerrain(WALL_LENGTH);
+        TerrainGrid terrain = createWalledTerrain(WALL_LENGTH);
         Game game = createPathGame(terrain);
         Simulation simulation = new Simulation(game);
         Unit unit = createUnit(game, TILE_SIZE + TILE_SIZE / 2, TILE_SIZE + TILE_SIZE / 2);
@@ -212,7 +213,8 @@ final class StandardMovementSystemTest {
 
             lowestY = Math.max(lowestY, unit.getPositionY());
 
-            Assertions.assertTrue(terrain.isWalkable(unit.getPositionX() / WALK_CELL_SIZE, unit.getPositionY() / WALK_CELL_SIZE));
+            Assertions.assertTrue(terrain.isPassable(MovementLayer.GROUND, unit.getPositionX() / WALK_CELL_SIZE,
+                                                     unit.getPositionY() / WALK_CELL_SIZE));
         }
 
         Assertions.assertEquals(destinationX, unit.getPositionX());
@@ -235,11 +237,11 @@ final class StandardMovementSystemTest {
 
     @Test
     void collision_default_finds_free_positions_on_walkable_terrain() {
-        ArrayTerrainGrid terrain = new ArrayTerrainGrid(TILE_SIZE, WALK_CELL_SIZE, MAP_TILES, MAP_TILES);
+        TerrainGrid terrain = SkirmishScenario.createOpenTerrain(MAP_TILES, MAP_TILES);
 
-        for (int walkY = 0; walkY < terrain.getWalkHeight(); walkY++) {
-            for (int walkX = 0; walkX < terrain.getWalkWidth(); walkX++) {
-                terrain.setWalkable(walkX, walkY, walkX * WALK_CELL_SIZE >= 2 * TILE_SIZE);
+        for (int walkY = 0; walkY < terrain.getWalkGrid().getRowCount(); walkY++) {
+            for (int walkX = 0; walkX < terrain.getWalkGrid().getColumnCount(); walkX++) {
+                terrain.setPassable(MovementLayer.GROUND, walkX, walkY, walkX * WALK_CELL_SIZE >= 2 * TILE_SIZE);
             }
         }
 
@@ -281,16 +283,16 @@ final class StandardMovementSystemTest {
     }
 
     /**
-     * Creates a walkable terrain with a wall of unwalkable tiles in tile column {@link #WALL_TILE} from the top down to the given length.
+     * Creates a ground-passable terrain with a wall of impassable tiles in tile column {@link #WALL_TILE} from the top down to the given length.
      */
-    private static @NotNull ArrayTerrainGrid createWalledTerrain(int wallLength) {
-        ArrayTerrainGrid terrain = new ArrayTerrainGrid(TILE_SIZE, WALK_CELL_SIZE, MAP_TILES, MAP_TILES);
+    private static @NotNull TerrainGrid createWalledTerrain(int wallLength) {
+        TerrainGrid terrain = SkirmishScenario.createOpenTerrain(MAP_TILES, MAP_TILES);
 
-        for (int walkY = 0; walkY < terrain.getWalkHeight(); walkY++) {
-            for (int walkX = 0; walkX < terrain.getWalkWidth(); walkX++) {
+        for (int walkY = 0; walkY < terrain.getWalkGrid().getRowCount(); walkY++) {
+            for (int walkX = 0; walkX < terrain.getWalkGrid().getColumnCount(); walkX++) {
                 boolean wall = walkX * WALK_CELL_SIZE / TILE_SIZE == WALL_TILE && walkY * WALK_CELL_SIZE / TILE_SIZE < wallLength;
 
-                terrain.setWalkable(walkX, walkY, !wall);
+                terrain.setPassable(MovementLayer.GROUND, walkX, walkY, !wall);
             }
         }
 
@@ -300,12 +302,12 @@ final class StandardMovementSystemTest {
     private static @NotNull Game createPathGame(@NotNull TerrainGrid terrain) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
-                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(SQUARE_BOUNDS, UNIT_SIZE, UNIT_SIZE))
-                .useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem(terrain, SQUARE_BOUNDS))
+                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex())
+                .useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem())
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
 
-        return buildGame(builder);
+        return buildGame(builder, terrain);
     }
 
     private static @NotNull Game createGame() {
@@ -315,15 +317,26 @@ final class StandardMovementSystemTest {
     private static @NotNull Game createGame(@Nullable TerrainGrid terrain) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
-                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(SQUARE_BOUNDS, UNIT_SIZE, UNIT_SIZE))
+                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex())
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
-                .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(SQUARE_BOUNDS, SEARCH_DISTANCE, terrain))
+                .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(SEARCH_DISTANCE))
                 .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
 
-        return buildGame(builder);
+        return buildGame(builder, terrain);
     }
 
-    private static @NotNull Game buildGame(@NotNull GameDefinition.Builder builder) {
+    /**
+     * Builds a game of the definition with the square unit bounds, on a map of the terrain if there is one.
+     */
+    private static @NotNull Game buildGame(@NotNull GameDefinition.Builder builder, @Nullable TerrainGrid terrain) {
+        builder.setUnitBounds(content -> SQUARE_BOUNDS);
+
+        if (terrain != null) {
+            MapModel map = new MapModel.Builder("walled", terrain).build();
+
+            builder.setMaps(reference -> map);
+        }
+
         builder.getContent().register(WALKER, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, TOP_SPEED)
                                                                                               .set(MotionProperties.ACCELERATION, ACCELERATION)
                                                                                               .set(MotionProperties.STOPPING_DISTANCE, STOPPING_DISTANCE)

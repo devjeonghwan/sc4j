@@ -8,7 +8,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Holds the position of an entity that is on the map, in pixels: the units and the projectiles. Everything a system keeps about how the entity
+ * Holds the position of an entity that is on the map, in world units: the units and the projectiles. Everything a system keeps about how the entity
  * moves is in the columns the system declares for the entity's kind (the motion state of the movement and projectile systems,
  * {@link org.fogofwarlabs.sc4j.engine.movement.MotionState}).
  */
@@ -29,14 +29,14 @@ public abstract class PositionedEntity extends Entity {
     }
 
     /**
-     * @return the x coordinate in pixels
+     * @return the x coordinate in world units
      */
     public final int getPositionX() {
         return this.positionX;
     }
 
     /**
-     * @return the y coordinate in pixels
+     * @return the y coordinate in world units
      */
     public final int getPositionY() {
         return this.positionY;
@@ -45,8 +45,8 @@ public abstract class PositionedEntity extends Entity {
     /**
      * Sets the position.
      *
-     * @param positionX the x coordinate in pixels
-     * @param positionY the y coordinate in pixels
+     * @param positionX the x coordinate in world units
+     * @param positionY the y coordinate in world units
      */
     public final void setPosition(int positionX, int positionY) {
         this.positionX = positionX;

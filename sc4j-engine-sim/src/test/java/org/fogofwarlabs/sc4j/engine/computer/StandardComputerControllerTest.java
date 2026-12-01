@@ -15,12 +15,9 @@ import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
-import org.fogofwarlabs.sc4j.engine.terrain.ArrayTerrainGrid;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-
-import java.util.List;
 
 /**
  * Tests the engine default computer player on the skirmish content in an engine-only game: from a town hall and four workers it gathers,
@@ -39,31 +36,15 @@ final class StandardComputerControllerTest {
 
     @Test
     void computer_players_build_an_economy_and_send_an_attack_wave() {
-        ArrayTerrainGrid terrain = new ArrayTerrainGrid(SkirmishScenario.TILE_SIZE, SkirmishScenario.WALK_CELL_SIZE, MAP_TILES, MAP_TILES);
-
-        for (int tileY = 0; tileY < MAP_TILES; tileY++) {
-            for (int tileX = 0; tileX < MAP_TILES; tileX++) {
-                terrain.setBuildable(tileX, tileY, true);
-            }
-        }
-
-        for (int walkY = 0; walkY < terrain.getWalkHeight(); walkY++) {
-            for (int walkX = 0; walkX < terrain.getWalkWidth(); walkX++) {
-                terrain.setWalkable(walkX, walkY, true);
-            }
-        }
-
         GameSetup setup = new GameSetup.Builder(new MapReference("open field", new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.NEUTRAL, 1, 1, null))
                 .addPlayer(new PlayerSlot(2, ControllerKind.HUMAN, 2, 2, this.scenario.getRaiders()))
                 .build();
-        Game game = Game.create(this.scenario.createDefinition(terrain, List.of()).build(), setup);
+        Game game = Game.create(this.scenario.createDefinition(SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES)).build(), setup);
         Simulation simulation = new Simulation(game);
         StandardProductionSystem production = (StandardProductionSystem) game.getSystem(ProductionSystem.KEY);
         Player player = game.getPlayer(0);
-
-        this.scenario.prepare(game);
 
         Unit hall = SkirmishScenario.spawnUnit(game, player, this.scenario.getKeep(), 300, 300);
         Unit mine = SkirmishScenario.spawnUnit(game, game.getPlayer(1), this.scenario.getGoldMine(), 300, 140);

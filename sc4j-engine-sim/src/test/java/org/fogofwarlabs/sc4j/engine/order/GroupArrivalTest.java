@@ -19,7 +19,6 @@ import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex;
-import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -50,14 +49,12 @@ final class GroupArrivalTest {
     private final @NotNull OrderType idle;
     private final @NotNull OrderType move;
     private final @NotNull UnitType soldier;
-    private final @NotNull TableUnitBounds bounds;
 
     GroupArrivalTest() {
         this.walker  = new MotionProfile(ContentId.of("test", "walker"));
         this.idle    = new OrderType(ContentId.of("test", "idle"));
         this.move    = new OrderType(ContentId.of("test", "move"));
         this.soldier = new UnitType(ContentId.of("test", "soldier"));
-        this.bounds  = new TableUnitBounds();
     }
 
     @Test
@@ -94,7 +91,7 @@ final class GroupArrivalTest {
     @Test
     void has_arrived_should_need_a_standing_unit_nearer_to_the_point_within_the_distance() {
         Game game = this.createGame();
-        GroupArrival arrival = new GroupArrival(this.bounds, GROUP_DISTANCE);
+        GroupArrival arrival = new GroupArrival(GROUP_DISTANCE);
         Unit standing = this.createUnit(game, TARGET_X, TARGET_Y);
         Unit touching = this.createUnit(game, TARGET_X + 2 * UNIT_EXTENT + 1, TARGET_Y);
         Unit apart = this.createUnit(game, TARGET_X - 4 * UNIT_EXTENT, TARGET_Y);
@@ -115,14 +112,12 @@ final class GroupArrivalTest {
     }
 
     private @NotNull Game createGame() {
-        int largestSize = 2 * UNIT_EXTENT + 1;
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                 .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, ORDER_LIMIT)
-                .useSystem(TableUnitBounds.KEY, context -> this.bounds)
-                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(this.bounds, largestSize, largestSize))
+                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex())
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
-                .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(this.bounds, SEARCH_DISTANCE))
+                .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(SEARCH_DISTANCE))
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
                 .addTickPhase(GroupArrivalTest::updateOrders)
@@ -149,7 +144,7 @@ final class GroupArrivalTest {
     }
 
     private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext>> behaviors) {
-        behaviors.register(this.move, new MoveBehavior(ARRIVAL_DISTANCE, new GroupArrival(this.bounds, GROUP_DISTANCE)));
+        behaviors.register(this.move, new MoveBehavior(ARRIVAL_DISTANCE, new GroupArrival(GROUP_DISTANCE)));
     }
 
     private static void updateOrders(@NotNull Game game) {

@@ -10,7 +10,7 @@ Every `public` or `protected` class, interface, constructor, method and field (c
 
 | Module | Contents | Listing |
 |---|---|---|
-| `sc4j-base` | exceptions, logging, binary, file, JSON and text helpers | `sc4j-base/api/sc4j-base.api` |
+| `sc4j-base` | exceptions, logging, binary, file, JSON and text helpers, the frozen slot table of registries | `sc4j-base/api/sc4j-base.api` |
 | `sc4j-install` | install layout, files of a mod, of the launcher, of Beacon.Link and of translation, development install, installation records | `sc4j-install/api/sc4j-install.api` |
 | `sc4j-mod-manifest` | mod manifest `sc4j-mod.json`, validation, typed settings (`SettingDefinition<T>`, `SettingKey<T>`, `SettingsSchema`, `SettingValues`) and the engine settings, versions | `sc4j-mod-manifest/api/sc4j-mod-manifest.api` |
 | `sc4j-engine-core` | fixed-point math, players and player sets, session identity | `sc4j-engine-core/api/sc4j-engine-core.api` |

@@ -63,8 +63,8 @@ public final class SetRallyPointCommandType implements CommandType<SetRallyPoint
      *
      * @param game     the game the producer belongs to
      * @param producer the producing unit
-     * @param x        the x coordinate of the rally point in pixels
-     * @param y        the y coordinate of the rally point in pixels
+     * @param x        the x coordinate of the rally point in world units
+     * @param y        the y coordinate of the rally point in world units
      * @return the created {@link SetRallyPointCommand} instance
      */
     public @NotNull SetRallyPointCommand create(@NotNull Game game, @NotNull Unit producer, int x, int y) {

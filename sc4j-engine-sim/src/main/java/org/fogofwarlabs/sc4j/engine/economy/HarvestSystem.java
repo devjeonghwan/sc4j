@@ -13,7 +13,7 @@ import org.jetbrains.annotations.Nullable;
  * worker carries. The gather and return orders of workers use it; the map setup fills the containers; computer players ask it where the
  * resources are.
  * <p>
- * Positions are pixels.
+ * Positions are world units.
  * <p>
  * Determinism contract: the queries read the game state only, draw no random value and allocate nothing; a search visits the units in slot
  * order.
@@ -71,7 +71,7 @@ public interface HarvestSystem extends GameSystem {
      * @param kind  the kind of resource, or {@code null} for any
      * @param x     the x coordinate of the point
      * @param y     the y coordinate of the point
-     * @param range the largest distance in pixels from the point
+     * @param range the largest distance in world units from the point
      * @return the container, the first in slot order among equally near ones, or {@code null} if none is within the range
      */
     @Nullable Unit findResourceContainer(@Nullable ResourceKind kind, int x, int y, int range);

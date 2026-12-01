@@ -23,8 +23,8 @@ import java.util.List;
  * entity. The values are columns of the pool that the owning system declares ({@link #declareColumns}): the movement system for the units, the
  * projectile system for the projectiles. The pool resets them when a slot is allocated and hashes and snapshots them with the pool.
  * <p>
- * Speeds, accelerations, exact positions and velocity components are fixed-point values with {@link MotionModel#FRACTION_BITS} fraction bits;
- * map positions are pixels; directions are steps of the resolution of the motion model ({@link #getDirectionResolution()}). Reads and writes are
+ * Speeds, accelerations, exact positions and velocity components are fixed-point values with {@link org.fogofwarlabs.sc4j.engine.math.FixedPointUtils#FRACTION_BITS} fraction bits;
+ * map positions are world units; directions are steps of the resolution of the motion model ({@link #getDirectionResolution()}). Reads and writes are
  * array accesses that allocate nothing.
  */
 public final class MotionState {

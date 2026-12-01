@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.demo.map;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.map.JsonMapLoader;
@@ -57,7 +58,7 @@ public final class DemoMaps implements LobbyMaps {
      * @throws IOException if a map is missing or not a valid map of the engine format
      */
     public static @NotNull DemoMaps load(@NotNull ClassLoader loader, @NotNull DemoContent content, @NotNull MapFolders folders) throws IOException {
-        JsonMapLoader mapLoader = new JsonMapLoader(content.getUnitTypes(), content.getResourceKinds());
+        JsonMapLoader mapLoader = new JsonMapLoader(content.getSchema());
         MapCatalog catalog = new MapCatalog();
 
         for (String file : MAP_FILES) {

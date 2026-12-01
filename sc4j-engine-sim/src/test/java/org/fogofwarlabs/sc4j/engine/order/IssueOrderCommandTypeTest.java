@@ -2,9 +2,9 @@ package org.fogofwarlabs.sc4j.engine.order;
 
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
-import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
@@ -56,7 +56,7 @@ final class IssueOrderCommandTypeTest {
         Assertions.assertEquals(IssueOrderCommandType.PAYLOAD_LENGTH, payload.length);
         Assertions.assertEquals(COMMAND_ID, this.commands.getId());
         Assertions.assertEquals(command.getUnit(), read.getUnit());
-        Assertions.assertEquals(game.getContent().getOrderTypes().indexOf(this.move), read.getOrderTypeIndex());
+        Assertions.assertEquals(game.getContent().getTable(OrderType.KIND).indexOf(this.move), read.getOrderTypeIndex());
         Assertions.assertEquals(-5, read.getTargetX());
         Assertions.assertEquals(700, read.getTargetY());
         Assertions.assertEquals(game.getUnits().createRef(target), read.getTargetUnit());
@@ -115,10 +115,10 @@ final class IssueOrderCommandTypeTest {
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem((game, behaviors) -> behaviors.register(this.move, new MoveBehavior(0))));
 
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
-        builder.getContent().getOrderTypes().register(this.move, new OrderDefinition.Builder().build());
-        builder.getContent().getMotionProfiles().register(this.walker, new MotionProfileDefinition.Builder().setTopSpeed(512).build());
-        builder.getContent().getUnitTypes().register(this.soldier, new UnitDefinition.Builder().setMotionProfile(this.walker)
-                                                                                               .setHitPoints(10)
+        builder.getContent().register(this.move);
+        builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 512).build());
+        builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
+                                                                                               .set(UnitProperties.HIT_POINTS, 10)
                                                                                                .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))

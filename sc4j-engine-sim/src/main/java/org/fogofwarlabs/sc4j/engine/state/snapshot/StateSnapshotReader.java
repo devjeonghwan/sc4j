@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.state.snapshot;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
@@ -237,20 +238,20 @@ public final class StateSnapshotReader {
     /**
      * Reads a reference to a content type of the game's content.
      *
-     * @param <T>       the content kind
-     * @param typeClass the identity class, such as {@code UnitType.class}
+     * @param <T>  the identity type
+     * @param kind the kind, such as {@code UnitType.KIND}
      * @return the type, or {@code null} if the reference names none
      * @throws IOException              if the snapshot ends or the index names no type of the registry
-     * @throws IllegalArgumentException if the content has no registry of the class
+     * @throws IllegalArgumentException if the content has no registry of the kind
      */
-    public <T extends ContentType> @Nullable T readType(@NotNull Class<T> typeClass) throws IOException {
-        return this.readType(this.types.getTypes(typeClass));
+    public <T extends ContentType> @Nullable T readType(@NotNull ContentKind<T> kind) throws IOException {
+        return this.readType(this.types.getTypes(kind));
     }
 
     /**
      * Reads a reference to a content type of a registry.
      *
-     * @param <T>   the content kind
+     * @param <T>   the identity type
      * @param types the registry the reference names a type of
      * @return the type, or {@code null} if the reference names none
      * @throws IOException if the snapshot ends or the index names no type of the registry

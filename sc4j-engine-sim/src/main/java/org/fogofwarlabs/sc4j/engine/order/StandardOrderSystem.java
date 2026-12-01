@@ -1,7 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -35,7 +36,7 @@ import java.util.function.BiConsumer;
  * Issuing an order empties the unit's queue and makes the order current. Queuing appends an order taken from the system's pool of queued
  * orders, whose size is the order limit of the game ({@link org.fogofwarlabs.sc4j.engine.game.EngineLimits#getOrders()}). Finishing the
  * current order makes the first queued order current, or, with an empty queue, the idle order of the unit's type for the controller kind of
- * its owner ({@link UnitTypeTable#getIdleOrder(UnitType, ControllerKind)}), targeted at the unit's position. A unit without owner, or
+ * its owner ({@link UnitProperties#IDLE_ORDERS}), targeted at the unit's position. A unit without owner, or
  * whose owner has no player slot in the setup, idles as a {@link ControllerKind#NEUTRAL} unit. Whenever issuing or finishing made an order
  * current, the system starts it ({@link OrderBehavior#start}). The update runs the behavior of the current order type; a unit without order
  * type, or whose type has no behavior, does nothing. The standard order system runs no animation program
@@ -94,7 +95,7 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, Snapsh
     private @Nullable EntityPool<Unit> units;
     private @Nullable OrderRegistry<OrderBehavior<OrderContext, Unit>> behaviors;
     private @Nullable Context context;
-    private @Nullable UnitTypeTable unitTypes;
+    private @Nullable TypeTable<UnitType> unitTypes;
     private @NotNull ControllerKind @NotNull [] controllerKinds;
     private @Nullable QueuedOrder firstFreeOrder;
     private int freeOrderCount;
@@ -152,10 +153,10 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, Snapsh
      * @throws IllegalStateException if the system is not attached
      */
     public @Nullable OrderType getIdleOrder(@NotNull Unit unit) {
-        UnitTypeTable attachedUnitTypes = requireAttached(this.unitTypes);
+        TypeTable<UnitType> attachedUnitTypes = requireAttached(this.unitTypes);
         UnitType type = unit.getType();
 
-        return type != null ? attachedUnitTypes.getIdleOrder(type, this.getControllerKind(unit.getOwner())) : null;
+        return type != null ? attachedUnitTypes.get(UnitProperties.IDLE_ORDERS, type, this.getControllerKind(unit.getOwner())) : null;
     }
 
 
@@ -170,7 +171,7 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, Snapsh
      */
     @Override
     public void attach(@NotNull Game game) {
-        TypeRegistry<OrderType> orderTypes = game.getContent().getDefinition().getOrderTypes().getTypes();
+        TypeRegistry<OrderType> orderTypes = game.getContent().getDefinition().getTypes(OrderType.KIND);
         OrderRegistry<OrderBehavior<OrderContext, Unit>> registry = new OrderRegistry<>(orderTypes);
 
         this.registration.accept(game, registry);
@@ -179,7 +180,7 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, Snapsh
         this.units           = game.getUnits();
         this.behaviors       = registry;
         this.context         = new Context(game);
-        this.unitTypes       = game.getContent().getUnitTypes();
+        this.unitTypes       = game.getContent().getTable(UnitType.KIND);
         this.controllerKinds = new ControllerKind[game.getPlayerCount()];
 
         Arrays.fill(this.controllerKinds, ControllerKind.NEUTRAL);
@@ -401,7 +402,7 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, Snapsh
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         EntityPool<Unit> pool = requireAttached(this.units);
-        TypeRegistry<OrderType> orderTypes = reader.getTypes().getTypes(OrderType.class);
+        TypeRegistry<OrderType> orderTypes = reader.getTypes().getTypes(OrderType.KIND);
 
         reader.readLength(pool.getCapacity());
 

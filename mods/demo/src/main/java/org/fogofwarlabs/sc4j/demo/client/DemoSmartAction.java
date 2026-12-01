@@ -6,8 +6,9 @@ import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator;
 import org.fogofwarlabs.sc4j.engine.client.command.RallyAction;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
-import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -69,7 +70,7 @@ public final class DemoSmartAction implements CommandAction {
 
         Player player = translator.getPlayer();
         IssueOrderCommandType command = this.orders.getOrderCommand();
-        UnitTypeTable table = this.game.getContent().getUnitTypes();
+        TypeTable<UnitType> table = this.game.getContent().getTable(UnitType.KIND);
         boolean building = false;
 
         for (Unit unit : translator.getSelection().getUnits()) {
@@ -79,7 +80,7 @@ public final class DemoSmartAction implements CommandAction {
                 continue;
             }
 
-            if (table.hasTrait(type, UnitTrait.BUILDING)) {
+            if (table.has(UnitProperties.TRAITS, type, UnitTrait.BUILDING)) {
                 building = true;
 
                 continue;
@@ -106,9 +107,9 @@ public final class DemoSmartAction implements CommandAction {
             return this.orders.getMove();
         }
 
-        UnitTypeTable table = this.game.getContent().getUnitTypes();
+        TypeTable<UnitType> table = this.game.getContent().getTable(UnitType.KIND);
 
-        if (table.hasTrait(type, UnitTrait.WORKER) && table.hasTrait(targetType, UnitTrait.RESOURCE_CONTAINER)) {
+        if (table.has(UnitProperties.TRAITS, type, UnitTrait.WORKER) && table.has(UnitProperties.TRAITS, targetType, UnitTrait.RESOURCE_CONTAINER)) {
             return this.orders.getGather();
         }
 

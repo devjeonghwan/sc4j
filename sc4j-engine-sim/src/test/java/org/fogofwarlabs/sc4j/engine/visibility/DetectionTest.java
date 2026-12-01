@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.visibility;
 
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -67,11 +68,13 @@ final class DetectionTest {
                 .addTickPhase(VisibilitySystem.KEY, visibility -> (StandardVisibilitySystem) visibility);
 
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
-        builder.getContent().getUnitTypes().register(this.watchtower, new UnitDefinition.Builder().setHitPoints(100)
-                                                                                                  .setSightRange(SIGHT_RANGE)
-                                                                                                  .addTrait(UnitTrait.DETECTOR)
+        builder.getContent().register(this.watchtower, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 100)
+                                                                                                  .set(UnitProperties.SIGHT_RANGE, SIGHT_RANGE)
+                                                                                                  .add(UnitProperties.TRAITS, UnitTrait.DETECTOR)
                                                                                                   .build());
-        builder.getContent().getUnitTypes().register(this.rogue, new UnitDefinition.Builder().setHitPoints(10).setSightRange(2).build());
+        builder.getContent().register(this.rogue, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 10)
+                                                                                             .set(UnitProperties.SIGHT_RANGE, 2)
+                                                                                             .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                                                                                        .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))

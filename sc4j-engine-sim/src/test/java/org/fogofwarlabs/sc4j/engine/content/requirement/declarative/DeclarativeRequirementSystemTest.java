@@ -1,14 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.content.requirement.declarative;
 
-import org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.TechDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UpgradeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UpgradeProperties;
 import org.fogofwarlabs.sc4j.engine.content.requirement.MissingUnitResult;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementAction;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.content.requirement.StandardRequirementResult;
-import org.fogofwarlabs.sc4j.engine.content.table.PlayerProgressTable;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.TechType;
@@ -54,13 +52,14 @@ final class DeclarativeRequirementSystemTest {
         this.patrol     = new OrderType(ContentId.of("test", "patrol"));
         this.definition = new GameDefinition.Builder();
 
-        this.definition.getContent().getUnitTypes().register(this.worker, new UnitDefinition.Builder().build());
-        this.definition.getContent().getUnitTypes().register(this.barracks, new UnitDefinition.Builder().build());
-        this.definition.getContent().getUnitTypes().register(this.soldier, new UnitDefinition.Builder().build());
-        this.definition.getContent().getUnitTypes().register(this.knight, new UnitDefinition.Builder().build());
-        this.definition.getContent().getUpgradeTypes().register(this.armor, new UpgradeDefinition.Builder().setMaximumLevel(1).build());
-        this.definition.getContent().getTechTypes().register(this.charge, new TechDefinition.Builder().build());
-        this.definition.getContent().getOrderTypes().register(this.patrol, new OrderDefinition.Builder().build());
+        this.definition.getContent().register(this.worker);
+        this.definition.getContent().register(this.barracks);
+        this.definition.getContent().register(this.soldier);
+        this.definition.getContent().register(this.knight);
+        this.definition.getContent().register(this.armor, new TypeDefinition.Builder<>(UpgradeType.KIND).set(UpgradeProperties.MAXIMUM_LEVEL, 1)
+                                                                                                        .build());
+        this.definition.getContent().register(this.charge);
+        this.definition.getContent().register(this.patrol);
     }
 
     @Test
@@ -72,7 +71,6 @@ final class DeclarativeRequirementSystemTest {
                 .build();
         Game game = this.createGame(requirements);
         RequirementSystem system = game.getModSystem(RequirementSystem.KEY);
-        PlayerProgressTable progress = game.getContent().getProgress();
         Player player = game.getPlayer(PLAYER);
         Unit worker = createUnit(this.worker);
         Unit barracks = createUnit(this.barracks);
@@ -82,12 +80,12 @@ final class DeclarativeRequirementSystemTest {
                               Assertions.assertInstanceOf(MissingUnitResult.class,
                                                           system.check(RequirementAction.BUILD_UNIT, this.soldier, player, barracks)).getUnitType());
 
-        progress.setCompletedUnitCount(player, this.barracks, 1);
+        game.getContent().getPlayerTable(UnitType.KIND).set(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.barracks, 1);
 
         Assertions.assertEquals(StandardRequirementResult.MET, system.check(RequirementAction.BUILD_UNIT, this.soldier, player, barracks));
         Assertions.assertEquals(StandardRequirementResult.MISSING_TECH, system.check(RequirementAction.BUILD_UNIT, this.knight, player, null));
 
-        progress.setUpgradeLevel(player, this.armor, 1);
+        game.getContent().getPlayerTable(UpgradeType.KIND).set(PlayerProperties.UPGRADE_LEVEL, player, this.armor, 1);
 
         Assertions.assertEquals(StandardRequirementResult.MET, system.check(RequirementAction.BUILD_UNIT, this.knight, player, null));
     }
@@ -102,26 +100,25 @@ final class DeclarativeRequirementSystemTest {
                 .build();
         Game game = this.createGame(requirements);
         RequirementSystem system = game.getModSystem(RequirementSystem.KEY);
-        PlayerProgressTable progress = game.getContent().getProgress();
         Player player = game.getPlayer(PLAYER);
 
         Assertions.assertInstanceOf(MissingUnitResult.class, system.check(RequirementAction.RESEARCH_UPGRADE, this.armor, player, null));
         Assertions.assertInstanceOf(MissingUnitResult.class, system.check(RequirementAction.RESEARCH_TECH, this.charge, player, null));
         Assertions.assertInstanceOf(MissingUnitResult.class, system.check(RequirementAction.ISSUE_ORDER, this.patrol, player, null));
 
-        progress.setCompletedUnitCount(player, this.barracks, 1);
+        game.getContent().getPlayerTable(UnitType.KIND).set(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.barracks, 1);
 
         Assertions.assertEquals(StandardRequirementResult.MET, system.check(RequirementAction.RESEARCH_UPGRADE, this.armor, player, null));
         Assertions.assertEquals(StandardRequirementResult.MET, system.check(RequirementAction.RESEARCH_TECH, this.charge, player, null));
         Assertions.assertEquals(StandardRequirementResult.MET, system.check(RequirementAction.ISSUE_ORDER, this.patrol, player, null));
 
-        progress.setTechResearched(player, this.charge, true);
+        game.getContent().getPlayerTable(TechType.KIND).set(PlayerProperties.TECH_RESEARCHED, player, this.charge, true);
 
         Assertions.assertSame(this.knight,
                               Assertions.assertInstanceOf(MissingUnitResult.class,
                                                           system.check(RequirementAction.USE_TECH, this.charge, player, null)).getUnitType());
 
-        progress.setCompletedUnitCount(player, this.knight, 1);
+        game.getContent().getPlayerTable(UnitType.KIND).set(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.knight, 1);
 
         Assertions.assertEquals(StandardRequirementResult.MET, system.check(RequirementAction.USE_TECH, this.charge, player, null));
     }
@@ -130,17 +127,16 @@ final class DeclarativeRequirementSystemTest {
     void check_should_run_the_built_in_checks_before_the_declared_ones() {
         Game game = this.createGame(new DeclarativeRequirements.Builder().build());
         RequirementSystem system = game.getModSystem(RequirementSystem.KEY);
-        PlayerProgressTable progress = game.getContent().getProgress();
         Player player = game.getPlayer(PLAYER);
 
-        progress.setUnitAvailable(player, this.worker, false);
+        game.getContent().getPlayerTable(UnitType.KIND).set(PlayerProperties.UNIT_AVAILABLE, player, this.worker, false);
 
         Assertions.assertEquals(StandardRequirementResult.UNAVAILABLE, system.check(RequirementAction.BUILD_UNIT, this.worker, player, null));
         Assertions.assertEquals(StandardRequirementResult.MISSING_TECH, system.check(RequirementAction.USE_TECH, this.charge, player, null));
         Assertions.assertEquals(StandardRequirementResult.MET, system.check(RequirementAction.RESEARCH_TECH, this.charge, player, null));
 
-        progress.setTechResearched(player, this.charge, true);
-        progress.setUpgradeLevel(player, this.armor, 1);
+        game.getContent().getPlayerTable(TechType.KIND).set(PlayerProperties.TECH_RESEARCHED, player, this.charge, true);
+        game.getContent().getPlayerTable(UpgradeType.KIND).set(PlayerProperties.UPGRADE_LEVEL, player, this.armor, 1);
 
         Assertions.assertEquals(StandardRequirementResult.ALREADY_RESEARCHED,
                                 system.check(RequirementAction.RESEARCH_TECH, this.charge, player, null));

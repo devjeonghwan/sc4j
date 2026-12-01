@@ -5,7 +5,9 @@ import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.combat.DamageLayer;
-import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -41,7 +43,7 @@ public final class StandardUnitView implements UnitView {
     private final @NotNull Game game;
     private final @NotNull Unit unit;
     private final @NotNull UnitBounds<Unit> bounds;
-    private final @NotNull UnitTypeTable unitTypes;
+    private final @NotNull TypeTable<UnitType> unitTypes;
     private final int fractionBits;
     private final int directionCount;
     private final @NotNull MutablePoint rallyPoint;
@@ -58,7 +60,7 @@ public final class StandardUnitView implements UnitView {
         this.game           = game;
         this.unit           = unit;
         this.bounds         = bounds;
-        this.unitTypes      = game.getContent().getUnitTypes();
+        this.unitTypes      = game.getContent().getTable(UnitType.KIND);
         this.fractionBits   = fractionBits;
         this.directionCount = game.hasSystem(MovementSystem.KEY) ? game.getMovement().getDirectionCount() : WorldProjection.DIRECTION_COUNT;
         this.rallyPoint     = new MutablePoint();
@@ -159,7 +161,7 @@ public final class StandardUnitView implements UnitView {
     public int getMaximumHitPoints() {
         UnitType type = this.unit.getType();
 
-        return type != null ? this.unitTypes.getHitPoints(type) : 0;
+        return type != null ? this.unitTypes.get(UnitProperties.HIT_POINTS, type) : 0;
     }
 
     /**
@@ -287,7 +289,7 @@ public final class StandardUnitView implements UnitView {
     public int getArmor() {
         UnitType type = this.unit.getType();
 
-        return type != null ? this.unitTypes.getArmor(type) : 0;
+        return type != null ? this.unitTypes.get(UnitProperties.ARMOR, type) : 0;
     }
 
     /**
@@ -303,13 +305,13 @@ public final class StandardUnitView implements UnitView {
             return 0;
         }
 
-        WeaponType weapon = this.unitTypes.getGroundWeapon(type);
+        WeaponType weapon = this.unitTypes.get(UnitProperties.GROUND_WEAPON, type);
 
         if (weapon == null) {
-            weapon = this.unitTypes.getAirWeapon(type);
+            weapon = this.unitTypes.get(UnitProperties.AIR_WEAPON, type);
         }
 
-        return weapon != null ? this.game.getContent().getWeaponTypes().getDamage(weapon) : 0;
+        return weapon != null ? this.game.getContent().getTable(WeaponType.KIND).get(WeaponProperties.DAMAGE, weapon) : 0;
     }
 
     /**
@@ -325,7 +327,7 @@ public final class StandardUnitView implements UnitView {
             return COMPLETE;
         }
 
-        int buildTime = this.unitTypes.getBuildTime(type);
+        int buildTime = this.unitTypes.get(UnitProperties.BUILD_TIME, type);
 
         if (!(this.game.getProduction() instanceof StandardProductionSystem production) || buildTime <= 0) {
             return 0;
@@ -393,7 +395,7 @@ public final class StandardUnitView implements UnitView {
             return 0;
         }
 
-        int buildTime = this.unitTypes.getBuildTime(production.getQueuedType(this.unit, 0));
+        int buildTime = this.unitTypes.get(UnitProperties.BUILD_TIME, production.getQueuedType(this.unit, 0));
 
         if (buildTime <= 0) {
             return COMPLETE;

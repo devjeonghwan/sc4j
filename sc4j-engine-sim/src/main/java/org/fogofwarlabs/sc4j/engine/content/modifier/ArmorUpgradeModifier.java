@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.content.modifier;
 
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -38,12 +40,12 @@ public final class ArmorUpgradeModifier implements StatModifier {
      */
     @Override
     public int apply(@NotNull GameContent content, @NotNull Player player, @Nullable UnitType unitType, @Nullable WeaponType weaponType, int value) {
-        UpgradeType upgrade = unitType != null ? content.getUnitTypes().getArmorUpgrade(unitType) : null;
+        UpgradeType upgrade = unitType != null ? content.getTable(UnitType.KIND).get(UnitProperties.ARMOR_UPGRADE, unitType) : null;
 
         if (upgrade == null) {
             return value;
         }
 
-        return value + content.getProgress().getUpgradeLevel(player, upgrade) * this.bonusPerLevel;
+        return value + content.getPlayerTable(UpgradeType.KIND).get(PlayerProperties.UPGRADE_LEVEL, player, upgrade) * this.bonusPerLevel;
     }
 }

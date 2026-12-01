@@ -4,7 +4,9 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
-import org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.FactionProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -198,8 +200,8 @@ public final class DemoGames {
             }
         }
 
-        FactionDefinition definition = faction == null ? null : this.definition.getContent().getFactions().getDefinition(faction);
-        UnitType worker = definition == null ? null : definition.getWorker();
+        TypeDefinition<Faction> definition = faction == null ? null : this.definition.getContent().getDefinition(faction);
+        UnitType worker = definition == null ? null : definition.get(FactionProperties.WORKER);
         StartLocation target = null;
 
         for (StartLocation location : this.maps.require(game.getSetup()).getStartLocations()) {
@@ -236,7 +238,7 @@ public final class DemoGames {
             Player player = game.getPlayer(index);
 
             for (UnitType type : this.content.getUnitTypes()) {
-                game.getContent().getProgress().setUnitAvailable(player, type, true);
+                game.getContent().getPlayerTable(UnitType.KIND).set(PlayerProperties.UNIT_AVAILABLE, player, type, true);
             }
 
             game.getEconomy().setAmount(player, this.content.getGold(), START_GOLD);

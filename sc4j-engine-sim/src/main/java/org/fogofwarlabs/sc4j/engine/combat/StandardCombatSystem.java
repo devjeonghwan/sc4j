@@ -7,11 +7,12 @@ import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.combat.DamageHit;
 import org.fogofwarlabs.sc4j.engine.content.combat.DamageLayer;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
+import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.WeaponTarget;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
-import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
-import org.fogofwarlabs.sc4j.engine.content.table.WeaponTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.DamageKind;
 import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -74,7 +75,7 @@ import java.util.List;
  * a projectile it launched while it still lives, counts the kill in its {@link #KILL_COUNT} column ({@link #getKillCount}).
  * <p>
  * A hit first asks the {@link #MISS} hooks in registration order whether it misses its target; without an answer it hits. A missed hit deals no
- * damage at all. A weapon with an outer splash radius above {@code 0} ({@link WeaponTypeTable#getSplashOuterRadius}) hits every unit around the point
+ * damage at all. A weapon with an outer splash radius above {@code 0} ({@link WeaponProperties#SPLASH_OUTER_RADIUS}) hits every unit around the point
  * of the hit (the target's position, or where a projectile lands) whose position is within the outer radius, with its share of the damage before
  * damage layers and armor: the inner share within the inner radius, the middle share within the middle radius and the outer share beyond
  * ({@link Builder#setSplashShares}; the whole damage in every radius unless the mod sets shares); the units are the ones the weapon has the target
@@ -378,16 +379,16 @@ public final class StandardCombatSystem implements CombatSystem {
         }
 
         GameContent attachedContent = requireAttached(this.content);
-        WeaponTypeTable weapons = attachedContent.getWeaponTypes();
-        long minimumRange = weapons.getMinimumRange(weapon);
-        long maximumRange = weapons.getMaximumRange(weapon);
+        TypeTable<WeaponType> weapons = attachedContent.getTable(WeaponType.KIND);
+        long minimumRange = weapons.get(WeaponProperties.MINIMUM_RANGE, weapon);
+        long maximumRange = weapons.get(WeaponProperties.MAXIMUM_RANGE, weapon);
         Player owner = unit.getOwner();
 
         if (owner != null) {
             maximumRange = attachedContent.applyModifiers(Stat.WEAPON_RANGE, owner, unit.getType(), weapon, (int) maximumRange);
         }
 
-        UnitTypeTable unitTypes = attachedContent.getUnitTypes();
+        TypeTable<UnitType> unitTypes = attachedContent.getTable(UnitType.KIND);
         UnitType type = unit.getType();
         UnitType targetType = targetUnit.getType();
         long distanceX = Math.max(0, Math.max(getLeft(unitTypes, targetUnit, targetType) - getRight(unitTypes, unit, type),
@@ -399,20 +400,20 @@ public final class StandardCombatSystem implements CombatSystem {
         return distanceSquare >= minimumRange * minimumRange && distanceSquare <= maximumRange * maximumRange;
     }
 
-    private static int getLeft(@NotNull UnitTypeTable unitTypes, @NotNull Unit unit, @Nullable UnitType type) {
-        return type != null ? unit.getPositionX() - unitTypes.getCollisionLeft(type) : unit.getPositionX();
+    private static int getLeft(@NotNull TypeTable<UnitType> unitTypes, @NotNull Unit unit, @Nullable UnitType type) {
+        return type != null ? unit.getPositionX() - unitTypes.get(UnitProperties.COLLISION_LEFT, type) : unit.getPositionX();
     }
 
-    private static int getRight(@NotNull UnitTypeTable unitTypes, @NotNull Unit unit, @Nullable UnitType type) {
-        return type != null ? unit.getPositionX() + unitTypes.getCollisionRight(type) : unit.getPositionX();
+    private static int getRight(@NotNull TypeTable<UnitType> unitTypes, @NotNull Unit unit, @Nullable UnitType type) {
+        return type != null ? unit.getPositionX() + unitTypes.get(UnitProperties.COLLISION_RIGHT, type) : unit.getPositionX();
     }
 
-    private static int getTop(@NotNull UnitTypeTable unitTypes, @NotNull Unit unit, @Nullable UnitType type) {
-        return type != null ? unit.getPositionY() - unitTypes.getCollisionUp(type) : unit.getPositionY();
+    private static int getTop(@NotNull TypeTable<UnitType> unitTypes, @NotNull Unit unit, @Nullable UnitType type) {
+        return type != null ? unit.getPositionY() - unitTypes.get(UnitProperties.COLLISION_UP, type) : unit.getPositionY();
     }
 
-    private static int getBottom(@NotNull UnitTypeTable unitTypes, @NotNull Unit unit, @Nullable UnitType type) {
-        return type != null ? unit.getPositionY() + unitTypes.getCollisionDown(type) : unit.getPositionY();
+    private static int getBottom(@NotNull TypeTable<UnitType> unitTypes, @NotNull Unit unit, @Nullable UnitType type) {
+        return type != null ? unit.getPositionY() + unitTypes.get(UnitProperties.COLLISION_DOWN, type) : unit.getPositionY();
     }
 
     /**
@@ -431,9 +432,9 @@ public final class StandardCombatSystem implements CombatSystem {
             return null;
         }
 
-        UnitTypeTable unitTypes = requireAttached(this.content).getUnitTypes();
+        TypeTable<UnitType> unitTypes = requireAttached(this.content).getTable(UnitType.KIND);
 
-        return slot == WeaponSlot.GROUND ? unitTypes.getGroundWeapon(type) : unitTypes.getAirWeapon(type);
+        return slot == WeaponSlot.GROUND ? unitTypes.get(UnitProperties.GROUND_WEAPON, type) : unitTypes.get(UnitProperties.AIR_WEAPON, type);
     }
 
     /**
@@ -528,7 +529,7 @@ public final class StandardCombatSystem implements CombatSystem {
 
         WeaponTarget target = slot == WeaponSlot.AIR ? WeaponTarget.AIR : WeaponTarget.GROUND;
 
-        return requireAttached(this.content).getWeaponTypes().hasTarget(weapon, target) ? weapon : null;
+        return requireAttached(this.content).getTable(WeaponType.KIND).has(WeaponProperties.TARGETS, weapon, target) ? weapon : null;
     }
 
     /**
@@ -541,7 +542,7 @@ public final class StandardCombatSystem implements CombatSystem {
     public @NotNull WeaponSlot getTargetSlot(@NotNull Unit targetUnit) {
         UnitType type = targetUnit.getType();
 
-        if (type != null && requireAttached(this.content).getUnitTypes().hasTrait(type, UnitTrait.FLYER)) {
+        if (type != null && requireAttached(this.content).getTable(UnitType.KIND).has(UnitProperties.TRAITS, type, UnitTrait.FLYER)) {
             return WeaponSlot.AIR;
         }
 
@@ -569,7 +570,7 @@ public final class StandardCombatSystem implements CombatSystem {
         }
 
         int range = attachedContent.applyModifiers(Stat.TARGET_ACQUISITION_RANGE, owner, type, null,
-                                                   attachedContent.getUnitTypes().getTargetAcquisitionRange(type));
+                                                   attachedContent.getTable(UnitType.KIND).get(UnitProperties.TARGET_ACQUISITION_RANGE, type));
 
         if (attachedGame.hasSystem(SpatialIndex.KEY)) {
             this.searchingUnit = unit;
@@ -656,7 +657,7 @@ public final class StandardCombatSystem implements CombatSystem {
         Game attachedGame = requireAttached(this.game);
         GameClock clock = attachedGame.getClock();
         Player owner = unit.getOwner();
-        int cooldown = attachedContent.getWeaponTypes().getCooldown(weapon);
+        int cooldown = attachedContent.getTable(WeaponType.KIND).get(WeaponProperties.COOLDOWN, weapon);
 
         if (owner != null) {
             cooldown = attachedContent.applyModifiers(Stat.WEAPON_COOLDOWN, owner, unit.getType(), weapon, cooldown);
@@ -666,7 +667,7 @@ public final class StandardCombatSystem implements CombatSystem {
 
         ProjectileSystem projectiles = attachedGame.findModSystem(ProjectileSystem.KEY);
 
-        if (projectiles == null || attachedContent.getWeaponTypes().getProjectile(weapon) == null ||
+        if (projectiles == null || attachedContent.getTable(WeaponType.KIND).get(WeaponProperties.PROJECTILE, weapon) == null ||
             !projectiles.launch(weapon, unit, targetUnit, instructionLimit)) {
             this.dealWeaponDamage(weapon, unit, targetUnit, instructionLimit);
         }
@@ -717,8 +718,8 @@ public final class StandardCombatSystem implements CombatSystem {
             return;
         }
 
-        WeaponTypeTable weapons = requireAttached(this.content).getWeaponTypes();
-        int outerRadius = weapons.getSplashOuterRadius(weapon);
+        TypeTable<WeaponType> weapons = requireAttached(this.content).getTable(WeaponType.KIND);
+        int outerRadius = weapons.get(WeaponProperties.SPLASH_OUTER_RADIUS, weapon);
 
         if (outerRadius <= 0) {
             if (targetUnit != null) {
@@ -729,8 +730,8 @@ public final class StandardCombatSystem implements CombatSystem {
         }
 
         UnitList found = this.collectSplashUnits(weapon, attackerUnit, targetUnit, x, y, outerRadius);
-        long innerRadius = weapons.getSplashInnerRadius(weapon);
-        long middleRadius = weapons.getSplashMiddleRadius(weapon);
+        long innerRadius = weapons.get(WeaponProperties.SPLASH_INNER_RADIUS, weapon);
+        long middleRadius = weapons.get(WeaponProperties.SPLASH_MIDDLE_RADIUS, weapon);
 
         for (int index = 0; index < found.size(); index++) {
             Unit unit = found.get(index);
@@ -787,7 +788,7 @@ public final class StandardCombatSystem implements CombatSystem {
 
         WeaponTarget target = this.getTargetSlot(unit) == WeaponSlot.AIR ? WeaponTarget.AIR : WeaponTarget.GROUND;
 
-        if (!requireAttached(this.content).getWeaponTypes().hasTarget(weapon, target)) {
+        if (!requireAttached(this.content).getTable(WeaponType.KIND).has(WeaponProperties.TARGETS, weapon, target)) {
             return false;
         }
 
@@ -817,19 +818,19 @@ public final class StandardCombatSystem implements CombatSystem {
         }
 
         GameContent attachedContent = requireAttached(this.content);
-        WeaponTypeTable weapons = attachedContent.getWeaponTypes();
+        TypeTable<WeaponType> weapons = attachedContent.getTable(WeaponType.KIND);
         Player attackerOwner = attackerUnit != null ? attackerUnit.getOwner() : null;
         Player targetOwner = targetUnit.getOwner();
         UnitType targetType = targetUnit.getType();
-        int damage = weapons.getDamage(weapon);
+        int damage = weapons.get(WeaponProperties.DAMAGE, weapon);
 
         if (attackerUnit != null && attackerOwner != null) {
             damage = attachedContent.applyModifiers(Stat.WEAPON_DAMAGE, attackerOwner, attackerUnit.getType(), weapon, damage);
         }
 
-        damage = (damage * weapons.getDamageFactor(weapon) << FRACTION_BITS) * share / PERCENT;
+        damage = (damage * weapons.get(WeaponProperties.DAMAGE_FACTOR, weapon) << FRACTION_BITS) * share / PERCENT;
 
-        DamageKind damageKind = weapons.getDamageKind(weapon);
+        DamageKind damageKind = weapons.get(WeaponProperties.DAMAGE_KIND, weapon);
         int absorbed = 0;
 
         if (targetType != null) {
@@ -848,8 +849,8 @@ public final class StandardCombatSystem implements CombatSystem {
             damage = this.hit.getDamage();
         }
 
-        int armor = this.getUnitStat(Stat.ARMOR, targetOwner, targetType,
-                                     targetType != null ? attachedContent.getUnitTypes().getArmor(targetType) : 0) << FRACTION_BITS;
+        int baseArmor = targetType != null ? attachedContent.getTable(UnitType.KIND).get(UnitProperties.ARMOR, targetType) : 0;
+        int armor = this.getUnitStat(Stat.ARMOR, targetOwner, targetType, baseArmor) << FRACTION_BITS;
 
         damage = damage > armor ? damage - armor : 0;
 

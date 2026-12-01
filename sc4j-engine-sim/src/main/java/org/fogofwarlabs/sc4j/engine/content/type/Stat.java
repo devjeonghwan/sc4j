@@ -14,6 +14,11 @@ import java.util.List;
  */
 public final class Stat extends ContentType {
     /**
+     * The kind of the stats.
+     */
+    public static final @NotNull ContentKind<Stat> KIND = new ContentKind<>("stats", Stat::new);
+
+    /**
      * The maximum hit points of a unit type.
      */
     public static final @NotNull Stat HIT_POINTS = new Stat(ContentId.of(ContentId.ENGINE_NAMESPACE, "hit-points"));
@@ -71,5 +76,14 @@ public final class Stat extends ContentType {
      */
     public Stat(@NotNull ContentId id) {
         super(id);
+    }
+
+
+    /**
+     * @return the kind of the stats, {@link #KIND}
+     */
+    @Override
+    public @NotNull ContentKind<Stat> getKind() {
+        return KIND;
     }
 }

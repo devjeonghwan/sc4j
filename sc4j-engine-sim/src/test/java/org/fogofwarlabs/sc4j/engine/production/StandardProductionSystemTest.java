@@ -6,13 +6,11 @@ import org.fogofwarlabs.sc4j.engine.combat.GuardBehavior;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.*;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
-import org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.CompletedUnitCondition;
 import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.DeclarativeRequirementSystem;
 import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.DeclarativeRequirements;
 import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.Requirement;
-import org.fogofwarlabs.sc4j.engine.content.table.PlayerProgressTable;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
@@ -146,17 +144,17 @@ final class StandardProductionSystemTest {
         this.runTicks(game, SOLDIER_TIME - 1);
 
         Assertions.assertEquals(1, production.getRemainingTime(producer));
-        Assertions.assertEquals(0, game.getContent().getProgress().getUnitCount(player, this.soldier));
+        Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.soldier));
 
         this.runTicks(game, 1);
 
-        Assertions.assertEquals(1, game.getContent().getProgress().getCompletedUnitCount(player, this.soldier));
+        Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.soldier));
         Assertions.assertEquals(1, production.getQueueLength(producer));
         Assertions.assertEquals(List.of("cleared 0", "moved 1 to 0"), this.slotEvents);
 
         this.runTicks(game, SOLDIER_TIME);
 
-        Assertions.assertEquals(2, game.getContent().getProgress().getUnitCount(player, this.soldier));
+        Assertions.assertEquals(2, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.soldier));
         Assertions.assertEquals(2 * SOLDIER_SUPPLY, game.getEconomy().getSupplyUsed(player, this.humans));
         Assertions.assertEquals(0, production.getQueueLength(producer));
 
@@ -175,7 +173,7 @@ final class StandardProductionSystemTest {
         Unit producer = this.createBase(game, player);
 
         game.getEconomy().setAmount(player, this.ore, 2 * SOLDIER_COST);
-        game.getContent().getProgress().setUnitAvailable(player, this.knight, true);
+        game.getContent().getPlayerTable(UnitType.KIND).set(PlayerProperties.UNIT_AVAILABLE, player, this.knight, true);
         production.enqueueUnit(producer, this.soldier);
         this.runTicks(game, 1);
 
@@ -233,7 +231,7 @@ final class StandardProductionSystemTest {
         Unit producer = this.createBase(game, player);
 
         game.getEconomy().setAmount(player, this.ore, 3 * SOLDIER_COST);
-        game.getContent().getProgress().setUnitAvailable(player, this.knight, true);
+        game.getContent().getPlayerTable(UnitType.KIND).set(PlayerProperties.UNIT_AVAILABLE, player, this.knight, true);
         production.createUnit(player, this.academy, 300, 100, INSTRUCTION_LIMIT);
         production.enqueueUnit(producer, this.soldier);
         production.enqueueUnit(producer, this.knight);
@@ -280,7 +278,7 @@ final class StandardProductionSystemTest {
 
         this.runTicks(game, SOLDIER_TIME);
 
-        Assertions.assertEquals(1, game.getContent().getProgress().getUnitCount(player, this.soldier));
+        Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.soldier));
         Assertions.assertEquals(HALL_SUPPLY - SOLDIER_SUPPLY, game.getEconomy().getSupplyUsed(player, this.humans),
                                 "a made unit keeps the supply its entry held");
     }
@@ -306,7 +304,7 @@ final class StandardProductionSystemTest {
 
         this.runTicks(game, 2 * SOLDIER_TIME);
 
-        Assertions.assertEquals(0, game.getContent().getProgress().getUnitCount(player, this.soldier));
+        Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.soldier));
     }
 
     @Test
@@ -319,14 +317,14 @@ final class StandardProductionSystemTest {
         Assertions.assertNotNull(producer);
 
         game.getEconomy().setAmount(player, this.ore, 10 * SOLDIER_COST);
-        game.getContent().getProgress().setUnitAvailable(player, this.knight, true);
+        game.getContent().getPlayerTable(UnitType.KIND).set(PlayerProperties.UNIT_AVAILABLE, player, this.knight, true);
 
         Assertions.assertEquals(-1, production.enqueueUnit(producer, this.knight));
         Assertions.assertEquals(0, production.enqueueUnit(producer, this.soldier));
 
         this.runTicks(game, 2 * SOLDIER_TIME);
 
-        Assertions.assertEquals(0, game.getContent().getProgress().getUnitCount(player, this.soldier));
+        Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.soldier));
         Assertions.assertEquals(0, production.getRemainingTime(producer));
         Assertions.assertTrue(production.isWaitingForSupply(producer), "the front entry waits for supply");
 
@@ -338,8 +336,8 @@ final class StandardProductionSystemTest {
 
         this.runTicks(game, 2 * SOLDIER_TIME);
 
-        Assertions.assertEquals(1, game.getContent().getProgress().getUnitCount(player, this.soldier));
-        Assertions.assertEquals(1, game.getContent().getProgress().getUnitCount(player, this.knight));
+        Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.soldier));
+        Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.knight));
     }
 
     @Test
@@ -347,12 +345,11 @@ final class StandardProductionSystemTest {
         Game game = this.createGame(INSTRUCTION_LIMIT);
         Player player = game.getPlayer(0);
         StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
-        PlayerProgressTable progress = game.getContent().getProgress();
         Unit producer = this.createBase(game, player);
 
         game.getEconomy().setAmount(player, this.ore, TECH_COST + UPGRADE_BASE_COST + UPGRADE_BASE_COST + UPGRADE_COST_FACTOR);
-        progress.setTechAvailable(player, this.shieldWall, true);
-        progress.setMaximumUpgradeLevel(player, this.plating, UPGRADE_LEVELS);
+        game.getContent().getPlayerTable(TechType.KIND).set(PlayerProperties.TECH_AVAILABLE, player, this.shieldWall, true);
+        game.getContent().getPlayerTable(UpgradeType.KIND).set(PlayerProperties.MAXIMUM_UPGRADE_LEVEL, player, this.plating, UPGRADE_LEVELS);
 
         Assertions.assertTrue(production.startResearch(producer, this.shieldWall, INSTRUCTION_LIMIT));
         Assertions.assertFalse(production.startUpgrade(producer, this.plating, INSTRUCTION_LIMIT));
@@ -360,19 +357,19 @@ final class StandardProductionSystemTest {
 
         this.runTicks(game, TECH_TIME);
 
-        Assertions.assertTrue(progress.isTechResearched(player, this.shieldWall));
+        Assertions.assertTrue(game.getContent().getPlayerTable(TechType.KIND).get(PlayerProperties.TECH_RESEARCHED, player, this.shieldWall));
         Assertions.assertFalse(production.startResearch(producer, this.shieldWall, INSTRUCTION_LIMIT));
         Assertions.assertTrue(production.startUpgrade(producer, this.plating, INSTRUCTION_LIMIT));
 
         this.runTicks(game, UPGRADE_TIME);
 
-        Assertions.assertEquals(1, progress.getUpgradeLevel(player, this.plating));
+        Assertions.assertEquals(1, game.getContent().getPlayerTable(UpgradeType.KIND).get(PlayerProperties.UPGRADE_LEVEL, player, this.plating));
         Assertions.assertTrue(production.startUpgrade(producer, this.plating, INSTRUCTION_LIMIT));
         Assertions.assertEquals(0, game.getEconomy().getAmount(player, this.ore));
 
         this.runTicks(game, UPGRADE_TIME + UPGRADE_TIME);
 
-        Assertions.assertEquals(2, progress.getUpgradeLevel(player, this.plating));
+        Assertions.assertEquals(2, game.getContent().getPlayerTable(UpgradeType.KIND).get(PlayerProperties.UPGRADE_LEVEL, player, this.plating));
         Assertions.assertFalse(production.isResearching(producer));
     }
 
@@ -447,7 +444,7 @@ final class StandardProductionSystemTest {
         Unit trained = this.findUnit(game, this.soldier);
 
         Assertions.assertFalse(game.getUnits().isAllocated(victim.getIndex()));
-        Assertions.assertEquals(0, game.getContent().getProgress().getUnitCount(enemy, this.peasant));
+        Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, enemy, this.peasant));
         Assertions.assertTrue(trained.getPositionX() > producer.getPositionX());
 
         simulation.tick();
@@ -518,40 +515,40 @@ final class StandardProductionSystemTest {
 
         StandardCombatSystem.addColumns(builder);
         StandardProductionSystem.addColumns(builder, columnCapacity);
-        builder.getContent().getResourceKinds().register(this.ore);
-        builder.getContent().getFactions().register(this.humans, new FactionDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.guard, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.attack, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.move, new OrderDefinition.Builder().build());
-        builder.getContent().getMotionProfiles().register(this.walker, new MotionProfileDefinition.Builder().setTopSpeed(512)
-                                                                                                            .setAcceleration(64)
-                                                                                                            .setStoppingDistance(2048)
-                                                                                                            .setTurnRate(40)
-                                                                                                            .build());
-        builder.getContent().getWeaponTypes().register(this.rifle, new WeaponDefinition.Builder().setDamage(6)
-                                                                                                 .setDamageFactor(1)
-                                                                                                 .setCooldown(15)
-                                                                                                 .setMaximumRange(32)
-                                                                                                 .addTarget(WeaponTarget.GROUND)
-                                                                                                 .build());
-        builder.getContent().getUnitTypes().register(this.hall, this.createBuilding().setSupplyProvided(HALL_SUPPLY).build());
-        builder.getContent().getUnitTypes().register(this.barracks, this.createBuilding().build());
-        builder.getContent().getUnitTypes().register(this.academy, this.createBuilding().build());
-        builder.getContent().getUnitTypes().register(this.soldier, this.createFighter().build());
-        builder.getContent().getUnitTypes().register(this.knight, this.createFighter().build());
-        builder.getContent().getUnitTypes().register(this.peasant, new UnitDefinition.Builder().setFaction(this.humans)
-                                                                                               .setMotionProfile(this.walker)
-                                                                                               .setHitPoints(10)
+        builder.getContent().register(this.ore);
+        builder.getContent().register(this.humans);
+        builder.getContent().register(this.guard);
+        builder.getContent().register(this.attack);
+        builder.getContent().register(this.move);
+        builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 512)
+                                                                                                   .set(MotionProperties.ACCELERATION, 64)
+                                                                                                   .set(MotionProperties.STOPPING_DISTANCE, 2048)
+                                                                                                   .set(MotionProperties.TURN_RATE, 40)
+                                                                                                   .build());
+        builder.getContent().register(this.rifle, new TypeDefinition.Builder<>(WeaponType.KIND).set(WeaponProperties.DAMAGE, 6)
+                                                                                               .set(WeaponProperties.DAMAGE_FACTOR, 1)
+                                                                                               .set(WeaponProperties.COOLDOWN, 15)
+                                                                                               .set(WeaponProperties.MAXIMUM_RANGE, 32)
+                                                                                               .add(WeaponProperties.TARGETS, WeaponTarget.GROUND)
                                                                                                .build());
-        builder.getContent().getTechTypes().register(this.shieldWall, new TechDefinition.Builder().setCost(ResourceCost.of(this.ore, TECH_COST))
-                                                                                                  .setResearchTime(TECH_TIME)
+        builder.getContent().register(this.hall, this.createBuilding().set(UnitProperties.SUPPLY_PROVIDED, HALL_SUPPLY).build());
+        builder.getContent().register(this.barracks, this.createBuilding().build());
+        builder.getContent().register(this.academy, this.createBuilding().build());
+        builder.getContent().register(this.soldier, this.createFighter().build());
+        builder.getContent().register(this.knight, this.createFighter().build());
+        builder.getContent().register(this.peasant, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.FACTION, this.humans)
+                                                                                               .set(UnitProperties.MOTION_PROFILE, this.walker)
+                                                                                               .set(UnitProperties.HIT_POINTS, 10)
+                                                                                               .build());
+        builder.getContent().register(this.shieldWall, new TypeDefinition.Builder<>(TechType.KIND).set(TechProperties.COST, ResourceCost.of(this.ore, TECH_COST))
+                                                                                                  .set(TechProperties.RESEARCH_TIME, TECH_TIME)
                                                                                                   .build());
-        builder.getContent().getUpgradeTypes().register(this.plating, new UpgradeDefinition.Builder()
-                .setBaseCost(ResourceCost.of(this.ore, UPGRADE_BASE_COST))
-                .setCostFactor(ResourceCost.of(this.ore, UPGRADE_COST_FACTOR))
-                .setBaseTime(UPGRADE_TIME)
-                .setTimeFactor(UPGRADE_TIME)
-                .setMaximumLevel(UPGRADE_LEVELS)
+        builder.getContent().register(this.plating, new TypeDefinition.Builder<>(UpgradeType.KIND)
+                .set(UpgradeProperties.BASE_COST, ResourceCost.of(this.ore, UPGRADE_BASE_COST))
+                .set(UpgradeProperties.COST_FACTOR, ResourceCost.of(this.ore, UPGRADE_COST_FACTOR))
+                .set(UpgradeProperties.BASE_TIME, UPGRADE_TIME)
+                .set(UpgradeProperties.TIME_FACTOR, UPGRADE_TIME)
+                .set(UpgradeProperties.MAXIMUM_LEVEL, UPGRADE_LEVELS)
                 .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
@@ -560,26 +557,28 @@ final class StandardProductionSystemTest {
         Game game = Game.create(builder.build(), setup);
 
         for (int index = 0; index < game.getPlayerCount(); index++) {
-            game.getContent().getProgress().setUnitAvailable(game.getPlayer(index), this.soldier, true);
+            game.getContent().getPlayerTable(UnitType.KIND).set(PlayerProperties.UNIT_AVAILABLE, game.getPlayer(index), this.soldier, true);
         }
 
         return game;
     }
 
-    private @NotNull UnitDefinition.Builder createBuilding() {
-        return new UnitDefinition.Builder().setFaction(this.humans).setHitPoints(100).addTrait(UnitTrait.BUILDING);
+    private @NotNull TypeDefinition.Builder<UnitType> createBuilding() {
+        return new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.FACTION, this.humans)
+                                                          .set(UnitProperties.HIT_POINTS, 100)
+                                                          .add(UnitProperties.TRAITS, UnitTrait.BUILDING);
     }
 
-    private @NotNull UnitDefinition.Builder createFighter() {
-        return new UnitDefinition.Builder().setFaction(this.humans)
-                                           .setMotionProfile(this.walker)
-                                           .setHitPoints(20)
-                                           .setGroundWeapon(this.rifle)
-                                           .setTargetAcquisitionRange(96)
-                                           .setCost(ResourceCost.of(this.ore, SOLDIER_COST))
-                                           .setBuildTime(SOLDIER_TIME)
-                                           .setSupplyRequired(SOLDIER_SUPPLY)
-                                           .setIdleOrder(ControllerKind.HUMAN, this.guard);
+    private @NotNull TypeDefinition.Builder<UnitType> createFighter() {
+        return new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.FACTION, this.humans)
+                                                          .set(UnitProperties.MOTION_PROFILE, this.walker)
+                                                          .set(UnitProperties.HIT_POINTS, 20)
+                                                          .set(UnitProperties.GROUND_WEAPON, this.rifle)
+                                                          .set(UnitProperties.TARGET_ACQUISITION_RANGE, 96)
+                                                          .set(UnitProperties.COST, ResourceCost.of(this.ore, SOLDIER_COST))
+                                                          .set(UnitProperties.BUILD_TIME, SOLDIER_TIME)
+                                                          .set(UnitProperties.SUPPLY_REQUIRED, SOLDIER_SUPPLY)
+                                                          .put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.guard);
     }
 
     private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext, Unit>> behaviors) {

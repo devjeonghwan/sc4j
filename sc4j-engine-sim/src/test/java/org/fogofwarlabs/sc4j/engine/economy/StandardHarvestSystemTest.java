@@ -1,8 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.economy;
 
-import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
@@ -93,7 +94,7 @@ final class StandardHarvestSystemTest {
         Assertions.assertSame(this.idle, worker.getOrderType());
         Assertions.assertEquals(0, harvest.getCarriedAmount(worker));
         Assertions.assertNull(harvest.findResourceContainer(null, 100, 100, SEARCH_RANGE));
-        Assertions.assertEquals(0, game.getContent().getProgress().getUnitCount(game.getPlayer(1), this.mine));
+        Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, game.getPlayer(1), this.mine));
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int player, @NotNull UnitType type, int x, int y) {
@@ -118,25 +119,25 @@ final class StandardHarvestSystemTest {
 
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
         StandardHarvestSystem.addColumns(builder);
-        builder.getContent().getResourceKinds().register(this.gold);
-        builder.getContent().getOrderTypes().register(this.idle, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.gather, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.returnResources, new OrderDefinition.Builder().build());
-        builder.getContent().getMotionProfiles().register(this.walker, new MotionProfileDefinition.Builder().setTopSpeed(512)
-                                                                                                            .setAcceleration(64)
-                                                                                                            .setStoppingDistance(2048)
-                                                                                                            .setTurnRate(40)
-                                                                                                            .build());
-        builder.getContent().getUnitTypes().register(this.hall, this.createBox(16).addTrait(UnitTrait.BUILDING)
-                                                                    .addTrait(UnitTrait.RESOURCE_DEPOT)
-                                                                    .setHitPoints(100)
-                                                                    .build());
-        builder.getContent().getUnitTypes().register(this.mine, this.createBox(12).addTrait(UnitTrait.RESOURCE_CONTAINER).build());
-        builder.getContent().getUnitTypes().register(this.peasant, this.createBox(4).addTrait(UnitTrait.WORKER)
-                                                                       .setMotionProfile(this.walker)
-                                                                       .setHitPoints(10)
-                                                                       .setIdleOrder(ControllerKind.HUMAN, this.idle)
-                                                                       .build());
+        builder.getContent().register(this.gold);
+        builder.getContent().register(this.idle);
+        builder.getContent().register(this.gather);
+        builder.getContent().register(this.returnResources);
+        builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 512)
+                                                                                                   .set(MotionProperties.ACCELERATION, 64)
+                                                                                                   .set(MotionProperties.STOPPING_DISTANCE, 2048)
+                                                                                                   .set(MotionProperties.TURN_RATE, 40)
+                                                                                                   .build());
+        builder.getContent().register(this.hall, this.createBox(16).add(UnitProperties.TRAITS, UnitTrait.BUILDING)
+                                                                   .add(UnitProperties.TRAITS, UnitTrait.RESOURCE_DEPOT)
+                                                                   .set(UnitProperties.HIT_POINTS, 100)
+                                                                   .build());
+        builder.getContent().register(this.mine, this.createBox(12).add(UnitProperties.TRAITS, UnitTrait.RESOURCE_CONTAINER).build());
+        builder.getContent().register(this.peasant, this.createBox(4).add(UnitProperties.TRAITS, UnitTrait.WORKER)
+                                                                     .set(UnitProperties.MOTION_PROFILE, this.walker)
+                                                                     .set(UnitProperties.HIT_POINTS, 10)
+                                                                     .put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.idle)
+                                                                     .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
@@ -146,8 +147,11 @@ final class StandardHarvestSystemTest {
         return Game.create(builder.build(), setup);
     }
 
-    private @NotNull UnitDefinition.Builder createBox(int extent) {
-        return new UnitDefinition.Builder().setCollisionLeft(extent).setCollisionUp(extent).setCollisionRight(extent).setCollisionDown(extent);
+    private @NotNull TypeDefinition.Builder<UnitType> createBox(int extent) {
+        return new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.COLLISION_LEFT, extent)
+                                                          .set(UnitProperties.COLLISION_UP, extent)
+                                                          .set(UnitProperties.COLLISION_RIGHT, extent)
+                                                          .set(UnitProperties.COLLISION_DOWN, extent);
     }
 
     private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext, Unit>> behaviors) {

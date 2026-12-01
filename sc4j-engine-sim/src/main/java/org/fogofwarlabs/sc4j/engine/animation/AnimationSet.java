@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.animation;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -18,6 +19,11 @@ import java.util.List;
  * not in every update.
  */
 public final class AnimationSet extends ContentType {
+    /**
+     * The kind of the animation sets of the animation library.
+     */
+    public static final @NotNull ContentKind<AnimationSet> KIND = new ContentKind<>("animationSets");
+
     /**
      * The start position of a kind the set does not have.
      */
@@ -162,5 +168,14 @@ public final class AnimationSet extends ContentType {
         }
 
         return -1;
+    }
+
+
+    /**
+     * @return the kind of the animation sets of the animation library, {@link #KIND}
+     */
+    @Override
+    public @NotNull ContentKind<AnimationSet> getKind() {
+        return KIND;
     }
 }

@@ -3,9 +3,9 @@ package org.fogofwarlabs.sc4j.engine.client.command;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
-import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
@@ -164,12 +164,12 @@ final class OrderActionTest {
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem((game, behaviors) -> behaviors.register(this.move, new MoveBehavior(0))));
 
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
-        builder.getContent().getOrderTypes().register(this.move, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.attack, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.attackMove, new OrderDefinition.Builder().build());
-        builder.getContent().getMotionProfiles().register(this.walker, new MotionProfileDefinition.Builder().setTopSpeed(512).build());
-        builder.getContent().getUnitTypes().register(this.soldier, new UnitDefinition.Builder().setMotionProfile(this.walker)
-                                                                                               .setHitPoints(10)
+        builder.getContent().register(this.move);
+        builder.getContent().register(this.attack);
+        builder.getContent().register(this.attackMove);
+        builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 512).build());
+        builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
+                                                                                               .set(UnitProperties.HIT_POINTS, 10)
                                                                                                .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))

@@ -2,7 +2,9 @@ package org.fogofwarlabs.sc4j.engine.trigger;
 
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -166,8 +168,8 @@ final class StandardTriggerSystemTest {
 
         this.runTicks(game, 1);
 
-        Assertions.assertEquals(0, game.getContent().getProgress().getUnitCount(first, this.soldier));
-        Assertions.assertEquals(1, game.getContent().getProgress().getUnitCount(second, this.soldier));
+        Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, first, this.soldier));
+        Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, second, this.soldier));
         Assertions.assertEquals(List.of("message 1 given"), this.events);
         Assertions.assertTrue(area.contains(50, 50));
         Assertions.assertFalse(area.contains(100, 50));
@@ -228,8 +230,10 @@ final class StandardTriggerSystemTest {
 
         StandardCombatSystem.addColumns(builder);
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
-        builder.getContent().getUnitTypes().register(this.tower, new UnitDefinition.Builder().setHitPoints(100).addTrait(UnitTrait.BUILDING).build());
-        builder.getContent().getUnitTypes().register(this.soldier, new UnitDefinition.Builder().setHitPoints(10).build());
+        builder.getContent().register(this.tower, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 100)
+                                                                                             .add(UnitProperties.TRAITS, UnitTrait.BUILDING)
+                                                                                             .build());
+        builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 10).build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, null))

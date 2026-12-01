@@ -173,22 +173,22 @@ final class StandardProjectileSystemTest {
                 .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
 
         StandardCombatSystem.addColumns(builder);
-        builder.getContent().getOrderTypes().register(this.attack, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.guard, new OrderDefinition.Builder().build());
-        builder.getContent().getMotionProfiles().register(this.arrowFlight, new MotionProfileDefinition.Builder().setTopSpeed(ARROW_SPEED)
-                                                                                                                 .setAcceleration(ARROW_SPEED)
-                                                                                                                 .setTurnRate(127)
-                                                                                                                 .build());
-        builder.getContent().getWeaponTypes().register(this.bow, new WeaponDefinition.Builder().setDamage(ARROW_DAMAGE)
-                                                                                               .setDamageFactor(1)
-                                                                                               .setCooldown(ARROW_COOLDOWN)
-                                                                                               .setMaximumRange(ARROW_RANGE)
-                                                                                               .setProjectile(this.arrowFlight)
-                                                                                               .addTarget(WeaponTarget.GROUND)
-                                                                                               .build());
-        builder.getContent().getUnitTypes().register(this.archer, new UnitDefinition.Builder().setHitPoints(ARCHER_HIT_POINTS)
-                                                                                              .setGroundWeapon(this.bow)
-                                                                                              .setIdleOrder(ControllerKind.HUMAN, this.guard)
+        builder.getContent().register(this.attack);
+        builder.getContent().register(this.guard);
+        builder.getContent().register(this.arrowFlight, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, ARROW_SPEED)
+                                                                                                        .set(MotionProperties.ACCELERATION, ARROW_SPEED)
+                                                                                                        .set(MotionProperties.TURN_RATE, 127)
+                                                                                                        .build());
+        builder.getContent().register(this.bow, new TypeDefinition.Builder<>(WeaponType.KIND).set(WeaponProperties.DAMAGE, ARROW_DAMAGE)
+                                                                                             .set(WeaponProperties.DAMAGE_FACTOR, 1)
+                                                                                             .set(WeaponProperties.COOLDOWN, ARROW_COOLDOWN)
+                                                                                             .set(WeaponProperties.MAXIMUM_RANGE, ARROW_RANGE)
+                                                                                             .set(WeaponProperties.PROJECTILE, this.arrowFlight)
+                                                                                             .add(WeaponProperties.TARGETS, WeaponTarget.GROUND)
+                                                                                             .build());
+        builder.getContent().register(this.archer, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, ARCHER_HIT_POINTS)
+                                                                                              .set(UnitProperties.GROUND_WEAPON, this.bow)
+                                                                                              .put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.guard)
                                                                                               .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))

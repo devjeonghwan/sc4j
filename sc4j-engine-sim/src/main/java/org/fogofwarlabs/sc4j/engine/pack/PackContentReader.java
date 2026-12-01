@@ -2,63 +2,39 @@ package org.fogofwarlabs.sc4j.engine.pack;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
-import org.fogofwarlabs.sc4j.engine.content.definition.*;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
-import org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext;
+import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema;
 import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.*;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
-import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.*;
-import java.util.function.Function;
 
 /**
- * Reads the content definitions file of a standard pack into a {@link PackContent}. The package description gives the file format.
+ * Reads the content definitions file of a standard pack into a {@link PackContent}, driven by a content schema: every registered kind is a
+ * section and every registered property of the kind a field. The package description gives the file format.
  * <p>
  * The reader creates the identities of every section first, so a definition may name a type that comes later in the file (a faction names its
- * worker, which is a unit type after it).
+ * worker, which is a unit type after it); a content id the file does not declare names a type registered in the schema before the file was read.
  */
-final class PackContentReader {
+final class PackContentReader implements PropertyReadContext {
     /**
      * The format number of the content file this reader understands.
      */
     static final int FORMAT = 1;
 
     /**
-     * The field names of the content object.
+     * The field name of the format number.
      */
-    private static final @NotNull Set<@NotNull String> CONTENT_FIELDS = Set.of("format", "resourceKinds", "motionProfiles", "weapons", "factions",
-                                                                               "units", "requirements");
+    private static final @NotNull String FORMAT_FIELD = "format";
     /**
-     * The field names of a motion profile definition.
+     * The field name of the declarative requirements.
      */
-    private static final @NotNull Set<@NotNull String> MOTION_PROFILE_FIELDS = Set.of("topSpeed", "acceleration", "stoppingDistance", "turnRate",
-                                                                                      "acceleratingTurn");
-    /**
-     * The field names of a weapon definition.
-     */
-    private static final @NotNull Set<@NotNull String> WEAPON_FIELDS = Set.of("damage", "damageBonus", "damageFactor", "cooldown", "minimumRange",
-                                                                              "maximumRange", "targets", "projectile", "homing",
-                                                                              "splashInnerRadius", "splashMiddleRadius", "splashOuterRadius");
-    /**
-     * The field names of a faction definition.
-     */
-    private static final @NotNull Set<@NotNull String> FACTION_FIELDS = Set.of("worker", "townHall", "supplyProvider", "resourceKinds", "startUnits");
-    /**
-     * The field names of a unit definition.
-     */
-    private static final @NotNull Set<@NotNull String> UNIT_FIELDS = Set.of("faction", "motionProfile", "hitPoints", "armor", "sightRange",
-                                                                            "targetAcquisitionRange", "groundWeapon", "airWeapon", "cost",
-                                                                            "buildTime", "supplyProvided", "supplyRequired", "spaceRequired",
-                                                                            "spaceProvided", "placementWidth", "placementHeight", "collision",
-                                                                            "traits", "idleOrders");
-    /**
-     * The field names of a collision box object.
-     */
-    private static final @NotNull Set<@NotNull String> COLLISION_FIELDS = Set.of("left", "up", "right", "down");
+    private static final @NotNull String REQUIREMENTS_FIELD = "requirements";
     /**
      * The field names of a requirement condition: exactly one keyword, and {@code count} with {@code completed}.
      */
@@ -67,24 +43,20 @@ final class PackContentReader {
      * The largest number of fields of a {@code completed} condition: {@code completed} and {@code count}.
      */
     private static final int COMPLETED_CONDITION_FIELD_LIMIT = 2;
-    /**
-     * The damage factor of a weapon definition without {@code damageFactor}: one hit applies the damage once.
-     */
-    private static final int DEFAULT_DAMAGE_FACTOR = 1;
 
     /**
      * Reads a content file.
      *
-     * @param contents   the file contents
-     * @param location   the file location, for diagnostics
-     * @param namespace  the namespace of the pack, the namespace of the ids the file declares and of the bare ids it names
-     * @param orderTypes the order types a unit definition may name as its idle order, by their content ids
+     * @param contents  the file contents
+     * @param location  the file location, for diagnostics
+     * @param namespace the namespace of the pack, the namespace of the ids the file declares and of the bare ids it names
+     * @param schema    the kinds and properties the file may name, and the types it may name without declaring them
      * @return the content
      * @throws IOException if the contents are not a content file of the format or name a missing type
      */
     static @NotNull PackContent read(byte @NotNull [] contents, @NotNull String location, @NotNull String namespace,
-                                     @NotNull List<@NotNull OrderType> orderTypes) throws IOException {
-        return new PackContentReader(namespace, orderTypes).read(JsonObjectReader.parse(contents, location));
+                                     @NotNull ContentSchema schema) throws IOException {
+        return new PackContentReader(namespace, schema).read(JsonObjectReader.parse(contents, location));
     }
 
     private static void checkFields(@NotNull JsonObjectReader object, @NotNull Set<@NotNull String> fields) throws IOException {
@@ -95,121 +67,183 @@ final class PackContentReader {
         }
     }
 
-    private static <E extends Enum<E>> @NotNull E parseConstant(@NotNull Class<E> type, @NotNull String name, @NotNull String location) throws IOException {
-        try {
-            return Enum.valueOf(type, name.toUpperCase(Locale.ROOT).replace('-', '_'));
-        } catch (IllegalArgumentException exception) {
-            throw Exceptions.newIOException(exception, "{0}: unknown {1} {2}.", location, type.getSimpleName(), name);
-        }
-    }
-
 
     private final @NotNull String namespace;
-    private final @NotNull Map<@NotNull ContentId, @NotNull OrderType> orderTypes;
+    private final @NotNull ContentSchema schema;
 
-    private @NotNull Map<@NotNull ContentId, @NotNull ResourceKind> resourceKinds;
-    private @NotNull Map<@NotNull ContentId, @NotNull MotionProfile> motionProfiles;
-    private @NotNull Map<@NotNull ContentId, @NotNull WeaponType> weaponTypes;
-    private @NotNull Map<@NotNull ContentId, @NotNull Faction> factions;
-    private @NotNull Map<@NotNull ContentId, @NotNull UnitType> unitTypes;
+    private final @NotNull Map<@NotNull ContentKind<?>, @NotNull Map<@NotNull ContentId, @NotNull ContentType>> declared;
 
-    private PackContentReader(@NotNull String namespace, @NotNull List<@NotNull OrderType> orderTypes) {
-        Map<ContentId, OrderType> orders = new LinkedHashMap<>();
+    private PackContentReader(@NotNull String namespace, @NotNull ContentSchema schema) {
+        this.namespace = namespace;
+        this.schema    = schema;
 
-        for (OrderType order : orderTypes) {
-            orders.put(order.getId(), order);
-        }
-
-        this.namespace  = namespace;
-        this.orderTypes = orders;
-
-        this.resourceKinds  = Map.of();
-        this.motionProfiles = Map.of();
-        this.weaponTypes    = Map.of();
-        this.factions       = Map.of();
-        this.unitTypes      = Map.of();
+        this.declared = new LinkedHashMap<>();
     }
 
     private @NotNull PackContent read(@NotNull JsonObjectReader content) throws IOException {
-        int format = content.getInt("format");
+        int format = content.getInt(FORMAT_FIELD);
 
         if (format != FORMAT) {
             throw Exceptions.newIOException("{0}: unsupported content format {1}; this engine reads format {2}.", content.getLocation(), format,
                                             FORMAT);
         }
 
-        checkFields(content, CONTENT_FIELDS);
+        for (Object name : content.getNames()) {
+            String field = String.valueOf(name);
 
-        Map<ContentId, ResourceKind> kinds = new LinkedHashMap<>();
+            if (field.equals(FORMAT_FIELD) || field.equals(REQUIREMENTS_FIELD)) {
+                continue;
+            }
 
-        for (String name : content.getTextList("resourceKinds")) {
-            ContentId id = this.parseDeclaredId(name, content.getLocation("resourceKinds"));
+            ContentKind<?> kind = this.schema.findKind(field);
 
-            if (kinds.put(id, new ResourceKind(id)) != null) {
-                throw Exceptions.newIOException("{0}: the resource kind {1} is listed twice.", content.getLocation("resourceKinds"), id);
+            if (kind == null) {
+                throw Exceptions.newIOException("{0}: unknown field.", content.getLocation(field));
+            }
+
+            if (!kind.isDeclarable()) {
+                throw Exceptions.newIOException("{0}: the {1} cannot be declared in a content file.", content.getLocation(field), kind);
             }
         }
 
-        JsonObjectReader motionProfileSection = readSection(content, "motionProfiles");
-        JsonObjectReader weapons = readSection(content, "weapons");
-        JsonObjectReader factionSection = readSection(content, "factions");
-        JsonObjectReader units = readSection(content, "units");
+        List<ContentKind<?>> kinds = new ArrayList<>();
 
-        this.resourceKinds  = Collections.unmodifiableMap(kinds);
-        this.motionProfiles = this.createTypes(motionProfileSection, MotionProfile::new);
-        this.weaponTypes    = this.createTypes(weapons, WeaponType::new);
-        this.factions       = this.createTypes(factionSection, Faction::new);
-        this.unitTypes      = this.createTypes(units, UnitType::new);
-
-        List<MotionProfileDefinition> motionProfileDefinitions = new ArrayList<>();
-        List<WeaponDefinition> weaponDefinitions = new ArrayList<>();
-        List<FactionDefinition> factionDefinitions = new ArrayList<>();
-        List<UnitDefinition> unitDefinitions = new ArrayList<>();
-
-        for (Object name : motionProfileSection.getNames()) {
-            motionProfileDefinitions.add(this.readMotionProfile(motionProfileSection.getObject(String.valueOf(name))));
-        }
-
-        for (Object name : weapons.getNames()) {
-            weaponDefinitions.add(this.readWeapon(weapons.getObject(String.valueOf(name))));
-        }
-
-        for (Object name : factionSection.getNames()) {
-            factionDefinitions.add(this.readFaction(factionSection.getObject(String.valueOf(name))));
-        }
-
-        for (Object name : units.getNames()) {
-            unitDefinitions.add(this.readUnit(units.getObject(String.valueOf(name))));
-        }
-
-        return new PackContent(this.resourceKinds, this.motionProfiles, this.weaponTypes, this.factions, this.unitTypes,
-                               motionProfileDefinitions, weaponDefinitions, factionDefinitions, unitDefinitions,
-                               this.readRequirements(readSection(content, "requirements")));
-    }
-
-    private <T extends ContentType> @NotNull Map<@NotNull ContentId, @NotNull T> createTypes(@NotNull JsonObjectReader section,
-                                                                                         @NotNull Function<@NotNull ContentId, @NotNull T> factory) throws IOException {
-        Map<ContentId, T> types = new LinkedHashMap<>();
-
-        for (Object name : section.getNames()) {
-            ContentId id = this.parseDeclaredId(String.valueOf(name), section.getLocation());
-
-            if (types.put(id, factory.apply(id)) != null) {
-                throw Exceptions.newIOException("{0}: the id {1} is declared twice.", section.getLocation(), id);
+        for (ContentKind<?> kind : this.schema.getKinds()) {
+            if (content.has(kind.getName())) {
+                kinds.add(kind);
+                this.declareTypes(kind, content);
             }
         }
 
-        return Collections.unmodifiableMap(types);
-    }
+        List<PackContent.KindContent<?>> definitions = new ArrayList<>(kinds.size());
 
-    private @NotNull ContentId parseDeclaredId(@NotNull String name, @NotNull String location) throws IOException {
-        ContentId id = this.parseId(name, location);
-
-        if (!id.getNamespace().equals(this.namespace)) {
-            throw Exceptions.newIOException("{0}: the id {1} is not in the namespace {2} of the pack.", location, id, this.namespace);
+        for (ContentKind<?> kind : kinds) {
+            definitions.add(this.readDefinitions(kind, content));
         }
 
-        return id;
+        return new PackContent(definitions, this.readRequirements(content));
+    }
+
+    private void declareTypes(@NotNull ContentKind<?> kind, @NotNull JsonObjectReader content) throws IOException {
+        Map<ContentId, ContentType> types = new LinkedHashMap<>();
+        String location = content.getLocation(kind.getName());
+
+        for (String name : getDeclaredNames(content, kind)) {
+            ContentId id = this.parseId(name, location);
+
+            if (!id.getNamespace().equals(this.namespace)) {
+                throw Exceptions.newIOException("{0}: the id {1} is not in the namespace {2} of the pack.", location, id, this.namespace);
+            }
+
+            if (types.put(id, kind.create(id)) != null) {
+                throw Exceptions.newIOException("{0}: the id {1} is declared twice.", location, id);
+            }
+        }
+
+        this.declared.put(kind, types);
+    }
+
+    private static @NotNull List<@NotNull String> getDeclaredNames(@NotNull JsonObjectReader content, @NotNull ContentKind<?> kind) throws IOException {
+        if (content.get(kind.getName()) instanceof List<?>) {
+            return content.getTextList(kind.getName());
+        }
+
+        List<String> names = new ArrayList<>();
+
+        for (Object name : content.getObject(kind.getName()).getNames()) {
+            names.add(String.valueOf(name));
+        }
+
+        return names;
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T extends ContentType> @NotNull PackContent.KindContent<T> readDefinitions(@NotNull ContentKind<T> kind,
+                                                                                         @NotNull JsonObjectReader content) throws IOException {
+        // The declared map of a kind holds identities the kind created.
+        List<T> types = new ArrayList<>((Collection<T>) this.declared.get(kind).values());
+        List<TypeDefinition<T>> definitions = new ArrayList<>(types.size());
+        JsonObjectReader section = content.get(kind.getName()) instanceof List<?> ? null : content.getObject(kind.getName());
+
+        for (String name : getDeclaredNames(content, kind)) {
+            TypeDefinition.Builder<T> builder = new TypeDefinition.Builder<>(kind);
+
+            if (section != null) {
+                this.readProperties(kind, section.getObject(name), builder);
+            }
+
+            definitions.add(builder.build());
+        }
+
+        return new PackContent.KindContent<>(kind, types, definitions);
+    }
+
+    private <T extends ContentType> void readProperties(@NotNull ContentKind<T> kind, @NotNull JsonObjectReader type,
+                                                        TypeDefinition.@NotNull Builder<T> builder) throws IOException {
+        for (Object name : type.getNames()) {
+            String field = String.valueOf(name);
+            TypeProperty<?> property = this.schema.findProperty(kind, field);
+
+            if (property == null) {
+                throw Exceptions.newIOException("{0}: unknown field.", type.getLocation(field));
+            }
+
+            this.readProperty(property, type.get(field), type.getLocation(field), builder);
+        }
+    }
+
+    private <T extends ContentType, V> void readProperty(@NotNull TypeProperty<V> property, @Nullable Object value, @NotNull String location,
+                                                         TypeDefinition.@NotNull Builder<T> builder) throws IOException {
+        if (value == null) {
+            if (!property.isNullable()) {
+                throw Exceptions.newIOException("{0}: expected a value, found null.", location);
+            }
+
+            builder.set(property, null);
+
+            return;
+        }
+
+        builder.set(property, property.readJson(value, location, this));
+    }
+
+    /**
+     * Returns the identity a content id names: a type of the kind the file declares, or else one registered in the schema before the file
+     * was read.
+     *
+     * @param <T>      the identity type
+     * @param kind     the kind of the identity
+     * @param text     the content id, bare in the namespace of the pack or full
+     * @param location the location of the id, for diagnostics
+     * @return the identity
+     * @throws IOException if the text is not a content id or no identity of the kind has it
+     */
+    @Override
+    @SuppressWarnings("unchecked")
+    public <T extends ContentType> @NotNull T resolve(@NotNull ContentKind<T> kind, @NotNull String text, @NotNull String location) throws IOException {
+        ContentId id = this.parseId(text, location);
+        Map<ContentId, ContentType> types = this.declared.get(kind);
+        ContentType type = types != null ? types.get(id) : null;
+
+        if (type == null) {
+            type = this.findRegistered(kind, id);
+        }
+
+        if (type == null) {
+            throw Exceptions.newIOException("{0}: unknown id {1}.", location, id);
+        }
+
+        // The declared map of a kind and the registry of a kind hold identities of the kind.
+        return (T) type;
+    }
+
+    private <T extends ContentType> @Nullable T findRegistered(@NotNull ContentKind<T> kind, @NotNull ContentId id) {
+        try {
+            return this.schema.getTypes(kind).find(id);
+        } catch (IllegalArgumentException exception) {
+            // The schema has no registry of the kind, so it has no type of the id either.
+            return null;
+        }
     }
 
     private @NotNull ContentId parseId(@NotNull String text, @NotNull String location) throws IOException {
@@ -220,170 +254,18 @@ final class PackContentReader {
         }
     }
 
-    private <T extends ContentType> @Nullable T findType(@NotNull Map<@NotNull ContentId, @NotNull T> types, @NotNull JsonObjectReader object,
-                                                         @NotNull String name) throws IOException {
-        String text = object.findText(name);
-
-        return text == null ? null : this.requireType(types, text, object.getLocation(name));
-    }
-
-    private <T> @NotNull T requireType(@NotNull Map<@NotNull ContentId, @NotNull T> types, @NotNull String text, @NotNull String location) throws IOException {
-        ContentId id = this.parseId(text, location);
-        T type = types.get(id);
-
-        if (type == null) {
-            throw Exceptions.newIOException("{0}: unknown id {1}.", location, id);
-        }
-
-        return type;
-    }
-
-    private static @NotNull JsonObjectReader readSection(@NotNull JsonObjectReader content, @NotNull String name) throws IOException {
-        return content.has(name) ? content.getObject(name) : JsonObjectReader.of(Map.of(), content.getLocation(name));
-    }
-
-    private @NotNull MotionProfileDefinition readMotionProfile(@NotNull JsonObjectReader motionProfile) throws IOException {
-        checkFields(motionProfile, MOTION_PROFILE_FIELDS);
-
-        return new MotionProfileDefinition.Builder().setTopSpeed(motionProfile.getInt("topSpeed", 0))
-                                                    .setAcceleration(motionProfile.getInt("acceleration", 0))
-                                                    .setStoppingDistance(motionProfile.getInt("stoppingDistance", 0))
-                                                    .setTurnRate(motionProfile.getInt("turnRate", 0))
-                                                    .setAcceleratingTurn(motionProfile.getBoolean("acceleratingTurn", false))
-                                                    .build();
-    }
-
-    private @NotNull WeaponDefinition readWeapon(@NotNull JsonObjectReader weapon) throws IOException {
-        checkFields(weapon, WEAPON_FIELDS);
-
-        WeaponDefinition.Builder builder = new WeaponDefinition.Builder().setDamage(weapon.getInt("damage", 0))
-                                                                         .setDamageBonus(weapon.getInt("damageBonus", 0))
-                                                                         .setDamageFactor(weapon.getInt("damageFactor", DEFAULT_DAMAGE_FACTOR))
-                                                                         .setCooldown(weapon.getInt("cooldown", 0))
-                                                                         .setMinimumRange(weapon.getInt("minimumRange", 0))
-                                                                         .setMaximumRange(weapon.getInt("maximumRange", 0))
-                                                                         .setProjectile(this.findType(this.motionProfiles, weapon, "projectile"))
-                                                                         .setHoming(weapon.getBoolean("homing", true))
-                                                                         .setSplashInnerRadius(weapon.getInt("splashInnerRadius", 0))
-                                                                         .setSplashMiddleRadius(weapon.getInt("splashMiddleRadius", 0))
-                                                                         .setSplashOuterRadius(weapon.getInt("splashOuterRadius", 0));
-        List<String> targets = weapon.getTextList("targets");
-
-        for (int index = 0; index < targets.size(); index++) {
-            builder.addTarget(parseConstant(WeaponTarget.class, targets.get(index), weapon.getLocation("targets") + "[" + index + "]"));
-        }
-
-        return builder.build();
-    }
-
-    private @NotNull FactionDefinition readFaction(@NotNull JsonObjectReader faction) throws IOException {
-        checkFields(faction, FACTION_FIELDS);
-
-        FactionDefinition.Builder builder = new FactionDefinition.Builder().setWorker(this.findType(this.unitTypes, faction, "worker"))
-                                                                           .setTownHall(this.findType(this.unitTypes, faction, "townHall"))
-                                                                           .setSupplyProvider(this.findType(this.unitTypes, faction, "supplyProvider"));
-        List<String> kinds = faction.getTextList("resourceKinds");
-        List<String> startUnits = faction.getTextList("startUnits");
-
-        for (int index = 0; index < kinds.size(); index++) {
-            builder.addResourceKind(this.requireType(this.resourceKinds, kinds.get(index), faction.getLocation("resourceKinds") + "[" + index + "]"));
-        }
-
-        for (int index = 0; index < startUnits.size(); index++) {
-            builder.addStartUnit(this.requireType(this.unitTypes, startUnits.get(index), faction.getLocation("startUnits") + "[" + index + "]"));
-        }
-
-        return builder.build();
-    }
-
-    private @NotNull UnitDefinition readUnit(@NotNull JsonObjectReader unit) throws IOException {
-        checkFields(unit, UNIT_FIELDS);
-
-        UnitDefinition.Builder builder = new UnitDefinition.Builder().setFaction(this.findType(this.factions, unit, "faction"))
-                                                                     .setMotionProfile(this.findType(this.motionProfiles, unit, "motionProfile"))
-                                                                     .setHitPoints(unit.getInt("hitPoints", 0))
-                                                                     .setArmor(unit.getInt("armor", 0))
-                                                                     .setSightRange(unit.getInt("sightRange", 0))
-                                                                     .setTargetAcquisitionRange(unit.getInt("targetAcquisitionRange", 0))
-                                                                     .setGroundWeapon(this.findType(this.weaponTypes, unit, "groundWeapon"))
-                                                                     .setAirWeapon(this.findType(this.weaponTypes, unit, "airWeapon"))
-                                                                     .setCost(this.readCost(unit))
-                                                                     .setBuildTime(unit.getInt("buildTime", 0))
-                                                                     .setSupplyProvided(unit.getInt("supplyProvided", 0))
-                                                                     .setSupplyRequired(unit.getInt("supplyRequired", 0))
-                                                                     .setSpaceRequired(unit.getInt("spaceRequired", 0))
-                                                                     .setSpaceProvided(unit.getInt("spaceProvided", 0))
-                                                                     .setPlacementWidth(unit.getInt("placementWidth", 0))
-                                                                     .setPlacementHeight(unit.getInt("placementHeight", 0));
-        List<String> traits = unit.getTextList("traits");
-
-        readCollision(unit, builder);
-
-        for (int index = 0; index < traits.size(); index++) {
-            builder.addTrait(parseConstant(UnitTrait.class, traits.get(index), unit.getLocation("traits") + "[" + index + "]"));
-        }
-
-        if (unit.has("idleOrders")) {
-            JsonObjectReader idleOrders = unit.getObject("idleOrders");
-
-            for (Object name : idleOrders.getNames()) {
-                String kind = String.valueOf(name);
-
-                builder.setIdleOrder(parseConstant(ControllerKind.class, kind, idleOrders.getLocation(kind)),
-                                     this.requireType(this.orderTypes, idleOrders.getText(kind), idleOrders.getLocation(kind)));
-            }
-        }
-
-        return builder.build();
-    }
-
-    private @NotNull ResourceCost readCost(@NotNull JsonObjectReader unit) throws IOException {
-        if (!unit.has("cost")) {
-            return ResourceCost.NONE;
-        }
-
-        JsonObjectReader cost = unit.getObject("cost");
-        ResourceCost.Builder builder = new ResourceCost.Builder();
-
-        for (Object name : cost.getNames()) {
-            String kind = String.valueOf(name);
-
-            builder.add(this.requireType(this.resourceKinds, kind, cost.getLocation(kind)), cost.getInt(kind));
-        }
-
-        return builder.build();
-    }
-
-    private static void readCollision(@NotNull JsonObjectReader unit, UnitDefinition.@NotNull Builder builder) throws IOException {
-        Object value = unit.get("collision");
-
-        if (value == null) {
-            return;
-        }
-
-        if (value instanceof Long) {
-            int extent = unit.getInt("collision");
-
-            builder.setCollisionLeft(extent).setCollisionUp(extent).setCollisionRight(extent).setCollisionDown(extent);
-
-            return;
-        }
-
-        JsonObjectReader collision = unit.getObject("collision");
-
-        checkFields(collision, COLLISION_FIELDS);
-        builder.setCollisionLeft(collision.getInt("left"))
-               .setCollisionUp(collision.getInt("up"))
-               .setCollisionRight(collision.getInt("right"))
-               .setCollisionDown(collision.getInt("down"));
-    }
-
-    private @NotNull DeclarativeRequirements readRequirements(@NotNull JsonObjectReader requirements) throws IOException {
+    private @NotNull DeclarativeRequirements readRequirements(@NotNull JsonObjectReader content) throws IOException {
         DeclarativeRequirements.Builder builder = new DeclarativeRequirements.Builder();
+
+        if (!content.has(REQUIREMENTS_FIELD)) {
+            return builder.build();
+        }
+
+        JsonObjectReader requirements = content.getObject(REQUIREMENTS_FIELD);
 
         for (Object name : requirements.getNames()) {
             String id = String.valueOf(name);
-            UnitType type = this.requireType(this.unitTypes, id, requirements.getLocation(id));
+            UnitType type = this.resolve(UnitType.KIND, id, requirements.getLocation(id));
 
             builder.requireBuild(type, Requirement.allOf(this.readConditions(requirements.getArray(id), requirements.getLocation(id))));
         }
@@ -395,7 +277,7 @@ final class PackContentReader {
         RequirementCondition[] conditions = new RequirementCondition[elements.size()];
 
         for (int index = 0; index < conditions.length; index++) {
-            conditions[index] = this.readCondition(JsonObjectReader.of(elements.get(index), location + "[" + index + "]"));
+            conditions[index] = this.readCondition(JsonObjectReader.of(elements.get(index), JsonObjectReader.getElementLocation(location, index)));
         }
 
         return conditions;
@@ -409,7 +291,7 @@ final class PackContentReader {
             UnitType[] actors = new UnitType[ids.size()];
 
             for (int index = 0; index < actors.length; index++) {
-                actors[index] = this.requireType(this.unitTypes, ids.get(index), condition.getLocation("actor"));
+                actors[index] = this.resolve(UnitType.KIND, ids.get(index), condition.getLocation("actor"));
             }
 
             return new ActorTypeCondition(actors);
@@ -417,7 +299,7 @@ final class PackContentReader {
 
         if (condition.has("completed") && condition.getNames().size() <= COMPLETED_CONDITION_FIELD_LIMIT &&
             (condition.getNames().size() == 1 || condition.has("count"))) {
-            UnitType type = this.requireType(this.unitTypes, condition.getText("completed"), condition.getLocation("completed"));
+            UnitType type = this.resolve(UnitType.KIND, condition.getText("completed"), condition.getLocation("completed"));
 
             return new CompletedUnitCondition(type, condition.getInt("count", 1));
         }

@@ -5,7 +5,8 @@ import org.fogofwarlabs.sc4j.engine.animation.AnimationEffects;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationSet;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationTarget;
-import org.fogofwarlabs.sc4j.engine.content.table.ImageTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.definition.ImageProperties;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ImageType;
 import org.fogofwarlabs.sc4j.engine.entity.Image;
@@ -31,7 +32,7 @@ import java.io.IOException;
  *}
  * <p>
  * The animations come from the content's animation library; an image runs the set its image type names in the image type table
- * ({@link ImageTypeTable#getAnimationSet}). A shown frame sets {@link Image#setFrameIndex}. The state holds one entry per image index
+ * ({@link ImageProperties#ANIMATION_SET}). A shown frame sets {@link Image#setFrameIndex}. The state holds one entry per image index
  * ({@code 0} unused) and is created when the system is attached. A system that allocates an image starts its animation ({@link #play}) or stops it
  * ({@link #stop}) before the image's first tick, because a reused slot keeps the running animation of its previous
  * use.
@@ -60,7 +61,7 @@ public final class StandardAnimationSystem implements AnimationSystem, StateHash
     private final int callStackCapacity;
 
     private @Nullable EntityPool<@NotNull Image> images;
-    private @Nullable ImageTypeTable imageTypes;
+    private @Nullable TypeTable<ImageType> imageTypes;
     private @Nullable AnimationRunner runner;
 
     /**
@@ -96,7 +97,7 @@ public final class StandardAnimationSystem implements AnimationSystem, StateHash
         AnimationState state = new AnimationState(game.getContent().getDefinition().getAnimations(), pool.getCapacity() + 1, this.callStackCapacity);
 
         this.images     = pool;
-        this.imageTypes = game.getContent().getImageTypes();
+        this.imageTypes = game.getContent().getTable(ImageType.KIND);
         this.runner = new AnimationRunner(state, new ImageTarget(), this.effects, game.getRandom(), AnimationRunner.DEFAULT_INSTRUCTION_LIMIT);
     }
 
@@ -137,8 +138,8 @@ public final class StandardAnimationSystem implements AnimationSystem, StateHash
             throw Exceptions.newIllegalStateException("The image {0} has no type.", image.getIndex());
         }
 
-        ImageTypeTable attachedImageTypes = this.imageTypes;
-        AnimationSet set = attachedImageTypes != null ? attachedImageTypes.getAnimationSet(type) : null;
+        TypeTable<ImageType> attachedImageTypes = this.imageTypes;
+        AnimationSet set = attachedImageTypes != null ? attachedImageTypes.get(ImageProperties.ANIMATION_SET, type) : null;
 
         return set != null && attachedRunner.start(image, set, kind);
     }

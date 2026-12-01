@@ -412,7 +412,7 @@ public class Unit extends MovingEntity {
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
 
         this.owner = reader.readPlayer();
-        this.type  = reader.readType(UnitType.class);
+        this.type  = reader.readType(UnitType.KIND);
         this.readMotionSnapshot(reader);
 
         this.minimumHorizontalEdgeIndex = reader.readInt();
@@ -421,7 +421,7 @@ public class Unit extends MovingEntity {
         this.maximumVerticalEdgeIndex   = reader.readInt();
         this.immovable                  = reader.readBoolean();
         this.hitPoints                  = reader.readInt();
-        this.orderType                  = reader.readType(OrderType.class);
+        this.orderType                  = reader.readType(OrderType.KIND);
         this.orderTargetX               = reader.readInt();
         this.orderTargetY               = reader.readInt();
         this.orderTargetUnit            = reader.readEntity(Unit.class);

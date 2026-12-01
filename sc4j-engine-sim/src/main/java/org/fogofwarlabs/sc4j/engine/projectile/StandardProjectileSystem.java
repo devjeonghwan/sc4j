@@ -2,9 +2,10 @@ package org.fogofwarlabs.sc4j.engine.projectile;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
-import org.fogofwarlabs.sc4j.engine.content.table.MotionProfileTable;
-import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
-import org.fogofwarlabs.sc4j.engine.content.table.WeaponTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -36,8 +37,8 @@ import java.io.IOException;
  *}
  * <p>
  * A launched projectile starts at its source with the top speed, acceleration and turn rate of the weapon's projectile motion profile
- * ({@link org.fogofwarlabs.sc4j.engine.content.table.WeaponTypeTable#getProjectile}), facing its target. Each tick a homing projectile
- * ({@link org.fogofwarlabs.sc4j.engine.content.table.WeaponTypeTable#isHoming}) homes on its target while the target lives (its unit slot
+ * ({@link org.fogofwarlabs.sc4j.engine.content.table.TypeTable<WeaponType>#getProjectile}), facing its target. Each tick a homing projectile
+ * ({@link org.fogofwarlabs.sc4j.engine.content.table.TypeTable<WeaponType>#isHoming}) homes on its target while the target lives (its unit slot
  * still allocated in the generation of the launch, with hit points above {@code 0}): its destination, waypoint and direction target become the
  * target's position; a projectile that does not home keeps the target's position at the launch. Then it makes one motion step
  * ({@link StandardMotionStep}) and turns. A projectile standing on its destination hits: a homing projectile's living target takes the weapon hit
@@ -139,7 +140,7 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
         this.game        = game;
         this.projectiles = game.getProjectiles();
         this.units       = game.getUnits();
-        this.properties  = new TableMotionProfileProperties(game.getContent().getMotionProfiles());
+        this.properties  = new TableMotionProfileProperties(game.getContent().getTable(MotionProfile.KIND));
 
         this.weapons           = new WeaponType[length];
         this.sourceUnits       = new Unit[length];
@@ -163,7 +164,7 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
     @Override
     public boolean launch(@NotNull WeaponType weapon, @NotNull Unit sourceUnit, @NotNull Unit targetUnit, int instructionLimit) {
         Game attachedGame = requireAttached(this.game);
-        MotionProfile motionProfile = attachedGame.getContent().getWeaponTypes().getProjectile(weapon);
+        MotionProfile motionProfile = attachedGame.getContent().getTable(WeaponType.KIND).get(WeaponProperties.PROJECTILE, weapon);
 
         if (motionProfile == null) {
             return false;
@@ -175,7 +176,7 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
             return false;
         }
 
-        MotionProfileTable motionProfiles = attachedGame.getContent().getMotionProfiles();
+        TypeTable<MotionProfile> motionProfiles = attachedGame.getContent().getTable(MotionProfile.KIND);
         int x = sourceUnit.getPositionX();
         int y = sourceUnit.getPositionY();
         int heading = x == targetUnit.getPositionX() && y == targetUnit.getPositionY()
@@ -188,9 +189,9 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
         projectile.setPosition(x, y);
         projectile.setFixedPositionX(x << MotionModel.FRACTION_BITS);
         projectile.setFixedPositionY(y << MotionModel.FRACTION_BITS);
-        projectile.setTopSpeed(motionProfiles.getTopSpeed(motionProfile));
-        projectile.setAcceleration(motionProfiles.getAcceleration(motionProfile));
-        projectile.setTurnRate(motionProfiles.getTurnRate(motionProfile));
+        projectile.setTopSpeed(motionProfiles.get(MotionProperties.TOP_SPEED, motionProfile));
+        projectile.setAcceleration(motionProfiles.get(MotionProperties.ACCELERATION, motionProfile));
+        projectile.setTurnRate(motionProfiles.get(MotionProperties.TURN_RATE, motionProfile));
         projectile.setHeading(heading);
         projectile.setTargetHeading(heading);
         this.motionModel.setDirection(projectile, heading);
@@ -204,7 +205,7 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
         this.sourceGenerations[index] = unitPool.getGeneration(sourceUnit.getIndex());
         this.targetGenerations[index] = unitPool.getGeneration(targetUnit.getIndex());
         this.flightTimes[index]       = 0;
-        this.homing[index]            = attachedGame.getContent().getWeaponTypes().isHoming(weapon);
+        this.homing[index]            = attachedGame.getContent().getTable(WeaponType.KIND).get(WeaponProperties.HOMING, weapon);
 
         if (projectile.getTopSpeed() == 0) {
             this.hit(projectile, instructionLimit);
@@ -260,7 +261,7 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
      */
     @Override
     public void contributeStateHash(@NotNull StateHash hash) {
-        WeaponTypeTable weaponTypes = requireAttached(this.game).getContent().getWeaponTypes();
+        TypeTable<WeaponType> weaponTypes = requireAttached(this.game).getContent().getTable(WeaponType.KIND);
 
         for (int index = 0; index < this.weapons.length; index++) {
             WeaponType weapon = this.weapons[index];
@@ -306,7 +307,7 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        TypeRegistry<WeaponType> weaponTypes = reader.getTypes().getTypes(WeaponType.class);
+        TypeRegistry<WeaponType> weaponTypes = reader.getTypes().getTypes(WeaponType.KIND);
         EntityPool<Unit> unitPool = requireAttached(this.units);
 
         reader.readLength(this.weapons.length);
@@ -384,10 +385,13 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
             return unit.getPositionX() == x && unit.getPositionY() == y;
         }
 
-        UnitTypeTable unitTypes = requireAttached(this.game).getContent().getUnitTypes();
+        TypeTable<UnitType> unitTypes = requireAttached(this.game).getContent().getTable(UnitType.KIND);
+        int left = unit.getPositionX() - unitTypes.get(UnitProperties.COLLISION_LEFT, type);
+        int right = unit.getPositionX() + unitTypes.get(UnitProperties.COLLISION_RIGHT, type);
+        int top = unit.getPositionY() - unitTypes.get(UnitProperties.COLLISION_UP, type);
+        int bottom = unit.getPositionY() + unitTypes.get(UnitProperties.COLLISION_DOWN, type);
 
-        return x >= unit.getPositionX() - unitTypes.getCollisionLeft(type) && x <= unit.getPositionX() + unitTypes.getCollisionRight(type) &&
-               y >= unit.getPositionY() - unitTypes.getCollisionUp(type) && y <= unit.getPositionY() + unitTypes.getCollisionDown(type);
+        return x >= left && x <= right && y >= top && y <= bottom;
     }
 
     /**

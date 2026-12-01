@@ -10,6 +10,8 @@ import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -361,7 +363,7 @@ final class DemoLockstepTest {
                 for (int slot = 0; slot < PERSON_COUNT; slot++) {
                     Player player = machine.game.getPlayer(slot);
                     Unit hall = DemoGameScenario.findUnit(machine.game, player, TOWN_HALLS[slot]);
-                    int workers = machine.game.getContent().getProgress().getUnitCount(player, content.requireUnitType(WORKERS[slot]));
+                    int workers = machine.game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, content.requireUnitType(WORKERS[slot]));
 
                     Assertions.assertNotNull(hall);
                     Assertions.assertEquals(0, machine.game.getProduction().getQueueLength(hall), "the queue is empty");

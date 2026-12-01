@@ -20,7 +20,7 @@ public final class IntColumn extends Column {
      *
      * @param key          the key the column is created for
      * @param defaultValue the default value
-     * @param length       the number of values, the pool capacity plus one, or the type count of a content table
+     * @param length       the number of values, the pool capacity plus one, or the value count of a content table column
      */
     IntColumn(@NotNull ColumnKey<IntColumn> key, int defaultValue, int length) {
         super(key);
@@ -32,7 +32,7 @@ public final class IntColumn extends Column {
     }
 
     /**
-     * @return the number of values, the pool capacity plus one, or the type count of a content table
+     * @return the number of values, the pool capacity plus one, or the value count of a content table column
      */
     @Override
     public int getLength() {

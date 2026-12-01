@@ -562,7 +562,7 @@ public abstract class MovingEntity extends Entity {
     protected final void readMotionSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         this.positionX                = reader.readInt();
         this.positionY                = reader.readInt();
-        this.motionProfile            = reader.readType(MotionProfile.class);
+        this.motionProfile            = reader.readType(MotionProfile.KIND);
         this.movementControl          = reader.readInt();
         this.movementFlags            = reader.readInt();
         this.heading                  = reader.readInt();

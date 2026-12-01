@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.visibility;
 
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -88,7 +89,7 @@ final class StandardVisibilitySystemTest {
                 .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem(MAP_SIZE, MAP_SIZE, TILE_SIZE, MAXIMUM_SIGHT_RANGE))
                 .addTickPhase(VisibilitySystem.KEY, visibility -> (StandardVisibilitySystem) visibility);
 
-        builder.getContent().getUnitTypes().register(SCOUT, new UnitDefinition.Builder().setSightRange(SCOUT_SIGHT_RANGE).build());
+        builder.getContent().register(SCOUT, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.SIGHT_RANGE, SCOUT_SIGHT_RANGE).build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                                                                                        .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))

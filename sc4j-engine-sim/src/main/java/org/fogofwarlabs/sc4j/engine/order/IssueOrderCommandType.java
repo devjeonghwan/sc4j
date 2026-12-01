@@ -82,7 +82,7 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
                                              @Nullable Unit targetUnit, boolean queued) {
         EntityPool<Unit> units = game.getUnits();
 
-        return new IssueOrderCommand(units.createRef(unit), game.getContent().getOrderTypes().indexOf(orderType), targetX, targetY,
+        return new IssueOrderCommand(units.createRef(unit), game.getContent().getTable(OrderType.KIND).indexOf(orderType), targetX, targetY,
                                      targetUnit != null ? units.createRef(targetUnit) : null, queued);
     }
 
@@ -139,7 +139,7 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
     @Override
     public void execute(@NotNull Game game, @NotNull Player player, @NotNull IssueOrderCommand command) {
         EntityPool<Unit> units = game.getUnits();
-        TypeRegistry<OrderType> orderTypes = game.getContent().getDefinition().getOrderTypes().getTypes();
+        TypeRegistry<OrderType> orderTypes = game.getContent().getDefinition().getTypes(OrderType.KIND);
         Unit unit = units.resolve(command.getUnit());
 
         if (unit == null || unit.getOwner() != player || command.getOrderTypeIndex() >= orderTypes.getCount()) {

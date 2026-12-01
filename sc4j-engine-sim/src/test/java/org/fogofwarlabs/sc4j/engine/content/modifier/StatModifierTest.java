@@ -1,9 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.content.modifier;
 
-import org.fogofwarlabs.sc4j.engine.content.definition.TechDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UpgradeDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.UpgradeProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
@@ -51,14 +52,18 @@ final class StatModifierTest {
         this.sword    = new WeaponType(ContentId.of("test", "sword"));
         this.registry = new ContentRegistry();
 
-        this.registry.getUpgradeTypes().register(this.plating, new UpgradeDefinition.Builder().setMaximumLevel(MAXIMUM_LEVEL).build());
-        this.registry.getUpgradeTypes().register(this.blades, new UpgradeDefinition.Builder().setMaximumLevel(MAXIMUM_LEVEL).build());
-        this.registry.getTechTypes().register(this.optics, new TechDefinition.Builder().build());
-        this.registry.getWeaponTypes().register(this.sword, new WeaponDefinition.Builder().setDamage(BASE_DAMAGE).setDamageBonus(DAMAGE_BONUS)
-                                                                                          .setUpgrade(this.blades).build());
-        this.registry.getUnitTypes().register(this.soldier, new UnitDefinition.Builder().setArmor(BASE_ARMOR).setArmorUpgrade(this.plating)
-                                                                                        .setGroundWeapon(this.sword).build());
-        this.registry.getUnitTypes().register(this.scout, new UnitDefinition.Builder().build());
+        this.registry.register(this.plating, new TypeDefinition.Builder<>(UpgradeType.KIND).set(UpgradeProperties.MAXIMUM_LEVEL, MAXIMUM_LEVEL)
+                                                                                           .build());
+        this.registry.register(this.blades, new TypeDefinition.Builder<>(UpgradeType.KIND).set(UpgradeProperties.MAXIMUM_LEVEL, MAXIMUM_LEVEL)
+                                                                                          .build());
+        this.registry.register(this.optics);
+        this.registry.register(this.sword, new TypeDefinition.Builder<>(WeaponType.KIND).set(WeaponProperties.DAMAGE, BASE_DAMAGE)
+                                                                                        .set(WeaponProperties.DAMAGE_BONUS, DAMAGE_BONUS)
+                                                                                        .set(WeaponProperties.UPGRADE, this.blades).build());
+        this.registry.register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.ARMOR, BASE_ARMOR)
+                                                                                        .set(UnitProperties.ARMOR_UPGRADE, this.plating)
+                                                                                        .set(UnitProperties.GROUND_WEAPON, this.sword).build());
+        this.registry.register(this.scout);
     }
 
     @Test
@@ -68,8 +73,8 @@ final class StatModifierTest {
 
         GameContent content = GameContent.create(this.registry.build(), 2);
 
-        content.getProgress().setUpgradeLevel(OWNER, this.plating, 2);
-        content.getProgress().setUpgradeLevel(OWNER, this.blades, BLADES_LEVEL);
+        content.getPlayerTable(UpgradeType.KIND).set(PlayerProperties.UPGRADE_LEVEL, OWNER, this.plating, 2);
+        content.getPlayerTable(UpgradeType.KIND).set(PlayerProperties.UPGRADE_LEVEL, OWNER, this.blades, BLADES_LEVEL);
 
         Assertions.assertEquals(BASE_ARMOR + 2, content.applyModifiers(Stat.ARMOR, OWNER, this.soldier, null, BASE_ARMOR));
         Assertions.assertEquals(BASE_ARMOR, content.applyModifiers(Stat.ARMOR, OTHER, this.soldier, null, BASE_ARMOR));
@@ -87,7 +92,7 @@ final class StatModifierTest {
 
         Assertions.assertEquals(2 * DOUBLING, content.applyModifiers(Stat.SIGHT_RANGE, OWNER, this.scout, null, 2));
 
-        content.getProgress().setTechResearched(OWNER, this.optics, true);
+        content.getPlayerTable(TechType.KIND).set(PlayerProperties.TECH_RESEARCHED, OWNER, this.optics, true);
 
         Assertions.assertEquals((2 + SIGHT_BONUS) * DOUBLING, content.applyModifiers(Stat.SIGHT_RANGE, OWNER, this.scout, null, 2));
         Assertions.assertEquals(2 * DOUBLING, content.applyModifiers(Stat.SIGHT_RANGE, OWNER, this.soldier, null, 2));
@@ -119,7 +124,7 @@ final class StatModifierTest {
 
         GameContent content = GameContent.create(this.registry.build(), 2);
 
-        content.getProgress().setUpgradeLevel(OWNER, this.plating, 1);
+        content.getPlayerTable(UpgradeType.KIND).set(PlayerProperties.UPGRADE_LEVEL, OWNER, this.plating, 1);
 
         Assertions.assertEquals(SPEED_BONUS, content.applyModifiers(Stat.TOP_SPEED, OWNER, this.scout, null, 0));
         Assertions.assertEquals(0, content.applyModifiers(Stat.TOP_SPEED, OWNER, this.soldier, null, 0));

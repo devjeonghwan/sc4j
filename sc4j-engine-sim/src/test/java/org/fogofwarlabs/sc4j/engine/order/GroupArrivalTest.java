@@ -2,9 +2,9 @@ package org.fogofwarlabs.sc4j.engine.order;
 
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.collision.StandardCollisionSystem;
-import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
@@ -127,20 +127,20 @@ final class GroupArrivalTest {
                 .addTickPhase(CollisionSystem.KEY, collision -> (StandardCollisionSystem) collision);
 
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
-        builder.getContent().getOrderTypes().register(this.idle, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.move, new OrderDefinition.Builder().build());
-        builder.getContent().getMotionProfiles().register(this.walker, new MotionProfileDefinition.Builder().setTopSpeed(320)
-                                                                                                            .setAcceleration(64)
-                                                                                                            .setStoppingDistance(1024)
-                                                                                                            .setTurnRate(40)
-                                                                                                            .build());
-        builder.getContent().getUnitTypes().register(this.soldier, new UnitDefinition.Builder().setMotionProfile(this.walker)
-                                                                                               .setHitPoints(10)
-                                                                                               .setCollisionLeft(UNIT_EXTENT)
-                                                                                               .setCollisionUp(UNIT_EXTENT)
-                                                                                               .setCollisionRight(UNIT_EXTENT)
-                                                                                               .setCollisionDown(UNIT_EXTENT)
-                                                                                               .setIdleOrder(ControllerKind.HUMAN, this.idle)
+        builder.getContent().register(this.idle);
+        builder.getContent().register(this.move);
+        builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 320)
+                                                                                                   .set(MotionProperties.ACCELERATION, 64)
+                                                                                                   .set(MotionProperties.STOPPING_DISTANCE, 1024)
+                                                                                                   .set(MotionProperties.TURN_RATE, 40)
+                                                                                                   .build());
+        builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
+                                                                                               .set(UnitProperties.HIT_POINTS, 10)
+                                                                                               .set(UnitProperties.COLLISION_LEFT, UNIT_EXTENT)
+                                                                                               .set(UnitProperties.COLLISION_UP, UNIT_EXTENT)
+                                                                                               .set(UnitProperties.COLLISION_RIGHT, UNIT_EXTENT)
+                                                                                               .set(UnitProperties.COLLISION_DOWN, UNIT_EXTENT)
+                                                                                               .put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.idle)
                                                                                                .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))

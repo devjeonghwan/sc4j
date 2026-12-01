@@ -1,7 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.collision;
 
-import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
@@ -223,7 +224,7 @@ final class StandardCollisionSystemTest {
 
         unit.setOwner(game.getPlayer(0));
         unit.setType(type);
-        unit.setMotionProfile(game.getContent().getUnitTypes().getMotionProfile(type));
+        unit.setMotionProfile(game.getContent().getTable(UnitType.KIND).get(UnitProperties.MOTION_PROFILE, type));
         unit.setPosition(x, y);
         unit.setFixedPositionX(x << POSITION_FRACTION_BITS);
         unit.setFixedPositionY(y << POSITION_FRACTION_BITS);
@@ -250,22 +251,22 @@ final class StandardCollisionSystemTest {
                 .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement)
                 .addTickPhase(CollisionSystem.KEY, collision -> (StandardCollisionSystem) collision);
 
-        builder.getContent().getMotionProfiles().register(this.walker, new MotionProfileDefinition.Builder().setTopSpeed(TOP_SPEED)
-                                                                                                            .setAcceleration(64)
-                                                                                                            .setStoppingDistance(2048)
-                                                                                                            .setTurnRate(40)
-                                                                                                            .build());
-        builder.getContent().getUnitTypes().register(this.soldier, new UnitDefinition.Builder().setMotionProfile(this.walker)
-                                                                                               .setCollisionLeft(UNIT_EXTENT)
-                                                                                               .setCollisionUp(UNIT_EXTENT)
-                                                                                               .setCollisionRight(UNIT_EXTENT)
-                                                                                               .setCollisionDown(UNIT_EXTENT)
+        builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, TOP_SPEED)
+                                                                                                   .set(MotionProperties.ACCELERATION, 64)
+                                                                                                   .set(MotionProperties.STOPPING_DISTANCE, 2048)
+                                                                                                   .set(MotionProperties.TURN_RATE, 40)
+                                                                                                   .build());
+        builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
+                                                                                               .set(UnitProperties.COLLISION_LEFT, UNIT_EXTENT)
+                                                                                               .set(UnitProperties.COLLISION_UP, UNIT_EXTENT)
+                                                                                               .set(UnitProperties.COLLISION_RIGHT, UNIT_EXTENT)
+                                                                                               .set(UnitProperties.COLLISION_DOWN, UNIT_EXTENT)
                                                                                                .build());
-        builder.getContent().getUnitTypes().register(this.tower, new UnitDefinition.Builder().addTrait(UnitTrait.BUILDING)
-                                                                                             .setCollisionLeft(BUILDING_EXTENT)
-                                                                                             .setCollisionUp(BUILDING_EXTENT)
-                                                                                             .setCollisionRight(BUILDING_EXTENT)
-                                                                                             .setCollisionDown(BUILDING_EXTENT)
+        builder.getContent().register(this.tower, new TypeDefinition.Builder<>(UnitType.KIND).add(UnitProperties.TRAITS, UnitTrait.BUILDING)
+                                                                                             .set(UnitProperties.COLLISION_LEFT, BUILDING_EXTENT)
+                                                                                             .set(UnitProperties.COLLISION_UP, BUILDING_EXTENT)
+                                                                                             .set(UnitProperties.COLLISION_RIGHT, BUILDING_EXTENT)
+                                                                                             .set(UnitProperties.COLLISION_DOWN, BUILDING_EXTENT)
                                                                                              .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))

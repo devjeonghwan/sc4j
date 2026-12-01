@@ -20,7 +20,7 @@ public final class ColumnKey<C extends Column> {
          * Creates the column.
          *
          * @param key    the key
-         * @param length the number of values, the pool capacity plus one, or the type count of a content table
+         * @param length the number of values, the pool capacity plus one, or the value count of a content table column
          * @return the created column
          */
         @NotNull C create(@NotNull ColumnKey<C> key, int length);
@@ -97,12 +97,12 @@ public final class ColumnKey<C extends Column> {
 
 
     /**
-     * Creates the column of this key for one pool.
+     * Creates the column of this key for one pool or one content table, every value at the default.
      *
-     * @param length the number of values, the pool capacity plus one, or the type count of a content table
+     * @param length the number of values, the pool capacity plus one, or the value count of a content table column
      * @return the created column
      */
-    @NotNull C createColumn(int length) {
+    public @NotNull C createColumn(int length) {
         return this.creator.create(this, length);
     }
 

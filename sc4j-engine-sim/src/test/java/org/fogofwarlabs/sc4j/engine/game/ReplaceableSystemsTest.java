@@ -186,7 +186,7 @@ final class ReplaceableSystemsTest {
 
         @Override
         public void attach(@NotNull Game game) {
-            this.resourceKinds     = game.getContent().getDefinition().getResourceKinds();
+            this.resourceKinds     = game.getContent().getDefinition().getTypes(ResourceKind.KIND);
             this.resourceKindCount = this.resourceKinds.getCount();
             this.amounts           = new int[game.getPlayerCount() * this.resourceKindCount];
         }
@@ -440,7 +440,7 @@ final class ReplaceableSystemsTest {
                                                                      .addTickPhase(WORLD)
                                                                      .addTickPhase(MovementSystem.KEY, movement -> (GridMovementSystem) movement);
 
-        builder.getContent().getResourceKinds().register(GOLD);
+        builder.getContent().register(GOLD);
         hooks.accept(builder);
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))

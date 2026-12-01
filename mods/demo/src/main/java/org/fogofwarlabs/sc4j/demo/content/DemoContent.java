@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.demo.content;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema;
 import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.DeclarativeRequirements;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
@@ -18,8 +19,8 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Holds the content of the demo: its engine standard data pack, read from the demo's own class loader, the order types and the types of the
- * pack's content definitions. The two factions are Dawnhold, the valley folk, and Cindermaw, the hill clans; each has a worker, a town hall, a
+ * Holds the content of the demo: its engine standard data pack, read from the demo's own class loader, the types of the pack's content
+ * definitions, the order types among them, and the schema the pack was read with. The two factions are Dawnhold, the valley folk, and Cindermaw, the hill clans; each has a worker, a town hall, a
  * supply building, a production building, a melee and a ranged unit, and both mine gold from neutral gold mines.
  */
 public final class DemoContent implements Closeable {
@@ -51,9 +52,12 @@ public final class DemoContent implements Closeable {
         StandardPack pack = StandardPack.openResources(loader, PACK_ROOT);
 
         try {
-            DemoOrders orders = new DemoOrders(pack.getNamespace());
+            ContentRegistry schema = new ContentRegistry();
+            PackContent content = pack.readContent(schema);
 
-            return new DemoContent(pack, orders, pack.readContent(orders.getOrderTypes()));
+            content.register(schema);
+
+            return new DemoContent(pack, new DemoOrders(content, pack.getNamespace()), content, schema);
         } catch (IOException | RuntimeException exception) {
             IgnoreException.execute(
                     pack::close
@@ -67,19 +71,21 @@ public final class DemoContent implements Closeable {
     private final @NotNull StandardPack pack;
     private final @NotNull DemoOrders orders;
     private final @NotNull PackContent content;
+    private final @NotNull ContentSchema schema;
 
     private final @NotNull Faction dawnhold;
     private final @NotNull Faction cindermaw;
     private final @NotNull ResourceKind gold;
 
-    private DemoContent(@NotNull StandardPack pack, @NotNull DemoOrders orders, @NotNull PackContent content) {
+    private DemoContent(@NotNull StandardPack pack, @NotNull DemoOrders orders, @NotNull PackContent content, @NotNull ContentSchema schema) {
         this.pack    = pack;
         this.orders  = orders;
         this.content = content;
+        this.schema  = schema;
 
-        this.dawnhold  = content.requireFaction(ContentId.of(pack.getNamespace(), DAWNHOLD));
-        this.cindermaw = content.requireFaction(ContentId.of(pack.getNamespace(), CINDERMAW));
-        this.gold      = content.requireResourceKind(ContentId.of(pack.getNamespace(), GOLD));
+        this.dawnhold  = content.require(Faction.KIND, ContentId.of(pack.getNamespace(), DAWNHOLD));
+        this.cindermaw = content.require(Faction.KIND, ContentId.of(pack.getNamespace(), CINDERMAW));
+        this.gold      = content.require(ResourceKind.KIND, ContentId.of(pack.getNamespace(), GOLD));
     }
 
     /**
@@ -104,6 +110,13 @@ public final class DemoContent implements Closeable {
     }
 
     /**
+     * @return the engine content schema with the pack's types registered, which the demo's maps are read with before a game definition exists
+     */
+    public @NotNull ContentSchema getSchema() {
+        return this.schema;
+    }
+
+    /**
      * @return the valley folk faction
      */
     public @NotNull Faction getDawnhold() {
@@ -121,7 +134,7 @@ public final class DemoContent implements Closeable {
      * @return the factions in content order, the factions a game setup may name
      */
     public @NotNull List<@NotNull Faction> getFactions() {
-        return this.content.getFactions();
+        return this.content.getTypes(Faction.KIND);
     }
 
     /**
@@ -135,14 +148,14 @@ public final class DemoContent implements Closeable {
      * @return the unit types in content order, the types a map names by their content ids
      */
     public @NotNull List<@NotNull UnitType> getUnitTypes() {
-        return this.content.getUnitTypes();
+        return this.content.getTypes(UnitType.KIND);
     }
 
     /**
      * @return the resource kinds in content order
      */
     public @NotNull List<@NotNull ResourceKind> getResourceKinds() {
-        return this.content.getResourceKinds();
+        return this.content.getTypes(ResourceKind.KIND);
     }
 
 
@@ -164,16 +177,15 @@ public final class DemoContent implements Closeable {
      * @throws IllegalArgumentException if the content has no unit type of the name
      */
     public @NotNull UnitType requireUnitType(@NotNull String name) {
-        return this.content.requireUnitType(ContentId.of(this.pack.getNamespace(), name));
+        return this.content.require(UnitType.KIND, ContentId.of(this.pack.getNamespace(), name));
     }
 
     /**
-     * Registers the order types and the pack's types with their definitions in the content of the demo's games.
+     * Registers the pack's types with their definitions, the order types among them, in the content of the demo's games.
      *
      * @param registry the content registry
      */
     public void register(@NotNull ContentRegistry registry) {
-        this.orders.register(registry);
         this.content.register(registry);
     }
 

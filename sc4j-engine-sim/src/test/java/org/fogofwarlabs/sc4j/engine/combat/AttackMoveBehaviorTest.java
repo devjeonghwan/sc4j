@@ -149,30 +149,30 @@ final class AttackMoveBehaviorTest {
         StandardCombatSystem.addColumns(builder);
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
         PatrolBehavior.addColumns(builder);
-        builder.getContent().getOrderTypes().register(this.idle, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.attackMove, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.patrol, new OrderDefinition.Builder().build());
-        builder.getContent().getOrderTypes().register(this.holdPosition, new OrderDefinition.Builder().build());
-        builder.getContent().getMotionProfiles().register(this.walker, new MotionProfileDefinition.Builder().setTopSpeed(512)
-                                                                                                            .setAcceleration(64)
-                                                                                                            .setStoppingDistance(2048)
-                                                                                                            .setTurnRate(40)
-                                                                                                            .build());
-        builder.getContent().getWeaponTypes().register(this.rifle, new WeaponDefinition.Builder().setDamage(6)
-                                                                                                 .setDamageFactor(1)
-                                                                                                 .setCooldown(15)
-                                                                                                 .setMaximumRange(WEAPON_RANGE)
-                                                                                                 .addTarget(WeaponTarget.GROUND)
-                                                                                                 .build());
-        builder.getContent().getUnitTypes().register(this.soldier, new UnitDefinition.Builder().setMotionProfile(this.walker)
-                                                                                               .setHitPoints(40)
-                                                                                               .setGroundWeapon(this.rifle)
-                                                                                               .setTargetAcquisitionRange(ACQUISITION_RANGE)
-                                                                                               .setIdleOrder(ControllerKind.HUMAN, this.idle)
+        builder.getContent().register(this.idle);
+        builder.getContent().register(this.attackMove);
+        builder.getContent().register(this.patrol);
+        builder.getContent().register(this.holdPosition);
+        builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 512)
+                                                                                                   .set(MotionProperties.ACCELERATION, 64)
+                                                                                                   .set(MotionProperties.STOPPING_DISTANCE, 2048)
+                                                                                                   .set(MotionProperties.TURN_RATE, 40)
+                                                                                                   .build());
+        builder.getContent().register(this.rifle, new TypeDefinition.Builder<>(WeaponType.KIND).set(WeaponProperties.DAMAGE, 6)
+                                                                                               .set(WeaponProperties.DAMAGE_FACTOR, 1)
+                                                                                               .set(WeaponProperties.COOLDOWN, 15)
+                                                                                               .set(WeaponProperties.MAXIMUM_RANGE, WEAPON_RANGE)
+                                                                                               .add(WeaponProperties.TARGETS, WeaponTarget.GROUND)
                                                                                                .build());
-        builder.getContent().getUnitTypes().register(this.peasant, new UnitDefinition.Builder().setMotionProfile(this.walker)
-                                                                                               .setHitPoints(10)
-                                                                                               .setIdleOrder(ControllerKind.HUMAN, this.idle)
+        builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
+                                                                                               .set(UnitProperties.HIT_POINTS, 40)
+                                                                                               .set(UnitProperties.GROUND_WEAPON, this.rifle)
+                                                                                               .set(UnitProperties.TARGET_ACQUISITION_RANGE, ACQUISITION_RANGE)
+                                                                                               .put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.idle)
+                                                                                               .build());
+        builder.getContent().register(this.peasant, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
+                                                                                               .set(UnitProperties.HIT_POINTS, 10)
+                                                                                               .put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.idle)
                                                                                                .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))

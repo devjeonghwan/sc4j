@@ -22,6 +22,7 @@ import org.fogofwarlabs.sc4j.engine.client.skin.HudSkin;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
@@ -189,7 +190,7 @@ final class DemoClientTest {
      */
     private static @NotNull Unit placeLarder(@NotNull Game game, @NotNull Unit worker, @NotNull UnitView townHall) {
         StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
-        UnitType larder = game.getContent().getDefinition().getUnitTypes().getTypes().getTypes().stream()
+        UnitType larder = game.getContent().getDefinition().getTypes(UnitType.KIND).getTypes().stream()
                               .filter(type -> type.getId().getName().equals(LARDER)).findFirst().orElseThrow();
 
         for (int attempt = 1; attempt <= SITE_TRIES; attempt++) {
@@ -212,8 +213,8 @@ final class DemoClientTest {
             UnitType type = unit.getType();
 
             if (type != null && unit.getOwner() == game.getPlayer(DemoGames.SECOND_SLOT) && view.isUnitVisible(person, unit.getUnit()) &&
-                !game.getContent().getUnitTypes().hasTrait(type, UnitTrait.BUILDING) &&
-                !game.getContent().getUnitTypes().hasTrait(type, UnitTrait.WORKER)) {
+                !game.getContent().getTable(UnitType.KIND).has(UnitProperties.TRAITS, type, UnitTrait.BUILDING) &&
+                !game.getContent().getTable(UnitType.KIND).has(UnitProperties.TRAITS, type, UnitTrait.WORKER)) {
                 fighters.add(unit.getUnit());
             }
         }

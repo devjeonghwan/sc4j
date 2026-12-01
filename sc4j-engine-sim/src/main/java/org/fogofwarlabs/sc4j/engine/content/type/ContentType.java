@@ -7,7 +7,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Represents one content element of a mod, named by its {@link ContentId}: a unit type, a weapon type, a faction, a resource kind, an
- * animation set or any other kind a mod registers in a {@link TypeRegistry}. A mod declares each identity once, as a constant or as it
+ * animation set or an element of any other {@link ContentKind} a mod registers. A mod declares each identity once, as a constant or as it
  * reads its data files, and refers to it in source; identities compare by reference. An identity holds no per-game values, which live in
  * the per-game tables; an immutable content object (an animation program or set) holds its own data.
  * <p>
@@ -49,6 +49,11 @@ public abstract class ContentType {
     public final @NotNull ContentId getId() {
         return this.id;
     }
+
+    /**
+     * @return the kind of the identity, which names the registry it belongs to in a content
+     */
+    public abstract @NotNull ContentKind<?> getKind();
 
     /**
      * @return the lookup key the registries find this identity by, unique in the JVM

@@ -7,11 +7,25 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class TechType extends ContentType {
     /**
+     * The kind of the tech types.
+     */
+    public static final @NotNull ContentKind<TechType> KIND = new ContentKind<>("techs", TechType::new);
+
+    /**
      * Creates a {@link TechType} instance.
      *
      * @param id the content id
      */
     public TechType(@NotNull ContentId id) {
         super(id);
+    }
+
+
+    /**
+     * @return the kind of the tech types, {@link #KIND}
+     */
+    @Override
+    public @NotNull ContentKind<TechType> getKind() {
+        return KIND;
     }
 }

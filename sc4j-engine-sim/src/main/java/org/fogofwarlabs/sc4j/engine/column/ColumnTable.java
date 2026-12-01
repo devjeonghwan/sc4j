@@ -11,7 +11,7 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Holds the extension columns of one pool or one content type table in registration order.
+ * Holds the extension columns of one pool in registration order.
  * <p>
  * Determinism contract: allocation resets the {@link ColumnReset#ON_ALLOCATE} columns of the slot and the state hash
  * mixes every column of a slot, both in registration order; the state snapshot holds every column whole, in registration order.
@@ -26,7 +26,7 @@ public final class ColumnTable implements SnapshotContributor {
      * Creates a {@link ColumnTable} instance with one column per key.
      *
      * @param keys   the keys in registration order
-     * @param length the number of values of each column, the pool capacity plus one, or the type count of a content table
+     * @param length the number of values of each column, the pool capacity plus one
      * @throws IllegalArgumentException if a key is listed twice
      */
     public ColumnTable(@NotNull List<@NotNull ColumnKey<?>> keys, int length) {

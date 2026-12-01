@@ -9,6 +9,8 @@ import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
@@ -98,7 +100,7 @@ final class SelectionPanelTest {
     }
 
     private static @NotNull UnitType findSpearmanType(@NotNull Game game) {
-        for (UnitType type : game.getContent().getDefinition().getUnitTypes().getTypes().getTypes()) {
+        for (UnitType type : game.getContent().getDefinition().getTypes(UnitType.KIND).getTypes()) {
             if (type.getId().getName().equals(SPEARMAN)) {
                 return type;
             }
@@ -135,7 +137,7 @@ final class SelectionPanelTest {
         Assertions.assertNotNull(player);
 
         Unit spearman = production.createUnit(player, spearmanType, UNIT_X, UNIT_Y, 0);
-        WeaponType weapon = game.getContent().getUnitTypes().getGroundWeapon(spearmanType);
+        WeaponType weapon = game.getContent().getTable(UnitType.KIND).get(UnitProperties.GROUND_WEAPON, spearmanType);
         OrderedSelection selection = new OrderedSelection(GROUP_SIZE);
         RecordingFont font = new RecordingFont();
         SelectionPanel panel = createPanel(skirmish.getView(), selection, font, NARROW_PANEL_WIDTH);
@@ -151,14 +153,14 @@ final class SelectionPanelTest {
         selection.select(spearman);
         draw(panel);
 
-        int hitPoints = game.getContent().getUnitTypes().getHitPoints(spearmanType);
+        int hitPoints = game.getContent().getTable(UnitType.KIND).get(UnitProperties.HIT_POINTS, spearmanType);
 
         Assertions.assertEquals(SPEARMAN, font.lines.getFirst(), "the name comes first");
         Assertions.assertArrayEquals(new float[]{PANEL_LEFT + PADDING, PANEL_TOP + PADDING}, font.positions.getFirst(),
                                      "the name is at the top left");
         Assertions.assertTrue(font.lines.contains(hitPoints + "/" + hitPoints), font.lines.toString());
-        Assertions.assertTrue(font.lines.contains("Armor " + game.getContent().getUnitTypes().getArmor(spearmanType)), font.lines.toString());
-        Assertions.assertTrue(font.lines.contains("Damage " + game.getContent().getWeaponTypes().getDamage(weapon) + "   Kills 1"),
+        Assertions.assertTrue(font.lines.contains("Armor " + game.getContent().getTable(UnitType.KIND).get(UnitProperties.ARMOR, spearmanType)), font.lines.toString());
+        Assertions.assertTrue(font.lines.contains("Damage " + game.getContent().getTable(WeaponType.KIND).get(WeaponProperties.DAMAGE, weapon) + "   Kills 1"),
                               "the damage line counts the kill: " + font.lines);
     }
 
@@ -297,7 +299,7 @@ final class SelectionPanelTest {
 
         RecordingFont font = new RecordingFont();
         SelectionPanel panel = createPanel(skirmish.getView(), selection, font, WIDE_PANEL_WIDTH);
-        int hitPoints = game.getContent().getUnitTypes().getHitPoints(content.getKeeper());
+        int hitPoints = game.getContent().getTable(UnitType.KIND).get(UnitProperties.HIT_POINTS, content.getKeeper());
         String name = content.getKeeper().getId().getName();
 
         texts.setText(content.getMove(), MOVING_TO, false);
@@ -500,7 +502,7 @@ final class SelectionPanelTest {
         Assertions.assertNotNull(hovered);
         Assertions.assertFalse(font.lines.contains(content.getKeeper().getId().getName()), "no tooltip without hover");
 
-        int hitPoints = game.getContent().getUnitTypes().getHitPoints(content.getKeeper());
+        int hitPoints = game.getContent().getTable(UnitType.KIND).get(UnitProperties.HIT_POINTS, content.getKeeper());
 
         panel.handleInput(InputEvent.createPointerMoved(hovered[0], hovered[1]));
         draw(panel);

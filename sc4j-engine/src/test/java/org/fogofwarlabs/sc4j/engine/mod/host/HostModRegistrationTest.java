@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.engine.mod.host;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.client.app.FirstSceneFactory;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory;
@@ -198,9 +198,9 @@ final class HostModRegistrationTest {
     @Test
     void get_content_should_register_into_the_game_definition_while_open() {
         HostModRegistration registration = createRegistration();
-        UnitType worker = registration.getContent().getUnitTypes().register(new UnitType(ContentId.of("test", "worker")), new UnitDefinition.Builder().build());
+        UnitType worker = registration.getContent().register(new UnitType(ContentId.of("test", "worker")), new TypeDefinition.Builder<>(UnitType.KIND).build());
 
-        Assertions.assertSame(worker, registration.buildGameDefinition().getContent().getUnitTypes().getTypes().get(0));
+        Assertions.assertSame(worker, registration.buildGameDefinition().getContent().getTypes(UnitType.KIND).get(0));
         Assertions.assertThrows(IllegalStateException.class, registration::getContent);
     }
 }

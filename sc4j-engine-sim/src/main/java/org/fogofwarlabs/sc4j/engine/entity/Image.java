@@ -129,7 +129,7 @@ public class Image extends Entity {
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        this.type       = reader.readType(ImageType.class);
+        this.type       = reader.readType(ImageType.KIND);
         this.frameIndex = reader.readInt();
         this.offsetX    = reader.readInt();
         this.offsetY    = reader.readInt();

@@ -22,8 +22,9 @@ import org.fogofwarlabs.sc4j.engine.client.world.ProjectileSpriteLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.TerrainColors;
 import org.fogofwarlabs.sc4j.engine.client.world.TilesetLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.UnitSpriteLayer;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
-import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -85,9 +86,9 @@ public final class DemoGameScreen implements AutoCloseable {
         private final @NotNull DemoSounds sounds;
         private final @NotNull Console console;
         private final @NotNull GameView view;
-        private final @NotNull UnitTypeTable unitTypes;
+        private final @NotNull TypeTable<UnitType> unitTypes;
 
-        private Feedback(@NotNull DemoSounds sounds, @NotNull Console console, @NotNull GameView view, @NotNull UnitTypeTable unitTypes) {
+        private Feedback(@NotNull DemoSounds sounds, @NotNull Console console, @NotNull GameView view, @NotNull TypeTable<UnitType> unitTypes) {
             this.sounds    = sounds;
             this.console   = console;
             this.view      = view;
@@ -115,7 +116,7 @@ public final class DemoGameScreen implements AutoCloseable {
         @Override
         public void onUnitsSelected(@NotNull List<@NotNull Unit> units) {
             UnitType type = this.view.getUnitView(units.getFirst()).getType();
-            boolean building = type != null && this.unitTypes.hasTrait(type, UnitTrait.BUILDING);
+            boolean building = type != null && this.unitTypes.has(UnitProperties.TRAITS, type, UnitTrait.BUILDING);
 
             this.sounds.play(building ? DemoSounds.SELECT_BUILDING : DemoSounds.SELECT);
         }
@@ -230,7 +231,7 @@ public final class DemoGameScreen implements AutoCloseable {
         this.screen.getPlacement().setGhost(this.units);
         this.screen.getSelectionPanel().setOrderTexts(createOrderTexts(demo.getContent().getOrders()));
         demo.getOptions().applyTo(this.screen.getScrollRate());
-        this.screen.setListener(new Feedback(demo.getSounds(), this.console, view, session.getGame().getContent().getUnitTypes()));
+        this.screen.setListener(new Feedback(demo.getSounds(), this.console, view, session.getGame().getContent().getTable(UnitType.KIND)));
         this.screen.registerCommands(this.commands);
     }
 
@@ -353,7 +354,7 @@ public final class DemoGameScreen implements AutoCloseable {
             UnitType type = unit.getType();
 
             if (type != null && unit.getOwner() != null && (this.focus == null || unit.getOwner() == this.focus) &&
-                game.getContent().getUnitTypes().hasTrait(type, UnitTrait.RESOURCE_DEPOT)) {
+                game.getContent().getTable(UnitType.KIND).has(UnitProperties.TRAITS, type, UnitTrait.RESOURCE_DEPOT)) {
                 this.screen.getCamera().centerOn(unit.getX(), unit.getY());
 
                 return;

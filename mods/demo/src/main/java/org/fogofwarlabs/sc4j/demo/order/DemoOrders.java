@@ -3,8 +3,6 @@ package org.fogofwarlabs.sc4j.demo.order;
 import org.fogofwarlabs.sc4j.engine.combat.*;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
-import org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition;
-import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.economy.GatherBehavior;
@@ -14,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.economy.StandardHarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.order.*;
+import org.fogofwarlabs.sc4j.engine.pack.PackContent;
 import org.fogofwarlabs.sc4j.engine.production.*;
 import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
 import org.jetbrains.annotations.NotNull;
@@ -21,7 +20,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Holds the order types of the demo, registers them in its content and their engine behaviors in each game's order system, and owns the
+ * Holds the order types of the demo, which its pack content declares, registers their engine behaviors in each game's order system, and owns the
  * demo's command stream: the engine order, training, construction, cancel and rally commands, the commands a player sends.
  * <p>
  * The orders: idle, guard (the idle order of fighting units, attacks what comes near), move, stop, attack, attack-move, patrol, hold
@@ -90,22 +89,24 @@ public final class DemoOrders {
     private final @NotNull CommandRegistry<CommandType<?>> commands;
 
     /**
-     * Creates a {@link DemoOrders} instance with new order types and the frozen command registry.
+     * Creates a {@link DemoOrders} instance with the order types of the demo's pack content and the frozen command registry.
      *
-     * @param namespace the content namespace of the order types, the namespace of the demo's pack
+     * @param content   the content of the demo's pack, which declares the order types
+     * @param namespace the namespace of the demo's pack
+     * @throws IllegalArgumentException if the pack content lacks an order type
      */
-    public DemoOrders(@NotNull String namespace) {
-        this.idle            = new OrderType(ContentId.of(namespace, "idle"));
-        this.guard           = new OrderType(ContentId.of(namespace, "guard"));
-        this.move            = new OrderType(ContentId.of(namespace, "move"));
-        this.stop            = new OrderType(ContentId.of(namespace, "stop"));
-        this.attack          = new OrderType(ContentId.of(namespace, "attack"));
-        this.attackMove      = new OrderType(ContentId.of(namespace, "attack-move"));
-        this.patrol          = new OrderType(ContentId.of(namespace, "patrol"));
-        this.holdPosition    = new OrderType(ContentId.of(namespace, "hold-position"));
-        this.gather          = new OrderType(ContentId.of(namespace, "gather"));
-        this.returnResources = new OrderType(ContentId.of(namespace, "return-resources"));
-        this.build           = new OrderType(ContentId.of(namespace, "build"));
+    public DemoOrders(@NotNull PackContent content, @NotNull String namespace) {
+        this.idle            = content.require(OrderType.KIND, ContentId.of(namespace, "idle"));
+        this.guard           = content.require(OrderType.KIND, ContentId.of(namespace, "guard"));
+        this.move            = content.require(OrderType.KIND, ContentId.of(namespace, "move"));
+        this.stop            = content.require(OrderType.KIND, ContentId.of(namespace, "stop"));
+        this.attack          = content.require(OrderType.KIND, ContentId.of(namespace, "attack"));
+        this.attackMove      = content.require(OrderType.KIND, ContentId.of(namespace, "attack-move"));
+        this.patrol          = content.require(OrderType.KIND, ContentId.of(namespace, "patrol"));
+        this.holdPosition    = content.require(OrderType.KIND, ContentId.of(namespace, "hold-position"));
+        this.gather          = content.require(OrderType.KIND, ContentId.of(namespace, "gather"));
+        this.returnResources = content.require(OrderType.KIND, ContentId.of(namespace, "return-resources"));
+        this.build           = content.require(OrderType.KIND, ContentId.of(namespace, "build"));
 
         this.orderCommand     = new IssueOrderCommandType(ORDER_COMMAND_ID, INSTRUCTION_LIMIT);
         this.trainCommand     = new TrainUnitCommandType(TRAIN_COMMAND_ID);
@@ -123,7 +124,7 @@ public final class DemoOrders {
     }
 
     /**
-     * @return the order types in registration order
+     * @return the order types in the order of the pack content
      */
     public @NotNull List<@NotNull OrderType> getOrderTypes() {
         return List.of(this.idle, this.guard, this.move, this.stop, this.attack, this.attackMove, this.patrol, this.holdPosition, this.gather,
@@ -235,17 +236,6 @@ public final class DemoOrders {
         return this.commands;
     }
 
-
-    /**
-     * Registers the order types in the content of the demo's games, in registration order.
-     *
-     * @param registry the content registry
-     */
-    public void register(@NotNull ContentRegistry registry) {
-        for (OrderType order : this.getOrderTypes()) {
-            registry.getOrderTypes().register(order, new OrderDefinition.Builder().build());
-        }
-    }
 
     /**
      * Registers the engine behavior of every order type in the order system of one game; the idle order has none. The move and attack-move

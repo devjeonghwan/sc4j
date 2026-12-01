@@ -64,11 +64,11 @@ public final class StandardEconomySystem implements EconomySystem, StateHashCont
     public void attach(@NotNull Game game) {
         ContentDefinition content = game.getContent().getDefinition();
 
-        this.resourceKinds     = content.getResourceKinds();
-        this.factions          = content.getFactions().getTypes();
+        this.resourceKinds     = content.getTypes(ResourceKind.KIND);
+        this.factions          = content.getTypes(Faction.KIND);
         this.playerCount       = game.getPlayerCount();
-        this.resourceKindCount = content.getResourceKinds().getCount();
-        this.factionCount      = content.getFactions().getCount();
+        this.resourceKindCount = content.getTypes(ResourceKind.KIND).getCount();
+        this.factionCount      = content.getTypes(Faction.KIND).getCount();
 
         this.amounts        = new int[this.playerCount * this.resourceKindCount];
         this.supplyProvided = new int[this.playerCount * this.factionCount];

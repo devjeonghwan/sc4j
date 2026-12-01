@@ -95,7 +95,7 @@ public final class ReplayGameScenario {
     public ReplayGameScenario() throws IOException {
         this.scenario    = new SkirmishScenario();
         this.mapContents = MapTestResources.read(MapTestResources.TWIN_ROCKS);
-        this.map         = new JsonMapLoader(this.scenario.getUnitTypes(), this.scenario.getResourceKinds()).read(this.mapContents,
+        this.map         = new JsonMapLoader(this.scenario.createSchema()).read(this.mapContents,
                                                                                                                   MapTestResources.TWIN_ROCKS);
         this.orders      = new IssueOrderCommandType(COMMAND_ID, INSTRUCTION_LIMIT);
         this.commands    = new CommandRegistry<>(1);

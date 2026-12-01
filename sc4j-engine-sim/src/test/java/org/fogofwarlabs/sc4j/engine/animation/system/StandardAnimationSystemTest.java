@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.animation.system;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationEffects;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationSet;
+import org.fogofwarlabs.sc4j.engine.content.definition.ImageProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.ImageType;
@@ -242,7 +243,7 @@ final class StandardAnimationSystemTest {
         AnimationSystem animations = game.getModSystem(AnimationSystem.KEY);
         AnimationLibrary library = game.getContent().getDefinition().getAnimations();
         AnimationKind idle = library.getKinds().find(ContentId.of("test", "idle"));
-        ImageType soldierType = game.getContent().getDefinition().getImageTypes().getTypes().get(ContentId.of("test", "soldier"));
+        ImageType soldierType = game.getContent().getDefinition().getTypes(ImageType.KIND).get(ContentId.of("test", "soldier"));
         AnimationSet soldier = library.getSets().find(ContentId.of("test", "soldier"));
         Image image = game.getImages().allocate();
 
@@ -251,7 +252,7 @@ final class StandardAnimationSystemTest {
         Assertions.assertNotNull(image);
 
         effects.game = game;
-        Assertions.assertSame(soldier, game.getContent().getImageTypes().getAnimationSet(soldierType), "the image type names the soldier set");
+        Assertions.assertSame(soldier, game.getContent().getTable(ImageType.KIND).get(ImageProperties.ANIMATION_SET, soldierType), "the image type names the soldier set");
         image.setType(soldierType);
 
         Assertions.assertTrue(animations.play(image, idle));

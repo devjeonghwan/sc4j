@@ -1,11 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.client.command;
 
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementAction;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementResult;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.content.requirement.StandardRequirementResult;
-import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -53,22 +54,22 @@ public final class RallyAction implements CommandAction {
      * @return {@code true} if the unit is a producer, {@code false} otherwise
      */
     public boolean isProducer(@NotNull Unit unit) {
-        UnitTypeTable table = this.game.getContent().getUnitTypes();
+        TypeTable<UnitType> table = this.game.getContent().getTable(UnitType.KIND);
         UnitType unitType = unit.getType();
         Player owner = unit.getOwner();
 
-        if (unitType == null || owner == null || !table.hasTrait(unitType, UnitTrait.BUILDING)) {
+        if (unitType == null || owner == null || !table.has(UnitProperties.TRAITS, unitType, UnitTrait.BUILDING)) {
             return false;
         }
 
-        Faction faction = table.getFaction(unitType);
+        Faction faction = table.get(UnitProperties.FACTION, unitType);
 
         if (faction == null) {
             return false;
         }
 
-        for (UnitType type : this.game.getContent().getDefinition().getUnitTypes().getTypes().getTypes()) {
-            if (table.getFaction(type) != faction || table.hasTrait(type, UnitTrait.BUILDING)) {
+        for (UnitType type : this.game.getContent().getDefinition().getTypes(UnitType.KIND).getTypes()) {
+            if (table.get(UnitProperties.FACTION, type) != faction || table.has(UnitProperties.TRAITS, type, UnitTrait.BUILDING)) {
                 continue;
             }
 

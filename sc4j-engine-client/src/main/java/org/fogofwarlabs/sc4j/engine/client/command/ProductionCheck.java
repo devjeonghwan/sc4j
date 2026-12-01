@@ -1,11 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.client.command;
 
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.requirement.MissingUnitResult;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementAction;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementResult;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementSystem;
-import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -41,12 +42,12 @@ public final class ProductionCheck {
      * @param unitType the unit type to make
      */
     public ProductionCheck(@NotNull Game game, @NotNull UnitType unitType) {
-        UnitTypeTable unitTypes = game.getContent().getUnitTypes();
-        List<ResourceKind> kinds = game.getContent().getDefinition().getResourceKinds().getTypes();
+        TypeTable<UnitType> unitTypes = game.getContent().getTable(UnitType.KIND);
+        List<ResourceKind> kinds = game.getContent().getDefinition().getTypes(ResourceKind.KIND).getTypes();
         ResourceCost.Builder builder = new ResourceCost.Builder();
 
         for (ResourceKind kind : kinds) {
-            int amount = unitTypes.getCost(unitType, kind);
+            int amount = unitTypes.get(UnitProperties.COST, unitType, kind);
 
             if (amount > 0) {
                 builder.add(kind, amount);
@@ -56,7 +57,7 @@ public final class ProductionCheck {
         this.game             = game;
         this.unitType         = unitType;
         this.cost             = builder.build();
-        this.supplyCost       = unitTypes.getSupplyRequired(unitType);
+        this.supplyCost       = unitTypes.get(UnitProperties.SUPPLY_REQUIRED, unitType);
         this.resourceRefusals = new CommandRefusal[this.cost.getCount()];
 
         for (int index = 0; index < this.cost.getCount(); index++) {
@@ -131,7 +132,7 @@ public final class ProductionCheck {
             }
         }
 
-        Faction faction = this.game.getContent().getUnitTypes().getFaction(this.unitType);
+        Faction faction = this.game.getContent().getTable(UnitType.KIND).get(UnitProperties.FACTION, this.unitType);
 
         if (supplyTaken && this.supplyCost > 0 && faction != null &&
             economy.getSupplyUsed(player, faction) + this.supplyCost > economy.getSupplyProvided(player, faction)) {

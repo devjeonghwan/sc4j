@@ -71,7 +71,7 @@ public final class TrainUnitCommandType implements CommandType<TrainUnitCommand>
      * @return the created {@link TrainUnitCommand} instance
      */
     public @NotNull TrainUnitCommand create(@NotNull Game game, @NotNull Unit producer, @NotNull UnitType type) {
-        return new TrainUnitCommand(game.getUnits().createRef(producer), game.getContent().getUnitTypes().indexOf(type));
+        return new TrainUnitCommand(game.getUnits().createRef(producer), game.getContent().getTable(UnitType.KIND).indexOf(type));
     }
 
     /**
@@ -115,7 +115,7 @@ public final class TrainUnitCommandType implements CommandType<TrainUnitCommand>
     @Override
     public void execute(@NotNull Game game, @NotNull Player player, @NotNull TrainUnitCommand command) {
         EntityPool<Unit> units = game.getUnits();
-        TypeRegistry<UnitType> unitTypes = game.getContent().getDefinition().getUnitTypes().getTypes();
+        TypeRegistry<UnitType> unitTypes = game.getContent().getDefinition().getTypes(UnitType.KIND);
         Unit producer = units.resolve(command.getProducer());
 
         if (producer == null || producer.getOwner() != player || command.getUnitTypeIndex() >= unitTypes.getCount() ||

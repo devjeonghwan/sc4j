@@ -16,7 +16,9 @@ import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.client.world.TerrainColors;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
@@ -292,7 +294,7 @@ final class ProductionQueuePanelTest {
 
         Assertions.assertNotNull(player);
 
-        Faction faction = game.getContent().getUnitTypes().getFaction(content.getKeeper());
+        Faction faction = game.getContent().getTable(UnitType.KIND).get(UnitProperties.FACTION, content.getKeeper());
         Unit keep = production.createUnit(player, content.getKeep(), KEEP_X, KEEP_Y, 0);
 
         Assertions.assertNotNull(faction);

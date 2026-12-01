@@ -164,7 +164,7 @@ public final class Game implements SnapshotContributor {
         this.clock  = new GameClock();
 
         this.content = GameContent.create(definition.getContent(), setup.getPlayerCount());
-        this.players = new Player[this.content.getProgress().getPlayerCount()];
+        this.players = new Player[setup.getPlayerCount()];
 
         for (int index = 0; index < this.players.length; index++) {
             this.players[index] = new Player(index);

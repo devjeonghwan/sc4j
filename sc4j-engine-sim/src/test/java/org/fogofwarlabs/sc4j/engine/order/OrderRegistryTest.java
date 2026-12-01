@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
-import org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
-import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
@@ -106,22 +106,25 @@ final class OrderRegistryTest {
         ContentRegistry content = new ContentRegistry();
         UnitType worker = new UnitType(ContentId.of("test", "worker"));
 
-        content.getOrderTypes().register(this.move, new OrderDefinition.Builder().build());
-        content.getOrderTypes().register(this.stop, new OrderDefinition.Builder().build());
-        content.getUnitTypes().register(worker, new UnitDefinition.Builder().setIdleOrder(ControllerKind.HUMAN, this.stop)
-                                                                            .setIdleOrder(ControllerKind.COMPUTER, this.move)
+        content.register(this.move);
+        content.register(this.stop);
+        content.register(worker, new TypeDefinition.Builder<>(UnitType.KIND).put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.stop)
+                                                                            .put(UnitProperties.IDLE_ORDERS, ControllerKind.COMPUTER, this.move)
                                                                             .build());
 
         ContentDefinition definition = content.build();
-        UnitTypeTable units = GameContent.create(definition, PLAYER_COUNT).getUnitTypes();
+        TypeTable<UnitType> units = GameContent.create(definition, PLAYER_COUNT).getTable(UnitType.KIND);
 
-        Assertions.assertSame(this.stop, units.getIdleOrder(worker, ControllerKind.HUMAN));
-        Assertions.assertSame(this.move, units.getIdleOrder(worker, ControllerKind.COMPUTER));
-        Assertions.assertNull(units.getIdleOrder(worker, ControllerKind.NEUTRAL));
-        Assertions.assertEquals(TypeRegistry.NO_INDEX, units.getIdleOrderIndex(units.indexOf(worker), ControllerKind.OBSERVER));
+        Assertions.assertSame(this.stop, units.get(UnitProperties.IDLE_ORDERS, worker, ControllerKind.HUMAN));
+        Assertions.assertSame(this.move, units.get(UnitProperties.IDLE_ORDERS, worker, ControllerKind.COMPUTER));
+        Assertions.assertNull(units.get(UnitProperties.IDLE_ORDERS, worker, ControllerKind.NEUTRAL));
+        int row = units.indexOf(worker) * ControllerKind.values().length;
 
-        units.setIdleOrder(worker, ControllerKind.NEUTRAL, this.stop);
+        Assertions.assertEquals(TypeRegistry.NO_INDEX, units.getColumn(UnitProperties.IDLE_ORDERS).get(row + ControllerKind.OBSERVER.ordinal()));
 
-        Assertions.assertEquals(definition.getOrderTypes().getTypes().indexOf(this.stop), units.getIdleOrderIndex(units.indexOf(worker), ControllerKind.NEUTRAL));
+        units.set(UnitProperties.IDLE_ORDERS, worker, ControllerKind.NEUTRAL, this.stop);
+
+        Assertions.assertEquals(definition.getTypes(OrderType.KIND).indexOf(this.stop),
+                                units.getColumn(UnitProperties.IDLE_ORDERS).get(row + ControllerKind.NEUTRAL.ordinal()));
     }
 }

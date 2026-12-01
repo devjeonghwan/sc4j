@@ -2,9 +2,10 @@ package org.fogofwarlabs.sc4j.engine.projectile;
 
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
-import org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.WeaponTarget;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
@@ -94,33 +95,33 @@ final class ProjectileLandingTest {
 
         StandardCombatSystem.addColumns(builder);
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
-        builder.getContent().getMotionProfiles().register(this.stone, new MotionProfileDefinition.Builder().setTopSpeed(1024)
-                                                                                                           .setAcceleration(1024)
-                                                                                                           .setTurnRate(127)
-                                                                                                           .build());
-        builder.getContent().getWeaponTypes().register(this.sling, new WeaponDefinition.Builder().setDamage(DAMAGE)
-                                                                                                 .setDamageFactor(1)
-                                                                                                 .setMaximumRange(400)
-                                                                                                 .setProjectile(this.stone)
-                                                                                                 .setHoming(false)
-                                                                                                 .addTarget(WeaponTarget.GROUND)
-                                                                                                 .build());
-        builder.getContent().getWeaponTypes().register(this.mortar, new WeaponDefinition.Builder().setDamage(DAMAGE)
-                                                                                                  .setDamageFactor(1)
-                                                                                                  .setMaximumRange(400)
-                                                                                                  .setProjectile(this.stone)
-                                                                                                  .setHoming(false)
-                                                                                                  .setSplashInnerRadius(20)
-                                                                                                  .setSplashMiddleRadius(20)
-                                                                                                  .setSplashOuterRadius(20)
-                                                                                                  .addTarget(WeaponTarget.GROUND)
+        builder.getContent().register(this.stone, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 1024)
+                                                                                                  .set(MotionProperties.ACCELERATION, 1024)
+                                                                                                  .set(MotionProperties.TURN_RATE, 127)
                                                                                                   .build());
-        builder.getContent().getUnitTypes().register(this.slinger, new UnitDefinition.Builder().setHitPoints(HIT_POINTS).build());
-        builder.getContent().getUnitTypes().register(this.target, new UnitDefinition.Builder().setHitPoints(HIT_POINTS)
-                                                                                              .setCollisionLeft(4)
-                                                                                              .setCollisionUp(4)
-                                                                                              .setCollisionRight(4)
-                                                                                              .setCollisionDown(4)
+        builder.getContent().register(this.sling, new TypeDefinition.Builder<>(WeaponType.KIND).set(WeaponProperties.DAMAGE, DAMAGE)
+                                                                                               .set(WeaponProperties.DAMAGE_FACTOR, 1)
+                                                                                               .set(WeaponProperties.MAXIMUM_RANGE, 400)
+                                                                                               .set(WeaponProperties.PROJECTILE, this.stone)
+                                                                                               .set(WeaponProperties.HOMING, false)
+                                                                                               .add(WeaponProperties.TARGETS, WeaponTarget.GROUND)
+                                                                                               .build());
+        builder.getContent().register(this.mortar, new TypeDefinition.Builder<>(WeaponType.KIND).set(WeaponProperties.DAMAGE, DAMAGE)
+                                                                                                .set(WeaponProperties.DAMAGE_FACTOR, 1)
+                                                                                                .set(WeaponProperties.MAXIMUM_RANGE, 400)
+                                                                                                .set(WeaponProperties.PROJECTILE, this.stone)
+                                                                                                .set(WeaponProperties.HOMING, false)
+                                                                                                .set(WeaponProperties.SPLASH_INNER_RADIUS, 20)
+                                                                                                .set(WeaponProperties.SPLASH_MIDDLE_RADIUS, 20)
+                                                                                                .set(WeaponProperties.SPLASH_OUTER_RADIUS, 20)
+                                                                                                .add(WeaponProperties.TARGETS, WeaponTarget.GROUND)
+                                                                                                .build());
+        builder.getContent().register(this.slinger, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, HIT_POINTS).build());
+        builder.getContent().register(this.target, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, HIT_POINTS)
+                                                                                              .set(UnitProperties.COLLISION_LEFT, 4)
+                                                                                              .set(UnitProperties.COLLISION_UP, 4)
+                                                                                              .set(UnitProperties.COLLISION_RIGHT, 4)
+                                                                                              .set(UnitProperties.COLLISION_DOWN, 4)
                                                                                               .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))

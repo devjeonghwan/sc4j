@@ -7,8 +7,9 @@ import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
-import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -116,7 +117,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
 
     private @Nullable Game game;
     private @Nullable EntityPool<Unit> units;
-    private @Nullable UnitTypeTable unitTypes;
+    private @Nullable TypeTable<UnitType> unitTypes;
     private @Nullable TypeRegistry<ResourceKind> resourceKinds;
     private @Nullable IntColumn resourceKindColumn;
     private @Nullable IntColumn resourceAmounts;
@@ -171,8 +172,8 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
 
         this.game                 = game;
         this.units                = pool;
-        this.unitTypes            = game.getContent().getUnitTypes();
-        this.resourceKinds        = game.getContent().getDefinition().getResourceKinds();
+        this.unitTypes            = game.getContent().getTable(UnitType.KIND);
+        this.resourceKinds        = game.getContent().getDefinition().getTypes(ResourceKind.KIND);
         this.resourceKindColumn   = pool.getColumn(RESOURCE_KIND);
         this.resourceAmounts      = pool.getColumn(RESOURCE_AMOUNT);
         this.carriedKinds         = pool.getColumn(CARRIED_KIND);
@@ -414,7 +415,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
      */
     public @Nullable Unit findDropOff(@NotNull Unit worker) {
         EntityPool<Unit> pool = requireAttached(this.units);
-        UnitTypeTable table = requireAttached(this.unitTypes);
+        TypeTable<UnitType> table = requireAttached(this.unitTypes);
         Game attachedGame = requireAttached(this.game);
         ProductionSystem production = attachedGame.hasSystem(ProductionSystem.KEY) ? attachedGame.getProduction() : null;
         Player owner = worker.getOwner();
@@ -428,7 +429,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
         for (Unit candidate = pool.getFirstUsed(); candidate != null; candidate = pool.getNextUsed(candidate)) {
             UnitType type = candidate.getType();
 
-            if (candidate.getOwner() != owner || type == null || !table.hasTrait(type, UnitTrait.RESOURCE_DEPOT) ||
+            if (candidate.getOwner() != owner || type == null || !table.has(UnitProperties.TRAITS, type, UnitTrait.RESOURCE_DEPOT) ||
                 production != null && production.isUnderConstruction(candidate)) {
                 continue;
             }

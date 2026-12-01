@@ -1,7 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.map;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.FactionProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
@@ -13,8 +14,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Puts the units of a map into a new game with the engine production default ({@link StandardProductionSystem#createUnit}): the start units of
- * every player, the preplaced units and the resource containers of the engine map format.
+ * Puts the content settings and the units of a map into a new game with the engine production default
+ * ({@link StandardProductionSystem#createUnit}): the start units of every player, the preplaced units and the resource containers of the engine
+ * map format.
  */
 public final class MapPlacementUtils {
     /**
@@ -23,11 +25,12 @@ public final class MapPlacementUtils {
     private static final int INSTRUCTION_LIMIT = 0;
 
     /**
-     * Places the units of a map, before the first tick, in this order: for a map of the engine format, the resource containers in map order for
+     * Places the units of a map, before the first tick, in this order: for a map of the engine format, its content settings
+     * ({@link StandardMapData#getContentSettings()}), then the resource containers in map order for
      * the neutral player, filled through the harvest system if the game has one; the preplaced units in map order for the players of their slots;
      * then, for every player slot of the setup in ascending order that has a faction and a start location on the map, the faction's town hall at the
-     * start location and each start unit of the faction at the free position nearest to it ({@link FactionDefinition#getTownHall},
-     * {@link FactionDefinition#getStartUnits}). A unit whose slot the game does not have, or that finds no free position, is not placed.
+     * start location and each start unit of the faction at the free position nearest to it ({@link FactionProperties#TOWN_HALL},
+     * {@link FactionProperties#START_UNITS}). A unit whose slot the game does not have, or that finds no free position, is not placed.
      *
      * @param game the game
      * @param map  the map
@@ -39,6 +42,10 @@ public final class MapPlacementUtils {
         }
 
         StandardMapData data = map.getModData() instanceof StandardMapData standard ? standard : null;
+
+        if (data != null) {
+            data.getContentSettings().apply(game.getContent());
+        }
 
         if (data != null && data.getNeutralSlotIndex() < game.getPlayerCount()) {
             HarvestSystem harvest = game.hasSystem(HarvestSystem.KEY) ? game.getModSystem(HarvestSystem.KEY) : null;
@@ -67,14 +74,14 @@ public final class MapPlacementUtils {
                 continue;
             }
 
-            FactionDefinition definition = game.getContent().getDefinition().getFactions().getDefinition(faction);
-            UnitType townHall = definition.getTownHall();
+            TypeDefinition<Faction> definition = game.getContent().getDefinition().getDefinition(faction);
+            UnitType townHall = definition.get(FactionProperties.TOWN_HALL);
 
             if (townHall != null) {
                 production.createUnit(game.getPlayer(slot.getSlotIndex()), townHall, start.getX(), start.getY(), INSTRUCTION_LIMIT);
             }
 
-            for (UnitType startUnit : definition.getStartUnits()) {
+            for (UnitType startUnit : definition.get(FactionProperties.START_UNITS)) {
                 production.createUnit(game.getPlayer(slot.getSlotIndex()), startUnit, start.getX(), start.getY(), INSTRUCTION_LIMIT);
             }
         }

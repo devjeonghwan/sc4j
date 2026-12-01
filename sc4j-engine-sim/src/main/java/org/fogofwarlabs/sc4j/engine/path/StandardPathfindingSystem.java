@@ -1,8 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.path;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
-import org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
@@ -107,7 +108,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
     private @Nullable WalkClearance clearance;
     private @Nullable GridPathSearch search;
     private @Nullable EntityPool<Unit> units;
-    private @Nullable UnitTypeTable unitTypes;
+    private @Nullable TypeTable<UnitType> unitTypes;
     private @Nullable GameClock clock;
     private int arrivalDistance;
     private int lookaheadDistance;
@@ -204,7 +205,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
         this.clearance         = attachedClearance;
         this.search            = new GridPathSearch(attachedClearance);
         this.units             = game.getUnits();
-        this.unitTypes         = game.getContent().getUnitTypes();
+        this.unitTypes         = game.getContent().getTable(UnitType.KIND);
         this.clock             = game.getClock();
         this.arrivalDistance   = Math.max(1, attachedClearance.getCellSize() / ARRIVAL_DIVISOR);
         this.lookaheadDistance = attachedClearance.getCellSize() * LOOKAHEAD_CELLS;
@@ -695,10 +696,10 @@ public final class StandardPathfindingSystem implements PathfindingSystem, State
             return false;
         }
 
-        UnitTypeTable table = requireAttached(this.unitTypes);
+        TypeTable<UnitType> table = requireAttached(this.unitTypes);
 
-        return (table.hasTrait(type, UnitTrait.BUILDING) || table.hasTrait(type, UnitTrait.RESOURCE_CONTAINER)) &&
-               !table.hasTrait(type, UnitTrait.FLYER);
+        return (table.has(UnitProperties.TRAITS, type, UnitTrait.BUILDING) || table.has(UnitProperties.TRAITS, type, UnitTrait.RESOURCE_CONTAINER)) &&
+               !table.has(UnitProperties.TRAITS, type, UnitTrait.FLYER);
     }
 
     private int getWaypointX(int slot, int index) {

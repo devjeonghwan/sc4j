@@ -7,11 +7,25 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class UnitType extends ContentType {
     /**
+     * The kind of the unit types.
+     */
+    public static final @NotNull ContentKind<UnitType> KIND = new ContentKind<>("units", UnitType::new);
+
+    /**
      * Creates a {@link UnitType} instance.
      *
      * @param id the content id
      */
     public UnitType(@NotNull ContentId id) {
         super(id);
+    }
+
+
+    /**
+     * @return the kind of the unit types, {@link #KIND}
+     */
+    @Override
+    public @NotNull ContentKind<UnitType> getKind() {
+        return KIND;
     }
 }

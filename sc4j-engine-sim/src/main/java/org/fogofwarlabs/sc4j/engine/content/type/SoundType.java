@@ -7,11 +7,25 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class SoundType extends ContentType {
     /**
+     * The kind of the sound types.
+     */
+    public static final @NotNull ContentKind<SoundType> KIND = new ContentKind<>("sounds", SoundType::new);
+
+    /**
      * Creates a {@link SoundType} instance.
      *
      * @param id the content id
      */
     public SoundType(@NotNull ContentId id) {
         super(id);
+    }
+
+
+    /**
+     * @return the kind of the sound types, {@link #KIND}
+     */
+    @Override
+    public @NotNull ContentKind<SoundType> getKind() {
+        return KIND;
     }
 }

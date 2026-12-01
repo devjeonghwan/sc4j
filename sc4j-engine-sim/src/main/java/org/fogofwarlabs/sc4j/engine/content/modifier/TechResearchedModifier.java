@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.content.modifier;
 
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.type.TechType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -41,7 +42,7 @@ public final class TechResearchedModifier implements StatModifier {
      */
     @Override
     public int apply(@NotNull GameContent content, @NotNull Player player, @Nullable UnitType unitType, @Nullable WeaponType weaponType, int value) {
-        if (!this.unitTypes.contains(unitType) || !content.getProgress().isTechResearched(player, this.tech)) {
+        if (!this.unitTypes.contains(unitType) || !content.getPlayerTable(TechType.KIND).get(PlayerProperties.TECH_RESEARCHED, player, this.tech)) {
             return value;
         }
 

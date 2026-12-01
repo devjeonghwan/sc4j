@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.visibility;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.type.Stat;
@@ -253,7 +254,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
             return 0;
         }
 
-        int sightRange = attachedContent.getUnitTypes().getSightRange(type);
+        int sightRange = attachedContent.getTable(UnitType.KIND).get(UnitProperties.SIGHT_RANGE, type);
         Player owner = unit.getOwner();
 
         return owner != null ? attachedContent.applyModifiers(Stat.SIGHT_RANGE, owner, type, null, sightRange) : sightRange;
@@ -348,7 +349,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
             Player owner = detector.getOwner();
 
             if (type == null || owner == null || owner.getIndex() >= this.allies.length ||
-                !attachedContent.getUnitTypes().hasTrait(type, UnitTrait.DETECTOR) ||
+                !attachedContent.getTable(UnitType.KIND).has(UnitProperties.TRAITS, type, UnitTrait.DETECTOR) ||
                 production != null && production.isUnderConstruction(detector)) {
                 continue;
             }

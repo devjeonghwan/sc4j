@@ -4,12 +4,12 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
-import org.fogofwarlabs.sc4j.engine.content.definition.ImageDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.SoundDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.ImageProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.ImageType;
-import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
 import org.fogofwarlabs.sc4j.engine.map.TilesetLegend;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
@@ -233,28 +233,29 @@ public final class StandardPack implements ResourceProvider, Closeable {
     }
 
     /**
-     * Reads the content definitions file of the pack: its resource kinds, motion profiles, weapon types, factions and unit types with their
-     * definitions and declarative requirements, as new types the mod registers ({@link PackContent#register}). Each call reads the file again
-     * and creates new types.
+     * Reads the content definitions file of the pack, driven by a content schema: the types of every kind the file declares, with their
+     * definitions, and the declarative requirements, as new types the mod registers ({@link PackContent#register}). A content id the file does
+     * not declare may name a type registered in the schema before. Each call reads the file again and creates new types.
      *
-     * @param orderTypes the order types of the mod that a unit definition may name as its idle order, by their content ids
+     * @param schema the kinds and properties of the mod's content, usually its open content registry
      * @return the content
-     * @throws IOException if the pack has no content definitions file, or the file cannot be read, is not a content file of the format or names a missing type
+     * @throws IOException if the pack has no content definitions file, or the file cannot be read, is not a content file of the format or names a
+     *                     missing type
      */
-    public @NotNull PackContent readContent(@NotNull List<@NotNull OrderType> orderTypes) throws IOException {
+    public @NotNull PackContent readContent(@NotNull ContentSchema schema) throws IOException {
         String path = this.manifest.getContent();
 
         if (path == null) {
             throw Exceptions.newIOException("The pack {0} has no content definitions file.", this.source.getLocation());
         }
 
-        return PackContentReader.read(this.source.read(path), this.source.getLocation() + "!" + path, this.manifest.getNamespace(), orderTypes);
+        return PackContentReader.read(this.source.read(path), this.source.getLocation() + "!" + path, this.manifest.getNamespace(), schema);
     }
 
 
     /**
      * Registers the animations of the pack in a content registry: the animation library ({@link #loadAnimations}), the sound types with
-     * default definitions and the image types, each with the animation set of its own content id. A mod calls it once, before the content
+     * default values and the image types, each with the animation set of its own content id. A mod calls it once, before the content
      * is built; the order of the types is free, since every reference names a content id.
      *
      * @param registry the content registry of the mod's games
@@ -262,26 +263,24 @@ public final class StandardPack implements ResourceProvider, Closeable {
      * @throws IllegalStateException if the registry is closed or a type is already registered
      */
     public void registerAnimations(@NotNull ContentRegistry registry) throws IOException {
-        registry.setAnimations(this.loadAnimations());
+        AnimationLibrary library = this.loadAnimations();
+
+        registry.setAnimations(library);
 
         for (SoundType sound : this.soundTypes) {
-            registry.getSoundTypes().register(sound, new SoundDefinition.Builder().build());
+            registry.register(sound);
         }
 
         for (ImageType image : this.imageTypes) {
-            registry.getImageTypes().register(image, new ImageDefinition.Builder().setAnimationSet(image.getId()).build());
+            TypeDefinition<ImageType> definition = new TypeDefinition.Builder<>(ImageType.KIND).set(ImageProperties.ANIMATION_SET,
+                                                                                                   library.getSets().get(image.getId()))
+                                                                                              .build();
+
+            registry.register(image, definition);
         }
     }
 
 
-    /**
-     * Loads a sprite sheet.
-     *
-     * @param key the key of the sprite sheet
-     * @return the sprite sheet
-     * @throws ResourceNotFoundException if the provider has no sprite sheet under the key
-     * @throws IOException               if the sprite sheet cannot be read
-     */
     @Override
     public @NotNull SpriteSheet loadSpriteSheet(@NotNull ResourceKey key) throws IOException {
         String path = this.manifest.findSpriteSheet(key);

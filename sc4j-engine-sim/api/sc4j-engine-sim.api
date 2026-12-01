@@ -53,6 +53,8 @@ public final class org.fogofwarlabs.sc4j.engine.animation.AnimationProgram exten
   public org.fogofwarlabs.sc4j.engine.animation.AnimationLabel findLabel(java.lang.String);
   public org.fogofwarlabs.sc4j.engine.animation.AnimationProgram(org.fogofwarlabs.sc4j.engine.content.type.ContentId, java.util.List<org.fogofwarlabs.sc4j.engine.animation.AnimationInstruction>, java.util.List<org.fogofwarlabs.sc4j.engine.animation.AnimationLabel>);
   public org.fogofwarlabs.sc4j.engine.animation.AnimationProgram(org.fogofwarlabs.sc4j.engine.content.type.ContentId, java.util.List<org.fogofwarlabs.sc4j.engine.animation.AnimationInstruction>, java.util.List<org.fogofwarlabs.sc4j.engine.animation.AnimationLabel>, int[]);
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.animation.AnimationProgram> getKind();
+  public static final org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.animation.AnimationProgram> KIND;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.animation.AnimationSet extends org.fogofwarlabs.sc4j.engine.content.type.ContentType {
@@ -61,7 +63,9 @@ public final class org.fogofwarlabs.sc4j.engine.animation.AnimationSet extends o
   public int getStartPosition(org.fogofwarlabs.sc4j.engine.content.type.AnimationKind);
   public org.fogofwarlabs.sc4j.engine.animation.AnimationProgram getProgram(org.fogofwarlabs.sc4j.engine.content.type.AnimationKind);
   public org.fogofwarlabs.sc4j.engine.content.type.AnimationKind getKind(int);
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.animation.AnimationSet> getKind();
   public static final int NO_START_POSITION = -1;
+  public static final org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.animation.AnimationSet> KIND;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.animation.AnimationSet$Builder {
@@ -322,6 +326,7 @@ public abstract class org.fogofwarlabs.sc4j.engine.column.Column {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.column.ColumnKey<C extends org.fogofwarlabs.sc4j.engine.column.Column> {
+  public C createColumn(int);
   public java.lang.Class<C> getColumnType();
   public java.lang.String getName();
   public java.lang.String toString();
@@ -634,148 +639,111 @@ public interface org.fogofwarlabs.sc4j.engine.content.combat.DamageLayer {
   public abstract void setPoints(org.fogofwarlabs.sc4j.engine.entity.Unit, int);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.content.definition.ImageDefinition {
-  public boolean isClickable();
-  public boolean isTurning();
-  public org.fogofwarlabs.sc4j.engine.content.type.ContentId getAnimationSet();
+public final class org.fogofwarlabs.sc4j.engine.content.definition.FactionProperties {
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ReferenceListProperty<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind> RESOURCE_KINDS;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ReferenceListProperty<org.fogofwarlabs.sc4j.engine.content.type.UnitType> START_UNITS;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty<org.fogofwarlabs.sc4j.engine.content.type.UnitType> SUPPLY_PROVIDER;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty<org.fogofwarlabs.sc4j.engine.content.type.UnitType> TOWN_HALL;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty<org.fogofwarlabs.sc4j.engine.content.type.UnitType> WORKER;
+  public static java.util.List<org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>> getProperties();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.content.definition.ImageDefinition$Builder {
-  public org.fogofwarlabs.sc4j.engine.content.definition.ImageDefinition build();
-  public org.fogofwarlabs.sc4j.engine.content.definition.ImageDefinition$Builder setAnimationSet(org.fogofwarlabs.sc4j.engine.content.type.ContentId);
-  public org.fogofwarlabs.sc4j.engine.content.definition.ImageDefinition$Builder setClickable(boolean);
-  public org.fogofwarlabs.sc4j.engine.content.definition.ImageDefinition$Builder setTurning(boolean);
-  public org.fogofwarlabs.sc4j.engine.content.definition.ImageDefinition$Builder();
+public final class org.fogofwarlabs.sc4j.engine.content.definition.ImageProperties {
+  public static final org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty CLICKABLE;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty TURNING;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty<org.fogofwarlabs.sc4j.engine.animation.AnimationSet> ANIMATION_SET;
+  public static java.util.List<org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>> getProperties();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition {
-  public boolean isAcceleratingTurn();
-  public int getAcceleration();
-  public int getStoppingDistance();
-  public int getTopSpeed();
-  public int getTurnRate();
-  public org.fogofwarlabs.sc4j.engine.content.type.SpriteType getSprite();
+public final class org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties {
+  public static final org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty ACCELERATING_TURN;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty ACCELERATION;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty STOPPING_DISTANCE;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty TOP_SPEED;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty TURN_RATE;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty<org.fogofwarlabs.sc4j.engine.content.type.SpriteType> SPRITE;
+  public static java.util.List<org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>> getProperties();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition$Builder {
-  public org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition build();
-  public org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition$Builder setAcceleratingTurn(boolean);
-  public org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition$Builder setAcceleration(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition$Builder setSprite(org.fogofwarlabs.sc4j.engine.content.type.SpriteType);
-  public org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition$Builder setStoppingDistance(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition$Builder setTopSpeed(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition$Builder setTurnRate(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition$Builder();
+public final class org.fogofwarlabs.sc4j.engine.content.definition.OrderProperties {
+  public static final org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty INTERRUPTIBLE;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty QUEUEABLE;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty<org.fogofwarlabs.sc4j.engine.content.type.TechType> TECH;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty<org.fogofwarlabs.sc4j.engine.content.type.WeaponType> WEAPON;
+  public static java.util.List<org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>> getProperties();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition {
-  public boolean isInterruptible();
-  public boolean isQueueable();
-  public org.fogofwarlabs.sc4j.engine.content.type.TechType getTech();
-  public org.fogofwarlabs.sc4j.engine.content.type.WeaponType getWeapon();
+public final class org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties {
+  public static final org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty TECH_AVAILABLE;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty TECH_RESEARCHED;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty UNIT_AVAILABLE;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty COMPLETED_UNIT_COUNT;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty MAXIMUM_UPGRADE_LEVEL;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty UNIT_COUNT;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty UPGRADE_LEVEL;
 }
 
-public final class org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition$Builder {
-  public org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition build();
-  public org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition$Builder setInterruptible(boolean);
-  public org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition$Builder setQueueable(boolean);
-  public org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition$Builder setTech(org.fogofwarlabs.sc4j.engine.content.type.TechType);
-  public org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition$Builder setWeapon(org.fogofwarlabs.sc4j.engine.content.type.WeaponType);
-  public org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition$Builder();
+public final class org.fogofwarlabs.sc4j.engine.content.definition.SoundProperties {
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty PRIORITY;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty VOLUME;
+  public static java.util.List<org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>> getProperties();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.content.definition.SoundDefinition {
-  public int getPriority();
-  public int getVolume();
+public final class org.fogofwarlabs.sc4j.engine.content.definition.SpriteProperties {
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty SELECTION_SIZE;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty<org.fogofwarlabs.sc4j.engine.content.type.ImageType> IMAGE;
+  public static java.util.List<org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>> getProperties();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.content.definition.SoundDefinition$Builder {
-  public org.fogofwarlabs.sc4j.engine.content.definition.SoundDefinition build();
-  public org.fogofwarlabs.sc4j.engine.content.definition.SoundDefinition$Builder setPriority(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.SoundDefinition$Builder setVolume(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.SoundDefinition$Builder();
+public final class org.fogofwarlabs.sc4j.engine.content.definition.TechProperties {
+  public static final org.fogofwarlabs.sc4j.engine.content.property.CostProperty COST;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty ENERGY_COST;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty RESEARCH_TIME;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty<org.fogofwarlabs.sc4j.engine.content.type.Faction> FACTION;
+  public static java.util.List<org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>> getProperties();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.content.definition.SpriteDefinition {
-  public int getSelectionSize();
-  public org.fogofwarlabs.sc4j.engine.content.type.ImageType getImage();
+public final class org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition<T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> {
+  public <V> V get(org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<V>);
+  public boolean has(org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>);
+  public java.util.List<org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>> getProperties();
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentKind<T> getKind();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.content.definition.SpriteDefinition$Builder {
-  public org.fogofwarlabs.sc4j.engine.content.definition.SpriteDefinition build();
-  public org.fogofwarlabs.sc4j.engine.content.definition.SpriteDefinition$Builder setImage(org.fogofwarlabs.sc4j.engine.content.type.ImageType);
-  public org.fogofwarlabs.sc4j.engine.content.definition.SpriteDefinition$Builder setSelectionSize(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.SpriteDefinition$Builder();
+public final class org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition$Builder<T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> {
+  public <G extends java.lang.Enum<G>> org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition$Builder<T> add(org.fogofwarlabs.sc4j.engine.content.property.TagSetProperty<G>, G);
+  public <K extends java.lang.Enum<K>, R extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition$Builder<T> put(org.fogofwarlabs.sc4j.engine.content.property.KeyedReferenceProperty<K, R>, K, R);
+  public <R extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition$Builder<T> add(org.fogofwarlabs.sc4j.engine.content.property.ReferenceListProperty<R>, R);
+  public <V> org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition$Builder<T> set(org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<V>, V);
+  public org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition$Builder(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<T>);
+  public org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition<T> build();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.content.definition.TechDefinition {
-  public int getEnergyCost();
-  public int getResearchTime();
-  public org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost getCost();
-  public org.fogofwarlabs.sc4j.engine.content.type.Faction getFaction();
-}
-
-public final class org.fogofwarlabs.sc4j.engine.content.definition.TechDefinition$Builder {
-  public org.fogofwarlabs.sc4j.engine.content.definition.TechDefinition build();
-  public org.fogofwarlabs.sc4j.engine.content.definition.TechDefinition$Builder setCost(org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost);
-  public org.fogofwarlabs.sc4j.engine.content.definition.TechDefinition$Builder setEnergyCost(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.TechDefinition$Builder setFaction(org.fogofwarlabs.sc4j.engine.content.type.Faction);
-  public org.fogofwarlabs.sc4j.engine.content.definition.TechDefinition$Builder setResearchTime(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.TechDefinition$Builder();
-}
-
-public final class org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition {
-  public int getArmor();
-  public int getBuildTime();
-  public int getCollisionDown();
-  public int getCollisionLeft();
-  public int getCollisionRight();
-  public int getCollisionUp();
-  public int getHitPoints();
-  public int getPlacementHeight();
-  public int getPlacementWidth();
-  public int getSightRange();
-  public int getSpaceProvided();
-  public int getSpaceRequired();
-  public int getSupplyProvided();
-  public int getSupplyRequired();
-  public int getTargetAcquisitionRange();
-  public int getTraits();
-  public org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost getCost();
-  public org.fogofwarlabs.sc4j.engine.content.type.Faction getFaction();
-  public org.fogofwarlabs.sc4j.engine.content.type.MotionProfile getMotionProfile();
-  public org.fogofwarlabs.sc4j.engine.content.type.OrderType getIdleOrder(org.fogofwarlabs.sc4j.engine.game.ControllerKind);
-  public org.fogofwarlabs.sc4j.engine.content.type.UpgradeType getArmorUpgrade();
-  public org.fogofwarlabs.sc4j.engine.content.type.WeaponType getAirWeapon();
-  public org.fogofwarlabs.sc4j.engine.content.type.WeaponType getGroundWeapon();
-}
-
-public final class org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition$Builder {
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition build();
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition$Builder addTrait(org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition$Builder setAirWeapon(org.fogofwarlabs.sc4j.engine.content.type.WeaponType);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition$Builder setArmor(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition$Builder setArmorUpgrade(org.fogofwarlabs.sc4j.engine.content.type.UpgradeType);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition$Builder setBuildTime(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition$Builder setCollisionDown(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition$Builder setCollisionLeft(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition$Builder setCollisionRight(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition$Builder setCollisionUp(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition$Builder setCost(org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition$Builder setFaction(org.fogofwarlabs.sc4j.engine.content.type.Faction);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition$Builder setGroundWeapon(org.fogofwarlabs.sc4j.engine.content.type.WeaponType);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition$Builder setHitPoints(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition$Builder setIdleOrder(org.fogofwarlabs.sc4j.engine.game.ControllerKind, org.fogofwarlabs.sc4j.engine.content.type.OrderType);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition$Builder setMotionProfile(org.fogofwarlabs.sc4j.engine.content.type.MotionProfile);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition$Builder setPlacementHeight(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition$Builder setPlacementWidth(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition$Builder setSightRange(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition$Builder setSpaceProvided(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition$Builder setSpaceRequired(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition$Builder setSupplyProvided(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition$Builder setSupplyRequired(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition$Builder setTargetAcquisitionRange(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition$Builder();
+public final class org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties {
+  public static final org.fogofwarlabs.sc4j.engine.content.property.CostProperty COST;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty ARMOR;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty BUILD_TIME;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty COLLISION_DOWN;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty COLLISION_LEFT;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty COLLISION_RIGHT;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty COLLISION_UP;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty HIT_POINTS;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty PLACEMENT_HEIGHT;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty PLACEMENT_WIDTH;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty SIGHT_RANGE;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty SPACE_PROVIDED;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty SPACE_REQUIRED;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty SUPPLY_PROVIDED;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty SUPPLY_REQUIRED;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty TARGET_ACQUISITION_RANGE;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.KeyedReferenceProperty<org.fogofwarlabs.sc4j.engine.game.ControllerKind, org.fogofwarlabs.sc4j.engine.content.type.OrderType> IDLE_ORDERS;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty<org.fogofwarlabs.sc4j.engine.content.type.Faction> FACTION;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty<org.fogofwarlabs.sc4j.engine.content.type.MotionProfile> MOTION_PROFILE;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty<org.fogofwarlabs.sc4j.engine.content.type.UpgradeType> ARMOR_UPGRADE;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty<org.fogofwarlabs.sc4j.engine.content.type.WeaponType> AIR_WEAPON;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty<org.fogofwarlabs.sc4j.engine.content.type.WeaponType> GROUND_WEAPON;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.TagSetProperty<org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait> TRAITS;
+  public static java.util.List<org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>> getProperties();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait> {
@@ -791,60 +759,32 @@ public final class org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait ext
   public static org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait[] values();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.content.definition.UpgradeDefinition {
-  public int getBaseTime();
-  public int getMaximumLevel();
-  public int getTimeFactor();
-  public org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost getBaseCost();
-  public org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost getCostFactor();
-  public org.fogofwarlabs.sc4j.engine.content.type.Faction getFaction();
+public final class org.fogofwarlabs.sc4j.engine.content.definition.UpgradeProperties {
+  public static final org.fogofwarlabs.sc4j.engine.content.property.CostProperty BASE_COST;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.CostProperty COST_FACTOR;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty BASE_TIME;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty MAXIMUM_LEVEL;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty TIME_FACTOR;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty<org.fogofwarlabs.sc4j.engine.content.type.Faction> FACTION;
+  public static java.util.List<org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>> getProperties();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.content.definition.UpgradeDefinition$Builder {
-  public org.fogofwarlabs.sc4j.engine.content.definition.UpgradeDefinition build();
-  public org.fogofwarlabs.sc4j.engine.content.definition.UpgradeDefinition$Builder setBaseCost(org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UpgradeDefinition$Builder setBaseTime(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UpgradeDefinition$Builder setCostFactor(org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UpgradeDefinition$Builder setFaction(org.fogofwarlabs.sc4j.engine.content.type.Faction);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UpgradeDefinition$Builder setMaximumLevel(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UpgradeDefinition$Builder setTimeFactor(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.UpgradeDefinition$Builder();
-}
-
-public final class org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition {
-  public boolean isHoming();
-  public int getCooldown();
-  public int getDamage();
-  public int getDamageBonus();
-  public int getDamageFactor();
-  public int getMaximumRange();
-  public int getMinimumRange();
-  public int getSplashInnerRadius();
-  public int getSplashMiddleRadius();
-  public int getSplashOuterRadius();
-  public int getTargets();
-  public org.fogofwarlabs.sc4j.engine.content.type.DamageKind getDamageKind();
-  public org.fogofwarlabs.sc4j.engine.content.type.MotionProfile getProjectile();
-  public org.fogofwarlabs.sc4j.engine.content.type.UpgradeType getUpgrade();
-}
-
-public final class org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition$Builder {
-  public org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition build();
-  public org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition$Builder addTarget(org.fogofwarlabs.sc4j.engine.content.definition.WeaponTarget);
-  public org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition$Builder setCooldown(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition$Builder setDamage(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition$Builder setDamageBonus(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition$Builder setDamageFactor(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition$Builder setDamageKind(org.fogofwarlabs.sc4j.engine.content.type.DamageKind);
-  public org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition$Builder setHoming(boolean);
-  public org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition$Builder setMaximumRange(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition$Builder setMinimumRange(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition$Builder setProjectile(org.fogofwarlabs.sc4j.engine.content.type.MotionProfile);
-  public org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition$Builder setSplashInnerRadius(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition$Builder setSplashMiddleRadius(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition$Builder setSplashOuterRadius(int);
-  public org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition$Builder setUpgrade(org.fogofwarlabs.sc4j.engine.content.type.UpgradeType);
-  public org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition$Builder();
+public final class org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties {
+  public static final org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty HOMING;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty COOLDOWN;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty DAMAGE;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty DAMAGE_BONUS;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty DAMAGE_FACTOR;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty MAXIMUM_RANGE;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty MINIMUM_RANGE;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty SPLASH_INNER_RADIUS;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty SPLASH_MIDDLE_RADIUS;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty SPLASH_OUTER_RADIUS;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty<org.fogofwarlabs.sc4j.engine.content.type.DamageKind> DAMAGE_KIND;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty<org.fogofwarlabs.sc4j.engine.content.type.MotionProfile> PROJECTILE;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty<org.fogofwarlabs.sc4j.engine.content.type.UpgradeType> UPGRADE;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.TagSetProperty<org.fogofwarlabs.sc4j.engine.content.definition.WeaponTarget> TARGETS;
+  public static java.util.List<org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>> getProperties();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.content.definition.WeaponTarget extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.content.definition.WeaponTarget> {
@@ -872,24 +812,6 @@ public final class org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost$Bui
   public org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost$Builder();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition {
-  public java.util.List<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind> getResourceKinds();
-  public java.util.List<org.fogofwarlabs.sc4j.engine.content.type.UnitType> getStartUnits();
-  public org.fogofwarlabs.sc4j.engine.content.type.UnitType getSupplyProvider();
-  public org.fogofwarlabs.sc4j.engine.content.type.UnitType getTownHall();
-  public org.fogofwarlabs.sc4j.engine.content.type.UnitType getWorker();
-}
-
-public final class org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition$Builder {
-  public org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition build();
-  public org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition$Builder addResourceKind(org.fogofwarlabs.sc4j.engine.content.type.ResourceKind);
-  public org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition$Builder addStartUnit(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition$Builder setSupplyProvider(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition$Builder setTownHall(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition$Builder setWorker(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition$Builder();
-}
-
 public final class org.fogofwarlabs.sc4j.engine.content.modifier.ArmorUpgradeModifier implements org.fogofwarlabs.sc4j.engine.content.modifier.StatModifier {
   public int apply(org.fogofwarlabs.sc4j.engine.content.table.GameContent, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.content.type.WeaponType, int);
   public org.fogofwarlabs.sc4j.engine.content.modifier.ArmorUpgradeModifier(int);
@@ -914,70 +836,158 @@ public final class org.fogofwarlabs.sc4j.engine.content.modifier.WeaponDamageUpg
   public org.fogofwarlabs.sc4j.engine.content.modifier.WeaponDamageUpgradeModifier();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition implements org.fogofwarlabs.sc4j.engine.content.type.TypeResolver {
-  public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry<T> getTypes(java.lang.Class<T>);
-  public java.util.List<org.fogofwarlabs.sc4j.engine.content.registry.TypeColumn<?>> getColumns(org.fogofwarlabs.sc4j.engine.content.registry.TableKind);
-  public java.util.List<org.fogofwarlabs.sc4j.engine.content.registry.TypeColumn<?>> getPlayerColumns(org.fogofwarlabs.sc4j.engine.content.registry.TableKind);
-  public org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary getAnimations();
-  public org.fogofwarlabs.sc4j.engine.content.modifier.StatModifier[] getModifiers(org.fogofwarlabs.sc4j.engine.content.type.Stat);
-  public org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry<org.fogofwarlabs.sc4j.engine.content.type.Faction, org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition> getFactions();
-  public org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry<org.fogofwarlabs.sc4j.engine.content.type.ImageType, org.fogofwarlabs.sc4j.engine.content.definition.ImageDefinition> getImageTypes();
-  public org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry<org.fogofwarlabs.sc4j.engine.content.type.MotionProfile, org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition> getMotionProfiles();
-  public org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry<org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition> getOrderTypes();
-  public org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry<org.fogofwarlabs.sc4j.engine.content.type.SoundType, org.fogofwarlabs.sc4j.engine.content.definition.SoundDefinition> getSoundTypes();
-  public org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry<org.fogofwarlabs.sc4j.engine.content.type.SpriteType, org.fogofwarlabs.sc4j.engine.content.definition.SpriteDefinition> getSpriteTypes();
-  public org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry<org.fogofwarlabs.sc4j.engine.content.type.TechType, org.fogofwarlabs.sc4j.engine.content.definition.TechDefinition> getTechTypes();
-  public org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry<org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition> getUnitTypes();
-  public org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry<org.fogofwarlabs.sc4j.engine.content.type.UpgradeType, org.fogofwarlabs.sc4j.engine.content.definition.UpgradeDefinition> getUpgradeTypes();
-  public org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry<org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition> getWeaponTypes();
-  public org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry<org.fogofwarlabs.sc4j.engine.content.type.DamageKind> getDamageKinds();
-  public org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind> getResourceKinds();
-  public org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry<org.fogofwarlabs.sc4j.engine.content.type.Stat> getStats();
+public final class org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty extends org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<java.lang.Boolean> {
+  public java.lang.Boolean getDefaultValue();
+  public java.lang.Boolean readJson(java.lang.Object, java.lang.String, org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext) throws java.io.IOException;
+  public java.lang.Object getDefaultValue();
+  public java.lang.Object readJson(java.lang.Object, java.lang.String, org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.column.BooleanColumn createColumn(int, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+  public org.fogofwarlabs.sc4j.engine.column.Column createColumn(int, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+  public org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty(java.lang.String, boolean);
+  public void writeValue(org.fogofwarlabs.sc4j.engine.column.Column, int, java.lang.Boolean, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+  public void writeValue(org.fogofwarlabs.sc4j.engine.column.Column, int, java.lang.Object, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry {
-  public <C extends org.fogofwarlabs.sc4j.engine.column.Column> void addColumn(org.fogofwarlabs.sc4j.engine.content.registry.TableKind, org.fogofwarlabs.sc4j.engine.column.ColumnKey<C>, org.fogofwarlabs.sc4j.engine.content.registry.TypeColumnInitializer<? super C>);
-  public <C extends org.fogofwarlabs.sc4j.engine.column.Column> void addPlayerColumn(org.fogofwarlabs.sc4j.engine.content.registry.TableKind, org.fogofwarlabs.sc4j.engine.column.ColumnKey<C>, org.fogofwarlabs.sc4j.engine.content.registry.TypeColumnInitializer<? super C>);
+public final class org.fogofwarlabs.sc4j.engine.content.property.CostProperty extends org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost> {
+  public int getWidth(org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+  public java.lang.Object getDefaultValue();
+  public java.lang.Object readJson(java.lang.Object, java.lang.String, org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.column.Column createColumn(int, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+  public org.fogofwarlabs.sc4j.engine.column.IntColumn createColumn(int, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+  public org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost getDefaultValue();
+  public org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost readJson(java.lang.Object, java.lang.String, org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.content.property.CostProperty(java.lang.String);
+  public void writeValue(org.fogofwarlabs.sc4j.engine.column.Column, int, java.lang.Object, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+  public void writeValue(org.fogofwarlabs.sc4j.engine.column.Column, int, org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.content.property.IntProperty extends org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<java.lang.Integer> {
+  public java.lang.Integer getDefaultValue();
+  public java.lang.Integer readJson(java.lang.Object, java.lang.String, org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext) throws java.io.IOException;
+  public java.lang.Object getDefaultValue();
+  public java.lang.Object readJson(java.lang.Object, java.lang.String, org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.column.Column createColumn(int, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+  public org.fogofwarlabs.sc4j.engine.column.IntColumn createColumn(int, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+  public org.fogofwarlabs.sc4j.engine.content.property.IntProperty(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.content.property.IntProperty(java.lang.String, int);
+  public void writeValue(org.fogofwarlabs.sc4j.engine.column.Column, int, java.lang.Integer, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+  public void writeValue(org.fogofwarlabs.sc4j.engine.column.Column, int, java.lang.Object, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.content.property.KeyedReferenceProperty<K extends java.lang.Enum<K>, R extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> extends org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<java.util.Map<K, R>> {
+  public int getWidth(org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+  public java.lang.Object copyValue(java.lang.Object);
+  public java.lang.Object getDefaultValue();
+  public java.lang.Object readJson(java.lang.Object, java.lang.String, org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext) throws java.io.IOException;
+  public java.util.Map<K, R> copyValue(java.util.Map<K, R>);
+  public java.util.Map<K, R> getDefaultValue();
+  public java.util.Map<K, R> readJson(java.lang.Object, java.lang.String, org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.column.Column createColumn(int, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+  public org.fogofwarlabs.sc4j.engine.column.IntColumn createColumn(int, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+  public org.fogofwarlabs.sc4j.engine.content.property.KeyedReferenceProperty(java.lang.String, java.lang.Class<K>, org.fogofwarlabs.sc4j.engine.content.type.ContentKind<R>);
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentKind<R> getReferencedKind();
+  public void writeValue(org.fogofwarlabs.sc4j.engine.column.Column, int, java.lang.Object, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+  public void writeValue(org.fogofwarlabs.sc4j.engine.column.Column, int, java.util.Map<K, R>, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext {
+  public abstract <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> T resolve(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<T>, java.lang.String, java.lang.String) throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.content.property.ReferenceListProperty<R extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> extends org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<java.util.List<R>> {
+  public java.lang.Object copyValue(java.lang.Object);
+  public java.lang.Object getDefaultValue();
+  public java.lang.Object readJson(java.lang.Object, java.lang.String, org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext) throws java.io.IOException;
+  public java.util.List<R> copyValue(java.util.List<R>);
+  public java.util.List<R> getDefaultValue();
+  public java.util.List<R> readJson(java.lang.Object, java.lang.String, org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.column.Column createColumn(int, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+  public org.fogofwarlabs.sc4j.engine.content.property.ReferenceListProperty(java.lang.String, org.fogofwarlabs.sc4j.engine.content.type.ContentKind<R>);
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentKind<R> getReferencedKind();
+  public void writeValue(org.fogofwarlabs.sc4j.engine.column.Column, int, java.lang.Object, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+  public void writeValue(org.fogofwarlabs.sc4j.engine.column.Column, int, java.util.List<R>, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty<R extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> extends org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<R> {
+  public R getDefaultValue();
+  public R readJson(java.lang.Object, java.lang.String, org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext) throws java.io.IOException;
+  public boolean isNullable();
+  public java.lang.Object getDefaultValue();
+  public java.lang.Object readJson(java.lang.Object, java.lang.String, org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.column.Column createColumn(int, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+  public org.fogofwarlabs.sc4j.engine.column.IntColumn createColumn(int, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+  public org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty(java.lang.String, org.fogofwarlabs.sc4j.engine.content.type.ContentKind<R>);
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentKind<R> getReferencedKind();
+  public void writeValue(org.fogofwarlabs.sc4j.engine.column.Column, int, R, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+  public void writeValue(org.fogofwarlabs.sc4j.engine.column.Column, int, java.lang.Object, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.content.property.TagSetProperty<G extends java.lang.Enum<G>> extends org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<java.util.Set<G>> {
+  public int getMask(G);
+  public int getMask(java.util.Set<G>);
+  public java.lang.Object copyValue(java.lang.Object);
+  public java.lang.Object getDefaultValue();
+  public java.lang.Object readJson(java.lang.Object, java.lang.String, org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext) throws java.io.IOException;
+  public java.util.Set<G> copyValue(java.util.Set<G>);
+  public java.util.Set<G> getDefaultValue();
+  public java.util.Set<G> readJson(java.lang.Object, java.lang.String, org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.column.Column createColumn(int, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+  public org.fogofwarlabs.sc4j.engine.column.IntColumn createColumn(int, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+  public org.fogofwarlabs.sc4j.engine.content.property.TagSetProperty(java.lang.String, java.lang.Class<G>);
+  public static final int MAXIMUM_TAG_COUNT = 32;
+  public void writeValue(org.fogofwarlabs.sc4j.engine.column.Column, int, java.lang.Object, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+  public void writeValue(org.fogofwarlabs.sc4j.engine.column.Column, int, java.util.Set<G>, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+}
+
+public abstract class org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<V> {
+  protected org.fogofwarlabs.sc4j.engine.content.property.TypeProperty(java.lang.String);
+  public V copyValue(V);
+  public abstract V getDefaultValue();
+  public abstract V readJson(java.lang.Object, java.lang.String, org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext) throws java.io.IOException;
+  public abstract org.fogofwarlabs.sc4j.engine.column.Column createColumn(int, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+  public abstract void writeValue(org.fogofwarlabs.sc4j.engine.column.Column, int, V, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+  public boolean isNullable();
+  public final java.lang.String getName();
+  public final java.lang.String toString();
+  public int getWidth(org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition implements org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema {
+  public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition<T> getDefinition(T);
+  public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition<T> getDefinition(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<T>, int);
+  public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry<T> getTypes(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<T>);
+  public <V> org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<V> getInitialValues(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<?>, org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<V>);
+  public java.util.List<org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>> getPlayerProperties(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<?>);
+  public java.util.List<org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>> getProperties(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<?>);
+  public java.util.List<org.fogofwarlabs.sc4j.engine.content.type.ContentKind<?>> getKinds();
+  public org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary getAnimations();
+  public org.fogofwarlabs.sc4j.engine.content.modifier.StatModifier[] getModifiers(org.fogofwarlabs.sc4j.engine.content.type.Stat);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry implements org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema {
+  public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> T register(T);
+  public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> T register(T, org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition<T>);
+  public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry<T> getTypes(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<T>);
+  public <V> void addPlayerProperty(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<?>, org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<V>, org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<V>);
+  public java.util.List<org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>> getPlayerProperties(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<?>);
+  public java.util.List<org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>> getProperties(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<?>);
+  public java.util.List<org.fogofwarlabs.sc4j.engine.content.type.ContentKind<?>> getKinds();
   public org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition build();
   public org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry();
-  public org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry<org.fogofwarlabs.sc4j.engine.content.type.Faction, org.fogofwarlabs.sc4j.engine.content.faction.FactionDefinition> getFactions();
-  public org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry<org.fogofwarlabs.sc4j.engine.content.type.ImageType, org.fogofwarlabs.sc4j.engine.content.definition.ImageDefinition> getImageTypes();
-  public org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry<org.fogofwarlabs.sc4j.engine.content.type.MotionProfile, org.fogofwarlabs.sc4j.engine.content.definition.MotionProfileDefinition> getMotionProfiles();
-  public org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry<org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.content.definition.OrderDefinition> getOrderTypes();
-  public org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry<org.fogofwarlabs.sc4j.engine.content.type.SoundType, org.fogofwarlabs.sc4j.engine.content.definition.SoundDefinition> getSoundTypes();
-  public org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry<org.fogofwarlabs.sc4j.engine.content.type.SpriteType, org.fogofwarlabs.sc4j.engine.content.definition.SpriteDefinition> getSpriteTypes();
-  public org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry<org.fogofwarlabs.sc4j.engine.content.type.TechType, org.fogofwarlabs.sc4j.engine.content.definition.TechDefinition> getTechTypes();
-  public org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry<org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition> getUnitTypes();
-  public org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry<org.fogofwarlabs.sc4j.engine.content.type.UpgradeType, org.fogofwarlabs.sc4j.engine.content.definition.UpgradeDefinition> getUpgradeTypes();
-  public org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry<org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition> getWeaponTypes();
-  public org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry<org.fogofwarlabs.sc4j.engine.content.type.DamageKind> getDamageKinds();
-  public org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind> getResourceKinds();
-  public org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry<org.fogofwarlabs.sc4j.engine.content.type.Stat> getStats();
+  public void addKind(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<?>);
   public void addModifier(org.fogofwarlabs.sc4j.engine.content.type.Stat, org.fogofwarlabs.sc4j.engine.content.modifier.StatModifier);
+  public void addPlayerProperty(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<?>, org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>);
+  public void addProperty(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<?>, org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>);
   public void setAnimations(org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.content.registry.TableKind extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.content.registry.TableKind> {
-  public static final org.fogofwarlabs.sc4j.engine.content.registry.TableKind IMAGE;
-  public static final org.fogofwarlabs.sc4j.engine.content.registry.TableKind MOTION_PROFILE;
-  public static final org.fogofwarlabs.sc4j.engine.content.registry.TableKind ORDER;
-  public static final org.fogofwarlabs.sc4j.engine.content.registry.TableKind SOUND;
-  public static final org.fogofwarlabs.sc4j.engine.content.registry.TableKind SPRITE;
-  public static final org.fogofwarlabs.sc4j.engine.content.registry.TableKind TECH;
-  public static final org.fogofwarlabs.sc4j.engine.content.registry.TableKind UNIT;
-  public static final org.fogofwarlabs.sc4j.engine.content.registry.TableKind UPGRADE;
-  public static final org.fogofwarlabs.sc4j.engine.content.registry.TableKind WEAPON;
-  public static org.fogofwarlabs.sc4j.engine.content.registry.TableKind valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.content.registry.TableKind[] values();
-}
-
-public final class org.fogofwarlabs.sc4j.engine.content.registry.TypeColumn<C extends org.fogofwarlabs.sc4j.engine.column.Column> {
-  public org.fogofwarlabs.sc4j.engine.column.ColumnKey<C> getKey();
-  public void initialize(org.fogofwarlabs.sc4j.engine.column.ColumnTable);
-}
-
-public interface org.fogofwarlabs.sc4j.engine.content.registry.TypeColumnInitializer<C extends org.fogofwarlabs.sc4j.engine.column.Column> {
-  public abstract void initialize(C);
+public interface org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema extends org.fogofwarlabs.sc4j.engine.content.type.TypeResolver {
+  public abstract java.util.List<org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>> getPlayerProperties(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<?>);
+  public abstract java.util.List<org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>> getProperties(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<?>);
+  public abstract java.util.List<org.fogofwarlabs.sc4j.engine.content.type.ContentKind<?>> getKinds();
+  public default org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?> findPlayerProperty(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<?>, java.lang.String);
+  public default org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?> findProperty(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<?>, java.lang.String);
+  public default org.fogofwarlabs.sc4j.engine.content.type.ContentKind<?> findKind(java.lang.String);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.content.requirement.MissingUnitResult implements org.fogofwarlabs.sc4j.engine.content.requirement.RequirementResult {
@@ -1073,20 +1083,25 @@ public final class org.fogofwarlabs.sc4j.engine.content.requirement.declarative.
   public org.fogofwarlabs.sc4j.engine.content.requirement.declarative.UpgradeLevelCondition(org.fogofwarlabs.sc4j.engine.content.type.UpgradeType, int);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.content.table.ContentSettings {
+  public boolean isEmpty();
+  public static final org.fogofwarlabs.sc4j.engine.content.table.ContentSettings EMPTY;
+  public void apply(org.fogofwarlabs.sc4j.engine.content.table.GameContent);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.content.table.ContentSettings$Builder {
+  public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType, V> org.fogofwarlabs.sc4j.engine.content.table.ContentSettings$Builder set(T, org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<V>, V);
+  public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType, V> org.fogofwarlabs.sc4j.engine.content.table.ContentSettings$Builder setPlayer(int, T, org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<V>, V);
+  public org.fogofwarlabs.sc4j.engine.content.table.ContentSettings build();
+  public org.fogofwarlabs.sc4j.engine.content.table.ContentSettings$Builder();
+}
+
 public final class org.fogofwarlabs.sc4j.engine.content.table.GameContent implements org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
+  public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> org.fogofwarlabs.sc4j.engine.content.table.PlayerTable<T> getPlayerTable(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<T>);
+  public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> org.fogofwarlabs.sc4j.engine.content.table.TypeTable<T> getTable(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<T>);
   public int applyModifiers(org.fogofwarlabs.sc4j.engine.content.type.Stat, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.content.type.WeaponType, int);
   public java.util.List<org.fogofwarlabs.sc4j.engine.content.combat.DamageLayer> getDamageLayers(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition getDefinition();
-  public org.fogofwarlabs.sc4j.engine.content.table.ImageTypeTable getImageTypes();
-  public org.fogofwarlabs.sc4j.engine.content.table.MotionProfileTable getMotionProfiles();
-  public org.fogofwarlabs.sc4j.engine.content.table.OrderTypeTable getOrderTypes();
-  public org.fogofwarlabs.sc4j.engine.content.table.PlayerProgressTable getProgress();
-  public org.fogofwarlabs.sc4j.engine.content.table.SoundTypeTable getSoundTypes();
-  public org.fogofwarlabs.sc4j.engine.content.table.SpriteTypeTable getSpriteTypes();
-  public org.fogofwarlabs.sc4j.engine.content.table.TechTypeTable getTechTypes();
-  public org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable getUnitTypes();
-  public org.fogofwarlabs.sc4j.engine.content.table.UpgradeTypeTable getUpgradeTypes();
-  public org.fogofwarlabs.sc4j.engine.content.table.WeaponTypeTable getWeaponTypes();
   public static org.fogofwarlabs.sc4j.engine.content.table.GameContent create(org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition, int);
   public void addDamageLayer(org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.content.combat.DamageLayer);
   public void addModifier(org.fogofwarlabs.sc4j.engine.content.type.Stat, org.fogofwarlabs.sc4j.engine.content.modifier.StatModifier);
@@ -1096,343 +1111,53 @@ public final class org.fogofwarlabs.sc4j.engine.content.table.GameContent implem
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.content.table.ImageTypeTable extends org.fogofwarlabs.sc4j.engine.content.table.TypeTable {
-  public boolean isClickable(int);
-  public boolean isClickable(org.fogofwarlabs.sc4j.engine.content.type.ImageType);
-  public boolean isTurning(int);
-  public boolean isTurning(org.fogofwarlabs.sc4j.engine.content.type.ImageType);
-  public int getAnimationSetIndex(int);
-  public int getAnimationSetIndex(org.fogofwarlabs.sc4j.engine.content.type.ImageType);
-  public org.fogofwarlabs.sc4j.engine.animation.AnimationSet getAnimationSet(org.fogofwarlabs.sc4j.engine.content.type.ImageType);
-  public void setAnimationSet(org.fogofwarlabs.sc4j.engine.content.type.ImageType, org.fogofwarlabs.sc4j.engine.animation.AnimationSet);
-  public void setAnimationSetIndex(int, int);
-  public void setAnimationSetIndex(org.fogofwarlabs.sc4j.engine.content.type.ImageType, int);
-  public void setClickable(int, boolean);
-  public void setClickable(org.fogofwarlabs.sc4j.engine.content.type.ImageType, boolean);
-  public void setTurning(int, boolean);
-  public void setTurning(org.fogofwarlabs.sc4j.engine.content.type.ImageType, boolean);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.content.table.MotionProfileTable extends org.fogofwarlabs.sc4j.engine.content.table.TypeTable {
-  public boolean isAcceleratingTurn(int);
-  public boolean isAcceleratingTurn(org.fogofwarlabs.sc4j.engine.content.type.MotionProfile);
-  public int getAcceleration(int);
-  public int getAcceleration(org.fogofwarlabs.sc4j.engine.content.type.MotionProfile);
-  public int getSpriteIndex(int);
-  public int getStoppingDistance(int);
-  public int getStoppingDistance(org.fogofwarlabs.sc4j.engine.content.type.MotionProfile);
-  public int getTopSpeed(int);
-  public int getTopSpeed(org.fogofwarlabs.sc4j.engine.content.type.MotionProfile);
-  public int getTurnRate(int);
-  public int getTurnRate(org.fogofwarlabs.sc4j.engine.content.type.MotionProfile);
-  public org.fogofwarlabs.sc4j.engine.content.type.SpriteType getSprite(org.fogofwarlabs.sc4j.engine.content.type.MotionProfile);
-  public void setAcceleratingTurn(int, boolean);
-  public void setAcceleratingTurn(org.fogofwarlabs.sc4j.engine.content.type.MotionProfile, boolean);
-  public void setAcceleration(int, int);
-  public void setAcceleration(org.fogofwarlabs.sc4j.engine.content.type.MotionProfile, int);
-  public void setSprite(org.fogofwarlabs.sc4j.engine.content.type.MotionProfile, org.fogofwarlabs.sc4j.engine.content.type.SpriteType);
-  public void setSpriteIndex(int, int);
-  public void setStoppingDistance(int, int);
-  public void setStoppingDistance(org.fogofwarlabs.sc4j.engine.content.type.MotionProfile, int);
-  public void setTopSpeed(int, int);
-  public void setTopSpeed(org.fogofwarlabs.sc4j.engine.content.type.MotionProfile, int);
-  public void setTurnRate(int, int);
-  public void setTurnRate(org.fogofwarlabs.sc4j.engine.content.type.MotionProfile, int);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.content.table.OrderTypeTable extends org.fogofwarlabs.sc4j.engine.content.table.TypeTable {
-  public boolean isInterruptible(int);
-  public boolean isInterruptible(org.fogofwarlabs.sc4j.engine.content.type.OrderType);
-  public boolean isQueueable(int);
-  public boolean isQueueable(org.fogofwarlabs.sc4j.engine.content.type.OrderType);
-  public int getTechIndex(int);
-  public int getWeaponIndex(int);
-  public org.fogofwarlabs.sc4j.engine.content.type.TechType getTech(org.fogofwarlabs.sc4j.engine.content.type.OrderType);
-  public org.fogofwarlabs.sc4j.engine.content.type.WeaponType getWeapon(org.fogofwarlabs.sc4j.engine.content.type.OrderType);
-  public void setInterruptible(int, boolean);
-  public void setInterruptible(org.fogofwarlabs.sc4j.engine.content.type.OrderType, boolean);
-  public void setQueueable(int, boolean);
-  public void setQueueable(org.fogofwarlabs.sc4j.engine.content.type.OrderType, boolean);
-  public void setTech(org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.content.type.TechType);
-  public void setTechIndex(int, int);
-  public void setWeapon(org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.content.type.WeaponType);
-  public void setWeaponIndex(int, int);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.content.table.PlayerProgressTable implements org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
-  public boolean isTechAvailable(int, int);
-  public boolean isTechAvailable(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.TechType);
-  public boolean isTechResearched(int, int);
-  public boolean isTechResearched(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.TechType);
-  public boolean isUnitAvailable(int, int);
-  public boolean isUnitAvailable(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public int getCompletedUnitCount(int, int);
-  public int getCompletedUnitCount(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public int getMaximumUpgradeLevel(int, int);
-  public int getMaximumUpgradeLevel(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.UpgradeType);
+public final class org.fogofwarlabs.sc4j.engine.content.table.PlayerTable<T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> extends org.fogofwarlabs.sc4j.engine.content.table.PropertyTable<T> {
+  public <R extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> R get(org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty<R>, org.fogofwarlabs.sc4j.engine.player.Player, T);
+  public <R extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> void set(org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty<R>, org.fogofwarlabs.sc4j.engine.player.Player, T, R);
+  public <V> void setValue(org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<V>, org.fogofwarlabs.sc4j.engine.player.Player, T, V);
+  public boolean get(org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty, org.fogofwarlabs.sc4j.engine.player.Player, T);
+  public int get(org.fogofwarlabs.sc4j.engine.content.property.IntProperty, org.fogofwarlabs.sc4j.engine.player.Player, T);
   public int getPlayerCount();
-  public int getUnitCount(int, int);
-  public int getUnitCount(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public int getUnitTypeCount();
-  public int getUpgradeLevel(int, int);
-  public int getUpgradeLevel(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.UpgradeType);
-  public org.fogofwarlabs.sc4j.engine.column.ColumnTable getExtensionColumns(org.fogofwarlabs.sc4j.engine.content.registry.TableKind);
-  public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash);
-  public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
-  public void setCompletedUnitCount(int, int, int);
-  public void setCompletedUnitCount(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int);
-  public void setMaximumUpgradeLevel(int, int, int);
-  public void setMaximumUpgradeLevel(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.UpgradeType, int);
-  public void setTechAvailable(int, int, boolean);
-  public void setTechAvailable(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.TechType, boolean);
-  public void setTechResearched(int, int, boolean);
-  public void setTechResearched(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.TechType, boolean);
-  public void setUnitAvailable(int, int, boolean);
-  public void setUnitAvailable(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.UnitType, boolean);
-  public void setUnitCount(int, int, int);
-  public void setUnitCount(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int);
-  public void setUpgradeLevel(int, int, int);
-  public void setUpgradeLevel(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.UpgradeType, int);
-  public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
+  public void set(org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty, org.fogofwarlabs.sc4j.engine.player.Player, T, boolean);
+  public void set(org.fogofwarlabs.sc4j.engine.content.property.IntProperty, org.fogofwarlabs.sc4j.engine.player.Player, T, int);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.content.table.SoundTypeTable extends org.fogofwarlabs.sc4j.engine.content.table.TypeTable {
-  public int getPriority(int);
-  public int getPriority(org.fogofwarlabs.sc4j.engine.content.type.SoundType);
-  public int getVolume(int);
-  public int getVolume(org.fogofwarlabs.sc4j.engine.content.type.SoundType);
-  public void setPriority(int, int);
-  public void setPriority(org.fogofwarlabs.sc4j.engine.content.type.SoundType, int);
-  public void setVolume(int, int);
-  public void setVolume(org.fogofwarlabs.sc4j.engine.content.type.SoundType, int);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.content.table.SpriteTypeTable extends org.fogofwarlabs.sc4j.engine.content.table.TypeTable {
-  public int getImageIndex(int);
-  public int getSelectionSize(int);
-  public int getSelectionSize(org.fogofwarlabs.sc4j.engine.content.type.SpriteType);
-  public org.fogofwarlabs.sc4j.engine.content.type.ImageType getImage(org.fogofwarlabs.sc4j.engine.content.type.SpriteType);
-  public void setImage(org.fogofwarlabs.sc4j.engine.content.type.SpriteType, org.fogofwarlabs.sc4j.engine.content.type.ImageType);
-  public void setImageIndex(int, int);
-  public void setSelectionSize(int, int);
-  public void setSelectionSize(org.fogofwarlabs.sc4j.engine.content.type.SpriteType, int);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.content.table.TechTypeTable extends org.fogofwarlabs.sc4j.engine.content.table.TypeTable {
-  public int getCost(int, int);
-  public int getCost(org.fogofwarlabs.sc4j.engine.content.type.TechType, org.fogofwarlabs.sc4j.engine.content.type.ResourceKind);
-  public int getEnergyCost(int);
-  public int getEnergyCost(org.fogofwarlabs.sc4j.engine.content.type.TechType);
-  public int getFactionIndex(int);
-  public int getResearchTime(int);
-  public int getResearchTime(org.fogofwarlabs.sc4j.engine.content.type.TechType);
-  public org.fogofwarlabs.sc4j.engine.content.type.Faction getFaction(org.fogofwarlabs.sc4j.engine.content.type.TechType);
-  public void setCost(int, int, int);
-  public void setCost(org.fogofwarlabs.sc4j.engine.content.type.TechType, org.fogofwarlabs.sc4j.engine.content.type.ResourceKind, int);
-  public void setEnergyCost(int, int);
-  public void setEnergyCost(org.fogofwarlabs.sc4j.engine.content.type.TechType, int);
-  public void setFaction(org.fogofwarlabs.sc4j.engine.content.type.TechType, org.fogofwarlabs.sc4j.engine.content.type.Faction);
-  public void setFactionIndex(int, int);
-  public void setResearchTime(int, int);
-  public void setResearchTime(org.fogofwarlabs.sc4j.engine.content.type.TechType, int);
-}
-
-public abstract class org.fogofwarlabs.sc4j.engine.content.table.TypeTable implements org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
-  public final int getCount();
-  public final int indexOf(org.fogofwarlabs.sc4j.engine.content.type.ContentType);
-  public final org.fogofwarlabs.sc4j.engine.column.ColumnTable getExtensionColumns();
+public abstract class org.fogofwarlabs.sc4j.engine.content.table.PropertyTable<T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> implements org.fogofwarlabs.sc4j.engine.state.StateHashContributor, org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
+  public final int getTypeCount();
+  public final int indexOf(T);
+  public final org.fogofwarlabs.sc4j.engine.column.BooleanColumn getColumn(org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty);
+  public final org.fogofwarlabs.sc4j.engine.column.Column getColumn(org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>);
+  public final org.fogofwarlabs.sc4j.engine.column.IntColumn getColumn(org.fogofwarlabs.sc4j.engine.content.property.CostProperty);
+  public final org.fogofwarlabs.sc4j.engine.column.IntColumn getColumn(org.fogofwarlabs.sc4j.engine.content.property.IntProperty);
+  public final org.fogofwarlabs.sc4j.engine.column.IntColumn getColumn(org.fogofwarlabs.sc4j.engine.content.property.KeyedReferenceProperty<?, ?>);
+  public final org.fogofwarlabs.sc4j.engine.column.IntColumn getColumn(org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty<?>);
+  public final org.fogofwarlabs.sc4j.engine.column.IntColumn getColumn(org.fogofwarlabs.sc4j.engine.content.property.TagSetProperty<?>);
+  public final org.fogofwarlabs.sc4j.engine.content.type.ContentKind<T> getKind();
   public final void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash);
   public final void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public final void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.content.table.UnitTypeTable extends org.fogofwarlabs.sc4j.engine.content.table.TypeTable {
-  public boolean hasTrait(int, org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait);
-  public boolean hasTrait(org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait);
-  public int getAirWeaponIndex(int);
-  public int getArmor(int);
-  public int getArmor(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public int getArmorUpgradeIndex(int);
-  public int getBuildTime(int);
-  public int getBuildTime(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public int getCollisionDown(int);
-  public int getCollisionDown(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public int getCollisionLeft(int);
-  public int getCollisionLeft(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public int getCollisionRight(int);
-  public int getCollisionRight(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public int getCollisionUp(int);
-  public int getCollisionUp(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public int getCost(int, int);
-  public int getCost(org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.content.type.ResourceKind);
-  public int getFactionIndex(int);
-  public int getGroundWeaponIndex(int);
-  public int getHitPoints(int);
-  public int getHitPoints(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public int getIdleOrderIndex(int, org.fogofwarlabs.sc4j.engine.game.ControllerKind);
-  public int getMotionProfileIndex(int);
-  public int getPlacementHeight(int);
-  public int getPlacementHeight(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public int getPlacementWidth(int);
-  public int getPlacementWidth(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public int getSightRange(int);
-  public int getSightRange(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public int getSpaceProvided(int);
-  public int getSpaceProvided(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public int getSpaceRequired(int);
-  public int getSpaceRequired(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public int getSupplyProvided(int);
-  public int getSupplyProvided(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public int getSupplyRequired(int);
-  public int getSupplyRequired(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public int getTargetAcquisitionRange(int);
-  public int getTargetAcquisitionRange(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public int getTraits(int);
-  public int getTraits(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public org.fogofwarlabs.sc4j.engine.content.type.Faction getFaction(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public org.fogofwarlabs.sc4j.engine.content.type.MotionProfile getMotionProfile(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public org.fogofwarlabs.sc4j.engine.content.type.OrderType getIdleOrder(org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.game.ControllerKind);
-  public org.fogofwarlabs.sc4j.engine.content.type.UpgradeType getArmorUpgrade(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public org.fogofwarlabs.sc4j.engine.content.type.WeaponType getAirWeapon(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public org.fogofwarlabs.sc4j.engine.content.type.WeaponType getGroundWeapon(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public void setAirWeapon(org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.content.type.WeaponType);
-  public void setAirWeaponIndex(int, int);
-  public void setArmor(int, int);
-  public void setArmor(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int);
-  public void setArmorUpgrade(org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.content.type.UpgradeType);
-  public void setArmorUpgradeIndex(int, int);
-  public void setBuildTime(int, int);
-  public void setBuildTime(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int);
-  public void setCollisionDown(int, int);
-  public void setCollisionDown(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int);
-  public void setCollisionLeft(int, int);
-  public void setCollisionLeft(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int);
-  public void setCollisionRight(int, int);
-  public void setCollisionRight(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int);
-  public void setCollisionUp(int, int);
-  public void setCollisionUp(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int);
-  public void setCost(int, int, int);
-  public void setCost(org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.content.type.ResourceKind, int);
-  public void setFaction(org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.content.type.Faction);
-  public void setFactionIndex(int, int);
-  public void setGroundWeapon(org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.content.type.WeaponType);
-  public void setGroundWeaponIndex(int, int);
-  public void setHitPoints(int, int);
-  public void setHitPoints(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int);
-  public void setIdleOrder(org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.game.ControllerKind, org.fogofwarlabs.sc4j.engine.content.type.OrderType);
-  public void setIdleOrderIndex(int, org.fogofwarlabs.sc4j.engine.game.ControllerKind, int);
-  public void setMotionProfile(org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.content.type.MotionProfile);
-  public void setMotionProfileIndex(int, int);
-  public void setPlacementHeight(int, int);
-  public void setPlacementHeight(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int);
-  public void setPlacementWidth(int, int);
-  public void setPlacementWidth(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int);
-  public void setSightRange(int, int);
-  public void setSightRange(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int);
-  public void setSpaceProvided(int, int);
-  public void setSpaceProvided(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int);
-  public void setSpaceRequired(int, int);
-  public void setSpaceRequired(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int);
-  public void setSupplyProvided(int, int);
-  public void setSupplyProvided(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int);
-  public void setSupplyRequired(int, int);
-  public void setSupplyRequired(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int);
-  public void setTargetAcquisitionRange(int, int);
-  public void setTargetAcquisitionRange(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int);
-  public void setTraits(int, int);
-  public void setTraits(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.content.table.UpgradeTypeTable extends org.fogofwarlabs.sc4j.engine.content.table.TypeTable {
-  public int getBaseCost(int, int);
-  public int getBaseCost(org.fogofwarlabs.sc4j.engine.content.type.UpgradeType, org.fogofwarlabs.sc4j.engine.content.type.ResourceKind);
-  public int getBaseTime(int);
-  public int getBaseTime(org.fogofwarlabs.sc4j.engine.content.type.UpgradeType);
-  public int getCostFactor(int, int);
-  public int getCostFactor(org.fogofwarlabs.sc4j.engine.content.type.UpgradeType, org.fogofwarlabs.sc4j.engine.content.type.ResourceKind);
-  public int getFactionIndex(int);
-  public int getMaximumLevel(int);
-  public int getMaximumLevel(org.fogofwarlabs.sc4j.engine.content.type.UpgradeType);
-  public int getTimeFactor(int);
-  public int getTimeFactor(org.fogofwarlabs.sc4j.engine.content.type.UpgradeType);
-  public org.fogofwarlabs.sc4j.engine.content.type.Faction getFaction(org.fogofwarlabs.sc4j.engine.content.type.UpgradeType);
-  public void setBaseCost(int, int, int);
-  public void setBaseCost(org.fogofwarlabs.sc4j.engine.content.type.UpgradeType, org.fogofwarlabs.sc4j.engine.content.type.ResourceKind, int);
-  public void setBaseTime(int, int);
-  public void setBaseTime(org.fogofwarlabs.sc4j.engine.content.type.UpgradeType, int);
-  public void setCostFactor(int, int, int);
-  public void setCostFactor(org.fogofwarlabs.sc4j.engine.content.type.UpgradeType, org.fogofwarlabs.sc4j.engine.content.type.ResourceKind, int);
-  public void setFaction(org.fogofwarlabs.sc4j.engine.content.type.UpgradeType, org.fogofwarlabs.sc4j.engine.content.type.Faction);
-  public void setFactionIndex(int, int);
-  public void setMaximumLevel(int, int);
-  public void setMaximumLevel(org.fogofwarlabs.sc4j.engine.content.type.UpgradeType, int);
-  public void setTimeFactor(int, int);
-  public void setTimeFactor(org.fogofwarlabs.sc4j.engine.content.type.UpgradeType, int);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.content.table.WeaponTypeTable extends org.fogofwarlabs.sc4j.engine.content.table.TypeTable {
-  public boolean hasTarget(int, org.fogofwarlabs.sc4j.engine.content.definition.WeaponTarget);
-  public boolean hasTarget(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.content.definition.WeaponTarget);
-  public boolean isHoming(int);
-  public boolean isHoming(org.fogofwarlabs.sc4j.engine.content.type.WeaponType);
-  public int getCooldown(int);
-  public int getCooldown(org.fogofwarlabs.sc4j.engine.content.type.WeaponType);
-  public int getDamage(int);
-  public int getDamage(org.fogofwarlabs.sc4j.engine.content.type.WeaponType);
-  public int getDamageBonus(int);
-  public int getDamageBonus(org.fogofwarlabs.sc4j.engine.content.type.WeaponType);
-  public int getDamageFactor(int);
-  public int getDamageFactor(org.fogofwarlabs.sc4j.engine.content.type.WeaponType);
-  public int getDamageKind(int);
-  public int getMaximumRange(int);
-  public int getMaximumRange(org.fogofwarlabs.sc4j.engine.content.type.WeaponType);
-  public int getMinimumRange(int);
-  public int getMinimumRange(org.fogofwarlabs.sc4j.engine.content.type.WeaponType);
-  public int getProjectileIndex(int);
-  public int getSplashInnerRadius(int);
-  public int getSplashInnerRadius(org.fogofwarlabs.sc4j.engine.content.type.WeaponType);
-  public int getSplashMiddleRadius(int);
-  public int getSplashMiddleRadius(org.fogofwarlabs.sc4j.engine.content.type.WeaponType);
-  public int getSplashOuterRadius(int);
-  public int getSplashOuterRadius(org.fogofwarlabs.sc4j.engine.content.type.WeaponType);
-  public int getTargets(int);
-  public int getTargets(org.fogofwarlabs.sc4j.engine.content.type.WeaponType);
-  public int getUpgradeIndex(int);
-  public org.fogofwarlabs.sc4j.engine.content.type.DamageKind getDamageKind(org.fogofwarlabs.sc4j.engine.content.type.WeaponType);
-  public org.fogofwarlabs.sc4j.engine.content.type.MotionProfile getProjectile(org.fogofwarlabs.sc4j.engine.content.type.WeaponType);
-  public org.fogofwarlabs.sc4j.engine.content.type.UpgradeType getUpgrade(org.fogofwarlabs.sc4j.engine.content.type.WeaponType);
-  public void setCooldown(int, int);
-  public void setCooldown(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, int);
-  public void setDamage(int, int);
-  public void setDamage(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, int);
-  public void setDamageBonus(int, int);
-  public void setDamageBonus(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, int);
-  public void setDamageFactor(int, int);
-  public void setDamageFactor(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, int);
-  public void setDamageKind(int, int);
-  public void setDamageKind(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.content.type.DamageKind);
-  public void setHoming(int, boolean);
-  public void setHoming(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, boolean);
-  public void setMaximumRange(int, int);
-  public void setMaximumRange(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, int);
-  public void setMinimumRange(int, int);
-  public void setMinimumRange(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, int);
-  public void setProjectile(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.content.type.MotionProfile);
-  public void setProjectileIndex(int, int);
-  public void setSplashInnerRadius(int, int);
-  public void setSplashInnerRadius(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, int);
-  public void setSplashMiddleRadius(int, int);
-  public void setSplashMiddleRadius(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, int);
-  public void setSplashOuterRadius(int, int);
-  public void setSplashOuterRadius(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, int);
-  public void setTargets(int, int);
-  public void setTargets(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, int);
-  public void setUpgrade(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.content.type.UpgradeType);
-  public void setUpgradeIndex(int, int);
+public final class org.fogofwarlabs.sc4j.engine.content.table.TypeTable<T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> extends org.fogofwarlabs.sc4j.engine.content.table.PropertyTable<T> {
+  public <G extends java.lang.Enum<G>> boolean has(org.fogofwarlabs.sc4j.engine.content.property.TagSetProperty<G>, T, G);
+  public <G extends java.lang.Enum<G>> void set(org.fogofwarlabs.sc4j.engine.content.property.TagSetProperty<G>, T, java.util.Set<G>);
+  public <K extends java.lang.Enum<K>, R extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> R get(org.fogofwarlabs.sc4j.engine.content.property.KeyedReferenceProperty<K, R>, T, K);
+  public <K extends java.lang.Enum<K>, R extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> void set(org.fogofwarlabs.sc4j.engine.content.property.KeyedReferenceProperty<K, R>, T, K, R);
+  public <R extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> R get(org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty<R>, T);
+  public <R extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> void set(org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty<R>, T, R);
+  public <V> void setValue(org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<V>, T, V);
+  public boolean get(org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty, T);
+  public int get(org.fogofwarlabs.sc4j.engine.content.property.CostProperty, T, org.fogofwarlabs.sc4j.engine.content.type.ResourceKind);
+  public int get(org.fogofwarlabs.sc4j.engine.content.property.IntProperty, T);
+  public void set(org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty, T, boolean);
+  public void set(org.fogofwarlabs.sc4j.engine.content.property.CostProperty, T, org.fogofwarlabs.sc4j.engine.content.type.ResourceKind, int);
+  public void set(org.fogofwarlabs.sc4j.engine.content.property.IntProperty, T, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.content.type.AnimationKind extends org.fogofwarlabs.sc4j.engine.content.type.ContentType {
   public org.fogofwarlabs.sc4j.engine.content.type.AnimationKind(org.fogofwarlabs.sc4j.engine.content.type.ContentId);
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.AnimationKind> getKind();
+  public static final org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.AnimationKind> KIND;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.content.type.ContentId {
@@ -1449,57 +1174,75 @@ public final class org.fogofwarlabs.sc4j.engine.content.type.ContentId {
   public static org.fogofwarlabs.sc4j.engine.content.type.ContentId parse(java.lang.String, java.lang.String);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.content.type.ContentKind<T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> {
+  public T create(org.fogofwarlabs.sc4j.engine.content.type.ContentId);
+  public boolean isDeclarable();
+  public java.lang.String getName();
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentKind(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentKind(java.lang.String, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.ContentId, T>);
+}
+
 public abstract class org.fogofwarlabs.sc4j.engine.content.type.ContentType {
   protected org.fogofwarlabs.sc4j.engine.content.type.ContentType(org.fogofwarlabs.sc4j.engine.content.type.ContentId);
+  public abstract org.fogofwarlabs.sc4j.engine.content.type.ContentKind<?> getKind();
   public final java.lang.String toString();
   public final org.fogofwarlabs.sc4j.engine.content.type.ContentId getId();
   public static int hashOf(org.fogofwarlabs.sc4j.engine.content.type.ContentType);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.content.type.DamageKind extends org.fogofwarlabs.sc4j.engine.content.type.ContentType {
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.DamageKind> getKind();
   public org.fogofwarlabs.sc4j.engine.content.type.DamageKind(org.fogofwarlabs.sc4j.engine.content.type.ContentId);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry<T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType, D> {
-  public D getDefinition(T);
-  public D getDefinition(int);
-  public T register(T, D);
-  public int getCount();
-  public org.fogofwarlabs.sc4j.engine.content.type.DefinitionRegistry(java.lang.String);
-  public org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry<T> getTypes();
-  public void freeze();
+  public static final org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.DamageKind> KIND;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.content.type.Faction extends org.fogofwarlabs.sc4j.engine.content.type.ContentType {
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.Faction> getKind();
   public org.fogofwarlabs.sc4j.engine.content.type.Faction(org.fogofwarlabs.sc4j.engine.content.type.ContentId);
+  public static final org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.Faction> KIND;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.content.type.ImageType extends org.fogofwarlabs.sc4j.engine.content.type.ContentType {
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.ImageType> getKind();
   public org.fogofwarlabs.sc4j.engine.content.type.ImageType(org.fogofwarlabs.sc4j.engine.content.type.ContentId);
+  public static final org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.ImageType> KIND;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.content.type.MotionProfile extends org.fogofwarlabs.sc4j.engine.content.type.ContentType {
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.MotionProfile> getKind();
   public org.fogofwarlabs.sc4j.engine.content.type.MotionProfile(org.fogofwarlabs.sc4j.engine.content.type.ContentId);
+  public static final org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.MotionProfile> KIND;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.content.type.OrderType extends org.fogofwarlabs.sc4j.engine.content.type.ContentType {
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.OrderType> getKind();
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType(org.fogofwarlabs.sc4j.engine.content.type.ContentId);
+  public static final org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.OrderType> KIND;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.content.type.ResourceKind extends org.fogofwarlabs.sc4j.engine.content.type.ContentType {
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind> getKind();
   public org.fogofwarlabs.sc4j.engine.content.type.ResourceKind(org.fogofwarlabs.sc4j.engine.content.type.ContentId);
+  public static final org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind> KIND;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.content.type.SoundType extends org.fogofwarlabs.sc4j.engine.content.type.ContentType {
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.SoundType> getKind();
   public org.fogofwarlabs.sc4j.engine.content.type.SoundType(org.fogofwarlabs.sc4j.engine.content.type.ContentId);
+  public static final org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.SoundType> KIND;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.content.type.SpriteType extends org.fogofwarlabs.sc4j.engine.content.type.ContentType {
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.SpriteType> getKind();
   public org.fogofwarlabs.sc4j.engine.content.type.SpriteType(org.fogofwarlabs.sc4j.engine.content.type.ContentId);
+  public static final org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.SpriteType> KIND;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.content.type.Stat extends org.fogofwarlabs.sc4j.engine.content.type.ContentType {
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.Stat> getKind();
   public org.fogofwarlabs.sc4j.engine.content.type.Stat(org.fogofwarlabs.sc4j.engine.content.type.ContentId);
+  public static final org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.Stat> KIND;
   public static final org.fogofwarlabs.sc4j.engine.content.type.Stat ACCELERATION;
   public static final org.fogofwarlabs.sc4j.engine.content.type.Stat ARMOR;
   public static final org.fogofwarlabs.sc4j.engine.content.type.Stat HIT_POINTS;
@@ -1514,7 +1257,9 @@ public final class org.fogofwarlabs.sc4j.engine.content.type.Stat extends org.fo
 }
 
 public final class org.fogofwarlabs.sc4j.engine.content.type.TechType extends org.fogofwarlabs.sc4j.engine.content.type.ContentType {
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.TechType> getKind();
   public org.fogofwarlabs.sc4j.engine.content.type.TechType(org.fogofwarlabs.sc4j.engine.content.type.ContentId);
+  public static final org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.TechType> KIND;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry<T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> {
@@ -1536,20 +1281,26 @@ public final class org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry<T exte
 }
 
 public interface org.fogofwarlabs.sc4j.engine.content.type.TypeResolver {
-  public abstract <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry<T> getTypes(java.lang.Class<T>);
+  public abstract <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry<T> getTypes(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<T>);
   public default int requireIndex(org.fogofwarlabs.sc4j.engine.content.type.ContentType);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.content.type.UnitType extends org.fogofwarlabs.sc4j.engine.content.type.ContentType {
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.UnitType> getKind();
   public org.fogofwarlabs.sc4j.engine.content.type.UnitType(org.fogofwarlabs.sc4j.engine.content.type.ContentId);
+  public static final org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.UnitType> KIND;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.content.type.UpgradeType extends org.fogofwarlabs.sc4j.engine.content.type.ContentType {
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.UpgradeType> getKind();
   public org.fogofwarlabs.sc4j.engine.content.type.UpgradeType(org.fogofwarlabs.sc4j.engine.content.type.ContentId);
+  public static final org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.UpgradeType> KIND;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.content.type.WeaponType extends org.fogofwarlabs.sc4j.engine.content.type.ContentType {
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.WeaponType> getKind();
   public org.fogofwarlabs.sc4j.engine.content.type.WeaponType(org.fogofwarlabs.sc4j.engine.content.type.ContentId);
+  public static final org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.WeaponType> KIND;
 }
 
 public interface org.fogofwarlabs.sc4j.engine.economy.EconomySystem extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem {
@@ -2452,8 +2203,7 @@ public final class org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.map.JsonMapLoader implements org.fogofwarlabs.sc4j.engine.map.MapLoader {
-  public org.fogofwarlabs.sc4j.engine.map.JsonMapLoader(java.util.List<org.fogofwarlabs.sc4j.engine.content.type.UnitType>, java.util.List<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind>);
-  public org.fogofwarlabs.sc4j.engine.map.JsonMapLoader(org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition);
+  public org.fogofwarlabs.sc4j.engine.map.JsonMapLoader(org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema);
   public org.fogofwarlabs.sc4j.engine.map.MapModel load(java.nio.file.Path) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.map.MapModel read(byte[], java.lang.String) throws java.io.IOException;
   public static final int VERSION = 1;
@@ -2511,7 +2261,8 @@ public final class org.fogofwarlabs.sc4j.engine.map.StandardMapData {
   public java.util.List<org.fogofwarlabs.sc4j.engine.map.MapResource> getResources();
   public java.util.List<org.fogofwarlabs.sc4j.engine.trigger.TriggerArea> getLocations();
   public java.util.List<org.fogofwarlabs.sc4j.engine.trigger.TriggerDefinition> getTriggers();
-  public org.fogofwarlabs.sc4j.engine.map.StandardMapData(java.lang.String, org.fogofwarlabs.sc4j.engine.map.TileCodeGrid, int, java.util.List<org.fogofwarlabs.sc4j.engine.map.MapResource>, java.util.List<org.fogofwarlabs.sc4j.engine.trigger.TriggerArea>, java.util.List<org.fogofwarlabs.sc4j.engine.trigger.TriggerDefinition>);
+  public org.fogofwarlabs.sc4j.engine.content.table.ContentSettings getContentSettings();
+  public org.fogofwarlabs.sc4j.engine.map.StandardMapData(java.lang.String, org.fogofwarlabs.sc4j.engine.map.TileCodeGrid, int, java.util.List<org.fogofwarlabs.sc4j.engine.map.MapResource>, java.util.List<org.fogofwarlabs.sc4j.engine.trigger.TriggerArea>, java.util.List<org.fogofwarlabs.sc4j.engine.trigger.TriggerDefinition>, org.fogofwarlabs.sc4j.engine.content.table.ContentSettings);
   public org.fogofwarlabs.sc4j.engine.map.TileCodeGrid getTileCodes();
   public org.fogofwarlabs.sc4j.engine.trigger.TriggerArea findLocation(java.lang.String);
 }
@@ -2658,7 +2409,7 @@ public final class org.fogofwarlabs.sc4j.engine.movement.TableMotionProfilePrope
   public int getStoppingDistance(org.fogofwarlabs.sc4j.engine.entity.MovingEntity);
   public int getTopSpeed(java.lang.Object);
   public int getTopSpeed(org.fogofwarlabs.sc4j.engine.entity.MovingEntity);
-  public org.fogofwarlabs.sc4j.engine.movement.TableMotionProfileProperties(org.fogofwarlabs.sc4j.engine.content.table.MotionProfileTable);
+  public org.fogofwarlabs.sc4j.engine.movement.TableMotionProfileProperties(org.fogofwarlabs.sc4j.engine.content.table.TypeTable<org.fogofwarlabs.sc4j.engine.content.type.MotionProfile>);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.movement.TransportPickupHook {
@@ -2775,13 +2526,10 @@ public final class org.fogofwarlabs.sc4j.engine.order.StopBehavior implements or
 }
 
 public final class org.fogofwarlabs.sc4j.engine.pack.PackContent {
-  public java.util.List<org.fogofwarlabs.sc4j.engine.content.type.Faction> getFactions();
-  public java.util.List<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind> getResourceKinds();
-  public java.util.List<org.fogofwarlabs.sc4j.engine.content.type.UnitType> getUnitTypes();
+  public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> T require(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<T>, org.fogofwarlabs.sc4j.engine.content.type.ContentId);
+  public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> java.util.List<T> getTypes(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<T>);
+  public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition<T> getDefinition(T);
   public org.fogofwarlabs.sc4j.engine.content.requirement.declarative.DeclarativeRequirements getRequirements();
-  public org.fogofwarlabs.sc4j.engine.content.type.Faction requireFaction(org.fogofwarlabs.sc4j.engine.content.type.ContentId);
-  public org.fogofwarlabs.sc4j.engine.content.type.ResourceKind requireResourceKind(org.fogofwarlabs.sc4j.engine.content.type.ContentId);
-  public org.fogofwarlabs.sc4j.engine.content.type.UnitType requireUnitType(org.fogofwarlabs.sc4j.engine.content.type.ContentId);
   public void register(org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry);
 }
 
@@ -2815,7 +2563,7 @@ public final class org.fogofwarlabs.sc4j.engine.pack.StandardPack implements org
   public java.util.List<org.fogofwarlabs.sc4j.engine.content.type.SoundType> getSoundTypes();
   public org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary loadAnimations() throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.map.TilesetLegend loadTilesetLegend(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
-  public org.fogofwarlabs.sc4j.engine.pack.PackContent readContent(java.util.List<org.fogofwarlabs.sc4j.engine.content.type.OrderType>) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.pack.PackContent readContent(org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip loadSound(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition loadDialog(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.resource.graphics.Palette loadPalette(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
@@ -3741,7 +3489,7 @@ public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuff
 public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader {
   public <E extends org.fogofwarlabs.sc4j.engine.entity.Entity> E readEntity(java.lang.Class<E>) throws java.io.IOException;
   public <E extends org.fogofwarlabs.sc4j.engine.entity.Entity> E readEntity(org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool<E>) throws java.io.IOException;
-  public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> T readType(java.lang.Class<T>) throws java.io.IOException;
+  public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> T readType(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<T>) throws java.io.IOException;
   public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> T readType(org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry<T>) throws java.io.IOException;
   public boolean readBoolean() throws java.io.IOException;
   public int readInt() throws java.io.IOException;

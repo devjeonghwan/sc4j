@@ -8,8 +8,8 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Holds the values of one extension column of a pool, indexed by the entity index, or of a content type table, indexed
- * by the type index. In a pool, index {@code 0} exists but names no entity.
+ * Holds the values of one extension column of a pool, indexed by the entity index, or of one property of a content table, indexed by
+ * the row (and the value within a row of a property of several values per row). In a pool, index {@code 0} exists but names no entity.
  */
 public abstract sealed class Column permits IntColumn, ByteColumn, BooleanColumn {
     private final @NotNull ColumnKey<?> key;
@@ -35,7 +35,7 @@ public abstract sealed class Column permits IntColumn, ByteColumn, BooleanColumn
     }
 
     /**
-     * @return the number of values, the pool capacity plus one, or the type count of a content table
+     * @return the number of values, the pool capacity plus one, or the value count of a content table column
      */
     public abstract int getLength();
 

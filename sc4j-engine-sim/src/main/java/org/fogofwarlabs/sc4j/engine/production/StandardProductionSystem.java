@@ -8,7 +8,11 @@ import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.combat.DamageLayer;
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.TechProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
+import org.fogofwarlabs.sc4j.engine.content.definition.UpgradeProperties;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementAction;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.content.table.*;
@@ -492,7 +496,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         this.game                       = game;
         this.content                    = game.getContent();
         this.units                      = pool;
-        this.resourceKinds              = game.getContent().getDefinition().getResourceKinds().getTypes();
+        this.resourceKinds              = game.getContent().getDefinition().getTypes(ResourceKind.KIND).getTypes();
         this.cost                       = new int[this.resourceKinds.size()];
         this.slotClearedHooks           = game.getHooks(QUEUE_SLOT_CLEARED);
         this.slotMovedHooks             = game.getHooks(QUEUE_SLOT_MOVED);
@@ -552,7 +556,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
             this.addSupplyUsed(owner, type, 1);
         }
 
-        this.entries[length].set(index, requireAttached(this.content).getUnitTypes().indexOf(type) + 1);
+        this.entries[length].set(index, requireAttached(this.content).getTable(UnitType.KIND).indexOf(type) + 1);
         queueLengths.set(index, length + 1);
 
         return length;
@@ -577,23 +581,25 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
             return false;
         }
 
-        if (!requireAttached(this.game).hasSystem(RequirementSystem.KEY) && attachedContent.getProgress().isTechResearched(owner, type)) {
+        boolean researched = attachedContent.getPlayerTable(TechType.KIND).get(PlayerProperties.TECH_RESEARCHED, owner, type);
+
+        if (!requireAttached(this.game).hasSystem(RequirementSystem.KEY) && researched) {
             return false;
         }
 
-        TechTypeTable techs = attachedContent.getTechTypes();
+        TypeTable<TechType> techs = attachedContent.getTable(TechType.KIND);
         List<ResourceKind> kinds = requireAttached(this.resourceKinds);
 
         for (int kind = 0; kind < kinds.size(); kind++) {
-            this.cost[kind] = techs.getCost(type, kinds.get(kind));
+            this.cost[kind] = techs.get(TechProperties.COST, type, kinds.get(kind));
         }
 
         if (!this.spendCost(owner)) {
             return false;
         }
 
-        requireAttached(this.researchTechs).set(producer.getIndex(), requireAttached(this.content).getTechTypes().indexOf(type) + 1);
-        requireAttached(this.researchRemainingTimes).set(producer.getIndex(), Math.max(MINIMUM_TIME, techs.getResearchTime(type)));
+        requireAttached(this.researchTechs).set(producer.getIndex(), requireAttached(this.content).getTable(TechType.KIND).indexOf(type) + 1);
+        requireAttached(this.researchRemainingTimes).set(producer.getIndex(), Math.max(MINIMUM_TIME, techs.get(TechProperties.RESEARCH_TIME, type)));
 
         return true;
     }
@@ -610,7 +616,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
     @Override
     public boolean startUpgrade(@NotNull Unit producer, @NotNull UpgradeType type, int instructionLimit) {
         GameContent attachedContent = requireAttached(this.content);
-        UpgradeTypeTable upgrades = attachedContent.getUpgradeTypes();
+        TypeTable<UpgradeType> upgrades = attachedContent.getTable(UpgradeType.KIND);
         Player owner = producer.getOwner();
 
         if (owner == null || this.isResearching(producer) || this.isUnderConstruction(producer) ||
@@ -618,25 +624,26 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
             return false;
         }
 
-        int level = attachedContent.getProgress().getUpgradeLevel(owner, type);
+        int level = attachedContent.getPlayerTable(UpgradeType.KIND).get(PlayerProperties.UPGRADE_LEVEL, owner, type);
 
-        if (!requireAttached(this.game).hasSystem(RequirementSystem.KEY) && level >= upgrades.getMaximumLevel(type)) {
+        if (!requireAttached(this.game).hasSystem(RequirementSystem.KEY) && level >= upgrades.get(UpgradeProperties.MAXIMUM_LEVEL, type)) {
             return false;
         }
 
         List<ResourceKind> kinds = requireAttached(this.resourceKinds);
 
         for (int kind = 0; kind < kinds.size(); kind++) {
-            this.cost[kind] = upgrades.getBaseCost(type, kinds.get(kind)) + level * upgrades.getCostFactor(type, kinds.get(kind));
+            this.cost[kind] = upgrades.get(UpgradeProperties.BASE_COST, type, kinds.get(kind)) +
+                              level * upgrades.get(UpgradeProperties.COST_FACTOR, type, kinds.get(kind));
         }
 
         if (!this.spendCost(owner)) {
             return false;
         }
 
-        int time = upgrades.getBaseTime(type) + level * upgrades.getTimeFactor(type);
+        int time = upgrades.get(UpgradeProperties.BASE_TIME, type) + level * upgrades.get(UpgradeProperties.TIME_FACTOR, type);
 
-        requireAttached(this.researchUpgrades).set(producer.getIndex(), requireAttached(this.content).getUpgradeTypes().indexOf(type) + 1);
+        requireAttached(this.researchUpgrades).set(producer.getIndex(), requireAttached(this.content).getTable(UpgradeType.KIND).indexOf(type) + 1);
         requireAttached(this.researchRemainingTimes).set(producer.getIndex(), Math.max(MINIMUM_TIME, time));
 
         return true;
@@ -880,10 +887,10 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
      * @throws IllegalStateException if the system is not attached
      */
     public int getFootprintWidth(@NotNull UnitType type) {
-        UnitTypeTable unitTypes = requireAttached(this.content).getUnitTypes();
-        int width = unitTypes.getPlacementWidth(type);
+        TypeTable<UnitType> unitTypes = requireAttached(this.content).getTable(UnitType.KIND);
+        int width = unitTypes.get(UnitProperties.PLACEMENT_WIDTH, type);
 
-        return width > 0 ? width : unitTypes.getCollisionLeft(type) + unitTypes.getCollisionRight(type) + 1;
+        return width > 0 ? width : unitTypes.get(UnitProperties.COLLISION_LEFT, type) + unitTypes.get(UnitProperties.COLLISION_RIGHT, type) + 1;
     }
 
     /**
@@ -894,10 +901,10 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
      * @throws IllegalStateException if the system is not attached
      */
     public int getFootprintHeight(@NotNull UnitType type) {
-        UnitTypeTable unitTypes = requireAttached(this.content).getUnitTypes();
-        int height = unitTypes.getPlacementHeight(type);
+        TypeTable<UnitType> unitTypes = requireAttached(this.content).getTable(UnitType.KIND);
+        int height = unitTypes.get(UnitProperties.PLACEMENT_HEIGHT, type);
 
-        return height > 0 ? height : unitTypes.getCollisionUp(type) + unitTypes.getCollisionDown(type) + 1;
+        return height > 0 ? height : unitTypes.get(UnitProperties.COLLISION_UP, type) + unitTypes.get(UnitProperties.COLLISION_DOWN, type) + 1;
     }
 
     /**
@@ -964,9 +971,11 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
             return false;
         }
 
-        UnitTypeTable unitTypes = requireAttached(this.content).getUnitTypes();
+        TypeTable<UnitType> unitTypes = requireAttached(this.content).getTable(UnitType.KIND);
 
-        return unitTypes.hasTrait(type, UnitTrait.BUILDING) || unitTypes.hasTrait(type, UnitTrait.RESOURCE_CONTAINER) || unit.isImmovable();
+        return unitTypes.has(UnitProperties.TRAITS, type, UnitTrait.BUILDING) ||
+               unitTypes.has(UnitProperties.TRAITS, type, UnitTrait.RESOURCE_CONTAINER) ||
+               unit.isImmovable();
     }
 
     /**
@@ -1016,7 +1025,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         }
 
         attachedGame.getOrders().issue(worker, order, x, y, null, instructionLimit);
-        requireAttached(this.constructionTypes).set(worker.getIndex(), requireAttached(this.content).getUnitTypes().indexOf(type) + 1);
+        requireAttached(this.constructionTypes).set(worker.getIndex(), requireAttached(this.content).getTable(UnitType.KIND).indexOf(type) + 1);
         requireAttached(this.constructedBuildings).set(worker.getIndex(), NONE);
 
         return true;
@@ -1176,7 +1185,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         Game attachedGame = requireAttached(this.game);
         GameContent attachedContent = requireAttached(this.content);
         EntityPool<Unit> pool = requireAttached(this.units);
-        UnitTypeTable unitTypes = attachedContent.getUnitTypes();
+        TypeTable<UnitType> unitTypes = attachedContent.getTable(UnitType.KIND);
         Unit unit = pool.allocate();
 
         if (unit == null) {
@@ -1187,7 +1196,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         unit.setType(type);
         unit.resetMotion();
         unit.resetOrders();
-        unit.setMotionProfile(unitTypes.getMotionProfile(type));
+        unit.setMotionProfile(unitTypes.get(UnitProperties.MOTION_PROFILE, type));
         unit.setPosition(x, y);
 
         if (completed && attachedGame.hasSystem(CollisionSystem.KEY)) {
@@ -1203,7 +1212,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
 
         int positionX = unit.getPositionX();
         int positionY = unit.getPositionY();
-        int hitPoints = attachedContent.applyModifiers(Stat.HIT_POINTS, owner, type, null, unitTypes.getHitPoints(type));
+        int hitPoints = attachedContent.applyModifiers(Stat.HIT_POINTS, owner, type, null, unitTypes.get(UnitProperties.HIT_POINTS, type));
         List<DamageLayer> layers = attachedContent.getDamageLayers(type);
 
         unit.setFixedPositionX(positionX << MotionModel.FRACTION_BITS);
@@ -1220,12 +1229,15 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
             layers.get(index).setPoints(unit, layers.get(index).getMaximumPoints(unit));
         }
 
-        PlayerProgressTable progress = attachedContent.getProgress();
 
-        progress.setUnitCount(owner, type, progress.getUnitCount(owner, type) + 1);
+        PlayerTable<UnitType> progress = attachedContent.getPlayerTable(UnitType.KIND);
+
+        progress.set(PlayerProperties.UNIT_COUNT, owner, type, progress.get(PlayerProperties.UNIT_COUNT, owner, type) + 1);
 
         if (!completed) {
-            requireAttached(this.constructionRemainingTimes).set(unit.getIndex(), Math.max(MINIMUM_TIME, unitTypes.getBuildTime(type)));
+            int buildTime = unitTypes.get(UnitProperties.BUILD_TIME, type);
+
+            requireAttached(this.constructionRemainingTimes).set(unit.getIndex(), Math.max(MINIMUM_TIME, buildTime));
         }
 
         if (attachedGame.hasSystem(MovementSystem.KEY)) {
@@ -1249,8 +1261,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
     private void complete(@NotNull Unit unit, int instructionLimit) {
         Game attachedGame = requireAttached(this.game);
         GameContent attachedContent = requireAttached(this.content);
-        UnitTypeTable unitTypes = attachedContent.getUnitTypes();
-        PlayerProgressTable progress = attachedContent.getProgress();
+        TypeTable<UnitType> unitTypes = attachedContent.getTable(UnitType.KIND);
         Player owner = unit.getOwner();
         UnitType type = unit.getType();
 
@@ -1258,12 +1269,14 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
             return;
         }
 
-        Faction faction = unitTypes.getFaction(type);
+        Faction faction = unitTypes.get(UnitProperties.FACTION, type);
 
-        progress.setCompletedUnitCount(owner, type, progress.getCompletedUnitCount(owner, type) + 1);
+        PlayerTable<UnitType> progress = attachedContent.getPlayerTable(UnitType.KIND);
+
+        progress.set(PlayerProperties.COMPLETED_UNIT_COUNT, owner, type, progress.get(PlayerProperties.COMPLETED_UNIT_COUNT, owner, type) + 1);
 
         if (faction != null && attachedGame.hasSystem(EconomySystem.KEY)) {
-            attachedGame.getEconomy().addSupplyProvided(owner, faction, unitTypes.getSupplyProvided(type));
+            attachedGame.getEconomy().addSupplyProvided(owner, faction, unitTypes.get(UnitProperties.SUPPLY_PROVIDED, type));
         }
 
         if (attachedGame.hasSystem(OrderSystem.KEY)) {
@@ -1289,10 +1302,10 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         }
 
         GameContent attachedContent = requireAttached(this.content);
-        UnitTypeTable unitTypes = attachedContent.getUnitTypes();
-        int fullHitPoints = attachedContent.applyModifiers(Stat.HIT_POINTS, owner, type, null, unitTypes.getHitPoints(type)) <<
+        TypeTable<UnitType> unitTypes = attachedContent.getTable(UnitType.KIND);
+        int fullHitPoints = attachedContent.applyModifiers(Stat.HIT_POINTS, owner, type, null, unitTypes.get(UnitProperties.HIT_POINTS, type)) <<
                             StandardCombatSystem.FRACTION_BITS;
-        int buildTime = Math.max(MINIMUM_TIME, unitTypes.getBuildTime(type));
+        int buildTime = Math.max(MINIMUM_TIME, unitTypes.get(UnitProperties.BUILD_TIME, type));
         int step = Math.max(1, (fullHitPoints - fullHitPoints * this.constructionStartPercent / PERCENT) / buildTime);
 
         building.setHitPoints(Math.min(fullHitPoints, building.getHitPoints() + step));
@@ -1352,7 +1365,7 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
             }
 
             startedEntries.set(index, true);
-            remaining.set(index, Math.max(MINIMUM_TIME, requireAttached(this.content).getUnitTypes().getBuildTime(type)));
+            remaining.set(index, Math.max(MINIMUM_TIME, requireAttached(this.content).getTable(UnitType.KIND).get(UnitProperties.BUILD_TIME, type)));
         }
 
         if (remaining.get(index) > 0) {
@@ -1405,16 +1418,19 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
         }
 
         GameContent attachedContent = requireAttached(this.content);
-        PlayerProgressTable progress = attachedContent.getProgress();
         IntColumn techs = requireAttached(this.researchTechs);
         IntColumn upgrades = requireAttached(this.researchUpgrades);
 
         if (techs.get(index) != NONE) {
-            progress.setTechResearched(owner, attachedContent.getDefinition().getTechTypes().getTypes().get(techs.get(index) - 1), true);
-        } else {
-            UpgradeType upgrade = attachedContent.getDefinition().getUpgradeTypes().getTypes().get(upgrades.get(index) - 1);
+            TechType tech = attachedContent.getDefinition().getTypes(TechType.KIND).get(techs.get(index) - 1);
 
-            progress.setUpgradeLevel(owner, upgrade, progress.getUpgradeLevel(owner, upgrade) + 1);
+            attachedContent.getPlayerTable(TechType.KIND).set(PlayerProperties.TECH_RESEARCHED, owner, tech, true);
+        } else {
+            UpgradeType upgrade = attachedContent.getDefinition().getTypes(UpgradeType.KIND).get(upgrades.get(index) - 1);
+
+            PlayerTable<UpgradeType> levels = attachedContent.getPlayerTable(UpgradeType.KIND);
+
+            levels.set(PlayerProperties.UPGRADE_LEVEL, owner, upgrade, levels.get(PlayerProperties.UPGRADE_LEVEL, owner, upgrade) + 1);
         }
 
         techs.set(index, NONE);
@@ -1455,9 +1471,9 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
 
     private boolean hasSupply(@NotNull Player owner, @NotNull UnitType type) {
         Game attachedGame = requireAttached(this.game);
-        UnitTypeTable unitTypes = requireAttached(this.content).getUnitTypes();
-        Faction faction = unitTypes.getFaction(type);
-        int required = unitTypes.getSupplyRequired(type);
+        TypeTable<UnitType> unitTypes = requireAttached(this.content).getTable(UnitType.KIND);
+        Faction faction = unitTypes.get(UnitProperties.FACTION, type);
+        int required = unitTypes.get(UnitProperties.SUPPLY_REQUIRED, type);
 
         if (faction == null || required <= 0 || !attachedGame.hasSystem(EconomySystem.KEY)) {
             return true;
@@ -1470,20 +1486,20 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
 
     private void addSupplyUsed(@NotNull Player owner, @NotNull UnitType type, int sign) {
         Game attachedGame = requireAttached(this.game);
-        UnitTypeTable unitTypes = requireAttached(this.content).getUnitTypes();
-        Faction faction = unitTypes.getFaction(type);
+        TypeTable<UnitType> unitTypes = requireAttached(this.content).getTable(UnitType.KIND);
+        Faction faction = unitTypes.get(UnitProperties.FACTION, type);
 
         if (faction != null && attachedGame.hasSystem(EconomySystem.KEY)) {
-            attachedGame.getEconomy().addSupplyUsed(owner, faction, sign * unitTypes.getSupplyRequired(type));
+            attachedGame.getEconomy().addSupplyUsed(owner, faction, sign * unitTypes.get(UnitProperties.SUPPLY_REQUIRED, type));
         }
     }
 
     private void fillUnitCost(@NotNull UnitType type) {
-        UnitTypeTable unitTypes = requireAttached(this.content).getUnitTypes();
+        TypeTable<UnitType> unitTypes = requireAttached(this.content).getTable(UnitType.KIND);
         List<ResourceKind> kinds = requireAttached(this.resourceKinds);
 
         for (int kind = 0; kind < kinds.size(); kind++) {
-            this.cost[kind] = unitTypes.getCost(type, kinds.get(kind));
+            this.cost[kind] = unitTypes.get(UnitProperties.COST, type, kinds.get(kind));
         }
     }
 
@@ -1529,6 +1545,6 @@ public final class StandardProductionSystem implements ProductionSystem, TickPha
     }
 
     private @NotNull TypeRegistry<UnitType> getUnitTypes() {
-        return requireAttached(this.content).getDefinition().getUnitTypes().getTypes();
+        return requireAttached(this.content).getDefinition().getTypes(UnitType.KIND);
     }
 }

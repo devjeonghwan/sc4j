@@ -7,11 +7,25 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class MotionProfile extends ContentType {
     /**
+     * The kind of the motion profiles.
+     */
+    public static final @NotNull ContentKind<MotionProfile> KIND = new ContentKind<>("motionProfiles", MotionProfile::new);
+
+    /**
      * Creates a {@link MotionProfile} instance.
      *
      * @param id the content id
      */
     public MotionProfile(@NotNull ContentId id) {
         super(id);
+    }
+
+
+    /**
+     * @return the kind of the motion profiles, {@link #KIND}
+     */
+    @Override
+    public @NotNull ContentKind<MotionProfile> getKind() {
+        return KIND;
     }
 }

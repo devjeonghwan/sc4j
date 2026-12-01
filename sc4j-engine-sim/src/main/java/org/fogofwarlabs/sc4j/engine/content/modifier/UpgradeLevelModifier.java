@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.content.modifier;
 
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
@@ -45,6 +46,6 @@ public final class UpgradeLevelModifier implements StatModifier {
             return value;
         }
 
-        return value + content.getProgress().getUpgradeLevel(player, this.upgrade) * this.bonusPerLevel;
+        return value + content.getPlayerTable(UpgradeType.KIND).get(PlayerProperties.UPGRADE_LEVEL, player, this.upgrade) * this.bonusPerLevel;
     }
 }

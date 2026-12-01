@@ -4,9 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.combat.DamageLayer;
 import org.fogofwarlabs.sc4j.engine.content.modifier.StatModifier;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
-import org.fogofwarlabs.sc4j.engine.content.type.Stat;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
+import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
@@ -22,21 +20,21 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Holds the content of one game: the per-game type tables, the player progress table, the stat modifiers, created
- * from the content definition when the game is created, and the damage layers of each unit type, which the game's systems add.
+ * Holds the content of one game: the type table and the player table of every kind, the stat modifiers, created from the content definition
+ * when the game is created, and the damage layers of each unit type, which the game's systems add.
  * <p>
- * Determinism contract: the tables are created in {@link org.fogofwarlabs.sc4j.engine.content.registry.TableKind} order
- * and then the progress table; {@link #contributeStateHash} mixes them in the same order. An empty content mixes
- * nothing. {@link #applyModifiers} applies the modifiers of a stat in registration order and allocates nothing: first the
- * modifiers of the definition, then the modifiers of this game ({@link #addModifier}), which its systems add while the game
- * is created. The damage layers of a unit type ({@link #getDamageLayers}) keep the order they were added in.
+ * Determinism contract: the tables are created in the kind order of the definition ({@link ContentDefinition#getKinds()}), the type tables of
+ * every kind and then the player tables of every kind; {@link #contributeStateHash} mixes them and the snapshot holds them in the same order.
+ * An empty content mixes nothing. {@link #applyModifiers} applies the modifiers of a stat in registration order and allocates nothing: first the
+ * modifiers of the definition, then the modifiers of this game ({@link #addModifier}), which its systems add while the game is created. The
+ * damage layers of a unit type ({@link #getDamageLayers}) keep the order they were added in.
  */
 public final class GameContent implements StateHashContributor, SnapshotContributor {
     /**
      * Creates a {@link GameContent} instance: every table from the definitions, in the order of the class description.
      *
      * @param definition  the content definition
-     * @param playerCount the number of players of the progress table
+     * @param playerCount the number of players of the player tables
      * @return the created {@link GameContent} instance
      * @throws IllegalArgumentException if the player count is negative or a definition refers to a type that is not registered in the content
      */
@@ -48,125 +46,98 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
         return new GameContent(definition, playerCount);
     }
 
+    private static <T extends ContentType> @NotNull TypeTable<T> createTypeTable(@NotNull ContentDefinition definition, @NotNull ContentKind<T> kind) {
+        return new TypeTable<>(definition, kind);
+    }
+
+    private static <T extends ContentType> @NotNull PlayerTable<T> createPlayerTable(@NotNull ContentDefinition definition,
+                                                                                     @NotNull ContentKind<T> kind, int playerCount) {
+        return new PlayerTable<>(definition, kind, playerCount);
+    }
+
+
     private final @NotNull ContentDefinition definition;
 
-    private final @NotNull UnitTypeTable unitTypes;
-    private final @NotNull WeaponTypeTable weaponTypes;
-    private final @NotNull MotionProfileTable motionProfiles;
-    private final @NotNull SpriteTypeTable spriteTypes;
-    private final @NotNull ImageTypeTable imageTypes;
-    private final @NotNull UpgradeTypeTable upgradeTypes;
-    private final @NotNull TechTypeTable techTypes;
-    private final @NotNull OrderTypeTable orderTypes;
-    private final @NotNull SoundTypeTable soundTypes;
-    private final @NotNull PlayerProgressTable progress;
+    private final @NotNull TypeTable<?> @NotNull [] tables;
+    private final @NotNull PlayerTable<?> @NotNull [] playerTables;
 
     private final @NotNull StatModifier @NotNull [] @NotNull [] modifiers;
     private final @NotNull List<@NotNull List<@NotNull DamageLayer>> damageLayers;
     private boolean sealed;
 
     private GameContent(@NotNull ContentDefinition definition, int playerCount) {
-        int statCount = definition.getStats().getCount();
+        List<ContentKind<?>> kinds = definition.getKinds();
+        TypeRegistry<Stat> stats = definition.getTypes(Stat.KIND);
 
         this.definition = definition;
 
-        this.unitTypes      = new UnitTypeTable(definition);
-        this.weaponTypes    = new WeaponTypeTable(definition);
-        this.motionProfiles = new MotionProfileTable(definition);
-        this.spriteTypes    = new SpriteTypeTable(definition);
-        this.imageTypes     = new ImageTypeTable(definition);
-        this.upgradeTypes   = new UpgradeTypeTable(definition);
-        this.techTypes      = new TechTypeTable(definition);
-        this.orderTypes     = new OrderTypeTable(definition);
-        this.soundTypes     = new SoundTypeTable(definition);
-        this.progress       = new PlayerProgressTable(definition, playerCount);
+        this.tables       = new TypeTable<?>[kinds.size()];
+        this.playerTables = new PlayerTable<?>[kinds.size()];
 
-        this.modifiers = new StatModifier[statCount][];
-
-        for (int statIndex = 0; statIndex < statCount; statIndex++) {
-            this.modifiers[statIndex] = definition.getModifiers(definition.getStats().get(statIndex));
+        for (int index = 0; index < kinds.size(); index++) {
+            this.tables[index] = createTypeTable(definition, kinds.get(index));
         }
 
-        this.damageLayers = new ArrayList<>(Collections.nCopies(definition.getUnitTypes().getCount(), List.of()));
+        for (int index = 0; index < kinds.size(); index++) {
+            this.playerTables[index] = createPlayerTable(definition, kinds.get(index), playerCount);
+        }
+
+        this.modifiers = new StatModifier[stats.getCount()][];
+
+        for (int statIndex = 0; statIndex < stats.getCount(); statIndex++) {
+            this.modifiers[statIndex] = definition.getModifiers(stats.get(statIndex));
+        }
+
+        this.damageLayers = new ArrayList<>(Collections.nCopies(definition.getTypes(UnitType.KIND).getCount(), List.of()));
 
         this.sealed = false;
     }
 
     /**
-     * @return the content definition the tables were created from; it also holds the factions, which have no table
+     * @return the content definition the tables were created from
      */
     public @NotNull ContentDefinition getDefinition() {
         return this.definition;
     }
 
     /**
-     * @return the unit type table
+     * Returns the type table of a kind. A system resolves the tables and columns it reads once, when it is attached.
+     *
+     * @param <T>  the identity type
+     * @param kind the kind
+     * @return the type table
+     * @throws IllegalArgumentException if the kind is not registered in the content
      */
-    public @NotNull UnitTypeTable getUnitTypes() {
-        return this.unitTypes;
+    @SuppressWarnings("unchecked")
+    public <T extends ContentType> @NotNull TypeTable<T> getTable(@NotNull ContentKind<T> kind) {
+        for (TypeTable<?> table : this.tables) {
+            if (table.getKind() == kind) {
+                // The table of a kind holds the types of the kind.
+                return (TypeTable<T>) table;
+            }
+        }
+
+        throw Exceptions.newIllegalArgumentException("The content has no kind {0}.", kind);
     }
 
     /**
-     * @return the weapon type table
+     * Returns the player table of a kind. A system resolves the tables and columns it reads once, when it is attached.
+     *
+     * @param <T>  the identity type
+     * @param kind the kind
+     * @return the player table
+     * @throws IllegalArgumentException if the kind is not registered in the content
      */
-    public @NotNull WeaponTypeTable getWeaponTypes() {
-        return this.weaponTypes;
-    }
+    @SuppressWarnings("unchecked")
+    public <T extends ContentType> @NotNull PlayerTable<T> getPlayerTable(@NotNull ContentKind<T> kind) {
+        for (PlayerTable<?> table : this.playerTables) {
+            if (table.getKind() == kind) {
+                // The table of a kind holds the types of the kind.
+                return (PlayerTable<T>) table;
+            }
+        }
 
-    /**
-     * @return the motion profile table
-     */
-    public @NotNull MotionProfileTable getMotionProfiles() {
-        return this.motionProfiles;
-    }
-
-    /**
-     * @return the sprite type table
-     */
-    public @NotNull SpriteTypeTable getSpriteTypes() {
-        return this.spriteTypes;
-    }
-
-    /**
-     * @return the image type table
-     */
-    public @NotNull ImageTypeTable getImageTypes() {
-        return this.imageTypes;
-    }
-
-    /**
-     * @return the upgrade type table
-     */
-    public @NotNull UpgradeTypeTable getUpgradeTypes() {
-        return this.upgradeTypes;
-    }
-
-    /**
-     * @return the tech type table
-     */
-    public @NotNull TechTypeTable getTechTypes() {
-        return this.techTypes;
-    }
-
-    /**
-     * @return the order type table
-     */
-    public @NotNull OrderTypeTable getOrderTypes() {
-        return this.orderTypes;
-    }
-
-    /**
-     * @return the sound type table
-     */
-    public @NotNull SoundTypeTable getSoundTypes() {
-        return this.soundTypes;
-    }
-
-    /**
-     * @return the upgrade levels, techs, availability and unit counts of every player
-     */
-    public @NotNull PlayerProgressTable getProgress() {
-        return this.progress;
+        throw Exceptions.newIllegalArgumentException("The content has no kind {0}.", kind);
     }
 
 
@@ -187,7 +158,7 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
             throw Exceptions.newIllegalStateException("The content of the game is sealed; {0} cannot get another modifier.", stat);
         }
 
-        int statIndex = this.definition.getStats().requireIndex(stat);
+        int statIndex = this.definition.getTypes(Stat.KIND).requireIndex(stat);
         StatModifier[] statModifiers = this.modifiers[statIndex];
         StatModifier[] added = new StatModifier[statModifiers.length + 1];
 
@@ -255,7 +226,7 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
                               int baseValue) {
         int value = baseValue;
 
-        for (StatModifier modifier : this.modifiers[this.definition.getStats().indexOf(stat)]) {
+        for (StatModifier modifier : this.modifiers[this.definition.getTypes(Stat.KIND).indexOf(stat)]) {
             value = modifier.apply(this, player, unitType, weaponType, value);
         }
 
@@ -263,7 +234,7 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
     }
 
     private int requireUnitTypeIndex(@NotNull UnitType type) {
-        return this.definition.getUnitTypes().getTypes().requireIndex(type);
+        return this.definition.getTypes(UnitType.KIND).requireIndex(type);
     }
 
     /**
@@ -273,16 +244,13 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
      */
     @Override
     public void contributeStateHash(@NotNull StateHash hash) {
-        this.unitTypes.contributeStateHash(hash);
-        this.weaponTypes.contributeStateHash(hash);
-        this.motionProfiles.contributeStateHash(hash);
-        this.spriteTypes.contributeStateHash(hash);
-        this.imageTypes.contributeStateHash(hash);
-        this.upgradeTypes.contributeStateHash(hash);
-        this.techTypes.contributeStateHash(hash);
-        this.orderTypes.contributeStateHash(hash);
-        this.soundTypes.contributeStateHash(hash);
-        this.progress.contributeStateHash(hash);
+        for (TypeTable<?> table : this.tables) {
+            table.contributeStateHash(hash);
+        }
+
+        for (PlayerTable<?> table : this.playerTables) {
+            table.contributeStateHash(hash);
+        }
     }
 
     /**
@@ -292,35 +260,29 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
      */
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-        this.unitTypes.writeSnapshot(writer);
-        this.weaponTypes.writeSnapshot(writer);
-        this.motionProfiles.writeSnapshot(writer);
-        this.spriteTypes.writeSnapshot(writer);
-        this.imageTypes.writeSnapshot(writer);
-        this.upgradeTypes.writeSnapshot(writer);
-        this.techTypes.writeSnapshot(writer);
-        this.orderTypes.writeSnapshot(writer);
-        this.soundTypes.writeSnapshot(writer);
-        this.progress.writeSnapshot(writer);
+        for (TypeTable<?> table : this.tables) {
+            table.writeSnapshot(writer);
+        }
+
+        for (PlayerTable<?> table : this.playerTables) {
+            table.writeSnapshot(writer);
+        }
     }
 
     /**
      * Reads the tables back in the order of the class description, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or a table holds another number of types or columns
+     * @throws IOException if the snapshot ends early or a table holds other rows or columns
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        this.unitTypes.readSnapshot(reader);
-        this.weaponTypes.readSnapshot(reader);
-        this.motionProfiles.readSnapshot(reader);
-        this.spriteTypes.readSnapshot(reader);
-        this.imageTypes.readSnapshot(reader);
-        this.upgradeTypes.readSnapshot(reader);
-        this.techTypes.readSnapshot(reader);
-        this.orderTypes.readSnapshot(reader);
-        this.soundTypes.readSnapshot(reader);
-        this.progress.readSnapshot(reader);
+        for (TypeTable<?> table : this.tables) {
+            table.readSnapshot(reader);
+        }
+
+        for (PlayerTable<?> table : this.playerTables) {
+            table.readSnapshot(reader);
+        }
     }
 }

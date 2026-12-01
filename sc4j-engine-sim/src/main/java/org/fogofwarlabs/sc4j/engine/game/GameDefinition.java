@@ -270,7 +270,7 @@ public final class GameDefinition {
         }
 
         /**
-         * Returns the content registry: the types, definitions, table extension columns and modifiers of the mod's games.
+         * Returns the content registry: the content kinds, properties, types, definitions and modifiers of the mod's games.
          *
          * @return the open content registry
          * @throws IllegalStateException if the builder is closed

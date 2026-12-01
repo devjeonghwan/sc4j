@@ -9,11 +9,25 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class ResourceKind extends ContentType {
     /**
+     * The kind of the resource kinds.
+     */
+    public static final @NotNull ContentKind<ResourceKind> KIND = new ContentKind<>("resourceKinds", ResourceKind::new);
+
+    /**
      * Creates a {@link ResourceKind} instance.
      *
      * @param id the content id
      */
     public ResourceKind(@NotNull ContentId id) {
         super(id);
+    }
+
+
+    /**
+     * @return the kind of the resource kinds, {@link #KIND}
+     */
+    @Override
+    public @NotNull ContentKind<ResourceKind> getKind() {
+        return KIND;
     }
 }

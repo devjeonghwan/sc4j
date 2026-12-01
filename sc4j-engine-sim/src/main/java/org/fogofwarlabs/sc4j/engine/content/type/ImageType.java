@@ -7,11 +7,25 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class ImageType extends ContentType {
     /**
+     * The kind of the image types.
+     */
+    public static final @NotNull ContentKind<ImageType> KIND = new ContentKind<>("images", ImageType::new);
+
+    /**
      * Creates an {@link ImageType} instance.
      *
      * @param id the content id
      */
     public ImageType(@NotNull ContentId id) {
         super(id);
+    }
+
+
+    /**
+     * @return the kind of the image types, {@link #KIND}
+     */
+    @Override
+    public @NotNull ContentKind<ImageType> getKind() {
+        return KIND;
     }
 }

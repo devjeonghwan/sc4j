@@ -1,15 +1,17 @@
 package org.fogofwarlabs.sc4j.engine.content.requirement.declarative;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.column.BooleanColumn;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementAction;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementResult;
 import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.content.requirement.StandardRequirementResult;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
-import org.fogofwarlabs.sc4j.engine.content.table.PlayerProgressTable;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
-import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
+import org.fogofwarlabs.sc4j.engine.content.table.PlayerTable;
+import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -19,7 +21,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Checks requirements from data: the engine default {@link RequirementSystem}.
  * <p>
- * A check runs the built-in check of the action on the game's {@link PlayerProgressTable} first and then the
+ * A check runs the built-in check of the action on the game's player tables ({@link PlayerProperties}) first and then the
  * {@link Requirement} the mod declared for the type, if any:
  * <ul>
  *     <li>{@link RequirementAction#BUILD_UNIT}: the unit type must be available to the player.</li>
@@ -32,21 +34,60 @@ import org.jetbrains.annotations.Nullable;
  * array reads and the conditions, without allocation.
  */
 public final class DeclarativeRequirementSystem implements RequirementSystem {
-    private static @NotNull RequirementResult checkBuiltIn(@NotNull PlayerProgressTable progress, @NotNull RequirementAction action, int typeIndex,
+    /**
+     * Holds the per-player columns the built-in checks read, resolved when the system is attached.
+     */
+    private static final class PlayerColumns {
+        private final @NotNull BooleanColumn unitAvailable;
+        private final int unitTypeCount;
+        private final @NotNull IntColumn upgradeLevel;
+        private final @NotNull IntColumn maximumUpgradeLevel;
+        private final int upgradeCount;
+        private final @NotNull BooleanColumn techAvailable;
+        private final @NotNull BooleanColumn techResearched;
+        private final int techCount;
+
+        private PlayerColumns(@NotNull GameContent content) {
+            PlayerTable<UnitType> units = content.getPlayerTable(UnitType.KIND);
+            PlayerTable<UpgradeType> upgrades = content.getPlayerTable(UpgradeType.KIND);
+            PlayerTable<TechType> techs = content.getPlayerTable(TechType.KIND);
+
+            this.unitAvailable       = units.getColumn(PlayerProperties.UNIT_AVAILABLE);
+            this.unitTypeCount       = units.getTypeCount();
+            this.upgradeLevel        = upgrades.getColumn(PlayerProperties.UPGRADE_LEVEL);
+            this.maximumUpgradeLevel = upgrades.getColumn(PlayerProperties.MAXIMUM_UPGRADE_LEVEL);
+            this.upgradeCount        = upgrades.getTypeCount();
+            this.techAvailable       = techs.getColumn(PlayerProperties.TECH_AVAILABLE);
+            this.techResearched      = techs.getColumn(PlayerProperties.TECH_RESEARCHED);
+            this.techCount           = techs.getTypeCount();
+        }
+    }
+
+    private static @NotNull RequirementResult checkBuiltIn(@NotNull PlayerColumns progress, @NotNull RequirementAction action, int typeIndex,
                                                            int player) {
         return switch (action) {
-            case BUILD_UNIT -> progress.isUnitAvailable(player, typeIndex) ? StandardRequirementResult.MET : StandardRequirementResult.UNAVAILABLE;
-            case RESEARCH_UPGRADE -> progress.getUpgradeLevel(player, typeIndex) < progress.getMaximumUpgradeLevel(player, typeIndex)
-                                     ? StandardRequirementResult.MET
-                                     : StandardRequirementResult.MAXIMUM_LEVEL_REACHED;
+            case BUILD_UNIT -> progress.unitAvailable.get(player * progress.unitTypeCount + typeIndex)
+                               ? StandardRequirementResult.MET
+                               : StandardRequirementResult.UNAVAILABLE;
+            case RESEARCH_UPGRADE -> {
+                int row = player * progress.upgradeCount + typeIndex;
+
+                yield progress.upgradeLevel.get(row) < progress.maximumUpgradeLevel.get(row)
+                      ? StandardRequirementResult.MET
+                      : StandardRequirementResult.MAXIMUM_LEVEL_REACHED;
+            }
             case RESEARCH_TECH -> {
-                if (!progress.isTechAvailable(player, typeIndex)) {
+                int row = player * progress.techCount + typeIndex;
+
+                if (!progress.techAvailable.get(row)) {
                     yield StandardRequirementResult.UNAVAILABLE;
                 }
 
-                yield progress.isTechResearched(player, typeIndex) ? StandardRequirementResult.ALREADY_RESEARCHED : StandardRequirementResult.MET;
+                yield progress.techResearched.get(row) ? StandardRequirementResult.ALREADY_RESEARCHED : StandardRequirementResult.MET;
             }
-            case USE_TECH -> progress.isTechResearched(player, typeIndex) ? StandardRequirementResult.MET : StandardRequirementResult.MISSING_TECH;
+            case USE_TECH -> progress.techResearched.get(player * progress.techCount + typeIndex)
+                             ? StandardRequirementResult.MET
+                             : StandardRequirementResult.MISSING_TECH;
             case ISSUE_ORDER -> StandardRequirementResult.MET;
         };
     }
@@ -54,6 +95,7 @@ public final class DeclarativeRequirementSystem implements RequirementSystem {
     private final @NotNull DeclarativeRequirements requirements;
 
     private @Nullable GameContent content;
+    private @Nullable PlayerColumns progress;
     private @NotNull TypeRegistry<?> @Nullable [] registries;
     private @Nullable Requirement @Nullable [] @NotNull [] resolved;
 
@@ -66,6 +108,7 @@ public final class DeclarativeRequirementSystem implements RequirementSystem {
         this.requirements = requirements;
 
         this.content    = null;
+        this.progress   = null;
         this.registries = null;
         this.resolved   = null;
     }
@@ -86,10 +129,10 @@ public final class DeclarativeRequirementSystem implements RequirementSystem {
 
         for (RequirementAction action : actions) {
             TypeRegistry<?> registry = switch (action) {
-                case BUILD_UNIT -> definition.getUnitTypes().getTypes();
-                case RESEARCH_UPGRADE -> definition.getUpgradeTypes().getTypes();
-                case RESEARCH_TECH, USE_TECH -> definition.getTechTypes().getTypes();
-                case ISSUE_ORDER -> definition.getOrderTypes().getTypes();
+                case BUILD_UNIT -> definition.getTypes(UnitType.KIND);
+                case RESEARCH_UPGRADE -> definition.getTypes(UpgradeType.KIND);
+                case RESEARCH_TECH, USE_TECH -> definition.getTypes(TechType.KIND);
+                case ISSUE_ORDER -> definition.getTypes(OrderType.KIND);
             };
 
             byActionRegistries[action.ordinal()] = registry;
@@ -97,6 +140,7 @@ public final class DeclarativeRequirementSystem implements RequirementSystem {
         }
 
         this.content    = gameContent;
+        this.progress   = new PlayerColumns(gameContent);
         this.registries = byActionRegistries;
         this.resolved   = byAction;
     }
@@ -115,10 +159,11 @@ public final class DeclarativeRequirementSystem implements RequirementSystem {
     @Override
     public @NotNull RequirementResult check(@NotNull RequirementAction action, @NotNull ContentType type, @NotNull Player player, @Nullable Unit actor) {
         GameContent gameContent = this.content;
+        PlayerColumns playerColumns = this.progress;
         TypeRegistry<?>[] byActionRegistries = this.registries;
         Requirement[][] byAction = this.resolved;
 
-        if (gameContent == null || byActionRegistries == null || byAction == null) {
+        if (gameContent == null || playerColumns == null || byActionRegistries == null || byAction == null) {
             throw Exceptions.newIllegalStateException("The requirement system is not attached.");
         }
 
@@ -128,7 +173,7 @@ public final class DeclarativeRequirementSystem implements RequirementSystem {
             throw Exceptions.newIllegalArgumentException("The type {0} of {1} is not registered.", type, action);
         }
 
-        RequirementResult builtIn = checkBuiltIn(gameContent.getProgress(), action, typeIndex, player.getIndex());
+        RequirementResult builtIn = checkBuiltIn(playerColumns, action, typeIndex, player.getIndex());
 
         if (!builtIn.isMet()) {
             return builtIn;

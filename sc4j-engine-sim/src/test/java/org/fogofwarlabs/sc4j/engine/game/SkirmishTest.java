@@ -230,7 +230,7 @@ final class SkirmishTest {
 
     private @NotNull Outcome play(@NotNull TickInputs inputs) throws IOException {
         byte[] contents = MapTestResources.read(MapTestResources.TWIN_ROCKS);
-        MapModel map = new JsonMapLoader(this.scenario.getUnitTypes(), this.scenario.getResourceKinds()).read(contents, MapTestResources.TWIN_ROCKS);
+        MapModel map = new JsonMapLoader(this.scenario.createSchema()).read(contents, MapTestResources.TWIN_ROCKS);
         StandardMapData data = map.requireModData(StandardMapData.class);
         GameSetup setup = new GameSetup.Builder(new MapReference(data.getName(), contents))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))

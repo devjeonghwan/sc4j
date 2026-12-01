@@ -108,7 +108,7 @@ public final class Sprite extends Entity {
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        this.type      = reader.readType(SpriteType.class);
+        this.type      = reader.readType(SpriteType.KIND);
         this.positionX = reader.readInt();
         this.positionY = reader.readInt();
     }

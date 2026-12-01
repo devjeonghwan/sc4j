@@ -1,9 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.movement;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
-import org.fogofwarlabs.sc4j.engine.content.table.MotionProfileTable;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -123,7 +125,7 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
     public void attach(@NotNull Game game) {
         this.units        = game.getUnits();
         this.content      = game.getContent();
-        this.properties   = new TableMotionProfileProperties(game.getContent().getMotionProfiles());
+        this.properties   = new TableMotionProfileProperties(game.getContent().getTable(MotionProfile.KIND));
         this.pickupHooks  = game.getHooks(MovementSystem.TRANSPORT_PICKUP);
         this.spatialIndex = game.hasSystem(SpatialIndex.KEY) ? game.getSpatialIndex() : null;
         this.pathfinding  = game.hasSystem(PathfindingSystem.KEY) ? game.getPathfinding() : null;
@@ -252,12 +254,12 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
         int turnRate = 0;
 
         if (motionProfile != null) {
-            MotionProfileTable motionProfiles = attachedContent.getMotionProfiles();
+            TypeTable<MotionProfile> motionProfiles = attachedContent.getTable(MotionProfile.KIND);
             Player owner = unit.getOwner();
 
-            topSpeed     = motionProfiles.getTopSpeed(motionProfile);
-            acceleration = motionProfiles.getAcceleration(motionProfile);
-            turnRate     = motionProfiles.getTurnRate(motionProfile);
+            topSpeed     = motionProfiles.get(MotionProperties.TOP_SPEED, motionProfile);
+            acceleration = motionProfiles.get(MotionProperties.ACCELERATION, motionProfile);
+            turnRate     = motionProfiles.get(MotionProperties.TURN_RATE, motionProfile);
 
             if (owner != null) {
                 topSpeed     = attachedContent.applyModifiers(Stat.TOP_SPEED, owner, unit.getType(), null, topSpeed);
@@ -416,6 +418,6 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
     private boolean isFlyer(@NotNull Unit unit) {
         UnitType type = unit.getType();
 
-        return type != null && requireAttached(this.content).getUnitTypes().hasTrait(type, UnitTrait.FLYER);
+        return type != null && requireAttached(this.content).getTable(UnitType.KIND).has(UnitProperties.TRAITS, type, UnitTrait.FLYER);
     }
 }

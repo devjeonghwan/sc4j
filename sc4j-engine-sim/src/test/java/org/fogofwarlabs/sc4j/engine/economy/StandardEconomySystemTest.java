@@ -69,8 +69,8 @@ final class StandardEconomySystemTest {
     private static @NotNull Game createGame() {
         GameDefinition.Builder builder = new GameDefinition.Builder().useSystem(EconomySystem.KEY, context -> new StandardEconomySystem());
 
-        builder.getContent().getResourceKinds().register(ORE);
-        builder.getContent().getResourceKinds().register(WOOD);
+        builder.getContent().register(ORE);
+        builder.getContent().register(WOOD);
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))

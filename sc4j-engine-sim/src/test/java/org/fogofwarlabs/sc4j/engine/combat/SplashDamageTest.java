@@ -1,7 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.combat;
 
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.WeaponDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.WeaponTarget;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -129,18 +130,18 @@ final class SplashDamageTest {
 
         StandardCombatSystem.addColumns(builder);
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
-        builder.getContent().getWeaponTypes().register(this.bomb, new WeaponDefinition.Builder().setDamage(DAMAGE)
-                                                                                                .setDamageFactor(1)
-                                                                                                .setMaximumRange(400)
-                                                                                                .setSplashInnerRadius(INNER_RADIUS)
-                                                                                                .setSplashMiddleRadius(MIDDLE_RADIUS)
-                                                                                                .setSplashOuterRadius(OUTER_RADIUS)
-                                                                                                .addTarget(WeaponTarget.GROUND)
+        builder.getContent().register(this.bomb, new TypeDefinition.Builder<>(WeaponType.KIND).set(WeaponProperties.DAMAGE, DAMAGE)
+                                                                                              .set(WeaponProperties.DAMAGE_FACTOR, 1)
+                                                                                              .set(WeaponProperties.MAXIMUM_RANGE, 400)
+                                                                                              .set(WeaponProperties.SPLASH_INNER_RADIUS, INNER_RADIUS)
+                                                                                              .set(WeaponProperties.SPLASH_MIDDLE_RADIUS, MIDDLE_RADIUS)
+                                                                                              .set(WeaponProperties.SPLASH_OUTER_RADIUS, OUTER_RADIUS)
+                                                                                              .add(WeaponProperties.TARGETS, WeaponTarget.GROUND)
+                                                                                              .build());
+        builder.getContent().register(this.catapult, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, HIT_POINTS)
+                                                                                                .set(UnitProperties.GROUND_WEAPON, this.bomb)
                                                                                                 .build());
-        builder.getContent().getUnitTypes().register(this.catapult, new UnitDefinition.Builder().setHitPoints(HIT_POINTS)
-                                                                                                .setGroundWeapon(this.bomb)
-                                                                                                .build());
-        builder.getContent().getUnitTypes().register(this.dummy, new UnitDefinition.Builder().setHitPoints(HIT_POINTS).build());
+        builder.getContent().register(this.dummy, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, HIT_POINTS).build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                                                                                        .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))

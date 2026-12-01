@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.animation;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -22,6 +23,11 @@ import java.util.Objects;
  * library that registers a program owns its index.
  */
 public final class AnimationProgram extends ContentType {
+    /**
+     * The kind of the animation programs of the animation library.
+     */
+    public static final @NotNull ContentKind<AnimationProgram> KIND = new ContentKind<>("animationPrograms");
+
     private final @NotNull AnimationInstruction @NotNull [] instructions;
     private final @NotNull List<@NotNull AnimationLabel> labels;
     private final int @Nullable [] successors;
@@ -172,5 +178,14 @@ public final class AnimationProgram extends ContentType {
      */
     public boolean contains(int position) {
         return position >= 0 && position < this.instructions.length;
+    }
+
+
+    /**
+     * @return the kind of the animation programs of the animation library, {@link #KIND}
+     */
+    @Override
+    public @NotNull ContentKind<AnimationProgram> getKind() {
+        return KIND;
     }
 }

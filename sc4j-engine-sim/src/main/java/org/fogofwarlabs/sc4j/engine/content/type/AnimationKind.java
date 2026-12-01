@@ -8,11 +8,25 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class AnimationKind extends ContentType {
     /**
+     * The kind of the animation kinds of the animation library.
+     */
+    public static final @NotNull ContentKind<AnimationKind> KIND = new ContentKind<>("animationKinds");
+
+    /**
      * Creates an {@link AnimationKind} instance.
      *
      * @param id the content id
      */
     public AnimationKind(@NotNull ContentId id) {
         super(id);
+    }
+
+
+    /**
+     * @return the kind of the animation kinds of the animation library, {@link #KIND}
+     */
+    @Override
+    public @NotNull ContentKind<AnimationKind> getKind() {
+        return KIND;
     }
 }

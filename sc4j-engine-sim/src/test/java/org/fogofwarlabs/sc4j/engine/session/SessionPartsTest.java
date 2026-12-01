@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
@@ -104,11 +105,13 @@ final class SessionPartsTest {
         hashes.record(HASH_INTERVAL, HASH, HASH_INTERVAL + 1);
         hashes.check(received, HASH_INTERVAL + 2);
 
+        SyncMismatch mismatch = mismatches.getFirst();
+
         Assertions.assertEquals(List.of("Peer 2 " + (HASH_INTERVAL + 1)), desyncs, "checked once, when the local hash came");
-        Assertions.assertEquals(SyncMismatch.Kind.DIFFERENT_VALUE, mismatches.getFirst().getKind());
-        Assertions.assertEquals(HASH_INTERVAL, mismatches.getFirst().getTick(), "the listener hears the checked tick");
-        Assertions.assertEquals(HASH, mismatches.getFirst().getLocalValue(), "the listener hears the local hash");
-        Assertions.assertEquals(HASH + 1, mismatches.getFirst().getReceivedValue(), "the listener hears the received hash");
+        Assertions.assertEquals(SyncMismatch.Kind.DIFFERENT_VALUE, mismatch.getKind());
+        Assertions.assertEquals(HASH_INTERVAL, mismatch.getTick(), "the listener hears the checked tick");
+        Assertions.assertEquals(HASH, ByteBuffer.wrap(mismatch.getLocalPayload()).getLong(), "the listener hears the local hash");
+        Assertions.assertEquals(HASH + 1, ByteBuffer.wrap(mismatch.getReceivedPayload()).getLong(), "the listener hears the received hash");
         Assertions.assertEquals(List.of(HASH), recorded);
         Assertions.assertEquals(1, hashes.getDesyncMonitor().getMismatchCount());
         Assertions.assertTrue(CommandTurn.read(new PeerTurn(this.local, outgoing.takeTurn()), this.player, this.commands).hasStateHash(),

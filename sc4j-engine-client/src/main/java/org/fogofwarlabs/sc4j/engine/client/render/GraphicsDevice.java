@@ -11,6 +11,16 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * A device and the resources it creates are used from the thread that owns the window, between the window's creation and its close; a loader
  * thread uploads through a {@link SharedGraphicsContext}. Shader sources are GLSL 3.30 core.
+ * <p>
+ * A write of a texture, texture array, texture buffer or vertex buffer takes its data before it returns, so the caller may reuse its buffer at
+ * once. A direct buffer is read in place; a heap buffer is copied through staging memory that the device keeps and reuses, so a write
+ * allocates no native memory of its own.
+ * <p>
+ * One pass or one canvas drawing runs at a time ({@link #beginPass}, {@link Canvas#begin}): the device has one current drawing state (the
+ * bound target, viewport, scissor, blend mode, color masks, program and textures), and a pass or canvas owns it from its begin to its end.
+ * Running both at once would mean saving and restoring that state at every switch, which is what an end and a new begin already do. A pass
+ * may stay open across a renderer's flushes: writes of textures and vertex buffers, new resources, color target changes of its own target
+ * and reads of targets all run while it is open, without ending it.
  */
 public interface GraphicsDevice {
     /**

@@ -100,6 +100,7 @@ public final class org.fogofwarlabs.sc4j.beaconlink.api.LinkNetwork implements o
   public org.fogofwarlabs.sc4j.net.AddressCodec<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant> getAddressCodec();
   public org.fogofwarlabs.sc4j.net.DatagramLink<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant> openPort(int);
   public org.fogofwarlabs.sc4j.net.PeerReachability<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant> getReachability();
+  public static final int MAXIMUM_DATAGRAM_LENGTH = 1023;
   public static final org.fogofwarlabs.sc4j.net.AddressCodec<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant> ADDRESS_CODEC;
   public void close();
   public void poll() throws java.io.IOException;

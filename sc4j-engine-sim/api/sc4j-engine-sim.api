@@ -2202,16 +2202,19 @@ public interface org.fogofwarlabs.sc4j.engine.lockstep.SyncCheck {
 public final class org.fogofwarlabs.sc4j.engine.lockstep.SyncMismatch {
   public boolean hasLocalValue();
   public boolean hasReceivedValue();
+  public byte[] getLocalPayload();
+  public byte[] getReceivedPayload();
   public int getTick();
   public java.lang.String getDescription();
   public java.lang.String toString();
-  public long getLocalValue();
-  public long getReceivedValue();
   public org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer getPeer();
   public org.fogofwarlabs.sc4j.engine.lockstep.SyncMismatch$Kind getKind();
   public static final int NO_TICK = -1;
+  public static org.fogofwarlabs.sc4j.engine.lockstep.SyncMismatch ofDifferentValue(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, int, byte[], byte[]);
   public static org.fogofwarlabs.sc4j.engine.lockstep.SyncMismatch ofDifferentValue(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, int, long, long);
+  public static org.fogofwarlabs.sc4j.engine.lockstep.SyncMismatch ofNoLocalValue(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, int, byte[]);
   public static org.fogofwarlabs.sc4j.engine.lockstep.SyncMismatch ofNoLocalValue(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, int, long);
+  public static org.fogofwarlabs.sc4j.engine.lockstep.SyncMismatch ofUnreadableValue(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, byte[], java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.lockstep.SyncMismatch ofUnreadableValue(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, java.lang.String);
 }
 
@@ -3245,6 +3248,13 @@ public interface org.fogofwarlabs.sc4j.engine.session.NetworkSession extends org
   public abstract void leave(int);
 }
 
+public interface org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy {
+  public abstract long limitAfterTicks(long, long, boolean);
+  public abstract long limitBeforeTicks(long, long);
+  public static final org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy ONE_TICK;
+  public static org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy withinLagLimit(long);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.session.Participant {
   public boolean isObserver();
   public java.lang.String toString();
@@ -3369,16 +3379,24 @@ public final class org.fogofwarlabs.sc4j.engine.session.SessionStatistics {
 
 public final class org.fogofwarlabs.sc4j.engine.session.SimulationPacer {
   public boolean isPaused();
+  public boolean isUnpaced();
+  public int getMaximumTicksPerUpdate();
   public int getSpeed();
   public int update(long, java.util.function.BooleanSupplier);
+  public long getOwedMilliseconds();
   public org.fogofwarlabs.sc4j.engine.game.TickRate getTickRate();
+  public org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy getOwedTimePolicy();
   public org.fogofwarlabs.sc4j.engine.session.SimulationPacer(org.fogofwarlabs.sc4j.engine.game.TickRate);
   public org.fogofwarlabs.sc4j.engine.session.SimulationPacer(org.fogofwarlabs.sc4j.engine.game.TickRate, int);
   public static final int DEFAULT_MAXIMUM_TICKS_PER_UPDATE = 64;
   public static final int NORMAL_SPEED = 1;
+  public void reset();
+  public void setMaximumTicksPerUpdate(int);
+  public void setOwedTimePolicy(org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy);
   public void setPaused(boolean);
   public void setSpeed(int);
   public void setTickRate(org.fogofwarlabs.sc4j.engine.game.TickRate);
+  public void setUnpaced(boolean);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.session.TickInputTransport extends org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport {

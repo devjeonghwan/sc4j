@@ -13,7 +13,8 @@ import static org.lwjgl.opengl.GL33C.*;
 
 /**
  * Tests the OpenGL graphics device on a hidden window: shader programs with typed uniforms and their lifetime, render targets with their draw
- * buffers, a pass that clears, draws and copies, texture writes, texture arrays and buffers, the capabilities and reads of the window.
+ * buffers and color target changes while a pass draws, a pass that clears, draws and copies, texture writes, texture arrays and buffers, the
+ * capabilities and reads of the window.
  */
 final class GlGraphicsDeviceTest {
     private static final @NotNull String NAME = "Test";
@@ -89,9 +90,11 @@ final class GlGraphicsDeviceTest {
     void render_target_should_draw_into_its_set_color_targets_in_index_order() {
         HiddenWindowScenario.run((window, device) -> {
             try (Texture first = device.createTexture(TARGET_SIZE, TARGET_SIZE, TextureFormat.RGBA8, TextureSampling.NEAREST);
+                 Texture second = device.createTexture(TARGET_SIZE, TARGET_SIZE, TextureFormat.RGBA8, TextureSampling.NEAREST);
                  Texture third = device.createTexture(TARGET_SIZE, TARGET_SIZE, TextureFormat.R8, TextureSampling.NEAREST);
                  Texture other = device.createTexture(TARGET_SIZE + 1, TARGET_SIZE, TextureFormat.RGBA8, TextureSampling.NEAREST);
-                 RenderTarget target = device.createRenderTarget()) {
+                 RenderTarget target = device.createRenderTarget();
+                 RenderTarget otherTarget = device.createRenderTarget()) {
                 target.setColorTarget(0, first);
                 target.setColorTarget(2, third);
 
@@ -104,9 +107,19 @@ final class GlGraphicsDeviceTest {
                 Assertions.assertEquals(GL_COLOR_ATTACHMENT0, glGetInteger(GL_DRAW_BUFFER0));
                 Assertions.assertEquals(GL_NONE, glGetInteger(GL_DRAW_BUFFER1));
                 Assertions.assertEquals(GL_COLOR_ATTACHMENT0 + 2, glGetInteger(GL_DRAW_BUFFER2));
-                Assertions.assertThrows(IllegalStateException.class, () -> target.setColorTarget(0, null), "no change while a pass draws");
 
+                target.setColorTarget(1, second);
+
+                Assertions.assertEquals(GL_COLOR_ATTACHMENT0 + 1, glGetInteger(GL_DRAW_BUFFER1), "a change while the pass draws applies at once");
+
+                otherTarget.setColorTarget(0, other);
+
+                Assertions.assertEquals(GL_COLOR_ATTACHMENT0 + 2, glGetInteger(GL_DRAW_BUFFER2), "the pass's target stays bound");
+
+                pass.clear(1, 0, 0, 0, 1);
                 pass.end();
+
+                Assertions.assertEquals(GL_NO_ERROR, glGetError());
             }
         });
     }

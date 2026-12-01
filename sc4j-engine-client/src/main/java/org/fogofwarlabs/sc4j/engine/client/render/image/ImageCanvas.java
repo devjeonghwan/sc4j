@@ -47,6 +47,8 @@ public final class ImageCanvas implements DeviceCanvas {
     private float scaleX;
     private float scaleY;
 
+    private @Nullable Rectangle2D drawingClip;
+
     /**
      * Creates an {@link ImageCanvas} instance on a device of its own whose window picture has the given size, opaque black.
      *
@@ -72,6 +74,8 @@ public final class ImageCanvas implements DeviceCanvas {
         this.height        = device.getWindowImage().getHeight();
         this.scaleX        = 1;
         this.scaleY        = 1;
+
+        this.drawingClip = null;
 
         this.begin(this.width, this.height);
         this.fillRectangle(0, 0, this.width, this.height, OPAQUE_BLACK);
@@ -153,6 +157,31 @@ public final class ImageCanvas implements DeviceCanvas {
                    image.getHeight() / (float) coordinateHeight);
     }
 
+    /**
+     * Begins drawing into a render target as {@link #begin(RenderTarget, int, int)} does, limited to a clip rectangle for the whole drawing:
+     * nothing is drawn outside it, {@link #setClip} limits the drawing within it, and a lifted clip returns to it.
+     *
+     * @param target           the target, of the canvas's device
+     * @param coordinateWidth  the drawing coordinates' width
+     * @param coordinateHeight the drawing coordinates' height
+     * @param clipX            the left coordinate of the drawing's clip
+     * @param clipY            the top coordinate of the drawing's clip
+     * @param clipWidth        the width of the drawing's clip, a negative width counting as none
+     * @param clipHeight       the height of the drawing's clip, a negative height counting as none
+     * @throws IllegalArgumentException if the target belongs to another device or has no color target {@code 0}
+     */
+    @Override
+    public void begin(@NotNull RenderTarget target, int coordinateWidth, int coordinateHeight,
+                      int clipX, int clipY, int clipWidth, int clipHeight) {
+        this.begin(target, coordinateWidth, coordinateHeight);
+
+        Rectangle2D clip = new Rectangle2D.Float(clipX * this.scaleX, clipY * this.scaleY, Math.max(0, clipWidth) * this.scaleX,
+                                                 Math.max(0, clipHeight) * this.scaleY);
+
+        this.drawingClip = clip;
+        this.requireGraphics().setClip(clip);
+    }
+
     private void begin(@NotNull BufferedImage image, @Nullable ImageTexture texture, int width, int height, float scaleX, float scaleY) {
         Graphics2D started = image.createGraphics();
 
@@ -161,6 +190,7 @@ public final class ImageCanvas implements DeviceCanvas {
         this.height        = height;
         this.scaleX        = scaleX;
         this.scaleY        = scaleY;
+        this.drawingClip   = null;
 
         started.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
         started.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
@@ -196,18 +226,32 @@ public final class ImageCanvas implements DeviceCanvas {
     }
 
     /**
-     * Sets the rectangle the following drawing is limited to, or lifts the limit.
+     * Sets the rectangle the following drawing is limited to, or lifts the limit. Within a drawing begun with a clip of its own
+     * ({@link #begin(RenderTarget, int, int, int, int, int, int)}) the rectangle is limited to that clip, and lifting the limit returns to it.
      *
      * @param x      the left coordinate
      * @param y      the top coordinate
-     * @param width  the width, or a negative value to draw over the whole target again
+     * @param width  the width, or a negative value to draw over the whole target, or the drawing's own clip, again
      * @param height the height
      */
     @Override
     public void setClip(int x, int y, int width, int height) {
-        Rectangle2D.Float clip = new Rectangle2D.Float(x * this.scaleX, y * this.scaleY, width * this.scaleX, height * this.scaleY);
+        Graphics2D current = this.requireGraphics();
+        Rectangle2D bounds = this.drawingClip;
 
-        this.requireGraphics().setClip(width < 0 ? null : clip);
+        if (width < 0) {
+            current.setClip(bounds);
+
+            return;
+        }
+
+        Rectangle2D clip = new Rectangle2D.Float(x * this.scaleX, y * this.scaleY, width * this.scaleX, height * this.scaleY);
+
+        if (bounds != null) {
+            clip = clip.createIntersection(bounds);
+        }
+
+        current.setClip(clip.isEmpty() ? new Rectangle2D.Float() : clip);
     }
 
     /**

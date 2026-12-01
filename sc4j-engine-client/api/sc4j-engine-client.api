@@ -1973,6 +1973,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.render.Canvas {
   public default float getPixelScale();
   public default void begin(org.fogofwarlabs.sc4j.engine.client.display.UiSurface);
   public default void begin(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget, int, int);
+  public default void begin(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget, int, int, int, int, int, int);
   public default void drawDistanceField(org.fogofwarlabs.sc4j.engine.client.render.Texture, float, float, float, float, float, float, float, float, int, float, float);
   public default void drawQuadrilateral(float[], float, int);
   public default void fillQuadrilateral(float[], int);
@@ -2281,6 +2282,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas 
   public void begin(int, int);
   public void begin(org.fogofwarlabs.sc4j.engine.client.display.UiSurface);
   public void begin(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget, int, int);
+  public void begin(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget, int, int, int, int, int, int);
   public void close();
   public void drawDistanceField(org.fogofwarlabs.sc4j.engine.client.render.Texture, float, float, float, float, float, float, float, float, int, float, float);
   public void drawLine(float, float, float, float, float, int);

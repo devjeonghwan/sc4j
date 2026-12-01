@@ -388,7 +388,7 @@ for (String file : List.of("maps/first-field.json")) {
 
 **게임 보여 주기**:
 
-- `SessionFactory.createLocal`, `createReplay`, `createNetwork`(헤드리스 `GameSession`, 게임 자신의 `SimulationDriver`로도 만듦. 속도는 `SimulationPacer`, 틱 속도는 실행 중 `setTickRate`로 바꿀 수 있음). 게임의 `GameView`에서 그리고 세션의 `CommandSink`로 커맨드를 보냅니다.
+- `SessionFactory.createLocal`, `createReplay`, `createNetwork`(헤드리스 `GameSession`, 게임 자신의 `SimulationDriver`로도 만듦. 속도는 `SimulationPacer`, 틱 속도는 실행 중 `setTickRate`로 바꿀 수 있음. 게임 자신의 일정은 `OwedTimePolicy`(기본 `ONE_TICK`, `withinLagLimit`는 밀린 시간을 유지), `setUnpaced`, `setMaximumTicksPerUpdate`, `reset`으로 정함). 게임의 `GameView`에서 그리고 세션의 `CommandSink`로 커맨드를 보냅니다.
 - `CameraScroll`이 `Camera`를 스크롤합니다(`ContinuousScrollRate`, `SteppedScrollRate`).
 - `WorldLayer`들의 `WorldView`: 그림 없이 `TerrainLayer`와 `UnitLayer`, 팩의 그림으로 `TilesetLayer`와 `UnitSpriteLayer`(배율 있는 화면에서는 고해상도 판 `<id>-2x`부터 `<id>-4x`까지, `DetailUtils`, `spriteSheetDetails`).
 - `GameScreen`: HUD 스킨 안의 기본 게임 화면(선택, 커맨드 카드, 미니맵, 자원 표시줄, 선택 패널, 안개). 팩 글꼴이 필요합니다.
@@ -423,7 +423,7 @@ for (String file : List.of("maps/first-field.json")) {
 
 ## 13. 리플레이와 저장 게임
 
-`EngineReplayFormat`(`.sc4r`, 매직 `SC4R`)은 설정, 저장에서 이어 한 게임의 시작 스냅샷, 모든 커맨드를 기록하고 n 틱마다 상태 해시 체크포인트를 남깁니다(`createRecorder(game, interval)`, 게임의 `Simulation`에 설정). `read`, `restoreStart`, `createInputs`가 재생하며 불일치를 셉니다. `ReplayPlayer`는 클라이언트 없이 재생, 일시정지, 속도 변경, 탐색을 합니다. 스냅샷을 못 만드는 게임(`Game.canSnapshot`)은 앞으로만 재생하고, 끝은 입력이 정할 수 있으며(`ReplayEnd`), 일시정지는 틱을 멈추거나 일시정지된 틱을 계속 돌립니다(`ReplayPlayer.PauseMode`). `EngineSaveFormat`(매직 `SC4S`)은 게임 상태를 저장합니다. 둘 다 같은 정체성에서만 불러옵니다. 자기 형식은 `GameFileFormat`(`engine.file`)을 구현합니다. 파일은 저장 폴더(`replays/`, `saves/`)에 두며, `GameFileListScene`이 목록을 보여 줍니다.
+`EngineReplayFormat`(`.sc4r`, 매직 `SC4R`)은 설정, 저장에서 이어 한 게임의 시작 스냅샷, 모든 커맨드를 기록하고 n 틱마다 상태 해시 체크포인트를 남깁니다(`createRecorder(game, interval)`, 게임의 `Simulation`에 설정). `read`, `restoreStart`, `createInputs`가 재생하며 불일치를 셉니다. `ReplayPlayer`는 클라이언트 없이 재생, 일시정지, 속도 변경, 탐색을 합니다. 스냅샷을 못 만드는 게임(`Game.canSnapshot`)은 앞으로만 재생하며 돌린 틱을 모두 기록하고(`Simulation`의 기록기가 모든 틱을 받으므로 라이브 게임도 리플레이를 기록할 수 있음), 끝은 입력이 정할 수 있으며(`ReplayEnd`), 일시정지는 틱을 멈추거나 일시정지된 틱을 계속 돌립니다(`ReplayPlayer.PauseMode`). `EngineSaveFormat`(매직 `SC4S`)은 게임 상태를 저장합니다. 둘 다 같은 정체성에서만 불러옵니다. 자기 형식은 `GameFileFormat`(`engine.file`)을 구현합니다. 파일은 저장 폴더(`replays/`, `saves/`)에 두며, `GameFileListScene`이 목록을 보여 줍니다.
 
 ## 14. 네트워크 플레이
 

@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
+import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
@@ -28,11 +29,14 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.LongSupplier;
 
 /**
  * Tests the playback modes of a {@link ReplayPlayer} on an engine test game: a game that cannot snapshot plays forward only, the inputs may
  * decide the end of a replay, a viewer pause runs no tick, and a pause with paused ticks runs the inputs' commands and the paused phases
- * through the simulation that ran the game's setup ticks, also after a seek back.
+ * through the simulation that ran the game's setup ticks, also after a seek back, and a forward-only playback records every tick it runs.
  */
 final class ReplayPlayerModesTest {
     private static final int END_TICK = 8;
@@ -177,6 +181,31 @@ final class ReplayPlayerModesTest {
         }
     }
 
+    /**
+     * Records the ticks and the commands a simulation runs.
+     */
+    private static final class ListRecorder implements TickRecorder {
+        private final @NotNull List<@NotNull Integer> ticks;
+
+        private int commands;
+
+        private ListRecorder() {
+            this.ticks = new ArrayList<>();
+
+            this.commands = 0;
+        }
+
+        @Override
+        public void recordTick(int tick, @NotNull LongSupplier tickHash) {
+            this.ticks.add(tick);
+        }
+
+        @Override
+        public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
+            this.commands++;
+        }
+    }
+
     private static @NotNull Game createGame(boolean snapshots) {
         GameDefinition definition = new GameDefinition.Builder()
                 .useSystem(KEY, context -> snapshots ? new SavedCounterSystem() : new CounterSystem())
@@ -214,6 +243,35 @@ final class ReplayPlayerModesTest {
         Assertions.assertTrue(player.isFinished());
         Assertions.assertEquals(END_TICK, player.getTick());
         Assertions.assertEquals(LAST_GAME_TIME, game.getModSystem(KEY).commands);
+    }
+
+    @Test
+    void a_forward_only_playback_records_every_tick_paused_ticks_included() {
+        Game game = createGame(false);
+        GameTimeInputs inputs = new GameTimeInputs();
+        ReplayPlayer player = new ReplayPlayer(new Simulation(game), inputs, inputs::isEnded, ReplayPlayer.PauseMode.PAUSED_TICKS,
+                                               SNAPSHOT_INTERVAL);
+        CounterSystem counter = game.getModSystem(KEY);
+        ListRecorder recorder = new ListRecorder();
+
+        player.getSimulation().setRecorder(recorder);
+
+        Assertions.assertTrue(player.runTick());
+        Assertions.assertTrue(player.runPausedTick());
+
+        while (player.runTick()) {
+            Assertions.assertFalse(player.getSimulation().isFailed());
+        }
+
+        List<Integer> expected = new ArrayList<>();
+
+        for (int tick = 0; tick < player.getTick(); tick++) {
+            expected.add(tick);
+        }
+
+        Assertions.assertEquals(expected, recorder.ticks, "every tick is recorded once, in order");
+        Assertions.assertEquals(counter.commands + counter.heldCommands, recorder.commands, "the recorder hears every command");
+        Assertions.assertEquals(1, counter.heldCommands);
     }
 
     @Test

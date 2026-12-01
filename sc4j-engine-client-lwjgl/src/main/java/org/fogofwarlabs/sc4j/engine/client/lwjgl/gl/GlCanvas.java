@@ -160,11 +160,18 @@ final class GlCanvas implements DeviceCanvas {
     private float batchShadowPower;
 
     private boolean drawing;
+    private @Nullable GlRenderTarget drawingTarget;
     private int framebufferWidth;
     private int framebufferHeight;
     private float clipScaleX;
     private float clipScaleY;
     private int viewportHeight;
+
+    private boolean drawingClipped;
+    private int drawingClipLeft;
+    private int drawingClipTop;
+    private int drawingClipRight;
+    private int drawingClipBottom;
 
     private boolean closed;
 
@@ -201,11 +208,18 @@ final class GlCanvas implements DeviceCanvas {
             this.batchShadowPower  = 0;
 
             this.drawing           = false;
+            this.drawingTarget     = null;
             this.framebufferWidth  = 0;
             this.framebufferHeight = 0;
             this.clipScaleX        = 1;
             this.clipScaleY        = 1;
             this.viewportHeight    = 0;
+
+            this.drawingClipped    = false;
+            this.drawingClipLeft   = 0;
+            this.drawingClipTop    = 0;
+            this.drawingClipRight  = 0;
+            this.drawingClipBottom = 0;
 
             this.closed = false;
 
@@ -336,6 +350,35 @@ final class GlCanvas implements DeviceCanvas {
         this.begin(glTarget, target.getWidth(), target.getHeight(), coordinateWidth, coordinateHeight);
     }
 
+    /**
+     * Begins drawing into a render target as {@link #begin(RenderTarget, int, int)} does, limited to a clip rectangle for the whole drawing:
+     * nothing is drawn outside it, {@link #setClip} limits the drawing within it, and a lifted clip returns to it.
+     * <p>
+     * The clip is the scissor of the drawing, set when it begins.
+     *
+     * @param target           the target, of the canvas's device
+     * @param coordinateWidth  the drawing coordinates' width
+     * @param coordinateHeight the drawing coordinates' height
+     * @param clipX            the left coordinate of the drawing's clip
+     * @param clipY            the top coordinate of the drawing's clip
+     * @param clipWidth        the width of the drawing's clip, a negative width counting as none
+     * @param clipHeight       the height of the drawing's clip, a negative height counting as none
+     * @throws IllegalArgumentException if the target is not an OpenGL target or has no color target {@code 0}
+     */
+    @Override
+    public void begin(@NotNull RenderTarget target, int coordinateWidth, int coordinateHeight,
+                      int clipX, int clipY, int clipWidth, int clipHeight) {
+        this.begin(target, coordinateWidth, coordinateHeight);
+
+        this.drawingClipped    = true;
+        this.drawingClipLeft   = clipX;
+        this.drawingClipTop    = clipY;
+        this.drawingClipRight  = clipX + Math.max(0, clipWidth);
+        this.drawingClipBottom = clipY + Math.max(0, clipHeight);
+
+        this.applyScissor(this.drawingClipLeft, this.drawingClipTop, this.drawingClipRight, this.drawingClipBottom);
+    }
+
     private void begin(@NotNull GlRenderTarget target, int viewportWidth, int viewportHeight, int coordinateWidth, int coordinateHeight) {
         if (this.closed) {
             throw Exceptions.newIllegalStateException("The canvas is closed.");
@@ -343,9 +386,11 @@ final class GlCanvas implements DeviceCanvas {
 
         this.device.beginCanvas(this);
 
+        this.drawingTarget  = target;
         this.clipScaleX     = viewportWidth / (float) coordinateWidth;
         this.clipScaleY     = viewportHeight / (float) coordinateHeight;
         this.viewportHeight = viewportHeight;
+        this.drawingClipped = false;
 
         target.bindFirst();
         glViewport(0, 0, viewportWidth, viewportHeight);
@@ -371,30 +416,63 @@ final class GlCanvas implements DeviceCanvas {
     }
 
     /**
-     * Sets the rectangle the following drawing is limited to, or lifts the limit.
+     * Sets the rectangle the following drawing is limited to, or lifts the limit. Within a drawing begun with a clip of its own
+     * ({@link #begin(RenderTarget, int, int, int, int, int, int)}) the rectangle is limited to that clip, and lifting the limit returns to it.
      *
      * @param x      the left coordinate
      * @param y      the top coordinate
-     * @param width  the width, or a negative value to draw over the whole target again
+     * @param width  the width, or a negative value to draw over the whole target, or the drawing's own clip, again
      * @param height the height
      */
     @Override
     public void setClip(int x, int y, int width, int height) {
         this.flush();
 
-        if (width < 0) {
+        if (width < 0 && !this.drawingClipped) {
             glDisable(GL_SCISSOR_TEST);
 
             return;
         }
 
-        int left = Math.round(x * this.clipScaleX);
-        int right = Math.round((x + width) * this.clipScaleX);
-        int top = Math.round(y * this.clipScaleY);
-        int bottom = Math.round((y + Math.max(0, height)) * this.clipScaleY);
+        if (width < 0) {
+            this.applyScissor(this.drawingClipLeft, this.drawingClipTop, this.drawingClipRight, this.drawingClipBottom);
+
+            return;
+        }
+
+        int left = x;
+        int top = y;
+        int right = x + width;
+        int bottom = y + Math.max(0, height);
+
+        if (this.drawingClipped) {
+            left   = Math.max(left, this.drawingClipLeft);
+            top    = Math.max(top, this.drawingClipTop);
+            right  = Math.min(right, this.drawingClipRight);
+            bottom = Math.min(bottom, this.drawingClipBottom);
+        }
+
+        this.applyScissor(left, top, right, bottom);
+    }
+
+    /**
+     * Limits the drawing to a rectangle of drawing coordinates: the scissor over its pixels, rows counted from the bottom of the framebuffer.
+     */
+    private void applyScissor(int left, int top, int right, int bottom) {
+        int pixelLeft = Math.round(left * this.clipScaleX);
+        int pixelRight = Math.round(right * this.clipScaleX);
+        int pixelTop = Math.round(top * this.clipScaleY);
+        int pixelBottom = Math.round(bottom * this.clipScaleY);
 
         glEnable(GL_SCISSOR_TEST);
-        glScissor(left, this.viewportHeight - bottom, right - left, bottom - top);
+        glScissor(pixelLeft, this.viewportHeight - pixelBottom, Math.max(0, pixelRight - pixelLeft), Math.max(0, pixelBottom - pixelTop));
+    }
+
+    /**
+     * @return the target the canvas draws into, or {@code null} when it does not draw
+     */
+    @Nullable GlRenderTarget getDrawingTarget() {
+        return this.drawing ? this.drawingTarget : null;
     }
 
     /**
@@ -657,7 +735,9 @@ final class GlCanvas implements DeviceCanvas {
         glBindVertexArray(0);
         glUseProgram(0);
 
-        this.drawing = false;
+        this.drawing        = false;
+        this.drawingTarget  = null;
+        this.drawingClipped = false;
         this.device.endCanvas(this);
     }
 

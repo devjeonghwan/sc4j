@@ -14,6 +14,7 @@ import static org.lwjgl.opengl.GL33C.*;
  * whole on each write.
  */
 final class GlTextureBuffer implements TextureBuffer {
+    private final @NotNull GlGraphicsDevice device;
     private final @NotNull TextureFormat format;
     private final int buffer;
     private final int texture;
@@ -24,9 +25,11 @@ final class GlTextureBuffer implements TextureBuffer {
     /**
      * Creates a {@link GlTextureBuffer} instance with an empty buffer.
      *
+     * @param device the device that creates it, whose staging memory its writes use
      * @param format the uncompressed texel format
      */
-    GlTextureBuffer(@NotNull TextureFormat format) {
+    GlTextureBuffer(@NotNull GlGraphicsDevice device, @NotNull TextureFormat format) {
+        this.device  = device;
         this.format  = format;
         this.buffer  = glGenBuffers();
         this.texture = glGenTextures();
@@ -86,7 +89,7 @@ final class GlTextureBuffer implements TextureBuffer {
         }
 
         glBindBuffer(GL_TEXTURE_BUFFER, this.buffer);
-        glBufferData(GL_TEXTURE_BUFFER, GlFormatUtils.toDirect(texels, length), GL_STREAM_DRAW);
+        glBufferData(GL_TEXTURE_BUFFER, this.device.stageBytes(texels, length), GL_STREAM_DRAW);
         glBindBuffer(GL_TEXTURE_BUFFER, 0);
 
         this.texelCount = length / this.format.getUnitBytes();

@@ -7,15 +7,15 @@ import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.fogofwarlabs.sc4j.engine.client.text.GlyphAtlas;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-import static org.lwjgl.opengl.GL11C.GL_NO_ERROR;
-import static org.lwjgl.opengl.GL11C.glGetError;
+import static org.lwjgl.opengl.GL11C.*;
 
 /**
- * Tests the OpenGL canvas on a hidden window: the target size, uploaded textures, drawing into a render target and distance field glyphs of an
- * atlas.
+ * Tests the OpenGL canvas on a hidden window: the target size, uploaded textures, drawing into a render target, the clip of a drawing and
+ * distance field glyphs of an atlas.
  */
 final class GlCanvasTest {
     private static final int RED_ARGB = 0xFFFF0000;
@@ -24,6 +24,20 @@ final class GlCanvasTest {
     private static final int TARGET_SIZE = 8;
     private static final int GLYPH_SIZE = 4;
     private static final int COORDINATE_SCALE = 2;
+
+    private static final int DRAWING_CLIP_START = 2;
+    private static final int DRAWING_CLIP_SIZE = 4;
+    private static final int INNER_CLIP_SIZE = 3;
+    private static final int SCISSOR_BOX_VALUES = 4;
+
+    private static int @NotNull [] readScissorBox() {
+        int[] box = new int[SCISSOR_BOX_VALUES];
+
+        glGetIntegerv(GL_SCISSOR_BOX, box);
+
+        return box;
+    }
+
 
     @Test
     void begin_should_take_the_target_size() {
@@ -48,6 +62,44 @@ final class GlCanvasTest {
 
                 texture.close();
                 texture.close();
+            }
+        });
+    }
+
+    @Test
+    void begin_with_a_clip_should_keep_every_clip_of_the_drawing_inside_it() {
+        HiddenWindowScenario.run((window, device) -> {
+            try (DeviceCanvas canvas = device.createCanvas();
+                 Texture layer = device.createTexture(TARGET_SIZE, TARGET_SIZE, TextureFormat.RGBA8, TextureSampling.NEAREST);
+                 RenderTarget target = device.createRenderTarget()) {
+                target.setColorTarget(0, layer);
+                canvas.begin(target, TARGET_SIZE, TARGET_SIZE, DRAWING_CLIP_START, DRAWING_CLIP_START, DRAWING_CLIP_SIZE, DRAWING_CLIP_SIZE);
+
+                int drawingBottom = TARGET_SIZE - DRAWING_CLIP_START - DRAWING_CLIP_SIZE;
+
+                Assertions.assertTrue(glIsEnabled(GL_SCISSOR_TEST));
+                Assertions.assertArrayEquals(new int[]{DRAWING_CLIP_START, drawingBottom, DRAWING_CLIP_SIZE, DRAWING_CLIP_SIZE}, readScissorBox());
+
+                canvas.setClip(0, 0, INNER_CLIP_SIZE, INNER_CLIP_SIZE);
+
+                int innerSize = INNER_CLIP_SIZE - DRAWING_CLIP_START;
+
+                Assertions.assertArrayEquals(new int[]{DRAWING_CLIP_START, TARGET_SIZE - INNER_CLIP_SIZE, innerSize, innerSize}, readScissorBox(),
+                                             "a clip is limited to the drawing's clip");
+
+                canvas.setClip(0, 0, -1, -1);
+
+                Assertions.assertArrayEquals(new int[]{DRAWING_CLIP_START, drawingBottom, DRAWING_CLIP_SIZE, DRAWING_CLIP_SIZE}, readScissorBox(),
+                                             "a lifted clip returns to the drawing's clip");
+
+                canvas.end();
+                canvas.begin(target, TARGET_SIZE, TARGET_SIZE);
+
+                Assertions.assertFalse(glIsEnabled(GL_SCISSOR_TEST), "a drawing begun without a clip has none");
+
+                canvas.end();
+
+                Assertions.assertEquals(GL_NO_ERROR, glGetError());
             }
         });
     }

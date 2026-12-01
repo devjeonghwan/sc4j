@@ -20,6 +20,11 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
      * The wire form of a participant: its {@value LinkParticipant#LENGTH} bytes ({@link LinkParticipant#getBytes()}).
      */
     public static final @NotNull AddressCodec<LinkParticipant> ADDRESS_CODEC = new ParticipantCodec();
+    /**
+     * The longest datagram a port of every Beacon.Link network carries, in bytes: a channel's payload less the port number. A protocol may size
+     * its messages by it before a session exists.
+     */
+    public static final int MAXIMUM_DATAGRAM_LENGTH = ParticipantChannel.MAXIMUM_PAYLOAD_LENGTH - DatagramPorts.PORT_LENGTH;
 
     /**
      * Writes and reads a participant as its {@value LinkParticipant#LENGTH} bytes.
@@ -179,11 +184,15 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
     }
 
     /**
-     * @return the longest datagram a port carries, in bytes: a channel's payload less the port number
+     * Returns the longest datagram a port of the network carries. The length is known from the network's creation, before any port is opened,
+     * so a protocol may size its messages first; every port reports the same ({@link DatagramLink#getMaximumDatagramLength()}). A game port
+     * that carries the room key tag carries {@value AuthenticatedDatagramLink#TAG_LENGTH} bytes less.
+     *
+     * @return the longest datagram a port carries, in bytes: {@value #MAXIMUM_DATAGRAM_LENGTH}, a channel's payload less the port number
      */
     @Override
     public int getMaximumDatagramLength() {
-        return ParticipantChannel.MAXIMUM_PAYLOAD_LENGTH - DatagramPorts.PORT_LENGTH;
+        return MAXIMUM_DATAGRAM_LENGTH;
     }
 
     /**

@@ -58,6 +58,10 @@ public interface GameNetwork<A> extends Closeable {
     @NotNull PeerReachability<A> getReachability();
 
     /**
+     * Returns the longest datagram a port of the network carries. The length is known from the network's creation, before any port is opened,
+     * so a protocol may size its messages first; every port reports the same ({@link DatagramLink#getMaximumDatagramLength()}). A game port
+     * that carries the room key tag carries {@value AuthenticatedDatagramLink#TAG_LENGTH} bytes less.
+     *
      * @return the longest datagram a port carries, in bytes
      */
     int getMaximumDatagramLength();

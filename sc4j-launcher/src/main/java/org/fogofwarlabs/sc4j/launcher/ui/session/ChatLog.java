@@ -17,6 +17,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.shape.Path;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextFlow;
+import org.fogofwarlabs.sc4j.base.text.LogSelectionModel;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.session.FriendCode;
 import org.fogofwarlabs.sc4j.launcher.ui.*;

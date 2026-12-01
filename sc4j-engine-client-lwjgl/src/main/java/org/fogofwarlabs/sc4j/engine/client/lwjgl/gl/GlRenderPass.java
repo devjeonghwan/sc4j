@@ -65,7 +65,7 @@ final class GlRenderPass implements RenderPass {
      * @return the target the pass draws into
      */
     @Override
-    public @NotNull RenderTarget getTarget() {
+    public @NotNull GlRenderTarget getTarget() {
         return this.requireTarget();
     }
 

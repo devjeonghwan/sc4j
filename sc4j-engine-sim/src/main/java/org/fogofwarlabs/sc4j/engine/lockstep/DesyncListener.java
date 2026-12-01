@@ -4,7 +4,8 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Receives the desyncs a {@link DesyncMonitor} detects: participants whose sent sync value does not match the local one. The listener gets
- * what was checked (participant, tick, local and received value), so that a game can log it or dump its own diagnostics of the tick.
+ * what was checked (participant, tick, local and received payload as bytes), so that a game can compare and log it or dump its own diagnostics
+ * of the tick.
  */
 @FunctionalInterface
 public interface DesyncListener {

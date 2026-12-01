@@ -9,14 +9,10 @@ import org.fogofwarlabs.sc4j.engine.client.render.VertexBufferUsage;
 import org.jetbrains.annotations.NotNull;
 import org.lwjgl.opengl.EXTTextureCompressionS3TC;
 
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.nio.FloatBuffer;
-
 import static org.lwjgl.opengl.GL33C.*;
 
 /**
- * Maps the engine's render enums to OpenGL constants and copies heap buffers into native memory for the OpenGL calls of the device.
+ * Maps the engine's render enums to OpenGL constants for the OpenGL calls of the device.
  */
 final class GlFormatUtils {
     /**
@@ -110,43 +106,6 @@ final class GlFormatUtils {
         glTexParameteri(target, GL_TEXTURE_WRAP_S, wrap);
         glTexParameteri(target, GL_TEXTURE_WRAP_T, wrap);
         glTexParameteri(target, GL_TEXTURE_MAX_LEVEL, 0);
-    }
-
-    /**
-     * Returns bytes in native memory: the buffer itself when it is direct, a direct copy of its remaining bytes otherwise.
-     *
-     * @param buffer the bytes from the buffer's position to its limit
-     * @param length the bytes the call reads
-     * @return a direct buffer whose position starts the bytes
-     */
-    static @NotNull ByteBuffer toDirect(@NotNull ByteBuffer buffer, int length) {
-        if (buffer.isDirect()) {
-            return buffer.slice(buffer.position(), length);
-        }
-
-        ByteBuffer copy = ByteBuffer.allocateDirect(length).order(ByteOrder.nativeOrder());
-
-        copy.put(0, buffer, buffer.position(), length);
-
-        return copy;
-    }
-
-    /**
-     * Returns floats in native memory: the buffer itself when it is direct, a direct copy of its remaining floats otherwise.
-     *
-     * @param buffer the floats from the buffer's position to its limit
-     * @return a direct buffer of the remaining floats
-     */
-    static @NotNull FloatBuffer toDirect(@NotNull FloatBuffer buffer) {
-        if (buffer.isDirect()) {
-            return buffer.slice();
-        }
-
-        FloatBuffer copy = ByteBuffer.allocateDirect(buffer.remaining() * Float.BYTES).order(ByteOrder.nativeOrder()).asFloatBuffer();
-
-        copy.put(0, buffer, buffer.position(), buffer.remaining());
-
-        return copy;
     }
 
     private GlFormatUtils() {

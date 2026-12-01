@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.launcher.ui.session;
+package org.fogofwarlabs.sc4j.base.text;
 
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;

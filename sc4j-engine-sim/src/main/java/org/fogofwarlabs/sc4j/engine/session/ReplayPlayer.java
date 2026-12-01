@@ -30,7 +30,10 @@ import java.util.function.BooleanSupplier;
  * A game that cannot snapshot plays forward only ({@link #canSeekBack()}): the player runs the simulation directly and confirms each tick,
  * and a seek goes forward only. A seek back is refused rather than played by a restart from the setup, because only the mod that created the
  * game (its setup ticks, initializers, start snapshot, and inputs with their own stream position) can create it again; it creates a new
- * game, inputs and player for that.
+ * game, inputs and player for that. Each tick of a forward-only playback runs once with final inputs, so the simulation records it
+ * ({@link Simulation#tick}): a {@link org.fogofwarlabs.sc4j.engine.simulation.TickRecorder} of the simulation hears every tick of the
+ * playback, paused ticks included, for example a live game that records its replay. A playback through a timeline runs its ticks unrecorded,
+ * since a seek back runs them again.
  * <p>
  * The pause has two modes ({@link PauseMode}): a viewer pause that runs no tick, or a pause that keeps running ticks held paused
  * ({@link org.fogofwarlabs.sc4j.engine.game.tick.GameClock#holdTick()}): the inputs still hand over their commands, so inputs that act while
@@ -406,7 +409,8 @@ public final class ReplayPlayer implements SimulationDriver {
     }
 
     /**
-     * Runs a new tick at the present with its inputs, through the timeline or, forward only, the simulation, and confirms its effects.
+     * Runs a new tick at the present with its inputs, through the timeline or, forward only, the simulation, which records it, and confirms its
+     * effects.
      */
     private void runNewTick(@NotNull TickInputs tickInputs) {
         Timeline current = this.timeline;
@@ -421,7 +425,7 @@ public final class ReplayPlayer implements SimulationDriver {
         this.running = tickInputs;
 
         try {
-            this.simulation.tickUnrecorded();
+            this.simulation.tick();
         } finally {
             this.running = this.inputs;
         }

@@ -61,6 +61,32 @@ public interface Canvas {
     }
 
     /**
+     * Begins drawing into a render target as {@link #begin(RenderTarget, int, int)} does, limited to a clip rectangle for the whole drawing:
+     * nothing is drawn outside it, {@link #setClip} limits the drawing within it, and a lifted clip returns to it. A renderer that lets other
+     * code draw into a part of its target (for example drawing over a world view) keeps that drawing inside the part this way, whatever clips
+     * the other code sets and lifts.
+     * <p>
+     * A canvas owns the clip of its drawing: a pass or another canvas drawing cannot run at the same time on a device, so no clip of a caller
+     * is in effect when the drawing begins; the clip rectangle of this method takes its place.
+     * <p>
+     * The default supports no render target; a canvas of a {@link GraphicsDevice} overrides it.
+     *
+     * @param target           the target, of the canvas's device
+     * @param coordinateWidth  the drawing coordinates' width
+     * @param coordinateHeight the drawing coordinates' height
+     * @param clipX            the left coordinate of the drawing's clip
+     * @param clipY            the top coordinate of the drawing's clip
+     * @param clipWidth        the width of the drawing's clip, a negative width counting as none
+     * @param clipHeight       the height of the drawing's clip, a negative height counting as none
+     * @throws UnsupportedOperationException if the canvas draws into no render target
+     * @throws IllegalArgumentException      if the target belongs to another device or has no color target {@code 0}
+     */
+    default void begin(@NotNull RenderTarget target, int coordinateWidth, int coordinateHeight,
+                       int clipX, int clipY, int clipWidth, int clipHeight) {
+        throw Exceptions.newUnsupportedOperationException("The canvas {0} draws into no render target.", this.getClass().getSimpleName());
+    }
+
+    /**
      * @return the width of the drawing coordinates of the current drawing
      */
     int getWidth();
@@ -81,11 +107,12 @@ public interface Canvas {
     }
 
     /**
-     * Sets the rectangle the following drawing is limited to, or lifts the limit.
+     * Sets the rectangle the following drawing is limited to, or lifts the limit. Within a drawing begun with a clip of its own
+     * ({@link #begin(RenderTarget, int, int, int, int, int, int)}) the rectangle is limited to that clip, and lifting the limit returns to it.
      *
      * @param x      the left coordinate
      * @param y      the top coordinate
-     * @param width  the width, or a negative value to draw over the whole target again
+     * @param width  the width, or a negative value to draw over the whole target, or the drawing's own clip, again
      * @param height the height
      */
     void setClip(int x, int y, int width, int height);

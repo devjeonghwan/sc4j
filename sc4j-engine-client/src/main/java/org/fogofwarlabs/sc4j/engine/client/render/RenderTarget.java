@@ -8,7 +8,8 @@ import java.nio.ByteBuffer;
 /**
  * Holds what a {@link RenderPass} or a {@link Canvas} draws into: the window ({@link GraphicsDevice#getWindowTarget}) or up to
  * {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS} textures of the device as color targets ({@link GraphicsDevice#createRenderTarget}), which the
- * fragment outputs of a shader write in order of their index. Color targets may change between passes, for example to ping-pong two textures.
+ * fragment outputs of a shader write in order of their index. Color targets may change between passes and during a pass into the target, for
+ * example to ping-pong two textures.
  * <p>
  * Pixel rectangles of a target (viewports, scissors, reads and copies) count rows from the top of the target as it is shown.
  */
@@ -38,14 +39,15 @@ public interface RenderTarget extends AutoCloseable {
     @Nullable Texture getColorTarget(int index);
 
     /**
-     * Sets a color target. The color targets of one target have one size; a color target is an uncompressed texture of the same device.
+     * Sets a color target. The color targets of one target have one size; a color target is an uncompressed texture of the same device. A pass
+     * that draws into the target draws into the new color targets from its next draw or clear, with its viewport and other state unchanged.
      *
      * @param index   the color target, from {@code 0} below {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS}
      * @param texture the texture, or {@code null} to write nothing there
      * @throws IndexOutOfBoundsException     if the index is outside the color targets
      * @throws IllegalArgumentException      if the texture is compressed, of another device or of another size than the other color targets
      * @throws UnsupportedOperationException if this is the window's target
-     * @throws IllegalStateException         if the target is closed or a pass draws into it
+     * @throws IllegalStateException         if the target is closed
      */
     void setColorTarget(int index, @Nullable Texture texture);
 

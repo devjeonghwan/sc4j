@@ -15,6 +15,7 @@ import static org.lwjgl.opengl.GL33C.*;
  * The vertex array belongs to the context that created it.
  */
 final class GlVertexBuffer implements VertexBuffer {
+    private final @NotNull GlGraphicsDevice device;
     private final @NotNull VertexLayout layout;
     private final int usage;
     private final int vertexArray;
@@ -26,10 +27,12 @@ final class GlVertexBuffer implements VertexBuffer {
     /**
      * Creates a {@link GlVertexBuffer} instance without storage and binds its attributes to the buffer.
      *
+     * @param device the device that creates it, whose staging memory its writes use
      * @param layout the layout of the vertices
      * @param usage  how often the vertices change
      */
-    GlVertexBuffer(@NotNull VertexLayout layout, @NotNull VertexBufferUsage usage) {
+    GlVertexBuffer(@NotNull GlGraphicsDevice device, @NotNull VertexLayout layout, @NotNull VertexBufferUsage usage) {
+        this.device      = device;
         this.layout      = layout;
         this.usage       = GlFormatUtils.toBufferUsage(usage);
         this.vertexArray = glGenVertexArrays();
@@ -105,7 +108,7 @@ final class GlVertexBuffer implements VertexBuffer {
         }
 
         this.bind();
-        glBufferSubData(GL_ARRAY_BUFFER, (long) firstVertex * this.layout.getStride() * Float.BYTES, GlFormatUtils.toDirect(vertices));
+        glBufferSubData(GL_ARRAY_BUFFER, (long) firstVertex * this.layout.getStride() * Float.BYTES, this.device.stageFloats(vertices));
     }
 
     /**
@@ -120,7 +123,7 @@ final class GlVertexBuffer implements VertexBuffer {
         int count = this.countVertices(vertices);
 
         this.bind();
-        glBufferData(GL_ARRAY_BUFFER, GlFormatUtils.toDirect(vertices), this.usage);
+        glBufferData(GL_ARRAY_BUFFER, this.device.stageFloats(vertices), this.usage);
 
         this.capacity = count;
     }

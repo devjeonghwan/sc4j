@@ -8,6 +8,7 @@ import org.lwjgl.opengl.GL;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.util.EnumSet;
 import java.util.Set;
@@ -28,6 +29,10 @@ public final class GlGraphicsDevice implements GraphicsDevice {
      * The components of the largest viewport size query: width and height.
      */
     private static final int VIEWPORT_DIMENSIONS = 2;
+    /**
+     * The bytes of the staging memory before its first growth.
+     */
+    private static final int INITIAL_STAGING_BYTES = 1 << 16;
 
     private final @NotNull IntSupplier windowWidth;
     private final @NotNull IntSupplier windowHeight;
@@ -38,7 +43,10 @@ public final class GlGraphicsDevice implements GraphicsDevice {
 
     private @Nullable GraphicsCapabilities capabilities;
     private @Nullable GlCanvas drawingCanvas;
-    private @Nullable IntBuffer stagingPixels;
+
+    private @NotNull ByteBuffer staging;
+    private @NotNull IntBuffer stagingInts;
+    private @NotNull FloatBuffer stagingFloats;
 
     /**
      * Creates a {@link GlGraphicsDevice} instance for a context; it reads the context's limits on first use.
@@ -58,7 +66,10 @@ public final class GlGraphicsDevice implements GraphicsDevice {
 
         this.capabilities  = null;
         this.drawingCanvas = null;
-        this.stagingPixels = null;
+
+        this.staging       = ByteBuffer.allocateDirect(INITIAL_STAGING_BYTES).order(ByteOrder.nativeOrder());
+        this.stagingInts   = this.staging.asIntBuffer();
+        this.stagingFloats = this.staging.asFloatBuffer();
     }
 
     /**
@@ -192,7 +203,7 @@ public final class GlGraphicsDevice implements GraphicsDevice {
 
         this.flushCanvas();
 
-        return new GlTextureBuffer(format);
+        return new GlTextureBuffer(this, format);
     }
 
     /**
@@ -231,7 +242,7 @@ public final class GlGraphicsDevice implements GraphicsDevice {
     public @NotNull VertexBuffer createVertexBuffer(@NotNull VertexLayout layout, @NotNull VertexBufferUsage usage) {
         this.flushCanvas();
 
-        return new GlVertexBuffer(layout, usage);
+        return new GlVertexBuffer(this, layout, usage);
     }
 
     /**
@@ -327,31 +338,98 @@ public final class GlGraphicsDevice implements GraphicsDevice {
     }
 
     /**
-     * Throws if a pass draws into a target.
-     *
-     * @param target the target
-     * @throws IllegalStateException if the pass draws into it
+     * Binds the framebuffer of the running pass (with all its color targets) or canvas drawing (with color target {@code 0}) again, after a
+     * change of a framebuffer object or a read bound another one.
      */
-    void requireNoPassOn(@NotNull GlRenderTarget target) {
-        if (this.pass.isActive() && this.pass.getTarget() == target) {
-            throw Exceptions.newIllegalStateException("A pass draws into the target.");
+    void restoreTargetBinding() {
+        if (this.pass.isActive()) {
+            this.pass.getTarget().bind();
+
+            return;
+        }
+
+        GlCanvas canvas = this.drawingCanvas;
+        GlRenderTarget target = canvas != null ? canvas.getDrawingTarget() : null;
+
+        if (target != null) {
+            target.bindFirst();
         }
     }
 
     /**
-     * Returns native memory for packed pixels, grown on demand and reused.
+     * Returns bytes in native memory for an upload: the buffer's own bytes when it is direct, else a copy in the device's staging memory,
+     * which every upload and read reuses (an OpenGL upload has taken the bytes when it returns).
      *
-     * @param count the pixels needed
-     * @return the staging memory, of at least the count
+     * @param buffer the bytes from the buffer's position
+     * @param length the bytes the upload reads
+     * @return a direct buffer whose position starts the bytes and whose limit ends them
      */
-    @NotNull IntBuffer getStagingPixels(int count) {
-        IntBuffer buffer = this.stagingPixels;
-
-        if (buffer == null || buffer.capacity() < count) {
-            buffer             = ByteBuffer.allocateDirect(count * Integer.BYTES).order(ByteOrder.nativeOrder()).asIntBuffer();
-            this.stagingPixels = buffer;
+    @NotNull ByteBuffer stageBytes(@NotNull ByteBuffer buffer, int length) {
+        if (buffer.isDirect()) {
+            return buffer.slice(buffer.position(), length);
         }
 
-        return buffer;
+        ByteBuffer copy = this.requireStaging(length);
+
+        copy.put(0, buffer, buffer.position(), length);
+
+        return copy.limit(length);
+    }
+
+    /**
+     * Returns floats in native memory for an upload: the buffer's own floats when it is direct, else a copy in the device's staging memory.
+     *
+     * @param buffer the floats from the buffer's position to its limit
+     * @return a direct buffer of the floats
+     */
+    @NotNull FloatBuffer stageFloats(@NotNull FloatBuffer buffer) {
+        if (buffer.isDirect()) {
+            return buffer.slice();
+        }
+
+        int count = buffer.remaining();
+
+        this.requireStaging(count * Float.BYTES);
+
+        FloatBuffer copy = this.stagingFloats.clear();
+
+        copy.put(0, buffer, buffer.position(), count);
+
+        return copy.limit(count);
+    }
+
+    /**
+     * Returns the staging memory as packed pixels, for an upload of packed {@code RGBA8} texels.
+     *
+     * @param count the pixels needed
+     * @return the staging memory, of at least the count, from its start
+     */
+    @NotNull IntBuffer getStagingPixels(int count) {
+        this.requireStaging(count * Integer.BYTES);
+
+        return this.stagingInts.clear();
+    }
+
+    /**
+     * Returns the staging memory as bytes, for a read.
+     *
+     * @param length the bytes needed
+     * @return the staging memory from its start, limited to the length
+     */
+    @NotNull ByteBuffer getStagingBytes(int length) {
+        return this.requireStaging(length).limit(length);
+    }
+
+    /**
+     * Grows the staging memory to at least a length, at least doubling it.
+     */
+    private @NotNull ByteBuffer requireStaging(int length) {
+        if (this.staging.capacity() < length) {
+            this.staging       = ByteBuffer.allocateDirect(Math.max(length, this.staging.capacity() * 2)).order(ByteOrder.nativeOrder());
+            this.stagingInts   = this.staging.asIntBuffer();
+            this.stagingFloats = this.staging.asFloatBuffer();
+        }
+
+        return this.staging.clear();
     }
 }

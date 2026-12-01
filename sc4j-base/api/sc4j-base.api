@@ -175,6 +175,22 @@ public final class org.fogofwarlabs.sc4j.base.log.RollingLogFile implements org.
   public void write(org.fogofwarlabs.sc4j.base.log.LogLevel, java.lang.String) throws java.io.IOException;
 }
 
+public final class org.fogofwarlabs.sc4j.base.text.LogSelectionModel {
+  public boolean hasSelection();
+  public boolean isDragging();
+  public boolean isSelected(int);
+  public int getSelectionEnd(int, int);
+  public int getSelectionStart(int);
+  public java.lang.String getSelectedText(java.util.List<java.lang.String>);
+  public org.fogofwarlabs.sc4j.base.text.LogSelectionModel();
+  public void clear();
+  public void drag(int, int);
+  public void press(int, int, boolean);
+  public void release();
+  public void removeFirstLines(int);
+  public void selectWord(int, java.lang.String, int);
+}
+
 public final class org.fogofwarlabs.sc4j.base.text.TextBoundaryUtils {
   public static int findIndexAt(java.lang.String, float, java.util.function.ToDoubleFunction<java.lang.String>);
   public static int findWordEnd(java.lang.String, int);

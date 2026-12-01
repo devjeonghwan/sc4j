@@ -75,7 +75,7 @@ public final class StateHashCheck implements SyncCheck {
             tick = header.readInt();
             hash = header.readUnsigned(CommandTurn.STATE_HASH_BYTES);
         } catch (IOException exception) {
-            return SyncMismatch.ofUnreadableValue(turn.getPeer(), "the turn ends in its state hash");
+            return SyncMismatch.ofUnreadableValue(turn.getPeer(), bytes, "the turn ends in its state hash");
         }
 
         return this.check(turn.getPeer(), tick, hash);

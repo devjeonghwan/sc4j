@@ -7,7 +7,6 @@ import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.jetbrains.annotations.NotNull;
 
 import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.nio.IntBuffer;
 
 import static org.lwjgl.opengl.GL33C.*;
@@ -137,7 +136,7 @@ final class GlTexture implements Texture {
                                                          texels.remaining());
         }
 
-        ByteBuffer data = GlFormatUtils.toDirect(texels, size);
+        ByteBuffer data = this.device.stageBytes(texels, size);
 
         this.bind();
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -190,10 +189,7 @@ final class GlTexture implements Texture {
      * @param rgbaPixels the row-major RGBA bytes, top row first
      */
     void writeRgba(byte @NotNull [] rgbaPixels) {
-        ByteBuffer data = ByteBuffer.allocateDirect(rgbaPixels.length).order(ByteOrder.nativeOrder());
-
-        data.put(0, rgbaPixels);
-        this.write(0, 0, this.width, this.height, data);
+        this.write(0, 0, this.width, this.height, ByteBuffer.wrap(rgbaPixels));
     }
 
     private void bind() {

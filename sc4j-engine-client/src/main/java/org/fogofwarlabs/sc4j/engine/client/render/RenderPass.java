@@ -9,7 +9,12 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * A pass starts with the viewport over the whole target, no scissor, {@link BlendMode#REPLACE}, every channel of every color target written,
  * no program and no texture. State set on a pass stays until it is set again or the pass ends; the program, its uniforms and the textures apply
- * at each {@link #draw}. One pass or one canvas drawing runs at a time on a device; the device may hand out the same pass object every time.
+ * at each {@link #draw}. One pass or one canvas drawing runs at a time on a device (the class description of {@link GraphicsDevice} says why);
+ * the device may hand out the same pass object every time.
+ * <p>
+ * A pass may stay open across a renderer's flushes: writing vertex buffers and textures, creating resources, changing the color targets of the
+ * pass's own target ({@link RenderTarget#setColorTarget}) and reading targets do not end it, so a renderer sets its state once and only
+ * draws per flush.
  */
 public interface RenderPass {
     /**

@@ -8,7 +8,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 
 import static org.lwjgl.opengl.GL33C.*;
 
@@ -83,14 +82,15 @@ final class GlRenderTarget implements RenderTarget {
     }
 
     /**
-     * Sets a color target and attaches it to the framebuffer object.
+     * Sets a color target and attaches it to the framebuffer object. A pass that draws into the target draws into the new color targets from
+     * its next draw or clear, with its viewport and other state unchanged; the framebuffer of a running pass or canvas drawing stays bound.
      *
      * @param index   the color target, from {@code 0} below {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS}
      * @param texture the texture, or {@code null} to write nothing there
      * @throws IndexOutOfBoundsException     if the index is outside the color targets
      * @throws IllegalArgumentException      if the texture is compressed, not an OpenGL texture or of another size than the other color targets
      * @throws UnsupportedOperationException if this is the window's target
-     * @throws IllegalStateException         if the target is closed or a pass draws into it
+     * @throws IllegalStateException         if the target is closed
      */
     @Override
     public void setColorTarget(int index, @Nullable Texture texture) {
@@ -101,7 +101,6 @@ final class GlRenderTarget implements RenderTarget {
         }
 
         this.requireOpen();
-        this.device.requireNoPassOn(this);
 
         GlTexture attached = null;
 
@@ -139,6 +138,8 @@ final class GlRenderTarget implements RenderTarget {
         for (int slot = 0; slot < drawBufferCount; slot++) {
             this.drawBuffers[slot] = this.colorTargets[slot] != null ? GL_COLOR_ATTACHMENT0 + slot : GL_NONE;
         }
+
+        this.device.restoreTargetBinding();
     }
 
     /**
@@ -217,7 +218,7 @@ final class GlRenderTarget implements RenderTarget {
             throw Exceptions.newIndexOutOfBoundsException("The rectangle {0}, {1}, {2} by {3} is outside the target.", x, y, width, height);
         }
 
-        ByteBuffer read = ByteBuffer.allocateDirect(rowBytes * height).order(ByteOrder.nativeOrder());
+        ByteBuffer read = this.device.getStagingBytes(rowBytes * height);
         int position = pixels.position();
 
         this.device.flushCanvas();
@@ -226,6 +227,8 @@ final class GlRenderTarget implements RenderTarget {
         this.selectReadBuffer(index);
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
         glReadPixels(x, targetHeight - y - height, width, height, GL_RGBA, GL_UNSIGNED_BYTE, read);
+
+        this.device.restoreTargetBinding();
 
         for (int row = 0; row < height; row++) {
             pixels.put(position + row * rowBytes, read, (height - 1 - row) * rowBytes, rowBytes);

@@ -143,7 +143,7 @@ final class GlTextureArray implements TextureArray {
             throw Exceptions.newIllegalArgumentException("A layer needs {0} bytes, not {1}.", size, texels.remaining());
         }
 
-        ByteBuffer data = GlFormatUtils.toDirect(texels, size);
+        ByteBuffer data = this.device.stageBytes(texels, size);
 
         this.bind();
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);

@@ -18,7 +18,8 @@ import java.util.Locale;
  * Holds what a {@link ModHost} runs a mod with: the install (its shared settings and the mods a jar requires), the mod's files, its pre-run
  * settings, the computer's installation records that fill detected settings, the player's locale, the mod's own arguments, the translator,
  * the parent class loader of mod jars, the factory of the run's Beacon.Link and the client platform of a windowed launch. Every part but the
- * install has a default, so a test or a tool sets only what it needs.
+ * install and the client platform has a default, so a test or a tool sets only what it needs; a windowed launch needs the client platform
+ * the caller chooses, for example the runtime's desktop platform.
  */
 public final class ModHostOptions {
     /**
@@ -55,7 +56,7 @@ public final class ModHostOptions {
         /**
          * Creates a {@link Builder} instance with the defaults: the install's files of the mod and the settings saved there, filled from the
          * computer's installation records, the operating system's locale, no arguments, the unavailable translator, the class loader of the
-         * engine as the parent of mod jars, no Beacon.Link and the desktop platform.
+         * engine as the parent of mod jars, no Beacon.Link and no client platform.
          *
          * @param install the install
          */
@@ -173,7 +174,7 @@ public final class ModHostOptions {
         /**
          * Sets the client platform a windowed launch runs on, for example the headless platform of a test.
          *
-         * @param clientPlatform the platform, or {@code null} for the desktop platform of the engine
+         * @param clientPlatform the platform, or {@code null} for none: the run has headless tasks only
          * @return this instance for chaining
          */
         public @NotNull Builder setClientPlatform(@Nullable ClientPlatform clientPlatform) {
@@ -300,7 +301,7 @@ public final class ModHostOptions {
     }
 
     /**
-     * @return the client platform a windowed launch runs on, or {@code null} for the desktop platform of the engine
+     * @return the client platform a windowed launch runs on, or {@code null} if the run has none
      */
     public @Nullable ClientPlatform getClientPlatform() {
         return this.clientPlatform;

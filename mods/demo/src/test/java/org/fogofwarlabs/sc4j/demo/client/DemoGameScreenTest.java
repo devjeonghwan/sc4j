@@ -465,7 +465,7 @@ final class DemoGameScreenTest {
             scenario.press(hotkey);
             scenario.runFrame();
 
-            Assertions.assertNull(engineScreen.getTranslator().getPendingAction(), "a refused build does not wait for its site");
+            Assertions.assertNull(engineScreen.getIssuer().getPendingAction(), "a refused build does not wait for its site");
             Assertions.assertTrue(screen.getConsole().getLines().contains(NO_GOLD_MESSAGE), "the refusal shows a message");
         }
     }
@@ -572,8 +572,8 @@ final class DemoGameScreenTest {
             CommandButton trainButton = engineScreen.getHud().getCommandCard().getButtons().getFirst();
             float[] trainPoint = findButtonPoint(engineScreen.getHud().getCommandCard(), trainButton);
 
-            Assertions.assertNull(trainButton.getAction().findRefusal(engineScreen.getTranslator()), "the train button stays enabled at the cap");
-            ActionVerdict warning = trainButton.getAction().findWarning(engineScreen.getTranslator());
+            Assertions.assertNull(trainButton.getAction().findRefusal(engineScreen.getIssuer()), "the train button stays enabled at the cap");
+            ActionVerdict warning = trainButton.getAction().findWarning(engineScreen.getIssuer());
 
             Assertions.assertNotNull(warning, "the train button's tooltip warns that a further unit waits for supply too");
             Assertions.assertSame(ActionVerdict.Reason.MISSING_CAPACITY, warning.getReason());

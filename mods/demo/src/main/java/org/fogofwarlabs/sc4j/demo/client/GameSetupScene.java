@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
-import org.fogofwarlabs.sc4j.engine.client.ui.DialogController;
+import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
@@ -86,7 +86,7 @@ public final class GameSetupScene extends DemoMenuScene {
      */
     @Override
     protected void onOpened() {
-        DialogController controller = this.getController();
+        LayerController controller = this.getController();
         List<String> maps = new ArrayList<>();
         List<String> factions = new ArrayList<>();
 

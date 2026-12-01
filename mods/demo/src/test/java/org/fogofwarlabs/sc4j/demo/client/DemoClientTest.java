@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
-import org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene;
+import org.fogofwarlabs.sc4j.engine.app.GameFileListScene;
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.command.ConstructAction;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
@@ -464,7 +464,7 @@ final class DemoClientTest {
             engineScreen.getSelection().select(tillers.getFirst());
             scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
             scenario.press(Key.L);
-            Assertions.assertNull(engineScreen.getTranslator().getPendingAction(), "the larder is refused without its gold");
+            Assertions.assertNull(engineScreen.getIssuer().getPendingAction(), "the larder is refused without its gold");
             Assertions.assertTrue(screen.getConsole().getLines().contains(NO_GOLD_MESSAGE), "the refusal shows a message");
 
             engineScreen.getSelection().select(tillers);
@@ -481,16 +481,16 @@ final class DemoClientTest {
             engineScreen.getSelection().select(tillers.getFirst());
             scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
             scenario.press(Key.L);
-            Assertions.assertInstanceOf(ConstructAction.class, engineScreen.getTranslator().getPendingAction(),
+            Assertions.assertInstanceOf(ConstructAction.class, engineScreen.getIssuer().getPendingAction(),
                                         "with the gathered gold the larder waits for its site");
 
-            for (int attempt = 0; attempt < SITE_TRIES && engineScreen.getTranslator().getPendingAction() != null; attempt++) {
+            for (int attempt = 0; attempt < SITE_TRIES && engineScreen.getIssuer().getPendingAction() != null; attempt++) {
                 scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
                 scenario.runFrame();
                 scenario.click(PointerButton.LEFT, CENTER_X + SITE_STEP * (attempt + FIRST_SITE_STEPS), CENTER_Y + SITE_STEP * (attempt % SITE_ROWS));
             }
 
-            Assertions.assertNull(engineScreen.getTranslator().getPendingAction(), "a press on buildable ground orders the larder");
+            Assertions.assertNull(engineScreen.getIssuer().getPendingAction(), "a press on buildable ground orders the larder");
             scenario.runUpdate(UPDATE_MILLISECONDS);
             Assertions.assertSame(gameScene.getDemo().getContent().getOrders().getBuild(), view.getUnitView(tillers.getFirst()).getOrderType(),
                                   "the worker goes to build the larder");

@@ -67,33 +67,33 @@ public final class CancelAction implements CommandAction {
 
 
     /**
-     * Submits the action's commands. A targeted action is still the waiting action of the translator's {@link TargetingMode} while it is
+     * Submits the action's commands. A targeted action is still the waiting action of the issuer's {@link TargetingMode} while it is
      * issued; it may refuse the target (for example a place a building cannot stand on), and then it keeps waiting for another.
      * <p>
      * Cancels, for the first selected unit of the local player that has something to cancel, its construction, else its queue's last entry,
      * else its research.
      *
-     * @param translator the translator: the local player, the selection and the command sink
+     * @param issuer the issuer: the local player, the selection and the command sink
      * @param target     the target the player pointed at, or {@code null} for an action without a target
      * @param queued     whether the commands queue after the units' current orders (Shift held)
      * @return {@code true} if a cancel was submitted, {@code false} if no selected unit has something to cancel
      */
     @Override
-    public boolean issue(@NotNull CommandTranslator translator, @Nullable CommandTarget target, boolean queued) {
-        Player player = translator.requirePlayer();
+    public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {
+        Player player = issuer.requirePlayer();
         CancelResearchCommandType researchCancel = this.researchCommandType;
 
-        for (Unit unit : translator.getSelection().getUnits()) {
+        for (Unit unit : issuer.getSelection().getUnits()) {
             if (!this.canCancel(player, unit)) {
                 continue;
             }
 
             if (unit.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION) {
-                this.cancelSlot(translator, unit, 0);
+                this.cancelSlot(issuer, unit, 0);
             } else if (this.production.getQueueLength(unit) > 0) {
-                this.cancelSlot(translator, unit, this.production.getQueueLength(unit) - 1);
+                this.cancelSlot(issuer, unit, this.production.getQueueLength(unit) - 1);
             } else if (researchCancel != null) {
-                translator.submit(researchCancel, researchCancel.create(this.game, unit));
+                issuer.submit(researchCancel, researchCancel.create(this.game, unit));
             }
 
             return true;
@@ -105,25 +105,25 @@ public final class CancelAction implements CommandAction {
     /**
      * Cancels one slot of a producer: a queue entry, or slot {@code 0} of a building under construction, its construction.
      *
-     * @param translator the translator: the local player and the command sink
+     * @param issuer the issuer: the local player and the command sink
      * @param producer   the producer
      * @param slot       the queue slot
      */
-    public void cancelSlot(@NotNull CommandTranslator translator, @NotNull Unit producer, int slot) {
-        translator.submit(this.commandType, this.commandType.create(this.game, producer, slot));
+    public void cancelSlot(@NotNull CommandIssuer issuer, @NotNull Unit producer, int slot) {
+        issuer.submit(this.commandType, this.commandType.create(this.game, producer, slot));
     }
 
     /**
      * Cancels the research of a producer, when the action has a research cancel command.
      *
-     * @param translator the translator: the local player and the command sink
+     * @param issuer the issuer: the local player and the command sink
      * @param producer   the producer
      */
-    public void cancelResearch(@NotNull CommandTranslator translator, @NotNull Unit producer) {
+    public void cancelResearch(@NotNull CommandIssuer issuer, @NotNull Unit producer) {
         CancelResearchCommandType researchCancel = this.researchCommandType;
 
         if (researchCancel != null) {
-            translator.submit(researchCancel, researchCancel.create(this.game, producer));
+            issuer.submit(researchCancel, researchCancel.create(this.game, producer));
         }
     }
 }

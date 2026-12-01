@@ -36,6 +36,9 @@ final class GlShaderProgram implements ShaderProgram {
             this.changed = false;
         }
 
+        /**
+         * Uploads the value to the current program if it changed since the last upload.
+         */
         final void upload() {
             if (this.changed) {
                 this.changed = false;
@@ -43,6 +46,9 @@ final class GlShaderProgram implements ShaderProgram {
             }
         }
 
+        /**
+         * Uploads the value to the uniform's location in the current program.
+         */
         abstract void write();
     }
 
@@ -58,12 +64,20 @@ final class GlShaderProgram implements ShaderProgram {
             this.value = 0;
         }
 
+        /**
+         * Sets the value; it applies to the program's next draw and stays until it is set again.
+         *
+         * @param value the value, or the texture unit of a sampler
+         */
         @Override
         public void set(int value) {
             this.value   = value;
             this.changed = this.location >= 0;
         }
 
+        /**
+         * Uploads the value to the uniform's location in the current program.
+         */
         @Override
         void write() {
             glUniform1i(this.location, this.value);
@@ -82,12 +96,20 @@ final class GlShaderProgram implements ShaderProgram {
             this.value = 0;
         }
 
+        /**
+         * Sets the value; it applies to the program's next draw and stays until it is set again.
+         *
+         * @param value the value
+         */
         @Override
         public void set(float value) {
             this.value   = value;
             this.changed = this.location >= 0;
         }
 
+        /**
+         * Uploads the value to the uniform's location in the current program.
+         */
         @Override
         void write() {
             glUniform1f(this.location, this.value);
@@ -108,6 +130,12 @@ final class GlShaderProgram implements ShaderProgram {
             this.y = 0;
         }
 
+        /**
+         * Sets the value; it applies to the program's next draw and stays until it is set again.
+         *
+         * @param x the first component
+         * @param y the second component
+         */
         @Override
         public void set(float x, float y) {
             this.x       = x;
@@ -115,6 +143,9 @@ final class GlShaderProgram implements ShaderProgram {
             this.changed = this.location >= 0;
         }
 
+        /**
+         * Uploads the value to the uniform's location in the current program.
+         */
         @Override
         void write() {
             glUniform2f(this.location, this.x, this.y);
@@ -139,6 +170,14 @@ final class GlShaderProgram implements ShaderProgram {
             this.w = 0;
         }
 
+        /**
+         * Sets the value; it applies to the program's next draw and stays until it is set again.
+         *
+         * @param x the first component
+         * @param y the second component
+         * @param z the third component
+         * @param w the fourth component
+         */
         @Override
         public void set(float x, float y, float z, float w) {
             this.x       = x;
@@ -148,6 +187,9 @@ final class GlShaderProgram implements ShaderProgram {
             this.changed = this.location >= 0;
         }
 
+        /**
+         * Uploads the value to the uniform's location in the current program.
+         */
         @Override
         void write() {
             glUniform4f(this.location, this.x, this.y, this.z, this.w);

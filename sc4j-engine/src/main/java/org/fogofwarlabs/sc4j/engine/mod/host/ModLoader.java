@@ -53,7 +53,9 @@ final class ModLoader {
         ModClassLoader classLoader = this.createClassLoader(archive, requiredLoaders);
 
         try {
-            return new LoadedMod(this.createMod(classLoader, archive.getManifest().getEntry(), archive), classLoader, List.of(), List.of(classLoader::close));
+            Mod mod = this.createMod(classLoader, archive.getManifest().getEntry(), archive);
+
+            return new LoadedMod(mod, classLoader, List.of(), List.of(classLoader::close));
         } catch (ModException | RuntimeException | Error exception) {
             IgnoreException.execute(
                     classLoader::close

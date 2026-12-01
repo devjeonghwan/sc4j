@@ -747,8 +747,8 @@ public final class GlfwHostWindow implements HostWindow {
     }
 
     /**
-     * Presents the frame drawn into the window's target: swaps the window's buffers. While the window's context is current, it then waits until the commands before the
-     * previous swap completed, so that the next frame starts at most one frame ahead of the display.
+     * Presents the frame drawn into the window's target: swaps the window's buffers. While the window's context is current, it then waits until
+     * the commands before the previous swap completed, so that the next frame starts at most one frame ahead of the display.
      */
     @Override
     public void present() {

@@ -52,7 +52,7 @@ public final class TextEditModel {
     /**
      * The owner's test of the text a change would leave, or {@code null}.
      */
-    private @Nullable Predicate<String> acceptance;
+    private @Nullable Predicate<@NotNull String> acceptance;
 
     private final @NotNull StringBuilder text;
     private int caret;
@@ -61,8 +61,8 @@ public final class TextEditModel {
      */
     private int anchor;
 
-    private final @NotNull Deque<Snapshot> undoSteps;
-    private final @NotNull Deque<Snapshot> redoSteps;
+    private final @NotNull Deque<@NotNull Snapshot> undoSteps;
+    private final @NotNull Deque<@NotNull Snapshot> redoSteps;
     /**
      * Whether the last change typed a character (following characters join its undo step).
      */

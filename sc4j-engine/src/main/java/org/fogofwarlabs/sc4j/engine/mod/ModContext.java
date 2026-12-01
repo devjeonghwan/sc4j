@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.translate.Translator;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -28,7 +29,7 @@ public final class ModContext {
     private final @NotNull Translator translator;
 
     /**
-     * Creates a {@link ModContext} instance; the mod host creates it.
+     * Creates a {@link ModContext} instance; only the mod host creates it ({@link org.fogofwarlabs.sc4j.engine.mod.host.ModHost}).
      *
      * @param manifest   the validated manifest
      * @param settings   the validated pre-run settings
@@ -38,6 +39,7 @@ public final class ModContext {
      * @param logger     the logger of the mod
      * @param translator the translator of the run
      */
+    @ApiStatus.Internal
     public ModContext(@NotNull ModManifest manifest, @NotNull SettingValues settings, @NotNull ModFiles files,
                       @NotNull Locale locale, @NotNull List<@NotNull String> arguments,
                       @NotNull Logger logger, @NotNull Translator translator) {

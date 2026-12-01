@@ -47,11 +47,25 @@ final class BitmapFontTest {
     private static final int CANVAS_UNITS = 32;
 
     private static final @NotNull TextColorHook GREEN_CODE_HOOK = new TextColorHook() {
+        /**
+         * @param codePoint the character
+         * @return {@code true} if the character is a colour code that changes the pen colour and is not drawn, {@code false} otherwise
+         */
         @Override
         public boolean isColorCode(int codePoint) {
             return codePoint == GREEN_CODE;
         }
 
+        /**
+         * Finds the pen colour after a colour code.
+         *
+         * @param codePoint     the colour code, one {@link #isColorCode} accepts
+         * @param lineColor     the packed {@code 0xRRGGBBAA} colour the line started in, for codes that restore it
+         * @param currentColor  the packed colour of the pen before the code
+         * @param previousColor the packed colour of the pen before the code that set the current colour (the line's colour before the first code), for
+         *                      codes that switch back
+         * @return the packed colour of the following characters
+         */
         @Override
         public int getColor(int codePoint, int lineColor, int currentColor, int previousColor) {
             return GREEN;

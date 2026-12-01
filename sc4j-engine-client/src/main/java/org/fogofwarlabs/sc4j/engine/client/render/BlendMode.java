@@ -110,12 +110,25 @@ public final class BlendMode {
     }
 
 
+    /**
+     * Indicates whether some other object is "equal to" this one.
+     *
+     * @param other the reference object with which to compare
+     * @return {@code true} if this object is the same as the other argument, {@code false} otherwise
+     * @implSpec Two modes are equal when both blend or both replace and their four factors are equal.
+     */
     @Override
     public boolean equals(@Nullable Object other) {
         return other instanceof BlendMode mode && this.enabled == mode.enabled && this.sourceColor == mode.sourceColor &&
                this.destinationColor == mode.destinationColor && this.sourceAlpha == mode.sourceAlpha && this.destinationAlpha == mode.destinationAlpha;
     }
 
+    /**
+     * Returns a hash code value for the object.
+     *
+     * @return a hash code value for this object
+     * @implSpec Combines the enabled flag and the four factors, consistent with {@link #equals(Object)}.
+     */
     @Override
     public int hashCode() {
         int hash = Boolean.hashCode(this.enabled);
@@ -127,6 +140,11 @@ public final class BlendMode {
         return hash * BlendFactor.values().length + this.destinationAlpha.ordinal();
     }
 
+    /**
+     * {@return a string representation of the object}
+     *
+     * @implSpec Returns {@code BlendMode[replace]} for {@link #REPLACE}, else the four factors in brackets.
+     */
     @Override
     public @NotNull String toString() {
         if (!this.enabled) {

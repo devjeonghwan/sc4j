@@ -12,6 +12,6 @@
  * {@link org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogBuilder} creates each widget through its kind's
  * {@link org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactory} and sets it up through the widget's code API; widgets know no
  * definition. Behaviour binds to the built widgets by id or name through the layer's
- * {@link org.fogofwarlabs.sc4j.engine.client.ui.DialogController}, as for widgets built in code.
+ * {@link org.fogofwarlabs.sc4j.engine.client.ui.LayerController}, as for widgets built in code.
  */
 package org.fogofwarlabs.sc4j.engine.client.ui.definition;

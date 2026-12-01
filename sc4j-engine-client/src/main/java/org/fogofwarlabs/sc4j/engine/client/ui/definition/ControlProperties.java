@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.ui.definition;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.jetbrains.annotations.NotNull;
 
@@ -10,20 +11,22 @@ import java.util.List;
 
 /**
  * Holds the engine's control properties. The common properties ({@link #COMMON}: hotkey, default, cancel, hidden, disabled) belong to every
- * control kind and the {@link DialogBuilder} applies them to every widget; the others belong to the engine kinds that read them
- * ({@link ControlKinds}).
+ * control kind and the {@link DialogBuilder} applies them to every widget (the hotkey, default and cancel flags to a text widget only); the
+ * others belong to the engine kinds that read them ({@link ControlKinds}).
  */
 public final class ControlProperties {
     /**
-     * The hotkey of a widget, one character of the localized dialog ({@link org.fogofwarlabs.sc4j.engine.client.ui.Widget#setHotkey}).
+     * The hotkey of a text widget, one letter or digit of the localized dialog
+     * ({@link org.fogofwarlabs.sc4j.engine.client.ui.TextWidget#setHotkey}).
      */
-    public static final @NotNull ControlProperty<Integer> HOTKEY = ControlProperty.ofCharacter("hotkey");
+    public static final @NotNull ControlProperty<Key> HOTKEY = ControlProperty.ofHotkey("hotkey");
     /**
-     * Whether Enter activates the widget when no focused widget takes it ({@link org.fogofwarlabs.sc4j.engine.client.ui.Widget#setDefault}).
+     * Whether Enter activates the widget when no focused widget takes it
+     * ({@link org.fogofwarlabs.sc4j.engine.client.ui.TextWidget#setDefault}).
      */
     public static final @NotNull ControlProperty<Boolean> DEFAULT = ControlProperty.ofBoolean("default");
     /**
-     * Whether Escape activates the widget ({@link org.fogofwarlabs.sc4j.engine.client.ui.Widget#setCancel}).
+     * Whether Escape activates the widget ({@link org.fogofwarlabs.sc4j.engine.client.ui.TextWidget#setCancel}).
      */
     public static final @NotNull ControlProperty<Boolean> CANCEL = ControlProperty.ofBoolean("cancel");
     /**

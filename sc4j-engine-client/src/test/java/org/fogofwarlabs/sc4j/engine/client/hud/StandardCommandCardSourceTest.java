@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
 import org.fogofwarlabs.sc4j.engine.client.command.CancelAction;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator;
+import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
 import org.fogofwarlabs.sc4j.engine.client.command.RallyAction;
 import org.fogofwarlabs.sc4j.engine.client.command.ResearchAction;
@@ -74,7 +74,7 @@ import java.util.Locale;
  * Tests the engine default command card: a producer with queue entries shows the cancel button after its training buttons and it cancels the
  * last entry, a producer with an empty queue does not show it, and a building under construction shows only the cancel button, which cancels
  * its construction. A type whose requirement misses a unit shows refused with that unit named, and a type the player cannot pay for or whose
- * queue is full is refused with the reason; the translator runs no refused action and reports the refusal. A producer shows the rally button,
+ * queue is full is refused with the reason; the issuer runs no refused action and reports the refusal. A producer shows the rally button,
  * whose command sets the rally point the unit view reads; a worker shows none. Order buttons find their icons by their order type and
  * production buttons by the made unit type. A unit the rules let research shows a button per tech and upgrade, refused while the player cannot
  * pay, and the upgrade's button costs its next level.
@@ -119,7 +119,7 @@ final class StandardCommandCardSourceTest {
     }
 
     private static @NotNull String describe(@NotNull ActionVerdict refusal) {
-        return HudText.describe(refusal, Locale.ENGLISH, type -> type.getId().getName());
+        return new HudTexts(Locale.ENGLISH).describe(refusal, type -> type.getId().getName());
     }
 
     private static @NotNull StandardCommandCardSource.Builder createBuilder(@NotNull Game game) {
@@ -148,7 +148,7 @@ final class StandardCommandCardSourceTest {
     }
 
     @Test
-    void refused_buttons_name_the_missing_unit_resource_or_full_queue_and_the_translator_does_not_run_them() throws IOException {
+    void refused_buttons_name_the_missing_unit_resource_or_full_queue_and_the_issuer_does_not_run_them() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         SkirmishScenario content = skirmish.getScenario();
         GameSession session = skirmish.getSession();
@@ -161,35 +161,35 @@ final class StandardCommandCardSourceTest {
 
         StandardCommandCardSource source = createBuilder(game).build();
         OrderedSelection selection = new OrderedSelection(SELECTION_CAPACITY);
-        CommandTranslator translator = new CommandTranslator(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
+        CommandIssuer issuer = new CommandIssuer(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
         List<ActionVerdict> refusals = new ArrayList<>();
         Unit worker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), KEEP_X, KEEP_Y);
 
         Assertions.assertNotNull(worker);
 
-        translator.setRefusalListener(refusals::add);
+        issuer.setRefusalListener(refusals::add);
         game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
         selection.select(worker);
 
         CommandButton barracks = findButton(source.createButtons(player, List.of(worker), CARD_CELLS), BARRACKS_LABEL);
-        ActionVerdict missingKeep = barracks.getAction().findRefusal(translator);
+        ActionVerdict missingKeep = barracks.getAction().findRefusal(issuer);
 
         Assertions.assertNotNull(missingKeep, "the barracks needs a completed keep");
         Assertions.assertSame(ActionVerdict.Reason.MISSING_REQUIREMENT, missingKeep.getReason());
         Assertions.assertSame(content.getKeep(), Assertions.assertInstanceOf(MissingUnitResult.class, missingKeep.getRequirement()).getUnitType());
         Assertions.assertEquals("Needs keep", describe(missingKeep));
-        Assertions.assertTrue(translator.run(barracks.getAction(), false));
-        Assertions.assertNull(translator.getPendingAction(), "a refused construction does not wait for its site");
-        Assertions.assertEquals(List.of(missingKeep), refusals, "the translator reports the refusal");
+        Assertions.assertTrue(issuer.run(barracks.getAction(), false));
+        Assertions.assertNull(issuer.getPendingAction(), "a refused construction does not wait for its site");
+        Assertions.assertEquals(List.of(missingKeep), refusals, "the issuer reports the refusal");
 
         Unit keep = SkirmishScenario.spawnUnit(game, player, content.getKeep(), KEEP_X, KEEP_Y);
 
         Assertions.assertNotNull(keep);
-        Assertions.assertNull(barracks.getAction().findRefusal(translator), "a completed keep meets the requirement");
+        Assertions.assertNull(barracks.getAction().findRefusal(issuer), "a completed keep meets the requirement");
 
         game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), 0);
 
-        ActionVerdict noGold = barracks.getAction().findRefusal(translator);
+        ActionVerdict noGold = barracks.getAction().findRefusal(issuer);
 
         Assertions.assertNotNull(noGold);
         Assertions.assertSame(ActionVerdict.Reason.MISSING_RESOURCE, noGold.getReason());
@@ -203,11 +203,11 @@ final class StandardCommandCardSourceTest {
         CommandButton keeper = findButton(source.createButtons(player, List.of(keep), CARD_CELLS), KEEPER_LABEL);
 
         for (int entry = 0; entry < QUEUE_CAPACITY; entry++) {
-            Assertions.assertNull(keeper.getAction().findRefusal(translator), "entry " + entry + " fits the queue");
+            Assertions.assertNull(keeper.getAction().findRefusal(issuer), "entry " + entry + " fits the queue");
             production.enqueueUnit(keep, content.getKeeper());
         }
 
-        ActionVerdict fullQueue = keeper.getAction().findRefusal(translator);
+        ActionVerdict fullQueue = keeper.getAction().findRefusal(issuer);
 
         Assertions.assertNotNull(fullQueue);
         Assertions.assertSame(ActionVerdict.Reason.QUEUE_FULL, fullQueue.getReason());
@@ -229,7 +229,7 @@ final class StandardCommandCardSourceTest {
 
         StandardCommandCardSource source = createBuilder(game).build();
         OrderedSelection selection = new OrderedSelection(SELECTION_CAPACITY);
-        CommandTranslator translator = new CommandTranslator(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
+        CommandIssuer issuer = new CommandIssuer(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
         Unit keep = SkirmishScenario.spawnUnit(game, player, content.getKeep(), KEEP_X, KEEP_Y);
 
         Assertions.assertNotNull(keep);
@@ -251,7 +251,7 @@ final class StandardCommandCardSourceTest {
         Assertions.assertNull(training.getLast().getHotkey());
         Assertions.assertSame(source.getCancelAction(), training.getLast().getAction());
 
-        translator.run(source.getCancelAction(), false);
+        issuer.run(source.getCancelAction(), false);
         session.runTick();
 
         Assertions.assertEquals(1, production.getQueueLength(keep), "the last entry is cancelled");
@@ -266,7 +266,7 @@ final class StandardCommandCardSourceTest {
         Assertions.assertInstanceOf(CancelAction.class, source.createButtons(player, List.of(building), CARD_CELLS).getFirst().getAction());
 
         selection.select(building);
-        translator.run(source.getCancelAction(), false);
+        issuer.run(source.getCancelAction(), false);
         session.runTick();
 
         Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(building.getIndex()), "the construction is cancelled");
@@ -285,7 +285,7 @@ final class StandardCommandCardSourceTest {
 
         StandardCommandCardSource source = createBuilder(game).setRallying(new SetRallyPointCommandType(RALLY_ID)).build();
         OrderedSelection selection = new OrderedSelection(SELECTION_CAPACITY);
-        CommandTranslator translator = new CommandTranslator(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
+        CommandIssuer issuer = new CommandIssuer(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
         Unit keep = SkirmishScenario.spawnUnit(game, player, content.getKeep(), KEEP_X, KEEP_Y);
         Unit worker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), KEEP_X, KEEP_Y);
         RallyAction rally = source.getRallyAction();
@@ -300,7 +300,7 @@ final class StandardCommandCardSourceTest {
 
         selection.select(keep);
 
-        Assertions.assertTrue(rally.issue(translator, CommandTarget.at(RALLY_X, RALLY_Y), false));
+        Assertions.assertTrue(rally.issue(issuer, CommandTarget.at(RALLY_X, RALLY_Y), false));
 
         session.runTick();
 
@@ -312,7 +312,7 @@ final class StandardCommandCardSourceTest {
 
         selection.select(worker);
 
-        Assertions.assertFalse(rally.issue(translator, CommandTarget.at(RALLY_X, RALLY_Y), false), "a worker takes no rally point");
+        Assertions.assertFalse(rally.issue(issuer, CommandTarget.at(RALLY_X, RALLY_Y), false), "a worker takes no rally point");
     }
 
     @Test
@@ -369,7 +369,10 @@ final class StandardCommandCardSourceTest {
                 .useSystem(ResearchSystem.KEY, context -> new StandardResearchSystem(0));
 
         definition.getContent().register(ore);
-        definition.getContent().register(academy, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 100).build());
+        definition.getContent().register(academy, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 100)
+                                                                                           .set(UnitProperties.RESEARCHES, List.of(shieldWall))
+                                                                                           .set(UnitProperties.UPGRADES, List.of(plating))
+                                                                                           .build());
         definition.getContent().register(shieldWall, new TypeDefinition.Builder<>(TechType.KIND).set(TechProperties.COST, ResourceCost.of(ore, TECH_COST))
                                                                                                 .set(TechProperties.RESEARCH_TIME, RESEARCH_TIME)
                                                                                                 .build());
@@ -395,7 +398,7 @@ final class StandardCommandCardSourceTest {
                                                                            null)
                                                               .build();
         OrderedSelection selection = new OrderedSelection(SELECTION_CAPACITY);
-        CommandTranslator translator = new CommandTranslator(player, null, selection, new KeyBindingTable<>(), (x, y) -> null);
+        CommandIssuer issuer = new CommandIssuer(player, null, selection, new KeyBindingTable<>(), (x, y) -> null);
         List<CommandButton> buttons = source.createButtons(player, List.of(academyUnit), CARD_CELLS);
 
         selection.select(academyUnit);
@@ -409,13 +412,13 @@ final class StandardCommandCardSourceTest {
         Assertions.assertEquals(TECH_COST, tech.getCost().getAmount(0));
         Assertions.assertEquals(UPGRADE_COST, upgrade.getCost().getAmount(0), "the first level's cost");
 
-        ActionVerdict refusal = tech.findRefusal(translator);
+        ActionVerdict refusal = tech.findRefusal(issuer);
 
         Assertions.assertNotNull(refusal);
         Assertions.assertSame(ore, refusal.getResourceKind(), "the player cannot pay");
 
         game.getSystem(EconomySystem.KEY).setAmount(player, ore, TECH_COST);
 
-        Assertions.assertNull(tech.findRefusal(translator));
+        Assertions.assertNull(tech.findRefusal(issuer));
     }
 }

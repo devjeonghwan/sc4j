@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
-import org.fogofwarlabs.sc4j.engine.client.ui.DialogController;
+import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
 import org.fogofwarlabs.sc4j.engine.client.ui.Label;
 import org.fogofwarlabs.sc4j.engine.client.ui.TextInput;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
@@ -84,7 +84,7 @@ public final class DemoPopup extends UiLayer {
     public static @NotNull DemoPopup openPrompt(@NotNull DemoClient demo, @NotNull String title, @NotNull String text,
                                                 boolean input) throws IOException {
         DemoPopup popup = open(demo, input ? PROMPT : QUESTION);
-        DialogController controller = popup.getController();
+        LayerController controller = popup.getController();
 
         controller.get(TITLE_ID, Label.class).setText(title);
         controller.get(TEXT_ID, Label.class).setText(text);

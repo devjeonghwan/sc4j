@@ -3,14 +3,13 @@ package org.fogofwarlabs.sc4j.engine.client.platform;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
 import org.fogofwarlabs.sc4j.engine.client.host.ClientHost;
-import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Chooses every device of a client: the window system ({@link #createHost}) whose windows bring their input, pointer, input method and
- * {@link org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice}, the audio device, the sound and video decoders, the host's tick clock and
- * the optional operating system extras. The application selects one platform per process: the desktop platform on a window, the
+ * {@link org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice}, the audio device, the sound and video decoders and the optional
+ * operating system extras. The application selects one platform per process: the desktop platform on a window, the
  * {@link HeadlessPlatform} for tests and tools.
  */
 public interface ClientPlatform {
@@ -28,11 +27,6 @@ public interface ClientPlatform {
      * @return the decoder of the video clips the platform reads, {@link VideoDecoder#NONE} without video
      */
     @NotNull VideoDecoder getVideoDecoder();
-
-    /**
-     * @return the host's millisecond tick counter
-     */
-    @NotNull HostTickClock getTickClock();
 
     /**
      * @return the operating system extras of the platform, {@link PlatformExtras#NONE} without any

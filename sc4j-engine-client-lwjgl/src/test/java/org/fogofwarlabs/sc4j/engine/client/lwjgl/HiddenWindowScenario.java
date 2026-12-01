@@ -34,6 +34,15 @@ public final class HiddenWindowScenario {
     }
 
     /**
+     * Creates a GLFW host whose windows have the default OpenGL context version of the LWJGL platform.
+     *
+     * @return the created host, closed by the caller
+     */
+    public static @NotNull GlfwClientHost initializeHost() {
+        return GlfwClientHost.initialize(LwjglPlatform.DEFAULT_CONTEXT_MAJOR_VERSION, LwjglPlatform.DEFAULT_CONTEXT_MINOR_VERSION);
+    }
+
+    /**
      * Runs a check on a hidden {@link #SIZE} by {@link #SIZE} window, then closes the host.
      *
      * @param check the check
@@ -52,7 +61,7 @@ public final class HiddenWindowScenario {
     public static void run(int width, int height, @NotNull Check check) {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
-        try (GlfwClientHost host = GlfwClientHost.initialize()) {
+        try (GlfwClientHost host = initializeHost()) {
             GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, width, height).setDecorated(false).build());
 
             check.run(window, window.getGraphicsDevice());

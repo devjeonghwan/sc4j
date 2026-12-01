@@ -10,7 +10,8 @@ import java.util.Locale;
 /**
  * Holds the engine camera slash commands of a camera and its scroll, which the screen that owns the camera registers: {@code /camera} (show or centre
  * the camera), {@code /zoom} (zoom and zoom limits in percent), {@code /edgescroll} (edge scrolling on, off or its speed) and {@code /keyscroll}
- * (arrow key scrolling on, off or its speed) of a camera scroll with a continuous rate.
+ * (key scrolling on, off or its speed) of a camera scroll. The speeds are those of a continuous rate ({@link ContinuousScrollRate}); a scroll at
+ * another rate, for example a stepped one, turns on and off but keeps the speed its game sets.
  */
 public final class CameraCommands {
     private static final float PERCENT = 100;
@@ -18,6 +19,7 @@ public final class CameraCommands {
     private static final @NotNull String LIMITS = "limits";
     private static final int POSITION_ARGUMENT_COUNT = 2;
     private static final int LIMITS_ARGUMENT_COUNT = 2;
+    private static final @NotNull String FIXED_SPEED = "The game sets the scroll speed.";
 
     private static @NotNull String describeCamera(@NotNull Camera camera) {
         return String.format(Locale.ROOT, "Camera at %.0f,%.0f, showing %.0fx%.0f of %dx%d at %.0f%%.", camera.getX(), camera.getY(),
@@ -75,20 +77,28 @@ public final class CameraCommands {
         return describeZoom(camera);
     }
 
-    private static @NotNull String describeEdgeScroll(@NotNull CameraScroll scroll, @NotNull ContinuousScrollRate rate) {
-        return String.format(Locale.ROOT, "Edge scrolling %s, %.0f px/s within %d px of an edge.",
-                             scroll.isEdgeScrolling() ? ConsoleCommand.ON : ConsoleCommand.OFF, rate.getEdgeSpeed(), scroll.getEdgeWidth());
+    private static @NotNull String describeEdgeScroll(@NotNull CameraScroll scroll) {
+        String state = scroll.isEdgeScrolling() ? ConsoleCommand.ON : ConsoleCommand.OFF;
+
+        if (!(scroll.getRate() instanceof ContinuousScrollRate rate)) {
+            return String.format(Locale.ROOT, "Edge scrolling %s within %d px of an edge.", state, scroll.getEdgeWidth());
+        }
+
+        return String.format(Locale.ROOT, "Edge scrolling %s, %.0f px/s within %d px of an edge.", state, rate.getEdgeSpeed(), scroll.getEdgeWidth());
     }
 
-    private static @NotNull String setEdgeScrolling(@NotNull CameraScroll scroll, @NotNull ContinuousScrollRate rate, boolean edgeScrolling) {
+    private static @NotNull String setEdgeScrolling(@NotNull CameraScroll scroll, boolean edgeScrolling) {
         scroll.setEdgeScrolling(edgeScrolling);
 
-        return describeEdgeScroll(scroll, rate);
+        return describeEdgeScroll(scroll);
     }
 
-    private static @NotNull String setEdgeSpeed(@NotNull CameraScroll scroll, @NotNull ContinuousScrollRate rate,
-                                                @NotNull String @NotNull [] arguments) {
+    private static @NotNull String setEdgeSpeed(@NotNull CameraScroll scroll, @NotNull String @NotNull [] arguments) {
         Float speed = arguments.length == 1 ? parse(arguments[0]) : null;
+
+        if (!(scroll.getRate() instanceof ContinuousScrollRate rate)) {
+            return FIXED_SPEED;
+        }
 
         if (speed == null || !(speed > 0)) {
             return "Not an edge scroll speed: " + String.join(" ", arguments) + ".";
@@ -96,23 +106,31 @@ public final class CameraCommands {
 
         rate.setEdgeSpeed(speed);
 
-        return describeEdgeScroll(scroll, rate);
+        return describeEdgeScroll(scroll);
     }
 
-    private static @NotNull String describeKeyScroll(@NotNull CameraScroll scroll, @NotNull ContinuousScrollRate rate) {
-        return String.format(Locale.ROOT, "Key scrolling %s, %.0f px/s.", scroll.isKeyScrolling() ? ConsoleCommand.ON : ConsoleCommand.OFF,
-                             rate.getKeySpeed());
+    private static @NotNull String describeKeyScroll(@NotNull CameraScroll scroll) {
+        String state = scroll.isKeyScrolling() ? ConsoleCommand.ON : ConsoleCommand.OFF;
+
+        if (!(scroll.getRate() instanceof ContinuousScrollRate rate)) {
+            return String.format(Locale.ROOT, "Key scrolling %s.", state);
+        }
+
+        return String.format(Locale.ROOT, "Key scrolling %s, %.0f px/s.", state, rate.getKeySpeed());
     }
 
-    private static @NotNull String setKeyScrolling(@NotNull CameraScroll scroll, @NotNull ContinuousScrollRate rate, boolean keyScrolling) {
+    private static @NotNull String setKeyScrolling(@NotNull CameraScroll scroll, boolean keyScrolling) {
         scroll.setKeyScrolling(keyScrolling);
 
-        return describeKeyScroll(scroll, rate);
+        return describeKeyScroll(scroll);
     }
 
-    private static @NotNull String setKeySpeed(@NotNull CameraScroll scroll, @NotNull ContinuousScrollRate rate,
-                                               @NotNull String @NotNull [] arguments) {
+    private static @NotNull String setKeySpeed(@NotNull CameraScroll scroll, @NotNull String @NotNull [] arguments) {
         Float speed = arguments.length == 1 ? parse(arguments[0]) : null;
+
+        if (!(scroll.getRate() instanceof ContinuousScrollRate rate)) {
+            return FIXED_SPEED;
+        }
 
         if (speed == null || !(speed > 0)) {
             return "Not a key scroll speed: " + String.join(" ", arguments) + ".";
@@ -120,7 +138,7 @@ public final class CameraCommands {
 
         rate.setKeySpeed(speed);
 
-        return describeKeyScroll(scroll, rate);
+        return describeKeyScroll(scroll);
     }
 
     private static @Nullable Float parse(@NotNull String text) {
@@ -135,19 +153,16 @@ public final class CameraCommands {
 
     private final @NotNull Camera camera;
     private final @NotNull CameraScroll scroll;
-    private final @NotNull ContinuousScrollRate rate;
 
     /**
      * Creates a {@link CameraCommands} instance.
      *
      * @param camera the camera the commands change
-     * @param scroll the camera's scroll, whose edge and key scrolling the commands turn on or off
-     * @param rate   the scroll's continuous rate, whose speeds the commands set
+     * @param scroll the camera's scroll, whose edge and key scrolling the commands turn on or off and whose continuous rate's speeds they set
      */
-    public CameraCommands(@NotNull Camera camera, @NotNull CameraScroll scroll, @NotNull ContinuousScrollRate rate) {
+    public CameraCommands(@NotNull Camera camera, @NotNull CameraScroll scroll) {
         this.camera = camera;
         this.scroll = scroll;
-        this.rate   = rate;
     }
 
 
@@ -159,7 +174,6 @@ public final class CameraCommands {
     public void register(@NotNull ConsoleCommandRegistry registry) {
         Camera camera = this.camera;
         CameraScroll scroll = this.scroll;
-        ContinuousScrollRate rate = this.rate;
 
         registry.register(ConsoleCommand.of("/camera", "[<x> <y>]", "show the camera, or centre it on a world position")
                                         .describe("Shows the world position of the camera's top-left corner and the shown area, or centres the " +
@@ -181,24 +195,24 @@ public final class CameraCommands {
                                         .example("/zoom limits 50 300"));
         registry.register(ConsoleCommand.of("/edgescroll", "[on|off|<speed>]", "scroll the camera with the pointer at a screen edge")
                                         .describe("Turns edge scrolling on or off, or sets its speed in screen pixels per second.")
-                                        .whenEmpty("show whether edge scrolling is on and its speed", arguments -> describeEdgeScroll(scroll, rate))
+                                        .whenEmpty("show whether edge scrolling is on and its speed", arguments -> describeEdgeScroll(scroll))
                                         .subcommand(ConsoleCommand.ON, "", "turn edge scrolling on",
-                                                    arguments -> setEdgeScrolling(scroll, rate, true))
+                                                    arguments -> setEdgeScrolling(scroll, true))
                                         .subcommand(ConsoleCommand.OFF, "", "turn edge scrolling off",
-                                                    arguments -> setEdgeScrolling(scroll, rate, false))
+                                                    arguments -> setEdgeScrolling(scroll, false))
                                         .otherwise("<speed>", "set the speed in screen pixels per second",
-                                                   arguments -> setEdgeSpeed(scroll, rate, arguments))
+                                                   arguments -> setEdgeSpeed(scroll, arguments))
                                         .availability("in a game.")
                                         .example("/edgescroll 600"));
-        registry.register(ConsoleCommand.of("/keyscroll", "[on|off|<speed>]", "scroll the camera with the arrow keys")
-                                        .describe("Turns scrolling with the arrow keys on or off, or sets its speed in screen pixels per second.")
-                                        .whenEmpty("show whether key scrolling is on and its speed", arguments -> describeKeyScroll(scroll, rate))
+        registry.register(ConsoleCommand.of("/keyscroll", "[on|off|<speed>]", "scroll the camera with the scroll keys")
+                                        .describe("Turns scrolling with the scroll keys on or off, or sets its speed in screen pixels per second.")
+                                        .whenEmpty("show whether key scrolling is on and its speed", arguments -> describeKeyScroll(scroll))
                                         .subcommand(ConsoleCommand.ON, "", "turn key scrolling on",
-                                                    arguments -> setKeyScrolling(scroll, rate, true))
+                                                    arguments -> setKeyScrolling(scroll, true))
                                         .subcommand(ConsoleCommand.OFF, "", "turn key scrolling off",
-                                                    arguments -> setKeyScrolling(scroll, rate, false))
+                                                    arguments -> setKeyScrolling(scroll, false))
                                         .otherwise("<speed>", "set the speed in screen pixels per second",
-                                                   arguments -> setKeySpeed(scroll, rate, arguments))
+                                                   arguments -> setKeySpeed(scroll, arguments))
                                         .availability("in a game.")
                                         .example("/keyscroll 1500"));
     }

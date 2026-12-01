@@ -83,44 +83,44 @@ public final class TrainAction implements CommandAction {
 
 
     /**
-     * Submits the action's commands. A targeted action is still the waiting action of the translator's {@link TargetingMode} while it is
+     * Submits the action's commands. A targeted action is still the waiting action of the issuer's {@link TargetingMode} while it is
      * issued; it may refuse the target (for example a place a building cannot stand on), and then it keeps waiting for another.
      * <p>
      * Submits one training command for the first selected unit of the local player that may train the type now; training always joins the
      * producer's queue.
      *
-     * @param translator the translator: the local player, the selection and the command sink
+     * @param issuer the issuer: the local player, the selection and the command sink
      * @param target     the target the player pointed at, or {@code null} for an action without a target
      * @param queued     whether the commands queue after the units' current orders (Shift held)
      * @return {@code true} if the action took the target (or ran without one), {@code false} if it refused the target: here if no selected unit
      *         may train the type
      */
     @Override
-    public boolean issue(@NotNull CommandTranslator translator, @Nullable CommandTarget target, boolean queued) {
-        Unit producer = ActorCheckUtils.findActor(translator, this.check);
+    public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {
+        Unit producer = ActorCheckUtils.findActor(issuer, this.check);
 
         if (producer == null) {
             return false;
         }
 
-        translator.submit(this.commandType, this.commandType.create(this.game, producer, this.unitType));
+        issuer.submit(this.commandType, this.commandType.create(this.game, producer, this.unitType));
 
         return true;
     }
 
     /**
-     * Finds why the action cannot run now for the translator's player and selection, for example a missing requirement or resource: the verdict
+     * Finds why the action cannot run now for the issuer's player and selection, for example a missing requirement or resource: the verdict
      * of the game's rules.
      * <p>
      * Without a selected unit that may train the type now, the verdict of the first selected unit of the player that could train it later, else
      * of the first selected unit of the player.
      *
-     * @param translator the translator: the local player and the selection
+     * @param issuer the issuer: the local player and the selection
      * @return the refused verdict, or {@code null} if the action may run
      */
     @Override
-    public @Nullable ActionVerdict findRefusal(@NotNull CommandTranslator translator) {
-        return ActorCheckUtils.findRefusal(translator, this.check);
+    public @Nullable ActionVerdict findRefusal(@NotNull CommandIssuer issuer) {
+        return ActorCheckUtils.findRefusal(issuer, this.check);
     }
 
     /**
@@ -129,12 +129,12 @@ public final class TrainAction implements CommandAction {
      * <p>
      * Warns of the capacity the queued unit would wait for at the producer the action trains at ({@link ProductionSystem#checkWaiting}).
      *
-     * @param translator the translator: the local player and the selection
+     * @param issuer the issuer: the local player and the selection
      * @return the refused verdict of the wait, or {@code null} if the result will not wait
      */
     @Override
-    public @Nullable ActionVerdict findWarning(@NotNull CommandTranslator translator) {
-        Unit producer = ActorCheckUtils.findActor(translator, this.check);
+    public @Nullable ActionVerdict findWarning(@NotNull CommandIssuer issuer) {
+        Unit producer = ActorCheckUtils.findActor(issuer, this.check);
         ActionVerdict verdict = producer != null ? this.production.checkWaiting(producer, this.unitType) : null;
 
         return verdict != null && !verdict.isAllowed() ? verdict : null;

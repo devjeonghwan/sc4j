@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.List;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -18,7 +19,8 @@ import java.util.function.BooleanSupplier;
  * speed is a tick duration of its own (game speed settings, a game rule that changes the speed) sets the current tick rate at run time
  * ({@link #setTickRate}), at any duration; the speed multiplier fast-forwards on top of it. An unpaced pacer ({@link #setUnpaced}) runs ticks
  * as fast as they run, regardless of the time, for a fastest speed or a test harness; the most ticks per update ({@link #setMaximumTicksPerUpdate})
- * still bound one update.
+ * still bound one update. The speed steps ({@link #setSpeedSteps}) are the multipliers that {@link #increaseSpeed} and {@link #decreaseSpeed} step
+ * through, for the speed controls of a game or a replay.
  * <p>
  * The pacer is not thread-safe; a client updates it on its own thread.
  */
@@ -31,6 +33,10 @@ public final class SimulationPacer {
      * The most ticks one update runs at normal speed by default; at a higher speed the most is that many times the speed.
      */
     public static final int DEFAULT_MAXIMUM_TICKS_PER_UPDATE = 64;
+    /**
+     * The speed multipliers a pacer steps through by default.
+     */
+    public static final @NotNull List<@NotNull Integer> DEFAULT_SPEED_STEPS = List.of(1, 2, 4, 8, 16);
 
     private static void requireMaximumTicksPerUpdate(int maximumTicksPerUpdate) {
         if (maximumTicksPerUpdate < 1) {
@@ -41,6 +47,7 @@ public final class SimulationPacer {
 
     private int maximumTicksPerUpdate;
     private @NotNull OwedTimePolicy owedTimePolicy;
+    private @NotNull List<@NotNull Integer> speedSteps;
     private @NotNull TickRate tickRate;
     private int speed;
     private boolean paused;
@@ -70,6 +77,7 @@ public final class SimulationPacer {
 
         this.maximumTicksPerUpdate = maximumTicksPerUpdate;
         this.owedTimePolicy        = OwedTimePolicy.ONE_TICK;
+        this.speedSteps            = DEFAULT_SPEED_STEPS;
         this.tickRate              = tickRate;
         this.speed                 = NORMAL_SPEED;
         this.paused                = false;
@@ -151,6 +159,65 @@ public final class SimulationPacer {
         }
 
         this.speed = speed;
+    }
+
+    /**
+     * @return the speed multipliers {@link #increaseSpeed} and {@link #decreaseSpeed} step through, ascending
+     */
+    public @NotNull List<@NotNull Integer> getSpeedSteps() {
+        return this.speedSteps;
+    }
+
+    /**
+     * Sets the speed multipliers {@link #increaseSpeed} and {@link #decreaseSpeed} step through; the current speed stays.
+     *
+     * @param speedSteps the multipliers, strictly ascending from at least {@value #NORMAL_SPEED}, copied
+     * @throws IllegalArgumentException if the list is empty, not strictly ascending or has a multiplier below {@value #NORMAL_SPEED}
+     */
+    public void setSpeedSteps(@NotNull List<@NotNull Integer> speedSteps) {
+        int previous = NORMAL_SPEED - 1;
+
+        if (speedSteps.isEmpty()) {
+            throw Exceptions.newIllegalArgumentException("The speed steps are empty.");
+        }
+
+        for (int step : speedSteps) {
+            if (step <= previous) {
+                throw Exceptions.newIllegalArgumentException("Invalid speed steps: {0}", speedSteps);
+            }
+
+            previous = step;
+        }
+
+        this.speedSteps = List.copyOf(speedSteps);
+    }
+
+    /**
+     * Sets the speed to the first speed step above the current speed; at or above the last step the speed stays.
+     */
+    public void increaseSpeed() {
+        for (int step : this.speedSteps) {
+            if (step > this.speed) {
+                this.speed = step;
+
+                return;
+            }
+        }
+    }
+
+    /**
+     * Sets the speed to the last speed step below the current speed; at or below the first step the speed stays.
+     */
+    public void decreaseSpeed() {
+        for (int index = this.speedSteps.size() - 1; index >= 0; index--) {
+            int step = this.speedSteps.get(index);
+
+            if (step < this.speed) {
+                this.speed = step;
+
+                return;
+            }
+        }
     }
 
     /**

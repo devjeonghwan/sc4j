@@ -134,6 +134,15 @@ public class Container extends Widget {
     protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
     }
 
+    /**
+     * Draws the children of the widget over the widget itself, in drawing order.
+     *
+     * @param canvas the canvas that draws
+     * @param theme  the theme
+     * @param left   the widget's left edge on the canvas
+     * @param top    the widget's top edge on the canvas
+     * @throws WidgetDrawException if a resource a child draws cannot be read
+     */
     @Override
     final void drawChildren(@NotNull Canvas canvas, @NotNull Theme theme, float left, float top) {
         List<Widget> current = this.children;

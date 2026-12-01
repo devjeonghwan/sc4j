@@ -56,7 +56,7 @@ final class CameraScrollTest {
     @Test
     void update_should_accelerate_stepped_key_scrolling_and_reset_without_movement() {
         CameraScroll scroll = new CameraScroll(EDGE_WIDTH, new SteppedScrollRate(STEPS));
-        WholePixelCamera camera = new WholePixelCamera(START, START, MAXIMUM, MAXIMUM, WIDTH, HEIGHT);
+        WholePixelCameraFixture camera = new WholePixelCameraFixture(START, START, MAXIMUM, MAXIMUM, WIDTH, HEIGHT);
 
         update(scroll, camera, 1, 0, CENTER_X, CENTER_Y, true);
 
@@ -80,7 +80,7 @@ final class CameraScrollTest {
         ScrollStepTable steps = new LinearScrollStepTable(SMALL_SPEED_COUNT, SMALL_STEP_COUNT);
         SteppedScrollRate rate = new SteppedScrollRate(steps);
         CameraScroll scroll = new CameraScroll(EDGE_WIDTH, rate);
-        WholePixelCamera camera = new WholePixelCamera(0, 0, MAXIMUM, MAXIMUM, WIDTH, HEIGHT);
+        WholePixelCameraFixture camera = new WholePixelCameraFixture(0, 0, MAXIMUM, MAXIMUM, WIDTH, HEIGHT);
         float lastStep = 0;
 
         for (int update = 0; update < ACCELERATING_UPDATES; update++) {
@@ -97,13 +97,13 @@ final class CameraScrollTest {
     @Test
     void update_should_keep_the_camera_inside_its_range() {
         CameraScroll scroll = new CameraScroll(EDGE_WIDTH, new SteppedScrollRate(STEPS));
-        WholePixelCamera camera = new WholePixelCamera(1, MAXIMUM - 1, MAXIMUM, MAXIMUM, WIDTH, HEIGHT);
+        WholePixelCameraFixture camera = new WholePixelCameraFixture(1, MAXIMUM - 1, MAXIMUM, MAXIMUM, WIDTH, HEIGHT);
 
         update(scroll, camera, -1, 1, CENTER_X, CENTER_Y, true);
 
         Assertions.assertArrayEquals(new float[]{0, MAXIMUM}, camera.getPosition());
 
-        WholePixelCamera narrow = new WholePixelCamera(0, 0, -1, MAXIMUM, WIDTH, HEIGHT);
+        WholePixelCameraFixture narrow = new WholePixelCameraFixture(0, 0, -1, MAXIMUM, WIDTH, HEIGHT);
 
         update(scroll, narrow, 1, 0, CENTER_X, CENTER_Y, true);
 
@@ -113,7 +113,7 @@ final class CameraScrollTest {
     @Test
     void update_should_scroll_at_open_edges_and_wait_for_the_pointer_after_a_key_scroll() {
         CameraScroll scroll = new CameraScroll(EDGE_WIDTH, new SteppedScrollRate(STEPS));
-        WholePixelCamera camera = new WholePixelCamera(START, START, MAXIMUM, MAXIMUM, WIDTH, HEIGHT);
+        WholePixelCameraFixture camera = new WholePixelCameraFixture(START, START, MAXIMUM, MAXIMUM, WIDTH, HEIGHT);
 
         update(scroll, camera, 0, 0, 0, 0, true);
 
@@ -148,7 +148,7 @@ final class CameraScrollTest {
 
         Assertions.assertEquals(CameraScroll.NO_DIRECTION, scroll.getEdgeDirection());
 
-        WholePixelCamera corner = new WholePixelCamera(0, 0, MAXIMUM, MAXIMUM, WIDTH, HEIGHT);
+        WholePixelCameraFixture corner = new WholePixelCameraFixture(0, 0, MAXIMUM, MAXIMUM, WIDTH, HEIGHT);
 
         update(scroll, corner, 0, 0, 0, CENTER_Y, true);
 
@@ -193,7 +193,7 @@ final class CameraScrollTest {
     @Test
     void update_should_not_move_the_camera_by_turned_off_edge_or_key_scrolling() {
         CameraScroll scroll = new CameraScroll(EDGE_WIDTH, new SteppedScrollRate(STEPS));
-        WholePixelCamera camera = new WholePixelCamera(START, START, MAXIMUM, MAXIMUM, WIDTH, HEIGHT);
+        WholePixelCameraFixture camera = new WholePixelCameraFixture(START, START, MAXIMUM, MAXIMUM, WIDTH, HEIGHT);
 
         Assertions.assertTrue(scroll.isEdgeScrolling());
         Assertions.assertTrue(scroll.isKeyScrolling());

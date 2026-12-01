@@ -1,22 +1,16 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
-import org.fogofwarlabs.sc4j.base.text.TextCatalog;
 import org.fogofwarlabs.sc4j.base.text.TranslatedText;
-import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
-import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
-import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
-import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.MissingUnitResult;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Locale;
-import java.util.MissingResourceException;
 
 /**
  * Names the texts of the engine HUD by their translation key: refusals, command card labels and costs, the selection panel's stats, the replay
  * panel and the waiting dialog. The texts are in the HUD catalog of this package ({@code hud.properties} in English, one file per other
- * language); a text with {@code {0}}, {@code {1}}, ... takes its values through {@link #format}. The HUD widgets read the locale of their theme
- * ({@link HudStyles#LOCALE}); content names come from the game's {@link org.fogofwarlabs.sc4j.engine.client.view.ContentNames}.
+ * language); a text with {@code {0}}, {@code {1}}, ... takes its values ({@link HudTexts#format}). The HUD widgets read the texts of the run's
+ * locale from the {@link HudTexts} their screen hands them; content names come from the game's
+ * {@link org.fogofwarlabs.sc4j.engine.client.view.ContentNames}.
  */
 public enum HudText implements TranslatedText {
     /**
@@ -136,45 +130,7 @@ public enum HudText implements TranslatedText {
      */
     WAITING_OBSERVER;
 
-    private static final @NotNull TextCatalog CATALOG = new TextCatalog("org.fogofwarlabs.sc4j.engine.client.hud.hud",
-                                                                        HudText.class.getClassLoader());
     private static final @NotNull String KEY_PREFIX = "hud.";
-
-    /**
-     * Describes a refused verdict of the game's rules in a short line without a final period, for example {@code Not enough Gold} or
-     * {@code Needs Barracks}: a missing completed unit names its type, a missing resource or capacity its kind; a full queue, a busy unit and a
-     * site that does not take the building have their own texts; every other refusal is not available yet.
-     *
-     * @param verdict the refused verdict
-     * @param locale  the locale of the texts
-     * @param names   the shown names of the content
-     * @return the line
-     */
-    public static @NotNull String describe(@NotNull ActionVerdict verdict, @NotNull Locale locale, @NotNull ContentNames names) {
-        ResourceKind resourceKind = verdict.getResourceKind();
-        CapacityKind capacityKind = verdict.getCapacityKind();
-
-        if (verdict.getRequirement() instanceof MissingUnitResult missing) {
-            return REFUSAL_NEEDS.format(locale, names.getName(missing.getUnitType()));
-        }
-
-        if (resourceKind != null) {
-            return REFUSAL_NOT_ENOUGH.format(locale, names.getName(resourceKind));
-        }
-
-        if (capacityKind != null) {
-            return REFUSAL_NOT_ENOUGH.format(locale, names.getName(capacityKind));
-        }
-
-        HudText text = switch (verdict.getReason()) {
-            case QUEUE_FULL -> REFUSAL_QUEUE_FULL;
-            case BUSY -> REFUSAL_BUSY;
-            case INVALID_SITE -> REFUSAL_INVALID_SITE;
-            default -> REFUSAL_NOT_AVAILABLE;
-        };
-
-        return text.get(locale);
-    }
 
 
     private final @NotNull String translationKey;
@@ -189,29 +145,5 @@ public enum HudText implements TranslatedText {
     @Override
     public @NotNull String getTranslationKey() {
         return this.translationKey;
-    }
-
-
-    /**
-     * Returns the text of a locale from the HUD catalog.
-     *
-     * @param locale the locale of the texts
-     * @return the text of the locale's language, the English text for a language the catalog does not have
-     * @throws MissingResourceException if the catalog lacks the text
-     */
-    public @NotNull String get(@NotNull Locale locale) {
-        return CATALOG.get(this, locale);
-    }
-
-    /**
-     * Returns the text of a locale with its values.
-     *
-     * @param locale the locale of the texts
-     * @param values the values of the text's {@code {0}}, {@code {1}}, ... placeholders in order
-     * @return the formatted text
-     * @throws MissingResourceException if the catalog lacks the text
-     */
-    public @NotNull String format(@NotNull Locale locale, @NotNull Object @NotNull ... values) {
-        return CATALOG.format(this, locale, values);
     }
 }

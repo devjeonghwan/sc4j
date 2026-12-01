@@ -201,7 +201,7 @@ public final class StandardCommandCardSource implements CommandCardSource {
     private final @NotNull Game game;
     private final @NotNull ContentNames names;
     private final @NotNull CommandHotkeys hotkeys;
-    private final @NotNull Locale locale;
+    private final @NotNull HudTexts texts;
 
     private final @Nullable TrainUnitCommandType training;
     private final @Nullable ConstructBuildingCommandType construction;
@@ -226,7 +226,7 @@ public final class StandardCommandCardSource implements CommandCardSource {
         this.game    = game;
         this.names   = builder.names;
         this.hotkeys = builder.hotkeys;
-        this.locale  = builder.locale;
+        this.texts   = new HudTexts(builder.locale);
 
         this.training        = builder.training;
         this.construction    = builder.construction;
@@ -297,7 +297,7 @@ public final class StandardCommandCardSource implements CommandCardSource {
             return buttons;
         }
 
-        String cancelLabel = HudText.COMMAND_CANCEL.get(this.locale);
+        String cancelLabel = this.texts.get(HudText.COMMAND_CANCEL);
         CommandButton.IconLookup cancelIcon = icons -> icons.find(HudIcons.COMMAND, HudIcons.CANCEL_COMMAND);
 
         if (first.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION) {
@@ -323,7 +323,7 @@ public final class StandardCommandCardSource implements CommandCardSource {
         RallyAction rally = this.rallyAction;
 
         if (rally != null && this.offers.isProducer(first)) {
-            this.addButton(buttons, usedKeys, capacity, new CommandButton(HudText.COMMAND_RALLY.get(this.locale), this.hotkeys.getRallyKey(), rally,
+            this.addButton(buttons, usedKeys, capacity, new CommandButton(this.texts.get(HudText.COMMAND_RALLY), this.hotkeys.getRallyKey(), rally,
                                                                           icons -> icons.find(HudIcons.COMMAND, HudIcons.RALLY_COMMAND)));
         }
 
@@ -394,7 +394,8 @@ public final class StandardCommandCardSource implements CommandCardSource {
         if (techCommand != null) {
             for (TechType tech : this.game.getContent().getDefinition().getTypes(TechType.KIND).getTypes()) {
                 if (this.offers.isResearchOffered(player, unit, tech)) {
-                    ResearchAction action = this.techActions.computeIfAbsent(tech, researched -> ResearchAction.ofTech(this.game, techCommand, researched));
+                    ResearchAction action = this.techActions.computeIfAbsent(tech,
+                                                                             researched -> ResearchAction.ofTech(this.game, techCommand, researched));
 
                     this.addButton(buttons, usedKeys, capacity, new CommandButton(this.names.getName(tech), this.hotkeys.findKey(tech), action,
                                                                                   icons -> icons.find(HudIcons.TECH, tech)));

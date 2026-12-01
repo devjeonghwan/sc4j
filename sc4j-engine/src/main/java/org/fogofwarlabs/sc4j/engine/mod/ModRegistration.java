@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.mod;
 
-import org.fogofwarlabs.sc4j.engine.client.app.ClientFactory;
+import org.fogofwarlabs.sc4j.engine.app.ClientFactory;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
@@ -21,7 +21,7 @@ import org.jetbrains.annotations.NotNull;
  * the tools its manifest declares, and may add data to its identity.
  * <p>
  * How it runs: the engine owns the process. A run with a window opens the client's first scene on the engine's {@link
- * org.fogofwarlabs.sc4j.engine.client.app.ClientShell}; a headless run ({@code --task}) runs a named task: one of the mod's own, or one of the
+ * org.fogofwarlabs.sc4j.engine.app.ClientShell}; a headless run ({@code --task}) runs a named task: one of the mod's own, or one of the
  * engine's defaults ({@link org.fogofwarlabs.sc4j.engine.mod.task}) for a mod that registered its games.
  */
 public interface ModRegistration {

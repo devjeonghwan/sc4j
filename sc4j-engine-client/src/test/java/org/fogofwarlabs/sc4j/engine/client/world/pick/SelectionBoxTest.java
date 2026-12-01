@@ -144,7 +144,10 @@ final class SelectionBoxTest {
         Assertions.assertEquals(1, selection.getSize(), "a box without the player's units selects one other unit alone");
         Assertions.assertNotSame(view.getLocalPlayer(), view.getUnitView(selection.getUnits().getFirst()).getOwner());
 
-        drag(box, capture, SCOUT_X - SCOUT_BOX_HALF_SIZE, SCOUT_Y - SCOUT_BOX_HALF_SIZE, SCOUT_X + SCOUT_BOX_HALF_SIZE, SCOUT_Y + SCOUT_BOX_HALF_SIZE, 0);
+        drag(box, capture,
+             SCOUT_X - SCOUT_BOX_HALF_SIZE, SCOUT_Y - SCOUT_BOX_HALF_SIZE,
+             SCOUT_X + SCOUT_BOX_HALF_SIZE, SCOUT_Y + SCOUT_BOX_HALF_SIZE,
+             0);
 
         Assertions.assertEquals(List.of(scout), selection.getUnits(), "the player's units win over other units");
 
@@ -184,7 +187,10 @@ final class SelectionBoxTest {
         camera.setScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT);
 
         click(box, capture, SCOUT_X, SCOUT_Y, 0);
-        drag(box, capture, SCOUT_X - SCOUT_BOX_HALF_SIZE, SCOUT_Y - SCOUT_BOX_HALF_SIZE, SCOUT_X + SCOUT_BOX_HALF_SIZE, SCOUT_Y + SCOUT_BOX_HALF_SIZE, 0);
+        drag(box, capture,
+             SCOUT_X - SCOUT_BOX_HALF_SIZE, SCOUT_Y - SCOUT_BOX_HALF_SIZE,
+             SCOUT_X + SCOUT_BOX_HALF_SIZE, SCOUT_Y + SCOUT_BOX_HALF_SIZE,
+             0);
         doubleClick(box, capture, SCOUT_X, SCOUT_Y);
 
         Assertions.assertTrue(selection.isEmpty());

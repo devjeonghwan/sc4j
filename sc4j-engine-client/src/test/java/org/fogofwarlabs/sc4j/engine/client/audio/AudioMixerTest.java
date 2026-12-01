@@ -32,23 +32,40 @@ final class AudioMixerTest {
         private int releasedBuffers;
 
         private RecordingDevice(long @NotNull [] time) {
-            this.device = new SilentAudioDevice(() -> time[0]);
+            this.device       = new SilentAudioDevice(() -> time[0]);
             this.voices       = new ArrayList<>();
             this.streamVoices = new ArrayList<>();
 
             this.releasedBuffers = 0;
         }
 
+        /**
+         * @return the time base of playback in nanoseconds, monotonic: voices finish their buffers on it
+         */
         @Override
         public long getTime() {
             return this.device.getTime();
         }
 
+        /**
+         * Uploads a clip into a new buffer.
+         *
+         * @param clip the samples
+         * @return the created buffer, which the caller releases
+         * @throws IllegalArgumentException if the device cannot play the clip's channel count
+         * @throws IllegalStateException    if the device is closed or the upload fails
+         */
         @Override
         public @NotNull AudioBuffer createBuffer(@NotNull SoundClip clip) {
             return new RecordingBuffer(this, this.device.createBuffer(clip));
         }
 
+        /**
+         * Creates a stopped voice without a buffer, at gain {@code 1} and centred.
+         *
+         * @return the created voice, which the caller releases
+         * @throws IllegalStateException if the device is closed or cannot create a voice
+         */
         @Override
         public @NotNull AudioVoice createVoice() {
             RecordingVoice voice = new RecordingVoice(this.device.createVoice());
@@ -58,6 +75,12 @@ final class AudioMixerTest {
             return voice;
         }
 
+        /**
+         * Creates a stopped stream voice without clips, at gain {@code 1} and centred.
+         *
+         * @return the created voice, which the caller releases
+         * @throws IllegalStateException if the device is closed or cannot create a voice
+         */
         @Override
         public @NotNull StreamVoice createStreamVoice() {
             RecordingStreamVoice voice = new RecordingStreamVoice(this.device.createStreamVoice());
@@ -67,6 +90,9 @@ final class AudioMixerTest {
             return voice;
         }
 
+        /**
+         * Closes the device. Buffers and voices that were not released are released with it and must not be used again.
+         */
         @Override
         public void close() {
             this.device.close();
@@ -85,21 +111,33 @@ final class AudioMixerTest {
             this.buffer = buffer;
         }
 
+        /**
+         * @return the number of sample frames per second
+         */
         @Override
         public int getSampleRate() {
             return this.buffer.getSampleRate();
         }
 
+        /**
+         * @return the number of channels
+         */
         @Override
         public int getChannelCount() {
             return this.buffer.getChannelCount();
         }
 
+        /**
+         * @return the number of sample frames
+         */
         @Override
         public int getFrameCount() {
             return this.buffer.getFrameCount();
         }
 
+        /**
+         * Releases the samples. A released buffer must not be used again; a voice must not hold it when it is released. Never throws.
+         */
         @Override
         public void release() {
             this.owner.releasedBuffers++;
@@ -125,41 +163,73 @@ final class AudioMixerTest {
             this.released = false;
         }
 
+        /**
+         * @return {@code true} if the voice is playing, {@code false} if it is stopped or its samples ended
+         */
         @Override
         public boolean isPlaying() {
             return this.voice.isPlaying();
         }
 
+        /**
+         * Sets the buffer the voice plays; the voice must be stopped.
+         *
+         * @param buffer the buffer, or {@code null} to detach the current one
+         */
         @Override
         public void setBuffer(@Nullable AudioBuffer buffer) {
             this.voice.setBuffer(buffer == null ? null : ((RecordingBuffer) buffer).buffer);
         }
 
+        /**
+         * Sets whether the voice repeats its buffer.
+         *
+         * @param looping whether the buffer repeats
+         */
         @Override
         public void setLooping(boolean looping) {
             this.voice.setLooping(looping);
         }
 
+        /**
+         * Sets the gain the voice plays at.
+         *
+         * @param gain the linear gain, {@code 1} unattenuated
+         */
         @Override
         public void setGain(float gain) {
             this.gain = gain;
         }
 
+        /**
+         * Sets the stereo position of a mono buffer; stereo buffers keep their own channels.
+         *
+         * @param pan the position from {@code -1} (left) through {@code 0} (centre) to {@code 1} (right)
+         */
         @Override
         public void setPan(float pan) {
             this.pan = pan;
         }
 
+        /**
+         * Starts playing the buffer from its first sample.
+         */
         @Override
         public void start() {
             this.voice.start();
         }
 
+        /**
+         * Stops playing.
+         */
         @Override
         public void stop() {
             this.voice.stop();
         }
 
+        /**
+         * Releases the voice; it must be stopped. A released voice must not be used again. Never throws.
+         */
         @Override
         public void release() {
             this.released = true;
@@ -181,41 +251,72 @@ final class AudioMixerTest {
             this.gain = 1.0f;
         }
 
+        /**
+         * @return {@code true} if the voice is playing, {@code false} if it is stopped or its queued clips ended
+         */
         @Override
         public boolean isPlaying() {
             return this.voice.isPlaying();
         }
 
+        /**
+         * @return the number of queued clips that have not finished playing
+         */
         @Override
         public int getPendingClipCount() {
             return this.voice.getPendingClipCount();
         }
 
+        /**
+         * Sets the gain the voice plays at.
+         *
+         * @param gain the linear gain, {@code 1} unattenuated
+         */
         @Override
         public void setGain(float gain) {
             this.gain = gain;
         }
 
+        /**
+         * Sets the stereo position of mono clips; stereo clips keep their own channels.
+         *
+         * @param pan the position from {@code -1} (left) through {@code 0} (centre) to {@code 1} (right)
+         */
         @Override
         public void setPan(float pan) {
             this.voice.setPan(pan);
         }
 
+        /**
+         * Appends a clip to the voice's queue; it plays after the clips queued before it. Finished clips are released.
+         *
+         * @param clip the samples, of the same format as the clips queued before
+         * @throws IllegalArgumentException if the device cannot play the clip's channel count
+         */
         @Override
         public void queue(@NotNull SoundClip clip) {
             this.voice.queue(clip);
         }
 
+        /**
+         * Starts playing the queued clips, or resumes after the queue ran dry.
+         */
         @Override
         public void start() {
             this.voice.start();
         }
 
+        /**
+         * Stops playing and drops every queued clip.
+         */
         @Override
         public void stop() {
             this.voice.stop();
         }
 
+        /**
+         * Releases the voice and its clips. A released voice must not be used again. Never throws.
+         */
         @Override
         public void release() {
             this.voice.release();
@@ -236,16 +337,28 @@ final class AudioMixerTest {
             this.preemptible = preemptible;
         }
 
+        /**
+         * @return the priority, higher is more important
+         */
         @Override
         public int getPriority() {
             return this.priority;
         }
 
+        /**
+         * @return {@code true} if a sound of higher priority may replace this one while it plays, {@code false} otherwise
+         */
         @Override
         public boolean isPreemptible() {
             return this.preemptible;
         }
 
+        /**
+         * Tells whether a playing sound keeps this sound from starting.
+         *
+         * @param playing the cue of a playing sound
+         * @return {@code true} if this sound must not start while that one plays, {@code false} otherwise
+         */
         @Override
         public boolean conflictsWith(@NotNull SoundCue playing) {
             return playing instanceof NamedCue other && other.name.equals(this.name);

@@ -14,13 +14,14 @@ import java.util.List;
 
 /**
  * Holds the root of one widget tree on a {@link UiLayerStack}: a dialog, a popup, the in-game HUD. It places itself on the surface
- * ({@link Placement}), draws its widgets in its {@link Theme}, and runs its input: the pointer, the focus, Enter, Escape and hotkeys.
+ * ({@link Placement}), draws its widgets in its {@link Theme}, and runs its input: the pointer here, the focus, Enter, Escape and hotkeys through
+ * its own key routing object.
  * <p>
  * A left press goes to the topmost shown, enabled widget that takes presses at the pointer (an open list first) and focuses it when it takes the
  * focus; its release on the same widget activates it. A press of another button on a solid widget ({@link Widget#isSolid}) is taken without an
  * action. Keys and characters go to the focused widget first. Tab moves the focus through the focusable widgets in drawing order; Enter activates
  * the focused widget, else the default widget; Escape activates the cancel widget, else reports a cancel; a typed hotkey activates the first
- * widget with it. Activations, value changes, each widget the pointer moves onto and cancels go to the layer's {@link DialogController}
+ * widget with it. Activations, value changes, each widget the pointer moves onto and cancels go to the layer's {@link LayerController}
  * ({@link #getController}), which runs the handlers bound to them. A modal layer takes all pointer input and every key while it is on a stack.
  * <p>
  * A game whose layers follow other rules extends this class: {@link #findWidgetAt} chooses the widget a press or the pointer goes to and
@@ -58,12 +59,13 @@ public class UiLayer extends Container {
     private @NotNull Placement placement;
     private float margin;
 
+    private final @NotNull LayerController controller;
+    private final @NotNull KeyRouter keys;
+
     private @NotNull Theme theme;
-    private final @NotNull DialogController controller;
 
     private @Nullable Widget hovered;
     private @Nullable Widget pressed;
-    private @Nullable Widget focused;
     private int modifiers;
 
     /**
@@ -79,12 +81,13 @@ public class UiLayer extends Container {
         this.placement = Placement.FIXED;
         this.margin    = 0;
 
-        this.theme      = theme;
-        this.controller = new DialogController(this);
+        this.controller = new LayerController(this);
+        this.keys       = new KeyRouter(this);
+
+        this.theme = theme;
 
         this.hovered   = null;
         this.pressed   = null;
-        this.focused   = null;
         this.modifiers = 0;
 
         this.setName(name);
@@ -163,7 +166,7 @@ public class UiLayer extends Container {
     /**
      * @return the controller that runs the handlers bound to the layer's widgets
      */
-    public final @NotNull DialogController getController() {
+    public final @NotNull LayerController getController() {
         return this.controller;
     }
 
@@ -225,7 +228,7 @@ public class UiLayer extends Container {
      * @return the focused widget, or {@code null}
      */
     public final @Nullable Widget getFocused() {
-        return this.focused;
+        return this.keys.getFocused();
     }
 
     /**
@@ -234,21 +237,7 @@ public class UiLayer extends Container {
      * @param widget the widget that takes the focus, or {@code null} to clear it; a widget that does not take the focus clears it too
      */
     public final void setFocused(@Nullable Widget widget) {
-        Widget next = widget != null && widget.isFocusable() ? widget : null;
-
-        if (this.focused == next) {
-            return;
-        }
-
-        if (this.focused != null) {
-            this.focused.setFocused(false);
-        }
-
-        this.focused = next;
-
-        if (next != null) {
-            next.setFocused(true);
-        }
+        this.keys.setFocused(widget);
     }
 
     /**
@@ -355,7 +344,7 @@ public class UiLayer extends Container {
 
         boolean wasHovered = this.hovered == widget;
         boolean wasPressed = this.pressed == widget;
-        boolean wasFocused = this.focused == widget;
+        boolean wasFocused = this.keys.getFocused() == widget;
 
         this.dropState(widget);
 
@@ -364,7 +353,11 @@ public class UiLayer extends Container {
         replacement.setBounds(widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight());
         replacement.setVisible(widget.isVisible());
         replacement.setEnabled(widget.isEnabled());
-        replacement.setText(widget.getText());
+
+        if (widget instanceof TextWidget source && replacement instanceof TextWidget target) {
+            target.setText(source.getText());
+        }
+
         parent.replaceChild(widget, replacement);
 
         if (widget instanceof Container source && replacement instanceof Container target) {
@@ -406,7 +399,9 @@ public class UiLayer extends Container {
             this.cancelPress();
         }
 
-        if (this.focused != null && isWithin(this.focused, widget)) {
+        Widget currentFocused = this.keys.getFocused();
+
+        if (currentFocused != null && isWithin(currentFocused, widget)) {
             this.setFocused(null);
         }
 
@@ -570,62 +565,13 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Takes a key: the focused widget first, then Tab, Enter and Escape.
+     * Takes a key through the layer's key routing: the focused widget first, then Tab, Enter and Escape.
      *
      * @param key the key
      * @return {@code true} if the layer used the key, {@code false} otherwise
      */
     public boolean handleKey(@NotNull UiKey key) {
-        Widget current = this.focused;
-
-        if (current != null && current.isInteractive() && current.handleKey(key)) {
-            return true;
-        }
-
-        return switch (key) {
-            case TAB -> this.focusNext();
-            case ENTER -> this.enter();
-            case ESCAPE -> this.escape();
-            default -> false;
-        };
-    }
-
-    private boolean enter() {
-        Widget current = this.focused;
-
-        if (current != null && current.isInteractive() && current.activate()) {
-            this.controller.reportActivated(current);
-
-            return true;
-        }
-
-        for (Widget widget : this.getAllWidgets()) {
-            if (widget.isDefault() && widget.isInteractive()) {
-                return this.activate(widget);
-            }
-        }
-
-        return false;
-    }
-
-    private boolean escape() {
-        for (Widget widget : this.getAllWidgets()) {
-            if (widget.isCancel() && widget.isInteractive()) {
-                return this.activate(widget);
-            }
-        }
-
-        this.controller.reportCancelled();
-
-        return true;
-    }
-
-    private boolean activate(@NotNull Widget widget) {
-        if (widget.activate()) {
-            this.controller.reportActivated(widget);
-        }
-
-        return true;
+        return this.keys.handleKey(key);
     }
 
     /**
@@ -634,50 +580,19 @@ public class UiLayer extends Container {
      * @return {@code true} if a widget took the focus, {@code false} if none takes it
      */
     public final boolean focusNext() {
-        List<Widget> widgets = this.getAllWidgets();
-        int count = widgets.size();
-        int start = this.focused == null ? -1 : widgets.indexOf(this.focused);
-
-        for (int step = 1; step <= count; step++) {
-            Widget widget = widgets.get(Math.floorMod(start + step, count));
-
-            if (widget.isInteractive() && widget.isFocusable()) {
-                this.setFocused(widget);
-
-                return true;
-            }
-        }
-
-        return false;
+        return this.keys.focusNext();
     }
 
     /**
-     * Takes a typed character: the focused widget first, else the first shown, enabled widget whose hotkey it is, compared without case,
-     * activates.
+     * Takes a typed character through the layer's key routing: the focused widget first, else the first shown, enabled widget whose hotkey the
+     * character stands for ({@link TextWidget#findHotkey}, a Latin letter in either case or a digit) activates.
      *
      * @param codePoint the character
      * @return {@code true} if the layer used the character, {@code false} otherwise
      */
     public boolean handleCharacter(int codePoint) {
-        Widget current = this.focused;
-
-        if (current != null && current.isInteractive() && current.handleCharacter(codePoint)) {
-            return true;
-        }
-
-        int key = Character.toLowerCase(codePoint);
-
-        for (Widget widget : this.getAllWidgets()) {
-            int hotkey = widget.getHotkey();
-
-            if (hotkey != NO_HOTKEY && Character.toLowerCase(hotkey) == key && widget.isInteractive()) {
-                return this.activate(widget);
-            }
-        }
-
-        return false;
+        return this.keys.handleCharacter(codePoint);
     }
-
     /**
      * Takes wheel steps: the hovered widget, else the focused one.
      *
@@ -686,7 +601,7 @@ public class UiLayer extends Container {
      */
     public boolean handleWheel(int steps) {
         Widget currentHovered = this.hovered;
-        Widget currentFocused = this.focused;
+        Widget currentFocused = this.keys.getFocused();
 
         if (currentHovered != null && currentHovered.handleWheel(steps)) {
             return true;

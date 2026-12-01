@@ -7,7 +7,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests the ordered selection and the control groups that store it: units are kept once, in order and within the selection capacity.
+ * Tests the ordered selection and the control groups that store it: units are kept once, in order and within the selection capacity, which a
+ * game sets or leaves unbounded.
  */
 final class OrderedSelectionTest {
     private static final int GROUPS = 10;
@@ -43,5 +44,26 @@ final class OrderedSelectionTest {
         Assertions.assertEquals(List.of(second, first), groups.getUnits(1));
         Assertions.assertEquals(List.of(third), selection.getUnits());
         Assertions.assertThrows(IllegalArgumentException.class, () -> new OrderedSelection(0));
+    }
+
+    @Test
+    void set_capacity_should_drop_the_units_past_a_smaller_capacity() {
+        OrderedSelection selection = new OrderedSelection(OrderedSelection.UNBOUNDED_CAPACITY);
+        Unit first = new Unit(1);
+        Unit second = new Unit(2);
+        Unit third = new Unit(3);
+
+        selection.select(List.of(first, second, third));
+
+        int changes = selection.getChangeCount();
+
+        Assertions.assertFalse(selection.isFull(), "an unbounded selection is never full");
+
+        selection.setCapacity(2);
+
+        Assertions.assertEquals(List.of(first, second), selection.getUnits());
+        Assertions.assertTrue(selection.isFull());
+        Assertions.assertNotEquals(changes, selection.getChangeCount(), "dropping units changes the selection");
+        Assertions.assertThrows(IllegalArgumentException.class, () -> selection.setCapacity(0));
     }
 }

@@ -9,7 +9,7 @@
  * refused by the verdict of the game's rules, {@link org.fogofwarlabs.sc4j.engine.action.ActionVerdict}, and offered by
  * {@link org.fogofwarlabs.sc4j.engine.client.command.ProductionOffers}), targets the player points at
  * ({@link org.fogofwarlabs.sc4j.engine.client.command.CommandTarget}, {@link org.fogofwarlabs.sc4j.engine.client.command.TargetPicker}) and
- * the {@link org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator} that turns key bindings and pointer presses into commands for a
+ * the {@link org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer} that turns key bindings and pointer presses into commands for a
  * {@link org.fogofwarlabs.sc4j.engine.command.CommandSink}, with the targeted action waiting in a
  * {@link org.fogofwarlabs.sc4j.engine.client.command.TargetingMode}.
  * <p>

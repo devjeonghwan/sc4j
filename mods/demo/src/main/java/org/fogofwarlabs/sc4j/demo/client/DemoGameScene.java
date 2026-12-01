@@ -7,11 +7,10 @@ import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
-import org.fogofwarlabs.sc4j.engine.client.app.ClientScene;
-import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.app.ClientScene;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.command.RallyAction;
-import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
-import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
+import org.fogofwarlabs.sc4j.engine.client.game.SessionCommands;
 import org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys;
 import org.fogofwarlabs.sc4j.engine.client.hud.OrderButton;
 import org.fogofwarlabs.sc4j.engine.client.hud.StandardCommandCardSource;
@@ -24,6 +23,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
+import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
@@ -63,8 +63,9 @@ import java.util.Map;
  * open: Resume closes it, Options opens the options over it ({@link OptionsPopup}; a changed scroll speed applies to the game at once),
  * Leave game stores the replay and returns to the main menu.
  * <p>
- * Slash commands, besides the camera commands: {@code /speed} (game speed) and {@code /pause}, {@code /resume} in a local game, and
- * {@code /leave} (store the replay and return to the main menu); {@code /help} lists them all.
+ * Slash commands, besides the camera commands: the engine session commands ({@link SessionCommands}: {@code /speed} among {@link #SPEEDS},
+ * {@code /pause}, {@code /resume} in a local game, and {@code /leave}, which stores the replay and returns to the main menu); {@code /help} lists
+ * them all.
  */
 public final class DemoGameScene implements ClientScene {
     /**
@@ -225,6 +226,8 @@ public final class DemoGameScene implements ClientScene {
 
         this.lastTime = -1;
         this.ended    = false;
+
+        this.pacer.setSpeedSteps(SPEEDS);
     }
 
     /**
@@ -480,7 +483,7 @@ public final class DemoGameScene implements ClientScene {
      */
     private void openOptions() {
         try {
-            OptionsPopup.open(this.demo, () -> this.demo.getOptions().applyTo(this.requireScreen().getScreen().getCameraDriver().getScrollRate()));
+            OptionsPopup.open(this.demo, () -> this.demo.getOptions().applyTo(this.requireScreen().getScrollRate()));
         } catch (IOException exception) {
             LOGGER.warning("OPTIONS: {0}", exception.getMessage());
         }
@@ -493,50 +496,7 @@ public final class DemoGameScene implements ClientScene {
     }
 
     private void registerCommands(@NotNull DemoGameScreen target) {
-        target.getCommands().register(ConsoleCommand.of("/leave", "", "store the replay and return to the main menu")
-                                                    .whenEmpty("leave the game", arguments -> this.leave())
-                                                    .availability("in a game."));
-
-        if (this.network != null) {
-            return;
-        }
-
-        target.getCommands().register(ConsoleCommand.of("/speed", "[1|2|4|8]", "show or set the game speed")
-                                                    .describe("Sets how many ticks run in the time of one at normal speed.")
-                                                    .whenEmpty("show the game speed", arguments -> "Speed x" + this.pacer.getSpeed() + ".")
-                                                    .otherwise("<speed>", "set the game speed", this::answerSpeed)
-                                                    .availability("in a local game.")
-                                                    .example("/speed 4"));
-        target.getCommands().register(ConsoleCommand.of("/pause", "", "pause the game")
-                                                    .whenEmpty("pause the game", arguments -> this.answerPause(true))
-                                                    .availability("in a local game."));
-        target.getCommands().register(ConsoleCommand.of("/resume", "", "resume the paused game")
-                                                    .whenEmpty("resume the game", arguments -> this.answerPause(false))
-                                                    .availability("in a local game."));
-    }
-
-    private @NotNull String answerSpeed(@NotNull String @NotNull [] arguments) {
-        int chosen;
-
-        try {
-            chosen = arguments.length == 1 ? Integer.parseInt(arguments[0]) : 0;
-        } catch (NumberFormatException exception) {
-            chosen = 0;
-        }
-
-        if (!SPEEDS.contains(chosen)) {
-            return "Use /speed with one of " + SPEEDS + ".";
-        }
-
-        this.pacer.setSpeed(chosen);
-
-        return "Speed x" + chosen + ".";
-    }
-
-    private @NotNull String answerPause(boolean paused) {
-        this.pacer.setPaused(paused);
-
-        return paused ? "Paused." : "Resumed.";
+        new SessionCommands(this.pacer, this.network == null ? this.pacer::setPaused : null, this::leave).register(target.getCommands());
     }
 
     private @NotNull String leave() {

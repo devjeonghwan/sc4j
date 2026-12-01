@@ -57,31 +57,31 @@ public final class RallyAction implements CommandAction {
 
 
     /**
-     * Submits the action's commands. A targeted action is still the waiting action of the translator's {@link TargetingMode} while it is
+     * Submits the action's commands. A targeted action is still the waiting action of the issuer's {@link TargetingMode} while it is
      * issued; it may refuse the target (for example a place a building cannot stand on), and then it keeps waiting for another.
      * <p>
      * Sets the rally point of every selected producer of the local player that may have one now.
      *
-     * @param translator the translator: the local player, the selection and the command sink
+     * @param issuer the issuer: the local player, the selection and the command sink
      * @param target     the target the player pointed at, or {@code null} for an action without a target
      * @param queued     whether the commands queue after the units' current orders (Shift held)
      * @return {@code true} if a rally point was set, {@code false} without target or without such a producer
      */
     @Override
-    public boolean issue(@NotNull CommandTranslator translator, @Nullable CommandTarget target, boolean queued) {
+    public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {
         if (target == null) {
             return false;
         }
 
-        Player player = translator.requirePlayer();
+        Player player = issuer.requirePlayer();
         Unit targetUnit = target.getUnit();
         int x = targetUnit != null ? targetUnit.getPositionX() : target.getX();
         int y = targetUnit != null ? targetUnit.getPositionY() : target.getY();
         boolean issued = false;
 
-        for (Unit unit : translator.getSelection().getUnits()) {
+        for (Unit unit : issuer.getSelection().getUnits()) {
             if (unit.getOwner() == player && this.isProducer(unit) && this.actions.checkRallyPoint(player, unit).isAllowed()) {
-                translator.submit(this.commandType, this.commandType.create(this.game, unit, x, y));
+                issuer.submit(this.commandType, this.commandType.create(this.game, unit, x, y));
                 issued = true;
             }
         }
@@ -90,16 +90,16 @@ public final class RallyAction implements CommandAction {
     }
 
     /**
-     * Finds why the action cannot run now for the translator's player and selection: the verdict of the game's rules.
+     * Finds why the action cannot run now for the issuer's player and selection: the verdict of the game's rules.
      * <p>
      * The verdict of the first selected producer of the player while none may have a rally point now.
      *
-     * @param translator the translator: the local player and the selection
+     * @param issuer the issuer: the local player and the selection
      * @return the refused verdict, or {@code null} if the action may run or no producer is selected
      */
     @Override
-    public @Nullable ActionVerdict findRefusal(@NotNull CommandTranslator translator) {
-        return ActorCheckUtils.findRefusal(translator, this.check);
+    public @Nullable ActionVerdict findRefusal(@NotNull CommandIssuer issuer) {
+        return ActorCheckUtils.findRefusal(issuer, this.check);
     }
 
     /**

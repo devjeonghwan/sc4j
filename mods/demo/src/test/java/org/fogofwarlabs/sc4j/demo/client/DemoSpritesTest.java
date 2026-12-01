@@ -24,6 +24,8 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.movement.Direction;
+import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
@@ -43,13 +45,13 @@ final class DemoSpritesTest {
     private static final int WIDTH = 960;
     private static final int HEIGHT = 540;
     private static final long SEED = 7;
-    private static final int @NotNull [] TEAM_COLORS = {0x3C78D8, 0xD8503C, 0xC8C8C8};
+    private static final @NotNull List<@NotNull Integer> TEAM_COLORS = List.of(0x3C78D8, 0xD8503C, 0xC8C8C8);
     private static final int OPAQUE_BLACK = 0x000000FF;
     private static final int FRAME_LIMIT = 40000;
     private static final int STAGES = 3;
     private static final float EARLY_PROGRESS = 0.05f;
     private static final int DONE_COLUMN = 3;
-    private static final int UP = 0;
+    private static final @NotNull Direction UP = new DirectionResolution(4).get(0);
     private static final double MINIMUM_STAGE_SHARE = 0.25;
     private static final double MAXIMUM_STAGE_SHARE = 0.42;
     private static final int IMPACT_TICKS = 30;
@@ -81,7 +83,7 @@ final class DemoSpritesTest {
     }
 
     @Test
-    void construction_shows_foundation_tick_and_half_walls_over_the_thirds_of_the_build_then_the_done_building() throws IOException {
+    void construction_shows_foundation_and_half_walls_over_the_thirds_of_the_build_then_the_done_building() throws IOException {
         try (DemoGameScenario scenario = new DemoGameScenario()) {
             GameSetup setup = scenario.createSetup(SEED);
             Game game = scenario.getGames().createGame(setup);

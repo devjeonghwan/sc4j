@@ -32,7 +32,7 @@ final class ViewJumpsTest {
 
     @Test
     void view_jumps_snap_center_and_store_alerts_as_top_left() {
-        WholePixelCamera camera = new WholePixelCamera(CAMERA_X, CAMERA_Y, MAXIMUM, MAXIMUM, VIEW_WIDTH, VIEW_HEIGHT);
+        WholePixelCameraFixture camera = new WholePixelCameraFixture(CAMERA_X, CAMERA_Y, MAXIMUM, MAXIMUM, VIEW_WIDTH, VIEW_HEIGHT);
         ViewJumps jumps = new ViewJumps(camera, SLOT_COUNT, SNAP);
 
         Assertions.assertEquals(SLOT_COUNT, jumps.getSlotCount());
@@ -64,7 +64,7 @@ final class ViewJumpsTest {
     @Test
     void jump_to_alert_should_read_the_game_alert_position() {
         int[] alert = new int[2];
-        WholePixelCamera camera = new WholePixelCamera(0, 0, MAXIMUM, MAXIMUM, VIEW_WIDTH, VIEW_HEIGHT);
+        WholePixelCameraFixture camera = new WholePixelCameraFixture(0, 0, MAXIMUM, MAXIMUM, VIEW_WIDTH, VIEW_HEIGHT);
         ViewJumps.AlertPosition position = new ViewJumps.AlertPosition() {
             @Override
             public int getAlertX() {

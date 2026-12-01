@@ -1,12 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.mod.task;
 
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
+import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.mod.*;
-import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
-import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 
@@ -25,7 +24,7 @@ import java.util.Set;
  * --ticks <number>       the most ticks to run (default 100000)
  * --tick-hashes <file>   writes the state hash after every tick, one hexadecimal number per line
  * --outcome <file>       writes the ticks and every player's outcome
- * --record <file>        records the game's replay in the mod's first replay format, the engine's
+ * --record <file>        records the game's replay in the mod's first replay format
  *}
  * Two runs of the same mod, map and seed write the same files on every machine.
  */
@@ -74,6 +73,19 @@ public final class SimulateTask implements HeadlessTask {
     private static final @NotNull Set<@NotNull String> VALUE_OPTIONS = Set.of(MAP_OPTION, SEED_OPTION, TICKS_OPTION, TICK_HASHES_OPTION,
                                                                                 OUTCOME_OPTION, RECORD_OPTION);
 
+    private static @NotNull GameRecording createRecording(@NotNull ModRun run, @NotNull Game game) throws ModException {
+        List<GameFileFormat<?>> formats = run.getReplayFormats();
+        GameRecording recording = formats.isEmpty() ? null : formats.getFirst().createRecording(game, CHECKPOINT_INTERVAL);
+
+        if (recording == null) {
+            throw ModException.create("The task {0} records replays in the first replay format of the mod, which records no games: {1}.", NAME,
+                                      formats.isEmpty() ? "none" : formats.getFirst().getName());
+        }
+
+        return recording;
+    }
+
+
     /**
      * Creates a {@link SimulateTask} instance.
      */
@@ -105,14 +117,13 @@ public final class SimulateTask implements HeadlessTask {
         long seed = arguments.readLong(SEED_OPTION, DEFAULT_SEED);
         int tickLimit = arguments.readInt(TICKS_OPTION, DEFAULT_TICK_LIMIT, 0, Integer.MAX_VALUE);
         Path recordFile = arguments.findPath(RECORD_OPTION);
-        EngineReplayFormat format = recordFile == null ? null : requireEngineFormat(run);
         GameSetup setup = games.createSetup(map, seed);
         Game game = games.createGame(setup);
         Simulation simulation = new Simulation(game);
-        ReplayRecorder recorder = format == null ? null : format.createRecorder(game, CHECKPOINT_INTERVAL);
+        GameRecording recording = recordFile == null ? null : createRecording(run, game);
         List<Long> tickHashes = new ArrayList<>();
 
-        simulation.setRecorder(recorder);
+        simulation.setRecorder(recording);
 
         while (!game.getOutcome().isGameOver() && simulation.getTick() < tickLimit) {
             simulation.tick();
@@ -123,8 +134,8 @@ public final class SimulateTask implements HeadlessTask {
             TaskOutputUtils.writeTickHashes(arguments.findPath(TICK_HASHES_OPTION), tickHashes);
             TaskOutputUtils.writeOutcome(arguments.findPath(OUTCOME_OPTION), game);
 
-            if (recordFile != null && format != null && recorder != null) {
-                TaskOutputUtils.writeFile(recordFile, format.write(recorder.createReplay()));
+            if (recordFile != null && recording != null) {
+                TaskOutputUtils.writeFile(recordFile, recording.write());
             }
         } catch (IOException exception) {
             throw ModException.create(exception, "The task {0} cannot write its files: {1}", NAME, exception.getMessage());
@@ -132,16 +143,5 @@ public final class SimulateTask implements HeadlessTask {
 
         run.getContext().getLogger().info("TASK {0}: {1} with seed {2} ended after {3} ticks: {4}", NAME, map.getName(), seed,
                                           game.getClock().getTick(), TaskOutputUtils.describeOutcome(game));
-    }
-
-    private static @NotNull EngineReplayFormat requireEngineFormat(@NotNull ModRun run) throws ModException {
-        List<GameFileFormat<?>> formats = run.getReplayFormats();
-
-        if (formats.isEmpty() || !(formats.getFirst() instanceof EngineReplayFormat format)) {
-            throw ModException.create("The task {0} records replays of the engine format only; the mod records {1}.", NAME,
-                                      formats.isEmpty() ? "none" : formats.getFirst().getName());
-        }
-
-        return format;
     }
 }

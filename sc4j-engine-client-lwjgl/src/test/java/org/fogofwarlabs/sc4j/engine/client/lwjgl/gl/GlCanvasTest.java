@@ -11,11 +11,13 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.nio.ByteBuffer;
+
 import static org.lwjgl.opengl.GL11C.*;
 
 /**
- * Tests the OpenGL canvas on a hidden window: the target size, uploaded textures, drawing into a render target, the clip of a drawing and
- * distance field glyphs of an atlas.
+ * Tests the OpenGL canvas on a hidden window: the target size, uploaded textures, drawing into a render target, the clip of a drawing,
+ * distance field glyphs of an atlas and textures drawn with a team colour mask.
  */
 final class GlCanvasTest {
     private static final int RED_ARGB = 0xFFFF0000;
@@ -29,6 +31,20 @@ final class GlCanvasTest {
     private static final int DRAWING_CLIP_SIZE = 4;
     private static final int INNER_CLIP_SIZE = 3;
     private static final int SCISSOR_BOX_VALUES = 4;
+
+    /**
+     * The masked drawing: a pixel, a mask of weight {@code 128}, a team colour and the pixel plus half of the team colour as RGBA bytes.
+     */
+    private static final int MASKED_PIXEL_ARGB = 0xFF204060;
+    private static final int HALF_WEIGHT_MASK_ARGB = 0xFF808080;
+    private static final int TEAM_COLOR = 0x4080C0;
+    private static final int @NotNull [] MASKED_RESULT_RGBA = {0x40, 0x80, 0xC0, 0xFF};
+    private static final int RGBA_BYTES = 4;
+    private static final int CHANNEL_MASK = 0xFF;
+    /**
+     * The largest difference of a channel from the expected one: the GPU rounds the weighted colour in floating point.
+     */
+    private static final int CHANNEL_TOLERANCE = 1;
 
     private static int @NotNull [] readScissorBox() {
         int[] box = new int[SCISSOR_BOX_VALUES];
@@ -128,6 +144,33 @@ final class GlCanvasTest {
                 canvas.drawTexture(layer, 0, 0, TARGET_SIZE, TARGET_SIZE, 0, 1, 1, 0, OPAQUE_WHITE);
                 canvas.drawDistanceField(slot.getPage(), 0, 0, GLYPH_SIZE, GLYPH_SIZE, 0, 0, 1, 1, OPAQUE_WHITE, 1, 1);
                 canvas.end();
+
+                Assertions.assertEquals(GL_NO_ERROR, glGetError());
+            }
+        });
+    }
+
+    @Test
+    void draw_texture_should_add_the_team_colour_weighted_by_the_mask() {
+        HiddenWindowScenario.run((window, device) -> {
+            try (DeviceCanvas canvas = device.createCanvas();
+                 Texture layer = device.createTexture(1, 1, TextureFormat.RGBA8, TextureSampling.NEAREST);
+                 RenderTarget target = device.createRenderTarget();
+                 Texture texture = canvas.uploadTexture(1, 1, new int[]{MASKED_PIXEL_ARGB});
+                 Texture mask = canvas.uploadTexture(1, 1, new int[]{HALF_WEIGHT_MASK_ARGB})) {
+                ByteBuffer pixel = ByteBuffer.allocate(RGBA_BYTES);
+
+                target.setColorTarget(0, layer);
+                canvas.begin(target, 1, 1);
+                canvas.drawTexture(texture, mask, TEAM_COLOR, 0, 0, 1, 1, 0, 0, 1, 1, OPAQUE_WHITE);
+                canvas.end();
+                target.readPixels(0, 0, 0, 1, 1, pixel);
+
+                Assertions.assertTrue(canvas.supportsTeamColorMask());
+
+                for (int channel = 0; channel < RGBA_BYTES; channel++) {
+                    Assertions.assertEquals(MASKED_RESULT_RGBA[channel], pixel.get(channel) & CHANNEL_MASK, CHANNEL_TOLERANCE, "channel " + channel);
+                }
 
                 Assertions.assertEquals(GL_NO_ERROR, glGetError());
             }

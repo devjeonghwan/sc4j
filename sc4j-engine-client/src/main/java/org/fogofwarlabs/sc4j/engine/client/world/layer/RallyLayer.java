@@ -4,11 +4,11 @@ import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.command.Selection;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.RallyPointView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitFacets;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
-import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
@@ -18,15 +18,10 @@ import java.util.List;
 /**
  * Draws the rally points of the selection in the world view: the engine default rally {@link WorldLayer}. Each selected, placed unit of the local
  * player (any selected unit without a local player) that has a rally point ({@link UnitFacets#RALLY_POINT}) gets a line from its position to the
- * rally point and a marker there: a small square of the ground, through the projection, filled and outlined.
+ * rally point and a marker there: a small square of the ground, through the projection, filled and outlined, in the theme's
+ * {@link WorldStyles#RALLY_COLOR} and {@link WorldStyles#RALLY_MARKER_COLOR} ({@link #setTheme}).
  */
 public final class RallyLayer implements WorldLayer {
-    /**
-     * The colour of the line and the marker's outline.
-     */
-    public static final int RALLY_COLOR = 0xF0D040E0;
-
-    private static final int MARKER_FILL_COLOR = 0xF0D04070;
     private static final float LINE_THICKNESS = 1;
     /**
      * The half side of the marker's ground square in world units.
@@ -39,8 +34,11 @@ public final class RallyLayer implements WorldLayer {
 
     private final float @NotNull [] corners;
 
+    private int rallyColor;
+    private int markerColor;
+
     /**
-     * Creates a {@link RallyLayer} instance.
+     * Creates a {@link RallyLayer} instance in the default look of the {@link WorldStyles}.
      *
      * @param canvas    the canvas the layer draws on
      * @param view      the game view
@@ -52,6 +50,19 @@ public final class RallyLayer implements WorldLayer {
         this.selection = selection;
 
         this.corners = new float[WorldProjection.OUTLINE_LENGTH];
+
+        this.rallyColor  = Theme.EMPTY.getColor(WorldStyles.RALLY_COLOR);
+        this.markerColor = Theme.EMPTY.getColor(WorldStyles.RALLY_MARKER_COLOR);
+    }
+
+    /**
+     * Sets the theme whose {@link WorldStyles#RALLY_COLOR} and {@link WorldStyles#RALLY_MARKER_COLOR} the lines and markers take.
+     *
+     * @param theme the theme
+     */
+    public void setTheme(@NotNull Theme theme) {
+        this.rallyColor  = theme.getColor(WorldStyles.RALLY_COLOR);
+        this.markerColor = theme.getColor(WorldStyles.RALLY_MARKER_COLOR);
     }
 
     /**
@@ -79,11 +90,11 @@ public final class RallyLayer implements WorldLayer {
             this.canvas.drawLine(viewport.toScreenX(projection.toProjectedX(unitView.getX(), unitView.getY())),
                                  viewport.toScreenY(projection.toProjectedY(unitView.getX(), unitView.getY())),
                                  viewport.toScreenX(projection.toProjectedX(rallyX, rallyY)),
-                                 viewport.toScreenY(projection.toProjectedY(rallyX, rallyY)), LINE_THICKNESS, RALLY_COLOR);
+                                 viewport.toScreenY(projection.toProjectedY(rallyX, rallyY)), LINE_THICKNESS, this.rallyColor);
             viewport.outlineOnScreen(rallyX - MARKER_HALF_SIZE, rallyY - MARKER_HALF_SIZE, rallyX + MARKER_HALF_SIZE, rallyY + MARKER_HALF_SIZE,
                                      this.corners);
-            this.canvas.fillQuadrilateral(this.corners, MARKER_FILL_COLOR);
-            this.canvas.drawQuadrilateral(this.corners, LINE_THICKNESS, RALLY_COLOR);
+            this.canvas.fillQuadrilateral(this.corners, this.markerColor);
+            this.canvas.drawQuadrilateral(this.corners, LINE_THICKNESS, this.rallyColor);
         }
     }
 }

@@ -284,7 +284,7 @@ public final class Minimap extends Widget implements TargetPicker, AutoCloseable
      * @param color  the packed colour {@code 0xRRGGBBAA}
      */
     public void addPing(int worldX, int worldY, int color) {
-        this.pings.add(worldX, worldY, color, false);
+        this.pings.add(worldX, worldY, color);
     }
 
     /**
@@ -295,7 +295,7 @@ public final class Minimap extends Widget implements TargetPicker, AutoCloseable
      * @param player the player whose colour the ping shows
      */
     public void addPing(int worldX, int worldY, @NotNull Player player) {
-        this.pings.add(worldX, worldY, player.getIndex(), true);
+        this.pings.add(worldX, worldY, player);
     }
 
     /**
@@ -541,35 +541,13 @@ public final class Minimap extends Widget implements TargetPicker, AutoCloseable
                 continue;
             }
 
-            int color = this.pings.getColor(slot);
-
-            if (this.pings.isPlayerColor(slot)) {
-                Player player = this.findPlayer(color);
-
-                if (player == null) {
-                    continue;
-                }
-
-                color = this.view.getPlayerView(player).getColor() << Byte.SIZE | OPAQUE_ALPHA;
-            }
-
+            Player player = this.pings.findPlayer(slot);
+            int color = player != null ? this.view.getPlayerView(player).getColor() << Byte.SIZE | OPAQUE_ALPHA : this.pings.getColor(slot);
             float size = this.style.getPingSize(this.pings.getFrame(slot), this.pings.getFrameCount());
 
             this.outlineOnMinimap(this.pings.getX(slot), this.pings.getY(slot), this.pings.getX(slot), this.pings.getY(slot));
             canvas.drawRectangle(this.corners[0] - size / HALF_DIVISOR, this.corners[1] - size / HALF_DIVISOR, size, size, LINE_THICKNESS, color);
         }
-    }
-
-    private @Nullable Player findPlayer(int index) {
-        List<Player> players = this.view.getPlayers();
-
-        for (int position = 0; position < players.size(); position++) {
-            if (players.get(position).getIndex() == index) {
-                return players.get(position);
-            }
-        }
-
-        return null;
     }
 
     /**

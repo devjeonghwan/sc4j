@@ -2,13 +2,13 @@ package org.fogofwarlabs.sc4j.engine.client.view;
 
 import org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem;
 import org.fogofwarlabs.sc4j.engine.animation.system.VisualState;
-import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.movement.Direction;
+import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
@@ -23,7 +23,12 @@ import org.jetbrains.annotations.Nullable;
  * state of its movement system (a game without one faces up and stands), the visual from the animation system's visual state. Each facet is
  * created once by its factory on first use and given while it is present.
  */
-public final class StandardUnitView implements UnitView {
+final class StandardUnitView implements UnitView {
+    /**
+     * The directions of a unit of a game without movement system, which faces up.
+     */
+    private static final @NotNull DirectionResolution UNMOVED_DIRECTIONS = new DirectionResolution(4);
+
     private final @NotNull Game game;
     private final @NotNull Unit unit;
     private final @NotNull UnitBounds bounds;
@@ -44,7 +49,8 @@ public final class StandardUnitView implements UnitView {
      * @param facets    the facets, shared with the game view and not changed
      * @param factories the factory of each facet, shared with the game view and not changed
      */
-    StandardUnitView(@NotNull Game game, @NotNull Unit unit, @NotNull ViewFacet<?> @NotNull [] facets, @NotNull UnitFacetFactory<?> @NotNull [] factories) {
+    StandardUnitView(@NotNull Game game, @NotNull Unit unit,
+                     @NotNull ViewFacet<?> @NotNull [] facets, @NotNull UnitFacetFactory<?> @NotNull [] factories) {
         MovementSystem movement = game.findSystem(MovementSystem.KEY);
         AnimationSystem animation = game.findSystem(AnimationSystem.KEY);
 
@@ -158,14 +164,13 @@ public final class StandardUnitView implements UnitView {
     }
 
     /**
-     * @return the direction the unit faces, in the resolution of the simulation's motion model; up in the client's directions for a game
-     *         without movement system
+     * @return the direction the unit faces, in the resolution of the simulation's motion model; up for a game without movement system
      */
     @Override
     public @NotNull Direction getHeading() {
         MotionState attachedMotion = this.motion;
 
-        return attachedMotion != null ? attachedMotion.getHeading(this.unit) : WorldProjection.DIRECTIONS.get(0);
+        return attachedMotion != null ? attachedMotion.getHeading(this.unit) : UNMOVED_DIRECTIONS.get(0);
     }
 
     /**

@@ -65,18 +65,36 @@ public final class TextureSampling {
     }
 
 
+    /**
+     * Indicates whether some other object is "equal to" this one.
+     *
+     * @param other the reference object with which to compare
+     * @return {@code true} if this object is the same as the other argument, {@code false} otherwise
+     * @implSpec Two samplings are equal when their filters and wrap are equal.
+     */
     @Override
     public boolean equals(@Nullable Object other) {
         return other instanceof TextureSampling sampling && this.minification == sampling.minification &&
                this.magnification == sampling.magnification && this.wrap == sampling.wrap;
     }
 
+    /**
+     * Returns a hash code value for the object.
+     *
+     * @return a hash code value for this object
+     * @implSpec Combines the filters and the wrap, consistent with {@link #equals(Object)}.
+     */
     @Override
     public int hashCode() {
         return (this.minification.ordinal() * TextureFilter.values().length + this.magnification.ordinal()) * TextureWrap.values().length +
                this.wrap.ordinal();
     }
 
+    /**
+     * {@return a string representation of the object}
+     *
+     * @implSpec Returns the minification filter, the magnification filter and the wrap, separated by {@code /}.
+     */
     @Override
     public @NotNull String toString() {
         return this.minification + "/" + this.magnification + "/" + this.wrap;

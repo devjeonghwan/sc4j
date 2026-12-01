@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -41,7 +42,7 @@ public final class ModRun {
     private final @NotNull ModServices services;
 
     /**
-     * Creates a {@link ModRun} instance; the mod host creates it.
+     * Creates a {@link ModRun} instance; only the mod host creates it ({@link org.fogofwarlabs.sc4j.engine.mod.host.ModHost}).
      *
      * @param context          the mod's context
      * @param identity         the mod identity of the run
@@ -55,6 +56,7 @@ public final class ModRun {
      * @param optionsFile      where the run's options are saved
      * @param services         the services of the run
      */
+    @ApiStatus.Internal
     public ModRun(@NotNull ModContext context, @NotNull ModIdentity identity,
                   @NotNull GameDefinition gameDefinition, @Nullable ModGames games, @Nullable ResourceProvider resourceProvider,
                   @NotNull List<@NotNull GameFileFormat<?>> replayFormats, @NotNull List<@NotNull GameFileFormat<?>> saveFormats,

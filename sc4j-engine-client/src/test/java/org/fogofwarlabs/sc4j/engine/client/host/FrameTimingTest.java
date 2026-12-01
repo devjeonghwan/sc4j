@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderPass;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.client.render.ShaderProgram;
+import org.fogofwarlabs.sc4j.engine.client.render.ShaderSource;
 import org.fogofwarlabs.sc4j.engine.client.render.SharedGraphicsContext;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureArray;
@@ -128,52 +129,125 @@ final class FrameTimingTest {
             this.flushes    = 0;
         }
 
+        /**
+         * @return the limits of the device
+         */
         @Override
         public @NotNull GraphicsCapabilities getCapabilities() {
             return this.software.getCapabilities();
         }
 
+        /**
+         * @return the target of the window, sized like the window's framebuffer
+         */
         @Override
         public @NotNull RenderTarget getWindowTarget() {
             return this.software.getWindowTarget();
         }
 
+        /**
+         * Creates a {@link DeviceCanvas} instance that draws the device's textures into its targets.
+         *
+         * @return the created {@link DeviceCanvas} instance, closed by the caller
+         * @throws IllegalStateException if the canvas's shaders cannot be created
+         */
         @Override
         public @NotNull DeviceCanvas createCanvas() {
             return this.software.createCanvas();
         }
 
+        /**
+         * Creates a {@link Texture} instance with undefined texels.
+         *
+         * @param width    the width in texels
+         * @param height   the height in texels
+         * @param format   the texel format
+         * @param sampling the sampling
+         * @return the created {@link Texture} instance, closed by the caller
+         * @throws IllegalArgumentException if a dimension is not positive or above the device's limit, or the device does not take the format
+         * @throws IllegalStateException    if the device fails
+         */
         @Override
         public @NotNull Texture createTexture(int width, int height, @NotNull TextureFormat format, @NotNull TextureSampling sampling) {
             return this.software.createTexture(width, height, format, sampling);
         }
 
+        /**
+         * Creates a {@link TextureArray} instance with undefined texels.
+         *
+         * @param width      the width of a layer in texels
+         * @param height     the height of a layer in texels
+         * @param layerCount the number of layers
+         * @param format     the texel format
+         * @param sampling   the sampling
+         * @return the created {@link TextureArray} instance, closed by the caller
+         * @throws IllegalArgumentException if a dimension or the layer count is not positive, or the device does not take the format
+         * @throws IllegalStateException    if the device fails
+         */
         @Override
         public @NotNull TextureArray createTextureArray(int width, int height, int layerCount, @NotNull TextureFormat format,
                                                         @NotNull TextureSampling sampling) {
             return this.software.createTextureArray(width, height, layerCount, format, sampling);
         }
 
+        /**
+         * Creates an empty {@link TextureBuffer} instance.
+         *
+         * @param format the uncompressed texel format
+         * @return the created {@link TextureBuffer} instance, closed by the caller
+         * @throws IllegalArgumentException if the format is compressed
+         * @throws IllegalStateException    if the device fails
+         */
         @Override
         public @NotNull TextureBuffer createTextureBuffer(@NotNull TextureFormat format) {
             return this.software.createTextureBuffer(format);
         }
 
+        /**
+         * Creates a {@link RenderTarget} instance without color targets.
+         *
+         * @return the created {@link RenderTarget} instance, closed by the caller
+         * @throws IllegalStateException if the device fails
+         */
         @Override
         public @NotNull RenderTarget createRenderTarget() {
             return this.software.createRenderTarget();
         }
 
+        /**
+         * Creates a {@link ShaderProgram} instance: compiles a vertex and a fragment stage and links them. A failing step leaves no GPU object
+         * behind.
+         *
+         * @param name   the program name that the failure messages start with
+         * @param source the sources of the stages, in a language of {@link GraphicsCapabilities#getShaderLanguages}
+         * @return the created {@link ShaderProgram} instance, closed by the caller
+         * @throws IllegalArgumentException if the device does not compile the language of the sources
+         * @throws IllegalStateException    if a stage does not compile or the program does not link
+         */
         @Override
-        public @NotNull ShaderProgram createShaderProgram(@NotNull String name, @NotNull String vertexSource, @NotNull String fragmentSource) {
-            return this.software.createShaderProgram(name, vertexSource, fragmentSource);
+        public @NotNull ShaderProgram createShaderProgram(@NotNull String name, @NotNull ShaderSource source) {
+            return this.software.createShaderProgram(name, source);
         }
 
+        /**
+         * Creates a {@link VertexBuffer} instance without storage.
+         *
+         * @param layout the layout of the vertices
+         * @param usage  how often the vertices change
+         * @return the created {@link VertexBuffer} instance, closed by the caller
+         * @throws IllegalStateException if the device fails
+         */
         @Override
         public @NotNull VertexBuffer createVertexBuffer(@NotNull VertexLayout layout, @NotNull VertexBufferUsage usage) {
             return this.software.createVertexBuffer(layout, usage);
         }
 
+        /**
+         * Creates a {@link GpuTimestamps} instance.
+         *
+         * @param count the number of timestamp slots
+         * @return the created {@link GpuTimestamps} instance, closed by the caller
+         */
         @Override
         public @NotNull GpuTimestamps createTimestamps(int count) {
             this.timestamps = new CountingTimestamps(count);
@@ -181,16 +255,32 @@ final class FrameTimingTest {
             return this.timestamps;
         }
 
+        /**
+         * Creates a {@link SharedGraphicsContext} instance for a loader thread.
+         *
+         * @return the created {@link SharedGraphicsContext} instance, closed by the caller, or {@code null} if the device has none to share
+         */
         @Override
         public @Nullable SharedGraphicsContext createSharedContext() {
             return null;
         }
 
+        /**
+         * Begins a pass of a renderer's own drawing into a target.
+         *
+         * @param target the target of this device
+         * @return the pass, valid until its {@link RenderPass#end}
+         * @throws IllegalArgumentException if the target belongs to another device
+         * @throws IllegalStateException    if a pass or a canvas drawing runs
+         */
         @Override
         public @NotNull RenderPass beginPass(@NotNull RenderTarget target) {
             return this.software.beginPass(target);
         }
 
+        /**
+         * Submits the commands issued so far to the GPU without waiting for them.
+         */
         @Override
         public void flush() {
             this.flushes++;

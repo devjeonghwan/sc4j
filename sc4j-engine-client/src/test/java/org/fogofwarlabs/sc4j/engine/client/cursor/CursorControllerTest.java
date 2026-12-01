@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Tests the cursor choice without window: the controller that shows a picture only when it changes, and the cursor contexts of the offscreen
@@ -180,7 +181,7 @@ final class CursorControllerTest {
         controller.setCursors(cursors);
 
         try (GameScreen screen = new GameScreen(session, skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT), new UiLayerStack(), new EmptyFont(),
-                                                new SquareProjection(), new TerrainColors(), type -> type.getId().getName())) {
+                                                new SquareProjection(), new TerrainColors(), type -> type.getId().getName(), Locale.ENGLISH)) {
             Assertions.assertEquals(CursorContext.NORMAL, screen.getCursorResolver().findContext(), "no pointer yet");
 
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
@@ -194,7 +195,7 @@ final class CursorControllerTest {
             Assertions.assertEquals(CursorContext.NORMAL, pointAt(screen, PANEL_X, PANEL_Y), "the selection panel");
 
             screen.getSelection().select(scout);
-            screen.getTranslator().run(move, false);
+            screen.getIssuer().run(move, false);
 
             Assertions.assertEquals(CursorContext.TARGET, pointAt(screen, MINIMAP_X, PANEL_Y), "the minimap takes targets");
             Assertions.assertEquals(CursorContext.NORMAL, pointAt(screen, PANEL_X, PANEL_Y));
@@ -205,7 +206,7 @@ final class CursorControllerTest {
             Assertions.assertSame(moveCursor, surface.getShown(), "the waiting move shows its order cursor");
             Assertions.assertEquals(CursorContext.TARGET, controller.getContext());
 
-            screen.getTranslator().cancel();
+            screen.getIssuer().cancel();
             screen.update(0);
 
             Assertions.assertNull(surface.getShown(), "the platform arrow without a normal cursor");

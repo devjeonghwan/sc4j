@@ -40,13 +40,14 @@ import java.util.List;
  * ({@link UnitFacets}) and the facets the {@link Builder} adds. A player's view comes from the setup's slot of the same index; a player without
  * setup slot has no faction, its own index as team and colour index, and is neutral.
  * <p>
- * The view keeps one {@link StandardUnitView} per pool slot, created on first use, so reading units every frame allocates nothing.
+ * The view keeps one unit view per pool slot, created on first use, so reading units every frame allocates nothing.
  */
 public final class StandardGameView implements GameView {
     /**
      * The team colours of a view whose builder sets none, by colour index, packed {@code 0xRRGGBB}.
      */
-    public static final int @NotNull [] DEFAULT_TEAM_COLORS = {0x3C78D8, 0xD8503C, 0x48B048, 0xD8C83C, 0x8C50D8, 0x3CC8D8, 0xD8883C, 0xC8C8C8};
+    public static final @NotNull List<@NotNull Integer> DEFAULT_TEAM_COLORS = List.of(0x3C78D8, 0xD8503C, 0x48B048, 0xD8C83C, 0x8C50D8, 0x3CC8D8,
+                                                                               0xD8883C, 0xC8C8C8);
 
     /**
      * Builds {@link StandardGameView} instances.
@@ -72,7 +73,7 @@ public final class StandardGameView implements GameView {
 
             this.localPlayer   = null;
             this.resourceKinds = game.getContent().getDefinition().getTypes(ResourceKind.KIND).getTypes();
-            this.teamColors    = DEFAULT_TEAM_COLORS.clone();
+            this.teamColors    = toColorArray(DEFAULT_TEAM_COLORS);
 
             this.facets    = new ArrayList<>();
             this.factories = new ArrayList<>();
@@ -111,12 +112,12 @@ public final class StandardGameView implements GameView {
          * @return this instance for chaining
          * @throws IllegalArgumentException if no colour is given
          */
-        public @NotNull Builder setTeamColors(int @NotNull [] teamColors) {
-            if (teamColors.length == 0) {
+        public @NotNull Builder setTeamColors(@NotNull List<@NotNull Integer> teamColors) {
+            if (teamColors.isEmpty()) {
                 throw Exceptions.newIllegalArgumentException("A game view needs at least one team colour.");
             }
 
-            this.teamColors = teamColors.clone();
+            this.teamColors = toColorArray(teamColors);
 
             return this;
         }
@@ -184,6 +185,16 @@ public final class StandardGameView implements GameView {
         }
 
         return views;
+    }
+
+    private static int @NotNull [] toColorArray(@NotNull List<@NotNull Integer> colors) {
+        int[] array = new int[colors.size()];
+
+        for (int index = 0; index < array.length; index++) {
+            array[index] = colors.get(index);
+        }
+
+        return array;
     }
 
 

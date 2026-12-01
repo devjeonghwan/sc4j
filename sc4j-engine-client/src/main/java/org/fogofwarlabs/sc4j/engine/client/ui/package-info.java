@@ -8,7 +8,7 @@
  * {@link org.fogofwarlabs.sc4j.engine.client.ui.TextInput} and {@link org.fogofwarlabs.sc4j.engine.client.ui.ScrollBar}, each over a model of
  * {@code ui.model}. A {@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayer} is the root of a widget tree (a dialog, a popup, the HUD) with its
  * pointer, focus, Enter, Escape and hotkeys; the {@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack} is the one place of layering and
- * modality, with the pointer capture of the running drag. The layer's {@link org.fogofwarlabs.sc4j.engine.client.ui.DialogController} runs the
+ * modality, with the pointer capture of the running drag. The layer's {@link org.fogofwarlabs.sc4j.engine.client.ui.LayerController} runs the
  * behaviour bound to its widgets by widget, id or name.
  * <p>
  * The look is a theme ({@code ui.theme}): every widget class draws through the skin and the styles its theme gives under the widget's style

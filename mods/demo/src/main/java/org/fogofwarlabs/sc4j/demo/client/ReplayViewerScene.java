@@ -3,16 +3,17 @@ package org.fogofwarlabs.sc4j.demo.client;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
-import org.fogofwarlabs.sc4j.engine.client.app.ClientScene;
-import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.app.ClientScene;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
-import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
+import org.fogofwarlabs.sc4j.engine.client.game.SessionCommands;
 import org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
@@ -22,7 +23,6 @@ import org.fogofwarlabs.sc4j.engine.replay.ReplayInputs;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
-import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -34,28 +34,20 @@ import java.util.List;
 
 /**
  * Plays a replay of the engine format back on the {@link DemoGameScreen}: the replay's game in a replay session without local player (every
- * unit shown), driven by the engine {@link ReplayPlayer} at a speed of up to {@value #MAXIMUM_SPEED} times normal, pausable and seekable; the
+ * unit shown), driven by the engine {@link ReplayPlayer} at the speed steps of its pacer, pausable and seekable; the
  * player keeps a state snapshot every {@value #SNAPSHOT_INTERVAL} ticks for the seeks back. The console's queue region holds the engine
  * {@link ReplayPanel}: the game time reached and the replay's end time, the speed, a bar to seek and buttons to pause, change the speed and
  * follow the next player; the top bar shows the followed player's resources and supply, named by its faction. The status line names the
  * checkpoints the playback missed.
  * <p>
- * Slash commands, besides the camera commands: {@code /speed}, {@code /pause}, {@code /resume}, {@code /seek} (a game time) and {@code /leave}
- * (return to the main menu); {@code /help} lists them all.
+ * Slash commands, besides the camera commands: the engine session commands ({@link SessionCommands}: {@code /speed}, {@code /pause},
+ * {@code /resume}, {@code /leave}) and {@code /seek} (a game time); {@code /help} lists them all.
  */
 public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer {
     /**
      * The ticks between two state snapshots of the playback.
      */
     public static final int SNAPSHOT_INTERVAL = 1000;
-    /**
-     * The highest playback speed.
-     */
-    public static final int MAXIMUM_SPEED = 16;
-    /**
-     * The playback speeds {@code /speed} takes.
-     */
-    public static final @NotNull List<@NotNull Integer> SPEEDS = List.of(1, 2, 4, 8, MAXIMUM_SPEED);
     /**
      * The width of the replay panel's region in the console in logical units.
      */
@@ -175,7 +167,7 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
         this.viewedPlayer = 0;
         this.showViewedPlayer();
         shown.getScreen().setThemes(this.demo.getSkin().createHudThemes(REPLAY_PANEL_WIDTH));
-        shown.getScreen().getHud().setQueuePanel(new ReplayPanel(playing, this, this.demo.getFont()));
+        shown.getScreen().getHud().setQueuePanel(new ReplayPanel(playing, this, this.demo.getFont(), shown.getScreen().getHud().getTexts()));
         this.registerCommands(shown);
         shown.addMessage("Replay of " + this.demo.describe(read.getSetup()) + ".");
         this.demo.playMusic(DemoClient.GAME_MUSIC);
@@ -224,26 +216,6 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
     }
 
     /**
-     * Plays faster: the next of {@link #SPEEDS}, up to {@value #MAXIMUM_SPEED}.
-     */
-    @Override
-    public void increaseSpeed() {
-        SimulationPacer pacer = this.getPlayer().getPacer();
-
-        pacer.setSpeed(SPEEDS.get(Math.min(SPEEDS.indexOf(pacer.getSpeed()) + 1, SPEEDS.size() - 1)));
-    }
-
-    /**
-     * Plays slower: the previous of {@link #SPEEDS}, down to normal speed.
-     */
-    @Override
-    public void decreaseSpeed() {
-        SimulationPacer pacer = this.getPlayer().getPacer();
-
-        pacer.setSpeed(SPEEDS.get(Math.max(SPEEDS.indexOf(pacer.getSpeed()) - 1, 0)));
-    }
-
-    /**
      * Follows the next player who played: the top bar shows its resources and supply.
      */
     @Override
@@ -279,52 +251,13 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
     }
 
     private void registerCommands(@NotNull DemoGameScreen target) {
-        target.getCommands().register(ConsoleCommand.of("/speed", "[1|2|4|8|16]", "show or set the playback speed")
-                                                    .describe("Sets how many ticks play in the time of one at normal speed.")
-                                                    .whenEmpty("show the playback speed",
-                                                               arguments -> "Speed x" + this.getPlayer().getPacer().getSpeed() + ".")
-                                                    .otherwise("<speed>", "set the playback speed", this::answerSpeed)
-                                                    .availability("in the replay viewer.")
-                                                    .example("/speed 8"));
-        target.getCommands().register(ConsoleCommand.of("/pause", "", "pause the playback")
-                                                    .whenEmpty("pause the playback", arguments -> this.answerPause(true))
-                                                    .availability("in the replay viewer."));
-        target.getCommands().register(ConsoleCommand.of("/resume", "", "resume the paused playback")
-                                                    .whenEmpty("resume the playback", arguments -> this.answerPause(false))
-                                                    .availability("in the replay viewer."));
+        new SessionCommands(this.getPlayer().getPacer(), this.getPlayer()::setPaused, this::leave).register(target.getCommands());
         target.getCommands().register(ConsoleCommand.of("/seek", "<time>", "jump to a game time of the replay")
                                                     .describe("Plays forward to the game time at once, or goes back to it from the nearest " +
                                                               "earlier snapshot of the playback. The time is minutes and seconds, or seconds.")
                                                     .otherwise("<time>", "jump to the game time", this::answerSeek)
                                                     .availability("in the replay viewer.")
                                                     .example("/seek 2:30"));
-        target.getCommands().register(ConsoleCommand.of("/leave", "", "return to the main menu")
-                                                    .whenEmpty("leave the replay", arguments -> this.leave())
-                                                    .availability("in the replay viewer."));
-    }
-
-    private @NotNull String answerSpeed(@NotNull String @NotNull [] arguments) {
-        int chosen;
-
-        try {
-            chosen = arguments.length == 1 ? Integer.parseInt(arguments[0]) : 0;
-        } catch (NumberFormatException exception) {
-            chosen = 0;
-        }
-
-        if (!SPEEDS.contains(chosen)) {
-            return "Use /speed with one of " + SPEEDS + ".";
-        }
-
-        this.getPlayer().getPacer().setSpeed(chosen);
-
-        return "Speed x" + chosen + ".";
-    }
-
-    private @NotNull String answerPause(boolean paused) {
-        this.getPlayer().setPaused(paused);
-
-        return paused ? "Paused." : "Resumed.";
     }
 
     private @NotNull String answerSeek(@NotNull String @NotNull [] arguments) {

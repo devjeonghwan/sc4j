@@ -32,24 +32,24 @@ public class ListBox extends Widget {
         Font font = theme.get(FONT);
         ListModel<String> model = list.model;
         int color = theme.getColor(list.isEnabled() ? TEXT_COLOR : DISABLED_TEXT_COLOR);
-        float inset = getFieldInset(theme, TEXT_INSET);
+        float inset = FieldSkinUtils.getInset(theme, TEXT_INSET);
         int firstRow = model.getFirstRow();
         int lastRow = Math.min(model.getCount(), firstRow + list.getVisibleRowCount());
-        float rowHeight = getRowHeight(theme);
+        float rowHeight = FieldSkinUtils.getRowHeight(theme);
 
-        drawFieldBackground(canvas, theme, x, y, list.getWidth(), list.getHeight());
+        FieldSkinUtils.drawBackground(canvas, theme, x, y, list.getWidth(), list.getHeight());
 
         for (int row = firstRow; row < lastRow; row++) {
             float rowTop = y + (row - firstRow) * rowHeight;
 
             if (row == model.getSelection()) {
-                drawSelection(canvas, theme, x, rowTop, list.getWidth(), rowHeight);
+                FieldSkinUtils.drawSelection(canvas, theme, x, rowTop, list.getWidth(), rowHeight);
             }
 
             font.draw(canvas, model.getItem(row), x + inset, rowTop, color);
         }
 
-        drawFieldOutline(canvas, theme, x, y, list.getWidth(), list.getHeight(), list.isFocused());
+        FieldSkinUtils.drawOutline(canvas, theme, x, y, list.getWidth(), list.getHeight(), list.isFocused());
     }
 
 
@@ -63,10 +63,10 @@ public class ListBox extends Widget {
     }
 
     /**
-     * @return the height of one row in the list's theme ({@link Widget#getRowHeight(Theme)})
+     * @return the height of one row in the list's theme ({@link FieldSkinUtils#getRowHeight(Theme)})
      */
     public final float getRowHeight() {
-        return getRowHeight(this.getTheme());
+        return FieldSkinUtils.getRowHeight(this.getTheme());
     }
 
     /**

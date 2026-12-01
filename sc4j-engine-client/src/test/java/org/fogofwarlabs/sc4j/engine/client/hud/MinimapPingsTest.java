@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -25,7 +26,7 @@ final class MinimapPingsTest {
     void ping_shows_every_frame_then_frees_its_slot() {
         MinimapPings pings = new MinimapPings(SLOTS, FRAMES);
 
-        pings.add(PING_X, PING_Y, COLOR, false);
+        pings.add(PING_X, PING_Y, COLOR);
 
         Assertions.assertEquals(0, pings.getFrame(0));
         Assertions.assertEquals(COLOR, pings.getColor(0));
@@ -46,10 +47,10 @@ final class MinimapPingsTest {
         MinimapPings pings = new MinimapPings(SLOTS, FRAMES);
 
         for (int slot = 0; slot < SLOTS; slot++) {
-            pings.add(slot * SLOT_SPACING, 0, COLOR, false);
+            pings.add(slot * SLOT_SPACING, 0, COLOR);
         }
 
-        pings.add(DROPPED_PING_X, 0, COLOR, false);
+        pings.add(DROPPED_PING_X, 0, COLOR);
 
         for (int slot = 0; slot < SLOTS; slot++) {
             Assertions.assertEquals(slot * SLOT_SPACING, pings.getX(slot));
@@ -59,11 +60,13 @@ final class MinimapPingsTest {
             pings.advance();
         }
 
-        pings.add(REUSED_SLOT_X, REUSED_SLOT_Y, TINTING_PLAYER, true);
+        Player player = new Player(TINTING_PLAYER);
+
+        pings.add(REUSED_SLOT_X, REUSED_SLOT_Y, player);
 
         Assertions.assertTrue(pings.isActive(0));
         Assertions.assertEquals(REUSED_SLOT_Y, pings.getY(0));
-        Assertions.assertTrue(pings.isPlayerColor(0));
+        Assertions.assertSame(player, pings.findPlayer(0));
         Assertions.assertFalse(pings.isActive(1));
 
         pings.clear();

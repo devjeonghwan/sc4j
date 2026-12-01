@@ -218,7 +218,7 @@ public final class TableBox extends Widget {
         int firstRow = this.rows.getFirstRow();
         int lastRow = Math.min(this.rows.getCount(), firstRow + this.getVisibleRowCount());
 
-        drawFieldBackground(canvas, theme, x, y, width, height);
+        FieldSkinUtils.drawBackground(canvas, theme, x, y, width, height);
 
         if (!this.headers.isEmpty()) {
             this.drawCells(canvas, theme, this.headers, theme.getColor(HIGHLIGHT_TEXT_COLOR), x, y, columnsWidth);
@@ -232,7 +232,7 @@ public final class TableBox extends Widget {
             LatencyClass latency = shown.getLatency();
 
             if (row == this.rows.getSelection()) {
-                drawSelection(canvas, theme, x, rowTop, width, this.rowHeight);
+                FieldSkinUtils.drawSelection(canvas, theme, x, rowTop, width, this.rowHeight);
             }
 
             this.drawCells(canvas, theme, shown.getCells(), color, x, rowTop, columnsWidth);
@@ -242,7 +242,7 @@ public final class TableBox extends Widget {
             }
         }
 
-        drawFieldOutline(canvas, theme, x, y, width, height, this.isFocused());
+        FieldSkinUtils.drawOutline(canvas, theme, x, y, width, height, this.isFocused());
     }
 
     /**

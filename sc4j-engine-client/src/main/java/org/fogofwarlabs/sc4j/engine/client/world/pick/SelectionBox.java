@@ -87,12 +87,12 @@ public final class SelectionBox {
     private final @NotNull OrderedSelection selection;
     private final @NotNull PointerCapture capture;
     private final @NotNull SelectionRules<Unit> rules;
-    private final @NotNull SelectionFilter<Unit> filter;
 
     private final @NotNull List<@NotNull Unit> found;
     private final float @NotNull [] corners;
     private final @NotNull BoxDrag drag;
 
+    private @NotNull SelectionFilter<Unit> filter;
     private boolean dragging;
     private float startX;
     private float startY;
@@ -127,12 +127,12 @@ public final class SelectionBox {
         this.selection = selection;
         this.capture   = capture;
         this.rules     = rules;
-        this.filter    = new SelectionFilter<>(selection.getCapacity(), rules);
 
         this.found   = new ArrayList<>();
         this.corners = new float[WorldProjection.OUTLINE_LENGTH];
         this.drag    = new BoxDrag();
 
+        this.filter   = new SelectionFilter<>(selection.getCapacity(), rules);
         this.dragging = false;
         this.startX   = 0;
         this.startY   = 0;
@@ -256,21 +256,21 @@ public final class SelectionBox {
         }
 
         if (!this.selection.remove(unit)) {
-            this.selection.select(this.filter.merge(List.copyOf(this.selection.getUnits()), List.of(unit)));
+            this.selection.select(this.findFilter().merge(List.copyOf(this.selection.getUnits()), List.of(unit)));
         }
     }
 
     private void selectBox(boolean adding) {
         this.findShownUnits(this.getLeft(), this.getTop(), this.getRight(), this.getBottom());
 
-        List<Unit> chosen = this.filter.filterBox(this.found);
+        List<Unit> chosen = this.findFilter().filterBox(this.found);
 
         if (chosen.isEmpty()) {
             return;
         }
 
         if (adding && !this.selection.isEmpty()) {
-            this.selection.select(this.filter.merge(List.copyOf(this.selection.getUnits()), chosen));
+            this.selection.select(this.findFilter().merge(List.copyOf(this.selection.getUnits()), chosen));
         } else {
             this.selection.select(chosen);
         }
@@ -284,7 +284,18 @@ public final class SelectionBox {
         }
 
         this.findShownUnits(0, 0, this.picker.getScreenWidth() - 1, this.picker.getScreenHeight() - 1);
-        this.selection.select(this.filter.filterType(this.found, unit));
+        this.selection.select(this.findFilter().filterType(this.found, unit));
+    }
+
+    /**
+     * Returns the filter of the selection's current capacity, created again when the game changed the capacity.
+     */
+    private @NotNull SelectionFilter<Unit> findFilter() {
+        if (this.filter.getCapacity() != this.selection.getCapacity()) {
+            this.filter = new SelectionFilter<>(this.selection.getCapacity(), this.rules);
+        }
+
+        return this.filter;
     }
 
     /**

@@ -84,8 +84,8 @@ public final class CameraScroll {
     }
 
     private final int edgeWidth;
-    private final @NotNull ScrollRate rate;
 
+    private @NotNull ScrollRate rate;
     private boolean edgeScrolling;
     private boolean keyScrolling;
 
@@ -110,8 +110,8 @@ public final class CameraScroll {
         }
 
         this.edgeWidth = edgeWidth;
-        this.rate      = rate;
 
+        this.rate          = rate;
         this.edgeScrolling = true;
         this.keyScrolling  = true;
 
@@ -136,6 +136,16 @@ public final class CameraScroll {
      */
     public @NotNull ScrollRate getRate() {
         return this.rate;
+    }
+
+    /**
+     * Sets the rate that gives the distance of an update; the acceleration starts over.
+     *
+     * @param rate the rate
+     */
+    public void setRate(@NotNull ScrollRate rate) {
+        this.rate = rate;
+        this.step = 0;
     }
 
     /**

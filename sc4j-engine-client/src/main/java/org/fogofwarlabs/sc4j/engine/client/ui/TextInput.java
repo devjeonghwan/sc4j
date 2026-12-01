@@ -14,7 +14,7 @@ import org.jetbrains.annotations.NotNull;
  * Right, Home and End move it, each over a whole code point. A press focuses the input. Its maximum length limits the text in code points. An
  * edit of the user is reported ({@link #reportChanged}). Its look is the theme's {@link #SKIN}.
  */
-public class TextInput extends Widget {
+public class TextInput extends TextWidget {
     /**
      * The look of text inputs.
      */
@@ -30,10 +30,10 @@ public class TextInput extends Widget {
         float width = input.getWidth();
         float height = input.getHeight();
         int color = theme.getColor(input.isEnabled() ? TEXT_COLOR : DISABLED_TEXT_COLOR);
-        float inset = getFieldInset(theme, TEXT_INSET);
+        float inset = FieldSkinUtils.getInset(theme, TEXT_INSET);
         float textTop = y + (height - font.getLineHeight()) / HALF;
 
-        drawFieldBackground(canvas, theme, x, y, width, height);
+        FieldSkinUtils.drawBackground(canvas, theme, x, y, width, height);
         canvas.setClip((int) (x + inset), (int) y, (int) (width - 2 * inset), (int) height);
         font.draw(canvas, input.getText(), x + inset, textTop, color);
 
@@ -44,7 +44,7 @@ public class TextInput extends Widget {
         }
 
         canvas.setClip(0, 0, -1, -1);
-        drawFieldOutline(canvas, theme, x, y, width, height, input.isFocused());
+        FieldSkinUtils.drawOutline(canvas, theme, x, y, width, height, input.isFocused());
     }
 
 
@@ -56,6 +56,8 @@ public class TextInput extends Widget {
      * @param maximumLength the most code points the text takes, or {@link TextEditModel#UNLIMITED}
      */
     public TextInput(int maximumLength) {
+        super("");
+
         this.model = new TextEditModel("", maximumLength, "");
     }
 

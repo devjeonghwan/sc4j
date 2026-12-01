@@ -1,0 +1,172 @@
+package org.fogofwarlabs.sc4j.engine.client.ui;
+
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+
+/**
+ * Routes the keys and typed characters of a {@link UiLayer} and keeps its focus: keys and characters go to the focused widget first; Tab moves
+ * the focus through the focusable widgets in drawing order; Enter activates the focused widget, else the default widget; Escape activates the
+ * cancel widget, else reports a cancel; a typed hotkey ({@link TextWidget#findHotkey}) activates the first shown, enabled widget with it.
+ * Activations and cancels go to the layer's {@link LayerController}.
+ */
+final class KeyRouter {
+    private final @NotNull UiLayer layer;
+
+    private @Nullable Widget focused;
+
+    /**
+     * Creates a {@link KeyRouter} instance without focus.
+     *
+     * @param layer the layer whose widgets the router routes keys to
+     */
+    KeyRouter(@NotNull UiLayer layer) {
+        this.layer = layer;
+
+        this.focused = null;
+    }
+
+    /**
+     * @return the focused widget, or {@code null}
+     */
+    @Nullable Widget getFocused() {
+        return this.focused;
+    }
+
+    /**
+     * Moves the focus.
+     *
+     * @param widget the widget that takes the focus, or {@code null} to clear it; a widget that does not take the focus clears it too
+     */
+    void setFocused(@Nullable Widget widget) {
+        Widget current = this.focused;
+        Widget next = widget != null && widget.isFocusable() ? widget : null;
+
+        if (current == next) {
+            return;
+        }
+
+        if (current != null) {
+            current.setFocused(false);
+        }
+
+        this.focused = next;
+
+        if (next != null) {
+            next.setFocused(true);
+        }
+    }
+
+
+    /**
+     * Moves the focus to the next shown, enabled, focusable widget in drawing order, wrapping around.
+     *
+     * @return {@code true} if a widget took the focus, {@code false} if none takes it
+     */
+    boolean focusNext() {
+        List<Widget> widgets = this.layer.getAllWidgets();
+        int count = widgets.size();
+        int start = this.focused == null ? -1 : widgets.indexOf(this.focused);
+
+        for (int step = 1; step <= count; step++) {
+            Widget widget = widgets.get(Math.floorMod(start + step, count));
+
+            if (widget.isInteractive() && widget.isFocusable()) {
+                this.setFocused(widget);
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Takes a key: the focused widget first, then Tab, Enter and Escape.
+     *
+     * @param key the key
+     * @return {@code true} if a widget or the routing used the key, {@code false} otherwise
+     */
+    boolean handleKey(@NotNull UiKey key) {
+        Widget current = this.focused;
+
+        if (current != null && current.isInteractive() && current.handleKey(key)) {
+            return true;
+        }
+
+        return switch (key) {
+            case TAB -> this.focusNext();
+            case ENTER -> this.enter();
+            case ESCAPE -> this.escape();
+            default -> false;
+        };
+    }
+
+    /**
+     * Takes a typed character: the focused widget first, else the first shown, enabled widget whose hotkey the character stands for activates.
+     *
+     * @param codePoint the character
+     * @return {@code true} if a widget used the character, {@code false} otherwise
+     */
+    boolean handleCharacter(int codePoint) {
+        Widget current = this.focused;
+
+        if (current != null && current.isInteractive() && current.handleCharacter(codePoint)) {
+            return true;
+        }
+
+        Key hotkey = TextWidget.findHotkey(codePoint);
+
+        if (hotkey == null) {
+            return false;
+        }
+
+        for (Widget widget : this.layer.getAllWidgets()) {
+            if (widget.getHotkey() == hotkey && widget.isInteractive()) {
+                return this.activate(widget);
+            }
+        }
+
+        return false;
+    }
+
+    private boolean enter() {
+        Widget current = this.focused;
+
+        if (current != null && current.isInteractive() && current.activate()) {
+            this.layer.getController().reportActivated(current);
+
+            return true;
+        }
+
+        for (Widget widget : this.layer.getAllWidgets()) {
+            if (widget.isDefault() && widget.isInteractive()) {
+                return this.activate(widget);
+            }
+        }
+
+        return false;
+    }
+
+    private boolean escape() {
+        for (Widget widget : this.layer.getAllWidgets()) {
+            if (widget.isCancel() && widget.isInteractive()) {
+                return this.activate(widget);
+            }
+        }
+
+        this.layer.getController().reportCancelled();
+
+        return true;
+    }
+
+    private boolean activate(@NotNull Widget widget) {
+        if (widget.activate()) {
+            this.layer.getController().reportActivated(widget);
+        }
+
+        return true;
+    }
+}

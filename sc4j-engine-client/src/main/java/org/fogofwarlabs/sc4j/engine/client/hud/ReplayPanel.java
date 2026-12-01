@@ -14,8 +14,8 @@ import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Shows the playback of a replay in a HUD rectangle and controls it: the engine default replay panel, which a replay viewer hosts in the
@@ -24,8 +24,10 @@ import java.util.Locale;
  * {@link TickRate}) at the left and the speed (or that the playback is paused or at its end) at the right; below it a bar shows how far the
  * playback is, and a left press on the bar seeks there (not before the playback's tick when it plays forward only). A replay whose inputs
  * decide its end shows the time reached as its end time until it ends. A row of buttons below pauses or plays, slows down ({@code -} on a
- * narrow panel), speeds up ({@code +}) and follows the next player, whose name the last button shows. The hosting {@link Viewer} chooses the
- * speeds, the followed player and how a seek reports a failure.
+ * narrow panel), speeds up ({@code +}) through the speed steps of the playback's {@link SimulationPacer} and follows the next player, whose name
+ * the last button shows. The hosting {@link Viewer} chooses the followed player and how a seek reports a failure. The texts are the engine texts
+ * of the run's locale ({@link HudTexts}), in the theme's {@link HudStyles#TEXT_COLOR} and {@link HudStyles#STAT_COLOR}; the bar is drawn in the
+ * theme's {@link HudStyles#PROGRESS_COLOR}.
  * <p>
  * The panel draws no box of its own: its host draws the theme's queue panel box under it. The buttons are toolkit {@link Button}s in the
  * theme's {@link HudStyles#BUTTON} boxes. Positions are positions of its layer, which for the HUD is the screen.
@@ -64,8 +66,6 @@ public final class ReplayPanel extends Container {
      */
     public static final int NO_BUTTON = -1;
 
-    private static final int STATUS_COLOR = 0xC8D2DCFF;
-    private static final int PROGRESS_COLOR = 0xE0B040FF;
     private static final float PADDING = 6;
     private static final float GAP = 4;
     private static final float BAR_HEIGHT = 8;
@@ -76,16 +76,6 @@ public final class ReplayPanel extends Container {
      * Does what a {@link ReplayPanel} asks of the replay viewer that hosts it.
      */
     public interface Viewer {
-        /**
-         * Plays faster, up to the viewer's highest speed ({@link SimulationPacer#setSpeed}).
-         */
-        void increaseSpeed();
-
-        /**
-         * Plays slower, down to normal speed.
-         */
-        void decreaseSpeed();
-
         /**
          * Seeks the playback to a tick ({@link ReplayPlayer#seek}) and reports a failed seek.
          *
@@ -108,24 +98,35 @@ public final class ReplayPanel extends Container {
     private final @NotNull ReplayPlayer player;
     private final @NotNull Viewer viewer;
     private final @NotNull Font font;
+    private final @NotNull HudTexts texts;
     private final @NotNull TickRate tickRate;
     private final @NotNull StringBuilder text;
+    private final @NotNull List<@NotNull Button> buttons;
+
+    private int shownSpeed;
+    private @NotNull String speedText;
 
     /**
      * Creates a {@link ReplayPanel} instance with its row of buttons.
      *
-     * @param player the player of the replay the panel shows and pauses
+     * @param player the player of the replay the panel shows, pauses and speeds up or slows down
      * @param viewer the viewer that hosts the panel
      * @param font   the font of the texts
+     * @param texts  the engine texts of the run's locale
      */
     // The buttons' listeners call back into the panel only on input, after construction.
     @SuppressWarnings("this-escape")
-    public ReplayPanel(@NotNull ReplayPlayer player, @NotNull Viewer viewer, @NotNull Font font) {
+    public ReplayPanel(@NotNull ReplayPlayer player, @NotNull Viewer viewer, @NotNull Font font, @NotNull HudTexts texts) {
         this.player   = player;
         this.viewer   = viewer;
         this.font     = font;
+        this.texts    = texts;
         this.tickRate = player.getSimulation().getGame().getDefinition().getTickRate();
         this.text     = new StringBuilder();
+        this.buttons  = new ArrayList<>(BUTTON_COUNT);
+
+        this.shownSpeed = 0;
+        this.speedText  = "";
 
         for (int index = 0; index < BUTTON_COUNT; index++) {
             Button button = new Button("");
@@ -135,6 +136,7 @@ public final class ReplayPanel extends Container {
             button.setTextAlignment(TextAlignment.CENTER);
             button.setPressActivated(true);
             button.setListener((ignored, modifiers) -> this.press(pressed));
+            this.buttons.add(button);
             this.add(button);
         }
     }
@@ -261,47 +263,60 @@ public final class ReplayPanel extends Container {
                  .append(GameTimeUtils.format(endTick, this.tickRate));
         this.font.draw(canvas, this.text, left, top, theme.getColor(HudStyles.TEXT_COLOR));
 
-        Locale locale = theme.get(HudStyles.LOCALE);
         String status;
 
         if (this.player.isPaused()) {
-            status = HudText.REPLAY_PAUSED.get(locale);
+            status = this.texts.get(HudText.REPLAY_PAUSED);
         } else if (this.player.isFinished()) {
-            status = HudText.REPLAY_END.get(locale);
+            status = this.texts.get(HudText.REPLAY_END);
         } else {
-            status = HudText.REPLAY_SPEED.format(locale, pacer.getSpeed());
+            status = this.findSpeedText(pacer.getSpeed());
         }
 
-        this.font.draw(canvas, status, right - this.font.measure(status), top, STATUS_COLOR);
+        this.font.draw(canvas, status, right - this.font.measure(status), top, theme.getColor(HudStyles.STAT_COLOR));
         theme.get(HudStyles.STATUS_BAR).draw(canvas, left, y + this.getBarTop(), right - left, BAR_HEIGHT,
-                                             tick, Math.max(endTick, 1), PROGRESS_COLOR);
+                                             tick, Math.max(endTick, 1), theme.getColor(HudStyles.PROGRESS_COLOR));
         canvas.setClip(0, 0, -1, -1);
 
         this.placeButtons();
-        this.updateLabels(locale);
+        this.updateLabels();
+    }
+
+    /**
+     * Returns the text of a speed, formatted again only when the speed changed since the last call.
+     */
+    private @NotNull String findSpeedText(int speed) {
+        if (speed != this.shownSpeed) {
+            this.shownSpeed = speed;
+            this.speedText  = this.texts.format(HudText.REPLAY_SPEED, speed);
+        }
+
+        return this.speedText;
     }
 
     private void press(int button) {
+        SimulationPacer pacer = this.player.getPacer();
+
         switch (button) {
             case PAUSE_BUTTON -> this.player.setPaused(!this.player.isPaused());
-            case SLOWER_BUTTON -> this.viewer.decreaseSpeed();
-            case FASTER_BUTTON -> this.viewer.increaseSpeed();
+            case SLOWER_BUTTON -> pacer.decreaseSpeed();
+            case FASTER_BUTTON -> pacer.increaseSpeed();
             default -> this.viewer.viewNextPlayer();
         }
     }
 
-    private void updateLabels(@NotNull Locale locale) {
-        List<Widget> buttons = this.getChildren();
+    private void updateLabels() {
+        List<Button> shown = this.buttons;
         float buttonWidth = this.getButtonWidth();
-        String slower = HudText.REPLAY_SLOWER.get(locale);
-        String faster = HudText.REPLAY_FASTER.get(locale);
+        String slower = this.texts.get(HudText.REPLAY_SLOWER);
+        String faster = this.texts.get(HudText.REPLAY_FASTER);
         boolean wide = this.font.measure(slower) + 2 * BUTTON_MARGIN <= buttonWidth;
         boolean fasterWide = this.font.measure(faster) + 2 * BUTTON_MARGIN <= buttonWidth;
 
-        buttons.get(PAUSE_BUTTON).setText((this.player.isPaused() ? HudText.REPLAY_PLAY : HudText.REPLAY_PAUSE).get(locale));
-        buttons.get(SLOWER_BUTTON).setText(wide ? slower : SLOWER_SHORT_LABEL);
-        buttons.get(FASTER_BUTTON).setText(fasterWide ? faster : FASTER_SHORT_LABEL);
-        buttons.get(PLAYER_BUTTON).setText(this.viewer.getViewedPlayerName());
+        shown.get(PAUSE_BUTTON).setText(this.texts.get(this.player.isPaused() ? HudText.REPLAY_PLAY : HudText.REPLAY_PAUSE));
+        shown.get(SLOWER_BUTTON).setText(wide ? slower : SLOWER_SHORT_LABEL);
+        shown.get(FASTER_BUTTON).setText(fasterWide ? faster : FASTER_SHORT_LABEL);
+        shown.get(PLAYER_BUTTON).setText(this.viewer.getViewedPlayerName());
     }
 
     private void placeButtons() {

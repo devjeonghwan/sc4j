@@ -121,19 +121,19 @@ public final class ResearchAction implements CommandAction {
 
 
     /**
-     * Submits the action's commands. A targeted action is still the waiting action of the translator's {@link TargetingMode} while it is
+     * Submits the action's commands. A targeted action is still the waiting action of the issuer's {@link TargetingMode} while it is
      * issued; it may refuse the target (for example a place a building cannot stand on), and then it keeps waiting for another.
      * <p>
      * Submits one research command for the first selected unit of the local player that may research it now.
      *
-     * @param translator the translator: the local player, the selection and the command sink
+     * @param issuer the issuer: the local player, the selection and the command sink
      * @param target     the target the player pointed at, or {@code null} for an action without a target
      * @param queued     whether the commands queue after the units' current orders (Shift held)
      * @return {@code true} if the action ran, {@code false} if no selected unit may research it
      */
     @Override
-    public boolean issue(@NotNull CommandTranslator translator, @Nullable CommandTarget target, boolean queued) {
-        Unit producer = ActorCheckUtils.findActor(translator, this.check);
+    public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {
+        Unit producer = ActorCheckUtils.findActor(issuer, this.check);
         ResearchTechCommandType techCommand = this.techCommandType;
         TechType researchedTech = this.tech;
         ResearchUpgradeCommandType upgradeCommand = this.upgradeCommandType;
@@ -144,27 +144,27 @@ public final class ResearchAction implements CommandAction {
         }
 
         if (techCommand != null && researchedTech != null) {
-            translator.submit(techCommand, techCommand.create(this.game, producer, researchedTech));
+            issuer.submit(techCommand, techCommand.create(this.game, producer, researchedTech));
         } else if (upgradeCommand != null && researchedUpgrade != null) {
-            translator.submit(upgradeCommand, upgradeCommand.create(this.game, producer, researchedUpgrade));
+            issuer.submit(upgradeCommand, upgradeCommand.create(this.game, producer, researchedUpgrade));
         }
 
         return true;
     }
 
     /**
-     * Finds why the action cannot run now for the translator's player and selection, for example a missing requirement or resource: the verdict
+     * Finds why the action cannot run now for the issuer's player and selection, for example a missing requirement or resource: the verdict
      * of the game's rules.
      * <p>
      * Without a selected unit that may research it now, the verdict of the first selected unit of the player that could research it later, else
      * of the first selected unit of the player.
      *
-     * @param translator the translator: the local player and the selection
+     * @param issuer the issuer: the local player and the selection
      * @return the refused verdict, or {@code null} if the action may run
      */
     @Override
-    public @Nullable ActionVerdict findRefusal(@NotNull CommandTranslator translator) {
-        return ActorCheckUtils.findRefusal(translator, this.check);
+    public @Nullable ActionVerdict findRefusal(@NotNull CommandIssuer issuer) {
+        return ActorCheckUtils.findRefusal(issuer, this.check);
     }
 
     /**

@@ -80,12 +80,12 @@ final class OrderActionTest {
         Unit second = this.createUnit(game);
         OrderedSelection selection = new OrderedSelection(CAPACITY);
         ExecutingSink sink = new ExecutingSink(game);
-        CommandTranslator translator = new CommandTranslator(game.getPlayer(0), sink, selection, new KeyBindingTable<>(), (x, y) -> null);
+        CommandIssuer issuer = new CommandIssuer(game.getPlayer(0), sink, selection, new KeyBindingTable<>(), (x, y) -> null);
         OrderAction moveAction = new OrderAction(game, this.commands, this.move, true);
 
         selection.select(first);
         selection.add(second);
-        moveAction.issue(translator, CommandTarget.at(TARGET_X, TARGET_Y), false);
+        moveAction.issue(issuer, CommandTarget.at(TARGET_X, TARGET_Y), false);
 
         Assertions.assertEquals(2, sink.count);
         Assertions.assertSame(this.move, game.getSystem(OrderSystem.KEY).getOrderType(first));
@@ -96,9 +96,10 @@ final class OrderActionTest {
         Assertions.assertSame(this.move, moveAction.getOrderType());
 
         selection.select(first);
-        new OrderAction(game, this.commands, this.move, false).issue(translator, null, false);
+        new OrderAction(game, this.commands, this.move, false).issue(issuer, null, false);
 
-        Assertions.assertEquals(first.getPositionX(), game.getSystem(OrderSystem.KEY).getOrderTargetX(first), "an order without a target goes to the unit's position");
+        Assertions.assertEquals(first.getPositionX(), game.getSystem(OrderSystem.KEY).getOrderTargetX(first),
+                                "an order without a target goes to the unit's position");
         Assertions.assertEquals(TARGET_X, game.getSystem(OrderSystem.KEY).getOrderTargetX(second));
     }
 
@@ -115,10 +116,10 @@ final class OrderActionTest {
                 submitted[0] = (IssueOrderCommand) command;
             }
         };
-        CommandTranslator translator = new CommandTranslator(game.getPlayer(0), sink, selection, new KeyBindingTable<>(), (x, y) -> null);
+        CommandIssuer issuer = new CommandIssuer(game.getPlayer(0), sink, selection, new KeyBindingTable<>(), (x, y) -> null);
 
         selection.select(unit);
-        new OrderAction(game, this.commands, this.move, true).issue(translator, CommandTarget.of(target), true);
+        new OrderAction(game, this.commands, this.move, true).issue(issuer, CommandTarget.of(target), true);
 
         Assertions.assertNotNull(submitted[0]);
         Assertions.assertEquals(game.getPool(Unit.KIND).createRef(unit), submitted[0].getUnit());
@@ -134,16 +135,16 @@ final class OrderActionTest {
         Unit target = this.createUnit(game);
         OrderedSelection selection = new OrderedSelection(CAPACITY);
         ExecutingSink sink = new ExecutingSink(game);
-        CommandTranslator translator = new CommandTranslator(game.getPlayer(0), sink, selection, new KeyBindingTable<>(), (x, y) -> null);
+        CommandIssuer issuer = new CommandIssuer(game.getPlayer(0), sink, selection, new KeyBindingTable<>(), (x, y) -> null);
         OrderAction attackAction = new OrderAction(game, this.commands, this.attack, this.attackMove, true);
 
         selection.select(unit);
-        attackAction.issue(translator, CommandTarget.at(TARGET_X, TARGET_Y), false);
+        attackAction.issue(issuer, CommandTarget.at(TARGET_X, TARGET_Y), false);
 
         Assertions.assertSame(this.attackMove, game.getSystem(OrderSystem.KEY).getOrderType(unit), "an attack on the ground is an attack-move");
         Assertions.assertEquals(TARGET_X, game.getSystem(OrderSystem.KEY).getOrderTargetX(unit));
 
-        attackAction.issue(translator, CommandTarget.of(target), false);
+        attackAction.issue(issuer, CommandTarget.of(target), false);
 
         Assertions.assertSame(this.attack, game.getSystem(OrderSystem.KEY).getOrderType(unit), "an attack on a unit attacks it");
         Assertions.assertSame(target, game.getSystem(OrderSystem.KEY).getOrderTargetUnit(unit));

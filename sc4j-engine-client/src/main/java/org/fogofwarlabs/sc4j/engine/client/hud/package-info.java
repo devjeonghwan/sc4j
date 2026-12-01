@@ -12,8 +12,8 @@
  * {@link org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys}), and the {@link org.fogofwarlabs.sc4j.engine.client.hud.WaitingDialog} layer.
  * Their look is the theme's {@link org.fogofwarlabs.sc4j.engine.client.hud.HudStyles} keys and the skins of the panels; their pictures come from an
  * {@link org.fogofwarlabs.sc4j.engine.client.ui.theme.IconCatalog} by the {@link org.fogofwarlabs.sc4j.engine.client.hud.HudIcons} kinds, their
- * engine texts from the {@link org.fogofwarlabs.sc4j.engine.client.hud.HudText} catalog in the theme's locale. They read the game through a
- * {@link org.fogofwarlabs.sc4j.engine.client.view.GameView}, show the verdicts of the game's rules and issue commands through the
- * {@link org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator}.
+ * engine texts from the {@link org.fogofwarlabs.sc4j.engine.client.hud.HudText} catalog in the run's locale
+ * ({@link org.fogofwarlabs.sc4j.engine.client.hud.HudTexts}). They read the game through a {@link org.fogofwarlabs.sc4j.engine.client.view.GameView},
+ * show the verdicts of the game's rules and issue commands through the {@link org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer}.
  */
 package org.fogofwarlabs.sc4j.engine.client.hud;

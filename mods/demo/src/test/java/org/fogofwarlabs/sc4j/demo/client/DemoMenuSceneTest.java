@@ -2,8 +2,9 @@ package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
 import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
-import org.fogofwarlabs.sc4j.engine.client.app.ClientScene;
-import org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene;
+import org.fogofwarlabs.sc4j.engine.app.AppTexts;
+import org.fogofwarlabs.sc4j.engine.app.ClientScene;
+import org.fogofwarlabs.sc4j.engine.app.GameFileListScene;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.ui.Label;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
@@ -17,6 +18,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Locale;
 
 /**
  * Tests that every menu screen and the options popup of the demo show their dialogs whole at window sizes from 1280x720 to 2560x1440 and display
@@ -56,7 +58,8 @@ final class DemoMenuSceneTest {
 
             DemoDialogAssert.assertShownWhole(scenario.getClient(), setup.requireLayer(), "the game setup");
 
-            GameFileListScene replays = show(scenario, GameFileListScene.createReplayList("Replays", demo.getTheme(), DemoRules.TICK_RATE, menu));
+            GameFileListScene replays = show(scenario, GameFileListScene.createReplayList(demo.getTheme(), new AppTexts(Locale.ENGLISH),
+                                                                                          DemoRules.TICK_RATE, menu));
 
             DemoDialogAssert.assertShownWhole(scenario.getClient(), replays.getLayer(), "the replay list");
 

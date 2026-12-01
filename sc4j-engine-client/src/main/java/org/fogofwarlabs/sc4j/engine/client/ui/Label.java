@@ -9,7 +9,7 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Shows a one-line text the user cannot edit, aligned as its text alignment says. Its look is the theme's {@link #SKIN}.
  */
-public class Label extends Widget {
+public class Label extends TextWidget {
     /**
      * The look of labels.
      */

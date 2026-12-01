@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Tests the engine default selection panel: one unit shows its name across the top and its hit points, armour, weapon damage and kills, its
@@ -69,6 +70,7 @@ final class SelectionPanelTest {
     private static final int MINE_DISTANCE = 40;
     private static final @NotNull String SPEARMAN = "spearman";
     private static final @NotNull String MOVING_TO = "Moving to";
+    private static final @NotNull HudTexts TEXTS = new HudTexts(Locale.ENGLISH);
 
     /**
      * Keeps every drawn line with its position and measures each character as one width.
@@ -118,7 +120,7 @@ final class SelectionPanelTest {
 
     private static @NotNull SelectionPanel createPanel(@NotNull GameView view, @NotNull OrderedSelection selection, @NotNull Font font,
                                                        float width) {
-        SelectionPanel panel = new SelectionPanel(view, selection, font, type -> type.getId().getName());
+        SelectionPanel panel = new SelectionPanel(view, selection, font, type -> type.getId().getName(), TEXTS);
 
         panel.setBounds(PANEL_LEFT, PANEL_TOP, width, PANEL_HEIGHT);
 
@@ -180,13 +182,15 @@ final class SelectionPanelTest {
         Assertions.assertArrayEquals(new float[]{PANEL_LEFT + PADDING, PANEL_TOP + PADDING}, font.positions.getFirst(),
                                      "the name is at the top left");
         Assertions.assertTrue(font.lines.contains(hitPoints + "/" + hitPoints), font.lines.toString());
-        Assertions.assertTrue(font.lines.contains("Armor " + game.getContent().getTable(UnitType.KIND).get(UnitProperties.ARMOR, spearmanType)), font.lines.toString());
-        Assertions.assertTrue(font.lines.contains("Damage " + game.getContent().getTable(WeaponType.KIND).get(WeaponProperties.DAMAGE, weapon) + "   Kills 1"),
+        Assertions.assertTrue(font.lines.contains("Armor " + game.getContent().getTable(UnitType.KIND).get(UnitProperties.ARMOR, spearmanType)),
+                              font.lines.toString());
+        Assertions.assertTrue(font.lines.contains("Damage " + game.getContent().getTable(WeaponType.KIND).get(WeaponProperties.DAMAGE, weapon) +
+                                                  "   Kills 1"),
                               "the damage line counts the kill: " + font.lines);
     }
 
     @Test
-    void one_selected_worker_shows_its_order_with_the_target_and_the_gold_it_carries_beside_or_under_its_stats() throws IOException {
+    void one_selected_worker_shows_its_order_with_the_target_and_its_carried_gold_beside_or_under_its_stats() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         SkirmishScenario content = skirmish.getScenario();
         Game game = skirmish.getSession().getGame();
@@ -432,7 +436,7 @@ final class SelectionPanelTest {
         RecordingFont font = new RecordingFont();
         String longName = "keeper of the long and winding road through the hills";
         SelectionPanel panel = new SelectionPanel(skirmish.getView(), selection, font,
-                                                  type -> type instanceof UnitType ? longName : type.getId().getName());
+                                                  type -> type instanceof UnitType ? longName : type.getId().getName(), TEXTS);
 
         panel.setBounds(PANEL_LEFT, PANEL_TOP, WIDE_PANEL_WIDTH, PANEL_HEIGHT);
         selection.select(group);

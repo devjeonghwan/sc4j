@@ -15,24 +15,20 @@ import java.util.function.Predicate;
 
 /**
  * Keeps the local player's selection of a game screen: the {@link OrderedSelection}, the {@link WorldPicker} that finds units and targets under
- * the pointer through the camera, and the {@link SelectionBox} that selects by press or drag. At every update it drops selected units that left
- * the game (dying or removed, {@link Unit#isInGame()}) or the map, or that the local player no longer sees ({@link #update}).
+ * the pointer through the camera, and the {@link SelectionBox} that selects by press or drag. The selection holds any number of units until the
+ * game sets a capacity ({@link OrderedSelection#setCapacity}). At every update it drops selected units that left the game (dying or removed,
+ * {@link Unit#isInGame()}) or the map, or that the local player no longer sees ({@link #update}).
  */
 public final class ScreenSelection {
-    /**
-     * The number of selected units the screen's selection holds at most.
-     */
-    public static final int DEFAULT_CAPACITY = 24;
-
     private final @NotNull GameView view;
     private final @NotNull OrderedSelection selection;
     private final @NotNull WorldPicker picker;
     private final @NotNull SelectionBox box;
 
-    private final @NotNull Predicate<Unit> keptUnits;
+    private final @NotNull Predicate<@NotNull Unit> keptUnits;
 
     /**
-     * Creates a {@link ScreenSelection} instance with an empty selection of {@link #DEFAULT_CAPACITY} units.
+     * Creates a {@link ScreenSelection} instance with an empty selection of {@link OrderedSelection#UNBOUNDED_CAPACITY}.
      *
      * @param view    the game view
      * @param camera  the camera of the world view
@@ -40,7 +36,7 @@ public final class ScreenSelection {
      */
     public ScreenSelection(@NotNull GameView view, @NotNull Camera camera, @NotNull PointerCapture capture) {
         this.view      = view;
-        this.selection = new OrderedSelection(DEFAULT_CAPACITY);
+        this.selection = new OrderedSelection(OrderedSelection.UNBOUNDED_CAPACITY);
         this.picker    = new WorldPicker(view, camera);
         this.box       = new SelectionBox(view, this.picker, this.selection, capture);
 

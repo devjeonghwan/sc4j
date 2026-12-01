@@ -123,11 +123,12 @@ final class MinimapTest {
 
         Assertions.assertEquals(1, minimap.getPings().getFrame(0));
 
-        minimap.addPing(PING_X, PING_Y, new Player(1));
+        Player pinging = new Player(1);
 
-        Assertions.assertTrue(minimap.getPings().isPlayerColor(1), "a player's ping shows the player's colour");
-        Assertions.assertEquals(1, minimap.getPings().getColor(1));
-        Assertions.assertFalse(minimap.getPings().isPlayerColor(0));
+        minimap.addPing(PING_X, PING_Y, pinging);
+
+        Assertions.assertSame(pinging, minimap.getPings().findPlayer(1), "a player's ping shows the player's colour");
+        Assertions.assertNull(minimap.getPings().findPlayer(0));
 
         minimap.update(Minimap.DEFAULT_PING_FRAME_INTERVAL * Minimap.DEFAULT_PING_FRAMES);
 

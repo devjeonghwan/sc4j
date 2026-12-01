@@ -39,10 +39,10 @@ public final class Console {
     private static final long MAXIMUM_LINE_AGE = Long.MAX_VALUE / 2;
 
     private final @NotNull ConsoleCommandRegistry registry;
-    private final @NotNull Consumer<String> chat;
+    private final @NotNull Consumer<@NotNull String> chat;
     private final int maximumLines;
 
-    private final @NotNull Deque<String> lines;
+    private final @NotNull Deque<@NotNull String> lines;
     private final long @NotNull [] ages;
     private final @NotNull StringBuilder input;
     private boolean open;

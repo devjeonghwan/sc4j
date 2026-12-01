@@ -119,7 +119,7 @@ final class StandardGameViewTest {
         Assertions.assertEquals(MAP_SIZE, view.getMapHeight());
         Assertions.assertSame(scenario.getWardens(), view.getPlayerView(local).getFaction());
         Assertions.assertNull(view.getPlayerView(view.getPlayers().get(2)).getFaction());
-        Assertions.assertEquals(SkirmishSessionScenario.TEAM_COLORS[SkirmishSessionScenario.LOCAL_SLOT], view.getPlayerView(local).getColor());
+        Assertions.assertEquals(SkirmishSessionScenario.TEAM_COLORS.get(SkirmishSessionScenario.LOCAL_SLOT), view.getPlayerView(local).getColor());
         Assertions.assertEquals(SkirmishScenario.START_GOLD, view.getResourceAmount(local, scenario.getGold()));
 
         Unit scout = view.findUnitAt(SCOUT_X, SCOUT_Y);
@@ -159,7 +159,7 @@ final class StandardGameViewTest {
         Game game = createDefaultGame(post);
         Player local = game.getPlayer(0);
         Unit unit = SkirmishScenario.spawnUnit(game, local, post, SCOUT_X, SCOUT_Y);
-        GameView view = new StandardGameView.Builder(game).setLocalPlayer(local).setResourceKinds(List.of()).setTeamColors(new int[]{0}).build();
+        GameView view = new StandardGameView.Builder(game).setLocalPlayer(local).setResourceKinds(List.of()).setTeamColors(List.of(0)).build();
 
         Assertions.assertNotNull(unit);
 

@@ -172,8 +172,8 @@ public final class ChatLogBox extends Widget {
         int lastRow = this.rows.size() - this.scrolledRows;
         int firstRow = Math.max(0, lastRow - this.visibleRows);
 
-        drawFieldBackground(canvas, theme, x, y, width, height);
-        drawFieldOutline(canvas, theme, x, y, width, height, false);
+        FieldSkinUtils.drawBackground(canvas, theme, x, y, width, height);
+        FieldSkinUtils.drawOutline(canvas, theme, x, y, width, height, false);
         canvas.setClip((int) x, (int) y, (int) width, (int) height);
 
         for (int row = firstRow; row < lastRow; row++) {

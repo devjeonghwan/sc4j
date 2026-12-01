@@ -67,6 +67,16 @@ public final class ConstructAction implements CommandAction {
     }
 
     /**
+     * Finds the building whose site the action waits for, so that the screen shows its footprint under the pointer while the action waits.
+     *
+     * @return the building type to construct
+     */
+    @Override
+    public @NotNull UnitType findPlacementType() {
+        return this.buildingType;
+    }
+
+    /**
      * Returns the resources the action spends.
      *
      * @return the cost of the building type in the game's construction system
@@ -88,44 +98,44 @@ public final class ConstructAction implements CommandAction {
 
 
     /**
-     * Submits the action's commands. A targeted action is still the waiting action of the translator's {@link TargetingMode} while it is
+     * Submits the action's commands. A targeted action is still the waiting action of the issuer's {@link TargetingMode} while it is
      * issued; it may refuse the target (for example a place a building cannot stand on), and then it keeps waiting for another.
      * <p>
      * Submits one construction command at the target's position for the first selected unit of the local player that may construct the type
      * now.
      *
-     * @param translator the translator: the local player, the selection and the command sink
+     * @param issuer the issuer: the local player, the selection and the command sink
      * @param target     the target the player pointed at, or {@code null} for an action without a target
      * @param queued     whether the commands queue after the units' current orders (Shift held)
      * @return {@code true} if the action took the target, {@code false} if it refused it: here without target or without a unit that may
      *         construct the type
      */
     @Override
-    public boolean issue(@NotNull CommandTranslator translator, @Nullable CommandTarget target, boolean queued) {
-        Unit worker = ActorCheckUtils.findActor(translator, this.check);
+    public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {
+        Unit worker = ActorCheckUtils.findActor(issuer, this.check);
 
         if (target == null || worker == null) {
             return false;
         }
 
-        translator.submit(this.commandType, this.commandType.create(this.game, worker, this.buildingType, target.getX(), target.getY()));
+        issuer.submit(this.commandType, this.commandType.create(this.game, worker, this.buildingType, target.getX(), target.getY()));
 
         return true;
     }
 
     /**
-     * Finds why the action cannot run now for the translator's player and selection, for example a missing requirement or resource: the verdict
+     * Finds why the action cannot run now for the issuer's player and selection, for example a missing requirement or resource: the verdict
      * of the game's rules.
      * <p>
      * Without a selected unit that may construct the type now, the verdict of the first selected unit of the player that could construct it
      * later, else of the first selected unit of the player.
      *
-     * @param translator the translator: the local player and the selection
+     * @param issuer the issuer: the local player and the selection
      * @return the refused verdict, or {@code null} if the action may run
      */
     @Override
-    public @Nullable ActionVerdict findRefusal(@NotNull CommandTranslator translator) {
-        return ActorCheckUtils.findRefusal(translator, this.check);
+    public @Nullable ActionVerdict findRefusal(@NotNull CommandIssuer issuer) {
+        return ActorCheckUtils.findRefusal(issuer, this.check);
     }
 
     /**

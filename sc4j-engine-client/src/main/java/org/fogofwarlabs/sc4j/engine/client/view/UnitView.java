@@ -13,7 +13,7 @@ import org.jetbrains.annotations.Nullable;
  * Reads the state of one unit for the client, without a way to change it: the core every unit has (type, owner, position, bounds, current order
  * and its target, heading, motion, visual) and the facets of the game's systems ({@link #find}), present only while the unit has them: combat,
  * production queue, research, construction, rally point, resources ({@link UnitFacets}) and a game's own facets. A view reads the unit at each
- * call, so it stays current while the game runs. The engine default is {@link StandardUnitView}.
+ * call, so it stays current while the game runs. The engine default is the unit view of {@link StandardGameView}.
  */
 public interface UnitView {
     /**

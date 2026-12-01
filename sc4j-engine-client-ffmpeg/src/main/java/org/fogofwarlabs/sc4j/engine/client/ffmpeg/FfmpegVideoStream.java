@@ -149,9 +149,9 @@ final class FfmpegVideoStream implements VideoStream {
     private @Nullable AVCodecContext audioCodec;
 
     private final byte @NotNull [] data;
-    private int position;
     private final long streamIdentifier;
     private final @NotNull LongPointer opaque;
+    private int position;
 
     private final @NotNull Deque<AVPacket> videoPackets;
     private final @NotNull ByteArrayOutputStream audioSamples;
@@ -189,9 +189,9 @@ final class FfmpegVideoStream implements VideoStream {
         this.audioCodec = null;
 
         this.data             = clip;
-        this.position         = 0;
         this.streamIdentifier = NEXT_STREAM_IDENTIFIER.getAndIncrement();
         this.opaque           = new LongPointer(1);
+        this.position         = 0;
         this.opaque.put(this.streamIdentifier);
 
         STREAMS.put(this.streamIdentifier, this);
@@ -336,7 +336,8 @@ final class FfmpegVideoStream implements VideoStream {
     }
 
     /**
-     * @return the presentation time of the frame last returned by {@link #readNextFrame} or {@link #readNextLoopedFrame} in milliseconds, or {@code -1} if the frame has none
+     * @return the presentation time of the frame last returned by {@link #readNextFrame} or {@link #readNextLoopedFrame} in milliseconds, or
+     *         {@code -1} if the frame has none
      */
     @Override
     public long getLastFrameMilliseconds() {

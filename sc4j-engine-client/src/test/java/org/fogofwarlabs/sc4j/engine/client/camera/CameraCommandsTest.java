@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.camera;
 
+import org.fogofwarlabs.sc4j.engine.client.camera.scripted.LinearScrollStepTable;
+import org.fogofwarlabs.sc4j.engine.client.camera.scripted.SteppedScrollRate;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.junit.jupiter.api.Assertions;
@@ -9,7 +11,7 @@ import java.util.List;
 
 /**
  * Tests the engine camera slash commands: {@code /zoom} and {@code /camera} change the camera, {@code /edgescroll} and {@code /keyscroll} its
- * scroll and continuous rate, and all are listed with their help.
+ * scroll and continuous rate (the speed of another rate stays the game's), and all are listed with their help.
  */
 final class CameraCommandsTest {
     private static final int MAP_SIZE = 2000;
@@ -18,6 +20,7 @@ final class CameraCommandsTest {
     private static final float DELTA = 0.001f;
     private static final int PAGE_LINES = 100;
     private static final float KEY_SCROLL_SPEED = 1500;
+    private static final int STEP_ROWS = 5;
 
     @Test
     void register_should_add_camera_commands_that_change_the_camera() {
@@ -27,7 +30,7 @@ final class CameraCommandsTest {
         ConsoleCommandRegistry registry = new ConsoleCommandRegistry(PAGE_LINES);
 
         camera.setScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT);
-        new CameraCommands(camera, scroll, rate).register(registry);
+        new CameraCommands(camera, scroll).register(registry);
 
         Assertions.assertEquals("Zoom 150%, limits 50% to 200%.", registry.run("/zoom 150"));
         Assertions.assertEquals("Zoom 100%, limits 50% to 200%.", registry.run("/zoom reset"));
@@ -50,5 +53,20 @@ final class CameraCommandsTest {
 
         Assertions.assertTrue(help.stream().anyMatch(line -> line.contains("limits <minimum> <maximum>")), String.join("\n", help));
         Assertions.assertTrue(registry.getHelpLines().stream().anyMatch(line -> line.startsWith("/edgescroll")));
+    }
+
+    @Test
+    void scroll_speed_commands_keep_the_speed_of_a_stepped_rate() {
+        Camera camera = new Camera(new SquareProjection(), MAP_SIZE, MAP_SIZE);
+        SteppedScrollRate rate = new SteppedScrollRate(new LinearScrollStepTable(STEP_ROWS, STEP_ROWS));
+        CameraScroll scroll = new CameraScroll(CameraScroll.DEFAULT_EDGE_WIDTH, rate);
+        ConsoleCommandRegistry registry = new ConsoleCommandRegistry(PAGE_LINES);
+
+        new CameraCommands(camera, scroll).register(registry);
+
+        Assertions.assertEquals("Key scrolling on.", registry.run("/keyscroll"));
+        Assertions.assertEquals("The game sets the scroll speed.", registry.run("/keyscroll 1500"));
+        Assertions.assertEquals("Edge scrolling off within 4 px of an edge.", registry.run("/edgescroll off"));
+        Assertions.assertEquals("The game sets the scroll speed.", registry.run("/edgescroll 600"));
     }
 }

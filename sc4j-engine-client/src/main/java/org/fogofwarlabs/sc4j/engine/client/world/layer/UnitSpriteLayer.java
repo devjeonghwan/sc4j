@@ -125,8 +125,7 @@ public final class UnitSpriteLayer implements WorldLayer, PlacementGhost, AutoCl
 
             SpriteSheet drawn = sprite.getSheets().find(pixelsPerUnit);
 
-            this.canvas.drawTexture(this.textures.getTexture(drawn, frameIndex, this.view.getPlayerView(owner).getColor()),
-                                    left, top, width, height, OPAQUE_WHITE);
+            this.textures.draw(drawn, frameIndex, this.view.getPlayerView(owner).getColor(), left, top, width, height, OPAQUE_WHITE);
         }
     }
 
@@ -166,8 +165,8 @@ public final class UnitSpriteLayer implements WorldLayer, PlacementGhost, AutoCl
         float top = viewport.toScreenY(projection.toProjectedY(x, y) - sheet.getAnchorY() + frame.getY());
         SpriteSheet drawn = sprite.getSheets().find(this.canvas.getPixelScale() * zoom);
 
-        this.canvas.drawTexture(this.textures.getTexture(drawn, frameIndex, this.view.getPlayerView(owner).getColor()),
-                                left, top, frame.getWidth() * zoom, frame.getHeight() * zoom, color);
+        this.textures.draw(drawn, frameIndex, this.view.getPlayerView(owner).getColor(), left, top, frame.getWidth() * zoom,
+                           frame.getHeight() * zoom, color);
     }
 
     /**

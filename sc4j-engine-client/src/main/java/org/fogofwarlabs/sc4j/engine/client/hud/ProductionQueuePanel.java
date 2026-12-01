@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.hud;
 
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.command.CancelAction;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator;
+import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
@@ -42,17 +42,16 @@ import java.util.List;
  * centred in the panel's height: a building under construction shows one slot with its own type, a research one slot with the researched tech or
  * upgrade, a queue the slots of its capacity with an entry's unit type each. The bar, as wide as the rows, shows the progress of the construction,
  * the research or the queue's front entry. A front entry that waits ({@link ProductionView#getWaitingVerdict}) shows unavailable over the waiting
- * bar. The hovered filled slot shows a {@link Tooltip} with its type's name and, while it waits, the refused verdict in the theme's locale. A left
+ * bar. The hovered filled slot shows a {@link Tooltip} with its type's name and, while it waits, the refused verdict in the run's locale. A left
  * press on a filled slot cancels it through the {@link CancelAction} ({@link #setCancelAction}): the entry, the construction or the research; the
- * panel binds its slots through its layer's {@link org.fogofwarlabs.sc4j.engine.client.ui.DialogController}. Empty slots are disabled buttons.
+ * panel binds its slots through its layer's {@link org.fogofwarlabs.sc4j.engine.client.ui.LayerController}. Empty slots are disabled buttons.
  * <p>
  * The panel draws no box of its own, so the box under it (the HUD's queue region) shows through. The icon is the theme's catalog's ({@link
  * HudStyles#ICONS}) unit, tech or upgrade icon, else for a unit type its portrait in the owner's team colour ({@link HudIcons#PORTRAIT}), else the
- * type's name. Positions are positions of its layer, which for the HUD is the screen.
+ * type's name. The bar takes the theme's {@link HudStyles#PROGRESS_COLOR} over its empty colour, or over {@link HudStyles#WAITING_BAR_COLOR}
+ * while the entry waits. Positions are positions of its layer, which for the HUD is the screen.
  */
 public final class ProductionQueuePanel extends Container {
-    private static final int PROGRESS_COLOR = 0xE0B040FF;
-    private static final int WAITING_BAR_COLOR = 0x802018FF;
     private static final float PADDING = 6;
     private static final float SLOT_GAP = 4;
     private static final float BAR_HEIGHT = 8;
@@ -147,8 +146,9 @@ public final class ProductionQueuePanel extends Container {
 
     private final @NotNull GameView view;
     private final @NotNull OrderedSelection selection;
-    private final @NotNull CommandTranslator translator;
+    private final @NotNull CommandIssuer issuer;
     private final @NotNull ContentNames names;
+    private final @NotNull HudTexts texts;
     private final @NotNull Tooltip tooltip;
 
     private @Nullable CancelAction cancelAction;
@@ -163,16 +163,18 @@ public final class ProductionQueuePanel extends Container {
      *
      * @param view       the game view
      * @param selection  the local player's selection
-     * @param translator the translator the slots cancel through
+     * @param issuer the issuer the slots cancel through
      * @param font       the font of the tooltip
      * @param names      the shown names of the content
+     * @param texts      the engine texts of the run's locale, for the refusals
      */
-    public ProductionQueuePanel(@NotNull GameView view, @NotNull OrderedSelection selection, @NotNull CommandTranslator translator, @NotNull Font font,
-                                @NotNull ContentNames names) {
+    public ProductionQueuePanel(@NotNull GameView view, @NotNull OrderedSelection selection, @NotNull CommandIssuer issuer, @NotNull Font font,
+                                @NotNull ContentNames names, @NotNull HudTexts texts) {
         this.view       = view;
         this.selection  = selection;
-        this.translator = translator;
+        this.issuer = issuer;
         this.names      = names;
+        this.texts      = texts;
         this.tooltip    = new Tooltip(font);
 
         this.cancelAction = null;
@@ -290,9 +292,10 @@ public final class ProductionQueuePanel extends Container {
 
         StatusBar bar = theme.get(HudStyles.STATUS_BAR);
         float barTop = y + this.getGridTop() + this.getGridHeight() + BAR_GAP;
-        int emptyColor = isWaiting(unit, making) ? WAITING_BAR_COLOR : bar.getEmptyColor();
+        int emptyColor = isWaiting(unit, making) ? theme.getColor(HudStyles.WAITING_BAR_COLOR) : bar.getEmptyColor();
+        int progressColor = theme.getColor(HudStyles.PROGRESS_COLOR);
 
-        bar.drawProgress(canvas, x + PADDING, barTop, this.getGridWidth(), BAR_HEIGHT, findProgress(unit, making), PROGRESS_COLOR, emptyColor);
+        bar.drawProgress(canvas, x + PADDING, barTop, this.getGridWidth(), BAR_HEIGHT, findProgress(unit, making), progressColor, emptyColor);
     }
 
     /**
@@ -333,7 +336,7 @@ public final class ProductionQueuePanel extends Container {
             }
 
             if (!waiting.isAllowed()) {
-                shown.addLine(HudText.describe(waiting, theme.get(HudStyles.LOCALE), this.names), theme.getColor(HudStyles.REFUSAL_COLOR));
+                shown.addLine(this.texts.describe(waiting, this.names), theme.getColor(HudStyles.REFUSAL_COLOR));
             }
 
             shown.draw(canvas, theme, x + button.getX(), y);
@@ -416,9 +419,9 @@ public final class ProductionQueuePanel extends Container {
         }
 
         if (making == Making.RESEARCH) {
-            action.cancelResearch(this.translator, unit.getUnit());
+            action.cancelResearch(this.issuer, unit.getUnit());
         } else {
-            action.cancelSlot(this.translator, unit.getUnit(), slot);
+            action.cancelSlot(this.issuer, unit.getUnit(), slot);
         }
     }
 

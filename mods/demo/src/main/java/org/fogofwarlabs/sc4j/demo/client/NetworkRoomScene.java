@@ -4,8 +4,8 @@ import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
 import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
-import org.fogofwarlabs.sc4j.engine.client.ui.DialogController;
 import org.fogofwarlabs.sc4j.engine.client.ui.Label;
+import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
 import org.fogofwarlabs.sc4j.engine.client.ui.ListBox;
 import org.fogofwarlabs.sc4j.engine.client.ui.TableBox;
 import org.fogofwarlabs.sc4j.engine.client.ui.TableRow;
@@ -123,7 +123,7 @@ public final class NetworkRoomScene extends DemoMenuScene {
      */
     @Override
     protected void onOpened() {
-        DialogController controller = this.getController();
+        LayerController controller = this.getController();
         ListBox members = controller.get(MEMBERS_ID, ListBox.class);
         List<String> factions = new ArrayList<>();
 
@@ -259,7 +259,7 @@ public final class NetworkRoomScene extends DemoMenuScene {
                                   member.isReady() ? READY_COLOR : WAITING_COLOR, null));
         }
 
-        DialogController controller = this.getController();
+        LayerController controller = this.getController();
         TableBox members = controller.get(MEMBERS_ID, TableBox.class);
         Button start = controller.get(START_ID, Button.class);
 

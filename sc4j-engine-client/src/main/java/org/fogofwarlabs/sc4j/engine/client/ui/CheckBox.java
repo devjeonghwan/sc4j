@@ -17,7 +17,7 @@ import java.util.Objects;
  * Its look is the theme's {@link #SKIN}; the plain skin draws the box at the left edge, a square of the widget's height, with the text right
  * of it.
  */
-public class CheckBox extends Widget {
+public class CheckBox extends TextWidget {
     /**
      * The look of check boxes and option buttons.
      */

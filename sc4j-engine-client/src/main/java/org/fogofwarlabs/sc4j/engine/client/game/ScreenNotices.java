@@ -1,60 +1,55 @@
 package org.fogofwarlabs.sc4j.engine.client.game;
 
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
-import org.fogofwarlabs.sc4j.engine.client.hud.HudLayer;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudListener;
-import org.fogofwarlabs.sc4j.engine.client.hud.HudStyles;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudText;
+import org.fogofwarlabs.sc4j.engine.client.hud.HudTexts;
 import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
-import org.fogofwarlabs.sc4j.engine.client.view.ProductionView;
-import org.fogofwarlabs.sc4j.engine.client.view.UnitFacets;
-import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.ProductionWaitListener;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Tells a game screen's {@link HudListener} what the player does and what holds the player back: a press that runs a HUD button (unless its
- * action was refused in the same input event), units the player's input selected, a refused action with its message line, and each producer of
- * the local player whose front entry starts waiting ({@link ProductionView#getWaitingVerdict}), once per wait. Message lines are the engine texts
- * of the HUD theme's locale ({@link HudText#describe}, {@link HudText#MESSAGE}).
+ * action was refused in the same input event), units the player's input selected, a refused action with its message line, and a producer of the
+ * local player whose front entry started waiting, heard from the simulation's production wait effects ({@link ProductionWaitListener}), at most
+ * one per update. Message lines are the engine texts of the run's locale ({@link HudTexts#describe}, {@link HudText#MESSAGE}).
  */
-public final class ScreenNotices {
+public final class ScreenNotices implements ProductionWaitListener.Handler {
     private final @NotNull GameView view;
-    private final @NotNull HudLayer hud;
+    private final @NotNull HudTexts texts;
     private final @NotNull ContentNames names;
 
     private @Nullable HudListener listener;
     private boolean pressedInEvent;
     private boolean refusedInEvent;
 
-    private @NotNull List<@NotNull Unit> waitingProducers;
-    private @NotNull List<@NotNull Unit> nextWaitingProducers;
+    private @Nullable Unit waitingProducer;
+    private @NotNull ActionVerdict waitingVerdict;
 
     /**
      * Creates a {@link ScreenNotices} instance without listener.
      *
      * @param view  the game view
-     * @param hud   the HUD layer, whose theme gives the locale of the messages
+     * @param texts the engine texts of the run's locale, the texts of the messages
      * @param names the shown names of the content
      */
-    public ScreenNotices(@NotNull GameView view, @NotNull HudLayer hud, @NotNull ContentNames names) {
+    public ScreenNotices(@NotNull GameView view, @NotNull HudTexts texts, @NotNull ContentNames names) {
         this.view  = view;
-        this.hud   = hud;
+        this.texts = texts;
         this.names = names;
 
         this.listener       = null;
         this.pressedInEvent = false;
         this.refusedInEvent = false;
 
-        this.waitingProducers     = new ArrayList<>();
-        this.nextWaitingProducers = new ArrayList<>();
+        this.waitingProducer = null;
+        this.waitingVerdict  = ActionVerdict.ALLOWED;
     }
 
     /**
@@ -142,43 +137,35 @@ public final class ScreenNotices {
     }
 
     /**
-     * Finds the local player's producers whose front entry waits and tells the listener of the first one that started waiting since the last
-     * update; the others that started meanwhile count as told.
+     * Called once for each producer whose front entry started to wait, when the journal plays the effect.
+     * <p>
+     * Keeps the first producer of the local player that started waiting since the last update; the others count as told.
+     *
+     * @param producer the producer
+     * @param verdict  the verdict the entry waits on, such as the capacity its owner lacks
      */
-    public void update() {
+    @Override
+    public void onWaitStarted(@NotNull Unit producer, @NotNull ActionVerdict verdict) {
         Player player = this.view.getLocalPlayer();
-        List<Unit> waiting = this.nextWaitingProducers;
-        Unit started = null;
-        ActionVerdict startedVerdict = ActionVerdict.ALLOWED;
 
-        waiting.clear();
-
-        if (player != null) {
-            List<Unit> units = this.view.getUnits();
-
-            for (int index = 0; index < units.size(); index++) {
-                Unit unit = units.get(index);
-                UnitView unitView = this.view.getUnitView(unit);
-                ProductionView production = unitView.getOwner() == player ? unitView.find(UnitFacets.PRODUCTION) : null;
-                ActionVerdict verdict = production != null ? production.getWaitingVerdict() : ActionVerdict.ALLOWED;
-
-                if (verdict.isAllowed()) {
-                    continue;
-                }
-
-                waiting.add(unit);
-
-                if (started == null && !this.waitingProducers.contains(unit)) {
-                    started        = unit;
-                    startedVerdict = verdict;
-                }
-            }
+        if (player == null || this.waitingProducer != null || this.view.getUnitView(producer).getOwner() != player) {
+            return;
         }
 
-        this.nextWaitingProducers = this.waitingProducers;
-        this.waitingProducers     = waiting;
+        this.waitingProducer = producer;
+        this.waitingVerdict  = verdict;
+    }
 
+    /**
+     * Tells the listener of the producer of the local player that started waiting first since the last update.
+     */
+    public void update() {
+        Unit started = this.waitingProducer;
+        ActionVerdict startedVerdict = this.waitingVerdict;
         HudListener current = this.listener;
+
+        this.waitingProducer = null;
+        this.waitingVerdict  = ActionVerdict.ALLOWED;
 
         if (started != null && current != null) {
             current.onProductionWaiting(started, startedVerdict, this.describe(startedVerdict));
@@ -186,8 +173,6 @@ public final class ScreenNotices {
     }
 
     private @NotNull String describe(@NotNull ActionVerdict refusal) {
-        Locale locale = this.hud.getTheme().get(HudStyles.LOCALE);
-
-        return HudText.MESSAGE.format(locale, HudText.describe(refusal, locale, this.names));
+        return this.texts.format(HudText.MESSAGE, this.texts.describe(refusal, this.names));
     }
 }

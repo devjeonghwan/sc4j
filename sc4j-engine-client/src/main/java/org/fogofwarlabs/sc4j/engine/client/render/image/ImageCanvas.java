@@ -27,8 +27,9 @@ import java.awt.image.BufferedImage;
  * of its color target {@code 0}.
  * <p>
  * A texture drawn with a colour other than opaque white is multiplied with it channel by channel, alpha included; each colour's tinted copy
- * of a texture is made once and kept with the texture. A distance field glyph draws the texels whose field reaches
- * {@link Canvas#DISTANCE_FIELD_EDGE} in its colour, without a shadow.
+ * of a texture is made once and kept with the texture. A texture drawn with a team colour mask is composed on the CPU, once per mask, team
+ * colour and colour, and kept the same way. A distance field glyph draws the texels whose field reaches {@link Canvas#DISTANCE_FIELD_EDGE} in
+ * its colour, without a shadow.
  */
 public final class ImageCanvas implements DeviceCanvas {
     private static final int OPAQUE_BLACK = 0x000000FF;
@@ -232,6 +233,17 @@ public final class ImageCanvas implements DeviceCanvas {
     }
 
     /**
+     * Returns whether the canvas draws a texture with a team colour mask
+     * ({@link #drawTexture(Texture, Texture, int, float, float, float, float, float, float, float, float, int)}).
+     *
+     * @return {@code true}: the canvas composes masked textures on the CPU
+     */
+    @Override
+    public boolean supportsTeamColorMask() {
+        return true;
+    }
+
+    /**
      * Sets the rectangle the following drawing is limited to, or lifts the limit. Within a drawing begun with a clip of its own
      * ({@link #begin(RenderTarget, int, int, int, int, int, int)}) the rectangle is limited to that clip, and lifting the limit returns to it.
      *
@@ -336,6 +348,37 @@ public final class ImageCanvas implements DeviceCanvas {
                             float left, float top, float right, float bottom,
                             int color) {
         this.drawPicture(this.requireTexture(texture).getImage(color), x, y, width, height, left, top, right, bottom);
+    }
+
+    /**
+     * Draws part of a texture with a team colour added through a mask, for example a unit sprite in its player's colour. The mask is
+     * sampled at the texture coordinates of the texture; its red channel ({@code 0} to {@code 1}) weights the team colour. The drawn colour
+     * channels are {@code min(texture.rgb + mask.r * team.rgb, 1)}, the drawn alpha is the texture's, and the result is multiplied with the
+     * colour.
+     * <p>
+     * The masked picture is composed on the CPU and kept with the texture per mask, team colour and colour.
+     *
+     * @param texture   the texture, of the canvas's device
+     * @param mask      the mask texture, of the canvas's device
+     * @param teamColor the team colour, packed {@code 0xRRGGBB}
+     * @param x         the left coordinate
+     * @param y         the top coordinate
+     * @param width     the drawn width
+     * @param height    the drawn height
+     * @param left      the left texture coordinate, {@code 0} to {@code 1}
+     * @param top       the top texture coordinate
+     * @param right     the right texture coordinate
+     * @param bottom    the bottom texture coordinate
+     * @param color     the packed colour multiplied with the result
+     */
+    @Override
+    public void drawTexture(@NotNull Texture texture, @NotNull Texture mask, int teamColor,
+                            float x, float y, float width, float height,
+                            float left, float top, float right, float bottom,
+                            int color) {
+        BufferedImage picture = this.requireTexture(texture).getMaskedImage(this.requireTexture(mask), teamColor, color);
+
+        this.drawPicture(picture, x, y, width, height, left, top, right, bottom);
     }
 
     /**

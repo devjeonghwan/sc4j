@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.engine.client.ui.definition;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.ui.TextWidget;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -84,6 +86,18 @@ public final class ControlProperty<T> {
     }
 
     /**
+     * Creates a {@link ControlProperty} instance of a hotkey, a string of one Latin letter, in either case, or digit in files
+     * ({@link TextWidget#findHotkey}).
+     *
+     * @param name the name in dialog files
+     * @return the created {@link ControlProperty} instance
+     * @throws IllegalArgumentException if the name is not a valid property name
+     */
+    public static @NotNull ControlProperty<Key> ofHotkey(@NotNull String name) {
+        return new ControlProperty<>(name, Key.class, ControlProperty::readHotkey);
+    }
+
+    /**
      * Creates a {@link ControlProperty} instance of any value class with its own codec, for example a game's set of native flags.
      *
      * @param <T>   the value type
@@ -113,6 +127,16 @@ public final class ControlProperty<T> {
         }
 
         return text.codePointAt(0);
+    }
+
+    private static @NotNull Key readHotkey(@NotNull Object value, @NotNull String location) throws IOException {
+        Key hotkey = TextWidget.findHotkey(readCharacter(value, location));
+
+        if (hotkey == null) {
+            throw Exceptions.newIOException("{0}: expected a letter or a digit, found {1}.", location, value);
+        }
+
+        return hotkey;
     }
 
 

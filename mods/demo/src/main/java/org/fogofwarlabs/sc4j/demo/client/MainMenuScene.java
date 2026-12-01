@@ -8,13 +8,14 @@ import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
 import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
-import org.fogofwarlabs.sc4j.engine.client.app.ClientScene;
-import org.fogofwarlabs.sc4j.engine.client.app.GameFileEntry;
-import org.fogofwarlabs.sc4j.engine.client.app.GameFileListScene;
-import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.app.AppTexts;
+import org.fogofwarlabs.sc4j.engine.app.ClientScene;
+import org.fogofwarlabs.sc4j.engine.app.GameFileEntry;
+import org.fogofwarlabs.sc4j.engine.app.GameFileListScene;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
-import org.fogofwarlabs.sc4j.engine.client.ui.DialogController;
+import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.mod.JoinTarget;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
@@ -140,8 +141,8 @@ public final class MainMenuScene extends DemoMenuScene implements GameFileListSc
     @Override
     protected void onOpened() {
         DemoClient demo = this.getDemo();
-        SceneSwitcher scenes = demo.getClient().getScenes();
-        DialogController controller = this.getController();
+        SceneSwitcher<SceneClient, Canvas, ClientScene> scenes = demo.getClient().getScenes();
+        LayerController controller = this.getController();
 
         controller.bind(START_ID).onActivated(button -> scenes.replace(new GameSetupScene(demo, this)));
         controller.bind(REPLAYS_ID).onActivated(button -> this.showReplays());
@@ -193,7 +194,7 @@ public final class MainMenuScene extends DemoMenuScene implements GameFileListSc
 
     private void showReplays() {
         DemoClient demo = this.getDemo();
-        GameFileListScene replays = GameFileListScene.createReplayList("Replays", demo.getTheme(), DemoClient.REPLAY_FOLDER, DemoRules.TICK_RATE,
+        GameFileListScene replays = GameFileListScene.createReplayList(demo.getTheme(), new AppTexts(demo.getLocale()), DemoRules.TICK_RATE,
                                                                        this);
 
         replays.setBackdrop(surface -> demo.getSkin().drawScreen(surface, DemoSkin.MENU_BACKGROUND));

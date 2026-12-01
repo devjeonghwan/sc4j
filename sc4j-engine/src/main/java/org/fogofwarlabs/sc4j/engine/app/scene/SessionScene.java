@@ -1,0 +1,363 @@
+package org.fogofwarlabs.sc4j.engine.app.scene;
+
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.engine.app.AppText;
+import org.fogofwarlabs.sc4j.engine.app.ClientScene;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.client.console.Console;
+import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
+import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
+import org.fogofwarlabs.sc4j.engine.client.game.SessionCommands;
+import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.text.Font;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.client.view.GameView;
+import org.fogofwarlabs.sc4j.engine.client.view.StandardGameView;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
+import java.util.List;
+
+/**
+ * Shows a session on the engine {@link GameScreen}, the common part of the default game and replay scenes: the screen in the look's world
+ * ({@link ClientLook#createWorld}) with the console of messages and typed lines over it and a status line at the top right, the screen's and the
+ * session's slash commands ({@link SessionCommands}), the elapsed time of each update and the game menu (Escape or F10) with resume and leave. A
+ * line starting with {@code /} runs a command, any other line shows as a message.
+ */
+public abstract class SessionScene implements ClientScene {
+    /**
+     * The time a message shows fully, in milliseconds.
+     */
+    public static final long MESSAGE_SHOWN_MILLISECONDS = 10000;
+    /**
+     * The time a message then fades out over, in milliseconds.
+     */
+    public static final long MESSAGE_FADE_MILLISECONDS = 2000;
+
+    private static final int PAGE_LINES = 8;
+    private static final int MESSAGE_LINES = 8;
+    private static final int TEXT_COLOR = 0xF0E6C8FF;
+    private static final int STATUS_COLOR = 0xC8D2DCFF;
+    private static final float MARGIN = 8;
+    private static final float HALF = 2;
+
+    private final @NotNull StandardClient standard;
+
+    private @Nullable GameScreen screen;
+    private @Nullable GameWorld world;
+    private @Nullable Console console;
+    private @Nullable UiLayer menu;
+
+    private long lastTime;
+    private boolean centered;
+    private boolean left;
+
+    /**
+     * Creates a {@link SessionScene} instance; the screen opens with the scene.
+     *
+     * @param standard the shared services of the default scenes
+     */
+    protected SessionScene(@NotNull StandardClient standard) {
+        this.standard = standard;
+
+        this.screen  = null;
+        this.world   = null;
+        this.console = null;
+        this.menu    = null;
+
+        this.lastTime = -1;
+        this.centered = false;
+        this.left     = false;
+    }
+
+    /**
+     * @return the shared services of the default scenes
+     */
+    public @NotNull StandardClient getStandard() {
+        return this.standard;
+    }
+
+    /**
+     * @return the screen of the session
+     * @throws IllegalStateException if the scene is not open
+     */
+    public @NotNull GameScreen getScreen() {
+        GameScreen current = this.screen;
+
+        if (current == null) {
+            throw Exceptions.newIllegalStateException("The session scene is not open.");
+        }
+
+        return current;
+    }
+
+    /**
+     * @return {@code true} once the session was left or ended, {@code false} otherwise
+     */
+    public boolean isLeft() {
+        return this.left;
+    }
+
+
+    /**
+     * Opens the screen of a session: the view, the look's world and command card, the console and the commands.
+     *
+     * @param session the session
+     * @param pacer   the pacer of the session's ticks
+     * @param pause   pauses the session, or {@code null} for a session this machine does not pace alone
+     */
+    protected final void openScreen(@NotNull GameSession session, @NotNull SimulationPacer pacer, SessionCommands.@Nullable Pause pause) {
+        StandardClient services = this.standard;
+        SceneClient client = services.getClient();
+        ClientLook look = services.getLook();
+        Game game = session.getGame();
+        GameView view = new StandardGameView.Builder(game).setLocalPlayer(session.getLocalPlayer()).build();
+        GameWorld shownWorld = look.createWorld(client.getCanvas(), view);
+        GameScreen shown = new GameScreen(session, view, client.getCanvas(), client.getLayers(), look.getFont(), shownWorld.getProjection(),
+                                          shownWorld.getTerrainColors(), shownWorld.getTerrainLayer(), shownWorld.getUnitLayer(), look.getNames(),
+                                          client.getRun().getContext().getLocale());
+        ConsoleCommandRegistry commands = new ConsoleCommandRegistry(PAGE_LINES);
+        Console shownConsole = new Console(commands, this::addMessage, MESSAGE_LINES);
+
+        this.screen  = shown;
+        this.world   = shownWorld;
+        this.console = shownConsole;
+
+        shownConsole.setLineTimes(MESSAGE_SHOWN_MILLISECONDS, MESSAGE_FADE_MILLISECONDS);
+        shown.getPlacement().setGhost(shownWorld.findGhost());
+        shown.registerCommands(commands);
+        new SessionCommands(pacer, pause, this::leave).register(commands);
+        this.registerCommands(commands);
+    }
+
+    /**
+     * Registers the scene's own slash commands. The default registers none.
+     *
+     * @param commands the registry of the screen's commands
+     */
+    protected void registerCommands(@NotNull ConsoleCommandRegistry commands) {
+    }
+
+    /**
+     * Shows a message line over the game, the oldest line making room.
+     *
+     * @param message the message
+     */
+    public void addMessage(@NotNull String message) {
+        Console current = this.console;
+
+        if (current != null) {
+            current.addLine(message);
+        }
+    }
+
+    /**
+     * Updates the scene at the supplied time: runs the session for the time since the last update ({@link #updateSession}) and updates the
+     * screen and the console.
+     *
+     * @param time the client time in milliseconds
+     */
+    @Override
+    public final void update(long time) {
+        long elapsed = this.lastTime < 0 ? 0 : Math.max(0, time - this.lastTime);
+
+        this.lastTime = time;
+
+        if (this.left) {
+            return;
+        }
+
+        this.updateSession(elapsed);
+
+        GameScreen current = this.screen;
+        Console shownConsole = this.console;
+
+        if (current != null && shownConsole != null && !this.left) {
+            current.update(elapsed);
+            shownConsole.update(elapsed);
+        }
+    }
+
+    /**
+     * Runs the session for the time since the last update.
+     *
+     * @param elapsedMilliseconds the time since the last update in milliseconds
+     */
+    protected abstract void updateSession(long elapsedMilliseconds);
+
+    /**
+     * @return the status line at the top right: the game time and the speed or the playback state
+     */
+    protected abstract @NotNull String describeStatus();
+
+    /**
+     * Draws the scene: the screen, the messages and the status line.
+     *
+     * @param surface the surface
+     * @throws IOException if a resource the screen draws cannot be read
+     */
+    @Override
+    public void draw(@NotNull Canvas surface) throws IOException {
+        GameScreen current = this.getScreen();
+        Font font = this.standard.getLook().getFont();
+        int width = surface.getWidth();
+        int height = surface.getHeight();
+        Console shownConsole = this.console;
+
+        if (!this.centered) {
+            this.centered = true;
+            current.getCamera().setScreenSize(width, height);
+            current.getCamera().centerOn(current.getView().getMapWidth() / HALF, current.getView().getMapHeight() / HALF);
+        }
+
+        current.drawContent(width, height);
+
+        float top = current.getHud().getViewTop() + MARGIN;
+        String status = this.describeStatus();
+
+        if (shownConsole != null) {
+            shownConsole.draw(surface, font, MARGIN, top + font.getLineHeight(), TEXT_COLOR);
+        }
+
+        font.draw(surface, status, width - MARGIN - font.measure(status), top, STATUS_COLOR);
+    }
+
+    /**
+     * Handles an input event: the open console takes it, Enter opens the console, Escape or F10 that the screen does not use opens the game menu,
+     * anything else goes to the screen.
+     *
+     * @param event the event
+     * @return {@code true} if the scene used the event, {@code false} otherwise
+     */
+    @Override
+    public boolean handleInput(@NotNull InputEvent event) {
+        GameScreen current = this.getScreen();
+        Console shownConsole = this.console;
+        boolean pressed = event.getType() == InputEvent.Type.KEY_PRESSED;
+
+        if (shownConsole != null && shownConsole.isOpen()) {
+            return shownConsole.handleInput(event) || event.getType() == InputEvent.Type.KEY_RELEASED && current.handleInput(event);
+        }
+
+        if (shownConsole != null && pressed && (event.getKey() == Key.ENTER || event.getKey() == Key.KEYPAD_ENTER)) {
+            shownConsole.open();
+
+            return true;
+        }
+
+        if (current.handleInput(event)) {
+            return true;
+        }
+
+        if (!pressed || event.getKey() != Key.ESCAPE && event.getKey() != Key.F10 || this.left) {
+            return false;
+        }
+
+        this.openMenu();
+
+        return true;
+    }
+
+    /**
+     * Opens the game menu over the session: resume closes it, leave leaves the session.
+     */
+    private void openMenu() {
+        StandardClient services = this.standard;
+        UiLayer shown = MenuLayerUtils.create("game-menu", services.getLook().getTheme(), true, services.getTexts().get(AppText.GAME_MENU_TITLE),
+                                              List.of(), List.of(services.getTexts().get(AppText.GAME_MENU_RESUME),
+                                                                 services.getTexts().get(AppText.GAME_MENU_LEAVE)));
+
+        shown.getController().bind(MenuLayerUtils.FIRST_BUTTON_ID).onActivated(button -> this.closeMenu());
+        shown.getController().bind(MenuLayerUtils.FIRST_BUTTON_ID + 1).onActivated(button -> {
+            this.closeMenu();
+            this.leave();
+        });
+
+        this.menu = shown;
+        this.onMenuOpened(true);
+        services.openPopup(shown);
+    }
+
+    private void closeMenu() {
+        UiLayer shown = this.menu;
+
+        if (shown == null) {
+            return;
+        }
+
+        this.menu = null;
+        this.standard.closePopup(shown);
+        this.onMenuOpened(false);
+    }
+
+    /**
+     * Called when the game menu opens or closes, for example to pause a local game while it is open. The default does nothing.
+     *
+     * @param open {@code true} when the menu opened, {@code false} when it closed
+     */
+    protected void onMenuOpened(boolean open) {
+    }
+
+    /**
+     * Leaves the session and shows the main menu; {@link #onLeft} runs first, once.
+     *
+     * @return the reply line of {@code /leave}
+     */
+    public final @NotNull String leave() {
+        if (!this.left) {
+            this.left = true;
+            this.onLeft();
+            this.standard.showMenu();
+        }
+
+        return this.standard.getTexts().get(AppText.GAME_MENU_LEAVE) + ".";
+    }
+
+    /**
+     * Ends the session without showing the main menu, for a scene that shows what comes next itself.
+     */
+    protected final void end() {
+        if (!this.left) {
+            this.left = true;
+            this.onLeft();
+        }
+    }
+
+    /**
+     * Called once when the session is left or ended, for example to store the replay. The default does nothing.
+     */
+    protected void onLeft() {
+    }
+
+    /**
+     * Closes the scene: releases the screen, the world and the game menu.
+     */
+    @Override
+    public void close() {
+        GameScreen shown = this.screen;
+        GameWorld shownWorld = this.world;
+
+        this.screen = null;
+        this.world  = null;
+        this.closeMenu();
+
+        if (shown != null) {
+            IgnoreException.execute(
+                    shown::close
+            );
+        }
+
+        if (shownWorld != null) {
+            IgnoreException.execute(
+                    shownWorld::close
+            );
+        }
+    }
+}

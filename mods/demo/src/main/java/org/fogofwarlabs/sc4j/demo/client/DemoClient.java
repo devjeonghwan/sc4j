@@ -7,7 +7,7 @@ import org.fogofwarlabs.sc4j.beaconlink.api.LinkAccount;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
-import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
 import org.fogofwarlabs.sc4j.engine.client.text.TextColorHook;
 import org.fogofwarlabs.sc4j.engine.client.ui.Button;
@@ -50,10 +50,6 @@ public final class DemoClient implements AutoCloseable {
      */
     public static final @NotNull String FONT = "body";
     /**
-     * The storage folder of the demo's replays.
-     */
-    public static final @NotNull String REPLAY_FOLDER = "replays";
-    /**
      * The music of the menus: the pack ids of its pieces.
      */
     public static final @NotNull List<@NotNull ResourceKey> MENU_MUSIC = List.of(ResourceKey.of("music-hearth"));
@@ -64,7 +60,7 @@ public final class DemoClient implements AutoCloseable {
     /**
      * The team colours by colour index, packed {@code 0xRRGGBB}: the first player's blue, the second player's red and the neutral grey.
      */
-    private static final int @NotNull [] TEAM_COLORS = {0x3C78D8, 0xD8503C, 0xC8C8C8};
+    private static final @NotNull List<@NotNull Integer> TEAM_COLORS = List.of(0x3C78D8, 0xD8503C, 0xC8C8C8);
     private static final char WORD_SEPARATOR = '-';
     private static final @NotNull String SLOT_PREFIX = "Player ";
     /**

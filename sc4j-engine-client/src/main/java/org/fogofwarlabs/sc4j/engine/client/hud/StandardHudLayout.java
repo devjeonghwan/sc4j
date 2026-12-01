@@ -75,6 +75,22 @@ public final class StandardHudLayout implements HudLayout {
 
 
     /**
+     * @return the number of button columns of the command card: {@link #COMMAND_COLUMNS}
+     */
+    @Override
+    public int getCommandColumns() {
+        return COMMAND_COLUMNS;
+    }
+
+    /**
+     * @return the number of button rows of the command card: {@link #COMMAND_ROWS}
+     */
+    @Override
+    public int getCommandRows() {
+        return COMMAND_ROWS;
+    }
+
+    /**
      * Lays the HUD out on a screen.
      *
      * @param hud    the HUD layer, already as large as the screen
@@ -105,7 +121,6 @@ public final class StandardHudLayout implements HudLayout {
         hud.getConsolePlate().setBounds(0, consoleTop, width, consoleHeight);
         hud.getMinimap().setBounds(SECTION_GAP, sectionTop, minimapWidth, minimapHeight);
         hud.getMinimap().setViewInsets(RESOURCE_BAR_HEIGHT, consoleHeight);
-        hud.getCommandCard().setGrid(COMMAND_COLUMNS, COMMAND_ROWS);
         hud.getCommandCard().setBounds(width - SECTION_GAP - cardWidth, sectionTop, cardWidth, commanding ? sectionHeight : 0);
 
         if (panel == null || !panel.isVisible()) {

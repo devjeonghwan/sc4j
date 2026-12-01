@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.world.sprite;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
+import org.fogofwarlabs.sc4j.engine.movement.Direction;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.jetbrains.annotations.NotNull;
 
@@ -78,16 +79,17 @@ public final class VisualSprite {
 
 
     /**
-     * Selects the frame of the sheet an entity of the visual shows.
+     * Selects the frame of the sheet an entity of the visual shows: the facing row nearest to the heading on the screen, halves rounded
+     * clockwise, whatever the resolution of the heading.
      *
      * @param frame           the entity's frame number, read modulo the grid's columns
-     * @param screenDirection the entity's heading on the screen, in {@value WorldProjection#DIRECTION_COUNT} directions, {@code 0} up and
-     *                        clockwise
+     * @param screenDirection the entity's heading on the screen, step {@code 0} up and clockwise
      * @return the frame index in the sheet
      */
-    public int selectFrame(int frame, int screenDirection) {
-        int sector = WorldProjection.DIRECTION_COUNT / this.rowCount;
-        int row = Math.floorMod(screenDirection + sector / HALF, WorldProjection.DIRECTION_COUNT) / sector;
+    public int selectFrame(int frame, @NotNull Direction screenDirection) {
+        long stepCount = screenDirection.getResolution().getStepCount();
+        long turn = stepCount * HALF;
+        int row = (int) (Math.floorMod(screenDirection.getStep() * this.rowCount * HALF + stepCount, turn * this.rowCount) / turn);
 
         return Math.min(row, this.rowCount - 1) * this.columnCount + Math.floorMod(frame, this.columnCount);
     }

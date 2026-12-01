@@ -1,10 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.client.game;
 
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
-import org.fogofwarlabs.sc4j.engine.client.hud.HudLayer;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudListener;
-import org.fogofwarlabs.sc4j.engine.client.hud.HudStyles;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudText;
+import org.fogofwarlabs.sc4j.engine.client.hud.HudTexts;
 import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.ProductionView;
@@ -17,17 +16,16 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Tells a game screen's {@link HudListener} what the player does and what holds the player back: a press that runs a HUD button (unless its
  * action was refused in the same input event), units the player's input selected, a refused action with its message line, and each producer of
  * the local player whose front entry starts waiting ({@link ProductionView#getWaitingVerdict}), once per wait. Message lines are the engine texts
- * of the HUD theme's locale ({@link HudText#describe}, {@link HudText#MESSAGE}).
+ * of the run's locale ({@link HudTexts#describe}, {@link HudText#MESSAGE}).
  */
 public final class ScreenNotices {
     private final @NotNull GameView view;
-    private final @NotNull HudLayer hud;
+    private final @NotNull HudTexts texts;
     private final @NotNull ContentNames names;
 
     private @Nullable HudListener listener;
@@ -41,12 +39,12 @@ public final class ScreenNotices {
      * Creates a {@link ScreenNotices} instance without listener.
      *
      * @param view  the game view
-     * @param hud   the HUD layer, whose theme gives the locale of the messages
+     * @param texts the engine texts of the run's locale, the texts of the messages
      * @param names the shown names of the content
      */
-    public ScreenNotices(@NotNull GameView view, @NotNull HudLayer hud, @NotNull ContentNames names) {
+    public ScreenNotices(@NotNull GameView view, @NotNull HudTexts texts, @NotNull ContentNames names) {
         this.view  = view;
-        this.hud   = hud;
+        this.texts = texts;
         this.names = names;
 
         this.listener       = null;
@@ -186,8 +184,6 @@ public final class ScreenNotices {
     }
 
     private @NotNull String describe(@NotNull ActionVerdict refusal) {
-        Locale locale = this.hud.getTheme().get(HudStyles.LOCALE);
-
-        return HudText.MESSAGE.format(locale, HudText.describe(refusal, locale, this.names));
+        return this.texts.format(HudText.MESSAGE, this.texts.describe(refusal, this.names));
     }
 }

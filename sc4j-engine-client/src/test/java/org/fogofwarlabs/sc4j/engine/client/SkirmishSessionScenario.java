@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
+import java.util.List;
 
 /**
  * Starts an engine-only client session of the skirmish map without installed game data: two engine default computer players (wardens and raiders), a
@@ -25,7 +26,7 @@ public final class SkirmishSessionScenario {
     /**
      * The team colours by colour index: blue, red, grey and teal.
      */
-    public static final int @NotNull [] TEAM_COLORS = {0x2050E0, 0xE03020, 0xA0A0A0, 0x20C0C0};
+    public static final @NotNull List<@NotNull Integer> TEAM_COLORS = List.of(0x2050E0, 0xE03020, 0xA0A0A0, 0x20C0C0);
 
     private static final long SEED = 0x5C4A_2026_1105L;
 

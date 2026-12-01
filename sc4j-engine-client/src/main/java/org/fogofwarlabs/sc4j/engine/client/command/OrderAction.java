@@ -84,26 +84,36 @@ public final class OrderAction implements CommandAction {
         return this.targeted;
     }
 
+    /**
+     * Finds the order the action issues, so that the screen shows its cursor while the action waits for its target.
+     *
+     * @return the order type
+     */
+    @Override
+    public @NotNull OrderType findOrderType() {
+        return this.orderType;
+    }
+
 
     /**
-     * Submits the action's commands. A targeted action is still the waiting action of the translator's {@link TargetingMode} while it is
+     * Submits the action's commands. A targeted action is still the waiting action of the issuer's {@link TargetingMode} while it is
      * issued; it may refuse the target (for example a place a building cannot stand on), and then it keeps waiting for another.
      * <p>
      * Submits one order command for each selected unit of the local player the game's rules let take the order: at the target, or at the unit's
      * own position without target.
      *
-     * @param translator the translator: the local player, the selection and the command sink
+     * @param issuer the issuer: the local player, the selection and the command sink
      * @param target     the target the player pointed at, or {@code null} for an action without a target
      * @param queued     whether the commands queue after the units' current orders (Shift held)
      * @return {@code true} always: the action takes every target
      */
     @Override
-    public boolean issue(@NotNull CommandTranslator translator, @Nullable CommandTarget target, boolean queued) {
-        Player player = translator.requirePlayer();
+    public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {
+        Player player = issuer.requirePlayer();
         OrderType issuedType = target != null && target.getUnit() == null && this.pointOrderType != null ? this.pointOrderType : this.orderType;
         MutableOrderTarget orderTarget = this.scratchTarget;
 
-        for (Unit unit : translator.getSelection().getUnits()) {
+        for (Unit unit : issuer.getSelection().getUnits()) {
             if (target != null) {
                 orderTarget.set(target.getX(), target.getY(), target.getUnit());
             } else {
@@ -114,24 +124,24 @@ public final class OrderAction implements CommandAction {
                 continue;
             }
 
-            translator.submit(this.commandType, this.commandType.create(this.game, unit, issuedType, orderTarget, queued));
+            issuer.submit(this.commandType, this.commandType.create(this.game, unit, issuedType, orderTarget, queued));
         }
 
         return true;
     }
 
     /**
-     * Finds why the action cannot run now for the translator's player and selection: the verdict of the game's rules.
+     * Finds why the action cannot run now for the issuer's player and selection: the verdict of the game's rules.
      * <p>
      * Without a selected unit that may take the order, the verdict of the first selected unit of the player that could take it later, else of the
      * first selected unit of the player.
      *
-     * @param translator the translator: the local player and the selection
+     * @param issuer the issuer: the local player and the selection
      * @return the refused verdict, or {@code null} if the action may run
      */
     @Override
-    public @Nullable ActionVerdict findRefusal(@NotNull CommandTranslator translator) {
-        return ActorCheckUtils.findRefusal(translator, this.check);
+    public @Nullable ActionVerdict findRefusal(@NotNull CommandIssuer issuer) {
+        return ActorCheckUtils.findRefusal(issuer, this.check);
     }
 
     /**

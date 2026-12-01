@@ -23,7 +23,7 @@ final class ConsoleReplyPager {
 
     private final int pageLines;
 
-    private final @NotNull List<String> lines;
+    private final @NotNull List<@NotNull String> lines;
 
     private int shownLineCount;
 

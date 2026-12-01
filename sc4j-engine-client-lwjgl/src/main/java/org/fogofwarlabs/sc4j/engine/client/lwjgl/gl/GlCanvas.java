@@ -21,10 +21,10 @@ import java.nio.FloatBuffer;
 import static org.lwjgl.opengl.GL33C.*;
 
 /**
- * Draws RGBA images, solid rectangles, lines and signed distance field glyphs on an OpenGL 3.3 context: the {@link DeviceCanvas} of the OpenGL
- * device ({@link GraphicsDevice#createCanvas}). Coordinates use a top-left framebuffer origin and colors use packed {@code 0xRRGGBBAA}. The
- * quads are batched per texture and submitted when the texture, the shader or the blend mode changes, at a clip change, before a texture of the
- * device changes, and at {@link #end}.
+ * Draws RGBA images, images with a team colour mask, solid rectangles, lines and signed distance field glyphs on an OpenGL 3.3 context: the
+ * {@link DeviceCanvas} of the OpenGL device ({@link GraphicsDevice#createCanvas}). Coordinates use a top-left framebuffer origin and colors use
+ * packed {@code 0xRRGGBBAA}. The quads are batched per texture (and mask and team colour) and submitted when the texture, the shader or the blend
+ * mode changes, at a clip change, before a texture of the device changes, and at {@link #end}.
  */
 final class GlCanvas implements DeviceCanvas {
     /**
@@ -81,16 +81,20 @@ final class GlCanvas implements DeviceCanvas {
     private static final int QUAD_FLOATS = GraphicsDevice.QUAD_VERTICES * VERTEX_FLOATS;
     private static final int MAXIMUM_QUADS = 4096;
     /**
-     * The texture unit of the sampled image.
+     * The texture units of the sampled image and of the team colour mask.
      */
     private static final int IMAGE_UNIT = 0;
+    private static final int MASK_UNIT = 1;
     /**
-     * The uniform names of the shaders: the drawing coordinates' size, the sampled image, and the distance-field texel size and drop shadow.
+     * The uniform names of the shaders: the drawing coordinates' size, the sampled image, the distance-field texel size and drop shadow, and
+     * the team colour mask with its colour.
      */
     private static final @NotNull String FRAMEBUFFER_SIZE_UNIFORM = "framebufferSize";
     private static final @NotNull String IMAGE_TEXTURE_UNIFORM = "imageTexture";
     private static final @NotNull String INVERSE_RESOLUTION_UNIFORM = "inverseResolution";
     private static final @NotNull String SHADOW_DATA_UNIFORM = "shadowData";
+    private static final @NotNull String MASK_TEXTURE_UNIFORM = "maskTexture";
+    private static final @NotNull String TEAM_COLOR_UNIFORM = "teamColor";
     private static final @NotNull String VERTEX_SHADER = """
                                                          #version 330 core
                                                          layout(location = 0) in vec2 position;
@@ -116,6 +120,24 @@ final class GlCanvas implements DeviceCanvas {
                                                                resultColor = texture(imageTexture, sampleCoordinates) * vertexColor;
                                                            }
                                                            """;
+    /**
+     * The team colour mask shader: the team colour weighted by the mask's red channel is added to the image's colour channels
+     * ({@link Canvas#drawTexture(Texture, Texture, int, float, float, float, float, float, float, float, float, int)}).
+     */
+    private static final @NotNull String MASK_FRAGMENT_SHADER = """
+                                                                #version 330 core
+                                                                in vec2 sampleCoordinates;
+                                                                in vec4 vertexColor;
+                                                                uniform sampler2D imageTexture;
+                                                                uniform sampler2D maskTexture;
+                                                                uniform vec3 teamColor;
+                                                                out vec4 resultColor;
+                                                                void main() {
+                                                                    vec4 image = texture(imageTexture, sampleCoordinates);
+                                                                    float weight = texture(maskTexture, sampleCoordinates).r;
+                                                                    resultColor = vec4(min(image.rgb + teamColor * weight, 1.0), image.a) * vertexColor;
+                                                                }
+                                                                """;
 
     /**
      * The distance-field glyph shader, including coverage smoothing and an optional drop shadow; the edge is {@link Canvas#DISTANCE_FIELD_EDGE}.
@@ -156,6 +178,12 @@ final class GlCanvas implements DeviceCanvas {
     private final int sdfResolutionUniform;
     private final int sdfShadowUniform;
 
+    private final int maskProgram;
+    private final int maskFramebufferUniform;
+    private final int maskImageUniform;
+    private final int maskMaskUniform;
+    private final int maskTeamColorUniform;
+
     private final int vertexArray;
     private final int vertexBuffer;
     private final @NotNull FloatBuffer vertices;
@@ -166,6 +194,8 @@ final class GlCanvas implements DeviceCanvas {
     private boolean batchField;
     private float batchShadowOffset;
     private float batchShadowPower;
+    private @Nullable GlTexture batchMask;
+    private int batchTeamColor;
 
     private boolean drawing;
     private @Nullable GlRenderTarget drawingTarget;
@@ -205,6 +235,12 @@ final class GlCanvas implements DeviceCanvas {
             this.sdfResolutionUniform  = glGetUniformLocation(this.sdfProgram, INVERSE_RESOLUTION_UNIFORM);
             this.sdfShadowUniform      = glGetUniformLocation(this.sdfProgram, SHADOW_DATA_UNIFORM);
 
+            this.maskProgram            = GlShaderProgramUtils.linkProgram(SHADER_PROGRAM_NAME, VERTEX_SHADER, MASK_FRAGMENT_SHADER);
+            this.maskFramebufferUniform = glGetUniformLocation(this.maskProgram, FRAMEBUFFER_SIZE_UNIFORM);
+            this.maskImageUniform       = glGetUniformLocation(this.maskProgram, IMAGE_TEXTURE_UNIFORM);
+            this.maskMaskUniform        = glGetUniformLocation(this.maskProgram, MASK_TEXTURE_UNIFORM);
+            this.maskTeamColorUniform   = glGetUniformLocation(this.maskProgram, TEAM_COLOR_UNIFORM);
+
             this.vertexArray  = glGenVertexArrays();
             this.vertexBuffer = glGenBuffers();
 
@@ -214,6 +250,8 @@ final class GlCanvas implements DeviceCanvas {
             this.batchField        = false;
             this.batchShadowOffset = 0;
             this.batchShadowPower  = 0;
+            this.batchMask         = null;
+            this.batchTeamColor    = 0;
 
             this.drawing           = false;
             this.drawingTarget     = null;
@@ -279,6 +317,17 @@ final class GlCanvas implements DeviceCanvas {
     @Override
     public float getPixelScale() {
         return this.clipScaleX;
+    }
+
+    /**
+     * Returns whether the canvas draws a texture with a team colour mask
+     * ({@link #drawTexture(Texture, Texture, int, float, float, float, float, float, float, float, float, int)}).
+     *
+     * @return {@code true}: the canvas draws masks with a shader
+     */
+    @Override
+    public boolean supportsTeamColorMask() {
+        return true;
     }
 
 
@@ -414,6 +463,7 @@ final class GlCanvas implements DeviceCanvas {
         this.framebufferWidth  = coordinateWidth;
         this.framebufferHeight = coordinateHeight;
         this.batchField        = false;
+        this.batchMask         = null;
 
         glUniform1i(this.imageUniform, IMAGE_UNIT);
         glBindVertexArray(this.vertexArray);
@@ -533,6 +583,47 @@ final class GlCanvas implements DeviceCanvas {
         this.appendQuad(x, y, x + width, y + height, left, top, right, bottom, color);
     }
 
+    /**
+     * Draws part of a texture with a team colour added through a mask, for example a unit sprite in its player's colour. The mask is
+     * sampled at the texture coordinates of the texture; its red channel ({@code 0} to {@code 1}) weights the team colour. The drawn colour
+     * channels are {@code min(texture.rgb + mask.r * team.rgb, 1)}, the drawn alpha is the texture's, and the result is multiplied with the
+     * colour.
+     * <p>
+     * The quads of one texture, mask and team colour are batched and drawn by the mask shader ({@link #MASK_FRAGMENT_SHADER}).
+     *
+     * @param texture   the texture, of the canvas's device
+     * @param mask      the mask texture, of the canvas's device
+     * @param teamColor the team colour, packed {@code 0xRRGGBB}
+     * @param x         the left coordinate
+     * @param y         the top coordinate
+     * @param width     the drawn width
+     * @param height    the drawn height
+     * @param left      the left texture coordinate, {@code 0} to {@code 1}
+     * @param top       the top texture coordinate
+     * @param right     the right texture coordinate
+     * @param bottom    the bottom texture coordinate
+     * @param color     the packed colour multiplied with the result
+     */
+    @Override
+    public void drawTexture(@NotNull Texture texture, @NotNull Texture mask, int teamColor,
+                            float x, float y, float width, float height,
+                            float left, float top, float right, float bottom,
+                            int color) {
+        GlTexture image = requireTexture(texture);
+        GlTexture maskTexture = requireTexture(mask);
+
+        if (this.batchTexture != image || this.batchMask != maskTexture || this.batchTeamColor != teamColor) {
+            this.flush();
+
+            this.batchTexture   = image;
+            this.batchField     = false;
+            this.batchMask      = maskTexture;
+            this.batchTeamColor = teamColor;
+        }
+
+        this.appendQuad(x, y, x + width, y + height, left, top, right, bottom, color);
+    }
+
     private static @NotNull GlTexture requireTexture(@NotNull Texture texture) {
         if (!(texture instanceof GlTexture glTexture)) {
             throw Exceptions.newIllegalArgumentException("The texture belongs to another device: {0}", texture);
@@ -572,6 +663,7 @@ final class GlCanvas implements DeviceCanvas {
             this.batchField        = true;
             this.batchShadowOffset = shadowOffset;
             this.batchShadowPower  = shadowPower;
+            this.batchMask         = null;
         }
 
         this.appendQuad(x, y, x + width, y + height, left, top, right, bottom, color);
@@ -697,7 +789,7 @@ final class GlCanvas implements DeviceCanvas {
     }
 
     private void selectBatchTexture(@NotNull GlTexture texture) {
-        if (this.batchTexture == texture && !this.batchField) {
+        if (this.batchTexture == texture && !this.batchField && this.batchMask == null) {
             return;
         }
 
@@ -705,6 +797,7 @@ final class GlCanvas implements DeviceCanvas {
 
         this.batchTexture = texture;
         this.batchField   = false;
+        this.batchMask    = null;
     }
 
     private void appendQuad(float left, float top, float right, float bottom,
@@ -754,6 +847,7 @@ final class GlCanvas implements DeviceCanvas {
      */
     void flush() {
         GlTexture texture = this.batchTexture;
+        GlTexture mask = this.batchMask;
 
         if (!this.drawing || this.vertices.position() == 0 || texture == null) {
             return;
@@ -773,6 +867,20 @@ final class GlCanvas implements DeviceCanvas {
             glUniform1i(this.sdfImageUniform, IMAGE_UNIT);
             glUniform2f(this.sdfResolutionUniform, 1f / texture.getWidth(), 1f / texture.getHeight());
             glUniform4f(this.sdfShadowUniform, this.batchShadowOffset, this.batchShadowOffset, this.batchShadowPower, 0f);
+            glDrawArrays(GL_TRIANGLES, 0, this.vertices.remaining() / VERTEX_FLOATS);
+            glUseProgram(this.program);
+        } else if (mask != null) {
+            int teamColor = this.batchTeamColor;
+
+            glActiveTexture(GL_TEXTURE0 + MASK_UNIT);
+            glBindTexture(GL_TEXTURE_2D, mask.getName());
+            glActiveTexture(GL_TEXTURE0 + IMAGE_UNIT);
+            glUseProgram(this.maskProgram);
+            glUniform2f(this.maskFramebufferUniform, this.framebufferWidth, this.framebufferHeight);
+            glUniform1i(this.maskImageUniform, IMAGE_UNIT);
+            glUniform1i(this.maskMaskUniform, MASK_UNIT);
+            glUniform3f(this.maskTeamColorUniform, (teamColor >>> ARGB_RED_SHIFT & CHANNEL_MASK) / CHANNEL_MAXIMUM,
+                        (teamColor >>> ARGB_GREEN_SHIFT & CHANNEL_MASK) / CHANNEL_MAXIMUM, (teamColor & CHANNEL_MASK) / CHANNEL_MAXIMUM);
             glDrawArrays(GL_TRIANGLES, 0, this.vertices.remaining() / VERTEX_FLOATS);
             glUseProgram(this.program);
         } else {
@@ -812,6 +920,7 @@ final class GlCanvas implements DeviceCanvas {
                 },
                 () -> glDeleteBuffers(this.vertexBuffer),
                 () -> glDeleteVertexArrays(this.vertexArray),
+                () -> glDeleteProgram(this.maskProgram),
                 () -> glDeleteProgram(this.sdfProgram),
                 () -> glDeleteProgram(this.program),
                 () -> MemoryUtil.memFree(this.vertices)

@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.demo.client;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
-import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorController;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSet;
@@ -37,7 +37,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Holds the look of the demo's client made of the pictures of its pack: the screen pictures (the menu background, the loading picture of each
@@ -160,12 +159,11 @@ public final class DemoSkin implements AutoCloseable {
                                .set(Button.STYLE, createButtonStyle(pictures, menuFaction))
                                .set(UiLayer.MODAL_BACKDROP_COLOR, MODAL_BACKDROP_COLOR)
                                .build();
-            Locale locale = client.getRun().getContext().getLocale();
-            ThemeTable hudThemes = new ThemeTable(createHudTheme(pictures, content, menuFaction, font, locale));
+            ThemeTable hudThemes = new ThemeTable(createHudTheme(pictures, content, menuFaction, font));
             CursorController cursor = new CursorController(client.getCursor());
 
             for (Faction faction : factions) {
-                Theme factionTheme = faction == menuFaction ? hudThemes.getDefaultTheme() : createHudTheme(pictures, content, faction, font, locale);
+                Theme factionTheme = faction == menuFaction ? hudThemes.getDefaultTheme() : createHudTheme(pictures, content, faction, font);
 
                 hudThemes.setFactionTheme(faction, factionTheme);
             }
@@ -187,18 +185,17 @@ public final class DemoSkin implements AutoCloseable {
 
     /**
      * Creates the HUD theme of a faction: the faction's tiled wells and frames for the HUD panels, slots, buttons, tooltips and dialogs, the
-     * catalog of its icons and portraits, and the player's locale for the engine's HUD texts.
+     * catalog of its icons and portraits.
      *
      * @param pictures the picture renderer of the skin
      * @param content  the demo content
      * @param faction  the faction
      * @param font     the font of the HUD texts
-     * @param locale   the player's locale
      * @return the created {@link Theme} instance
      * @throws IOException if a picture of the theme cannot be read
      */
     private static @NotNull Theme createHudTheme(@NotNull PictureRenderer pictures, @NotNull DemoContent content, @NotNull Faction faction,
-                                                 @NotNull Font font, @NotNull Locale locale) throws IOException {
+                                                 @NotNull Font font) throws IOException {
         Picture plate = pictures.getPicture(createFactionKey(faction, CONSOLE_PLATE));
         Picture well = pictures.getPicture(createFactionKey(faction, CONSOLE_WELL));
         IconCatalog icons = new IconCatalog(pictures);
@@ -261,7 +258,6 @@ public final class DemoSkin implements AutoCloseable {
                     .set(HudStyles.DIALOG, createTiledBox(pictures, well, faction, PANEL))
                     .set(HudStyles.DIALOG_PADDING, DIALOG_PADDING)
                     .set(HudStyles.ICONS, icons)
-                    .set(HudStyles.LOCALE, locale)
                     .build();
     }
 

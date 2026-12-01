@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.client.world.sprite.ImpactSprite;
 import org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprite;
 import org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprites;
 import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
+import org.fogofwarlabs.sc4j.engine.movement.Direction;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelFormat;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
@@ -141,7 +142,7 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
             ImpactSprite impact = flight.impact;
 
             if (flight.impactTick == NO_TICK) {
-                int screenDirection = projection.toScreenDirection(flight.view.getHeading());
+                Direction screenDirection = projection.toScreenDirection(flight.view.getHeading());
                 int frameIndex = flight.sprite.selectFrame(flight.view.getVisualFrame(), screenDirection);
 
                 this.drawFrame(viewport, flight.sprite.getSheets(), frameIndex, flight.x, flight.y);

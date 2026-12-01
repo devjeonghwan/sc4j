@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
 import org.fogofwarlabs.sc4j.engine.client.host.FrameResult;
 import org.fogofwarlabs.sc4j.engine.client.host.HostApplication;
-import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.host.VsyncMode;
 import org.fogofwarlabs.sc4j.engine.client.host.WindowSettings;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
@@ -29,7 +28,7 @@ import java.util.List;
 
 /**
  * Tests the headless platform: a window that runs frames without a screen, takes posted input and draws through its software device, silent
- * audio on the given clock, the decoders, the tick clock and no extras.
+ * audio on the given clock, the decoders and no extras.
  */
 final class HeadlessPlatformTest {
     private static final @NotNull String TITLE = "headless test";
@@ -41,10 +40,6 @@ final class HeadlessPlatformTest {
     private static final int POINTER_Y = 3;
     private static final long AUDIO_TIME = 42L;
     private static final int OPAQUE_WHITE = -1;
-    /**
-     * The longest time between two clock readings of the test, in milliseconds.
-     */
-    private static final int CLOCK_TOLERANCE_MILLISECONDS = 10_000;
 
     /**
      * Presents a number of frames, then ends.
@@ -60,6 +55,11 @@ final class HeadlessPlatformTest {
             this.frames = 0;
         }
 
+        /**
+         * Runs one frame: input, simulation, drawing and presenting.
+         *
+         * @return what the frame did
+         */
         @Override
         public @NotNull FrameResult runFrame() {
             this.frames++;
@@ -68,6 +68,12 @@ final class HeadlessPlatformTest {
             return this.frames >= FRAMES ? FrameResult.LAST : FrameResult.PRESENTED;
         }
 
+        /**
+         * Returns the frame rate limit of the frame just run. It is read after {@link #runFrame} returned a presented frame.
+         *
+         * @return the frames per second the host paces to, or {@code 0} to present without waiting (for example while the display's vertical sync paces
+         *         the frames)
+         */
         @Override
         public int getFrameRateLimit() {
             return 0;
@@ -156,11 +162,6 @@ final class HeadlessPlatformTest {
         Assertions.assertSame(VideoDecoder.NONE, platform.getVideoDecoder());
         Assertions.assertSame(PlatformExtras.NONE, platform.getExtras());
         Assertions.assertNull(platform.getExtras().findPointerSpeed());
-
-        HostTickClock clock = platform.getTickClock();
-        int first = clock.readTicks();
-        int second = clock.readTicks();
-
-        Assertions.assertTrue(Integer.toUnsignedLong(second - first) <= CLOCK_TOLERANCE_MILLISECONDS);
+        Assertions.assertNull(platform.getExtras().findTickClock());
     }
 }

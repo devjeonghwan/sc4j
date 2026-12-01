@@ -14,7 +14,7 @@ import org.jetbrains.annotations.Nullable;
  * Reads one projectile slot of an engine game's projectile pool: the engine default {@link ProjectileView}. The flight is the slot's pool
  * generation; the heading is the projectile system's direction.
  */
-public final class StandardProjectileView implements ProjectileView {
+final class StandardProjectileView implements ProjectileView {
     private final @NotNull EntityPool<@NotNull Projectile> pool;
     private final @NotNull MotionState motion;
     private final @Nullable VisualState visuals;
@@ -28,8 +28,8 @@ public final class StandardProjectileView implements ProjectileView {
      * @param visuals    the visual state of the projectiles, or {@code null} for a game whose animation system does not animate them
      * @param projectile the projectile of one slot of the pool
      */
-    public StandardProjectileView(@NotNull EntityPool<@NotNull Projectile> pool, @NotNull MotionState motion, @Nullable VisualState visuals,
-                                  @NotNull Projectile projectile) {
+    StandardProjectileView(@NotNull EntityPool<@NotNull Projectile> pool, @NotNull MotionState motion, @Nullable VisualState visuals,
+                           @NotNull Projectile projectile) {
         this.pool       = pool;
         this.motion     = motion;
         this.visuals    = visuals;

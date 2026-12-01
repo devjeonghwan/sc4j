@@ -1,12 +1,12 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.client.app.ClientScene;
-import org.fogofwarlabs.sc4j.engine.client.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.app.ClientScene;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.ui.DialogController;
+import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.jetbrains.annotations.NotNull;
@@ -82,7 +82,7 @@ public abstract class DemoMenuScene implements ClientScene {
      * @return the controller
      * @throws IllegalStateException if the scene is not open
      */
-    public final @NotNull DialogController getController() {
+    public final @NotNull LayerController getController() {
         return this.requireLayer().getController();
     }
 

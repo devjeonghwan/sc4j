@@ -7,7 +7,9 @@ import org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabilities;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderPass;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
+import org.fogofwarlabs.sc4j.engine.client.render.ShaderLanguage;
 import org.fogofwarlabs.sc4j.engine.client.render.ShaderProgram;
+import org.fogofwarlabs.sc4j.engine.client.render.ShaderSource;
 import org.fogofwarlabs.sc4j.engine.client.render.SharedGraphicsContext;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureArray;
@@ -26,6 +28,7 @@ import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.util.EnumSet;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
@@ -33,8 +36,9 @@ import java.util.function.Supplier;
 import static org.lwjgl.opengl.GL33C.*;
 
 /**
- * Creates and draws the GPU resources of one OpenGL 3.3 core profile context: the {@link GraphicsDevice} of the LWJGL platform. Every
- * operation works on the context current on the calling thread, which the window made current for its device.
+ * Creates and draws the GPU resources of one OpenGL core profile context of version 3.3 or later: the {@link GraphicsDevice} of the LWJGL
+ * platform. Every operation works on the context current on the calling thread, which the window made current for its device. It compiles the
+ * GLSL core versions from {@code 330} up to the context's version.
  * <p>
  * One canvas drawing or one pass runs at a time. While a canvas draws, a change of a texture first submits the canvas's pending quads, so they
  * draw with the texels they were batched with.
@@ -48,6 +52,29 @@ public final class GlGraphicsDevice implements GraphicsDevice {
      * The bytes of the staging memory before its first growth.
      */
     private static final int INITIAL_STAGING_BYTES = 1 << 16;
+    /**
+     * The GLSL core versions from the first one of OpenGL 3.3, each compiled by contexts of its OpenGL version and later.
+     */
+    private static final int @NotNull [] GLSL_VERSIONS = {330, 400, 410, 420, 430, 440, 450, 460};
+    /**
+     * The GLSL version of an OpenGL version: {@code major * 100 + minor * 10}.
+     */
+    private static final int GLSL_MAJOR_FACTOR = 100;
+    private static final int GLSL_MINOR_FACTOR = 10;
+
+    private static @NotNull Set<@NotNull ShaderLanguage> findShaderLanguages(int majorVersion, int minorVersion) {
+        int contextVersion = majorVersion * GLSL_MAJOR_FACTOR + minorVersion * GLSL_MINOR_FACTOR;
+        Set<ShaderLanguage> languages = new LinkedHashSet<>();
+
+        for (int version : GLSL_VERSIONS) {
+            if (version <= contextVersion) {
+                languages.add(ShaderLanguage.of(ShaderLanguage.GLSL, version));
+            }
+        }
+
+        return languages;
+    }
+
 
     private final @NotNull IntSupplier windowWidth;
     private final @NotNull IntSupplier windowHeight;
@@ -99,6 +126,7 @@ public final class GlGraphicsDevice implements GraphicsDevice {
         if (current == null) {
             int[] viewport = new int[VIEWPORT_DIMENSIONS];
             Set<TextureFormat> formats = EnumSet.of(TextureFormat.RGBA8, TextureFormat.R8, TextureFormat.RG8, TextureFormat.RGBA32F);
+            Set<ShaderLanguage> languages = findShaderLanguages(glGetInteger(GL_MAJOR_VERSION), glGetInteger(GL_MINOR_VERSION));
 
             glGetIntegerv(GL_MAX_VIEWPORT_DIMS, viewport);
 
@@ -110,7 +138,8 @@ public final class GlGraphicsDevice implements GraphicsDevice {
 
             current           = new GraphicsCapabilities(glGetString(GL_RENDERER) + " / OpenGL " + glGetString(GL_VERSION),
                                                          glGetInteger(GL_MAX_TEXTURE_SIZE), viewport[0], viewport[1],
-                                                         Math.min(MAXIMUM_COLOR_TARGETS, glGetInteger(GL_MAX_DRAW_BUFFERS)), formats);
+                                                         Math.min(MAXIMUM_COLOR_TARGETS, glGetInteger(GL_MAX_DRAW_BUFFERS)),
+                                                         formats, languages);
             this.capabilities = current;
         }
 
@@ -235,15 +264,19 @@ public final class GlGraphicsDevice implements GraphicsDevice {
      * Creates a {@link ShaderProgram} instance: compiles a vertex and a fragment stage and links them. A failing step leaves no GPU object
      * behind.
      *
-     * @param name           the program name that the failure messages start with
-     * @param vertexSource   the vertex stage source
-     * @param fragmentSource the fragment stage source
+     * @param name   the program name that the failure messages start with
+     * @param source the sources of the stages, in a language of {@link GraphicsCapabilities#getShaderLanguages}
      * @return the created {@link ShaderProgram} instance, closed by the caller
-     * @throws IllegalStateException if a stage does not compile or the program does not link
+     * @throws IllegalArgumentException if the context does not compile the language of the sources
+     * @throws IllegalStateException    if a stage does not compile or the program does not link
      */
     @Override
-    public @NotNull ShaderProgram createShaderProgram(@NotNull String name, @NotNull String vertexSource, @NotNull String fragmentSource) {
-        return new GlShaderProgram(name, GlShaderProgramUtils.linkProgram(name, vertexSource, fragmentSource));
+    public @NotNull ShaderProgram createShaderProgram(@NotNull String name, @NotNull ShaderSource source) {
+        if (!this.getCapabilities().getShaderLanguages().contains(source.getLanguage())) {
+            throw Exceptions.newIllegalArgumentException("The OpenGL context compiles no {0} sources.", source.getLanguage());
+        }
+
+        return new GlShaderProgram(name, GlShaderProgramUtils.linkProgram(name, source.getVertexSource(), source.getFragmentSource()));
     }
 
     /**

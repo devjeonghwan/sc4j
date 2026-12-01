@@ -37,7 +37,7 @@ public final class ComboBoxModel<T> {
 
 
     private final @NotNull List<T> items;
-    private final @NotNull List<Boolean> itemsEnabled;
+    private final @NotNull List<@NotNull Boolean> itemsEnabled;
 
     private int selection;
     private boolean inputEnabled;

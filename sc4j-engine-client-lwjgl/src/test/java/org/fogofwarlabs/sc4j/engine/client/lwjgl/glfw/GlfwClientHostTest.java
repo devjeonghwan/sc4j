@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
 import org.fogofwarlabs.sc4j.engine.client.host.*;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.lwjgl.HiddenWindowScenario;
 import org.fogofwarlabs.sc4j.engine.client.platform.GammaControl;
 import org.fogofwarlabs.sc4j.engine.client.render.DeviceCanvas;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
@@ -112,7 +113,7 @@ final class GlfwClientHostTest {
     void run_should_end_after_the_last_frame() throws Exception {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
-        try (GlfwClientHost host = GlfwClientHost.initialize()) {
+        try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
             GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
 
             window.setVsync(VsyncMode.OFF);
@@ -131,7 +132,7 @@ final class GlfwClientHostTest {
     void run_should_stop_before_the_next_frame_when_the_window_is_asked_to_close() throws Exception {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
-        try (GlfwClientHost host = GlfwClientHost.initialize()) {
+        try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
             GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
             CountingApplication application = new CountingApplication(window, true);
 
@@ -146,7 +147,7 @@ final class GlfwClientHostTest {
     void present_should_wait_for_the_previous_frame_without_errors() {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
-        try (GlfwClientHost host = GlfwClientHost.initialize()) {
+        try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
             GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
 
             window.setVsync(VsyncMode.OFF);
@@ -164,7 +165,7 @@ final class GlfwClientHostTest {
     void create_input_and_create_cursor_surface_should_serve_the_window() {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
-        try (GlfwClientHost host = GlfwClientHost.initialize()) {
+        try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
             GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
             List<InputEvent> events = new ArrayList<>();
             WindowInput input = window.createInput(events::add);
@@ -188,7 +189,7 @@ final class GlfwClientHostTest {
     void window_services_report_the_hidden_window_and_take_requests() {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
-        try (GlfwClientHost host = GlfwClientHost.initialize()) {
+        try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
             GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
             Assertions.assertEquals(WIDTH, window.getWidth());
             Assertions.assertEquals(HEIGHT, window.getHeight());
@@ -226,7 +227,7 @@ final class GlfwClientHostTest {
     void shared_context_uploads_a_texture_on_a_loader_thread() throws InterruptedException {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
-        try (GlfwClientHost host = GlfwClientHost.initialize()) {
+        try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
             GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
             GraphicsDevice device = window.getGraphicsDevice();
             SharedGraphicsContext shared = device.createSharedContext();

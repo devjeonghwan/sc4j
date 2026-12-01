@@ -1,38 +1,62 @@
 package org.fogofwarlabs.sc4j.engine.client.camera;
 
+import org.fogofwarlabs.sc4j.engine.client.camera.scripted.SteppedScrollRate;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.input.KeyBinding;
+import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
- * Moves a screen's camera by the player's input: the arrow keys held and the pointer at a screen edge, through a {@link CameraScroll} at a
- * {@link ContinuousScrollRate}. It keeps which arrow keys are held from their press and release events ({@link #handleKey}) and scrolls at every
- * update ({@link #update}); an edge scroll pauses while a drag (for example a selection box) runs. The camera's slash commands are
- * {@link CameraCommands} ({@link #createCommands}).
+ * Moves a screen's camera by the player's input: the scroll keys held and the pointer at a screen edge, through a {@link CameraScroll} at a
+ * {@link ScrollRate}. The keys are the bindings of a key table to {@link ScrollDirection}s ({@link #createDefaultBindings}: the arrow keys, with
+ * any modifiers); the rate is continuous ({@link ContinuousScrollRate}) or stepped ({@link SteppedScrollRate}), one step per update. It keeps
+ * which bound keys are held from their press and release events ({@link #handleKey}) and scrolls at every update ({@link #update}); an edge
+ * scroll pauses while a drag (for example a selection box) runs. The camera's slash commands are {@link CameraCommands}
+ * ({@link #createCommands}).
  */
 public final class CameraDriver {
-    private final @NotNull Camera camera;
-    private final @NotNull ContinuousScrollRate scrollRate;
-    private final @NotNull CameraScroll scroll;
-
-    private boolean leftKeyHeld;
-    private boolean rightKeyHeld;
-    private boolean upKeyHeld;
-    private boolean downKeyHeld;
+    private static final @NotNull ScrollDirection @NotNull [] DIRECTIONS = ScrollDirection.values();
 
     /**
-     * Creates a {@link CameraDriver} instance with the default edge width and rate, no key held.
+     * Creates the default scroll key bindings: the arrow keys, repeatable, whatever modifiers are held.
      *
-     * @param camera the camera it moves
+     * @return the created {@link KeyBindingTable} instance
      */
-    public CameraDriver(@NotNull Camera camera) {
-        this.camera     = camera;
-        this.scrollRate = new ContinuousScrollRate();
-        this.scroll     = new CameraScroll(CameraScroll.DEFAULT_EDGE_WIDTH, this.scrollRate);
+    public static @NotNull KeyBindingTable<ScrollDirection> createDefaultBindings() {
+        KeyBindingTable<ScrollDirection> bindings = new KeyBindingTable<>(0);
 
-        this.leftKeyHeld  = false;
-        this.rightKeyHeld = false;
-        this.upKeyHeld    = false;
-        this.downKeyHeld  = false;
+        bindings.bind(Key.LEFT, 0, ScrollDirection.LEFT, true);
+        bindings.bind(Key.RIGHT, 0, ScrollDirection.RIGHT, true);
+        bindings.bind(Key.UP, 0, ScrollDirection.UP, true);
+        bindings.bind(Key.DOWN, 0, ScrollDirection.DOWN, true);
+
+        return bindings;
+    }
+
+
+    private final @NotNull Camera camera;
+    private final @NotNull KeyBindingTable<ScrollDirection> bindings;
+    private final @NotNull CameraScroll scroll;
+
+    private final @Nullable ScrollDirection @NotNull [] keyDirections;
+    private final int @NotNull [] heldCounts;
+
+    /**
+     * Creates a {@link CameraDriver} instance with the default edge width and no key held.
+     *
+     * @param camera   the camera it moves
+     * @param rate     the rate of the scroll by keys and screen edges
+     * @param bindings the bindings of the scroll keys, kept and read at every key event, so a game rebinds them while it runs
+     */
+    public CameraDriver(@NotNull Camera camera, @NotNull ScrollRate rate, @NotNull KeyBindingTable<ScrollDirection> bindings) {
+        this.camera   = camera;
+        this.bindings = bindings;
+        this.scroll   = new CameraScroll(CameraScroll.DEFAULT_EDGE_WIDTH, rate);
+
+        this.keyDirections = new ScrollDirection[Key.values().length];
+        this.heldCounts    = new int[DIRECTIONS.length];
     }
 
     /**
@@ -43,14 +67,31 @@ public final class CameraDriver {
     }
 
     /**
-     * @return the rate of the scroll by the arrow keys and the screen edges, for example for the game's scroll speed option
+     * @return the bindings of the scroll keys
      */
-    public @NotNull ContinuousScrollRate getScrollRate() {
-        return this.scrollRate;
+    public @NotNull KeyBindingTable<ScrollDirection> getBindings() {
+        return this.bindings;
     }
 
     /**
-     * @return the scroll by the arrow keys and the screen edges
+     * @return the rate of the scroll by keys and screen edges
+     */
+    public @NotNull ScrollRate getScrollRate() {
+        return this.scroll.getRate();
+    }
+
+    /**
+     * Sets the rate of the scroll by keys and screen edges, for example a stepped rate whose table the game's scroll speed option chooses; the
+     * scroll's acceleration starts over.
+     *
+     * @param rate the rate
+     */
+    public void setScrollRate(@NotNull ScrollRate rate) {
+        this.scroll.setRate(rate);
+    }
+
+    /**
+     * @return the scroll by keys and screen edges
      */
     public @NotNull CameraScroll getScroll() {
         return this.scroll;
@@ -58,10 +99,10 @@ public final class CameraDriver {
 
 
     /**
-     * Keeps whether each arrow key is held, from its press and release events (a repeat holds it too).
+     * Keeps whether each bound scroll key is held, from its press and release events (a repeat of a held key holds it too).
      *
      * @param event the event
-     * @return {@code true} if the event is one of an arrow key, {@code false} otherwise
+     * @return {@code true} if the event is one of a bound scroll key, {@code false} otherwise
      */
     public boolean handleKey(@NotNull InputEvent event) {
         InputEvent.Type type = event.getType();
@@ -70,23 +111,30 @@ public final class CameraDriver {
             return false;
         }
 
-        boolean held = type != InputEvent.Type.KEY_RELEASED;
+        int keyIndex = event.getKey().ordinal();
+        ScrollDirection held = this.keyDirections[keyIndex];
 
-        switch (event.getKey()) {
-            case LEFT -> this.leftKeyHeld = held;
-            case RIGHT -> this.rightKeyHeld = held;
-            case UP -> this.upKeyHeld = held;
-            case DOWN -> this.downKeyHeld = held;
-            default -> {
-                return false;
-            }
+        if (type == InputEvent.Type.KEY_RELEASED) {
+            this.release(keyIndex);
+
+            return held != null;
         }
+
+        KeyBinding<ScrollDirection> binding = this.bindings.find(event);
+
+        if (binding == null) {
+            return held != null && type == InputEvent.Type.KEY_REPEATED;
+        }
+
+        this.release(keyIndex);
+        this.keyDirections[keyIndex] = binding.getAction();
+        this.heldCounts[binding.getAction().ordinal()]++;
 
         return true;
     }
 
     /**
-     * Scrolls the camera for the time since the last frame while arrow keys are held or the pointer rests at a screen edge.
+     * Scrolls the camera for the time since the last frame while scroll keys are held or the pointer rests at a screen edge.
      *
      * @param milliseconds the time since the last frame
      * @param pointerX     the logical column of the pointer, negative without pointer
@@ -94,15 +142,22 @@ public final class CameraDriver {
      * @param dragging     whether a drag runs, which pauses the edge scroll
      */
     public void update(long milliseconds, float pointerX, float pointerY, boolean dragging) {
-        int horizontalKeys = (this.rightKeyHeld ? 1 : 0) - (this.leftKeyHeld ? 1 : 0);
-        int verticalKeys = (this.downKeyHeld ? 1 : 0) - (this.upKeyHeld ? 1 : 0);
+        int horizontalKeys = 0;
+        int verticalKeys = 0;
+
+        for (ScrollDirection direction : DIRECTIONS) {
+            if (this.heldCounts[direction.ordinal()] > 0) {
+                horizontalKeys += direction.getHorizontal();
+                verticalKeys += direction.getVertical();
+            }
+        }
 
         if (dragging) {
             this.scroll.clearEdge();
         }
 
         this.scroll.update(this.camera,
-                           horizontalKeys, verticalKeys,
+                           Integer.signum(horizontalKeys), Integer.signum(verticalKeys),
                            pointerX, pointerY,
                            pointerX >= 0 && !dragging,
                            this.camera.getScreenWidth(), this.camera.getScreenHeight(),
@@ -115,6 +170,20 @@ public final class CameraDriver {
      * @return the created {@link CameraCommands} instance
      */
     public @NotNull CameraCommands createCommands() {
-        return new CameraCommands(this.camera, this.scroll, this.scrollRate);
+        return new CameraCommands(this.camera, this.scroll);
+    }
+
+    /**
+     * Releases the direction a key holds, if any.
+     */
+    private void release(int keyIndex) {
+        ScrollDirection held = this.keyDirections[keyIndex];
+
+        if (held == null) {
+            return;
+        }
+
+        this.keyDirections[keyIndex] = null;
+        this.heldCounts[held.ordinal()]--;
     }
 }

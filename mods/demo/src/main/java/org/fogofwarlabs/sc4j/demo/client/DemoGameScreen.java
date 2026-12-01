@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.demo.client;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.client.camera.ContinuousScrollRate;
 import org.fogofwarlabs.sc4j.engine.client.console.Console;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
@@ -182,6 +183,7 @@ public final class DemoGameScreen implements AutoCloseable {
     private final @NotNull ProductionQueuePanel queuePanel;
     private final @NotNull ConsoleCommandRegistry commands;
     private final @NotNull Console console;
+    private final @NotNull ContinuousScrollRate scrollRate;
 
     private boolean centered;
 
@@ -212,10 +214,12 @@ public final class DemoGameScreen implements AutoCloseable {
         this.screen      = new GameScreen(session, view, canvas, layers, demo.getFont(), projection, new TerrainColors(), this.terrain, viewport -> {
             this.units.draw(viewport);
             this.projectiles.draw(viewport);
-        }, DemoClient::getName);
-        this.queuePanel  = new ProductionQueuePanel(view, this.screen.getSelection(), this.screen.getTranslator(), demo.getFont(), DemoClient::getName);
+        }, DemoClient::getName, demo.getLocale());
+        this.queuePanel  = new ProductionQueuePanel(view, this.screen.getSelection(), this.screen.getIssuer(), demo.getFont(), DemoClient::getName,
+                                                    this.screen.getHud().getTexts());
         this.commands    = new ConsoleCommandRegistry(PAGE_LINES);
         this.console     = new Console(this.commands, this::addMessage, MESSAGE_LINES);
+        this.scrollRate  = new ContinuousScrollRate();
 
         this.centered = false;
 
@@ -226,7 +230,8 @@ public final class DemoGameScreen implements AutoCloseable {
         this.screen.setCursor(demo.getSkin().getCursor());
         this.screen.getPlacement().setGhost(this.units);
         this.screen.getHud().getSelectionPanel().setOrderTexts(createOrderTexts(demo.getContent().getOrders()));
-        demo.getOptions().applyTo(this.screen.getCameraDriver().getScrollRate());
+        demo.getOptions().applyTo(this.scrollRate);
+        this.screen.getCameraDriver().setScrollRate(this.scrollRate);
         this.screen.setListener(new Feedback(demo.getSounds(), this.console, view, session.getGame().getContent().getTable(UnitType.KIND)));
         this.screen.registerCommands(this.commands);
     }
@@ -250,6 +255,13 @@ public final class DemoGameScreen implements AutoCloseable {
      */
     public @NotNull ProductionQueuePanel getQueuePanel() {
         return this.queuePanel;
+    }
+
+    /**
+     * @return the camera's scroll rate, which the options' scroll speed sets
+     */
+    public @NotNull ContinuousScrollRate getScrollRate() {
+        return this.scrollRate;
     }
 
     /**

@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.TechType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -18,11 +19,12 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Decides what the game's rules let a unit make, now or later: the offers of a command card. A unit type, tech or upgrade is offered to a unit
- * whose requirement for it is attainable ({@link org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementResult#isAttainable}), a unit type
- * only to a unit of its faction (a type without faction, such as a neutral resource container, is offered to none); a unit type is
- * constructed when the construction rules take it as a building ({@link PlayerActions#checkConstruction} does not answer
- * {@link ActionVerdict.Reason#INVALID_TARGET} or {@link ActionVerdict.Reason#UNSUPPORTED}), else trained at a unit with a production queue. A
- * producer is a unit that may train a unit type. The client decides no rule itself: the requirement system and the systems' checks do.
+ * that makes it (today a unit type only to a unit of its faction, a type without faction, such as a neutral resource container, to none) and
+ * whose requirement for it is attainable
+ * ({@link org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementResult#isAttainable}); a unit type is constructed when the construction rules
+ * take it as a building ({@link PlayerActions#checkConstruction} does not answer {@link ActionVerdict.Reason#INVALID_TARGET} or
+ * {@link ActionVerdict.Reason#UNSUPPORTED}), else trained at a unit with a production queue. A producer is a unit that may train a unit type.
+ * The client decides no rule itself: the requirement system and the systems' checks do.
  */
 public final class ProductionOffers {
     private final @NotNull Game game;
@@ -50,13 +52,11 @@ public final class ProductionOffers {
      * @param player the player
      * @param unit   the unit
      * @param type   the unit type
-     * @return {@code true} if the type is of the unit's faction, its requirement is attainable for the unit and the construction rules take the
-     *         type, {@code false} otherwise
+     * @return {@code true} if the unit makes the type, its requirement is attainable for the unit and the construction rules take the type,
+     *         {@code false} otherwise
      */
     public boolean isConstructionOffered(@NotNull Player player, @NotNull Unit unit, @NotNull UnitType type) {
-        return this.isOfFaction(unit, type) &&
-               this.requirements.check(RequirementAction.BUILD_UNIT, type, player, unit).isAttainable() &&
-               this.isConstructed(player, unit, type);
+        return this.isOffered(RequirementAction.BUILD_UNIT, type, player, unit) && this.isConstructed(player, unit, type);
     }
 
     /**
@@ -65,13 +65,12 @@ public final class ProductionOffers {
      * @param player the player
      * @param unit   the unit
      * @param type   the unit type
-     * @return {@code true} if the type is of the unit's faction, the unit has a production queue, the type's requirement is attainable for the unit
-     *         and the type is not constructed, {@code false} otherwise
+     * @return {@code true} if the unit has a production queue, makes the type, the type's requirement is attainable for the unit and the type is
+     *         not constructed, {@code false} otherwise
      */
     public boolean isTrainingOffered(@NotNull Player player, @NotNull Unit unit, @NotNull UnitType type) {
-        return this.isOfFaction(unit, type) &&
-               this.production.getQueueCapacity(unit) > 0 &&
-               this.requirements.check(RequirementAction.BUILD_UNIT, type, player, unit).isAttainable() &&
+        return this.production.getQueueCapacity(unit) > 0 &&
+               this.isOffered(RequirementAction.BUILD_UNIT, type, player, unit) &&
                !this.isConstructed(player, unit, type);
     }
 
@@ -84,7 +83,7 @@ public final class ProductionOffers {
      * @return {@code true} if the tech's research requirement is attainable for the unit, {@code false} otherwise
      */
     public boolean isResearchOffered(@NotNull Player player, @NotNull Unit unit, @NotNull TechType tech) {
-        return this.requirements.check(RequirementAction.RESEARCH_TECH, tech, player, unit).isAttainable();
+        return this.isOffered(RequirementAction.RESEARCH_TECH, tech, player, unit);
     }
 
     /**
@@ -96,7 +95,7 @@ public final class ProductionOffers {
      * @return {@code true} if the upgrade's research requirement is attainable for the unit, {@code false} otherwise
      */
     public boolean isUpgradeOffered(@NotNull Player player, @NotNull Unit unit, @NotNull UpgradeType upgrade) {
-        return this.requirements.check(RequirementAction.RESEARCH_UPGRADE, upgrade, player, unit).isAttainable();
+        return this.isOffered(RequirementAction.RESEARCH_UPGRADE, upgrade, player, unit);
     }
 
     /**
@@ -121,11 +120,29 @@ public final class ProductionOffers {
         return false;
     }
 
-    private boolean isOfFaction(@NotNull Unit unit, @NotNull UnitType type) {
+    /**
+     * Checks whether a unit makes a content type: the one question of what a unit produces, researches or upgrades. Today the client answers it
+     * by the faction of unit types (a unit makes a unit type of its own faction, and every tech and upgrade); the simulation's answer replaces
+     * this method's body.
+     */
+    private boolean isMadeBy(@NotNull Unit unit, @NotNull ContentType type) {
+        if (!(type instanceof UnitType unitType)) {
+            return true;
+        }
+
         UnitType actorType = unit.getType();
         Faction faction = actorType != null ? this.unitTypes.get(UnitProperties.FACTION, actorType) : null;
 
-        return faction != null && this.unitTypes.get(UnitProperties.FACTION, type) == faction;
+        return faction != null && this.unitTypes.get(UnitProperties.FACTION, unitType) == faction;
+    }
+
+    /**
+     * Checks whether a unit of a player is offered a content type: the unit makes it ({@link #isMadeBy}) and the requirement of the action is
+     * attainable for the unit.
+     */
+    private <T extends ContentType> boolean isOffered(@NotNull RequirementAction<T> action, @NotNull T type,
+                                                      @NotNull Player player, @NotNull Unit unit) {
+        return this.isMadeBy(unit, type) && this.requirements.check(action, type, player, unit).isAttainable();
     }
 
     private boolean isConstructed(@NotNull Player player, @NotNull Unit unit, @NotNull UnitType type) {

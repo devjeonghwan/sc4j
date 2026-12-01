@@ -1,5 +1,5 @@
 /**
- * Holds the OpenGL 3.3 core profile graphics device of the LWJGL platform
+ * Holds the OpenGL core profile graphics device (3.3 or later) of the LWJGL platform
  * ({@link org.fogofwarlabs.sc4j.engine.client.lwjgl.gl.GlGraphicsDevice}) with its canvas, textures, render targets, passes, shader programs,
  * vertex buffers and timestamps.
  * <p>

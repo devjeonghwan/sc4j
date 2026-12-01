@@ -35,7 +35,7 @@ public final class ConsoleCommandRegistry {
         return line.startsWith(PREFIX);
     }
 
-    private final @NotNull Map<String, ConsoleCommand> commands;
+    private final @NotNull Map<@NotNull String, @NotNull ConsoleCommand> commands;
     private final @NotNull ConsoleReplyPager pager;
 
     /**
@@ -114,7 +114,8 @@ public final class ConsoleCommandRegistry {
     }
 
     /**
-     * @return the line of each command, {@code "/name arguments - summary"} wrapped at {@link ConsoleCommand#HELP_WIDTH}, starting with the built-in commands
+     * @return the line of each command, {@code "/name arguments - summary"} wrapped at {@link ConsoleCommand#HELP_WIDTH}, starting with the
+     *         built-in commands
      */
     public @NotNull List<String> getHelpLines() {
         List<String> lines = new ArrayList<>();

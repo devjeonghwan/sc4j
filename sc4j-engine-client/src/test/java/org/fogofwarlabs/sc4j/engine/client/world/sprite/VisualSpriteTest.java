@@ -1,7 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.client.world.sprite;
 
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
-import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
+import org.fogofwarlabs.sc4j.engine.movement.Direction;
+import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
@@ -20,9 +21,15 @@ final class VisualSpriteTest {
     private static final int FACINGS = 2;
     private static final int COLUMNS = FRAME_COUNT / FACINGS;
     private static final int STANDING_FRAME = 2;
-    private static final int UP = 0;
-    private static final int DOWN = WorldProjection.DIRECTION_COUNT / 2;
-    private static final int QUARTER_TURN = WorldProjection.DIRECTION_COUNT / 4;
+    private static final int DIRECTION_COUNT = 256;
+    private static final int QUARTER_TURN = DIRECTION_COUNT / 4;
+    private static final @NotNull DirectionResolution DIRECTIONS = new DirectionResolution(DIRECTION_COUNT);
+    private static final @NotNull Direction UP = DIRECTIONS.get(0);
+    private static final @NotNull Direction DOWN = DIRECTIONS.get(DIRECTION_COUNT / 2);
+    /**
+     * The facings of a coarse motion model, which pick the rows as a fine one does.
+     */
+    private static final @NotNull DirectionResolution COARSE_DIRECTIONS = new DirectionResolution(8);
 
     private static @NotNull DetailSet<SpriteSheet> createSheets(int frameCount) {
         List<SpriteFrame> frames = new ArrayList<>();
@@ -55,10 +62,12 @@ final class VisualSpriteTest {
         Assertions.assertEquals(COLUMNS + 1, sprite.selectFrame(1, DOWN));
         Assertions.assertEquals(1, sprite.selectFrame(COLUMNS + 1, UP));
         Assertions.assertEquals(COLUMNS - 1, sprite.selectFrame(-1, UP));
-        Assertions.assertEquals(0, sprite.selectFrame(0, -QUARTER_TURN + 1));
-        Assertions.assertEquals(COLUMNS, sprite.selectFrame(0, QUARTER_TURN));
-        Assertions.assertEquals(0, sprite.selectFrame(0, DOWN + QUARTER_TURN));
+        Assertions.assertEquals(0, sprite.selectFrame(0, DIRECTIONS.get(-QUARTER_TURN + 1)));
+        Assertions.assertEquals(COLUMNS, sprite.selectFrame(0, DIRECTIONS.get(QUARTER_TURN)));
+        Assertions.assertEquals(0, sprite.selectFrame(0, DIRECTIONS.get(DOWN.getStep() + QUARTER_TURN)));
         Assertions.assertEquals(FRAME_COUNT - 1, single.selectFrame(FRAME_COUNT - 1, DOWN));
+        Assertions.assertEquals(COLUMNS, sprite.selectFrame(0, COARSE_DIRECTIONS.get(2)), "a quarter turn of eight facings");
+        Assertions.assertEquals(0, sprite.selectFrame(0, COARSE_DIRECTIONS.get(1)), "an eighth turn rounds to the up row");
     }
 
     @Test

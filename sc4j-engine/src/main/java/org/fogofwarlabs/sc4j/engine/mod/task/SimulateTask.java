@@ -74,6 +74,18 @@ public final class SimulateTask implements HeadlessTask {
     private static final @NotNull Set<@NotNull String> VALUE_OPTIONS = Set.of(MAP_OPTION, SEED_OPTION, TICKS_OPTION, TICK_HASHES_OPTION,
                                                                                 OUTCOME_OPTION, RECORD_OPTION);
 
+    private static @NotNull EngineReplayFormat requireEngineFormat(@NotNull ModRun run) throws ModException {
+        List<GameFileFormat<?>> formats = run.getReplayFormats();
+
+        if (formats.isEmpty() || !(formats.getFirst() instanceof EngineReplayFormat format)) {
+            throw ModException.create("The task {0} records replays of the engine format only; the mod records {1}.", NAME,
+                                      formats.isEmpty() ? "none" : formats.getFirst().getName());
+        }
+
+        return format;
+    }
+
+
     /**
      * Creates a {@link SimulateTask} instance.
      */
@@ -132,16 +144,5 @@ public final class SimulateTask implements HeadlessTask {
 
         run.getContext().getLogger().info("TASK {0}: {1} with seed {2} ended after {3} ticks: {4}", NAME, map.getName(), seed,
                                           game.getClock().getTick(), TaskOutputUtils.describeOutcome(game));
-    }
-
-    private static @NotNull EngineReplayFormat requireEngineFormat(@NotNull ModRun run) throws ModException {
-        List<GameFileFormat<?>> formats = run.getReplayFormats();
-
-        if (formats.isEmpty() || !(formats.getFirst() instanceof EngineReplayFormat format)) {
-            throw ModException.create("The task {0} records replays of the engine format only; the mod records {1}.", NAME,
-                                      formats.isEmpty() ? "none" : formats.getFirst().getName());
-        }
-
-        return format;
     }
 }

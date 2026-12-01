@@ -25,7 +25,7 @@
 | `sc4j-engine-client-ffmpeg` | FFmpeg 동영상 디코더 `FfmpegVideoDecoder` | `sc4j-engine-client-ffmpeg/api/sc4j-engine-client-ffmpeg.api` |
 | `sc4j-engine` | 모드 API(`engine.mod`), 모드 호스트(`engine.mod.host`), 기본 헤드리스 태스크(`engine.mod.task`), 모드 정체성(`engine.mod.identity`), 클라이언트 셸과 씬(`engine.client.app`), 커뮤니티 화면 부품(`engine.client.community`), 로비 부품(`engine.client.lobby`) | `sc4j-engine/api/sc4j-engine.api` |
 | `sc4j-catalog` | 공개된 정보: GitHub 릴리즈, 릴리즈 버전, 새 릴리즈 확인, 모드 목록 | `sc4j-catalog/api/sc4j-catalog.api` |
-| `sc4j-translate` | `ModContext.getTranslator()`의 번역 계약: 번역기, 요청, 맥락과 용어집 항목, 번역, 상태, 우선순위 | `sc4j-translate/api/sc4j-translate.api` |
+| `sc4j-translate` | `ModContext.getIssuer()`의 번역 계약: 번역기, 요청, 맥락과 용어집 항목, 번역, 상태, 우선순위 | `sc4j-translate/api/sc4j-translate.api` |
 
 모드 플러그인은 런타임이 제공하는 모드 API인 이 모듈들을 대상으로 모드를 컴파일합니다([모드 제작 가이드 7.1장](mod-guide.ko.md#71-모드-자체의-빌드)).
 
@@ -45,7 +45,7 @@ API 요소의 Javadoc은 계약의 일부입니다. 모든 API 요소에 Javadoc
 | `org.fogofwarlabs.sc4j.engine.client.lwjgl.openal` | OpenAL 오디오 장치. 모드는 `engine.client.audio`(`ClientPlatform.openAudio()`)를 씁니다 |
 | `org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw` | GLFW 호스트, 창, 입력, 커서, 감마 제어, Windows 입력기. 모드는 `engine.client.host` 인터페이스(`ClientPlatform.createHost()`, `HostWindow`, `WindowInput`)와 값 타입을 씁니다 |
 | `org.fogofwarlabs.sc4j.engine.client.lwjgl.stb` | Ogg Vorbis 디코더. 모드는 `ClientPlatform.getSoundDecoder()`를 씁니다 |
-| `org.fogofwarlabs.sc4j.engine.client.lwjgl.windows` | Windows 부가 기능. 모드는 `ClientPlatform.getTickClock()`과 `PlatformExtras.findPointerSpeed()`를 씁니다 |
+| `org.fogofwarlabs.sc4j.engine.client.lwjgl.windows` | Windows 부가 기능. 모드는 `PlatformExtras.findTickClock()`과 `PlatformExtras.findPointerSpeed()`를 씁니다 |
 
 package-info의 애너테이션은 그 패키지(하위 패키지 제외)에, 클래스의 애너테이션은 그 중첩 클래스에 적용됩니다. `apiDump`와 `apiCheck`는 컴파일된 클래스에서 이를 읽으므로, 붙이거나 떼면 목록, 이 표, package-info가 한 커밋에서 바뀝니다. 빌드는 모드가 내부 요소를 쓰는 것을 막지 않습니다.
 

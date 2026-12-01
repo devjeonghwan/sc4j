@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.beaconlink.chat.CommunityText;
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
 import org.fogofwarlabs.sc4j.engine.client.ui.Button;
-import org.fogofwarlabs.sc4j.engine.client.ui.DialogController;
+import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
 import org.fogofwarlabs.sc4j.engine.client.ui.Label;
 import org.fogofwarlabs.sc4j.engine.client.ui.ListBox;
 import org.fogofwarlabs.sc4j.engine.client.ui.TextInput;
@@ -126,7 +126,7 @@ public final class NetworkScene extends DemoMenuScene {
     @Override
     protected void onOpened() {
         DemoClient demo = this.getDemo();
-        DialogController controller = this.getController();
+        LayerController controller = this.getController();
         boolean guest = demo.getAccount() == null;
 
         controller.get(NAME_ID, Label.class).setText(demo.getTaggedPlayerName());

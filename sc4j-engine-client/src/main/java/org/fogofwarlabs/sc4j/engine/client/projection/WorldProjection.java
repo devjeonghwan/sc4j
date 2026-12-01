@@ -17,16 +17,6 @@ import org.jetbrains.annotations.NotNull;
  */
 public interface WorldProjection {
     /**
-     * The number of directions of a full turn of the client's world facings: direction {@code 0} faces up (world y decreasing), directions grow
-     * clockwise. A heading of the simulation is converted to them ({@link #toScreenDirection(Direction)}).
-     */
-    int DIRECTION_COUNT = 256;
-    /**
-     * The resolution of the client's world facings, {@value #DIRECTION_COUNT} directions of a full turn.
-     */
-    @NotNull DirectionResolution DIRECTIONS = new DirectionResolution(DIRECTION_COUNT);
-
-    /**
      * The number of values {@link #outlineFootprint} writes: x and y of four corners.
      */
     int OUTLINE_LENGTH = 8;
@@ -99,23 +89,13 @@ public interface WorldProjection {
     }
 
     /**
-     * Converts a world facing to the direction it shows on the screen, for example to pick the facing row of a sprite sheet.
+     * Converts a world facing to the direction it shows on the screen, for example to pick the facing row of a sprite sheet: the nearest
+     * direction of the facing's own resolution, so the screen shows as many facings as the simulation's motion model has.
      *
-     * @param worldDirection the world direction, {@code 0} up to {@value #DIRECTION_COUNT} excluded, {@code 0} facing up, clockwise
-     * @return the screen direction in the same units, {@code 0} facing up the screen, clockwise
+     * @param worldDirection the world direction, step {@code 0} facing up (world y decreasing), clockwise
+     * @return the screen direction of the same {@link DirectionResolution}, step {@code 0} facing up the screen, clockwise
      */
-    int toScreenDirection(int worldDirection);
-
-    /**
-     * Converts a heading of the simulation to the direction it shows on the screen: the nearest of the client's world facings
-     * ({@link #DIRECTIONS}), then {@link #toScreenDirection(int)}.
-     *
-     * @param heading the heading, in the resolution of the simulation's motion model
-     * @return the screen direction, {@code 0} up to {@value #DIRECTION_COUNT} excluded, {@code 0} facing up the screen, clockwise
-     */
-    default int toScreenDirection(@NotNull Direction heading) {
-        return this.toScreenDirection(heading.toResolution(DIRECTIONS).getStep());
-    }
+    @NotNull Direction toScreenDirection(@NotNull Direction worldDirection);
 
     /**
      * Reads the left edge of a map's bounds on the projected plane, the smallest projected x of its corners.

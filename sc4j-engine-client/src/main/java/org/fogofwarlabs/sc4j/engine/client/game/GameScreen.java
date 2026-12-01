@@ -3,11 +3,10 @@ package org.fogofwarlabs.sc4j.engine.client.game;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.camera.CameraDriver;
+import org.fogofwarlabs.sc4j.engine.client.camera.ContinuousScrollRate;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandAction;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator;
-import org.fogofwarlabs.sc4j.engine.client.command.ConstructAction;
-import org.fogofwarlabs.sc4j.engine.client.command.OrderAction;
+import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorController;
@@ -17,7 +16,9 @@ import org.fogofwarlabs.sc4j.engine.client.hud.CommandCard;
 import org.fogofwarlabs.sc4j.engine.client.hud.CommandCardSource;
 import org.fogofwarlabs.sc4j.engine.client.hud.ConsolePlate;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudLayer;
+import org.fogofwarlabs.sc4j.engine.client.hud.HudLayout;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudListener;
+import org.fogofwarlabs.sc4j.engine.client.hud.HudTexts;
 import org.fogofwarlabs.sc4j.engine.client.hud.Minimap;
 import org.fogofwarlabs.sc4j.engine.client.hud.ResourceBar;
 import org.fogofwarlabs.sc4j.engine.client.hud.SelectionPanel;
@@ -45,8 +46,9 @@ import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.UnitLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldStyles;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView;
-import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
@@ -57,29 +59,34 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Shows a headless {@link GameSession} through its read-only {@link GameView} as the engine default in-game screen of an RTS client: a composition
  * root over small parts, each replaceable or reachable without subclassing the screen.
  * <ul>
- *     <li>Camera: the {@link Camera} of the mod's {@link WorldProjection} over the whole framebuffer, moved by the arrow keys and the screen edges
- *     ({@link CameraDriver}); camera extras are slash commands ({@link #registerCommands}).</li>
- *     <li>Selection: the local player's selection, picker and selection box ({@link ScreenSelection}).</li>
- *     <li>Command translation: the {@link CommandTranslator} of the local player (none issues in a replay) with the screen's target picker (the
+ *     <li>Camera: the {@link Camera} of the mod's {@link WorldProjection} over the whole framebuffer, moved by the scroll keys and the screen edges
+ *     ({@link CameraDriver}: by default the arrow keys at a {@link ContinuousScrollRate}, both replaceable); camera extras are slash commands
+ *     ({@link #registerCommands}).</li>
+ *     <li>Selection: the local player's selection, picker and selection box ({@link ScreenSelection}), of any number of units unless the game
+ *     sets a capacity ({@link #setSelectionCapacity}).</li>
+ *     <li>Commands: the {@link CommandIssuer} of the local player (none issues in a replay) with the screen's target picker (the
  *     minimap's map position, nothing on the HUD, the snapped site of a building that waits for its site, else the world view's target).</li>
  *     <li>World layers: the {@link WorldView} of the mod's terrain and unit layers (by default the colour {@link TerrainLayer} and the footprint
  *     {@link UnitLayer}), the selection, the rally points of the selection ({@link RallyLayer}), the placement footprint ({@link PlacementLayer})
- *     and the fog, over the screen's backdrop where no map lies ({@link #setBackdrop}, by default black).</li>
- *     <li>HUD layer: one {@link HudLayer} of toolkit widgets drawn over the world, placed by its {@link org.fogofwarlabs.sc4j.engine.client.hud.HudLayout}
- *     ({@link StandardHudLayout} by default, {@link HudLayer#setHudLayout}) and drawn in one {@link Theme} ({@link #setTheme}) or the theme a
- *     {@link ThemeTable} chooses by the local (or viewed) player's faction ({@link #setThemes}), whose skins draw each widget's content. The command
- *     card shows the buttons the mod sets or its {@link CommandCardSource} creates for the selection.</li>
+ *     and the fog, over the screen's backdrop where no map lies ({@link #setBackdrop}, by default black). The selection, rally and placement
+ *     layers take their colours from the screen's theme ({@link WorldStyles}).</li>
+ *     <li>HUD layer: one {@link HudLayer} of toolkit widgets drawn over the world, placed by its {@link HudLayout} ({@link StandardHudLayout} by
+ *     default, {@link HudLayer#setHudLayout}) and drawn in one {@link Theme} ({@link #setTheme}) or the theme a {@link ThemeTable} chooses by the
+ *     local (or viewed) player's faction ({@link #setThemes}), whose skins draw each widget's content, in the engine texts of the run's locale
+ *     ({@link HudTexts}). The command card shows the buttons the mod sets or its {@link CommandCardSource} creates for the selection.</li>
  *     <li>Minimap: the HUD's {@link Minimap}, which also picks targets and moves the camera.</li>
  *     <li>Notifications: the {@link HudListener} hears presses, selections, refusals and waiting producers ({@link ScreenNotices}).</li>
  *     <li>Input routing: {@link ScreenInput} hands an event, in this order, to the running drag of the client's {@link UiLayerStack} pointer
- *     capture, the arrow keys, the command translator (hotkeys, and pointer presses while an action waits for its target or the right button), the
- *     HUD layer and the selection box; a game adds its own handlers to the route.</li>
- *     <li>Cursor: with a {@link CursorController} ({@link #setCursor}) the screen shows the cursor its {@link CursorResolver} finds.</li>
+ *     capture, the scroll keys, the command issuer (hotkeys, and pointer presses while an action waits for its target or the right button),
+ *     the HUD layer and the selection box; a game adds its own handlers to the route.</li>
+ *     <li>Cursor: with a {@link CursorController} ({@link #setCursor}) the screen shows the cursor its {@link CursorResolver} finds, by default
+ *     the {@link StandardCursorResolver} ({@link #setCursorResolver}).</li>
  * </ul>
  * A network session ({@link GameSession#getNetworkSession()}) puts the {@link WaitingDialog} on the client's layer stack, a modal layer over the
  * centre of the world the HUD leaves free, while the session waits for overdue participants ({@link #getWaitingDialog}). A replay session has no
@@ -93,6 +100,10 @@ import java.util.List;
 public final class GameScreen implements AutoCloseable {
     private static final int CLEAR_COLOR = 0x000000FF;
     private static final float HALF = 2;
+    /**
+     * The selection change count of a command card that is refreshed at the next update.
+     */
+    private static final int STALE_CARD = -1;
 
     private final @NotNull GameView view;
     private final @NotNull Canvas canvas;
@@ -101,24 +112,29 @@ public final class GameScreen implements AutoCloseable {
 
     private final @NotNull CameraDriver cameraDriver;
     private final @NotNull ScreenSelection selection;
-    private final @NotNull CommandTranslator translator;
+    private final @NotNull CommandIssuer issuer;
+    private final @NotNull SelectionLayer selectionLayer;
+    private final @NotNull RallyLayer rallyLayer;
     private final @NotNull PlacementLayer placement;
     private final @NotNull WorldView worldView;
     private final @NotNull HudLayer hud;
     private final @Nullable WaitingDialog waitingDialog;
     private final @NotNull ScreenNotices notices;
     private final @NotNull ScreenInput input;
-    private final @NotNull CursorResolver cursorResolver;
+    private final @NotNull StandardCursorResolver standardCursorResolver;
+
+    private final @NotNull List<@NotNull String> commandCardLabels;
 
     private @Nullable BoxStyle backdrop;
     private @Nullable ThemeTable themes;
     private @Nullable Theme appliedTheme;
     private @Nullable Player viewedPlayer;
     private @Nullable CursorController cursor;
+    private @NotNull CursorResolver cursorResolver;
 
     private @Nullable CommandCardSource commandCardSource;
-    private final @NotNull List<@NotNull Unit> commandCardSelection;
-    private final @NotNull List<@NotNull String> commandCardLabels;
+    private int commandCardChanges;
+    private int commandCardTime;
 
     /**
      * Creates a {@link GameScreen} instance with the colour terrain layer and the footprint unit layer; it uploads nothing until it draws.
@@ -132,6 +148,7 @@ public final class GameScreen implements AutoCloseable {
      * @param projection the projection of the world view and the minimap
      * @param colors     the terrain colours of the world view and the minimap
      * @param names      the shown names of the content
+     * @param locale     the run's locale, the language of the engine HUD texts
      */
     public GameScreen(@NotNull GameSession session,
                       @NotNull GameView view,
@@ -140,8 +157,10 @@ public final class GameScreen implements AutoCloseable {
                       @NotNull Font font,
                       @NotNull WorldProjection projection,
                       @NotNull TerrainColors colors,
-                      @NotNull ContentNames names) {
-        this(session, view, canvas, layers, font, projection, colors, new TerrainLayer(canvas, view, colors), new UnitLayer(canvas, view), names);
+                      @NotNull ContentNames names,
+                      @NotNull Locale locale) {
+        this(session, view, canvas, layers, font, projection, colors, new TerrainLayer(canvas, view, colors), new UnitLayer(canvas, view), names,
+             locale);
     }
 
     /**
@@ -159,6 +178,7 @@ public final class GameScreen implements AutoCloseable {
      * @param terrainLayer the terrain layer of the world view, drawn first
      * @param unitLayer    the unit layer of the world view, drawn over the terrain
      * @param names        the shown names of the content
+     * @param locale       the run's locale, the language of the engine HUD texts
      */
     public GameScreen(@NotNull GameSession session,
                       @NotNull GameView view,
@@ -169,52 +189,58 @@ public final class GameScreen implements AutoCloseable {
                       @NotNull TerrainColors colors,
                       @NotNull WorldLayer terrainLayer,
                       @NotNull WorldLayer unitLayer,
-                      @NotNull ContentNames names) {
+                      @NotNull ContentNames names,
+                      @NotNull Locale locale) {
         Player player = session.getLocalPlayer();
         NetworkSession network = session.getNetworkSession();
         PointerCapture capture = layers.getPointerCapture();
         Theme theme = Theme.builder().set(Widget.FONT, font).build();
         Camera camera = new Camera(projection, view.getMapWidth(), view.getMapHeight());
+        HudTexts texts = new HudTexts(locale);
+        HudLayout hudLayout = new StandardHudLayout();
 
         this.view   = view;
         this.canvas = canvas;
         this.layers = layers;
         this.font   = font;
 
-        this.cameraDriver   = new CameraDriver(camera);
-        this.selection      = new ScreenSelection(view, camera, capture);
-        this.translator     = new CommandTranslator(player, session.getCommandSink(), this.selection.getSelection(), new KeyBindingTable<>(),
-                                                    this::pickTarget);
-        this.placement      = new PlacementLayer(canvas, view, this.selection.getPicker());
-        this.worldView      = new WorldView(List.of(terrainLayer,
-                                                    unitLayer,
-                                                    new SelectionLayer(canvas, view, this.selection.getSelection(), this.selection.getBox()),
-                                                    new RallyLayer(canvas, view, this.selection.getSelection()),
-                                                    this.placement,
-                                                    new FogLayer(canvas, view)));
-        this.hud            = new HudLayer(theme,
-                                           new ConsolePlate(),
-                                           new ResourceBar(view, font, names),
-                                           new Minimap(view, camera, colors, capture),
-                                           new SelectionPanel(view, this.selection.getSelection(), font, names),
-                                           new CommandCard(this.translator, font, names, StandardHudLayout.COMMAND_COLUMNS, StandardHudLayout.COMMAND_ROWS));
-        this.waitingDialog  = network != null ? new WaitingDialog(network, font, theme) : null;
-        this.notices        = new ScreenNotices(view, this.hud, names);
-        this.input          = new ScreenInput();
-        this.cursorResolver = new CursorResolver(view, this.input, this.cameraDriver.getScroll(), this.selection.getBox(), this.selection.getPicker(),
-                                                 this.hud, this.placement, this.translator);
+        this.cameraDriver           = new CameraDriver(camera, new ContinuousScrollRate(), CameraDriver.createDefaultBindings());
+        this.selection              = new ScreenSelection(view, camera, capture);
+        this.issuer             = new CommandIssuer(player, session.getCommandSink(), this.selection.getSelection(), new KeyBindingTable<>(),
+                                                            this::pickTarget);
+        this.selectionLayer         = new SelectionLayer(canvas, view, this.selection.getSelection(), this.selection.getBox());
+        this.rallyLayer             = new RallyLayer(canvas, view, this.selection.getSelection());
+        this.placement              = new PlacementLayer(canvas, view, this.selection.getPicker());
+        this.worldView              = new WorldView(List.of(terrainLayer, unitLayer, this.selectionLayer, this.rallyLayer, this.placement,
+                                                            new FogLayer(canvas, view)));
+        this.hud                    = new HudLayer(theme,
+                                                   texts,
+                                                   new ConsolePlate(),
+                                                   new ResourceBar(view, font, names),
+                                                   new Minimap(view, camera, colors, capture),
+                                                   new SelectionPanel(view, this.selection.getSelection(), font, names, texts),
+                                                   new CommandCard(this.issuer, font, names, texts,
+                                                                   hudLayout.getCommandColumns(), hudLayout.getCommandRows()));
+        this.waitingDialog          = network != null ? new WaitingDialog(network, font, texts, theme) : null;
+        this.notices                = new ScreenNotices(view, texts, names);
+        this.input                  = new ScreenInput();
+        this.standardCursorResolver = new StandardCursorResolver(view, this.input, this.cameraDriver.getScroll(), this.selection.getBox(),
+                                                                 this.selection.getPicker(), this.hud, this.placement, this.issuer);
 
-        this.backdrop     = null;
-        this.themes       = null;
-        this.appliedTheme = null;
-        this.viewedPlayer = null;
-        this.cursor       = null;
+        this.commandCardLabels = new ArrayList<>();
 
-        this.commandCardSource    = null;
-        this.commandCardSelection = new ArrayList<>(ScreenSelection.DEFAULT_CAPACITY);
-        this.commandCardLabels    = new ArrayList<>();
+        this.backdrop       = null;
+        this.themes         = null;
+        this.appliedTheme   = null;
+        this.viewedPlayer   = null;
+        this.cursor         = null;
+        this.cursorResolver = this.standardCursorResolver;
 
-        this.translator.setRefusalListener(this.notices::reportRefusal);
+        this.commandCardSource  = null;
+        this.commandCardChanges = STALE_CARD;
+        this.commandCardTime    = 0;
+
+        this.issuer.setRefusalListener(this.notices::reportRefusal);
         this.hud.setCommanding(player != null);
         this.hud.getController().bindAll().onActivated(widget -> this.notices.notePress());
 
@@ -224,7 +250,7 @@ public final class GameScreen implements AutoCloseable {
 
         this.input.addHandler(capture::handleInput);
         this.input.addHandler(event -> event.isKeyEvent() && this.cameraDriver.handleKey(event));
-        this.input.addHandler(this::routeToTranslator);
+        this.input.addHandler(this::routeToIssuer);
         this.input.addHandler(this::routeToHud);
         this.input.addHandler(this.selection.getBox()::handleInput);
     }
@@ -244,8 +270,8 @@ public final class GameScreen implements AutoCloseable {
     }
 
     /**
-     * @return the driver of the camera by the arrow keys and the screen edges, with its scroll and rate (for example for the game's scroll speed
-     *         option)
+     * @return the driver of the camera by the scroll keys and the screen edges, with its scroll, rate and key bindings (for example for the game's
+     *         scroll speed option or its own rate and keys)
      */
     public @NotNull CameraDriver getCameraDriver() {
         return this.cameraDriver;
@@ -259,6 +285,16 @@ public final class GameScreen implements AutoCloseable {
     }
 
     /**
+     * Sets the most units the local player's selection holds, for example a game's group size; by default the selection holds any number.
+     *
+     * @param capacity the most units, or {@link OrderedSelection#UNBOUNDED_CAPACITY}
+     * @throws IllegalArgumentException if the capacity is not positive
+     */
+    public void setSelectionCapacity(int capacity) {
+        this.selection.getSelection().setCapacity(capacity);
+    }
+
+    /**
      * @return the selection part: the selection, its picker and its selection box
      */
     public @NotNull ScreenSelection getScreenSelection() {
@@ -266,10 +302,10 @@ public final class GameScreen implements AutoCloseable {
     }
 
     /**
-     * @return the translator of the local player's input into commands
+     * @return the issuer of the local player's input into commands
      */
-    public @NotNull CommandTranslator getTranslator() {
-        return this.translator;
+    public @NotNull CommandIssuer getIssuer() {
+        return this.issuer;
     }
 
     /**
@@ -287,7 +323,7 @@ public final class GameScreen implements AutoCloseable {
     }
 
     /**
-     * @return the HUD layer, which the screen draws over the world: its widgets, layout and theme
+     * @return the HUD layer, which the screen draws over the world: its widgets, layout, theme and texts
      */
     public @NotNull HudLayer getHud() {
         return this.hud;
@@ -315,10 +351,27 @@ public final class GameScreen implements AutoCloseable {
     }
 
     /**
-     * @return the finder of the pointer's cursor context
+     * @return the finder of the pointer's cursor context the screen shows the cursor of
      */
     public @NotNull CursorResolver getCursorResolver() {
         return this.cursorResolver;
+    }
+
+    /**
+     * Sets the finder of the pointer's cursor context, for example a game's resolver that answers its own contexts (gather, repair, an ability's
+     * target) and asks the engine default ({@link #getStandardCursorResolver}) otherwise.
+     *
+     * @param cursorResolver the resolver
+     */
+    public void setCursorResolver(@NotNull CursorResolver cursorResolver) {
+        this.cursorResolver = cursorResolver;
+    }
+
+    /**
+     * @return the engine default finder of the pointer's cursor context
+     */
+    public @NotNull StandardCursorResolver getStandardCursorResolver() {
+        return this.standardCursorResolver;
     }
 
     /**
@@ -364,27 +417,27 @@ public final class GameScreen implements AutoCloseable {
      */
     public void setCommands(@NotNull List<@NotNull CommandButton> buttons, @Nullable CommandAction defaultAction) {
         this.hud.getCommandCard().setButtons(buttons);
-        this.translator.setDefaultAction(defaultAction);
+        this.issuer.setDefaultAction(defaultAction);
     }
 
     /**
      * Sets the source of the command card's buttons and the action of a right press on the map: from then on the screen asks the source for
-     * the buttons of the local player's selection at every update and shows them when they changed.
+     * the buttons of the local player's selection when the selection changed or the game advanced, and shows them when they changed.
      *
      * @param source        the source, or {@code null} to keep the buttons set with {@link #setCommands}
      * @param defaultAction the action of a right press on the map, or {@code null} for none
      */
     public void setCommandCardSource(@Nullable CommandCardSource source, @Nullable CommandAction defaultAction) {
-        this.commandCardSource = source;
-        this.commandCardSelection.clear();
+        this.commandCardSource  = source;
+        this.commandCardChanges = STALE_CARD;
         this.commandCardLabels.clear();
-        this.translator.setDefaultAction(defaultAction);
+        this.issuer.setDefaultAction(defaultAction);
         this.hud.getCommandCard().setButtons(List.of());
     }
 
     /**
-     * Sets the theme of the HUD and the waiting dialog, from then on regardless of the local player's faction. A theme without a font takes the
-     * screen's font.
+     * Sets the theme of the HUD, the waiting dialog and the world layers, from then on regardless of the local player's faction. A theme without
+     * a font takes the screen's font.
      *
      * @param theme the theme
      */
@@ -435,14 +488,16 @@ public final class GameScreen implements AutoCloseable {
 
     /**
      * Updates the screen for the time since the last frame: keeps the selection current, scrolls the camera, moves the minimap's pings on,
-     * refreshes the command card from its source, tells the listener of a producer that starts waiting, shows the placement footprint while a
-     * construction waits for its site, applies the theme of its theme table and shows the cursor of the cursor context.
+     * refreshes the command card from its source when the selection changed or the game advanced, tells the listener of a producer that starts
+     * waiting, shows the placement footprint while an action waits for a building's site, applies the theme of its theme table and shows the
+     * cursor of the cursor context.
      *
      * @param milliseconds the time since the last frame
      */
     public void update(long milliseconds) {
         Player player = this.view.getLocalPlayer();
-        CommandAction pending = this.translator.getPendingAction();
+        CommandAction pending = this.issuer.getPendingAction();
+        UnitType placed = pending != null ? pending.findPlacementType() : null;
         ThemeTable table = this.themes;
         CursorController controller = this.cursor;
 
@@ -456,18 +511,16 @@ public final class GameScreen implements AutoCloseable {
             this.applyTheme(this.findTheme(table));
         }
 
-        if (pending instanceof ConstructAction construct) {
-            if (this.placement.getType() != construct.getBuildingType()) {
-                this.placement.show(construct.getBuildingType());
+        if (placed != null) {
+            if (this.placement.getType() != placed) {
+                this.placement.show(placed);
             }
         } else if (this.placement.isShown()) {
             this.placement.hide();
         }
 
         if (controller != null) {
-            OrderType orderType = pending instanceof OrderAction order ? order.getOrderType() : null;
-
-            controller.update(this.cursorResolver.findContext(), orderType);
+            controller.update(this.cursorResolver.findContext(), pending != null ? pending.findOrderType() : null);
         }
     }
 
@@ -542,31 +595,55 @@ public final class GameScreen implements AutoCloseable {
         return taken;
     }
 
+    /**
+     * Asks the card source for the buttons of the selection when the selection changed or the game advanced since the last refresh, and shows
+     * them when their labels changed.
+     */
     private void updateCommandCard(@Nullable Player player) {
         CommandCardSource source = this.commandCardSource;
-        CommandCard card = this.hud.getCommandCard();
+        OrderedSelection selected = this.selection.getSelection();
+        int changes = selected.getChangeCount();
+        int time = this.view.getGameTime();
 
-        if (source == null || player == null) {
+        if (source == null || player == null || changes == this.commandCardChanges && time == this.commandCardTime) {
             return;
         }
 
-        List<Unit> units = this.selection.getSelection().getUnits();
+        this.commandCardChanges = changes;
+        this.commandCardTime    = time;
+
+        CommandCard card = this.hud.getCommandCard();
+        List<Unit> units = selected.getUnits();
         List<CommandButton> buttons = units.isEmpty() ? List.of() : source.createButtons(player, units, card.getCellCount());
-        List<String> labels = new ArrayList<>(buttons.size());
+
+        if (this.hasLabels(buttons)) {
+            return;
+        }
+
+        this.commandCardLabels.clear();
 
         for (CommandButton button : buttons) {
-            labels.add(button.getLabel());
+            this.commandCardLabels.add(button.getLabel());
         }
 
-        if (units.equals(this.commandCardSelection) && labels.equals(this.commandCardLabels)) {
-            return;
-        }
-
-        this.commandCardSelection.clear();
-        this.commandCardSelection.addAll(units);
-        this.commandCardLabels.clear();
-        this.commandCardLabels.addAll(labels);
         card.setButtons(buttons);
+    }
+
+    /**
+     * Checks whether buttons have the labels of the shown command card, in order.
+     */
+    private boolean hasLabels(@NotNull List<@NotNull CommandButton> buttons) {
+        if (buttons.size() != this.commandCardLabels.size()) {
+            return false;
+        }
+
+        for (int index = 0; index < buttons.size(); index++) {
+            if (!buttons.get(index).getLabel().equals(this.commandCardLabels.get(index))) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private @NotNull Theme findTheme(@NotNull ThemeTable themes) {
@@ -577,7 +654,8 @@ public final class GameScreen implements AutoCloseable {
     }
 
     /**
-     * Applies a theme to the HUD and the waiting dialog, with the screen's font where the theme has none; a theme applied already changes nothing.
+     * Applies a theme to the HUD, the waiting dialog and the world layers, with the screen's font where the theme has none; a theme applied
+     * already changes nothing.
      */
     private void applyTheme(@NotNull Theme theme) {
         WaitingDialog dialog = this.waitingDialog;
@@ -590,6 +668,9 @@ public final class GameScreen implements AutoCloseable {
 
         this.appliedTheme = theme;
         this.hud.setTheme(shown);
+        this.selectionLayer.setTheme(shown);
+        this.rallyLayer.setTheme(shown);
+        this.placement.setTheme(shown);
 
         if (dialog != null) {
             dialog.setTheme(shown);
@@ -620,14 +701,14 @@ public final class GameScreen implements AutoCloseable {
     }
 
     /**
-     * Hands an event to the translator: every key event, and a pointer press while an action waits for its target or of another button than the
-     * left one; a translator action cancels a running selection box.
+     * Hands an event to the issuer: every key event, and a pointer press while an action waits for its target or of another button than the
+     * left one; a issuer action cancels a running selection box.
      */
-    private boolean routeToTranslator(@NotNull InputEvent event) {
+    private boolean routeToIssuer(@NotNull InputEvent event) {
         boolean pointerPress = event.getType() == InputEvent.Type.BUTTON_PRESSED;
-        boolean translated = this.translator.getPendingAction() != null || event.getButton() != PointerButton.LEFT;
+        boolean translated = this.issuer.getPendingAction() != null || event.getButton() != PointerButton.LEFT;
 
-        if ((event.isKeyEvent() || pointerPress && translated) && this.translator.handleInput(event)) {
+        if ((event.isKeyEvent() || pointerPress && translated) && this.issuer.handleInput(event)) {
             this.selection.getBox().cancel();
 
             return true;
@@ -638,7 +719,7 @@ public final class GameScreen implements AutoCloseable {
 
     /**
      * Hands a pointer event to the HUD: a pointer move updates the HUD's hover and goes on to the selection box; other pointer events and the
-     * wheel end at a HUD widget. The HUD takes no keys: its keys are the translator's hotkeys.
+     * wheel end at a HUD widget. The HUD takes no keys: its keys are the issuer's hotkeys.
      */
     private boolean routeToHud(@NotNull InputEvent event) {
         if (event.getType() == InputEvent.Type.POINTER_MOVED) {
@@ -653,7 +734,7 @@ public final class GameScreen implements AutoCloseable {
     }
 
     /**
-     * Finds the target of a pointer position for the translator: the minimap's map position, nothing on the other HUD widgets, the snapped
+     * Finds the target of a pointer position for the issuer: the minimap's map position, nothing on the other HUD widgets, the snapped
      * site while the placement footprint is shown (nothing where the game's placement rules do not take it), else the world view's target.
      *
      * @param x the logical column
@@ -667,7 +748,7 @@ public final class GameScreen implements AutoCloseable {
             return minimap.pick(x, y);
         }
 
-        if (this.cursorResolver.isOverHud(x, y)) {
+        if (this.standardCursorResolver.isOverHud(x, y)) {
             return null;
         }
 

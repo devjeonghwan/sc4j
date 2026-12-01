@@ -10,7 +10,8 @@ import org.jetbrains.annotations.Nullable;
  * diagnostics. The client platform chooses the implementation; a renderer draws everything through these objects.
  * <p>
  * A device and the resources it creates are used from the thread that owns the window, between the window's creation and its close; a loader
- * thread uploads through a {@link SharedGraphicsContext}. Shader sources are GLSL 3.30 core.
+ * thread uploads through a {@link SharedGraphicsContext}. A device compiles shader sources of the languages its capabilities list
+ * ({@link GraphicsCapabilities#getShaderLanguages}).
  * <p>
  * A write of a texture, texture array, texture buffer or vertex buffer takes its data before it returns, so the caller may reuse its buffer at
  * once. A direct buffer is read in place; a heap buffer is copied through staging memory that the device keeps and reuses, so a write
@@ -104,13 +105,13 @@ public interface GraphicsDevice {
      * Creates a {@link ShaderProgram} instance: compiles a vertex and a fragment stage and links them. A failing step leaves no GPU object
      * behind.
      *
-     * @param name           the program name that the failure messages start with
-     * @param vertexSource   the vertex stage source
-     * @param fragmentSource the fragment stage source
+     * @param name   the program name that the failure messages start with
+     * @param source the sources of the stages, in a language of {@link GraphicsCapabilities#getShaderLanguages}
      * @return the created {@link ShaderProgram} instance, closed by the caller
-     * @throws IllegalStateException if a stage does not compile or the program does not link
+     * @throws IllegalArgumentException if the device does not compile the language of the sources
+     * @throws IllegalStateException    if a stage does not compile or the program does not link
      */
-    @NotNull ShaderProgram createShaderProgram(@NotNull String name, @NotNull String vertexSource, @NotNull String fragmentSource);
+    @NotNull ShaderProgram createShaderProgram(@NotNull String name, @NotNull ShaderSource source);
 
     /**
      * Creates a {@link VertexBuffer} instance without storage.

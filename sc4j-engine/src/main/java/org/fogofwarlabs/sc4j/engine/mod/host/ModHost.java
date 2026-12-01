@@ -3,10 +3,9 @@ package org.fogofwarlabs.sc4j.engine.mod.host;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
-import org.fogofwarlabs.sc4j.engine.client.app.ClientFactory;
-import org.fogofwarlabs.sc4j.engine.client.app.ClientShell;
-import org.fogofwarlabs.sc4j.engine.client.ffmpeg.FfmpegVideoDecoder;
-import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
+import org.fogofwarlabs.sc4j.engine.app.ClientFactory;
+import org.fogofwarlabs.sc4j.engine.app.ClientShell;
+import org.fogofwarlabs.sc4j.engine.app.scene.StandardClientFactory;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory;
@@ -52,7 +51,7 @@ import java.util.*;
  * <li>create the mod's replay and save formats with the identity and the run's Beacon.Link
  * ({@link ModHostOptions#getBeaconLinkFactory()}), and hand everything to the {@link ModRun}.</li>
  * </ol>
- * Then the caller asks for a launch ({@link #launch}: a headless task, or the mod's client on the engine's {@link ClientShell}) or a tool
+ * Then the caller asks for a launch ({@link #launch}: a headless task, or the run's client on the engine's {@link ClientShell}) or a tool
  * ({@link #runTool}), and {@link #close} shuts down in the reverse order of the boot. A failed boot releases what it opened before it throws.
  * The headless tasks of a run are the mod's own and, for a mod that registered its games, the engine's defaults
  * ({@link org.fogofwarlabs.sc4j.engine.mod.task}) that the mod does not replace.
@@ -72,7 +71,8 @@ public final class ModHost implements AutoCloseable {
      * @throws IOException            if the settings files cannot be read or written, or the storage folder cannot be created
      * @throws SettingValuesException if the saved settings are missing or invalid; every problem is logged
      */
-    public static @NotNull ModHost open(@NotNull ModSource source, @NotNull ModHostOptions options) throws ModException, IOException,
+    public static @NotNull ModHost open(@NotNull ModSource source, @NotNull ModHostOptions options) throws ModException,
+                                                                                                         IOException,
                                                                                                          SettingValuesException {
         Deque<IgnoreException.Callback> shutdownSteps = new ArrayDeque<>();
 
@@ -86,7 +86,8 @@ public final class ModHost implements AutoCloseable {
     }
 
     private static @NotNull ModHost boot(@NotNull ModSource source, @NotNull ModHostOptions options,
-                                         @NotNull Deque<IgnoreException.@NotNull Callback> shutdownSteps) throws ModException, IOException,
+                                         @NotNull Deque<IgnoreException.@NotNull Callback> shutdownSteps) throws ModException,
+                                                                                                                 IOException,
                                                                                                                  SettingValuesException {
         ModManifest manifest = source.getManifest();
         ValidationResult engine = manifest.checkEngine(EngineVersion.CURRENT);
@@ -262,6 +263,19 @@ public final class ModHost implements AutoCloseable {
     }
 
     /**
+     * Finds the client of a run: the mod's own, else the engine's default client for a mod with games.
+     */
+    private static @Nullable ClientFactory resolveClient(@NotNull HostModRegistration registration, @NotNull ModRun run) {
+        ClientFactory registered = registration.getClient();
+
+        if (registered != null || run.findGames() == null) {
+            return registered;
+        }
+
+        return new StandardClientFactory();
+    }
+
+    /**
      * Collects the headless tasks of a run: the mod's own in registration order, then, for a mod with games, the engine's defaults whose names
      * the mod does not use.
      */
@@ -307,14 +321,14 @@ public final class ModHost implements AutoCloseable {
      * @param shutdownSteps  the steps that release what the boot opened, the last one first
      * @param run            the mod's run
      * @param registration   the closed registration of the mod
-     * @param clientPlatform the client platform of a windowed launch, or {@code null} for the desktop platform
+     * @param clientPlatform the client platform of a windowed launch, or {@code null} if the run has none
      */
     private ModHost(@NotNull Deque<IgnoreException.@NotNull Callback> shutdownSteps, @NotNull ModRun run,
                     @NotNull HostModRegistration registration, @Nullable ClientPlatform clientPlatform) {
         this.shutdownSteps = shutdownSteps;
         this.run           = run;
 
-        this.client = registration.getClient();
+        this.client = resolveClient(registration, run);
         this.tasks  = collectTasks(registration, run);
         this.tools  = registration.getTools();
 
@@ -336,10 +350,11 @@ public final class ModHost implements AutoCloseable {
     }
 
     /**
-     * Finds the factory of the client the mod registered, for a client the caller runs itself, such as an offscreen client of a test
-     * ({@link org.fogofwarlabs.sc4j.engine.client.app.SceneClient#start}).
+     * Finds the factory of the run's client, for a client the caller runs itself, such as an offscreen client of a test
+     * ({@link org.fogofwarlabs.sc4j.engine.app.SceneClient#start}): the client the mod registered, else, for a mod that registered its games,
+     * the engine's default client ({@link StandardClientFactory}).
      *
-     * @return the factory, or {@code null} if the mod registered no client
+     * @return the factory, or {@code null} if the mod registered neither a client nor its games
      */
     public @Nullable ClientFactory findClient() {
         return this.client;
@@ -364,12 +379,12 @@ public final class ModHost implements AutoCloseable {
 
 
     /**
-     * Launches the mod and returns when its run ends: the headless task the request names, else the mod's client on a window of the engine's
-     * {@link ClientShell} on the options' client platform (the desktop platform of LWJGL and FFmpeg by default).
+     * Launches the mod and returns when its run ends: the headless task the request names, else the run's client ({@link #findClient}) on a
+     * window of the engine's {@link ClientShell} on the options' client platform.
      *
      * @param request what to start
-     * @throws ModException if the run has no task of the requested name, the mod has no client for a request without a task, or the task or
-     *                      the client refuses the request or fails
+     * @throws ModException if the run has no task of the requested name, the run has no client or no client platform for a request without a
+     *                      task, or the task or the client refuses the request or fails
      * @throws IOException  if the client cannot read a resource it opens or draws
      */
     public void launch(@NotNull LaunchRequest request) throws ModException, IOException {
@@ -390,11 +405,15 @@ public final class ModHost implements AutoCloseable {
             return;
         }
 
+        ClientPlatform platform = this.clientPlatform;
+
         if (factory == null) {
-            throw ModException.create("The mod {0} has no client; run one of its tasks {1} with --task.", modId, this.getTaskNames());
+            throw ModException.create("The mod {0} has no client; its headless tasks are {1}.", modId, this.getTaskNames());
         }
 
-        ClientPlatform platform = this.clientPlatform != null ? this.clientPlatform : new LwjglPlatform(new FfmpegVideoDecoder());
+        if (platform == null) {
+            throw ModException.create("The mod {0} has no client platform to open its client on.", modId);
+        }
 
         ClientShell.run(platform, this.run, request, factory);
     }

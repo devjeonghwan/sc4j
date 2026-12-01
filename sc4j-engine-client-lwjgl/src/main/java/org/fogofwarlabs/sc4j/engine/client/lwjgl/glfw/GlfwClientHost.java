@@ -16,9 +16,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Runs a client on GLFW: the {@link ClientHost} of the LWJGL platform. It initializes the library, creates the windows with their OpenGL
- * contexts and the hidden windows of shared contexts, and releases everything in reverse order. One host exists per process; it is used from
- * the thread that created it.
+ * Runs a client on GLFW: the {@link ClientHost} of the LWJGL platform. It initializes the library, creates the windows with their OpenGL core
+ * profile contexts of the host's version and the hidden windows of shared contexts, and releases everything in reverse order. One host exists
+ * per process; it is used from the thread that created it.
  */
 public final class GlfwClientHost implements ClientHost {
     /**
@@ -30,10 +30,12 @@ public final class GlfwClientHost implements ClientHost {
      * Creates a {@link GlfwClientHost} instance: installs an error callback that prints the library's errors to the standard
      * error stream and initializes the windowing library.
      *
+     * @param contextMajorVersion the OpenGL major version of the windows' core profile contexts
+     * @param contextMinorVersion the OpenGL minor version of the windows' core profile contexts
      * @return the created {@link GlfwClientHost} instance
      * @throws IllegalStateException if the windowing library cannot be initialized
      */
-    public static @NotNull GlfwClientHost initialize() {
+    public static @NotNull GlfwClientHost initialize(int contextMajorVersion, int contextMinorVersion) {
         GLFWErrorCallback errorCallback = GLFWErrorCallback.createPrint(System.err);
 
         errorCallback.set();
@@ -45,32 +47,16 @@ public final class GlfwClientHost implements ClientHost {
             throw Exceptions.newIllegalStateException("GLFW initialization failed.");
         }
 
-        return new GlfwClientHost(errorCallback);
+        return new GlfwClientHost(contextMajorVersion, contextMinorVersion, errorCallback);
     }
 
     private static int toSizeLimit(int limit, float scale) {
         return limit == WindowSettings.NO_SIZE_LIMIT ? GLFW.GLFW_DONT_CARE : Math.round(limit * scale);
     }
 
-    private static long createHandle(@NotNull WindowSettings settings, int width, int height, long sharedHandle) {
-        GLFW.glfwDefaultWindowHints();
-        GLFW.glfwWindowHint(GLFW.GLFW_VISIBLE, GLFW.GLFW_FALSE);
-        GLFW.glfwWindowHint(GLFW.GLFW_CONTEXT_VERSION_MAJOR, settings.getContextMajorVersion());
-        GLFW.glfwWindowHint(GLFW.GLFW_CONTEXT_VERSION_MINOR, settings.getContextMinorVersion());
-        GLFW.glfwWindowHint(GLFW.GLFW_OPENGL_PROFILE, GLFW.GLFW_OPENGL_CORE_PROFILE);
 
-        // macOS creates a core profile context only when it is forward compatible.
-        if (GLFW.glfwGetPlatform() == GLFW.GLFW_PLATFORM_COCOA) {
-            GLFW.glfwWindowHint(GLFW.GLFW_OPENGL_FORWARD_COMPAT, GLFW.GLFW_TRUE);
-        }
-
-        GLFW.glfwWindowHint(GLFW.GLFW_DECORATED, settings.isDecorated() ? GLFW.GLFW_TRUE : GLFW.GLFW_FALSE);
-        GLFW.glfwWindowHint(GLFW.GLFW_SCALE_TO_MONITOR, settings.isScaledToMonitor() ? GLFW.GLFW_TRUE : GLFW.GLFW_FALSE);
-
-        return GLFW.glfwCreateWindow(width, height, settings.getTitle(), MemoryUtil.NULL, sharedHandle);
-    }
-
-
+    private final int contextMajorVersion;
+    private final int contextMinorVersion;
     private final @NotNull GLFWErrorCallback errorCallback;
 
     private final @NotNull List<GlfwHostWindow> windows;
@@ -78,8 +64,10 @@ public final class GlfwClientHost implements ClientHost {
 
     private boolean closed;
 
-    private GlfwClientHost(@NotNull GLFWErrorCallback errorCallback) {
-        this.errorCallback = errorCallback;
+    private GlfwClientHost(int contextMajorVersion, int contextMinorVersion, @NotNull GLFWErrorCallback errorCallback) {
+        this.contextMajorVersion = contextMajorVersion;
+        this.contextMinorVersion = contextMinorVersion;
+        this.errorCallback       = errorCallback;
 
         this.windows        = new ArrayList<>();
         this.sharedContexts = new ArrayList<>();
@@ -96,8 +84,26 @@ public final class GlfwClientHost implements ClientHost {
     }
 
 
+    private long createHandle(@NotNull WindowSettings settings, int width, int height, long sharedHandle) {
+        GLFW.glfwDefaultWindowHints();
+        GLFW.glfwWindowHint(GLFW.GLFW_VISIBLE, GLFW.GLFW_FALSE);
+        GLFW.glfwWindowHint(GLFW.GLFW_CONTEXT_VERSION_MAJOR, this.contextMajorVersion);
+        GLFW.glfwWindowHint(GLFW.GLFW_CONTEXT_VERSION_MINOR, this.contextMinorVersion);
+        GLFW.glfwWindowHint(GLFW.GLFW_OPENGL_PROFILE, GLFW.GLFW_OPENGL_CORE_PROFILE);
+
+        // macOS creates a core profile context only when it is forward compatible.
+        if (GLFW.glfwGetPlatform() == GLFW.GLFW_PLATFORM_COCOA) {
+            GLFW.glfwWindowHint(GLFW.GLFW_OPENGL_FORWARD_COMPAT, GLFW.GLFW_TRUE);
+        }
+
+        GLFW.glfwWindowHint(GLFW.GLFW_DECORATED, settings.isDecorated() ? GLFW.GLFW_TRUE : GLFW.GLFW_FALSE);
+        GLFW.glfwWindowHint(GLFW.GLFW_SCALE_TO_MONITOR, settings.isScaledToMonitor() ? GLFW.GLFW_TRUE : GLFW.GLFW_FALSE);
+
+        return GLFW.glfwCreateWindow(width, height, settings.getTitle(), MemoryUtil.NULL, sharedHandle);
+    }
+
     /**
-     * Creates a hidden window with an OpenGL core profile context of the settings' version. Its context becomes current on the thread that
+     * Creates a hidden window with an OpenGL core profile context of the host's version. Its context becomes current on the thread that
      * first asks for its graphics device ({@link GlfwHostWindow#getGraphicsDevice}).
      *
      * @param settings the window settings
@@ -106,7 +112,7 @@ public final class GlfwClientHost implements ClientHost {
      */
     @Override
     public @NotNull GlfwHostWindow createWindow(@NotNull WindowSettings settings) {
-        long handle = createHandle(settings, settings.getWidth(), settings.getHeight(), MemoryUtil.NULL);
+        long handle = this.createHandle(settings, settings.getWidth(), settings.getHeight(), MemoryUtil.NULL);
 
         if (handle == MemoryUtil.NULL) {
             throw Exceptions.newIllegalStateException("Window creation failed.");
@@ -135,7 +141,7 @@ public final class GlfwClientHost implements ClientHost {
      * @return the created context, closed by its user or by the host, or {@code null} if it cannot be created
      */
     @Nullable SharedGraphicsContext createSharedContext(@NotNull GlfwHostWindow window) {
-        long handle = createHandle(window.getSettings(), SHARED_WINDOW_SIZE, SHARED_WINDOW_SIZE, window.getHandle());
+        long handle = this.createHandle(window.getSettings(), SHARED_WINDOW_SIZE, SHARED_WINDOW_SIZE, window.getHandle());
 
         if (handle == MemoryUtil.NULL) {
             return null;

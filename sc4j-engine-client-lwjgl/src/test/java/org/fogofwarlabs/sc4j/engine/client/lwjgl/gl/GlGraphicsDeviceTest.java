@@ -6,7 +6,9 @@ import org.fogofwarlabs.sc4j.engine.client.render.ColorMask;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabilities;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderPass;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
+import org.fogofwarlabs.sc4j.engine.client.render.ShaderLanguage;
 import org.fogofwarlabs.sc4j.engine.client.render.ShaderProgram;
+import org.fogofwarlabs.sc4j.engine.client.render.ShaderSource;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureArray;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureBuffer;
@@ -58,6 +60,12 @@ final class GlGraphicsDeviceTest {
                                                              undefinedFunction();
                                                          }
                                                          """;
+    private static final @NotNull ShaderSource SOURCE = new ShaderSource(ShaderLanguage.GLSL_330, VERTEX_SHADER, FRAGMENT_SHADER);
+    private static final @NotNull ShaderSource BROKEN_SOURCE = new ShaderSource(ShaderLanguage.GLSL_330, VERTEX_SHADER, BROKEN_SHADER);
+    /**
+     * A GLSL version that no OpenGL context compiles.
+     */
+    private static final int UNKNOWN_GLSL_VERSION = 999;
     private static final int TARGET_SIZE = 4;
     private static final int RGBA_BYTES = 4;
     private static final int RGBA_COMPONENTS = 4;
@@ -67,7 +75,7 @@ final class GlGraphicsDeviceTest {
     @Test
     void create_shader_program_should_give_typed_uniform_handles_once_per_name() {
         HiddenWindowScenario.run((window, device) -> {
-            try (ShaderProgram program = device.createShaderProgram(NAME, VERTEX_SHADER, FRAGMENT_SHADER)) {
+            try (ShaderProgram program = device.createShaderProgram(NAME, SOURCE)) {
                 Assertions.assertSame(program.getVector4Uniform("color"), program.getVector4Uniform("color"));
                 Assertions.assertEquals(NAME, program.getName());
 
@@ -79,7 +87,7 @@ final class GlGraphicsDeviceTest {
     @Test
     void close_should_release_once_and_refuse_later_use() {
         HiddenWindowScenario.run((window, device) -> {
-            ShaderProgram program = device.createShaderProgram(NAME, VERTEX_SHADER, FRAGMENT_SHADER);
+            ShaderProgram program = device.createShaderProgram(NAME, SOURCE);
 
             program.close();
             program.close();
@@ -92,10 +100,19 @@ final class GlGraphicsDeviceTest {
     void create_shader_program_should_reject_a_stage_that_does_not_compile() {
         HiddenWindowScenario.run((window, device) -> {
             IllegalStateException exception = Assertions.assertThrows(IllegalStateException.class, () -> {
-                device.createShaderProgram(NAME, VERTEX_SHADER, BROKEN_SHADER);
+                device.createShaderProgram(NAME, BROKEN_SOURCE);
             });
 
             Assertions.assertTrue(exception.getMessage().startsWith(NAME));
+        });
+    }
+
+    @Test
+    void create_shader_program_should_reject_a_language_the_context_does_not_compile() {
+        HiddenWindowScenario.run((window, device) -> {
+            ShaderSource source = new ShaderSource(ShaderLanguage.of(ShaderLanguage.GLSL, UNKNOWN_GLSL_VERSION), VERTEX_SHADER, FRAGMENT_SHADER);
+
+            Assertions.assertThrows(IllegalArgumentException.class, () -> device.createShaderProgram(NAME, source));
         });
     }
 
@@ -148,7 +165,7 @@ final class GlGraphicsDeviceTest {
                  TextureArray layers = device.createTextureArray(TARGET_SIZE, TARGET_SIZE, LAYERS, TextureFormat.RGBA8, TextureSampling.LINEAR);
                  TextureBuffer data = device.createTextureBuffer(TextureFormat.RGBA32F);
                  RenderTarget target = device.createRenderTarget();
-                 ShaderProgram program = device.createShaderProgram(NAME, VERTEX_SHADER, FRAGMENT_SHADER);
+                 ShaderProgram program = device.createShaderProgram(NAME, SOURCE);
                  VertexBuffer vertices = device.createVertexBuffer(VertexLayout.of(2), VertexBufferUsage.STREAM)) {
                 layers.writeLayer(1, ByteBuffer.allocate(TextureFormat.RGBA8.getDataSize(TARGET_SIZE, TARGET_SIZE)));
                 data.write(ByteBuffer.allocate(RGBA_COMPONENTS * Float.BYTES));
@@ -214,6 +231,7 @@ final class GlGraphicsDeviceTest {
             Assertions.assertTrue(capabilities.getMaximumTextureSize() > 0);
             Assertions.assertTrue(capabilities.getMaximumColorTargets() > 1);
             Assertions.assertTrue(capabilities.isSupported(TextureFormat.RGBA8));
+            Assertions.assertTrue(capabilities.getShaderLanguages().contains(ShaderLanguage.GLSL_330));
             Assertions.assertTrue(windowTarget.isWindow());
             Assertions.assertEquals(window.getFramebufferWidth(), windowTarget.getWidth());
             Assertions.assertThrows(UnsupportedOperationException.class, () -> windowTarget.setColorTarget(0, null));

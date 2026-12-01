@@ -4492,6 +4492,7 @@ public final class org.fogofwarlabs.sc4j.engine.session.SimulationPacer {
   public int getMaximumTicksPerUpdate();
   public int getSpeed();
   public int update(long, java.util.function.BooleanSupplier);
+  public java.util.List<java.lang.Integer> getSpeedSteps();
   public long getOwedMilliseconds();
   public org.fogofwarlabs.sc4j.engine.game.TickRate getTickRate();
   public org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy getOwedTimePolicy();
@@ -4499,11 +4500,15 @@ public final class org.fogofwarlabs.sc4j.engine.session.SimulationPacer {
   public org.fogofwarlabs.sc4j.engine.session.SimulationPacer(org.fogofwarlabs.sc4j.engine.game.TickRate, int);
   public static final int DEFAULT_MAXIMUM_TICKS_PER_UPDATE = 64;
   public static final int NORMAL_SPEED = 1;
+  public static final java.util.List<java.lang.Integer> DEFAULT_SPEED_STEPS;
+  public void decreaseSpeed();
+  public void increaseSpeed();
   public void reset();
   public void setMaximumTicksPerUpdate(int);
   public void setOwedTimePolicy(org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy);
   public void setPaused(boolean);
   public void setSpeed(int);
+  public void setSpeedSteps(java.util.List<java.lang.Integer>);
   public void setTickRate(org.fogofwarlabs.sc4j.engine.game.TickRate);
   public void setUnpaced(boolean);
 }

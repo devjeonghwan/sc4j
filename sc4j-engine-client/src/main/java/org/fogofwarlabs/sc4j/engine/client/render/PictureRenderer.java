@@ -19,8 +19,9 @@ import java.util.Map;
 /**
  * Loads the {@link Picture}s of a resource provider once and draws them on one {@link Canvas}: scaled into a rectangle ({@link PictureScaling}) or
  * sliced (nine-slice by the picture's borders, the edges and the centre stretched or repeated, {@link SliceFill}). A picture with a team colour mask
- * is composed per team colour by the engine's one team colour rule ({@link TeamColorTextures}); each composed picture is uploaded at its first
- * drawing and kept until {@link #close()}. A picture without mask ignores the team colour.
+ * is drawn in a team colour by the engine's one team colour rule ({@link TeamColorTextures}): through its mask on a canvas that draws team colour
+ * masks, composed per team colour otherwise; each texture is uploaded at its first drawing and kept until {@link #close()}. A picture without
+ * mask ignores the team colour.
  * <p>
  * A picture may have detail pictures: the same picture drawn at a whole multiple of its size, which the provider names {@code <key>-2x},
  * {@code <key>-3x} and {@code <key>-4x} ({@link DetailUtils#loadPictures}), each with its own team colour mask and borders. A picture is laid
@@ -151,7 +152,6 @@ public final class PictureRenderer implements AutoCloseable {
     }
 
 
-
     /**
      * Draws a picture scaled into a rectangle, from the detail picture of the drawn size.
      *
@@ -174,16 +174,16 @@ public final class PictureRenderer implements AutoCloseable {
         float scaleX = width / picture.getWidth();
         float scaleY = height / picture.getHeight();
         float scale = scaling == PictureScaling.FIT ? Math.min(scaleX, scaleY) : Math.max(scaleX, scaleY);
-        Texture texture = this.getTexture(this.findDrawnPicture(picture, scale), teamColor);
+        Picture drawn = this.findDrawnPicture(picture, scale);
 
         switch (scaling) {
-            case STRETCH -> canvas.drawTexture(texture, x, y, width, height, color);
+            case STRETCH -> this.textures.draw(drawn, teamColor, x, y, width, height, 0, 0, 1, 1, color);
             case FIT -> {
                 float drawnWidth = picture.getWidth() * scale;
                 float drawnHeight = picture.getHeight() * scale;
 
-                canvas.drawTexture(texture, x + (width - drawnWidth) / HALF_DIVISOR, y + (height - drawnHeight) / HALF_DIVISOR,
-                                   drawnWidth, drawnHeight, color);
+                this.textures.draw(drawn, teamColor, x + (width - drawnWidth) / HALF_DIVISOR, y + (height - drawnHeight) / HALF_DIVISOR,
+                                   drawnWidth, drawnHeight, 0, 0, 1, 1, color);
             }
             case FILL -> {
                 float shownWidth = width / scale / picture.getWidth();
@@ -191,7 +191,7 @@ public final class PictureRenderer implements AutoCloseable {
                 float left = (1 - shownWidth) / HALF_DIVISOR;
                 float top = (1 - shownHeight) / HALF_DIVISOR;
 
-                canvas.drawTexture(texture, x, y, width, height, left, top, left + shownWidth, top + shownHeight, color);
+                this.textures.draw(drawn, teamColor, x, y, width, height, left, top, left + shownWidth, top + shownHeight, color);
             }
         }
     }

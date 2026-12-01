@@ -8,8 +8,6 @@ import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.StatusBar;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.Locale;
-
 /**
  * Declares the style keys of the engine HUD widgets with the engine's plain default look: translucent black panels on a translucent black
  * console plate, a grey minimap border, team colour squares as slots, flat buttons, and tooltips and dialogs with a light outline. A game's
@@ -117,9 +115,25 @@ public final class HudStyles {
      */
     public static final @NotNull StyleKey<Integer> WARNING_COLOR = StyleKey.of("hud-warning-color", 0xFFC040FF);
     /**
-     * The locale of the HUD's engine texts ({@link HudText}).
+     * The colour of stats and statuses: a selected unit's armour, damage and progress texts, counts and the replay's speed.
      */
-    public static final @NotNull StyleKey<Locale> LOCALE = StyleKey.of("hud-locale", Locale.ENGLISH);
+    public static final @NotNull StyleKey<Integer> STAT_COLOR = StyleKey.of("hud-stat-color", 0xC8D2DCFF);
+    /**
+     * The colour of what a selected unit does: its order and what it carries.
+     */
+    public static final @NotNull StyleKey<Integer> ACTIVITY_COLOR = StyleKey.of("hud-activity-color", 0xF0DC96FF);
+    /**
+     * The colour of names in HUD dialogs, for example the waited participants.
+     */
+    public static final @NotNull StyleKey<Integer> NAME_COLOR = StyleKey.of("hud-name-color", 0xE8D8A0FF);
+    /**
+     * The fill of progress bars: construction, research, production and replay.
+     */
+    public static final @NotNull StyleKey<Integer> PROGRESS_COLOR = StyleKey.of("hud-progress-color", 0xE0B040FF);
+    /**
+     * The empty part of a production progress bar while its entry waits.
+     */
+    public static final @NotNull StyleKey<Integer> WAITING_BAR_COLOR = StyleKey.of("hud-waiting-bar-color", 0x802018FF);
     /**
      * The width of the console's region for a queue panel in logical units, at most half the room between the minimap and the command card.
      */

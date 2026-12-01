@@ -25,7 +25,7 @@ Every `public` or `protected` class, interface, constructor, method and field (c
 | `sc4j-engine-client-ffmpeg` | the FFmpeg video decoder `FfmpegVideoDecoder` | `sc4j-engine-client-ffmpeg/api/sc4j-engine-client-ffmpeg.api` |
 | `sc4j-engine` | mod API (`engine.mod`), mod host (`engine.mod.host`), default headless tasks (`engine.mod.task`), mod identity (`engine.mod.identity`), client shell and scenes (`engine.client.app`), community screen parts (`engine.client.community`), lobby parts (`engine.client.lobby`) | `sc4j-engine/api/sc4j-engine.api` |
 | `sc4j-catalog` | what is published: GitHub releases, release versions, the check for a newer release, the mod catalog | `sc4j-catalog/api/sc4j-catalog.api` |
-| `sc4j-translate` | the translation contract of `ModContext.getTranslator()`: translator, request, context and glossary entry, translation, status, priority | `sc4j-translate/api/sc4j-translate.api` |
+| `sc4j-translate` | the translation contract of `ModContext.getIssuer()`: translator, request, context and glossary entry, translation, status, priority | `sc4j-translate/api/sc4j-translate.api` |
 
 The mod plugin compiles a mod against these modules, the mod API that the runtime provides ([mod author guide, chapter 7.1](mod-guide.md#71-the-mods-own-build)).
 
@@ -45,7 +45,7 @@ Public for the engine's modules and the runtime, but not API: they may change or
 | `org.fogofwarlabs.sc4j.engine.client.lwjgl.openal` | OpenAL audio device; mods use `engine.client.audio` (`ClientPlatform.openAudio()`) |
 | `org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw` | GLFW host, windows, input, cursors, gamma control and Windows input method; mods use the `engine.client.host` interfaces (`ClientPlatform.createHost()`, `HostWindow`, `WindowInput`) and value types |
 | `org.fogofwarlabs.sc4j.engine.client.lwjgl.stb` | Ogg Vorbis decoder; mods use `ClientPlatform.getSoundDecoder()` |
-| `org.fogofwarlabs.sc4j.engine.client.lwjgl.windows` | Windows extras; mods use `ClientPlatform.getTickClock()` and `PlatformExtras.findPointerSpeed()` |
+| `org.fogofwarlabs.sc4j.engine.client.lwjgl.windows` | Windows extras; mods use `PlatformExtras.findTickClock()` and `PlatformExtras.findPointerSpeed()` |
 
 The annotation on a package-info covers that package (not subpackages); on a class, its nested classes. `apiDump` and `apiCheck` read it from the compiled classes, so adding or removing it changes the listing, this table and the package-info in one commit. The build does not stop a mod from using an internal element.
 

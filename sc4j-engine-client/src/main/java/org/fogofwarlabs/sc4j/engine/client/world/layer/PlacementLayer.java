@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.world.layer;
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -22,7 +23,7 @@ import org.jetbrains.annotations.Nullable;
  * one), green where the rules place the cell ({@link PlacementRules#checkCell}) and red where they do not, the mod's {@link PlacementGhost} of the
  * building over them ({@link #setGhost}) and the footprint's outline, green when the rules take the site ({@link PlacementRules#checkSite}) and red
  * otherwise. Rules without a site grid show the footprint alone. The snapped centre ({@link #getCenterX}, {@link #getCenterY}) is the target of the
- * build command.
+ * build command. The cell and outline colours are the theme's {@link WorldStyles} ({@link #setTheme}).
  */
 public final class PlacementLayer implements WorldLayer {
     /**
@@ -34,10 +35,6 @@ public final class PlacementLayer implements WorldLayer {
      */
     public static final int BLOCKED_GHOST_COLOR = 0xFF8080A0;
 
-    private static final int PLACEABLE_COLOR = 0x40FF4060;
-    private static final int BLOCKED_COLOR = 0xFF404070;
-    private static final int PLACEABLE_OUTLINE_COLOR = 0x40FF40FF;
-    private static final int BLOCKED_OUTLINE_COLOR = 0xFF4040FF;
     private static final float OUTLINE_THICKNESS = 1;
     private static final int HALF_DIVISOR = 2;
 
@@ -50,6 +47,10 @@ public final class PlacementLayer implements WorldLayer {
     private final @NotNull CellRange footprintCells;
 
     private @Nullable PlacementGhost ghost;
+    private int placeableColor;
+    private int blockedColor;
+    private int placeableOutlineColor;
+    private int blockedOutlineColor;
 
     private @Nullable UnitType type;
     private int footprintWidth;
@@ -73,7 +74,11 @@ public final class PlacementLayer implements WorldLayer {
         this.cellOutlines   = new VisibleCellRange();
         this.footprintCells = new CellRange();
 
-        this.ghost = null;
+        this.ghost                 = null;
+        this.placeableColor        = Theme.EMPTY.getColor(WorldStyles.PLACEABLE_COLOR);
+        this.blockedColor          = Theme.EMPTY.getColor(WorldStyles.BLOCKED_COLOR);
+        this.placeableOutlineColor = Theme.EMPTY.getColor(WorldStyles.PLACEABLE_OUTLINE_COLOR);
+        this.blockedOutlineColor   = Theme.EMPTY.getColor(WorldStyles.BLOCKED_OUTLINE_COLOR);
 
         this.type            = null;
         this.footprintWidth  = 0;
@@ -124,6 +129,18 @@ public final class PlacementLayer implements WorldLayer {
      */
     public void setGhost(@Nullable PlacementGhost ghost) {
         this.ghost = ghost;
+    }
+
+    /**
+     * Sets the theme whose {@link WorldStyles} the cells and the outline take.
+     *
+     * @param theme the theme
+     */
+    public void setTheme(@NotNull Theme theme) {
+        this.placeableColor        = theme.getColor(WorldStyles.PLACEABLE_COLOR);
+        this.blockedColor          = theme.getColor(WorldStyles.BLOCKED_COLOR);
+        this.placeableOutlineColor = theme.getColor(WorldStyles.PLACEABLE_OUTLINE_COLOR);
+        this.blockedOutlineColor   = theme.getColor(WorldStyles.BLOCKED_OUTLINE_COLOR);
     }
 
 
@@ -232,7 +249,7 @@ public final class PlacementLayer implements WorldLayer {
                     PlacementVerdict verdict = rules.checkCell(shown, this.getCenterX(), this.getCenterY(), column, row, this.view.getLocalPlayer());
 
                     this.cellOutlines.outlineCell(viewport, grid, column, row, this.corners);
-                    this.canvas.fillQuadrilateral(this.corners, verdict.isPlaceable() ? PLACEABLE_COLOR : BLOCKED_COLOR);
+                    this.canvas.fillQuadrilateral(this.corners, verdict.isPlaceable() ? this.placeableColor : this.blockedColor);
                 }
             }
         }
@@ -244,6 +261,6 @@ public final class PlacementLayer implements WorldLayer {
         }
 
         viewport.outlineOnScreen(this.left, this.top, this.left + this.footprintWidth, this.top + this.footprintHeight, this.corners);
-        this.canvas.drawQuadrilateral(this.corners, OUTLINE_THICKNESS, placeable ? PLACEABLE_OUTLINE_COLOR : BLOCKED_OUTLINE_COLOR);
+        this.canvas.drawQuadrilateral(this.corners, OUTLINE_THICKNESS, placeable ? this.placeableOutlineColor : this.blockedOutlineColor);
     }
 }

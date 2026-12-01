@@ -8,7 +8,8 @@ import org.jetbrains.annotations.NotNull;
  * Draws the 2D interface: textures, distance field glyphs, filled and outlined rectangles and lines, in drawing coordinates with a top-left
  * origin, into the window or a {@link RenderTarget}. Drawing happens between {@link #begin} and {@link #end}; the canvas may batch it until
  * then. Draw colours are packed {@code 0xRRGGBBAA} with straight alpha and blend over what is drawn below ({@link BlendMode#ALPHA_COVERAGE}
- * unless {@link #setBlendMode} changes it).
+ * unless {@link #setBlendMode} changes it). A canvas may also draw a texture with a team colour through a mask
+ * ({@link #supportsTeamColorMask}), so that one texture shows in every team colour.
  */
 public interface Canvas {
     /**
@@ -107,6 +108,16 @@ public interface Canvas {
     }
 
     /**
+     * Returns whether the canvas draws a texture with a team colour mask
+     * ({@link #drawTexture(Texture, Texture, int, float, float, float, float, float, float, float, float, int)}). The default is {@code false}.
+     *
+     * @return {@code true} if the canvas draws team colour masks, {@code false} otherwise
+     */
+    default boolean supportsTeamColorMask() {
+        return false;
+    }
+
+    /**
      * Sets the rectangle the following drawing is limited to, or lifts the limit. Within a drawing begun with a clip of its own
      * ({@link #begin(RenderTarget, int, int, int, int, int, int)}) the rectangle is limited to that clip, and lifting the limit returns to it.
      *
@@ -172,6 +183,36 @@ public interface Canvas {
     void drawTexture(@NotNull Texture texture, float x, float y, float width, float height,
                      float left, float top, float right, float bottom,
                      int color);
+
+    /**
+     * Draws part of a texture with a team colour added through a mask, for example a unit sprite in its player's colour. The mask is
+     * sampled at the texture coordinates of the texture; its red channel ({@code 0} to {@code 1}) weights the team colour. The drawn colour
+     * channels are {@code min(texture.rgb + mask.r * team.rgb, 1)}, the drawn alpha is the texture's, and the result is multiplied with the
+     * colour. The texture holds the picture with its team coloured parts black, so that one texture and one mask draw the picture in every team
+     * colour without a texture per colour.
+     * <p>
+     * The default supports no mask ({@link #supportsTeamColorMask}); a canvas that draws masks overrides both.
+     *
+     * @param texture   the texture, of the canvas's device
+     * @param mask      the mask texture, of the canvas's device
+     * @param teamColor the team colour, packed {@code 0xRRGGBB}
+     * @param x         the left coordinate
+     * @param y         the top coordinate
+     * @param width     the drawn width
+     * @param height    the drawn height
+     * @param left      the left texture coordinate, {@code 0} to {@code 1}
+     * @param top       the top texture coordinate
+     * @param right     the right texture coordinate
+     * @param bottom    the bottom texture coordinate
+     * @param color     the packed colour multiplied with the result
+     * @throws UnsupportedOperationException if the canvas draws no team colour masks
+     */
+    default void drawTexture(@NotNull Texture texture, @NotNull Texture mask, int teamColor,
+                             float x, float y, float width, float height,
+                             float left, float top, float right, float bottom,
+                             int color) {
+        throw Exceptions.newUnsupportedOperationException("The canvas {0} draws no team colour masks.", this.getClass().getSimpleName());
+    }
 
     /**
      * Draws part of a one-byte signed distance field page ({@link TextureFormat#R8}, for example of a

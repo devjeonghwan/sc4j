@@ -5,11 +5,11 @@ import org.fogofwarlabs.sc4j.engine.client.command.Selection;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.QuadrilateralUtils;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.CombatView;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitFacets;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
-import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.pick.SelectionBox;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.jetbrains.annotations.NotNull;
@@ -19,10 +19,9 @@ import java.util.List;
 /**
  * Draws the selection in the world view: the engine default selection {@link WorldLayer}. Each selected unit that is placed gets an outline of
  * its bounds and its hit point (coloured by their share, {@link StatusBar#findHitPointColor}) and damage layer bars below them; the dragged
- * {@link SelectionBox} is drawn as an outline.
+ * {@link SelectionBox} is drawn as an outline, both in the theme's {@link WorldStyles#SELECTION_COLOR} ({@link #setTheme}).
  */
 public final class SelectionLayer implements WorldLayer {
-    private static final int SELECTION_COLOR = 0x40FF40FF;
     private static final float OUTLINE_THICKNESS = 1;
     private static final float BAR_HEIGHT = 3;
     private static final float BAR_GAP = 2;
@@ -31,12 +30,14 @@ public final class SelectionLayer implements WorldLayer {
     private final @NotNull GameView view;
     private final @NotNull Selection selection;
     private final @NotNull SelectionBox box;
-    private @NotNull StatusBar statusBar;
 
     private final float @NotNull [] corners;
 
+    private @NotNull StatusBar statusBar;
+    private int selectionColor;
+
     /**
-     * Creates a {@link SelectionLayer} instance that outlines in green.
+     * Creates a {@link SelectionLayer} instance in the default look of the bars and the {@link WorldStyles}.
      *
      * @param canvas    the canvas the layer draws on
      * @param view      the game view
@@ -48,9 +49,11 @@ public final class SelectionLayer implements WorldLayer {
         this.view      = view;
         this.selection = selection;
         this.box       = box;
-        this.statusBar = StatusBar.DEFAULT;
 
         this.corners = new float[WorldProjection.OUTLINE_LENGTH];
+
+        this.statusBar      = StatusBar.DEFAULT;
+        this.selectionColor = Theme.EMPTY.getColor(WorldStyles.SELECTION_COLOR);
     }
 
     /**
@@ -60,6 +63,15 @@ public final class SelectionLayer implements WorldLayer {
      */
     public void setStatusBar(@NotNull StatusBar statusBar) {
         this.statusBar = statusBar;
+    }
+
+    /**
+     * Sets the theme whose {@link WorldStyles#SELECTION_COLOR} the outlines take.
+     *
+     * @param theme the theme
+     */
+    public void setTheme(@NotNull Theme theme) {
+        this.selectionColor = theme.getColor(WorldStyles.SELECTION_COLOR);
     }
 
 
@@ -85,7 +97,7 @@ public final class SelectionLayer implements WorldLayer {
             float width = QuadrilateralUtils.getWidth(this.corners);
             float barY = QuadrilateralUtils.getBottom(this.corners) + BAR_GAP;
 
-            this.canvas.drawQuadrilateral(this.corners, OUTLINE_THICKNESS, SELECTION_COLOR);
+            this.canvas.drawQuadrilateral(this.corners, OUTLINE_THICKNESS, this.selectionColor);
 
             CombatView combat = unitView.find(UnitFacets.COMBAT);
 
@@ -108,7 +120,7 @@ public final class SelectionLayer implements WorldLayer {
             float left = this.box.getLeft();
             float top = this.box.getTop();
 
-            this.canvas.drawRectangle(left, top, this.box.getRight() - left, this.box.getBottom() - top, OUTLINE_THICKNESS, SELECTION_COLOR);
+            this.canvas.drawRectangle(left, top, this.box.getRight() - left, this.box.getBottom() - top, OUTLINE_THICKNESS, this.selectionColor);
         }
     }
 }

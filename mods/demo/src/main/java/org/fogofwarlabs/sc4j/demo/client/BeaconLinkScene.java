@@ -12,14 +12,14 @@ import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkTexts;
 import org.fogofwarlabs.sc4j.demo.net.DemoRoomRules;
-import org.fogofwarlabs.sc4j.engine.client.community.ChatLogBox;
-import org.fogofwarlabs.sc4j.engine.client.community.RoomFilter;
-import org.fogofwarlabs.sc4j.engine.client.community.TableBox;
-import org.fogofwarlabs.sc4j.engine.client.community.TableRow;
-import org.fogofwarlabs.sc4j.engine.client.lobby.RecentMaps;
+import org.fogofwarlabs.sc4j.engine.client.ui.ChatLogBox;
+import org.fogofwarlabs.sc4j.engine.app.lobby.RoomFilter;
+import org.fogofwarlabs.sc4j.engine.client.ui.TableBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.TableRow;
+import org.fogofwarlabs.sc4j.engine.app.lobby.RecentMaps;
 import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
-import org.fogofwarlabs.sc4j.engine.client.ui.DialogController;
+import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
 import org.fogofwarlabs.sc4j.engine.client.ui.Label;
 import org.fogofwarlabs.sc4j.engine.client.ui.ListBox;
 import org.fogofwarlabs.sc4j.engine.client.ui.TextInput;
@@ -361,7 +361,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
     @Override
     protected void onOpened() {
         BeaconLink beaconLink = this.getDemo().getClient().getRun().getServices().findBeaconLink();
-        DialogController controller = this.getController();
+        LayerController controller = this.getController();
         UiLayer dialog = this.requireLayer();
         int rowHeight = this.getDemo().getFont().getLineHeight();
 
@@ -392,7 +392,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
      * actions whisper, add or remove a friend or join a channel, Send runs the typed line, the other tab shows the games on this computer, Back
      * returns to the main menu.
      */
-    private void bindButtons(@NotNull DialogController controller) {
+    private void bindButtons(@NotNull LayerController controller) {
         DemoClient demo = this.getDemo();
 
         controller.bind(HOST_ID).onActivated(button -> this.openCreatePopup());
@@ -448,7 +448,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
         DemoPopup shownPopup = this.getPopup();
 
         if (shownPopup != null && shownPopup.getDialogId().equals(CREATE_DIALOG)) {
-            DialogController controls = shownPopup.getController();
+            LayerController controls = shownPopup.getController();
             boolean privateRoom = controls.get(CREATE_PRIVACY_ID, ComboBox.class).getSelection() == PRIVATE_CHOICE;
 
             controls.get(CREATE_PASSWORD_ID, TextInput.class).setVisible(privateRoom);
@@ -540,7 +540,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
         try {
             DemoPopup created = DemoPopup.open(demo, CREATE_DIALOG);
-            DialogController controls = created.getController();
+            LayerController controls = created.getController();
 
             controls.get(CREATE_NAME_ID, TextInput.class).setText(DemoLobby.createRoomName(demo.getPlayerName()));
             fillChoice(controls.get(CREATE_MAP_ID, ComboBox.class), this.listCreateMaps().stream().map(MapReference::getName).toList(), 0);
@@ -588,7 +588,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
      * Creates the room of the create popup: a name and, for a private room, a password are needed.
      */
     private void create(@NotNull DemoPopup created) {
-        DialogController controls = created.getController();
+        LayerController controls = created.getController();
         String roomName = controls.get(CREATE_NAME_ID, TextInput.class).getText().strip();
         boolean privateRoom = controls.get(CREATE_PRIVACY_ID, ComboBox.class).getSelection() == PRIVATE_CHOICE;
         String password = privateRoom ? controls.get(CREATE_PASSWORD_ID, TextInput.class).getText() : "";
@@ -655,7 +655,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
         try {
             DemoPopup prompt = DemoPopup.openPrompt(this.getDemo(), PASSWORD_TEXT, room.getDescription().getRoomName(), true);
-            DialogController controls = prompt.getController();
+            LayerController controls = prompt.getController();
 
             controls.bind(DemoPopup.OK_ID).onActivated(button -> {
                 prompt.close();
@@ -724,7 +724,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
     private void askAwayText(@NotNull ChannelChat current, @NotNull ComboBox choice) {
         try {
             DemoPopup prompt = DemoPopup.openPrompt(this.getDemo(), AWAY_TEXT, AWAY_QUESTION, true);
-            DialogController controls = prompt.getController();
+            LayerController controls = prompt.getController();
 
             controls.bind(DemoPopup.OK_ID).onActivated(button -> {
                 String text = controls.get(DemoPopup.INPUT_ID, TextInput.class).getText().strip();
@@ -777,7 +777,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
      * Shows a side panel: its table, its header and its actions.
      */
     private void showSidePanel(@NotNull SidePanel panel) {
-        DialogController controller = this.getController();
+        LayerController controller = this.getController();
         UiLayer dialog = this.requireLayer();
         Widget side = controller.get(SIDE_ID, Widget.class);
         int rowHeight = this.getDemo().getFont().getLineHeight();

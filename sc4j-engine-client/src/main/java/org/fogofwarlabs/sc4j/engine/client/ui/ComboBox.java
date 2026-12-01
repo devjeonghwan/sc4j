@@ -16,7 +16,7 @@ import java.util.List;
  * the list. Up and Down move the selection; Enter opens or closes the list, and losing the focus closes it. A selection the user moves is
  * reported ({@link #reportChanged}). Its look is the theme's {@link #SKIN}, the open list its overlay.
  */
-public class ComboBox extends Widget {
+public class ComboBox extends TextWidget {
     /**
      * The selection of a combo box without a selected entry.
      */
@@ -56,14 +56,14 @@ public class ComboBox extends Widget {
             String text = model.getSelection() == NO_SELECTION ? "" : model.getItem(model.getSelection());
             float width = box.getWidth();
             float height = box.getHeight();
-            float inset = getFieldInset(theme, TEXT_INSET);
+            float inset = FieldSkinUtils.getInset(theme, TEXT_INSET);
             float arrowSize = Math.max(height * ARROW_SHARE, 1);
             float arrowCenterX = x + width - inset - arrowSize;
             float arrowCenterY = y + height / HALF;
             float textWidth = width - 2 * inset - ARROW_ROOM * arrowSize;
             int color = box.getTextColor(theme);
 
-            drawFieldBackground(canvas, theme, x, y, width, height);
+            FieldSkinUtils.drawBackground(canvas, theme, x, y, width, height);
             canvas.setClip((int) (x + inset), (int) y, (int) textWidth, (int) height);
             box.drawText(canvas, theme, text, x + inset, y, textWidth, height, color);
             canvas.setClip(0, 0, -1, -1);
@@ -71,7 +71,7 @@ public class ComboBox extends Widget {
                             ARROW_THICKNESS, color);
             canvas.drawLine(arrowCenterX, arrowCenterY + arrowSize / HALF, arrowCenterX + arrowSize, arrowCenterY - arrowSize / HALF,
                             ARROW_THICKNESS, color);
-            drawFieldOutline(canvas, theme, x, y, width, height, box.isFocused());
+            FieldSkinUtils.drawOutline(canvas, theme, x, y, width, height, box.isFocused());
         }
 
         /**
@@ -92,19 +92,19 @@ public class ComboBox extends Widget {
             }
 
             Font font = theme.get(FONT);
-            float rowHeight = getRowHeight(theme);
+            float rowHeight = FieldSkinUtils.getRowHeight(theme);
             float listTop = y + box.getHeight();
             float listHeight = model.getItemCount() * rowHeight;
-            float inset = getFieldInset(theme, TEXT_INSET);
+            float inset = FieldSkinUtils.getInset(theme, TEXT_INSET);
 
             canvas.fillRectangle(x, listTop, box.getWidth(), listHeight, theme.getColor(FILL_COLOR));
-            drawFieldBackground(canvas, theme, x, listTop, box.getWidth(), listHeight);
+            FieldSkinUtils.drawBackground(canvas, theme, x, listTop, box.getWidth(), listHeight);
 
             for (int row = 0; row < model.getItemCount(); row++) {
                 float rowTop = listTop + row * rowHeight;
 
                 if (row == model.getSelection()) {
-                    drawSelection(canvas, theme, x, rowTop, box.getWidth(), rowHeight);
+                    FieldSkinUtils.drawSelection(canvas, theme, x, rowTop, box.getWidth(), rowHeight);
                 }
 
                 font.draw(canvas, model.getItem(row), x + inset, rowTop, theme.getColor(TEXT_COLOR));
@@ -124,6 +124,8 @@ public class ComboBox extends Widget {
      * Creates an empty, closed {@link ComboBox} instance, the row height of its open list from its theme ({@link Widget#ROW_HEIGHT}).
      */
     public ComboBox() {
+        super("");
+
         this.model = new ComboBoxModel<>();
 
         this.listPressed      = false;
@@ -220,7 +222,7 @@ public class ComboBox extends Widget {
         this.selectionChanged = false;
 
         if (this.listPressed) {
-            int item = this.model.findItem(x, y - this.getHeight(), this.getWidth(), getRowHeight(this.getTheme()));
+            int item = this.model.findItem(x, y - this.getHeight(), this.getWidth(), FieldSkinUtils.getRowHeight(this.getTheme()));
 
             this.selectionChanged = this.model.chooseItem(item);
 

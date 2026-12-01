@@ -100,12 +100,14 @@ final class UiLayerTest {
     /**
      * A mod's widget: takes presses and the focus, counts its presses and fails to draw while its image is missing.
      */
-    private static final class MarkerControl extends Widget {
+    private static final class MarkerControl extends TextWidget {
         private int presses;
         private boolean imageMissing;
         private @Nullable Widget replaced;
 
         private MarkerControl() {
+            super("");
+
             this.presses      = 0;
             this.imageMissing = false;
             this.replaced     = null;
@@ -171,7 +173,10 @@ final class UiLayerTest {
     private static <W extends Widget> @NotNull W place(@NotNull W widget, int id, int x, int y, int width, int height) {
         widget.setId(id);
         widget.setBounds(x, y, width, height);
-        widget.setText("text");
+
+        if (widget instanceof TextWidget textWidget) {
+            textWidget.setText("text");
+        }
 
         return widget;
     }
@@ -208,7 +213,7 @@ final class UiLayerTest {
         Label label = place(new Label(""), LABEL, 5, 5, 20, 10);
 
         ok.setDefault(true);
-        ok.setHotkey('O');
+        ok.setHotkey(Key.O);
         cancel.setCancel(true);
         firstOption.setGroup(SPEED_GROUP);
         secondOption.setGroup(SPEED_GROUP);
@@ -516,7 +521,7 @@ final class UiLayerTest {
     void replace_control_should_put_the_replacement_in_the_lookups_the_drawing_order_and_the_live_state() {
         UiLayer dialog = createDialog(false);
         Recorder listener = new Recorder(dialog);
-        Widget cancel = requireControl(dialog, CANCEL);
+        TextWidget cancel = Assertions.assertInstanceOf(TextWidget.class, requireControl(dialog, CANCEL));
         MarkerControl marker = new MarkerControl();
 
         cancel.setText("Back");

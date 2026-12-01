@@ -22,7 +22,7 @@ import org.jetbrains.annotations.Nullable;
  * Its look is the theme's {@link #SKIN}; the plain skin draws the button boxes of its style key ({@link #getStyleKey}, by default {@link #STYLE})
  * with the focus outline when focused, else the fill and frame colours.
  */
-public class Button extends Widget {
+public class Button extends TextWidget {
     /**
      * Hears the activations of one button.
      */

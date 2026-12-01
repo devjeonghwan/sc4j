@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.ui.Container;
+import org.fogofwarlabs.sc4j.engine.client.ui.TextWidget;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
@@ -16,11 +17,28 @@ import java.io.IOException;
 /**
  * Builds the widgets of a {@link DialogDefinition} into a {@link UiLayer}: the definition layer over the code-first toolkit. Each control
  * becomes the widget its kind's {@link WidgetFactory} creates; the builder then applies the rest of the definition through the widget's code
- * API: id, name, bounds, text and alignment when the definition has them, the common properties ({@link ControlProperties#COMMON}: hotkey,
- * default and cancel flags, hidden, disabled) and the children, in a container. Factories read the pictures of the builder; lists take their
- * row height from their theme.
+ * API: id, name and bounds, for a text widget ({@link TextWidget}) the text and alignment when the definition has them and the hotkey, default
+ * and cancel flags, the other common properties ({@link ControlProperties#COMMON}: hidden, disabled) and the children, in a container.
+ * Factories read the pictures of the builder; lists take their row height from their theme.
  */
 public final class DialogBuilder {
+    /**
+     * Applies the text, alignment, hotkey and default and cancel flags of a definition to a text widget.
+     */
+    private static void applyText(@NotNull TextWidget widget, @NotNull ControlDefinition definition) {
+        String text = definition.getText();
+
+        if (text != null) {
+            widget.setText(text);
+        }
+
+        widget.setTextAlignment(definition.getTextAlignment());
+        widget.setHotkey(definition.find(ControlProperties.HOTKEY));
+        widget.setDefault(definition.get(ControlProperties.DEFAULT, false));
+        widget.setCancel(definition.get(ControlProperties.CANCEL, false));
+    }
+
+
     private final @Nullable PictureRenderer pictures;
 
     /**
@@ -102,25 +120,24 @@ public final class DialogBuilder {
      * @param definition the control definition
      * @return the built widget
      * @throws IOException              if a picture of the control or a child cannot be read
-     * @throws IllegalArgumentException if a control with children is not built as a container
+     * @throws IllegalArgumentException if a control with children is not built as a container, or a control with a text, hotkey, default or
+     *                                  cancel flag not as a text widget
      */
     public @NotNull Widget buildWidget(@NotNull ControlDefinition definition) throws IOException {
         Widget widget = definition.getKind().getFactory().createWidget(definition, this);
-        String text = definition.getText();
-        Integer hotkey = definition.find(ControlProperties.HOTKEY);
 
         widget.setId(definition.getId());
         widget.setName(definition.getName());
         widget.setBounds(definition.getX(), definition.getY(), definition.getWidth(), definition.getHeight());
 
-        if (text != null) {
-            widget.setText(text);
+        if (widget instanceof TextWidget textWidget) {
+            applyText(textWidget, definition);
+        } else if (definition.getText() != null || definition.find(ControlProperties.HOTKEY) != null ||
+                   definition.get(ControlProperties.DEFAULT, false) || definition.get(ControlProperties.CANCEL, false)) {
+            throw Exceptions.newIllegalArgumentException("The control {0} has a text, hotkey, default or cancel flag but is no text widget.",
+                                                         definition.getId());
         }
 
-        widget.setTextAlignment(definition.getTextAlignment());
-        widget.setHotkey(hotkey != null ? hotkey : Widget.NO_HOTKEY);
-        widget.setDefault(definition.get(ControlProperties.DEFAULT, false));
-        widget.setCancel(definition.get(ControlProperties.CANCEL, false));
         widget.setVisible(!definition.get(ControlProperties.HIDDEN, false));
         widget.setEnabled(!definition.get(ControlProperties.DISABLED, false));
 

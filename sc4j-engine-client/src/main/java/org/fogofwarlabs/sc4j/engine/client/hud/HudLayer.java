@@ -11,8 +11,8 @@ import org.jetbrains.annotations.Nullable;
  * Holds the HUD of a game screen as one {@link UiLayer} of toolkit widgets: the {@link ConsolePlate}, the {@link ResourceBar}, the {@link Minimap},
  * the {@link SelectionPanel}, a queue region that hosts a panel of the game ({@link #setQueuePanel}, for example a {@link ProductionQueuePanel})
  * and the {@link CommandCard}, drawn in that order. A {@link HudLayout} places them ({@link #layOut}), by default the {@link StandardHudLayout};
- * the widgets' looks come from the layer's theme. The layout tells which rows of the screen the world shows free of the HUD
- * ({@link #getViewTop}, {@link #getViewBottom}).
+ * the widgets' looks come from the layer's theme, their engine texts from the layer's {@link HudTexts} of the run's locale ({@link #getTexts}). The
+ * layout tells which rows of the screen the world shows free of the HUD ({@link #getViewTop}, {@link #getViewBottom}).
  */
 public final class HudLayer extends UiLayer {
     /**
@@ -20,6 +20,7 @@ public final class HudLayer extends UiLayer {
      */
     public static final @NotNull String NAME = "hud";
 
+    private final @NotNull HudTexts texts;
     private final @NotNull ConsolePlate consolePlate;
     private final @NotNull ResourceBar resourceBar;
     private final @NotNull Minimap minimap;
@@ -35,9 +36,11 @@ public final class HudLayer extends UiLayer {
     private float viewBottom;
 
     /**
-     * Creates a {@link HudLayer} instance with the {@link StandardHudLayout}, an empty queue region and a command card that takes room.
+     * Creates a {@link HudLayer} instance with the {@link StandardHudLayout} and its command card grid, an empty queue region and a command card
+     * that takes room.
      *
      * @param theme          the theme of the HUD
+     * @param texts          the engine texts of the run's locale, which the widgets show
      * @param consolePlate   the console plate
      * @param resourceBar    the resource bar
      * @param minimap        the minimap
@@ -45,6 +48,7 @@ public final class HudLayer extends UiLayer {
      * @param commandCard    the command card
      */
     public HudLayer(@NotNull Theme theme,
+                    @NotNull HudTexts texts,
                     @NotNull ConsolePlate consolePlate,
                     @NotNull ResourceBar resourceBar,
                     @NotNull Minimap minimap,
@@ -52,6 +56,7 @@ public final class HudLayer extends UiLayer {
                     @NotNull CommandCard commandCard) {
         super(NAME, theme, false);
 
+        this.texts          = texts;
         this.consolePlate   = consolePlate;
         this.resourceBar    = resourceBar;
         this.minimap        = minimap;
@@ -68,6 +73,7 @@ public final class HudLayer extends UiLayer {
 
         this.queueRegion.setStyleKey(HudStyles.QUEUE_PANEL);
         this.queueRegion.setVisible(false);
+        this.commandCard.setGrid(this.hudLayout.getCommandColumns(), this.hudLayout.getCommandRows());
 
         this.add(consolePlate);
         this.add(resourceBar);
@@ -75,6 +81,13 @@ public final class HudLayer extends UiLayer {
         this.add(selectionPanel);
         this.add(this.queueRegion);
         this.add(commandCard);
+    }
+
+    /**
+     * @return the engine texts of the run's locale, for example for a queue panel the game hosts
+     */
+    public @NotNull HudTexts getTexts() {
+        return this.texts;
     }
 
     /**
@@ -127,12 +140,13 @@ public final class HudLayer extends UiLayer {
     }
 
     /**
-     * Sets the layout that places the widgets from the next {@link #layOut} on.
+     * Sets the layout that places the widgets from the next {@link #layOut} on, and gives the command card the layout's grid at once.
      *
      * @param hudLayout the layout
      */
     public void setHudLayout(@NotNull HudLayout hudLayout) {
         this.hudLayout = hudLayout;
+        this.commandCard.setGrid(hudLayout.getCommandColumns(), hudLayout.getCommandRows());
     }
 
     /**

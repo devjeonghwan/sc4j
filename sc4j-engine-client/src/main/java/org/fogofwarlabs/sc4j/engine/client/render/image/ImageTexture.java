@@ -10,12 +10,13 @@ import org.jetbrains.annotations.NotNull;
 import java.awt.image.BufferedImage;
 import java.nio.ByteBuffer;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Map;
 
 /**
  * Holds a {@link Texture} of an {@link ImageGraphicsDevice} as a Java2D picture: {@link TextureFormat#RGBA8}, {@link TextureFormat#RG8} and
  * {@link TextureFormat#R8} texels are kept as opaque-or-translucent ARGB pixels ({@code R8} as gray, {@code RG8} with no blue), and each
- * colour's tinted copy and the distance field coverage are made once and kept until the texels change.
+ * colour's tinted copy, each team colour's masked copy and the distance field coverage are made once and kept until the texels change.
  */
 final class ImageTexture implements Texture {
     private static final int OPAQUE_WHITE = 0xFFFFFFFF;
@@ -32,6 +33,22 @@ final class ImageTexture implements Texture {
     private static final int GREEN_OFFSET = 1;
     private static final int BLUE_OFFSET = 2;
     private static final int ALPHA_OFFSET = 3;
+    private static final long TINT_MASK = 0xFFFFFFFFL;
+
+    /**
+     * Holds the masked copies of a texture made with one mask, per team colour and tint, and the mask's texels they were made from.
+     */
+    private static final class MaskedImages {
+        private final @NotNull Map<@NotNull Long, @NotNull BufferedImage> images;
+
+        private int maskRevision;
+
+        private MaskedImages(int maskRevision) {
+            this.images = new HashMap<>();
+
+            this.maskRevision = maskRevision;
+        }
+    }
 
     private static int multiply(int value, int factor) {
         return (value * factor + CHANNEL_MASK / HALF_DIVISOR) / CHANNEL_MASK;
@@ -65,15 +82,53 @@ final class ImageTexture implements Texture {
         return copy;
     }
 
+    private static @NotNull BufferedImage addTeamColor(@NotNull BufferedImage image, @NotNull BufferedImage mask, int teamColor) {
+        int width = image.getWidth();
+        int height = image.getHeight();
+        int maskWidth = mask.getWidth();
+        int maskHeight = mask.getHeight();
+        int[] pixels = image.getRGB(0, 0, width, height, null, 0, width);
+        int[] weights = mask.getRGB(0, 0, maskWidth, maskHeight, null, 0, maskWidth);
+        int teamRed = teamColor >>> ARGB_RED_SHIFT & CHANNEL_MASK;
+        int teamGreen = teamColor >>> ARGB_GREEN_SHIFT & CHANNEL_MASK;
+        int teamBlue = teamColor & CHANNEL_MASK;
+        BufferedImage copy = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+
+        for (int row = 0; row < height; row++) {
+            int maskRow = row * maskHeight / height;
+
+            for (int column = 0; column < width; column++) {
+                int index = row * width + column;
+                int pixel = pixels[index];
+                int weight = weights[maskRow * maskWidth + column * maskWidth / width] >>> ARGB_RED_SHIFT & CHANNEL_MASK;
+
+                pixels[index] = pixel & OPAQUE_ALPHA |
+                                addChannel(pixel >>> ARGB_RED_SHIFT & CHANNEL_MASK, teamRed, weight) << ARGB_RED_SHIFT |
+                                addChannel(pixel >>> ARGB_GREEN_SHIFT & CHANNEL_MASK, teamGreen, weight) << ARGB_GREEN_SHIFT |
+                                addChannel(pixel & CHANNEL_MASK, teamBlue, weight);
+            }
+        }
+
+        copy.setRGB(0, 0, width, height, pixels, 0, width);
+
+        return copy;
+    }
+
+    private static int addChannel(int value, int team, int weight) {
+        return Math.min(CHANNEL_MASK, value + multiply(team, weight));
+    }
+
 
     private final @NotNull ImageGraphicsDevice device;
     private final @NotNull TextureFormat format;
     private final @NotNull BufferedImage image;
 
-    private @NotNull TextureSampling sampling;
     private final @NotNull Map<@NotNull Integer, @NotNull BufferedImage> tinted;
     private final @NotNull Map<@NotNull Integer, @NotNull BufferedImage> coverageTinted;
+    private final @NotNull Map<@NotNull ImageTexture, @NotNull MaskedImages> masked;
 
+    private @NotNull TextureSampling sampling;
+    private int revision;
     private boolean closed;
 
     /**
@@ -90,11 +145,13 @@ final class ImageTexture implements Texture {
         this.format = format;
         this.image  = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
 
-        this.sampling       = sampling;
         this.tinted         = new HashMap<>();
         this.coverageTinted = new HashMap<>();
+        this.masked         = new IdentityHashMap<>();
 
-        this.closed = false;
+        this.sampling = sampling;
+        this.revision = 0;
+        this.closed   = false;
     }
 
     /**
@@ -197,11 +254,46 @@ final class ImageTexture implements Texture {
     }
 
     /**
-     * Drops the tinted copies and the coverage after the texels changed.
+     * Returns the picture with a team colour added through a mask, multiplied with a colour channel by channel: the colour channels are
+     * {@code min(rgb + mask.red * team, 1)}, the alpha is the picture's; the mask is sampled at the same texture coordinates.
+     *
+     * @param mask      the mask texture of the same device, its red channel the weight of the team colour
+     * @param teamColor the team colour, packed {@code 0xRRGGBB}
+     * @param color     the packed {@code 0xRRGGBBAA} colour
+     * @return the kept masked copy of the mask, team colour and colour
+     */
+    @NotNull BufferedImage getMaskedImage(@NotNull ImageTexture mask, int teamColor, int color) {
+        MaskedImages images = this.masked.get(mask);
+
+        if (images == null) {
+            images = new MaskedImages(mask.revision);
+            this.masked.put(mask, images);
+        } else if (images.maskRevision != mask.revision) {
+            images.images.clear();
+            images.maskRevision = mask.revision;
+        }
+
+        long key = (long) teamColor << Integer.SIZE | color & TINT_MASK;
+        BufferedImage maskedImage = images.images.get(key);
+
+        if (maskedImage == null) {
+            BufferedImage added = addTeamColor(this.image, mask.image, teamColor);
+
+            maskedImage = color == OPAQUE_WHITE ? added : tint(added, color);
+            images.images.put(key, maskedImage);
+        }
+
+        return maskedImage;
+    }
+
+    /**
+     * Drops the tinted, masked and coverage copies after the texels changed.
      */
     void invalidate() {
         this.tinted.clear();
         this.coverageTinted.clear();
+        this.masked.clear();
+        this.revision++;
     }
 
 

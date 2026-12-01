@@ -37,8 +37,8 @@ final class DemoModTest {
 
     @Test
     void a_simulated_game_of_the_jar_records_a_replay_that_reproduces_every_game_tick(@TempDir @NotNull Path directory) throws IOException,
-                                                                                                                            ModException,
-                                                                                                                            SettingValuesException {
+                                                                                                                               ModException,
+                                                                                                                               SettingValuesException {
         Path liveHashes = directory.resolve("live-hashes.txt");
         Path liveOutcome = directory.resolve("live-outcome.txt");
         Path replayHashes = directory.resolve("replay-hashes.txt");
@@ -70,8 +70,10 @@ final class DemoModTest {
     }
 
     @Test
-    void two_machines_in_one_process_play_the_same_network_game(@TempDir @NotNull Path directory) throws IOException, ManifestException,
-                                                                                                         ModException, SettingValuesException {
+    void two_machines_in_one_process_play_the_same_network_game(@TempDir @NotNull Path directory) throws IOException,
+                                                                                                         ManifestException,
+                                                                                                         ModException,
+                                                                                                         SettingValuesException {
         Path hashes = directory.resolve("network-hashes.txt");
 
         try (ModHost host = TestModHost.open(TestModHost.readManifest(DemoMod.class), new DemoMod(), directory, NetworkTestTask.TICKS_OPTION,
@@ -88,8 +90,10 @@ final class DemoModTest {
     }
 
     @Test
-    void the_demo_refuses_an_unknown_map_and_a_damaged_replay(@TempDir @NotNull Path directory) throws IOException, ManifestException, ModException,
-                                                                                                        SettingValuesException {
+    void the_demo_refuses_an_unknown_map_and_a_damaged_replay(@TempDir @NotNull Path directory) throws IOException,
+                                                                                                       ManifestException,
+                                                                                                       ModException,
+                                                                                                       SettingValuesException {
         Path damaged = Files.write(directory.resolve("damaged.sc4r"), new byte[]{'S', 'C', '4', 'R', 0, 1, 0, 0, 0, 0});
 
         try (ModHost host = TestModHost.open(TestModHost.readManifest(DemoMod.class), new DemoMod(), directory, SimulateTask.MAP_OPTION,
@@ -109,7 +113,8 @@ final class DemoModTest {
         }
     }
 
-    private static @NotNull ModHost openJar(@NotNull Path directory, @NotNull String @NotNull ... arguments) throws IOException, ModException,
+    private static @NotNull ModHost openJar(@NotNull Path directory, @NotNull String @NotNull ... arguments) throws IOException,
+                                                                                                                    ModException,
                                                                                                                     SettingValuesException {
         return ModHost.open(JarModSource.read(DemoTestResources.getModJar()), TestModHost.createOptions(directory).setArguments(List.of(arguments)).build());
     }

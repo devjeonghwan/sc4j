@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.lwjgl.windows;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.client.host.*;
+import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -11,7 +11,8 @@ import java.lang.invoke.MethodHandle;
 import java.util.Locale;
 
 /**
- * Reads the Windows uptime clock {@code GetTickCount}: the engine default {@link HostTickClock} on Windows.
+ * Reads the Windows uptime clock {@code GetTickCount}: the tick clock extra of the LWJGL platform on Windows
+ * ({@link org.fogofwarlabs.sc4j.engine.client.platform.PlatformExtras#findTickClock}).
  */
 @ApiStatus.Internal
 public final class WindowsHostTickClock implements HostTickClock {

@@ -27,20 +27,20 @@ final class ActorCheckUtils {
     }
 
     /**
-     * Finds the first selected unit of the translator's player the action may run with now.
+     * Finds the first selected unit of the issuer's player the action may run with now.
      *
-     * @param translator the translator: the local player and the selection
+     * @param issuer the issuer: the local player and the selection
      * @param check      the check of the action
-     * @return the unit, or {@code null} if no selected unit may run it or the translator has no player
+     * @return the unit, or {@code null} if no selected unit may run it or the issuer has no player
      */
-    static @Nullable Unit findActor(@NotNull CommandTranslator translator, @NotNull ActorCheck check) {
-        Player player = translator.getPlayer();
+    static @Nullable Unit findActor(@NotNull CommandIssuer issuer, @NotNull ActorCheck check) {
+        Player player = issuer.getPlayer();
 
         if (player == null) {
             return null;
         }
 
-        for (Unit unit : translator.getSelection().getUnits()) {
+        for (Unit unit : issuer.getSelection().getUnits()) {
             if (unit.getOwner() == player && unit.getType() != null && check.check(player, unit).isAllowed()) {
                 return unit;
             }
@@ -50,15 +50,15 @@ final class ActorCheckUtils {
     }
 
     /**
-     * Finds why the action may not run with any selected unit of the translator's player: the verdict of the first selected unit that may run
+     * Finds why the action may not run with any selected unit of the issuer's player: the verdict of the first selected unit that may run
      * it later ({@link ActionVerdict#isAttainable}), else of the first selected unit of the player.
      *
-     * @param translator the translator: the local player and the selection
+     * @param issuer the issuer: the local player and the selection
      * @param check      the check of the action
      * @return the refused verdict, or {@code null} if a selected unit may run the action now or the player has no selected unit
      */
-    static @Nullable ActionVerdict findRefusal(@NotNull CommandTranslator translator, @NotNull ActorCheck check) {
-        Player player = translator.getPlayer();
+    static @Nullable ActionVerdict findRefusal(@NotNull CommandIssuer issuer, @NotNull ActorCheck check) {
+        Player player = issuer.getPlayer();
         ActionVerdict attainable = null;
         ActionVerdict first = null;
 
@@ -66,7 +66,7 @@ final class ActorCheckUtils {
             return null;
         }
 
-        for (Unit unit : translator.getSelection().getUnits()) {
+        for (Unit unit : issuer.getSelection().getUnits()) {
             if (unit.getOwner() != player || unit.getType() == null) {
                 continue;
             }

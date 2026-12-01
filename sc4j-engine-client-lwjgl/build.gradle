@@ -4,7 +4,7 @@ plugins {
     id 'org.fogofwarlabs.sc4j.natives'
 }
 
-// The LWJGL platform of the engine client: the GLFW host with its windows, input, cursors and input method, the OpenGL 3.3 graphics device
+// The LWJGL platform of the engine client: the GLFW host with its windows, input, cursors and input method, the OpenGL graphics device
 // with its canvas, the OpenAL audio device, the Ogg Vorbis sound decoder (stb_vorbis) and the Windows extras (tick count, pointer speed, cursor
 // clip).
 tasks.withType(Test).configureEach {

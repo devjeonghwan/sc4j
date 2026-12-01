@@ -42,6 +42,15 @@ public final class PlayReplayTask implements HeadlessTask {
 
     private static final @NotNull Set<@NotNull String> VALUE_OPTIONS = Set.of(TICK_HASHES_OPTION, OUTCOME_OPTION);
 
+    private static @NotNull Game createGame(@NotNull ModGames games, @NotNull EngineReplay replay, @NotNull Path file) throws ModException {
+        try {
+            return games.createGame(replay.getSetup());
+        } catch (IllegalArgumentException exception) {
+            throw ModException.create(exception, "The replay {0} is of a map the mod does not have: {1}", file, replay.getSetup().getMap().getName());
+        }
+    }
+
+
     /**
      * Creates a {@link PlayReplayTask} instance.
      */
@@ -88,7 +97,7 @@ public final class PlayReplayTask implements HeadlessTask {
         try {
             EngineReplay replay = format.read(Files.readAllBytes(file));
 
-            game = createGame(games, replay, file);
+            game   = createGame(games, replay, file);
             replay.restoreStart(game);
             inputs = replay.createInputs(null);
 
@@ -112,13 +121,5 @@ public final class PlayReplayTask implements HeadlessTask {
 
         run.getContext().getLogger().info("TASK {0}: {1} ended after {2} ticks: {3}", NAME, file, game.getClock().getTick(),
                                           TaskOutputUtils.describeOutcome(game));
-    }
-
-    private static @NotNull Game createGame(@NotNull ModGames games, @NotNull EngineReplay replay, @NotNull Path file) throws ModException {
-        try {
-            return games.createGame(replay.getSetup());
-        } catch (IllegalArgumentException exception) {
-            throw ModException.create(exception, "The replay {0} is of a map the mod does not have: {1}", file, replay.getSetup().getMap().getName());
-        }
     }
 }

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.ui;
 
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle;
@@ -10,27 +11,23 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Holds one element of the interface: its bounds relative to its parent {@link Container}, whether it is shown, enabled, hovered, pressed and
- * focused, its text, hotkey and the default and cancel flags, and draws it in a {@link Theme}. The single base of every widget: dialog controls,
- * HUD panels and a game's own widgets. A widget is built and set up in code; it knows no file model. A dialog file ({@code ui.definition}) is
- * one way to set widgets up, through the same setters.
+ * focused, and draws it in a {@link Theme}. The single base of every widget: dialog controls, HUD panels and a game's own widgets; a widget that
+ * shows a text and takes a hotkey, Enter or Escape extends {@link TextWidget}. A widget is built and set up in code; it knows no file model. A
+ * dialog file ({@code ui.definition}) is one way to set widgets up, through the same setters.
  * <p>
  * The {@link UiLayer} at the root of the tree routes input to its widgets: a widget says through {@link #isPressable}, {@link #isFocusable},
  * {@link #isSolid} and {@link #contains} what it takes, and acts through {@link #onPressed}, {@link #onDragged}, {@link #onReleased},
  * {@link #onPointerMoved}, {@link #onFocusLost}, {@link #activate} (a released press, Enter or its hotkey), {@link #handleKey},
  * {@link #handleCharacter} and {@link #handleWheel}. Positions a widget receives are relative to its own left and top edges. A widget whose
- * value the user changes reports it ({@link #reportChanged}); the layer's {@link DialogController} hands activations, changes and hovers to the
+ * value the user changes reports it ({@link #reportChanged}); the layer's {@link LayerController} hands activations, changes and hovers to the
  * handlers bound to the widget, by the widget itself, its id ({@link #getId}) or its name ({@link #getName}).
  * <p>
  * A widget draws through {@link #drawWidget}; the engine's widgets draw through the {@link org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin}
  * their theme gives under their skin key, so a game restyles them without subclassing. The style keys of this class are shared by every
- * widget: the font, the text colours, the fill, frame, focus and selection colours, and the field and selection boxes. A widget whose look reads
- * resources that can fail reports the failure as a {@link WidgetDrawException}.
+ * widget: the font, the text colours, the fill, frame, focus and selection colours, and the field and selection boxes, which fields draw
+ * through {@link FieldSkinUtils}. A widget whose look reads resources that can fail reports the failure as a {@link WidgetDrawException}.
  */
 public abstract class Widget {
-    /**
-     * The hotkey of a widget without one.
-     */
-    public static final int NO_HOTKEY = -1;
     /**
      * The id of a widget without id.
      */
@@ -97,99 +94,6 @@ public abstract class Widget {
      */
     public static final @NotNull StyleKey<Float> ROW_HEIGHT = StyleKey.of("row-height", null);
 
-    private static final float HALF = 2;
-    private static final float DEFAULT_ROW_HEIGHT = 16;
-
-    /**
-     * Draws the ground of a field: the theme's field box, or its fill colour without one.
-     *
-     * @param canvas the canvas that draws
-     * @param theme  the theme
-     * @param x      the field's left edge on the canvas
-     * @param y      the field's top edge on the canvas
-     * @param width  the field's width
-     * @param height the field's height
-     */
-    public static void drawFieldBackground(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y, float width, float height) {
-        BoxStyle style = theme.find(FIELD);
-
-        if (style != null) {
-            style.draw(canvas, x, y, width, height);
-        } else {
-            canvas.fillRectangle(x, y, width, height, theme.getColor(FILL_COLOR));
-        }
-    }
-
-    /**
-     * Draws the mark of a selected entry of a list, a table or an open drop-down list: the theme's selection box, or its selection colour without
-     * one.
-     *
-     * @param canvas the canvas that draws
-     * @param theme  the theme
-     * @param x      the entry's left edge on the canvas
-     * @param y      the entry's top edge on the canvas
-     * @param width  the entry's width
-     * @param height the entry's height
-     */
-    public static void drawSelection(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y, float width, float height) {
-        BoxStyle style = theme.find(SELECTION);
-
-        if (style != null) {
-            style.draw(canvas, x, y, width, height);
-        } else {
-            canvas.fillRectangle(x, y, width, height, theme.getColor(SELECTION_COLOR));
-        }
-    }
-
-    /**
-     * Draws the outline of a field over its content: the focus outline while it is focused, and without field box the frame otherwise.
-     *
-     * @param canvas  the canvas that draws
-     * @param theme   the theme
-     * @param x       the field's left edge on the canvas
-     * @param y       the field's top edge on the canvas
-     * @param width   the field's width
-     * @param height  the field's height
-     * @param focused whether the field has the focus
-     */
-    public static void drawFieldOutline(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y, float width, float height, boolean focused) {
-        if (focused) {
-            canvas.drawRectangle(x, y, width, height, theme.getSize(FRAME_THICKNESS), theme.getColor(FOCUS_COLOR));
-        } else if (theme.find(FIELD) == null) {
-            canvas.drawRectangle(x, y, width, height, theme.getSize(FRAME_THICKNESS), theme.getColor(FRAME_COLOR));
-        }
-    }
-
-    /**
-     * Returns the height of one row of a list or an open drop-down list in a theme: the theme's {@link #ROW_HEIGHT}, else the line height of its
-     * font, else {@code 16}.
-     *
-     * @param theme the theme
-     * @return the row height in logical units, at least {@code 1}
-     */
-    public static float getRowHeight(@NotNull Theme theme) {
-        Float rowHeight = theme.find(ROW_HEIGHT);
-        Font font = theme.find(FONT);
-
-        if (rowHeight != null) {
-            return Math.max(rowHeight, 1);
-        }
-
-        return font != null ? Math.max(font.getLineHeight(), 1) : DEFAULT_ROW_HEIGHT;
-    }
-
-    /**
-     * Returns the distance of a field's text from its edges: the theme's field padding, at least a minimum.
-     *
-     * @param theme   the theme
-     * @param minimum the smallest inset
-     * @return the inset
-     */
-    public static float getFieldInset(@NotNull Theme theme, float minimum) {
-        return Math.max(minimum, theme.getSize(FIELD_PADDING));
-    }
-
-
     private int id;
     private @Nullable String name;
 
@@ -202,29 +106,15 @@ public abstract class Widget {
 
     private boolean visible;
     private boolean enabled;
-    private @NotNull String text;
-    private @NotNull TextAlignment textAlignment;
-    private int hotkey;
-    private boolean defaultWidget;
-    private boolean cancelWidget;
 
     private boolean hovered;
     private boolean pressed;
     private boolean focused;
 
     /**
-     * Creates a {@link Widget} instance without id, name and text, at the origin with no size, shown and enabled, without hotkey.
+     * Creates a {@link Widget} instance without id and name, at the origin with no size, shown and enabled.
      */
     protected Widget() {
-        this("");
-    }
-
-    /**
-     * Creates a {@link Widget} instance with a text: without id and name, at the origin with no size, shown and enabled, without hotkey.
-     *
-     * @param text the text the widget shows
-     */
-    protected Widget(@NotNull String text) {
         this.id   = NO_ID;
         this.name = null;
 
@@ -235,13 +125,8 @@ public abstract class Widget {
         this.width  = 0;
         this.height = 0;
 
-        this.visible       = true;
-        this.enabled       = true;
-        this.text          = text;
-        this.textAlignment = TextAlignment.LEFT;
-        this.hotkey        = NO_HOTKEY;
-        this.defaultWidget = false;
-        this.cancelWidget  = false;
+        this.visible = true;
+        this.enabled = true;
 
         this.hovered = false;
         this.pressed = false;
@@ -256,7 +141,7 @@ public abstract class Widget {
     }
 
     /**
-     * Sets the widget's id, for content that finds widgets by id ({@link UiLayer#findWidget(int)}, {@link DialogController#bind(int)}).
+     * Sets the widget's id, for content that finds widgets by id ({@link UiLayer#findWidget(int)}, {@link LayerController#bind(int)}).
      *
      * @param id the id, or {@link #NO_ID}
      */
@@ -273,7 +158,7 @@ public abstract class Widget {
 
     /**
      * Sets the widget's name, for content that finds widgets by name ({@link UiLayer#findWidget(String)},
-     * {@link DialogController#bind(String)}).
+     * {@link LayerController#bind(String)}).
      *
      * @param name the name, or {@code null} for none
      */
@@ -439,85 +324,33 @@ public abstract class Widget {
     }
 
     /**
-     * @return the text the widget shows
-     */
-    public final @NotNull String getText() {
-        return this.text;
-    }
-
-    /**
-     * Sets the text the widget shows.
+     * Returns the key that activates the widget when its letter or digit is typed. A widget without text has none; a {@link TextWidget} keeps
+     * its own.
      *
-     * @param text the text
+     * @return the hotkey, or {@code null} for none
      */
-    public void setText(@NotNull String text) {
-        this.text = text;
+    public @Nullable Key getHotkey() {
+        return null;
     }
 
     /**
-     * @return the horizontal alignment of the widget's text
-     */
-    public final @NotNull TextAlignment getTextAlignment() {
-        return this.textAlignment;
-    }
-
-    /**
-     * Sets the horizontal alignment of the widget's text.
+     * Returns whether Enter activates the widget when no focused widget takes it. A widget without text is never the default widget; a
+     * {@link TextWidget} keeps its own flag.
      *
-     * @param textAlignment the alignment
-     */
-    public final void setTextAlignment(@NotNull TextAlignment textAlignment) {
-        this.textAlignment = textAlignment;
-    }
-
-    /**
-     * @return the hotkey code point, or {@link #NO_HOTKEY}
-     */
-    public final int getHotkey() {
-        return this.hotkey;
-    }
-
-    /**
-     * Sets the hotkey: a typed character, compared without case, that activates the widget.
-     *
-     * @param hotkey the code point, or {@link #NO_HOTKEY}
-     */
-    public final void setHotkey(int hotkey) {
-        this.hotkey = hotkey;
-    }
-
-    /**
      * @return {@code true} if Enter activates the widget when no focused widget takes it, {@code false} otherwise
      */
-    public final boolean isDefault() {
-        return this.defaultWidget;
+    public boolean isDefault() {
+        return false;
     }
 
     /**
-     * Sets whether Enter activates the widget when no focused widget takes it.
+     * Returns whether Escape activates the widget. A widget without text is never the cancel widget; a {@link TextWidget} keeps its own flag.
      *
-     * @param defaultWidget {@code true} for the default widget of its layer
-     */
-    public final void setDefault(boolean defaultWidget) {
-        this.defaultWidget = defaultWidget;
-    }
-
-    /**
      * @return {@code true} if Escape activates the widget, {@code false} otherwise
      */
-    public final boolean isCancel() {
-        return this.cancelWidget;
+    public boolean isCancel() {
+        return false;
     }
-
-    /**
-     * Sets whether Escape activates the widget.
-     *
-     * @param cancelWidget {@code true} for the cancel widget of its layer
-     */
-    public final void setCancel(boolean cancelWidget) {
-        this.cancelWidget = cancelWidget;
-    }
-
     /**
      * @return {@code true} if the pointer hovers the widget, {@code false} otherwise
      */
@@ -676,7 +509,7 @@ public abstract class Widget {
 
     /**
      * Reports that the user changed the widget's value, for example a toggled check box or another selected entry: the layer's
-     * {@link DialogController} hands it to the change handlers bound to the widget. A widget outside a layer reports nothing.
+     * {@link LayerController} hands it to the change handlers bound to the widget. A widget outside a layer reports nothing.
      */
     protected final void reportChanged() {
         UiLayer layer = this.getLayer();
@@ -769,45 +602,15 @@ public abstract class Widget {
     protected void drawOverlay(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
     }
 
-    void drawChildren(@NotNull Canvas canvas, @NotNull Theme theme, float left, float top) {
-    }
-
     /**
-     * Draws a text in an area of the widget, vertically centred and aligned as the widget's text alignment says, in the theme's font.
+     * Draws the children of the widget over the widget itself. A widget without children draws nothing.
      *
-     * @param canvas the canvas
+     * @param canvas the canvas that draws
      * @param theme  the theme
-     * @param text   the one-line text
-     * @param x      the left edge of the area
-     * @param y      the top edge of the area
-     * @param width  the width of the area
-     * @param height the height of the area
-     * @param color  the packed text colour
+     * @param left   the widget's left edge on the canvas
+     * @param top    the widget's top edge on the canvas
+     * @throws WidgetDrawException if a resource a child draws cannot be read
      */
-    public final void drawText(@NotNull Canvas canvas, @NotNull Theme theme, @NotNull String text, float x, float y, float width, float height,
-                               int color) {
-        Font font = theme.get(FONT);
-        float textWidth = font.measure(text);
-        float left = switch (this.textAlignment) {
-            case LEFT -> x;
-            case CENTER -> x + (width - textWidth) / HALF;
-            case RIGHT -> x + width - textWidth;
-        };
-
-        font.draw(canvas, text, left, y + (height - font.getLineHeight()) / HALF, color);
-    }
-
-    /**
-     * Returns the text colour of the widget's state: disabled, hovered or plain.
-     *
-     * @param theme the theme
-     * @return the packed text colour
-     */
-    public final int getTextColor(@NotNull Theme theme) {
-        if (!this.enabled) {
-            return theme.getColor(DISABLED_TEXT_COLOR);
-        }
-
-        return theme.getColor(this.hovered ? HIGHLIGHT_TEXT_COLOR : TEXT_COLOR);
+    void drawChildren(@NotNull Canvas canvas, @NotNull Theme theme, float left, float top) {
     }
 }

@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.camera.scripted;
 
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
-import org.fogofwarlabs.sc4j.engine.client.camera.WholePixelCamera;
+import org.fogofwarlabs.sc4j.engine.client.camera.WholePixelCameraFixture;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -69,7 +69,7 @@ final class CameraTargetScrollTest {
     @Test
     void tick_should_reach_the_aligned_target_and_call_back_once() {
         CameraTargetScroll scroll = new CameraTargetScroll(ALIGNMENT, SPEED, DOUBLING_STEPS);
-        WholePixelCamera camera = new WholePixelCamera(0, ALIGNED_TARGET, MAXIMUM, MAXIMUM, VIEW_SIZE, VIEW_SIZE);
+        WholePixelCameraFixture camera = new WholePixelCameraFixture(0, ALIGNED_TARGET, MAXIMUM, MAXIMUM, VIEW_SIZE, VIEW_SIZE);
         int[] calls = new int[1];
 
         scroll.start(TARGET, TARGET, () -> calls[0]++);
@@ -96,7 +96,7 @@ final class CameraTargetScrollTest {
     @Test
     void tick_should_call_back_when_the_camera_is_held_at_the_end_of_its_range() {
         CameraTargetScroll scroll = new CameraTargetScroll(ALIGNMENT, SPEED, DOUBLING_STEPS);
-        WholePixelCamera camera = new WholePixelCamera(0, 0, SMALL_MAXIMUM, SMALL_MAXIMUM, VIEW_SIZE, VIEW_SIZE);
+        WholePixelCameraFixture camera = new WholePixelCameraFixture(0, 0, SMALL_MAXIMUM, SMALL_MAXIMUM, VIEW_SIZE, VIEW_SIZE);
         int[] calls = new int[1];
 
         scroll.start(ALIGNED_TARGET, 0, () -> calls[0]++);
@@ -130,7 +130,7 @@ final class CameraTargetScrollTest {
     void tick_should_stop_accelerating_at_the_last_step_of_the_table() {
         ScrollStepTable steps = new DoublingSteps(SMALL_SPEED_COUNT, SMALL_STEP_COUNT);
         CameraTargetScroll scroll = new CameraTargetScroll(ALIGNMENT, SMALL_SPEED, steps);
-        WholePixelCamera camera = new WholePixelCamera(0, 0, MAXIMUM, MAXIMUM, VIEW_SIZE, VIEW_SIZE);
+        WholePixelCameraFixture camera = new WholePixelCameraFixture(0, 0, MAXIMUM, MAXIMUM, VIEW_SIZE, VIEW_SIZE);
 
         scroll.start(FAR_TARGET, 0, () -> {
         });

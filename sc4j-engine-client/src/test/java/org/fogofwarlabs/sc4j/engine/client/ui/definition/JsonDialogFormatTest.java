@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.ui.definition;
 
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.resource.RawFile;
@@ -58,7 +59,7 @@ final class JsonDialogFormatTest {
         Assertions.assertEquals(List.of(ControlProperties.DEFAULT, ControlProperties.HOTKEY, ControlProperties.SELECTED),
                                 List.copyOf(start.getProperties()));
         Assertions.assertEquals(Boolean.TRUE, start.find(ControlProperties.DEFAULT));
-        Assertions.assertEquals((int) 's', start.find(ControlProperties.HOTKEY));
+        Assertions.assertEquals(Key.S, start.find(ControlProperties.HOTKEY));
         Assertions.assertEquals(Widget.NO_ID, input.getId());
         Assertions.assertNull(input.getName());
         Assertions.assertNull(input.getText());
@@ -75,6 +76,7 @@ final class JsonDialogFormatTest {
         RawFile undeclaredProperty = toControlFile("label", ", \"properties\": {\"maximumLength\": 4}");
         RawFile wrongValue = toControlFile("button", ", \"properties\": {\"default\": \"true\"}");
         RawFile longHotkey = toControlFile("button", ", \"properties\": {\"hotkey\": \"ok\"}");
+        RawFile symbolHotkey = toControlFile("button", ", \"properties\": {\"hotkey\": \"?\"}");
         RawFile unknownAlignment = toControlFile("label", ", \"align\": \"justified\"");
         RawFile repeatedId = toFile("{\"width\": 10, \"height\": 10, \"controls\": [" +
                                     "{\"id\": 1, \"kind\": \"label\"" + CONTROL_BOUNDS + "}," +
@@ -83,8 +85,8 @@ final class JsonDialogFormatTest {
                                       "{\"name\": \"a\", \"kind\": \"label\"" + CONTROL_BOUNDS + "}," +
                                       "{\"name\": \"a\", \"kind\": \"label\"" + CONTROL_BOUNDS + "}]}");
 
-        for (RawFile file : List.of(unknownKind, unknownField, unknownProperty, undeclaredProperty, wrongValue, longHotkey, unknownAlignment,
-                                    repeatedId, repeatedName)) {
+        for (RawFile file : List.of(unknownKind, unknownField, unknownProperty, undeclaredProperty, wrongValue, longHotkey, symbolHotkey,
+                                    unknownAlignment, repeatedId, repeatedName)) {
             Assertions.assertThrows(IOException.class, () -> read(file), file::getText);
         }
     }

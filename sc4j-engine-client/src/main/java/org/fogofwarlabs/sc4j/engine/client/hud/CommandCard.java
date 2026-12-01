@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.hud;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandAction;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator;
+import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBinding;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
@@ -26,7 +26,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Shows the command buttons of the selection in a HUD rectangle: the engine default command card. The buttons are toolkit {@link Button}s in a
@@ -35,11 +34,11 @@ import java.util.Locale;
  * {@link CommandButton#findIcon}), else its label. The hovered button shows a {@link Tooltip} over the card's top edge, above the button: its
  * label, the cost of its action ({@link CommandAction#getCost}, {@link CommandAction#getCapacityCost}) and, while the action is refused
  * ({@link CommandAction#findRefusal}), why, or else what its result will wait for ({@link CommandAction#findWarning}), in the engine texts of the
- * theme's locale ({@link HudStyles#LOCALE}).
+ * run's locale ({@link HudTexts}).
  * <p>
- * A left press on a button runs its action through the {@link CommandTranslator} (Shift held queues it), the same as its hotkey, which
- * {@link #setButtons} binds in the translator's key bindings; the translator refuses a refused action. The card binds the activation of its
- * buttons through its layer's {@link org.fogofwarlabs.sc4j.engine.client.ui.DialogController}, so the layer's other bindings hear the presses too.
+ * A left press on a button runs its action through the {@link CommandIssuer} (Shift held queues it), the same as its hotkey, which
+ * {@link #setButtons} binds in the issuer's key bindings; the issuer refuses a refused action. The card binds the activation of its
+ * buttons through its layer's {@link org.fogofwarlabs.sc4j.engine.client.ui.LayerController}, so the layer's other bindings hear the presses too.
  * The pending targeted action's button is latched (drawn pressed), a refused action's button and every button while nothing is selected are
  * unavailable (drawn disabled). Hotkeys work but are not shown.
  */
@@ -47,8 +46,9 @@ public final class CommandCard extends Container {
     private static final float PADDING = 6;
     private static final float BUTTON_GAP = 4;
 
-    private final @NotNull CommandTranslator translator;
+    private final @NotNull CommandIssuer issuer;
     private final @NotNull ContentNames names;
+    private final @NotNull HudTexts texts;
 
     private final @NotNull List<@NotNull CommandButton> buttons;
     private final @NotNull StringBuilder costText;
@@ -60,16 +60,19 @@ public final class CommandCard extends Container {
     /**
      * Creates a {@link CommandCard} instance without buttons.
      *
-     * @param translator the translator the buttons run their actions through
+     * @param issuer the issuer the buttons run their actions through
      * @param font       the font of the tooltip
      * @param names      the shown names of the content, for the costs and the refusals
+     * @param texts      the engine texts of the run's locale, for the costs and the refusals
      * @param columns    the number of button columns
      * @param rows       the number of button rows
      * @throws IllegalArgumentException if a count is not positive
      */
-    public CommandCard(@NotNull CommandTranslator translator, @NotNull Font font, @NotNull ContentNames names, int columns, int rows) {
-        this.translator = translator;
+    public CommandCard(@NotNull CommandIssuer issuer, @NotNull Font font, @NotNull ContentNames names, @NotNull HudTexts texts,
+                       int columns, int rows) {
+        this.issuer = issuer;
         this.names      = names;
+        this.texts      = texts;
 
         this.buttons  = new ArrayList<>();
         this.costText = new StringBuilder();
@@ -90,7 +93,7 @@ public final class CommandCard extends Container {
 
     /**
      * Sets the buttons, at most the grid's cells: removes the hotkey bindings of the replaced buttons that still bind their actions, binds each
-     * new hotkey without modifiers to its action in the translator's key bindings, and builds a toolkit button for each, bound through the
+     * new hotkey without modifiers to its action in the issuer's key bindings, and builds a toolkit button for each, bound through the
      * card's layer.
      *
      * @param buttons the buttons in grid order
@@ -102,7 +105,7 @@ public final class CommandCard extends Container {
                                                          buttons.size(), this.grid.getColumns(), this.grid.getRows());
         }
 
-        KeyBindingTable<CommandAction> bindings = this.translator.getBindings();
+        KeyBindingTable<CommandAction> bindings = this.issuer.getBindings();
 
         for (CommandButton replaced : this.buttons) {
             Key hotkey = replaced.getHotkey();
@@ -201,7 +204,7 @@ public final class CommandCard extends Container {
     @Override
     protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
         List<Widget> widgets = this.getChildren();
-        boolean selected = !this.translator.getSelection().isEmpty();
+        boolean selected = !this.issuer.getSelection().isEmpty();
         IconCatalog icons = theme.get(HudStyles.ICONS);
 
         this.bindButtons();
@@ -213,8 +216,8 @@ public final class CommandCard extends Container {
             CommandAction action = button.getAction();
 
             widget.setIcon(button.findIcon(icons));
-            widget.setLatched(this.translator.getPendingAction() == action);
-            widget.setAvailable(selected && action.findRefusal(this.translator) == null);
+            widget.setLatched(this.issuer.getPendingAction() == action);
+            widget.setAvailable(selected && action.findRefusal(this.issuer) == null);
         }
     }
 
@@ -230,8 +233,7 @@ public final class CommandCard extends Container {
     @Override
     protected void drawOverlay(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
         List<Widget> widgets = this.getChildren();
-        boolean selected = !this.translator.getSelection().isEmpty();
-        Locale locale = theme.get(HudStyles.LOCALE);
+        boolean selected = !this.issuer.getSelection().isEmpty();
 
         for (int index = 0; index < widgets.size(); index++) {
             Widget widget = widgets.get(index);
@@ -241,18 +243,18 @@ public final class CommandCard extends Container {
             }
 
             CommandButton button = this.buttons.get(index);
-            ActionVerdict refusal = selected ? button.getAction().findRefusal(this.translator) : null;
-            ActionVerdict warning = refusal == null && selected ? button.getAction().findWarning(this.translator) : null;
+            ActionVerdict refusal = selected ? button.getAction().findRefusal(this.issuer) : null;
+            ActionVerdict warning = refusal == null && selected ? button.getAction().findWarning(this.issuer) : null;
             Tooltip shown = this.tooltip;
 
             shown.clear();
             shown.addLine(button.getLabel(), theme.getColor(HudStyles.TEXT_COLOR));
-            shown.addLine(this.writeCost(button.getAction(), locale), theme.getColor(HudStyles.COST_COLOR));
+            shown.addLine(this.writeCost(button.getAction()), theme.getColor(HudStyles.COST_COLOR));
 
             if (refusal != null) {
-                shown.addLine(HudText.describe(refusal, locale, this.names), theme.getColor(HudStyles.REFUSAL_COLOR));
+                shown.addLine(this.texts.describe(refusal, this.names), theme.getColor(HudStyles.REFUSAL_COLOR));
             } else if (warning != null) {
-                shown.addLine(HudText.describe(warning, locale, this.names), theme.getColor(HudStyles.WARNING_COLOR));
+                shown.addLine(this.texts.describe(warning, this.names), theme.getColor(HudStyles.WARNING_COLOR));
             }
 
             shown.draw(canvas, theme, x + widget.getX(), y);
@@ -277,7 +279,7 @@ public final class CommandCard extends Container {
     }
 
     /**
-     * Runs the action of an activated button through the translator, queued while Shift is held.
+     * Runs the action of an activated button through the issuer, queued while Shift is held.
      *
      * @param widget the activated button
      */
@@ -289,17 +291,17 @@ public final class CommandCard extends Container {
             return;
         }
 
-        this.translator.run(this.buttons.get(index).getAction(), (layer.getModifiers() & KeyModifier.SHIFT.getMask()) != 0);
+        this.issuer.run(this.buttons.get(index).getAction(), (layer.getModifiers() & KeyModifier.SHIFT.getMask()) != 0);
     }
 
     /**
      * Writes the cost of an action, for example {@code 150 Gold, 2 Supply}, into the cost text; an action without cost writes nothing.
      */
-    private @NotNull StringBuilder writeCost(@NotNull CommandAction action, @NotNull Locale locale) {
+    private @NotNull StringBuilder writeCost(@NotNull CommandAction action) {
         ResourceCost cost = action.getCost();
         TypeAmounts<CapacityKind> capacityCost = action.getCapacityCost();
         StringBuilder text = this.costText;
-        String separator = HudText.COST_SEPARATOR.get(locale);
+        String separator = this.texts.get(HudText.COST_SEPARATOR);
 
         text.setLength(0);
 
@@ -308,7 +310,7 @@ public final class CommandCard extends Container {
                 text.append(separator);
             }
 
-            text.append(HudText.COST.format(locale, cost.getAmount(index), this.names.getName(cost.getKind(index))));
+            text.append(this.texts.format(HudText.COST, cost.getAmount(index), this.names.getName(cost.getKind(index))));
         }
 
         for (int index = 0; index < capacityCost.getCount(); index++) {
@@ -316,7 +318,7 @@ public final class CommandCard extends Container {
                 text.append(separator);
             }
 
-            text.append(HudText.COST.format(locale, capacityCost.getAmount(index), this.names.getName(capacityCost.getType(index))));
+            text.append(this.texts.format(HudText.COST, capacityCost.getAmount(index), this.names.getName(capacityCost.getType(index))));
         }
 
         return text;

@@ -98,16 +98,34 @@ public final class VertexLayout {
     }
 
 
+    /**
+     * Indicates whether some other object is "equal to" this one.
+     *
+     * @param other the reference object with which to compare
+     * @return {@code true} if this object is the same as the other argument, {@code false} otherwise
+     * @implSpec Two layouts are equal when their attributes have the same component counts.
+     */
     @Override
     public boolean equals(@Nullable Object other) {
         return other instanceof VertexLayout layout && Arrays.equals(this.componentCounts, layout.componentCounts);
     }
 
+    /**
+     * Returns a hash code value for the object.
+     *
+     * @return a hash code value for this object
+     * @implSpec Combines the component counts, consistent with {@link #equals(Object)}.
+     */
     @Override
     public int hashCode() {
         return Arrays.hashCode(this.componentCounts);
     }
 
+    /**
+     * {@return a string representation of the object}
+     *
+     * @implSpec Returns {@code VertexLayout} followed by the component counts.
+     */
     @Override
     public @NotNull String toString() {
         return "VertexLayout" + Arrays.toString(this.componentCounts);

@@ -37,6 +37,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Tests the queue panel hosted in the engine game screen's console: it shows the queue of the one selected producer of the local player, a
@@ -184,9 +185,9 @@ final class ProductionQueuePanelTest {
         production.enqueueUnit(keep, content.getKeeper());
 
         try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont(), new SquareProjection(),
-                                                new TerrainColors(), type -> type.getId().getName())) {
-            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getTranslator(), new EmptyFont(),
-                                                                  type -> type.getId().getName());
+                                                new TerrainColors(), type -> type.getId().getName(), Locale.ENGLISH)) {
+            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new EmptyFont(),
+                                                                  type -> type.getId().getName(), screen.getHud().getTexts());
 
             HudLayer hud = screen.getHud();
             CancelAction cancel = new CancelAction(game, new CancelProductionCommandType(CANCEL_ID), null);
@@ -232,7 +233,8 @@ final class ProductionQueuePanelTest {
             session.runTick();
 
             Assertions.assertEquals(2, production.getQueueLength(keep));
-            Assertions.assertEquals(GOLD - 2 * KEEPER_COST, game.getSystem(EconomySystem.KEY).getAmount(player, content.getGold()), "the full cost comes back");
+            Assertions.assertEquals(GOLD - 2 * KEEPER_COST, game.getSystem(EconomySystem.KEY).getAmount(player, content.getGold()),
+                                    "the full cost comes back");
 
             screen.getSelection().clear();
 
@@ -269,9 +271,9 @@ final class ProductionQueuePanelTest {
         Unit building = placeBuilding(game.getSystem(ConstructionSystem.KEY), worker, content);
 
         try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont(), new SquareProjection(),
-                                                new TerrainColors(), type -> type.getId().getName())) {
-            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getTranslator(), new EmptyFont(),
-                                                                  type -> type.getId().getName());
+                                                new TerrainColors(), type -> type.getId().getName(), Locale.ENGLISH)) {
+            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new EmptyFont(),
+                                                                  type -> type.getId().getName(), screen.getHud().getTexts());
 
             screen.setTheme(Theme.builder().set(HudStyles.QUEUE_PANEL_WIDTH, NARROW_PANEL_WIDTH).build());
             screen.getHud().setQueuePanel(panel);
@@ -318,9 +320,9 @@ final class ProductionQueuePanelTest {
         game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
 
         try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont(), new SquareProjection(),
-                                                new TerrainColors(), type -> type.getId().getName())) {
-            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getTranslator(), new EmptyFont(),
-                                                                  type -> type.getId().getName());
+                                                new TerrainColors(), type -> type.getId().getName(), Locale.ENGLISH)) {
+            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new EmptyFont(),
+                                                                  type -> type.getId().getName(), screen.getHud().getTexts());
 
             screen.getHud().setQueuePanel(panel);
             screen.setListener(listener);

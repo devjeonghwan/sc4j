@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Tests the network waiting dialog of the engine game screen: a local session has none; a network session shows it at the world's centre
@@ -159,9 +160,9 @@ final class WaitingDialogTest {
         UiLayerStack layers = new UiLayerStack();
 
         try (GameScreen localScreen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), new FixedFont(),
-                                                     new SquareProjection(), new TerrainColors(), type -> type.getId().getName());
+                                                     new SquareProjection(), new TerrainColors(), type -> type.getId().getName(), Locale.ENGLISH);
              GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, layers, new FixedFont(), new SquareProjection(),
-                                                new TerrainColors(), type -> type.getId().getName())) {
+                                                new TerrainColors(), type -> type.getId().getName(), Locale.ENGLISH)) {
             WaitingDialog dialog = screen.getWaitingDialog();
 
             Assertions.assertNull(localScreen.getWaitingDialog(), "a local game has no waiting dialog");
@@ -223,7 +224,7 @@ final class WaitingDialogTest {
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
         try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new FixedFont(), new SquareProjection(),
-                                                new TerrainColors(), type -> type.getId().getName())) {
+                                                new TerrainColors(), type -> type.getId().getName(), Locale.ENGLISH)) {
             WaitingDialog dialog = screen.getWaitingDialog();
             Minimap minimap = screen.getHud().getMinimap();
             Camera camera = screen.getCamera();

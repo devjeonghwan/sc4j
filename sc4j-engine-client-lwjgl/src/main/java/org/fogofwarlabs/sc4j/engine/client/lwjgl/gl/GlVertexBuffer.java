@@ -48,7 +48,8 @@ final class GlVertexBuffer implements VertexBuffer {
 
         for (int attribute = 0; attribute < layout.getAttributeCount(); attribute++) {
             glEnableVertexAttribArray(attribute);
-            glVertexAttribPointer(attribute, layout.getComponentCount(attribute), GL_FLOAT, false, stride, (long) layout.getOffset(attribute) * Float.BYTES);
+            glVertexAttribPointer(attribute, layout.getComponentCount(attribute), GL_FLOAT, false,
+                                  stride, (long) layout.getOffset(attribute) * Float.BYTES);
         }
 
         glBindVertexArray(0);

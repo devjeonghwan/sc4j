@@ -35,24 +35,51 @@ public final class HeadlessHostWindow implements HostWindow {
             this.doublePresses = doublePresses;
         }
 
+        /**
+         * @return the double-press detector of the button presses
+         */
         @Override
         public @NotNull DoublePressDetector getDoublePresses() {
             return this.doublePresses;
         }
 
+        /**
+         * Sets the surface size the pointer positions convert with: a headless window converts nothing.
+         *
+         * @param windowWidth       the window width in window coordinates
+         * @param windowHeight      the window height in window coordinates
+         * @param framebufferWidth  the framebuffer width in pixels
+         * @param framebufferHeight the framebuffer height in pixels
+         */
         @Override
         public void setSurfaceSize(int windowWidth, int windowHeight, int framebufferWidth, int framebufferHeight) {
         }
 
+
+        /**
+         * Reads the window's current window and framebuffer sizes as the surface size: a headless window converts nothing.
+         */
         @Override
         public void refreshSurfaceSize() {
         }
 
+        /**
+         * Converts a window column to a framebuffer column.
+         *
+         * @param windowX the column in window coordinates
+         * @return the same column: window coordinates are framebuffer pixels
+         */
         @Override
         public float toFramebufferX(double windowX) {
             return (float) windowX;
         }
 
+        /**
+         * Converts a window row to a framebuffer row.
+         *
+         * @param windowY the row in window coordinates
+         * @return the same row: window coordinates are framebuffer pixels
+         */
         @Override
         public float toFramebufferY(double windowY) {
             return (float) windowY;

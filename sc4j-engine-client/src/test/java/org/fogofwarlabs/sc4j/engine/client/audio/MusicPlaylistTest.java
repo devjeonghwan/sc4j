@@ -50,6 +50,16 @@ final class MusicPlaylistTest {
             }
         }
 
+        /**
+         * Loads a resource.
+         *
+         * @param <T>  the model type
+         * @param type the resource type
+         * @param key  the key of the resource
+         * @return the resource
+         * @throws ResourceNotFoundException if the provider has no resource of the type under the key, or does not offer the type
+         * @throws IOException               if the resource cannot be read
+         */
         @Override
         public <T> @NotNull T load(@NotNull ResourceType<T> type, @NotNull ResourceKey key) throws IOException {
             SoundClip sound = type == ResourceTypes.SOUND ? this.sounds.get(key) : null;

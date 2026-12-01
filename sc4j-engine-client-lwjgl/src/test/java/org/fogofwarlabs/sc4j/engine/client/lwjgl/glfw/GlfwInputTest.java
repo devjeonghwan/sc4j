@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw;
 
 import org.fogofwarlabs.sc4j.engine.client.host.WindowSettings;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
+import org.fogofwarlabs.sc4j.engine.client.lwjgl.HiddenWindowScenario;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
@@ -31,7 +32,7 @@ final class GlfwInputTest {
     void installed_callbacks_feed_engine_events_in_framebuffer_pixels() {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
-        try (GlfwClientHost host = GlfwClientHost.initialize()) {
+        try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
             GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
             List<InputEvent> events = new ArrayList<>();
             DoublePressDetector doublePresses = new DoublePressDetector();

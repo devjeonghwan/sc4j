@@ -11,8 +11,8 @@ import org.junit.jupiter.api.Test;
 import java.util.Locale;
 
 /**
- * Tests the operating system parts of the LWJGL platform without a window: the pointer speed extra, the tick clock and the given video
- * decoder, with the Windows services where the tests run on Windows. The pointer speed is only read, never set.
+ * Tests the parts of the LWJGL platform without a window: the pointer speed and tick clock extras, the given video decoder and the OpenGL
+ * context version, with the Windows services where the tests run on Windows. The pointer speed is only read, never set.
  */
 final class LwjglPlatformTest {
     /**
@@ -21,6 +21,9 @@ final class LwjglPlatformTest {
     private static final int CLOCK_TOLERANCE_MILLISECONDS = 10_000;
     private static final @NotNull String OPERATING_SYSTEM_PROPERTY = "os.name";
     private static final @NotNull String WINDOWS_PREFIX = "windows";
+    private static final int LATER_MAJOR_VERSION = 4;
+    private static final int LATER_MINOR_VERSION = 6;
+    private static final int EARLIER_MINOR_VERSION = 2;
 
     private static boolean isWindows() {
         return System.getProperty(OPERATING_SYSTEM_PROPERTY, "").toLowerCase(Locale.ROOT).startsWith(WINDOWS_PREFIX);
@@ -41,13 +44,30 @@ final class LwjglPlatformTest {
     }
 
     @Test
-    void tick_clock_counts_forward_in_milliseconds() {
-        HostTickClock clock = new LwjglPlatform(VideoDecoder.NONE).getTickClock();
-        int first = clock.readTicks();
-        int second = clock.readTicks();
+    void tick_clock_extra_counts_forward_in_milliseconds_on_windows() {
+        HostTickClock clock = new LwjglPlatform(VideoDecoder.NONE).getExtras().findTickClock();
 
-        Assertions.assertTrue(Integer.toUnsignedLong(second - first) <= CLOCK_TOLERANCE_MILLISECONDS);
         Assertions.assertEquals(isWindows(), clock instanceof WindowsHostTickClock);
+
+        if (clock != null) {
+            int first = clock.readTicks();
+            int second = clock.readTicks();
+
+            Assertions.assertTrue(Integer.toUnsignedLong(second - first) <= CLOCK_TOLERANCE_MILLISECONDS);
+        }
+    }
+
+    @Test
+    void context_version_is_the_default_or_a_later_given_one() {
+        LwjglPlatform defaults = new LwjglPlatform(VideoDecoder.NONE);
+        LwjglPlatform later = new LwjglPlatform(VideoDecoder.NONE, LATER_MAJOR_VERSION, LATER_MINOR_VERSION);
+
+        Assertions.assertEquals(LwjglPlatform.DEFAULT_CONTEXT_MAJOR_VERSION, defaults.getContextMajorVersion());
+        Assertions.assertEquals(LwjglPlatform.DEFAULT_CONTEXT_MINOR_VERSION, defaults.getContextMinorVersion());
+        Assertions.assertEquals(LATER_MAJOR_VERSION, later.getContextMajorVersion());
+        Assertions.assertEquals(LATER_MINOR_VERSION, later.getContextMinorVersion());
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> new LwjglPlatform(VideoDecoder.NONE, LwjglPlatform.DEFAULT_CONTEXT_MAJOR_VERSION, EARLIER_MINOR_VERSION));
     }
 
     @Test

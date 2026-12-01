@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.ui.definition;
 
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.client.ui.CheckBox;
@@ -8,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.client.ui.Label;
 import org.fogofwarlabs.sc4j.engine.client.ui.ListBox;
 import org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment;
 import org.fogofwarlabs.sc4j.engine.client.ui.TextInput;
+import org.fogofwarlabs.sc4j.engine.client.ui.TextWidget;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
@@ -55,10 +57,12 @@ final class DialogBuilderTest {
     /**
      * A game's own animation control: the engine knows nothing of it.
      */
-    private static final class AnimationWidget extends Widget {
+    private static final class AnimationWidget extends TextWidget {
         private final @NotNull String sequence;
 
         private AnimationWidget(@NotNull String sequence) {
+            super("");
+
             this.sequence = sequence;
         }
 
@@ -96,7 +100,7 @@ final class DialogBuilderTest {
         Assertions.assertEquals("Start", start.getText());
         Assertions.assertEquals(TextAlignment.RIGHT, start.getTextAlignment());
         Assertions.assertEquals(100, start.getWidth());
-        Assertions.assertEquals('s', start.getHotkey());
+        Assertions.assertEquals(Key.S, start.getHotkey());
         Assertions.assertTrue(start.isDefault());
         Assertions.assertTrue(start.isCancel());
         Assertions.assertTrue(start.isSelected());
@@ -135,7 +139,7 @@ final class DialogBuilderTest {
         AnimationWidget intro = layer.getController().get("intro", AnimationWidget.class);
 
         Assertions.assertEquals("portal", intro.sequence);
-        Assertions.assertEquals('p', intro.getHotkey(), "a game kind takes the common properties");
+        Assertions.assertEquals(Key.P, intro.getHotkey(), "a game's text widget takes the common properties");
         Assertions.assertThrows(IllegalArgumentException.class, () -> kinds.register(ANIMATION));
         Assertions.assertThrows(IOException.class, () -> read(INTRO.replace("sequence", "selected"), kinds), "the kind declares no selected");
     }
@@ -146,6 +150,7 @@ final class DialogBuilderTest {
         ControlDefinition child = ControlDefinition.builder(ControlKinds.LABEL).build();
         ControlDefinition parentLabel = ControlDefinition.builder(ControlKinds.LABEL).setId(7).addChild(child).build();
         ControlDefinition picture = ControlDefinition.builder(ControlKinds.PANEL).set(ControlProperties.IMAGE, ResourceKey.of("frame")).build();
+        ControlDefinition panelHotkey = ControlDefinition.builder(ControlKinds.PANEL).set(ControlProperties.HOTKEY, Key.P).build();
         DialogBuilder builder = new DialogBuilder();
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> label.set(ControlProperties.SELECTED, true));
@@ -154,6 +159,7 @@ final class DialogBuilderTest {
                                 () -> new ControlKind("twice", List.of(ControlProperties.HOTKEY), ControlKinds.LABEL.getFactory()));
         Assertions.assertThrows(IllegalArgumentException.class, () -> builder.buildWidget(parentLabel), "a label holds no children");
         Assertions.assertThrows(IOException.class, () -> builder.buildWidget(picture), "the builder has no pictures");
+        Assertions.assertThrows(IllegalArgumentException.class, () -> builder.buildWidget(panelHotkey), "a panel shows no text and takes no hotkey");
         Assertions.assertInstanceOf(Label.class, Assertions.assertDoesNotThrow(() -> builder.buildWidget(child)));
     }
 }

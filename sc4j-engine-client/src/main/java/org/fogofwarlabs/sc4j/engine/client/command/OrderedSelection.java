@@ -12,19 +12,24 @@ import java.util.function.Predicate;
 
 /**
  * Holds the units a local player has selected, in selection order, each unit once and at most {@link #getCapacity} of them: the engine default
- * {@link Selection}, changed by the client's own input (a click, a selection box, a control group recall).
+ * {@link Selection}, changed by the client's own input (a click, a selection box, a control group recall). A game sets its own capacity
+ * ({@link #setCapacity}); {@link #UNBOUNDED_CAPACITY} holds any number of units.
  */
 public final class OrderedSelection implements Selection {
-    private final int capacity;
+    /**
+     * The capacity of a selection that holds any number of units.
+     */
+    public static final int UNBOUNDED_CAPACITY = Integer.MAX_VALUE;
 
-    private final @NotNull List<Unit> units;
+    private final @NotNull List<@NotNull Unit> units;
 
+    private int capacity;
     private int changeCount;
 
     /**
      * Creates an empty {@link OrderedSelection} instance.
      *
-     * @param capacity the most units the selection holds
+     * @param capacity the most units the selection holds, or {@link #UNBOUNDED_CAPACITY}
      * @throws IllegalArgumentException if the capacity is not positive
      */
     public OrderedSelection(int capacity) {
@@ -32,19 +37,39 @@ public final class OrderedSelection implements Selection {
             throw Exceptions.newIllegalArgumentException("Invalid selection capacity: {0}", capacity);
         }
 
-        this.capacity = capacity;
+        this.units = new ArrayList<>();
 
-        this.units = new ArrayList<>(capacity);
-
+        this.capacity    = capacity;
         this.changeCount = 0;
     }
 
     /**
-     * @return the most units the selection holds
+     * @return the most units the selection holds, {@link #UNBOUNDED_CAPACITY} for any number
      */
     @Override
     public int getCapacity() {
         return this.capacity;
+    }
+
+    /**
+     * Sets the most units the selection holds; the units past a smaller capacity are dropped from the end.
+     *
+     * @param capacity the most units the selection holds, or {@link #UNBOUNDED_CAPACITY}
+     * @throws IllegalArgumentException if the capacity is not positive
+     */
+    public void setCapacity(int capacity) {
+        if (capacity <= 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid selection capacity: {0}", capacity);
+        }
+
+        this.capacity = capacity;
+
+        if (this.units.size() <= capacity) {
+            return;
+        }
+
+        this.units.subList(capacity, this.units.size()).clear();
+        this.changeCount++;
     }
 
     /**

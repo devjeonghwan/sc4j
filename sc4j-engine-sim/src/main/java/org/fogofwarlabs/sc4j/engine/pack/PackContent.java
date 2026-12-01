@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.pack;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
@@ -8,14 +9,15 @@ import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirements;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
 /**
- * Holds the content definitions of a standard pack ({@link StandardPack#readContent}): the types the content file declares, kind by kind in
- * the order of the schema it was read with, each with its definition and named by its content id in the pack's namespace, and the declarative
- * requirements of the unit types. The types are new identities, not yet registered; {@link #register} registers them with their definitions in
- * a content registry.
+ * Holds the content definitions of a standard pack ({@link PackContentReader#read}): the types the content file declares, kind by kind in
+ * the order of the schema it was read with, each with its definition and named by its content id in the pack's namespace, the declarative
+ * requirements of the unit types and the animation library of the file's animation kinds and sets. The types are new identities, not yet
+ * registered; {@link #register} registers them with their definitions, and the library, in a content registry.
  */
 public final class PackContent {
     /**
@@ -53,18 +55,32 @@ public final class PackContent {
         }
     }
 
+    private final @NotNull String namespace;
     private final @NotNull List<@NotNull KindContent<?>> kinds;
     private final @NotNull DeclarativeRequirements requirements;
+    private final @Nullable AnimationLibrary animations;
 
     /**
      * Creates a {@link PackContent} instance.
      *
+     * @param namespace    the namespace of the pack, the namespace of the declared types
      * @param kinds        the types of each kind, in schema order
      * @param requirements the declarative requirements of the unit types
+     * @param animations   the animation library of the file, or {@code null} if the file declares no animation kinds and sets
      */
-    PackContent(@NotNull List<@NotNull KindContent<?>> kinds, @NotNull DeclarativeRequirements requirements) {
+    PackContent(@NotNull String namespace, @NotNull List<@NotNull KindContent<?>> kinds, @NotNull DeclarativeRequirements requirements,
+                @Nullable AnimationLibrary animations) {
+        this.namespace    = namespace;
         this.kinds        = List.copyOf(kinds);
         this.requirements = requirements;
+        this.animations   = animations;
+    }
+
+    /**
+     * @return the content namespace of the pack: every type the content file declares has a content id in it
+     */
+    public @NotNull String getNamespace() {
+        return this.namespace;
     }
 
     /**
@@ -115,6 +131,14 @@ public final class PackContent {
         return this.requirements;
     }
 
+    /**
+     * @return the animation library of the content file: its animation kinds and sets with their programs, or {@code null} if the file declares
+     * no animation kinds and sets
+     */
+    public @Nullable AnimationLibrary getAnimations() {
+        return this.animations;
+    }
+
 
     /**
      * Returns a type the content file declares.
@@ -136,14 +160,19 @@ public final class PackContent {
     }
 
     /**
-     * Registers every type with its definition in a content registry, kind by kind in schema order and within a kind in file order. A mod
-     * calls it once, while it registers its content.
+     * Registers the content in a content registry: the animation library of the file, if it declares one, as the library of the content, then
+     * every type with its definition, kind by kind in schema order and within a kind in file order. A mod calls it once, while it registers its
+     * content.
      *
      * @param content the content registry of the mod's games
      * @throws IllegalArgumentException if a kind is not registered or a type is already registered
      * @throws IllegalStateException    if the registry is closed
      */
     public void register(@NotNull ContentRegistry content) {
+        if (this.animations != null) {
+            content.setAnimations(this.animations);
+        }
+
         for (KindContent<?> kind : this.kinds) {
             kind.register(content);
         }

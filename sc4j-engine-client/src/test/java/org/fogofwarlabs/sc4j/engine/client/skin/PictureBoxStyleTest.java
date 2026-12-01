@@ -3,9 +3,9 @@ package org.fogofwarlabs.sc4j.engine.client.skin;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
 import org.fogofwarlabs.sc4j.engine.client.render.SliceFill;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
-import org.fogofwarlabs.sc4j.engine.pack.StandardPack;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -27,7 +27,7 @@ final class PictureBoxStyleTest {
 
         Files.writeString(folder.resolve("pack.json"), "{\"format\": 1, \"namespace\": \"test\"}", StandardCharsets.UTF_8);
 
-        try (StandardPack pack = StandardPack.open(folder);
+        try (PackAssets pack = PackAssets.open(folder);
              PictureRenderer renderer = new PictureRenderer(new ImageCanvas(1, 1), pack)) {
             PictureBoxStyle stretched = new PictureBoxStyle(renderer, picture);
             PictureBoxStyle tiled = new PictureBoxStyle(renderer, fill, picture, SliceFill.TILE, PictureRenderer.OPAQUE_WHITE);

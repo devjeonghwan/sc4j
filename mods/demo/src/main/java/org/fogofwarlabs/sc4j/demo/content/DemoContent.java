@@ -11,7 +11,8 @@ import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.pack.PackContent;
-import org.fogofwarlabs.sc4j.engine.pack.StandardPack;
+import org.fogofwarlabs.sc4j.engine.pack.PackContentReader;
+import org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirements;
 import org.jetbrains.annotations.NotNull;
 
@@ -20,9 +21,10 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Holds the content of the demo: its engine standard data pack, read from the demo's own class loader, the types of the pack's content definitions,
- * the order types among them, and the schema the pack was read with. The two factions are Dawnhold, the valley folk, and Cindermaw, the hill clans;
- * each has a worker, a town hall, a supply building, a production building, a melee and a ranged unit, and both mine gold from neutral gold mines.
+ * Holds the content of the demo: its engine standard data pack, read from the demo's own class loader, the types and the animation library of the
+ * pack's content definitions, the order types among them, and the schema the pack was read with. The two factions are Dawnhold, the valley folk, and
+ * Cindermaw, the hill clans; each has a worker, a town hall, a supply building, a production building, a melee and a ranged unit, and both mine gold
+ * from neutral gold mines.
  */
 public final class DemoContent implements Closeable {
     /**
@@ -54,15 +56,15 @@ public final class DemoContent implements Closeable {
      * @throws IOException if the pack or its content cannot be read
      */
     public static @NotNull DemoContent open(@NotNull ClassLoader loader) throws IOException {
-        StandardPack pack = StandardPack.openResources(loader, PACK_ROOT);
+        PackAssets pack = PackAssets.openResources(loader, PACK_ROOT);
 
         try {
             ContentRegistry schema = new ContentRegistry();
-            PackContent content = pack.readContent(schema);
+            PackContent content = PackContentReader.read(pack, schema);
 
             content.register(schema);
 
-            return new DemoContent(pack, new DemoOrders(content, pack.getNamespace()), content, schema);
+            return new DemoContent(pack, new DemoOrders(content, content.getNamespace()), content, schema);
         } catch (IOException | RuntimeException exception) {
             IgnoreException.execute(
                     pack::close
@@ -73,7 +75,7 @@ public final class DemoContent implements Closeable {
     }
 
 
-    private final @NotNull StandardPack pack;
+    private final @NotNull PackAssets pack;
     private final @NotNull DemoOrders orders;
     private final @NotNull PackContent content;
     private final @NotNull ContentSchema schema;
@@ -83,22 +85,22 @@ public final class DemoContent implements Closeable {
     private final @NotNull ResourceKind gold;
     private final @NotNull CapacityKind supply;
 
-    private DemoContent(@NotNull StandardPack pack, @NotNull DemoOrders orders, @NotNull PackContent content, @NotNull ContentSchema schema) {
+    private DemoContent(@NotNull PackAssets pack, @NotNull DemoOrders orders, @NotNull PackContent content, @NotNull ContentSchema schema) {
         this.pack    = pack;
         this.orders  = orders;
         this.content = content;
         this.schema  = schema;
 
-        this.dawnhold  = content.require(Faction.KIND, ContentId.of(pack.getNamespace(), DAWNHOLD));
-        this.cindermaw = content.require(Faction.KIND, ContentId.of(pack.getNamespace(), CINDERMAW));
-        this.gold      = content.require(ResourceKind.KIND, ContentId.of(pack.getNamespace(), GOLD));
-        this.supply    = content.require(CapacityKind.KIND, ContentId.of(pack.getNamespace(), SUPPLY));
+        this.dawnhold  = content.require(Faction.KIND, ContentId.of(content.getNamespace(), DAWNHOLD));
+        this.cindermaw = content.require(Faction.KIND, ContentId.of(content.getNamespace(), CINDERMAW));
+        this.gold      = content.require(ResourceKind.KIND, ContentId.of(content.getNamespace(), GOLD));
+        this.supply    = content.require(CapacityKind.KIND, ContentId.of(content.getNamespace(), SUPPLY));
     }
 
     /**
      * @return the demo's pack, the provider of its resources
      */
-    public @NotNull StandardPack getPack() {
+    public @NotNull PackAssets getPack() {
         return this.pack;
     }
 
@@ -191,11 +193,12 @@ public final class DemoContent implements Closeable {
      * @throws IllegalArgumentException if the content has no unit type of the name
      */
     public @NotNull UnitType requireUnitType(@NotNull String name) {
-        return this.content.require(UnitType.KIND, ContentId.of(this.pack.getNamespace(), name));
+        return this.content.require(UnitType.KIND, ContentId.of(this.content.getNamespace(), name));
     }
 
     /**
-     * Registers the pack's types with their definitions, the order types among them, in the content of the demo's games.
+     * Registers the pack's types with their definitions, the order types among them, and its animation library in the content of the demo's
+     * games.
      *
      * @param registry the content registry
      */

@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -83,7 +84,7 @@ public final class DemoSprites {
         for (UnitType type : content.getUnitTypes()) {
             String id = type.getId().getName();
 
-            if (!content.getPack().getSpriteSheetIds().contains(id)) {
+            if (!content.getPack().getKeys(ResourceTypes.SPRITE_SHEET).contains(ResourceKey.of(id))) {
                 continue;
             }
 

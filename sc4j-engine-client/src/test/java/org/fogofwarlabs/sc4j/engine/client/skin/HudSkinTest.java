@@ -16,10 +16,10 @@ import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.world.TerrainColors;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
-import org.fogofwarlabs.sc4j.engine.pack.StandardPack;
 import org.fogofwarlabs.sc4j.engine.production.TrainUnitCommandType;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -124,7 +124,7 @@ final class HudSkinTest {
 
         Files.writeString(folder.resolve("pack.json"), "{\"format\": 1, \"namespace\": \"test\"}", StandardCharsets.UTF_8);
 
-        try (StandardPack pack = StandardPack.open(folder);
+        try (PackAssets pack = PackAssets.open(folder);
              PictureRenderer renderer = new PictureRenderer(new ImageCanvas(1, 1), pack)) {
             HudSkin skin = HudSkin.builder(renderer).setOrderIcon(scenario.getMove(), moveIcon).setUnitIcon(scenario.getKeeper(), keeperIcon).build();
             IssueOrderCommandType orders = new IssueOrderCommandType(COMMAND_ID, 0);

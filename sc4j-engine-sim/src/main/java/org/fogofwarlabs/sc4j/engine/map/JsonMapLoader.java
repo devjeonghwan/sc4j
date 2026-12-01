@@ -40,14 +40,15 @@ import java.util.Set;
  * (default {@code true}), {@code buildable} (default the walkable value) and {@code elevation} ({@code 0} up to
  * {@value ArrayTerrainGrid#MAXIMUM_ELEVATION}, default {@code 0}); and {@code rows}, {@code height} strings of {@code width} codes, top row first.
  * Every walk cell of a tile gets the tile's walkable flag and elevation; the codes are kept as the map data's {@link StandardMapData#getTileCodes()},
- * which a {@link TilesetLegend} gives pictures.</li> <li>{@code neutralSlot}: the player slot that owns the resources.</li>
+ * which a {@link org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend} gives pictures.</li> <li>{@code neutralSlot}: the player slot
+ * that owns the resources.</li>
  * <li>{@code startLocations}: objects with {@code slot}, {@code x}, {@code y}.</li> <li>{@code units}: preplaced units, objects with {@code type},
  * {@code slot}, {@code x}, {@code y}.</li> <li>{@code resources}: resource containers, objects with {@code type}, {@code kind}, {@code amount},
  * {@code x}, {@code y}.</li> <li>{@code locations}: objects with {@code name}, {@code left}, {@code top}, {@code right}, {@code bottom} (pixels,
  * inclusive).</li> <li>{@code victory}: {@code "annihilation"}, {@code "elimination"} or {@code "none"} (default): the triggers of
  * {@link StandardTriggerUtils} that come before the map's own.</li> <li>{@code content}: optional content settings, an object from kind names to
  * objects from type ids to objects from property names to values, like the content file of a pack
- * ({@link org.fogofwarlabs.sc4j.engine.pack.StandardPack}): each value replaces the initial value of the property of the type in every game of the
+ * ({@link org.fogofwarlabs.sc4j.engine.pack.PackContentReader}): each value replaces the initial value of the property of the type in every game of the
  * map.</li> <li>{@code playerContent}: optional per-player settings, objects with {@code slot} and, like {@code content}, kind names to type ids to
  * per-player property names to values, such as {@code "units": {"demo:pikeward": {"available": false}}}.</li> <li>{@code triggers}: objects with
  * {@code players} ({@code "all"} or an array of slots), {@code repeating} (default {@code false}), {@code conditions} and {@code actions}. A

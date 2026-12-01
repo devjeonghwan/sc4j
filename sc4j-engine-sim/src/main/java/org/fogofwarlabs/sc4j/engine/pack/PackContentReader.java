@@ -2,12 +2,16 @@ package org.fogofwarlabs.sc4j.engine.pack;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationSet;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementCondition;
+import org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -17,16 +21,18 @@ import java.util.*;
 
 /**
  * Reads the content definitions file of a standard pack into a {@link PackContent}, driven by a content schema: every registered kind is a
- * section and every registered property of the kind a field. The package description gives the file format.
+ * section and every registered property of the kind a field, and the animation kinds and sets of the file form its animation library
+ * ({@link PackAnimationReader}). The package description gives the file format.
  * <p>
  * The reader creates the identities of every section first, so a definition may name a type that comes later in the file (a faction names its
- * worker, which is a unit type after it); a content id the file does not declare names a type registered in the schema before the file was read.
+ * worker, which is a unit type after it, an animation plays a sound type, an image type names its animation set); a content id the file does
+ * not declare names a type registered in the schema before the file was read.
  */
-final class PackContentReader implements PropertyReadContext {
+public final class PackContentReader implements PropertyReadContext {
     /**
      * The format number of the content file this reader understands.
      */
-    static final int FORMAT = 1;
+    public static final int FORMAT = 1;
 
     /**
      * The field name of the format number.
@@ -46,18 +52,72 @@ final class PackContentReader implements PropertyReadContext {
     private static final int COMPLETED_CONDITION_FIELD_LIMIT = 2;
 
     /**
-     * Reads a content file.
+     * Reads the content definitions file of a pack with the engine instructions.
      *
-     * @param contents  the file contents
-     * @param location  the file location, for diagnostics
-     * @param namespace the namespace of the pack, the namespace of the ids the file declares and of the bare ids it names
-     * @param schema    the kinds and properties the file may name, and the types it may name without declaring them
+     * @param pack   the pack
+     * @param schema the kinds and properties the file may name, and the types it may name without declaring them, usually the mod's open
+     *               content registry
      * @return the content
-     * @throws IOException if the contents are not a content file of the format or name a missing type
+     * @throws IOException if the pack has no content definitions file or no valid namespace, or the file cannot be read, is not a content file
+     *                     of the format or names a missing type or sprite sheet
      */
-    static @NotNull PackContent read(byte @NotNull [] contents, @NotNull String location, @NotNull String namespace,
-                                     @NotNull ContentSchema schema) throws IOException {
-        return new PackContentReader(namespace, schema).read(JsonObjectReader.parse(contents, location));
+    public static @NotNull PackContent read(@NotNull PackAssets pack, @NotNull ContentSchema schema) throws IOException {
+        return read(pack, schema, List.of());
+    }
+
+    /**
+     * Reads the content definitions file of a pack with the engine instructions and the instruction types of a mod. Each call reads the file
+     * again and creates new types.
+     *
+     * @param pack             the pack
+     * @param schema           the kinds and properties the file may name, and the types it may name without declaring them, usually the
+     *                         mod's open content registry
+     * @param instructionTypes the mod's instruction types of the animations
+     * @return the content
+     * @throws IllegalArgumentException if a keyword of the mod's types is used twice, by an engine type or by inline labels
+     * @throws IOException              if the pack has no content definitions file or no valid namespace, or the file cannot be read, is not a
+     *                                  content file of the format or names a missing type or sprite sheet
+     */
+    public static @NotNull PackContent read(@NotNull PackAssets pack, @NotNull ContentSchema schema,
+                                            @NotNull List<@NotNull PackInstructionType> instructionTypes) throws IOException {
+        Map<String, PackInstructionType> types = PackAnimationReader.collectInstructionTypes(instructionTypes);
+        String location = pack.getSource().getLocation();
+        String path = pack.getManifest().getContent();
+        String namespace = pack.getManifest().getNamespace();
+
+        if (path == null) {
+            throw Exceptions.newIOException("The pack {0} has no content definitions file.", location);
+        }
+
+        if (namespace == null || !ContentId.isValidNamespace(namespace)) {
+            throw Exceptions.newIOException("The pack {0} has no valid content namespace: {1}", location, namespace);
+        }
+
+        JsonObjectReader file = JsonObjectReader.parse(pack.getSource().read(path), location + "!" + path);
+
+        return new PackContentReader(pack, namespace, schema, types).read(file);
+    }
+
+    /**
+     * Returns the names a section declares: the names of its object, or its array of names.
+     *
+     * @param file    the content file
+     * @param section the section name
+     * @return the names in file order
+     * @throws IOException if the section is neither an object nor an array of names
+     */
+    static @NotNull List<@NotNull String> getDeclaredNames(@NotNull JsonObjectReader file, @NotNull String section) throws IOException {
+        if (file.get(section) instanceof List<?>) {
+            return file.getTextList(section);
+        }
+
+        List<String> names = new ArrayList<>();
+
+        for (Object name : file.getObject(section).getNames()) {
+            names.add(String.valueOf(name));
+        }
+
+        return names;
     }
 
     private static void checkFields(@NotNull JsonObjectReader object, @NotNull Set<@NotNull String> fields) throws IOException {
@@ -69,16 +129,28 @@ final class PackContentReader implements PropertyReadContext {
     }
 
 
+    private final @NotNull PackAssets pack;
     private final @NotNull String namespace;
     private final @NotNull ContentSchema schema;
+    private final @NotNull Map<@NotNull String, @NotNull PackInstructionType> instructionTypes;
 
     private final @NotNull Map<@NotNull ContentKind<?>, @NotNull Map<@NotNull ContentId, @NotNull ContentType>> declared;
 
-    private PackContentReader(@NotNull String namespace, @NotNull ContentSchema schema) {
-        this.namespace = namespace;
-        this.schema    = schema;
+    private PackContentReader(@NotNull PackAssets pack, @NotNull String namespace, @NotNull ContentSchema schema,
+                              @NotNull Map<@NotNull String, @NotNull PackInstructionType> instructionTypes) {
+        this.pack             = pack;
+        this.namespace        = namespace;
+        this.schema           = schema;
+        this.instructionTypes = instructionTypes;
 
         this.declared = new LinkedHashMap<>();
+    }
+
+    /**
+     * @return the namespace of the pack, the namespace of the ids the file declares and of the bare ids it names
+     */
+    @NotNull String getNamespace() {
+        return this.namespace;
     }
 
     private @NotNull PackContent read(@NotNull JsonObjectReader content) throws IOException {
@@ -92,7 +164,8 @@ final class PackContentReader implements PropertyReadContext {
         for (Object name : content.getNames()) {
             String field = String.valueOf(name);
 
-            if (field.equals(FORMAT_FIELD) || field.equals(REQUIREMENTS_FIELD)) {
+            if (field.equals(FORMAT_FIELD) || field.equals(REQUIREMENTS_FIELD) || field.equals(AnimationKind.KIND.getName()) ||
+                field.equals(AnimationSet.KIND.getName())) {
                 continue;
             }
 
@@ -116,25 +189,59 @@ final class PackContentReader implements PropertyReadContext {
             }
         }
 
+        AnimationLibrary animations = null;
+
+        if (content.has(AnimationKind.KIND.getName()) || content.has(AnimationSet.KIND.getName())) {
+            animations = new PackAnimationReader(this, this.pack, this.instructionTypes).read(content);
+
+            this.declareLibraryTypes(AnimationKind.KIND, animations.getKinds());
+            this.declareLibraryTypes(AnimationProgram.KIND, animations.getPrograms());
+            this.declareLibraryTypes(AnimationSet.KIND, animations.getSets());
+        }
+
         List<PackContent.KindContent<?>> definitions = new ArrayList<>(kinds.size());
 
         for (ContentKind<?> kind : kinds) {
             definitions.add(this.readDefinitions(kind, content));
         }
 
-        return new PackContent(definitions, this.readRequirements(content));
+        return new PackContent(this.namespace, definitions, this.readRequirements(content), animations);
+    }
+
+    /**
+     * Parses a name that the file declares: a bare name or a content id in the namespace of the pack.
+     *
+     * @param name     the declared name
+     * @param location the location of the name, for diagnostics
+     * @return the content id
+     * @throws IOException if the name is not a content id in the namespace of the pack
+     */
+    @NotNull ContentId declareId(@NotNull String name, @NotNull String location) throws IOException {
+        ContentId id = this.parseId(name, location);
+
+        if (!id.getNamespace().equals(this.namespace)) {
+            throw Exceptions.newIOException("{0}: the id {1} is not in the namespace {2} of the pack.", location, id, this.namespace);
+        }
+
+        return id;
+    }
+
+    private void declareLibraryTypes(@NotNull ContentKind<?> kind, @NotNull TypeRegistry<?> types) {
+        Map<ContentId, ContentType> declaredTypes = new LinkedHashMap<>();
+
+        for (ContentType type : types.getTypes()) {
+            declaredTypes.put(type.getId(), type);
+        }
+
+        this.declared.put(kind, declaredTypes);
     }
 
     private void declareTypes(@NotNull ContentKind<?> kind, @NotNull JsonObjectReader content) throws IOException {
         Map<ContentId, ContentType> types = new LinkedHashMap<>();
         String location = content.getLocation(kind.getName());
 
-        for (String name : getDeclaredNames(content, kind)) {
-            ContentId id = this.parseId(name, location);
-
-            if (!id.getNamespace().equals(this.namespace)) {
-                throw Exceptions.newIOException("{0}: the id {1} is not in the namespace {2} of the pack.", location, id, this.namespace);
-            }
+        for (String name : getDeclaredNames(content, kind.getName())) {
+            ContentId id = this.declareId(name, location);
 
             if (types.put(id, kind.create(id)) != null) {
                 throw Exceptions.newIOException("{0}: the id {1} is declared twice.", location, id);
@@ -142,20 +249,6 @@ final class PackContentReader implements PropertyReadContext {
         }
 
         this.declared.put(kind, types);
-    }
-
-    private static @NotNull List<@NotNull String> getDeclaredNames(@NotNull JsonObjectReader content, @NotNull ContentKind<?> kind) throws IOException {
-        if (content.get(kind.getName()) instanceof List<?>) {
-            return content.getTextList(kind.getName());
-        }
-
-        List<String> names = new ArrayList<>();
-
-        for (Object name : content.getObject(kind.getName()).getNames()) {
-            names.add(String.valueOf(name));
-        }
-
-        return names;
     }
 
     @SuppressWarnings("unchecked")
@@ -166,7 +259,7 @@ final class PackContentReader implements PropertyReadContext {
         List<TypeDefinition<T>> definitions = new ArrayList<>(types.size());
         JsonObjectReader section = content.get(kind.getName()) instanceof List<?> ? null : content.getObject(kind.getName());
 
-        for (String name : getDeclaredNames(content, kind)) {
+        for (String name : getDeclaredNames(content, kind.getName())) {
             TypeDefinition.Builder<T> builder = new TypeDefinition.Builder<>(kind);
 
             if (section != null) {

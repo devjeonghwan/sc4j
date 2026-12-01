@@ -23,7 +23,11 @@ import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
+import org.fogofwarlabs.sc4j.engine.resource.RawFile;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
+import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinitionReader;
 import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -62,6 +66,10 @@ public final class DemoClient implements AutoCloseable {
     private static final int @NotNull [] TEAM_COLORS = {0x3C78D8, 0xD8503C, 0xC8C8C8};
     private static final char WORD_SEPARATOR = '-';
     private static final @NotNull String SLOT_PREFIX = "Player ";
+    /**
+     * The folder of the dialog files among the pack's files: dialog {@code id} is the file {@code dialogs/id}.
+     */
+    private static final @NotNull String DIALOG_FOLDER = "dialogs/";
 
     /**
      * Plays the click sound of an activated button before it hands the activation to the dialog's listener, and the hover sound of an enabled
@@ -372,14 +380,16 @@ public final class DemoClient implements AutoCloseable {
      * Builds a dialog of the pack; an activated button plays the click sound before the listener hears it, and an enabled button the pointer
      * moves onto plays the hover sound.
      *
-     * @param id       the dialog's pack id
+     * @param id       the dialog's id, its file {@code dialogs/id} among the pack's files
      * @param listener the receiver of its activations
      * @return the dialog
      * @throws IOException if the dialog cannot be read
      */
     public @NotNull Dialog createDialog(@NotNull String id, @NotNull DialogListener listener) throws IOException {
-        return new Dialog(this.content.getPack().loadDialog(ResourceKey.of(id)), new DefaultControlFactory(this.font.getLineHeight()),
-                          new SoundingListener(this.sounds, listener), false);
+        RawFile file = this.content.getPack().load(ResourceTypes.FILE, ResourceKey.of(DIALOG_FOLDER + id));
+        DialogDefinition definition = DialogDefinitionReader.read(file, id);
+
+        return new Dialog(definition, new DefaultControlFactory(this.font.getLineHeight()), new SoundingListener(this.sounds, listener), false);
     }
 
     /**

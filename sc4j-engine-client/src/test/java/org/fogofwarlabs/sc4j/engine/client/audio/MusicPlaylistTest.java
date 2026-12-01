@@ -1,18 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.client.audio;
 
-import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceType;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.Palette;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.TextureSheet;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics;
-import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
-import org.fogofwarlabs.sc4j.engine.resource.text.StringTable;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -58,56 +51,16 @@ final class MusicPlaylistTest {
         }
 
         @Override
-        public @NotNull SpriteSheet loadSpriteSheet(@NotNull ResourceKey key) throws IOException {
-            throw ResourceNotFoundException.create(ResourceType.SPRITE_SHEET, key);
-        }
-
-        @Override
-        public @NotNull TextureSheet loadTextureSheet(@NotNull ResourceKey key) throws IOException {
-            throw ResourceNotFoundException.create(ResourceType.TEXTURE_SHEET, key);
-        }
-
-        @Override
-        public @NotNull Palette loadPalette(@NotNull ResourceKey key) throws IOException {
-            throw ResourceNotFoundException.create(ResourceType.PALETTE, key);
-        }
-
-        @Override
-        public @NotNull TileGraphics loadTileGraphics(@NotNull ResourceKey key) throws IOException {
-            throw ResourceNotFoundException.create(ResourceType.TILE_GRAPHICS, key);
-        }
-
-        @Override
-        public @NotNull AnimationLibrary loadAnimations() throws IOException {
-            throw ResourceNotFoundException.create(ResourceType.ANIMATION_LIBRARY, null);
-        }
-
-        @Override
-        public @NotNull SoundClip loadSound(@NotNull ResourceKey key) throws IOException {
-            SoundClip sound = this.sounds.get(key);
+        public <T> @NotNull T load(@NotNull ResourceType<T> type, @NotNull ResourceKey key) throws IOException {
+            SoundClip sound = type == ResourceTypes.SOUND ? this.sounds.get(key) : null;
 
             this.loads.add(key);
 
             if (sound == null) {
-                throw ResourceNotFoundException.create(ResourceType.SOUND, key);
+                throw ResourceNotFoundException.create(type, key);
             }
 
-            return sound;
-        }
-
-        @Override
-        public @NotNull StringTable loadStringTable(@NotNull ResourceKey key) throws IOException {
-            throw ResourceNotFoundException.create(ResourceType.STRING_TABLE, key);
-        }
-
-        @Override
-        public @NotNull FontFace loadFont(@NotNull ResourceKey key) throws IOException {
-            throw ResourceNotFoundException.create(ResourceType.FONT, key);
-        }
-
-        @Override
-        public @NotNull DialogDefinition loadDialog(@NotNull ResourceKey key) throws IOException {
-            throw ResourceNotFoundException.create(ResourceType.DIALOG, key);
+            return type.cast(sound);
         }
     }
 

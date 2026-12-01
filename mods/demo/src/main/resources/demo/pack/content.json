@@ -1,5 +1,9 @@
 {
   "format": 1,
+  "animationKinds": ["idle", "walk", "attack", "death", "construct"],
+  "animationSets": ["tiller", "pikeward", "longeye", "grubber", "cleaver", "stonehurler", "hearthstead", "larder", "muster-yard",
+                    "ember-lodge", "smokehouse", "brawl-pit", "gold-mine", "arrow", "hurled-stone", "spark", "dust"],
+  "sounds": ["attack", "hit", "death"],
   "resourceKinds": {
     "gold": {"gatherAmount": 8, "gatherTime": 24}
   },

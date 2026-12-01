@@ -2411,13 +2411,39 @@ public final class org.fogofwarlabs.sc4j.engine.map.TileCodeGrid {
   public org.fogofwarlabs.sc4j.engine.map.TileCodeGrid(java.util.List<java.lang.String>);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.map.TilesetLegend {
-  public boolean hasCode(char);
-  public int getTile(char, int);
-  public int getVariantCount(char);
-  public int selectTile(char, int, int);
-  public java.lang.String getCodes();
-  public org.fogofwarlabs.sc4j.engine.map.TilesetLegend(java.util.Map<java.lang.Character, int[]>);
+public interface org.fogofwarlabs.sc4j.engine.map.grid.GridTopology {
+  public abstract boolean contains(int, int);
+  public abstract int findColumn(int, int);
+  public abstract int findRow(int, int);
+  public abstract int getCellHeight();
+  public abstract int getCellWidth();
+  public abstract int getCenterX(int, int);
+  public abstract int getCenterY(int, int);
+  public abstract int getColumnCount();
+  public abstract int getNeighbourColumn(int, int, int);
+  public abstract int getNeighbourCount();
+  public abstract int getNeighbourRow(int, int, int);
+  public abstract int getRowCount();
+  public abstract int getWorldHeight();
+  public abstract int getWorldWidth();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology implements org.fogofwarlabs.sc4j.engine.map.grid.GridTopology {
+  public boolean contains(int, int);
+  public int findColumn(int, int);
+  public int findRow(int, int);
+  public int getCellHeight();
+  public int getCellWidth();
+  public int getCenterX(int, int);
+  public int getCenterY(int, int);
+  public int getColumnCount();
+  public int getNeighbourColumn(int, int, int);
+  public int getNeighbourCount();
+  public int getNeighbourRow(int, int, int);
+  public int getRowCount();
+  public int getWorldHeight();
+  public int getWorldWidth();
+  public org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology(int, int, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.movement.MotionModel {
@@ -2670,11 +2696,21 @@ public final class org.fogofwarlabs.sc4j.engine.pack.PackContent {
   public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> T require(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<T>, org.fogofwarlabs.sc4j.engine.content.type.ContentId);
   public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> java.util.List<T> getTypes(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<T>);
   public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition<T> getDefinition(T);
+  public java.lang.String getNamespace();
+  public org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary getAnimations();
   public org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirements getRequirements();
   public void register(org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.pack.PackContentReader implements org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext {
+  public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> T resolve(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<T>, java.lang.String, java.lang.String) throws java.io.IOException;
+  public static final int FORMAT = 1;
+  public static org.fogofwarlabs.sc4j.engine.pack.PackContent read(org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets, org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.engine.pack.PackContent read(org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets, org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema, java.util.List<org.fogofwarlabs.sc4j.engine.pack.PackInstructionType>) throws java.io.IOException;
+}
+
 public final class org.fogofwarlabs.sc4j.engine.pack.PackInstructionReader {
+  public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> T resolve(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<T>, java.lang.String) throws java.io.IOException;
   public int getFrameLimit();
   public int getInt(java.lang.String) throws java.io.IOException;
   public int getInt(java.lang.String, int) throws java.io.IOException;
@@ -2685,7 +2721,7 @@ public final class org.fogofwarlabs.sc4j.engine.pack.PackInstructionReader {
   public java.lang.Object getValue();
   public java.lang.String getLocation();
   public java.lang.String getTextValue() throws java.io.IOException;
-  public org.fogofwarlabs.sc4j.engine.content.type.ImageType resolveSpriteSheet(java.lang.String) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.content.type.ImageType resolveImage(java.lang.String) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.content.type.SoundType resolveSound(java.lang.String) throws java.io.IOException;
   public void requireTrueValue() throws java.io.IOException;
 }
@@ -2693,33 +2729,6 @@ public final class org.fogofwarlabs.sc4j.engine.pack.PackInstructionReader {
 public interface org.fogofwarlabs.sc4j.engine.pack.PackInstructionType {
   public abstract java.lang.String getKeyword();
   public abstract org.fogofwarlabs.sc4j.engine.animation.AnimationInstruction read(org.fogofwarlabs.sc4j.engine.pack.PackInstructionReader) throws java.io.IOException;
-}
-
-public final class org.fogofwarlabs.sc4j.engine.pack.StandardPack implements org.fogofwarlabs.sc4j.engine.resource.ResourceProvider,java.io.Closeable {
-  public boolean hasContent();
-  public java.lang.String getNamespace();
-  public java.util.List<java.lang.String> getSoundIds();
-  public java.util.List<java.lang.String> getSpriteSheetIds();
-  public java.util.List<org.fogofwarlabs.sc4j.engine.content.type.ImageType> getImageTypes();
-  public java.util.List<org.fogofwarlabs.sc4j.engine.content.type.SoundType> getSoundTypes();
-  public org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary loadAnimations() throws java.io.IOException;
-  public org.fogofwarlabs.sc4j.engine.map.TilesetLegend loadTilesetLegend(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
-  public org.fogofwarlabs.sc4j.engine.pack.PackContent readContent(org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema) throws java.io.IOException;
-  public org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip loadSound(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
-  public org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition loadDialog(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
-  public org.fogofwarlabs.sc4j.engine.resource.graphics.Palette loadPalette(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
-  public org.fogofwarlabs.sc4j.engine.resource.graphics.Picture loadPicture(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
-  public org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet loadSpriteSheet(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
-  public org.fogofwarlabs.sc4j.engine.resource.graphics.TextureSheet loadTextureSheet(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
-  public org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics loadTileGraphics(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
-  public org.fogofwarlabs.sc4j.engine.resource.text.FontFace loadFont(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
-  public org.fogofwarlabs.sc4j.engine.resource.text.StringTable loadStringTable(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
-  public static org.fogofwarlabs.sc4j.engine.pack.StandardPack open(java.nio.file.Path) throws java.io.IOException;
-  public static org.fogofwarlabs.sc4j.engine.pack.StandardPack open(java.nio.file.Path, java.util.List<org.fogofwarlabs.sc4j.engine.pack.PackInstructionType>) throws java.io.IOException;
-  public static org.fogofwarlabs.sc4j.engine.pack.StandardPack openResources(java.lang.ClassLoader, java.lang.String) throws java.io.IOException;
-  public static org.fogofwarlabs.sc4j.engine.pack.StandardPack openResources(java.lang.ClassLoader, java.lang.String, java.util.List<org.fogofwarlabs.sc4j.engine.pack.PackInstructionType>) throws java.io.IOException;
-  public void close() throws java.io.IOException;
-  public void registerAnimations(org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry) throws java.io.IOException;
 }
 
 public interface org.fogofwarlabs.sc4j.engine.path.PathfindingSystem extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem {
@@ -3050,49 +3059,6 @@ public final class org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder implements
   public void recordTick(int, java.util.function.LongSupplier);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.resource.ResourceKey {
-  public boolean equals(java.lang.Object);
-  public int hashCode();
-  public java.lang.String getName();
-  public java.lang.String toString();
-  public static final char SEGMENT_SEPARATOR = '/';
-  public static org.fogofwarlabs.sc4j.engine.resource.ResourceKey of(java.lang.String);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException extends java.io.IOException {
-  public org.fogofwarlabs.sc4j.engine.resource.ResourceKey getKey();
-  public org.fogofwarlabs.sc4j.engine.resource.ResourceType getType();
-  public static org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException create(org.fogofwarlabs.sc4j.engine.resource.ResourceType, org.fogofwarlabs.sc4j.engine.resource.ResourceKey);
-}
-
-public interface org.fogofwarlabs.sc4j.engine.resource.ResourceProvider {
-  public abstract org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary loadAnimations() throws java.io.IOException;
-  public abstract org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip loadSound(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
-  public abstract org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition loadDialog(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
-  public abstract org.fogofwarlabs.sc4j.engine.resource.graphics.Palette loadPalette(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
-  public abstract org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet loadSpriteSheet(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
-  public abstract org.fogofwarlabs.sc4j.engine.resource.graphics.TextureSheet loadTextureSheet(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
-  public abstract org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics loadTileGraphics(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
-  public abstract org.fogofwarlabs.sc4j.engine.resource.text.FontFace loadFont(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
-  public abstract org.fogofwarlabs.sc4j.engine.resource.text.StringTable loadStringTable(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
-  public default org.fogofwarlabs.sc4j.engine.resource.graphics.Picture loadPicture(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
-}
-
-public final class org.fogofwarlabs.sc4j.engine.resource.ResourceType extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.resource.ResourceType> {
-  public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType ANIMATION_LIBRARY;
-  public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType DIALOG;
-  public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType FONT;
-  public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType PALETTE;
-  public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType PICTURE;
-  public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType SOUND;
-  public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType SPRITE_SHEET;
-  public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType STRING_TABLE;
-  public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType TEXTURE_SHEET;
-  public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType TILE_GRAPHICS;
-  public static org.fogofwarlabs.sc4j.engine.resource.ResourceType valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.resource.ResourceType[] values();
-}
-
 public final class org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind> {
   public static final org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind ANIMATION;
   public static final org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind BUTTON;
@@ -3133,6 +3099,10 @@ public final class org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition
   public java.util.List<org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl> getControls();
   public org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl findControl(int);
   public org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition(java.lang.String, int, int, int, int, java.util.List<org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl>);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinitionReader {
+  public static org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition read(org.fogofwarlabs.sc4j.engine.resource.RawFile, java.lang.String) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.resource.dialog.TextAlignment extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.resource.dialog.TextAlignment> {
@@ -3856,6 +3826,23 @@ public final class org.fogofwarlabs.sc4j.engine.spatial.UnitList {
   public void clear();
 }
 
+public final class org.fogofwarlabs.sc4j.engine.state.StateHash {
+  public long getValue();
+  public org.fogofwarlabs.sc4j.engine.state.StateHash mix(int);
+  public org.fogofwarlabs.sc4j.engine.state.StateHash mixArray(int[]);
+  public org.fogofwarlabs.sc4j.engine.state.StateHash mixBoolean(boolean);
+  public org.fogofwarlabs.sc4j.engine.state.StateHash mixLong(long);
+  public org.fogofwarlabs.sc4j.engine.state.StateHash reset();
+  public org.fogofwarlabs.sc4j.engine.state.StateHash();
+  public static final int FOLD_SHIFT = 29;
+  public static final long OFFSET_BASIS = -3750763034362895579l;
+  public static final long PRIME = 1099511628211l;
+}
+
+public interface org.fogofwarlabs.sc4j.engine.state.StateHashContributor {
+  public abstract void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash);
+}
+
 public interface org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public abstract void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public abstract void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
@@ -3911,6 +3898,40 @@ public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWrit
   public void writeLong(long);
   public void writePlayer(org.fogofwarlabs.sc4j.engine.player.Player);
   public void writeType(org.fogofwarlabs.sc4j.engine.content.type.ContentType);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.terrain.ArrayTerrainGrid implements org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid,org.fogofwarlabs.sc4j.engine.state.StateHashContributor {
+  public boolean isBuildable(int, int);
+  public boolean isWalkable(int, int);
+  public int getElevation(int, int);
+  public int getHeight();
+  public int getTileSize();
+  public int getWalkCellSize();
+  public int getWalkHeight();
+  public int getWalkWidth();
+  public int getWidth();
+  public org.fogofwarlabs.sc4j.engine.map.grid.GridTopology getTileGrid();
+  public org.fogofwarlabs.sc4j.engine.map.grid.GridTopology getWalkGrid();
+  public org.fogofwarlabs.sc4j.engine.terrain.ArrayTerrainGrid(int, int, int, int);
+  public static final int MAXIMUM_ELEVATION = 7;
+  public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash);
+  public void setBuildable(int, int, boolean);
+  public void setElevation(int, int, int);
+  public void setWalkable(int, int, boolean);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid {
+  public abstract boolean isBuildable(int, int);
+  public abstract boolean isWalkable(int, int);
+  public abstract int getElevation(int, int);
+  public abstract int getHeight();
+  public abstract int getTileSize();
+  public abstract int getWalkCellSize();
+  public abstract int getWidth();
+  public abstract org.fogofwarlabs.sc4j.engine.map.grid.GridTopology getTileGrid();
+  public abstract org.fogofwarlabs.sc4j.engine.map.grid.GridTopology getWalkGrid();
+  public default int getWalkHeight();
+  public default int getWalkWidth();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.timeline.Timeline {

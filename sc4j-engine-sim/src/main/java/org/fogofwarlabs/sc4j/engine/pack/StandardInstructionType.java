@@ -168,7 +168,7 @@ enum StandardInstructionType implements PackInstructionType {
         }
     },
     /**
-     * {@code {"sound": id}}: {@link PlaySound} of a sound of the pack.
+     * {@code {"sound": id}}: {@link PlaySound} of a sound type by content id.
      */
     SOUND("sound") {
         /**
@@ -184,7 +184,7 @@ enum StandardInstructionType implements PackInstructionType {
         }
     },
     /**
-     * {@code {"spawnOverlay": id, "x": dx, "y": dy}}: {@link SpawnOverlay} of a sprite sheet of the pack; the offsets default to {@code 0}.
+     * {@code {"spawnOverlay": id, "x": dx, "y": dy}}: {@link SpawnOverlay} of an image type by content id; the offsets default to {@code 0}.
      */
     SPAWN_OVERLAY("spawnOverlay") {
         /**
@@ -196,7 +196,7 @@ enum StandardInstructionType implements PackInstructionType {
          */
         @Override
         public @NotNull AnimationInstruction read(@NotNull PackInstructionReader reader) throws IOException {
-            return new SpawnOverlay(reader.resolveSpriteSheet(reader.getTextValue()),
+            return new SpawnOverlay(reader.resolveImage(reader.getTextValue()),
                                     reader.getInt(OFFSET_X_FIELD, 0), reader.getInt(OFFSET_Y_FIELD, 0));
         }
     },

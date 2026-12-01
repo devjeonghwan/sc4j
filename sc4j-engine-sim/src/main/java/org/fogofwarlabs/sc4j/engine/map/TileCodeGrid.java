@@ -7,7 +7,8 @@ import java.util.List;
 
 /**
  * Holds the tile code of every tile of a map of the engine map format: the one-character codes of its {@code terrain} rows, which the map
- * legend gives the terrain of and a {@link TilesetLegend} the pictures of. Tiles are numbered from the top left like the terrain tiles.
+ * legend gives the terrain of and a {@link org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend} the pictures of. Tiles are numbered
+ * from the top left like the terrain tiles.
  */
 public final class TileCodeGrid {
     private final int width;

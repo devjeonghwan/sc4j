@@ -178,7 +178,7 @@ READY   my-mod               my-mod.jar
 
 ### 2.6 게임으로 만들기
 
-1. **콘텐츠**(5장): `src/main/resources/<id>/pack/`의 표준 데이터 팩(`pack.json`, `content.json`). `load`가 `StandardPack.openResources(MyMod.class.getClassLoader(), "my-mod/pack")`과 `readContent(registration.getContent())`로 읽고, `PackContent.register(registration.getContent())`를 호출하고 팩을 리소스 제공자로 등록합니다.
+1. **콘텐츠**(5장): `src/main/resources/<id>/pack/`의 표준 데이터 팩(`pack.json`, `content.json`). `load`가 `PackAssets.openResources(MyMod.class.getClassLoader(), "my-mod/pack")`로 팩을 열고 `PackContentReader.read(pack, registration.getContent())`로 콘텐츠를 읽은 뒤, `PackContent.register(registration.getContent())`를 호출하고 팩을 리소스 제공자로 등록합니다.
 2. **규칙**(6장): `registration.getGameDefinition()`의 엔진 기본 시스템과 틱 단계.
 3. **맵**(8장): `src/main/resources/<id>/seed/maps/`의 맵. 첫 실행 때 저장 폴더로 복사되며, `"victory": "annihilation"`(유닛이 없으면 패배) 또는 `"elimination"`(건물이 없으면 패배).
 4. **유닛**(`content.json`): 건물에는 `"tags": ["structure"]`, 셀 단위 `footprint`(`{"width": 2, "height": 2}`), 월드 단위 충돌 상자 `collision`(`{"left": 31, "up": 31, "right": 31, "down": 31}`)이 있습니다. 진영의 `townHall`은 그 진영 플레이어마다 시작 위치에, `startUnits`는 그 옆에 놓입니다. 전투 유닛에는 `weapons`(무기 id, 각각 하나의 마운트), `targetAcquisitionRange`, `buildTime`(틱), `"idleOrder": "guard"`를 줍니다. 무기의 `targets` 필터는 맞히는 이동 층을 정합니다(`{"layers": ["ground"]}`). `cost`에는 `resourceKinds`와 시작 자원량(`Game.create` 뒤 `game.getEconomy().setAmount`)이, `capacityUsed`(`{"supply": 2}`)에는 `capacityKinds` 구역과 `capacityProvided`가 있는 유닛이 필요합니다. `"spearman": [{"actor": "keep"}]` 같은 `requirements`로 건물이 유닛을 훈련합니다. `StandardSpatialIndex`는 가장 큰 유닛의 너비와 높이로 만들며, 그보다 큰 유닛은 찾지 못합니다.
@@ -247,9 +247,13 @@ jar 루트의 `sc4j-mod.json`([데모](../mods/demo/src/main/resources/sc4j-mod.
 
 ## 5. 콘텐츠: 표준 데이터 팩
 
-jar 폴더 하나 아래의 JSON 정의, PNG 그림, WAV 소리이며, `StandardPack.openResources(loader, root)`로 엽니다. 형식(`pack.json`, 스프라이트 시트, 애니메이션, 타일셋, 글꼴, 대화 상자, 그림)은 `org.fogofwarlabs.sc4j.engine.pack` 패키지의 Javadoc입니다([package-info](../sc4j-engine-sim/src/main/java/org/fogofwarlabs/sc4j/engine/pack/package-info.java)).
+jar 폴더 하나 아래의 JSON 정의, PNG 그림, WAV 소리입니다. 팩은 네 부분입니다: `PackSource`가 파일을 읽고(폴더, zip 압축 파일, 클래스 로더 리소스), `PackAssets`가 그 위의 리소스 제공자이며(`PackAssets.openResources(loader, root)`), `PackContentReader`가 콘텐츠 스키마를 따라 콘텐츠 파일을, `PackAnimationReader`(콘텐츠 리더 안)가 애니메이션을 읽습니다. 리소스 형식(`pack.json`, 스프라이트 시트, 타일셋, 글꼴, 그림, 파일)은 `org.fogofwarlabs.sc4j.engine.resource.pack` 패키지의 Javadoc([package-info](../sc4j-engine-asset/src/main/java/org/fogofwarlabs/sc4j/engine/resource/pack/package-info.java)), 콘텐츠와 애니메이션 형식은 `org.fogofwarlabs.sc4j.engine.pack` 패키지의 Javadoc입니다([package-info](../sc4j-engine-sim/src/main/java/org/fogofwarlabs/sc4j/engine/pack/package-info.java)).
 
-`content.json`에는 콘텐츠 종류마다 구역 하나(`units`, `weapons`, `motionProfiles`, `upgrades`, `techs`, `orders`, `sounds`, `factions`, `resourceKinds` 등과 모드 자신의 종류)와 `requirements`가 있습니다. 구역은 타입 이름마다 속성 이름별 값(`"hitPoints": 40`)을 주거나, 기본값만 쓰는 타입의 이름 배열입니다. `StandardPack.readContent(schema)`가 콘텐츠 스키마(보통 모드의 `ContentRegistry`)를 따라 `PackContent`로 읽고, `PackContent.register`가 타입을 추가합니다.
+**리소스**: 클라이언트는 모든 그림, 소리, 글꼴, 파일을 등록된 `ResourceProvider`로 읽습니다: `provider.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("footman"))`. `ResourceType<T>`는 리소스의 모델 클래스를 가진 열린 키이며, 엔진 타입(`ResourceTypes`: 스프라이트 시트, 텍스처 시트, 팔레트, 타일 그래픽, 타일셋 범례, 그림, 소리, 문자열 표, 글꼴, 원본 파일)은 `sc4j-engine-asset`의 모델을 읽습니다. `pack.json`에서 타입마다 구역 하나(`spriteSheets`, `tilesets`, `pictures`, `sounds`, `fonts`, `files` 등)가 리소스 id를 팩 경로로 잇습니다. 자기 형식이 있는 모드는 타입과 `ResourceLoader`를 선언해 팩에 더하고(`pack.addType(PORTRAIT_ANIMATION, "portraitAnimations", PortraitLoader::read)`) 엔진 타입처럼 읽습니다. 자기 저장소가 있는 모드는 같은 로더로 자기 파일(`ResourceFiles`) 위에 `ResourceProvider`를 구현합니다. 대화 상자 정의처럼 엔진이 직접 읽지 않는 파일은 클라이언트가 스스로 읽는 원본 파일(`ResourceTypes.FILE`)입니다.
+
+`content.json`에는 콘텐츠 종류마다 구역 하나(`units`, `weapons`, `motionProfiles`, `upgrades`, `techs`, `orders`, `sounds`, `images`, `factions`, `resourceKinds` 등과 모드 자신의 종류), 애니메이션 구역 `animationKinds`와 `animationSets`, 그리고 `requirements`가 있습니다. 구역은 타입 이름마다 속성 이름별 값(`"hitPoints": 40`)을 주거나, 기본값만 쓰는 타입의 이름 배열입니다. `PackContentReader.read(pack, schema)`가 콘텐츠 스키마(보통 모드의 `ContentRegistry`)를 따라 `PackContent`로 읽고, `PackContent.register`가 타입과 애니메이션 라이브러리를 추가합니다.
+
+**애니메이션**: 애니메이션 세트는 `animationSets`에 선언하고 팩의 스프라이트 시트에서 애니메이션을 가져옵니다(`"guard": {"spriteSheet": "footman"}`, 기본은 같은 이름의 시트). `animationKinds`는 세트가 재생하는 애니메이션 종류입니다. 이미지 타입(`images`)은 세트를 콘텐츠 id로 가리키고(`"animationSet": "footman"`), 애니메이션은 소리 타입과 이미지 타입을 콘텐츠 id로 재생하고 생성하므로(`{"sound": "sword_hit"}`, `{"spawnOverlay": "fx_smoke"}`), 애니메이션이 쓰는 소리와 이미지는 다른 타입처럼 `sounds`와 `images`에 선언합니다. 모드는 `PackContentReader.read(pack, schema, instructionTypes)`로 명령어 키워드를 더합니다.
 
 **종류와 속성**: 콘텐츠 종류는 열린 키 `ContentKind<T>`입니다(엔진 종류는 `UnitType.KIND`, `WeaponType.KIND` 등). 종류의 필드마다 JSON 이름, 기본값, 열을 가진 `TypeProperty`를 한 번 선언합니다: `IntProperty`, `BooleanProperty`, `ReferenceProperty`(다른 종류의 타입), `CostProperty`(자원 종류별 양), `AmountsProperty`(다른 종류의 타입별 양), `TypeSetProperty`(태그 같은 다른 종류의 타입 집합), `FootprintProperty`, `CollisionShapeProperty`, `TagSetProperty`(enum 태그 집합), `KeyedReferenceProperty`(enum 키별 타입), `ReferenceListProperty`와 `ConstantProperty`(열이 없는 상수 값). 레지스트리는 속성에 종류 안의 위치를 인덱스로 주고, 테이블은 이 인덱스로 검색 없이 열을 찾습니다. 속성은 한 종류에 속하고 모든 콘텐츠에서 같은 위치에 있습니다. 엔진은 자기 속성(`UnitProperties`, `WeaponProperties`, `MotionProperties` 등, 플레이어별 값은 `PlayerProperties`)을 등록합니다. 모드도 같은 API를 씁니다: `registry.addKind(Portrait.KIND)`, `registry.addProperty(UnitType.KIND, PORTRAIT)`, `registry.addPlayerProperty(UnitType.KIND, RANK)`. 그러면 팩의 구역과 필드도 엔진 것처럼 읽힙니다. 타입의 초기값은 `TypeDefinition`입니다(`new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 40).build()`, `registry.register(type, definition)`).
 
@@ -268,7 +272,7 @@ jar 폴더 하나 아래의 JSON 정의, PNG 그림, WAV 소리이며, `Standard
 
 **콘텐츠 id**: 모든 콘텐츠 요소(유닛 타입, 무기, 진영, 자원 종류, 명령, 스탯, 소리, 이미지, 애니메이션 종류, 프로그램, 세트)는 `ContentId`, 곧 `namespace:name`을 가집니다. 보통 `my-mod:name`이며(소문자, 숫자, `_`, `-`, `.`, 이름에는 `/`도), 데이터 파일, 맵, 저장, 진단 출력은 요소를 이 id로 부릅니다. `pack.json`이 팩의 `namespace`를 정하고, 팩의 파일은 그 안의 이름만 씁니다. 식별자는 `new UnitType(ContentId.of("my-mod", "tiller"))`로 선언합니다. 엔진 자신의 요소(엔진 스탯)는 `sc4j` 네임스페이스를 씁니다.
 
-**인덱스**: 식별자는 자기 인덱스를 갖지 않습니다. 등록된 레지스트리(`ContentRegistry`, 고정되면 `ContentDefinition`)가 등록 순서의 위치를 인덱스로 주므로, 같은 식별자가 두 정의에서 다른 인덱스를 가질 수 있습니다. 게임별 테이블과 시스템은 인덱스를 한 번 구해(`TypeTable.indexOf`, `ContentDefinition.getTypes(UnitType.KIND).indexOf`) 배열로 씁니다. 커맨드는 이 인덱스를 싣고, 상태 스냅샷은 이를 기록합니다. 애니메이션 종류, 프로그램, 세트는 모드가 `ContentRegistry.setAnimations`로 정하는 `AnimationLibrary`의 콘텐츠입니다(`StandardPack.registerAnimations`가 팩의 이미지, 소리 타입과 함께 해 줍니다). 이미지 타입은 세트를 콘텐츠 id로 가리킵니다.
+**인덱스**: 식별자는 자기 인덱스를 갖지 않습니다. 등록된 레지스트리(`ContentRegistry`, 고정되면 `ContentDefinition`)가 등록 순서의 위치를 인덱스로 주므로, 같은 식별자가 두 정의에서 다른 인덱스를 가질 수 있습니다. 게임별 테이블과 시스템은 인덱스를 한 번 구해(`TypeTable.indexOf`, `ContentDefinition.getTypes(UnitType.KIND).indexOf`) 배열로 씁니다. 커맨드는 이 인덱스를 싣고, 상태 스냅샷은 이를 기록합니다. 애니메이션 종류, 프로그램, 세트는 콘텐츠의 `AnimationLibrary`의 콘텐츠입니다(`ContentRegistry.setAnimations`, `PackContent.register`가 콘텐츠 파일의 라이브러리로 호출합니다). 이미지 타입은 세트를 콘텐츠 id로 가리킵니다.
 
 데모: [팩](../mods/demo/src/main/resources/demo/pack/), [`DemoContent`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/content/DemoContent.java).
 
@@ -402,7 +406,7 @@ for (String file : List.of("maps/first-field.json")) {
 
 - `SessionFactory.createLocal`, `createReplay`, `createNetwork`(헤드리스 `GameSession`, 게임 자신의 `SimulationDriver`로도 만듦. 속도는 `SimulationPacer`, 틱 속도는 실행 중 `setTickRate`로 바꿀 수 있음. 게임 자신의 일정은 `OwedTimePolicy`(기본 `ONE_TICK`, `withinLagLimit`는 밀린 시간을 유지), `setUnpaced`, `setMaximumTicksPerUpdate`, `reset`으로 정함). 게임의 `GameView`에서 그리고 세션의 `CommandSink`로 커맨드를 보냅니다.
 - `CameraScroll`이 `Camera`를 스크롤합니다(`ContinuousScrollRate`, `SteppedScrollRate`).
-- `WorldLayer`들의 `WorldView`: 그림 없이 `TerrainLayer`와 `UnitLayer`, 팩의 그림으로 `TilesetLayer`와 `UnitSpriteLayer`(배율 있는 화면에서는 고해상도 판 `<id>-2x`부터 `<id>-4x`까지, `DetailUtils`, `spriteSheetDetails`).
+- `WorldLayer`들의 `WorldView`: 그림 없이 `TerrainLayer`와 `UnitLayer`, 팩의 그림으로 `TilesetLayer`와 `UnitSpriteLayer`(배율 있는 화면에서는 고해상도 판 `<id>-2x`부터 `<id>-4x`까지, `DetailUtils`).
 - `GameScreen`: HUD 스킨 안의 기본 게임 화면(선택, 커맨드 카드, 미니맵, 자원 표시줄, 선택 패널, 안개). 팩 글꼴이 필요합니다.
 - 슬래시 명령과 키 바인딩: `ConsoleCommandRegistry`, `KeyBindingTable`.
 
@@ -491,7 +495,7 @@ for (String file : List.of("maps/first-field.json")) {
 
 자세히: [엔진 API 정책](api-policy.ko.md).
 
-- API는 `sc4j-base`, `sc4j-install`, `sc4j-mod-manifest`, `sc4j-engine-core`, `sc4j-engine-sim`, `sc4j-net`, `sc4j-beaconlink-api`, `sc4j-beaconlink-chat`, `sc4j-engine-net`, `sc4j-engine-client`, `-client-lwjgl`, `-client-ffmpeg`, `sc4j-engine`, `sc4j-catalog`, `sc4j-translate`의 public, protected 클래스와 멤버이며 `api/*.api`에 나열됩니다. 각 클래스의 Javadoc이 계약입니다.
+- API는 `sc4j-base`, `sc4j-install`, `sc4j-mod-manifest`, `sc4j-engine-core`, `sc4j-engine-asset`, `sc4j-engine-sim`, `sc4j-net`, `sc4j-beaconlink-api`, `sc4j-beaconlink-chat`, `sc4j-engine-net`, `sc4j-engine-client`, `-client-lwjgl`, `-client-ffmpeg`, `sc4j-engine`, `sc4j-catalog`, `sc4j-translate`의 public, protected 클래스와 멤버이며 `api/*.api`에 나열됩니다. 각 클래스의 Javadoc이 계약입니다.
 - API가 아닌 내부 요소(`@ApiStatus.Internal`): `engine.client.lwjgl` 아래 패키지(`gl`, `glfw`, `openal`, `stb`, `windows`). 대신 `engine.client.platform`(`ClientPlatform`, `PlatformExtras`), `engine.client.render`(`HostWindow.getGraphicsDevice()`), `engine.client.audio`(`ClientPlatform.openAudio()`), `engine.client.host` 인터페이스(`ClientPlatform.createHost()`. `HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `createCursorSurface`, 포커스, 클립보드, 끌어다 놓은 파일, `getTextInputMethod`. `SystemPointerSpeed`, `HostTickClock`)를 씁니다.
 - SC4J 버전은 유의적 버전이며, 그 `MAJOR.MINOR`가 엔진 API 버전(`EngineVersion.CURRENT`)입니다. 모드 플러그인이 이 값을 매니페스트의 `engine` 필드에 씁니다. major는 모드를 깨뜨릴 수 있고 minor는 추가만 합니다. 0.x에서는 무엇이든 바뀔 수 있으며 `.api` 차이로 드러납니다.
 - 시뮬레이션 결과가 바뀌면 적어도 minor 버전을 올립니다. 리플레이와 저장 게임은 엔진 버전 사이에 호환되지 않습니다.

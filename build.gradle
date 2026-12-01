@@ -151,7 +151,7 @@ configure([project(':sc4j-engine-core'), project(':sc4j-engine-sim')]) { module 
 // the translation contract is what the engine's mod context gives. The network layer, the Beacon.Link interfaces and the channel chat reach mods
 // through the engine's network modules.
 def apiModules = ['sc4j-base', 'sc4j-install', 'sc4j-mod-manifest', 'sc4j-engine-core', 'sc4j-net', 'sc4j-beaconlink-api', 'sc4j-beaconlink-chat',
-                  'sc4j-engine-sim', 'sc4j-engine-net', 'sc4j-engine-client',
+                  'sc4j-engine-asset', 'sc4j-engine-sim', 'sc4j-engine-net', 'sc4j-engine-client',
                   'sc4j-engine-client-lwjgl', 'sc4j-engine-client-ffmpeg',
                   'sc4j-engine', 'sc4j-catalog', 'sc4j-translate']
 def apiToolMainClass = 'org.fogofwarlabs.sc4j.tools.api.ApiTool'
@@ -740,10 +740,11 @@ def publishedModules = [
     'sc4j-install'             : 'SC4J install layout: the programs, the mods, the user data, the files of each owner and the installation ' +
                                  'records of the computer.',
     'sc4j-mod-manifest'        : 'SC4J mod manifest (sc4j-mod.json), its settings schema and the settings value files.',
-    'sc4j-engine-core'         : 'SC4J engine core: fixed-point math, the map grid, terrain, players, the state hash, content identities and ' +
-                                 'resource models.',
-    'sc4j-engine-sim'          : 'SC4J engine simulation: games, units, default systems, content, orders, commands, computer players, triggers, ' +
-                                 'maps, lockstep, replays and saves.',
+    'sc4j-engine-core'         : 'SC4J engine core: fixed-point math, players and the session identity.',
+    'sc4j-engine-asset'        : 'SC4J engine assets: resource models of pictures, sounds and text, the typed resource provider and the ' +
+                                 'standard data pack.',
+    'sc4j-engine-sim'          : 'SC4J engine simulation: games, units, default systems, state hash and snapshots, terrain, map grid, content, ' +
+                                 'orders, commands, computer players, triggers, content packs, maps, lockstep, replays and saves.',
     'sc4j-net'                 : 'SC4J network layer: datagram links and ports, the local network, the reliable stream, the transfer of ' +
                                  'payloads and the room directory.',
     'sc4j-net-nat'             : 'SC4J port mapping (PCP, NAT-PMP, UPnP IGD) and the read-only inbound firewall check.',

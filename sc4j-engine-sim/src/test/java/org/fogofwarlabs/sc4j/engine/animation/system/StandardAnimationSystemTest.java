@@ -10,11 +10,13 @@ import org.fogofwarlabs.sc4j.engine.content.type.ImageType;
 import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
 import org.fogofwarlabs.sc4j.engine.entity.Image;
 import org.fogofwarlabs.sc4j.engine.game.*;
-import org.fogofwarlabs.sc4j.engine.pack.StandardPack;
+import org.fogofwarlabs.sc4j.engine.pack.PackContentReader;
 import org.fogofwarlabs.sc4j.engine.random.PcgRandom;
 import org.fogofwarlabs.sc4j.engine.random.RandomState;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.jetbrains.annotations.NotNull;
@@ -34,7 +36,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Tests the engine-only animation smoke run: a standard pack written by the test, one sprite sheet and one JSON animation
+ * Tests the engine-only animation smoke run: a standard pack written by the test, one sprite sheet, one animation set and one JSON animation
  * with waits, a random wait, a random jump loop and a call, played on one pooled image for a fixed number of frames
  * without any mod.
  */
@@ -51,8 +53,12 @@ final class StandardAnimationSystemTest {
     private static final int LAST_FRAME = FRAME_COLUMNS - 1;
 
     private static final @NotNull String PACK_MANIFEST = """
-                                                         {"format": 1, "namespace": "test", "animationKinds": ["idle", "walk"], "spriteSheets": {"soldier": "units/soldier.json"}}
+                                                         {"format": 1, "namespace": "test", "spriteSheets": {"soldier": "units/soldier.json"}, "content": "content.json"}
                                                          """;
+    private static final @NotNull String PACK_CONTENT = """
+                                                        {"format": 1, "animationKinds": ["idle", "walk"], "animationSets": ["soldier"],
+                                                         "images": {"soldier": {"animationSet": "soldier"}}}
+                                                        """;
     private static final @NotNull String SOLDIER_DEFINITION = """
                                                               {
                                                                 "image": "soldier.png", "frameWidth": 2, "frameHeight": 2, "columns": 4, "rows": 1, "anchor": {"x": 1, "y": 1},
@@ -135,8 +141,8 @@ final class StandardAnimationSystemTest {
     void standard_pack_animation_runs_with_fixed_frames_waits_and_hash(@TempDir Path packFolder) throws IOException {
         writePack(packFolder);
 
-        try (StandardPack pack = StandardPack.open(packFolder)) {
-            SpriteSheet sheet = pack.loadSpriteSheet(ResourceKey.of("soldier"));
+        try (PackAssets pack = PackAssets.open(packFolder)) {
+            SpriteSheet sheet = pack.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("soldier"));
             Run first = run(pack);
             Run second = run(pack);
 
@@ -155,7 +161,7 @@ final class StandardAnimationSystemTest {
     void standard_pack_animation_restored_from_a_state_snapshot_continues_with_the_same_frames(@TempDir Path packFolder) throws IOException {
         writePack(packFolder);
 
-        try (StandardPack pack = StandardPack.open(packFolder)) {
+        try (PackAssets pack = PackAssets.open(packFolder)) {
             Game captured = createGame(pack, new RecordingEffects());
             Simulation capturedSimulation = new Simulation(captured);
             long[] expected = new long[FRAME_COUNT - SNAPSHOT_FRAME];
@@ -187,7 +193,7 @@ final class StandardAnimationSystemTest {
         }
     }
 
-    private static @NotNull Run run(@NotNull StandardPack pack) throws IOException {
+    private static @NotNull Run run(@NotNull PackAssets pack) throws IOException {
         RecordingEffects effects = new RecordingEffects();
         Game game = createGame(pack, effects);
         Simulation simulation = new Simulation(game);
@@ -224,16 +230,16 @@ final class StandardAnimationSystemTest {
     }
 
     /**
-     * Creates the game of one run: the pack's animations in the content, the animation system and one soldier image playing the idle
-     * animation. Every game registers the same identities of the pack again in its own content.
+     * Creates the game of one run: the pack's content with its animations, the animation system and one soldier image playing the idle
+     * animation. Every game reads the pack's content again into its own content.
      */
-    private static @NotNull Game createGame(@NotNull StandardPack pack, @NotNull RecordingEffects effects) throws IOException {
+    private static @NotNull Game createGame(@NotNull PackAssets pack, @NotNull RecordingEffects effects) throws IOException {
         GameDefinition.Builder builder = new GameDefinition.Builder().setLimits(new EngineLimits.Builder().setImages(IMAGE_LIMIT).build())
                                                                      .useSystem(AnimationSystem.KEY,
                                                                                 setup -> new StandardAnimationSystem(effects, CALL_STACK_CAPACITY))
                                                                      .addTickPhase(AnimationSystem.KEY);
 
-        pack.registerAnimations(builder.getContent());
+        PackContentReader.read(pack, builder.getContent()).register(builder.getContent());
 
         GameDefinition definition = builder.build();
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
@@ -271,6 +277,7 @@ final class StandardAnimationSystemTest {
 
         Files.createDirectories(packFolder.resolve("units"));
         Files.writeString(packFolder.resolve("pack.json"), PACK_MANIFEST, StandardCharsets.UTF_8);
+        Files.writeString(packFolder.resolve("content.json"), PACK_CONTENT, StandardCharsets.UTF_8);
         Files.writeString(packFolder.resolve("units/soldier.json"), SOLDIER_DEFINITION, StandardCharsets.UTF_8);
         ImageIO.write(picture, "png", packFolder.resolve("units/soldier.png").toFile());
     }

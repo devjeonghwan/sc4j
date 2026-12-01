@@ -7,6 +7,7 @@ plugins {
 // platform, the render API, scenes, text, HUD, dialogs, cursors, skins, the world view and audio. No native library: the LWJGL backends are in
 // sc4j-engine-client-lwjgl and the FFmpeg video decoder in sc4j-engine-client-ffmpeg. No network and no mod API.
 dependencies {
+    api project(':sc4j-engine-asset')
     api project(':sc4j-engine-sim')
 
     // The skirmish and lockstep games of the session, view and replay tests.

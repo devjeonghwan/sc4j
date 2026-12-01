@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.client.world.TilesetLayer;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.StandardMapData;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics;
 import org.jetbrains.annotations.NotNull;
 
@@ -60,7 +61,7 @@ public final class DemoWorldUtils {
      */
     public static @NotNull TilesetLayer createTerrainLayer(@NotNull Canvas canvas, @NotNull GameView view, @NotNull DemoContent content,
                                                            @NotNull MapModel map, @NotNull DetailSet<TileGraphics> tiles) throws IOException {
-        return new TilesetLayer(canvas, view, tiles, content.getPack().loadTilesetLegend(ResourceKey.of(map.getTilesetName())),
+        return new TilesetLayer(canvas, view, tiles, content.getPack().load(ResourceTypes.TILESET_LEGEND, ResourceKey.of(map.getTilesetName())),
                                 map.requireModData(StandardMapData.class).getTileCodes());
     }
 

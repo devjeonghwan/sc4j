@@ -3,14 +3,16 @@ package org.fogofwarlabs.sc4j.demo.content;
 import org.fogofwarlabs.sc4j.engine.animation.*;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.PlaySound;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.ShowFrame;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
-import org.fogofwarlabs.sc4j.engine.pack.StandardPack;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.jetbrains.annotations.NotNull;
@@ -21,6 +23,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * Tests the demo's standard data pack as the game reads it: every sprite sheet with its layers, the animations of every sheet, the
@@ -31,6 +34,8 @@ final class DemoContentTest {
     private static final @NotNull List<@NotNull String> BUILDINGS = List.of("hearthstead", "larder", "muster-yard", "ember-lodge", "smokehouse",
                                                                             "brawl-pit");
     private static final @NotNull List<@NotNull String> OTHERS = List.of("gold-mine", "arrow", "hurled-stone", "spark", "dust");
+    private static final @NotNull List<@NotNull String> SHEETS = Stream.of(UNITS, BUILDINGS, OTHERS).flatMap(List::stream).toList();
+    private static final @NotNull String DETAIL_SUFFIX = "-2x";
     private static final @NotNull Map<@NotNull String, @NotNull List<@NotNull String>> KINDS = Map.of(
             "unit", List.of("idle", "walk", "attack", "death"),
             "building", List.of("construct", "idle", "death"),
@@ -62,12 +67,18 @@ final class DemoContentTest {
     @Test
     void pack_reads_every_sprite_sheet_with_its_frame_grid_and_layers() throws IOException {
         try (DemoContent content = DemoContent.open(DemoContentTest.class.getClassLoader())) {
-            StandardPack pack = content.getPack();
+            PackAssets pack = content.getPack();
 
-            Assertions.assertEquals(UNITS.size() + BUILDINGS.size() + OTHERS.size(), pack.getSpriteSheetIds().size());
+            List<ResourceKey> keys = pack.getKeys(ResourceTypes.SPRITE_SHEET);
 
-            for (String id : pack.getSpriteSheetIds()) {
-                SpriteSheet sheet = pack.loadSpriteSheet(ResourceKey.of(id));
+            Assertions.assertEquals(SHEETS.size() * 2, keys.size(), "every sheet has a detail sheet");
+
+            for (String id : SHEETS) {
+                Assertions.assertTrue(keys.contains(ResourceKey.of(id + DETAIL_SUFFIX)), id);
+            }
+
+            for (String id : SHEETS) {
+                SpriteSheet sheet = pack.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of(id));
                 boolean team = UNITS.contains(id) || BUILDINGS.contains(id);
 
                 Assertions.assertEquals(team, sheet.getTeamMask() != null, id);
@@ -93,18 +104,23 @@ final class DemoContentTest {
     @Test
     void pack_animations_give_every_sheet_the_programs_of_its_kind() throws IOException {
         try (DemoContent content = DemoContent.open(DemoContentTest.class.getClassLoader())) {
-            StandardPack pack = content.getPack();
-            AnimationLibrary library = pack.loadAnimations();
+            PackAssets pack = content.getPack();
+            ContentRegistry registry = new ContentRegistry();
 
-            Assertions.assertEquals(pack.getSpriteSheetIds().size(), library.getSets().getCount());
+            content.register(registry);
 
-            for (String id : pack.getSpriteSheetIds()) {
-                AnimationSet set = library.getSets().get(ContentId.of(pack.getNamespace(), id));
-                SpriteSheet sheet = pack.loadSpriteSheet(ResourceKey.of(id));
+            AnimationLibrary library = registry.build().getAnimations();
+            List<ResourceKey> sounds = pack.getKeys(ResourceTypes.SOUND);
+
+            Assertions.assertEquals(SHEETS.size(), library.getSets().getCount());
+
+            for (AnimationSet set : library.getSets().getTypes()) {
+                String id = set.getId().getName();
+                SpriteSheet sheet = pack.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of(id));
                 String role = UNITS.contains(id) ? "unit" : BUILDINGS.contains(id) ? "building" : "other";
 
                 for (String kindName : KINDS.get(role)) {
-                    AnimationKind kind = library.getKinds().find(ContentId.of(pack.getNamespace(), kindName));
+                    AnimationKind kind = library.getKinds().find(ContentId.of(set.getId().getNamespace(), kindName));
 
                     Assertions.assertNotNull(kind, kindName);
 
@@ -124,7 +140,7 @@ final class DemoContentTest {
                         }
 
                         if (instruction instanceof PlaySound sound) {
-                            Assertions.assertTrue(pack.getSoundIds().contains(sound.getSound().getId().getName()), id + " " + kindName);
+                            Assertions.assertTrue(sounds.contains(ResourceKey.of(sound.getSound().getId().getName())), id + " " + kindName);
                         }
                     }
 
@@ -137,15 +153,22 @@ final class DemoContentTest {
     @Test
     void pack_decodes_every_sound_effect() throws IOException {
         try (DemoContent content = DemoContent.open(DemoContentTest.class.getClassLoader())) {
-            StandardPack pack = content.getPack();
+            PackAssets pack = content.getPack();
 
-            List<String> ids = new ArrayList<>(SOUNDS);
-
-            ids.addAll(MUSIC);
-            Assertions.assertEquals(ids, pack.getSoundIds());
+            List<ResourceKey> keys = new ArrayList<>();
 
             for (String id : SOUNDS) {
-                SoundClip sound = pack.loadSound(ResourceKey.of(id));
+                keys.add(ResourceKey.of(id));
+            }
+
+            for (String id : MUSIC) {
+                keys.add(ResourceKey.of(id));
+            }
+
+            Assertions.assertEquals(keys, pack.getKeys(ResourceTypes.SOUND));
+
+            for (String id : SOUNDS) {
+                SoundClip sound = pack.load(ResourceTypes.SOUND, ResourceKey.of(id));
                 int loudest = 0;
 
                 for (int index = 0; index < sound.getFrameCount(); index++) {
@@ -164,10 +187,10 @@ final class DemoContentTest {
     @Test
     void pack_decodes_every_piece_of_music_long_and_loud_enough_to_repeat() throws IOException {
         try (DemoContent content = DemoContent.open(DemoContentTest.class.getClassLoader())) {
-            StandardPack pack = content.getPack();
+            PackAssets pack = content.getPack();
 
             for (String id : MUSIC) {
-                SoundClip music = pack.loadSound(ResourceKey.of(id));
+                SoundClip music = pack.load(ResourceTypes.SOUND, ResourceKey.of(id));
                 long energy = 0;
 
                 for (int index = 0; index < music.getFrameCount(); index++) {
@@ -186,7 +209,7 @@ final class DemoContentTest {
     @Test
     void pack_reads_the_body_font_with_every_printable_character() throws IOException {
         try (DemoContent content = DemoContent.open(DemoContentTest.class.getClassLoader())) {
-            FontFace font = content.getPack().loadFont(ResourceKey.of("body"));
+            FontFace font = content.getPack().load(ResourceTypes.FONT, ResourceKey.of("body"));
 
             Assertions.assertEquals(LAST_PRINTABLE - FIRST_PRINTABLE + 1, font.getGlyphs().size());
             Assertions.assertEquals(LINE_HEIGHT, font.getLineHeight());
@@ -204,10 +227,10 @@ final class DemoContentTest {
     @Test
     void sprite_sheets_with_a_shadow_layer_have_a_shadow_on_every_frame() throws IOException {
         try (DemoContent content = DemoContent.open(DemoContentTest.class.getClassLoader())) {
-            StandardPack pack = content.getPack();
+            PackAssets pack = content.getPack();
 
-            for (String id : pack.getSpriteSheetIds()) {
-                SpriteSheet sheet = pack.loadSpriteSheet(ResourceKey.of(id));
+            for (String id : SHEETS) {
+                SpriteSheet sheet = pack.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of(id));
 
                 for (int frameIndex = 0; frameIndex < sheet.getFrameCount() && sheet.getShadow() != null; frameIndex++) {
                     Assertions.assertTrue(countShadowed(sheet, frameIndex) > 0, id + " frame " + frameIndex + " has no shadow");

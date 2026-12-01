@@ -5,25 +5,24 @@ import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.engine.animation.*;
 import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
-import org.fogofwarlabs.sc4j.engine.content.type.ImageType;
-import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
+import org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
- * Reads the JSON animations of every sprite sheet of a pack into one {@link AnimationLibrary}.
+ * Reads the animation library that a content file declares: the animation kinds of its {@code animationKinds} section and the animation
+ * sets of its {@code animationSets} section, each set with the JSON animations of its sprite sheet.
  * <p>
- * Every sprite sheet is one animation set, named by the sheet id in the pack's namespace. A sheet with animations is also one program of
- * the same id: its animations in file order, each a label at its first instruction. An animation whose name is the name of a kind of the
- * pack is that kind's animation of the set; others are blocks to jump to or call. An object {@code {"label": name}}
- * in an animation labels the next instruction and is no instruction itself. Labels are resolved in a first pass, so
- * an instruction may name a label that comes later.
+ * A set with animations is also one program of the same id: the sheet's animations in file order, each a label at its first instruction. An
+ * animation whose name is the name of a kind of the file is that kind's animation of the set; others are blocks to jump to or call. An object
+ * {@code {"label": name}} in an animation labels the next instruction and is no instruction itself. Labels are resolved in a first pass, so an
+ * instruction may name a label that comes later; content ids that an instruction names, such as sound and image types, resolve through the
+ * content reader.
  */
 final class PackAnimationReader {
     /**
@@ -35,77 +34,160 @@ final class PackAnimationReader {
      */
     static final @NotNull String LABEL_FIELD = "label";
 
-    private final @NotNull PackSource source;
-    private final @NotNull PackManifest manifest;
-    private final @NotNull Map<@NotNull String, @NotNull PackInstructionType> instructionTypes;
-    private final @NotNull List<@NotNull SoundType> soundTypes;
-    private final @NotNull List<@NotNull ImageType> imageTypes;
+    /**
+     * The field of an animation set that names its sprite sheet.
+     */
+    private static final @NotNull String SPRITE_SHEET_FIELD = "spriteSheet";
+    /**
+     * The field of the frame columns of a sprite sheet definition: the number of frame numbers of its animations.
+     */
+    private static final @NotNull String COLUMNS_FIELD = "columns";
 
-    private final @NotNull List<@NotNull AnimationKind> kinds;
+    /**
+     * Collects the instruction types of a pack reader: the engine types and the mod's.
+     *
+     * @param instructionTypes the mod's instruction types
+     * @return the instruction types by keyword
+     * @throws IllegalArgumentException if a keyword of the mod's types is used twice, by an engine type or by inline labels
+     */
+    static @NotNull Map<@NotNull String, @NotNull PackInstructionType> collectInstructionTypes(@NotNull List<@NotNull PackInstructionType> instructionTypes) {
+        Map<String, PackInstructionType> types = new LinkedHashMap<>();
+
+        for (StandardInstructionType type : StandardInstructionType.values()) {
+            types.put(type.getKeyword(), type);
+        }
+
+        for (PackInstructionType type : instructionTypes) {
+            if (type.getKeyword().equals(LABEL_FIELD) || types.putIfAbsent(type.getKeyword(), type) != null) {
+                throw Exceptions.newIllegalArgumentException("The instruction keyword {0} is already used.", type.getKeyword());
+            }
+        }
+
+        return Collections.unmodifiableMap(types);
+    }
+
+
+    private final @NotNull PackContentReader content;
+    private final @NotNull PackAssets pack;
+    private final @NotNull Map<@NotNull String, @NotNull PackInstructionType> instructionTypes;
 
     /**
      * Creates a {@link PackAnimationReader} instance.
      *
-     * @param source           the pack files
-     * @param manifest         the pack manifest
+     * @param content          the content reader, which resolves the declared names and the content ids of the instructions
+     * @param pack             the pack whose sprite sheets hold the animations
      * @param instructionTypes the instruction types by keyword
-     * @param soundTypes       the sound types of the pack, named by the sound ids
-     * @param imageTypes       the image types of the pack, one per sprite sheet, named by the sheet ids
-     * @throws IOException if a kind name is not a valid content id
      */
-    PackAnimationReader(@NotNull PackSource source, @NotNull PackManifest manifest,
-                        @NotNull Map<@NotNull String, @NotNull PackInstructionType> instructionTypes,
-                        @NotNull List<@NotNull SoundType> soundTypes, @NotNull List<@NotNull ImageType> imageTypes) throws IOException {
-        this.source           = source;
-        this.manifest         = manifest;
+    PackAnimationReader(@NotNull PackContentReader content, @NotNull PackAssets pack,
+                        @NotNull Map<@NotNull String, @NotNull PackInstructionType> instructionTypes) {
+        this.content          = content;
+        this.pack             = pack;
         this.instructionTypes = instructionTypes;
-        this.soundTypes       = soundTypes;
-        this.imageTypes       = imageTypes;
-
-        List<String> kindNames = manifest.getAnimationKinds();
-        List<AnimationKind> packKinds = new ArrayList<>(kindNames.size());
-
-        for (String kindName : kindNames) {
-            try {
-                packKinds.add(new AnimationKind(ContentId.parse(kindName, manifest.getNamespace())));
-            } catch (IllegalArgumentException exception) {
-                throw Exceptions.newIOException(exception, "{0}: invalid animation kind {1}.", source.getLocation(), kindName);
-            }
-        }
-
-        this.kinds = List.copyOf(packKinds);
     }
 
     /**
-     * Reads the library.
+     * Reads the library of a content file.
      *
+     * @param file the content file
      * @return the library
-     * @throws IOException if a definition cannot be read or an animation is invalid
+     * @throws IOException if a section, a sprite sheet definition or an animation is invalid
      */
-    @NotNull AnimationLibrary read() throws IOException {
+    @NotNull AnimationLibrary read(@NotNull JsonObjectReader file) throws IOException {
+        List<AnimationKind> kinds = this.readKinds(file);
         List<AnimationProgram> programs = new ArrayList<>();
         List<AnimationSet> sets = new ArrayList<>();
-        List<String> sheetIds = this.manifest.getSpriteSheetIds();
+        String section = AnimationSet.KIND.getName();
 
-        for (String sheetId : sheetIds) {
-            String definitionPath = this.manifest.getSpriteSheetPath(sheetId);
-            JsonObjectReader definition = JsonObjectReader.parse(this.source.read(definitionPath), definitionPath);
-            AnimationSet.Builder set = new AnimationSet.Builder(this.createId(sheetId, definitionPath));
+        if (!file.has(section)) {
+            return new AnimationLibrary(kinds, programs, sets);
+        }
+
+        JsonObjectReader objects = file.get(section) instanceof List<?> ? null : file.getObject(section);
+        List<String> names = PackContentReader.getDeclaredNames(file, section);
+
+        for (String name : names) {
+            String location = objects != null ? objects.getLocation(name) : file.getLocation(section);
+            ContentId id = this.content.declareId(name, location);
+            ResourceKey sheet = this.readSpriteSheetKey(objects, name, location);
+            AnimationSet.Builder set = new AnimationSet.Builder(id);
+            String definitionPath = this.pack.findPath(ResourceTypes.SPRITE_SHEET, sheet);
+
+            if (definitionPath == null) {
+                throw Exceptions.newIOException("{0}: the pack has no sprite sheet {1}.", location, sheet);
+            }
+
+            JsonObjectReader definition = JsonObjectReader.parse(this.pack.getSource().read(definitionPath), definitionPath);
 
             if (definition.has(ANIMATIONS_FIELD)) {
-                this.readProgram(definition, sheetId, programs, set);
+                programs.add(this.readProgram(definition, id, kinds, set));
             }
 
             sets.add(set.build());
         }
 
-        return new AnimationLibrary(this.kinds, programs, sets);
+        try {
+            return new AnimationLibrary(kinds, programs, sets);
+        } catch (IllegalArgumentException exception) {
+            throw Exceptions.newIOException(exception, "{0}: {1}", file.getLocation(section), exception.getMessage());
+        }
     }
 
-    private void readProgram(@NotNull JsonObjectReader definition, @NotNull String sheetId, @NotNull List<@NotNull AnimationProgram> programs,
-                             @NotNull AnimationSet.Builder set) throws IOException {
+    private @NotNull List<@NotNull AnimationKind> readKinds(@NotNull JsonObjectReader file) throws IOException {
+        String section = AnimationKind.KIND.getName();
+        List<String> names = file.has(section) ? file.getTextList(section) : List.of();
+        List<AnimationKind> kinds = new ArrayList<>(names.size());
+
+        for (int index = 0; index < names.size(); index++) {
+            String name = names.get(index);
+            String location = JsonObjectReader.getElementLocation(file.getLocation(section), index);
+            AnimationKind kind;
+
+            try {
+                kind = new AnimationKind(ContentId.parse(name, this.content.getNamespace()));
+            } catch (IllegalArgumentException exception) {
+                throw Exceptions.newIOException(exception, "{0}: invalid animation kind {1}.", location, name);
+            }
+
+            if (names.indexOf(name) != index) {
+                throw Exceptions.newIOException("{0}: the animation kind {1} is listed twice.", location, name);
+            }
+
+            kinds.add(kind);
+        }
+
+        return List.copyOf(kinds);
+    }
+
+    private @NotNull ResourceKey readSpriteSheetKey(@Nullable JsonObjectReader objects, @NotNull String name, @NotNull String location) throws IOException {
+        if (objects == null) {
+            return this.createKey(name, location);
+        }
+
+        JsonObjectReader set = objects.getObject(name);
+
+        for (Object field : set.getNames()) {
+            if (!SPRITE_SHEET_FIELD.equals(field)) {
+                throw Exceptions.newIOException("{0}: unknown field.", set.getLocation(String.valueOf(field)));
+            }
+        }
+
+        String sheet = set.findText(SPRITE_SHEET_FIELD);
+
+        return this.createKey(sheet != null ? sheet : name, location);
+    }
+
+    private @NotNull ResourceKey createKey(@NotNull String name, @NotNull String location) throws IOException {
+        try {
+            return ResourceKey.of(name);
+        } catch (IllegalArgumentException exception) {
+            throw Exceptions.newIOException(exception, "{0}: invalid sprite sheet id {1}.", location, name);
+        }
+    }
+
+    private @NotNull AnimationProgram readProgram(@NotNull JsonObjectReader definition, @NotNull ContentId id,
+                                                  @NotNull List<@NotNull AnimationKind> kinds, @NotNull AnimationSet.Builder set) throws IOException {
         JsonObjectReader animations = definition.getObject(ANIMATIONS_FIELD);
-        int frameLimit = definition.getInt(PackSpriteSheetUtils.COLUMNS_FIELD);
+        int frameLimit = definition.getInt(COLUMNS_FIELD);
         Map<String, Integer> labels = new LinkedHashMap<>();
         int length = 0;
 
@@ -132,7 +214,7 @@ final class PackAnimationReader {
         }
 
         if (length == 0) {
-            throw Exceptions.newIOException("{0}: the sprite sheet {1} has animations without instructions.", animations.getLocation(), sheetId);
+            throw Exceptions.newIOException("{0}: the animation set {1} has animations without instructions.", animations.getLocation(), id);
         }
 
         List<AnimationInstruction> instructions = new ArrayList<>(length);
@@ -160,11 +242,9 @@ final class PackAnimationReader {
             programLabels.add(new AnimationLabel(label.getKey(), label.getValue()));
         }
 
-        AnimationProgram program = new AnimationProgram(this.createId(sheetId, animations.getLocation()), instructions, programLabels);
+        AnimationProgram program = new AnimationProgram(id, instructions, programLabels);
 
-        programs.add(program);
-
-        for (AnimationKind kind : this.kinds) {
+        for (AnimationKind kind : kinds) {
             String kindName = kind.getId().getName();
             Integer start = labels.get(kindName);
 
@@ -172,14 +252,8 @@ final class PackAnimationReader {
                 set.setAnimation(kind, program, start);
             }
         }
-    }
 
-    private @NotNull ContentId createId(@NotNull String sheetId, @NotNull String location) throws IOException {
-        try {
-            return ContentId.of(this.manifest.getNamespace(), sheetId);
-        } catch (IllegalArgumentException exception) {
-            throw Exceptions.newIOException(exception, "{0}: the sprite sheet id {1} is not a valid content name.", location, sheetId);
-        }
+        return program;
     }
 
     private void addLabel(@NotNull Map<@NotNull String, @NotNull Integer> labels, @NotNull String label, int position, @NotNull String location) throws IOException {
@@ -221,7 +295,7 @@ final class PackAnimationReader {
             throw Exceptions.newIOException("{0}: no instruction keyword in {1}.", element.getLocation(), element.getNames());
         }
 
-        PackInstructionReader reader = new PackInstructionReader(element, type.getKeyword(), labels, this.soundTypes, this.imageTypes, frameLimit);
+        PackInstructionReader reader = new PackInstructionReader(element, type.getKeyword(), labels, this.content, frameLimit);
 
         return type.read(reader);
     }

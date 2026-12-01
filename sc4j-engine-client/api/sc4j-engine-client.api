@@ -3014,7 +3014,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.TerrainLayer implem
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.world.TilesetLayer implements org.fogofwarlabs.sc4j.engine.client.render.WorldLayer,java.lang.AutoCloseable {
-  public org.fogofwarlabs.sc4j.engine.client.world.TilesetLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics>, org.fogofwarlabs.sc4j.engine.map.TilesetLegend, org.fogofwarlabs.sc4j.engine.map.TileCodeGrid);
+  public org.fogofwarlabs.sc4j.engine.client.world.TilesetLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics>, org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend, org.fogofwarlabs.sc4j.engine.map.TileCodeGrid);
   public void close();
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.WorldViewport);
 }

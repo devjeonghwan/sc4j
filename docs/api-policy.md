@@ -13,8 +13,9 @@ Every `public` or `protected` class, interface, constructor, method and field (c
 | `sc4j-base` | exceptions, logging, binary, file, JSON and text helpers | `sc4j-base/api/sc4j-base.api` |
 | `sc4j-install` | install layout, files of a mod, of the launcher, of Beacon.Link and of translation, development install, installation records | `sc4j-install/api/sc4j-install.api` |
 | `sc4j-mod-manifest` | mod manifest `sc4j-mod.json`, validation, typed settings (`SettingDefinition<T>`, `SettingKey<T>`, `SettingsSchema`, `SettingValues`) and the engine settings, versions | `sc4j-mod-manifest/api/sc4j-mod-manifest.api` |
-| `sc4j-engine-core` | JSON, fixed-point math, map grid, terrain, players, state hash, session identity, resource models | `sc4j-engine-core/api/sc4j-engine-core.api` |
-| `sc4j-engine-sim` | game, units, entity pools and columns, default systems, content identities, ids and registries, content tables, animation programs, orders, commands, computer players, triggers, data pack, maps, lockstep, replays, saves | `sc4j-engine-sim/api/sc4j-engine-sim.api` |
+| `sc4j-engine-core` | fixed-point math, players, session identity | `sc4j-engine-core/api/sc4j-engine-core.api` |
+| `sc4j-engine-asset` | resource models (graphics, audio, text), typed resource provider (`ResourceType<T>`, `ResourceLoader<T>`, `ResourceProvider`), standard data pack resources (`PackSource`, `PackManifest`, `PackAssets`) | `sc4j-engine-asset/api/sc4j-engine-asset.api` |
+| `sc4j-engine-sim` | game, units, entity pools and columns, state hash and snapshots, terrain, map grid, default systems, content identities, ids and registries, content tables, animation programs, orders, commands, computer players, triggers, pack content and animation reader, maps, lockstep, replays, saves | `sc4j-engine-sim/api/sc4j-engine-sim.api` |
 | `sc4j-net` | network layer without the simulation: datagram links and ports, game network contract, local network, room key tag, reliable stream, payload transfer, room directory | `sc4j-net/api/sc4j-net.api` |
 | `sc4j-beaconlink-api` | Beacon.Link interfaces (sessions, rooms, channels, overlay network and room directory) and community interfaces | `sc4j-beaconlink-api/api/sc4j-beaconlink-api.api` |
 | `sc4j-beaconlink-chat` | channel chat presenter and community texts by translation key with their catalog | `sc4j-beaconlink-chat/api/sc4j-beaconlink-chat.api` |
@@ -96,7 +97,7 @@ Each format has its own version. Before 1.0 every number is 1 and a format may c
 | Engine replay | 1 | `EngineReplayFormat` (`sc4j-engine-sim`) |
 | Engine save | 1 | `EngineSaveFormat` (`sc4j-engine-sim`) |
 | JSON map | 1 | `JsonMapLoader.VERSION` (`sc4j-engine-sim`) |
-| Standard pack manifest (`pack.json`) | 1 | `PackManifest` (`sc4j-engine-sim`, package `engine.pack`) |
+| Standard pack manifest (`pack.json`) | 1 | `PackManifest` (`sc4j-engine-asset`, package `engine.resource.pack`) |
 | Standard pack content (`content.json`) | 1 | `PackContentReader` (`sc4j-engine-sim`, package `engine.pack`) |
 | Session identity wire form | with the lobby, discovery and replay versions | `SessionIdentity` (`sc4j-engine-core`) |
 

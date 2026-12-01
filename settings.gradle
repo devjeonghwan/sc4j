@@ -15,10 +15,12 @@ include 'sc4j-mod-manifest'
 include 'sc4j-net'
 // Port mapping (PCP, NAT-PMP, UPnP) and the read-only firewall check that the Beacon.Link client and the launcher's node use (no engine).
 include 'sc4j-net-nat'
-// The engine modules: core (leaf models), sim (simulation), net (the game layer of the network: lockstep transport, lobby, network game),
+// The engine modules: core (stateless primitives), asset (resource models, the typed resource provider and the standard data pack), sim
+// (simulation), net (the game layer of the network: lockstep transport, lobby, network game),
 // client (client framework without native libraries), the client platform on LWJGL (GLFW, OpenGL, OpenAL, stb_vorbis), the FFmpeg video
 // decoder, and sc4j-engine (the mod API and the client application, which selects the platform) that mods compile against.
 include 'sc4j-engine-core'
+include 'sc4j-engine-asset'
 include 'sc4j-engine-sim'
 include 'sc4j-engine-net'
 include 'sc4j-engine-client'

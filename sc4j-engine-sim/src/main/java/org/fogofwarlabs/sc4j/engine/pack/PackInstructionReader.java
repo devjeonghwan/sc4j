@@ -2,6 +2,9 @@ package org.fogofwarlabs.sc4j.engine.pack;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
+import org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.ImageType;
 import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
 import org.jetbrains.annotations.NotNull;
@@ -13,16 +16,15 @@ import java.util.Map;
 
 /**
  * Gives a {@link PackInstructionType} one instruction object of a pack animation: the value of its keyword, its other
- * fields, and the names the pack resolves (labels of the same program, sounds, sprite sheets). Every failure is an
- * {@link IOException} that names the instruction.
+ * fields, and the names the content file resolves (labels of the same program, and content ids such as sound and image types). Every
+ * failure is an {@link IOException} that names the instruction.
  */
 public final class PackInstructionReader {
     private final @NotNull JsonObjectReader instruction;
     private final @NotNull String keyword;
 
     private final @NotNull Map<@NotNull String, @NotNull Integer> labels;
-    private final @NotNull List<@NotNull SoundType> soundTypes;
-    private final @NotNull List<@NotNull ImageType> imageTypes;
+    private final @NotNull PropertyReadContext context;
     private final int frameLimit;
 
     /**
@@ -31,19 +33,16 @@ public final class PackInstructionReader {
      * @param instruction the instruction object
      * @param keyword     the keyword of the instruction
      * @param labels      the label positions of the program
-     * @param soundTypes  the sound types of the pack, named by their sound ids in the pack namespace
-     * @param imageTypes  the image types of the pack, one per sprite sheet, named by their sprite sheet ids in the pack namespace
+     * @param context     the resolver of the content ids the instruction names
      * @param frameLimit  the number of frame numbers the sprite sheet of the program has
      */
     PackInstructionReader(@NotNull JsonObjectReader instruction, @NotNull String keyword,
-                          @NotNull Map<@NotNull String, @NotNull Integer> labels, @NotNull List<@NotNull SoundType> soundTypes,
-                          @NotNull List<@NotNull ImageType> imageTypes, int frameLimit) {
+                          @NotNull Map<@NotNull String, @NotNull Integer> labels, @NotNull PropertyReadContext context, int frameLimit) {
         this.instruction = instruction;
         this.keyword     = keyword;
 
         this.labels     = labels;
-        this.soundTypes = soundTypes;
-        this.imageTypes = imageTypes;
+        this.context    = context;
         this.frameLimit = frameLimit;
     }
 
@@ -160,37 +159,39 @@ public final class PackInstructionReader {
     }
 
     /**
-     * Resolves a sound id of the pack.
+     * Resolves a content id that the instruction names, such as a sound type or an image type: a type the content file declares, or one
+     * registered before the file was read.
      *
-     * @param soundId the sound id
-     * @return the sound type of the sound
-     * @throws IOException if the pack has no such sound
+     * @param <T>  the identity type
+     * @param kind the kind of the type
+     * @param id   the content id, bare in the namespace of the pack or full
+     * @return the type
+     * @throws IOException if the id is invalid or names no type of the kind
      */
-    public @NotNull SoundType resolveSound(@NotNull String soundId) throws IOException {
-        for (SoundType sound : this.soundTypes) {
-            if (sound.getId().getName().equals(soundId)) {
-                return sound;
-            }
-        }
-
-        throw this.createException("no sound {0} in the pack", soundId);
+    public <T extends ContentType> @NotNull T resolve(@NotNull ContentKind<T> kind, @NotNull String id) throws IOException {
+        return this.context.resolve(kind, id, this.instruction.getLocation(this.keyword));
     }
 
     /**
-     * Resolves a sprite sheet id of the pack.
+     * Resolves the content id of a sound type.
      *
-     * @param spriteSheetId the sprite sheet id
-     * @return the image type of the sprite sheet
-     * @throws IOException if the pack has no such sprite sheet
+     * @param soundId the content id of the sound type
+     * @return the sound type
+     * @throws IOException if the id is invalid or names no sound type
      */
-    public @NotNull ImageType resolveSpriteSheet(@NotNull String spriteSheetId) throws IOException {
-        for (ImageType imageType : this.imageTypes) {
-            if (imageType.getId().getName().equals(spriteSheetId)) {
-                return imageType;
-            }
-        }
+    public @NotNull SoundType resolveSound(@NotNull String soundId) throws IOException {
+        return this.resolve(SoundType.KIND, soundId);
+    }
 
-        throw this.createException("no sprite sheet {0} in the pack", spriteSheetId);
+    /**
+     * Resolves the content id of an image type.
+     *
+     * @param imageId the content id of the image type
+     * @return the image type
+     * @throws IOException if the id is invalid or names no image type
+     */
+    public @NotNull ImageType resolveImage(@NotNull String imageId) throws IOException {
+        return this.resolve(ImageType.KIND, imageId);
     }
 
     /**

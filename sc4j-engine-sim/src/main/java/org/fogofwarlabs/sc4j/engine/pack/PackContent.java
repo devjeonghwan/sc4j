@@ -3,10 +3,10 @@ package org.fogofwarlabs.sc4j.engine.pack;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
-import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.DeclarativeRequirements;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirements;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;

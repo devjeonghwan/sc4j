@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.collision.StandardCollisionSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;

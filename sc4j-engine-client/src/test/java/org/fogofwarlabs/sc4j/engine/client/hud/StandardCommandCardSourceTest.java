@@ -56,7 +56,7 @@ final class StandardCommandCardSourceTest {
     }
 
     private static @NotNull String describe(@NotNull CommandRefusal refusal) {
-        return refusal.describe(type -> type.getId().getName(), type -> type.getId().getName(), SUPPLY_NAME);
+        return refusal.describe(type -> type.getId().getName(), type -> type.getId().getName(), kind -> SUPPLY_NAME);
     }
 
     /**
@@ -142,7 +142,7 @@ final class StandardCommandCardSourceTest {
 
         Assertions.assertSame(CommandRefusal.QUEUE_FULL, keeper.getAction().findRefusal(translator));
         Assertions.assertEquals("Queue is full", describe(CommandRefusal.QUEUE_FULL));
-        Assertions.assertEquals(1, keeper.getAction().getSupplyCost(), "the button states the supply");
+        Assertions.assertEquals(1, keeper.getAction().getCapacityCost().getAmount(content.getSupply()), "the button states the supply");
     }
 
     @Test

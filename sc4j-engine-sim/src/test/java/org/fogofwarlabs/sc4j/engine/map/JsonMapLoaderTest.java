@@ -2,10 +2,10 @@ package org.fogofwarlabs.sc4j.engine.map;
 
 import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -116,7 +116,7 @@ final class JsonMapLoaderTest {
 
     @Test
     void read_should_apply_content_settings_through_the_schema() throws IOException {
-        String settings = ", \"content\": {\"units\": {\"test:scout\": {\"hitPoints\": 55, \"traits\": [\"flyer\"]}}},"
+        String settings = ", \"content\": {\"units\": {\"test:scout\": {\"hitPoints\": 55, \"movementLayer\": \"sc4j:air\"}}},"
                           + " \"playerContent\": [{\"slot\": 1, \"units\": {\"test:scout\": {\"available\": false}}}]";
         StandardMapData data = this.read(settings).requireModData(StandardMapData.class);
         GameContent content = GameContent.create(this.content.build(), 2);
@@ -124,7 +124,7 @@ final class JsonMapLoaderTest {
         data.getContentSettings().apply(content);
 
         Assertions.assertEquals(SCOUT_HIT_POINTS, content.getTable(UnitType.KIND).get(UnitProperties.HIT_POINTS, this.scout));
-        Assertions.assertTrue(content.getTable(UnitType.KIND).has(UnitProperties.TRAITS, this.scout, UnitTrait.FLYER));
+        Assertions.assertSame(MovementLayer.AIR, content.getTable(UnitType.KIND).get(UnitProperties.MOVEMENT_LAYER, this.scout));
         Assertions.assertTrue(content.getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_AVAILABLE, new Player(0), this.scout));
         Assertions.assertFalse(content.getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_AVAILABLE, new Player(1), this.scout));
         Assertions.assertTrue(this.read("").requireModData(StandardMapData.class).getContentSettings().isEmpty());

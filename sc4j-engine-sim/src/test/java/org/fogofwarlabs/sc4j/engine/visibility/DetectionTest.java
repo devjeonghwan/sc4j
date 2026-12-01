@@ -2,8 +2,8 @@ package org.fogofwarlabs.sc4j.engine.visibility;
 
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
@@ -70,7 +70,7 @@ final class DetectionTest {
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
         builder.getContent().register(this.watchtower, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 100)
                                                                                                   .set(UnitProperties.SIGHT_RANGE, SIGHT_RANGE)
-                                                                                                  .add(UnitProperties.TRAITS, UnitTrait.DETECTOR)
+                                                                                                  .add(UnitProperties.TAGS, UnitTag.DETECTOR)
                                                                                                   .build());
         builder.getContent().register(this.rogue, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 10)
                                                                                              .set(UnitProperties.SIGHT_RANGE, 2)

@@ -6,9 +6,9 @@ import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UpgradeProperties;
-import org.fogofwarlabs.sc4j.engine.content.modifier.ArmorUpgradeModifier;
 import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty;
+import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.table.PlayerTable;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
@@ -52,15 +52,15 @@ final class ContentRegistryTest {
     void engine_stats_come_first_in_every_content() {
         ContentRegistry first = new ContentRegistry();
         ContentRegistry second = new ContentRegistry();
-        Stat modStat = first.register(new Stat(ContentId.of("test", "mod-stat")));
+        Stat<UnitType> modStat = first.register(new Stat<>(ContentId.of("test", "mod-stat"), UnitType.KIND));
 
         Assertions.assertEquals(Stat.getEngineStats(), second.getTypes(Stat.KIND).getTypes());
         Assertions.assertEquals(Stat.getEngineStats().size(), first.getTypes(Stat.KIND).indexOf(modStat));
 
-        first.addModifier(modStat, new ArmorUpgradeModifier(1));
+        first.addModifier(modStat, (query, value) -> value + 1);
 
-        Assertions.assertEquals(1, first.build().getModifiers(modStat).length);
-        Assertions.assertEquals(0, first.build().getModifiers(Stat.ARMOR).length);
+        Assertions.assertEquals(1, first.build().getRules().getModifiers(modStat).size());
+        Assertions.assertEquals(0, first.build().getRules().getModifiers(Stat.ARMOR).size());
     }
 
     @Test
@@ -124,6 +124,26 @@ final class ContentRegistryTest {
     }
 
     @Test
+    void add_property_should_give_a_property_the_same_position_in_every_content_or_reject_it() {
+        IntProperty first = new IntProperty("first");
+        IntProperty second = new IntProperty("second");
+        ContentRegistry registry = new ContentRegistry();
+        ContentRegistry same = new ContentRegistry();
+        ContentRegistry other = new ContentRegistry();
+
+        registry.addProperty(UnitType.KIND, first);
+        registry.addProperty(UnitType.KIND, second);
+        same.addProperty(UnitType.KIND, first);
+        same.addProperty(UnitType.KIND, second);
+
+        Assertions.assertEquals(registry.getProperties(UnitType.KIND).indexOf(first), first.getIndex());
+        Assertions.assertEquals(first.getIndex() + 1, second.getIndex());
+        Assertions.assertEquals(same.getProperties(UnitType.KIND).indexOf(second), second.getIndex());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> other.addProperty(UnitType.KIND, second));
+        Assertions.assertEquals(TypeProperty.NO_INDEX, new IntProperty("unregistered").getIndex());
+    }
+
+    @Test
     void a_per_player_property_starts_at_the_values_of_its_source() {
         ContentRegistry registry = new ContentRegistry();
         UpgradeType armor = registry.register(new UpgradeType(ContentId.of("test", "armor")),
@@ -164,7 +184,7 @@ final class ContentRegistryTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> registry.addProperty(UnitType.KIND, new IntProperty("hitPoints")));
         Assertions.assertThrows(IllegalArgumentException.class, () -> registry.register(new Portrait(ContentId.of("test", "captain"))));
         Assertions.assertThrows(IllegalArgumentException.class,
-                                () -> registry.addModifier(new Stat(ContentId.of("test", "unregistered")), new ArmorUpgradeModifier(1)));
+                                () -> registry.addModifier(new Stat<>(ContentId.of("test", "unregistered"), UnitType.KIND), (query, value) -> value));
 
         registry.register(soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(FRAMES, PORTRAIT_FRAMES).build());
 

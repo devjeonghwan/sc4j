@@ -78,8 +78,8 @@ public interface ProductionSystem extends GameSystem {
     boolean cancel(@NotNull Unit producer, int slot, int instructionLimit);
 
     /**
-     * Clears the production of a producer that leaves the game, before its counts and supply leave its owner: the queue and the research end,
-     * the supply the queue entries hold is given back, and their spent cost is lost. The default has nothing to clear.
+     * Clears the production of a producer that leaves the game, before its counts and capacity leave its owner: the queue and the research end,
+     * the capacity the queue entries hold is given back, and their spent cost is lost. The default has nothing to clear.
      *
      * @param producer the producing unit
      */

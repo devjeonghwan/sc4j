@@ -2,27 +2,27 @@ package org.fogofwarlabs.sc4j.engine.computer;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.FactionProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
-import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementAction;
-import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementSystem;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
@@ -45,23 +45,23 @@ import java.util.List;
  *        .addTickPhase(ComputerPlayerSystem.KEY);
  *}
  * <p>
- * The controller knows nothing of the content beyond the engine model: the faction of its player slot names the worker, the town hall and the supply
- * provider ({@link FactionProperties}); every other building type of the faction is a production building, and every other unit type of the faction
- * with a weapon a fighting unit. What a building trains and what a worker builds come from the requirement graph of the content
- * ({@link RequirementSystem#check} with {@link RequirementAction#BUILD_UNIT} and the producing unit as actor; without a requirement system,
- * everything is allowed). It needs the engine production default ({@link StandardProductionSystem}) for construction and the harvest system
- * ({@link HarvestSystem}) for resources; it sees the whole map.
+ * The controller knows nothing of the content beyond the engine model: the faction of its player slot names the worker, the town hall and the
+ * capacity provider ({@link FactionProperties}); every other structure type ({@link UnitTag#STRUCTURE}) of the faction is a production building, and
+ * every other unit type of the faction with a weapon mount a fighting unit. What a building trains and what a worker builds come from the requirement
+ * graph of the content ({@link RequirementSystem#check} with {@link RequirementAction#BUILD_UNIT} and the producing unit as actor; without a
+ * requirement system, everything is allowed). It needs the engine production default ({@link StandardProductionSystem}) for construction and the
+ * harvest system ({@link HarvestSystem}) for resources; it sees the whole map.
  * <p>
- * Every decision interval it decides in this order, from its base, the first completed town hall of its player in slot order (without one it
- * only sends attack waves): every idle worker (its order is its type's idle order for {@link ControllerKind#COMPUTER}) gathers from the resource
- * container nearest to the base within the search range; a supply provider is built when the free supply of the faction is below the margin and
- * none is being built; workers are trained at the base up to the target; production building types are built in content order, one of each,
- * until the target number of production buildings is reached; every completed production building with an empty queue trains the allowed
- * fighting unit type the player has fewest of (content order among equal counts), when the player can pay it and has the supply; and when the
- * idle fighting units reach the wave size, they all get the attack-move order to the enemy building nearest to the base (or the nearest enemy
- * unit without enemy buildings), and the next wave is larger by the growth, up to the largest wave size. Without a base of its own, or when the
- * enemies have no building left, every idle fighting unit goes at once. A building is ordered from the worker of the lowest slot that is
- * not building, at the first free site of rings of growing size around the base ({@link #findBuildSite}).
+ * Every decision interval it decides in this order, from its base, the first completed town hall of its player in slot order (without one it only
+ * sends attack waves): every idle worker (its order is its type's idle order, {@link UnitProperties#IDLE_ORDER}) gathers from the resource container
+ * nearest to the base within the search range; the capacity provider is built when the free capacity of a kind it provides is below the margin and
+ * none is being built; workers are trained at the base up to the target; production building types are built in content order, one of each, until the
+ * target number of production buildings is reached; every completed production building with an empty queue trains the allowed fighting unit type the
+ * player has fewest of (content order among equal counts), when the player can pay it and has the capacity; and when the idle fighting units reach
+ * the wave size, they all get the attack-move order to the enemy building nearest to the base (or the nearest enemy unit without enemy buildings),
+ * and the next wave is larger by the growth, up to the largest wave size. Without a base of its own, or when the enemies have no building left, every
+ * idle fighting unit goes at once. A building is ordered from the worker of the lowest slot that is not building, at the first free site of rings of
+ * growing size around the base ({@link #findBuildSite}).
  * <p>
  * Determinism contract: the controller acts only in the ticks whose number is a multiple of the decision interval, visits units in slot order,
  * draws no random value and allocates nothing after it is created.
@@ -110,9 +110,10 @@ public final class StandardComputerController implements ComputerController, Sta
     private final @Nullable Faction faction;
     private final @Nullable UnitType worker;
     private final @Nullable UnitType townHall;
-    private final @Nullable UnitType supplyProvider;
+    private final @Nullable UnitType capacityProvider;
     private final @NotNull UnitType @NotNull [] productionTypes;
     private final @NotNull UnitType @NotNull [] fightingTypes;
+    private final @NotNull List<@NotNull CapacityKind> capacityKinds;
 
     private final @NotNull TypeTable<UnitType> unitTypes;
     private final int @NotNull [] counts;
@@ -148,18 +149,19 @@ public final class StandardComputerController implements ComputerController, Sta
         this.faction         = slotFaction;
         this.worker          = definition != null ? definition.get(FactionProperties.WORKER) : null;
         this.townHall        = definition != null ? definition.get(FactionProperties.TOWN_HALL) : null;
-        this.supplyProvider  = definition != null ? definition.get(FactionProperties.SUPPLY_PROVIDER) : null;
+        this.capacityProvider  = definition != null ? definition.get(FactionProperties.CAPACITY_PROVIDER) : null;
         this.productionTypes = types.stream()
                                     .filter(type -> table.get(UnitProperties.FACTION, type) == this.faction &&
-                                                    table.has(UnitProperties.TRAITS, type, UnitTrait.BUILDING) &&
-                                                    type != this.townHall && type != this.supplyProvider)
+                                                    table.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) &&
+                                                    type != this.townHall && type != this.capacityProvider)
                                     .toArray(UnitType[]::new);
         this.fightingTypes   = types.stream()
                                     .filter(type -> table.get(UnitProperties.FACTION, type) == this.faction &&
-                                                    !table.has(UnitProperties.TRAITS, type, UnitTrait.BUILDING) && type != this.worker &&
-                                                    (table.get(UnitProperties.GROUND_WEAPON, type) != null ||
-                                                     table.get(UnitProperties.AIR_WEAPON, type) != null))
+                                                    !table.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) && type != this.worker &&
+                                                    !table.get(UnitProperties.WEAPONS, type).isEmpty())
                                     .toArray(UnitType[]::new);
+
+        this.capacityKinds   = game.getContent().getDefinition().getTypes(CapacityKind.KIND).getTypes();
 
         this.unitTypes = table;
         this.counts    = new int[types.size()];
@@ -235,7 +237,7 @@ public final class StandardComputerController implements ComputerController, Sta
 
         if (base != null) {
             this.gatherWithIdleWorkers(base);
-            this.buildSupply(production, base);
+            this.buildCapacityProvider(production, base);
             this.trainWorker(production, base);
             this.buildProduction(production, base);
         }
@@ -319,12 +321,12 @@ public final class StandardComputerController implements ComputerController, Sta
                 continue;
             }
 
-            if (table.has(UnitProperties.TRAITS, unitType, UnitTrait.RESOURCE_CONTAINER) &&
+            if (table.has(UnitProperties.TAGS, unitType, UnitTag.RESOURCE_CONTAINER) &&
                 squareDistance(x - unit.getPositionX(), y - unit.getPositionY()) <= clearance * clearance) {
                 return false;
             }
 
-            if (table.has(UnitProperties.TRAITS, unitType, UnitTrait.BUILDING) &&
+            if (table.has(UnitProperties.TAGS, unitType, UnitTag.STRUCTURE) &&
                 Math.abs(x - unit.getPositionX()) < (production.getFootprintWidth(type) + production.getFootprintWidth(unitType)) / HALF +
                                                     this.settings.getBuildingSpacing() &&
                 Math.abs(y - unit.getPositionY()) < (production.getFootprintHeight(type) + production.getFootprintHeight(unitType)) / HALF +
@@ -391,19 +393,23 @@ public final class StandardComputerController implements ComputerController, Sta
         }
     }
 
-    private void buildSupply(@NotNull StandardProductionSystem production, @NotNull Unit base) {
-        UnitType provider = this.supplyProvider;
-        Faction playerFaction = this.faction;
+    private void buildCapacityProvider(@NotNull StandardProductionSystem production, @NotNull Unit base) {
+        UnitType provider = this.capacityProvider;
 
-        if (provider == null || playerFaction == null || !this.game.hasSystem(EconomySystem.KEY) || this.isPlanned(production, provider)) {
+        if (provider == null || !this.game.hasSystem(EconomySystem.KEY) || this.isPlanned(production, provider)) {
             return;
         }
 
         EconomySystem economy = this.game.getEconomy();
 
-        if (economy.getSupplyProvided(this.player, playerFaction) - economy.getSupplyUsed(this.player, playerFaction) <
-            this.settings.getSupplyMargin()) {
-            this.build(production, provider, base);
+        for (CapacityKind kind : this.capacityKinds) {
+            if (this.unitTypes.get(UnitProperties.CAPACITY_PROVIDED, provider, kind) > 0 &&
+                economy.getCapacityProvided(this.player, kind, this.faction) - economy.getCapacityUsed(this.player, kind, this.faction) <
+                this.settings.getCapacityMargin()) {
+                this.build(production, provider, base);
+
+                return;
+            }
         }
     }
 
@@ -441,7 +447,7 @@ public final class StandardComputerController implements ComputerController, Sta
         for (Unit producer = units.getFirstUsed(); producer != null; producer = units.getNextUsed(producer)) {
             UnitType type = producer.getType();
 
-            if (producer.getOwner() != this.player || type == null || !table.has(UnitProperties.TRAITS, type, UnitTrait.BUILDING) ||
+            if (producer.getOwner() != this.player || type == null || !table.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) ||
                 production.isUnderConstruction(producer) || production.getQueueLength(producer) >= QUEUE_TARGET) {
                 continue;
             }
@@ -484,7 +490,7 @@ public final class StandardComputerController implements ComputerController, Sta
             return;
         }
 
-        boolean finalBlow = base == null || !this.unitTypes.has(UnitProperties.TRAITS, targetType, UnitTrait.BUILDING);
+        boolean finalBlow = base == null || !this.unitTypes.has(UnitProperties.TAGS, targetType, UnitTag.STRUCTURE);
 
         if (idle < this.waveSize && !finalBlow) {
             return;
@@ -521,7 +527,7 @@ public final class StandardComputerController implements ComputerController, Sta
 
             long distance = squareDistance(unit.getPositionX() - reference.getPositionX(), unit.getPositionY() - reference.getPositionY());
 
-            if (table.has(UnitProperties.TRAITS, type, UnitTrait.BUILDING) && distance < buildingDistance) {
+            if (table.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) && distance < buildingDistance) {
                 nearestBuilding  = unit;
                 buildingDistance = distance;
             }
@@ -584,20 +590,11 @@ public final class StandardComputerController implements ComputerController, Sta
     }
 
     private boolean canTrain(@NotNull UnitType type, @NotNull Unit producer) {
-        Faction typeFaction = this.unitTypes.get(UnitProperties.FACTION, type);
-        int required = this.unitTypes.get(UnitProperties.SUPPLY_REQUIRED, type);
-
         if (!this.isAllowed(type, producer) || !this.canPay(type)) {
             return false;
         }
 
-        if (typeFaction == null || required <= 0 || !this.game.hasSystem(EconomySystem.KEY)) {
-            return true;
-        }
-
-        EconomySystem economy = this.game.getEconomy();
-
-        return economy.getSupplyUsed(this.player, typeFaction) + required <= economy.getSupplyProvided(this.player, typeFaction);
+        return !this.game.hasSystem(EconomySystem.KEY) || this.game.getEconomy().hasCapacityFor(this.player, type);
     }
 
     private boolean isAllowed(@NotNull UnitType type, @NotNull Unit actor) {
@@ -643,7 +640,7 @@ public final class StandardComputerController implements ComputerController, Sta
         UnitType type = unit.getType();
         OrderType order = unit.getOrderType();
 
-        return type != null && (order == null || order == this.unitTypes.get(UnitProperties.IDLE_ORDERS, type, ControllerKind.COMPUTER));
+        return type != null && (order == null || order == this.unitTypes.get(UnitProperties.IDLE_ORDER, type));
     }
 
     private @NotNull StandardProductionSystem requireProduction() {

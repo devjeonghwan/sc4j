@@ -1,10 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
+import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -171,7 +173,7 @@ final class ReplaceableSystemsTest {
     }
 
     /**
-     * Holds one amount per player and resource kind; supply is not used by the test world and stays {@code 0}.
+     * Holds one amount per player and resource kind; capacity is not used by the test world and stays {@code 0}.
      */
     private static final class LedgerEconomySystem implements EconomySystem, StateHashContributor {
         private @NotNull TypeRegistry<ResourceKind> resourceKinds;
@@ -243,21 +245,34 @@ final class ReplaceableSystemsTest {
         }
 
         @Override
-        public int getSupplyProvided(@NotNull Player player, @NotNull Faction faction) {
+        public int getCapacityProvided(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction) {
             return 0;
         }
 
         @Override
-        public int getSupplyUsed(@NotNull Player player, @NotNull Faction faction) {
+        public int getCapacityUsed(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction) {
             return 0;
         }
 
         @Override
-        public void addSupplyProvided(@NotNull Player player, @NotNull Faction faction, int change) {
+        public void addCapacityProvided(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction, int change) {
         }
 
         @Override
-        public void addSupplyUsed(@NotNull Player player, @NotNull Faction faction, int change) {
+        public void addCapacityUsed(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction, int change) {
+        }
+
+        @Override
+        public void addCapacityProvided(@NotNull Player player, @NotNull UnitType type, int count) {
+        }
+
+        @Override
+        public void addCapacityUsed(@NotNull Player player, @NotNull UnitType type, int count) {
+        }
+
+        @Override
+        public boolean hasCapacityFor(@NotNull Player player, @NotNull UnitType type) {
+            return true;
         }
 
         @Override

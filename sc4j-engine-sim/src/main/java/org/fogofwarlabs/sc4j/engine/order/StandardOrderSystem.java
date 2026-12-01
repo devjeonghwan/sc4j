@@ -9,11 +9,8 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.QueuedOrder;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
-import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -21,7 +18,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.util.Arrays;
 import java.util.function.BiConsumer;
 
 /**
@@ -33,14 +29,13 @@ import java.util.function.BiConsumer;
  *        .addTickPhase(OrderSystem.KEY, orders -> (StandardOrderSystem) orders);
  *}
  * <p>
- * Issuing an order empties the unit's queue and makes the order current. Queuing appends an order taken from the system's pool of queued
- * orders, whose size is the order limit of the game ({@link org.fogofwarlabs.sc4j.engine.game.EngineLimits#getOrders()}). Finishing the
- * current order makes the first queued order current, or, with an empty queue, the idle order of the unit's type for the controller kind of
- * its owner ({@link UnitProperties#IDLE_ORDERS}), targeted at the unit's position. A unit without owner, or
- * whose owner has no player slot in the setup, idles as a {@link ControllerKind#NEUTRAL} unit. Whenever issuing or finishing made an order
- * current, the system starts it ({@link OrderBehavior#start}). The update runs the behavior of the current order type; a unit without order
- * type, or whose type has no behavior, does nothing. The standard order system runs no animation program
- * itself; the instruction limit reaches the behaviors through their context.
+ * Issuing an order empties the unit's queue and makes the order current. Queuing appends an order taken from the system's pool of queued orders,
+ * whose size is the order limit of the game ({@link org.fogofwarlabs.sc4j.engine.game.EngineLimits#getOrders()}). Finishing the current order makes
+ * the first queued order current, or, with an empty queue, the idle order of the unit's type ({@link UnitProperties#IDLE_ORDER}), targeted at the
+ * unit's position, whoever owns the unit; a controller that idles its units otherwise issues its own orders. Whenever issuing or finishing made an
+ * order current, the system starts it ({@link OrderBehavior#start}). The update runs the behavior of the current order type; a unit without order
+ * type, or whose type has no behavior, does nothing. The standard order system runs no animation program itself; the instruction limit reaches the
+ * behaviors through their context.
  * <p>
  * As a phase, the system updates every allocated unit of the pool in ascending slot order, with the phase instruction limit of the constructor; a
  * unit freed during the phase before its turn is skipped, a unit allocated during the phase in a later slot is updated in it.
@@ -96,7 +91,6 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, Snapsh
     private @Nullable OrderRegistry<OrderBehavior<OrderContext, Unit>> behaviors;
     private @Nullable Context context;
     private @Nullable TypeTable<UnitType> unitTypes;
-    private @NotNull ControllerKind @NotNull [] controllerKinds;
     private @Nullable QueuedOrder firstFreeOrder;
     private int freeOrderCount;
 
@@ -125,7 +119,6 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, Snapsh
         this.behaviors       = null;
         this.context         = null;
         this.unitTypes       = null;
-        this.controllerKinds = new ControllerKind[0];
         this.firstFreeOrder  = null;
         this.freeOrderCount  = 0;
     }
@@ -146,17 +139,17 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, Snapsh
     }
 
     /**
-     * Returns the order a unit idles with: the idle order of its type for the controller kind of its owner.
+     * Returns the order a unit idles with: the idle order of its type.
      *
      * @param unit the unit
-     * @return the idle order type, or {@code null} if the unit has no type or its type has no idle order for that kind
+     * @return the idle order type, or {@code null} if the unit has no type or its type has no idle order
      * @throws IllegalStateException if the system is not attached
      */
     public @Nullable OrderType getIdleOrder(@NotNull Unit unit) {
         TypeTable<UnitType> attachedUnitTypes = requireAttached(this.unitTypes);
         UnitType type = unit.getType();
 
-        return type != null ? attachedUnitTypes.get(UnitProperties.IDLE_ORDERS, type, this.getControllerKind(unit.getOwner())) : null;
+        return type != null ? attachedUnitTypes.get(UnitProperties.IDLE_ORDER, type) : null;
     }
 
 
@@ -164,8 +157,7 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, Snapsh
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
      * Creates the behavior registry over the order types of the content, calls the registration once with the game (whose hooks and systems a
-     * behavior may keep) and freezes the registry; binds the unit type table, reads the controller kind of each player slot of the setup and
-     * fills the pool with the game's order limit of queued orders.
+     * behavior may keep) and freezes the registry; binds the unit type table and fills the pool with the game's order limit of queued orders.
      *
      * @param game the game
      */
@@ -181,15 +173,6 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, Snapsh
         this.behaviors       = registry;
         this.context         = new Context(game);
         this.unitTypes       = game.getContent().getTable(UnitType.KIND);
-        this.controllerKinds = new ControllerKind[game.getPlayerCount()];
-
-        Arrays.fill(this.controllerKinds, ControllerKind.NEUTRAL);
-
-        for (PlayerSlot slot : game.getPlayers()) {
-            if (slot.getSlotIndex() < this.controllerKinds.length) {
-                this.controllerKinds[slot.getSlotIndex()] = slot.getControllerKind();
-            }
-        }
 
         this.firstFreeOrder = null;
         this.freeOrderCount = 0;
@@ -496,9 +479,5 @@ public final class StandardOrderSystem implements OrderSystem, TickPhase, Snapsh
 
         this.firstFreeOrder = order;
         this.freeOrderCount++;
-    }
-
-    private @NotNull ControllerKind getControllerKind(@Nullable Player owner) {
-        return owner != null && owner.getIndex() < this.controllerKinds.length ? this.controllerKinds[owner.getIndex()] : ControllerKind.NEUTRAL;
     }
 }

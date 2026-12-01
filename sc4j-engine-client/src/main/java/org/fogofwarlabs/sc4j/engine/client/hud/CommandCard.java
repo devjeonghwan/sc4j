@@ -11,6 +11,8 @@ import org.fogofwarlabs.sc4j.engine.client.skin.ButtonStyle;
 import org.fogofwarlabs.sc4j.engine.client.skin.HudSkin;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
+import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
+import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
@@ -24,7 +26,7 @@ import java.util.function.Function;
 /**
  * Shows the command buttons of the selection in a HUD rectangle: the engine default command card. The buttons fill a grid of a fixed column count row
  * by row; each shows its label, and the hovered button shows a {@link Tooltip} in the skin's tooltip box over the card's top edge, above the
- * button: its label, the cost of its action ({@link CommandAction#getCost}, {@link CommandAction#getSupplyCost}) and, while the action is
+ * button: its label, the cost of its action ({@link CommandAction#getCost}, {@link CommandAction#getCapacityCost}) and, while the action is
  * refused ({@link CommandAction#findRefusal}), why, or else what its result will wait for ({@link CommandAction#findWarning}).
  * A left press on a button runs its action through the {@link CommandTranslator} (Shift held queues it), the same as its hotkey, which
  * {@link #setButtons} binds in the translator's key bindings; the translator refuses a refused action. The pending targeted action's button is
@@ -49,7 +51,7 @@ public final class CommandCard extends HudBlock {
     private final @NotNull Font font;
     private final @NotNull Function<UnitType, String> typeNames;
     private final @NotNull Function<ResourceKind, String> resourceNames;
-    private final @NotNull String supplyName;
+    private final @NotNull Function<CapacityKind, String> capacityNames;
     private final int columns;
     private final int rows;
 
@@ -67,7 +69,7 @@ public final class CommandCard extends HudBlock {
      * @param font          the font of the labels and the tooltip
      * @param typeNames     the shown name of each unit type, for the refusals that name one
      * @param resourceNames the shown name of each resource kind, for the costs and the refusals
-     * @param supplyName    the shown name of the supply
+     * @param capacityNames the shown name of each capacity kind, for the costs and the refusals
      * @param columns       the number of button columns
      * @param rows          the number of button rows
      * @throws IllegalArgumentException if a count is not positive
@@ -76,7 +78,7 @@ public final class CommandCard extends HudBlock {
                        @NotNull Font font,
                        @NotNull Function<UnitType, String> typeNames,
                        @NotNull Function<ResourceKind, String> resourceNames,
-                       @NotNull String supplyName,
+                       @NotNull Function<CapacityKind, String> capacityNames,
                        int columns,
                        int rows) {
         if (columns <= 0 || rows <= 0) {
@@ -87,7 +89,7 @@ public final class CommandCard extends HudBlock {
         this.font          = font;
         this.typeNames     = typeNames;
         this.resourceNames = resourceNames;
-        this.supplyName    = supplyName;
+        this.capacityNames = capacityNames;
         this.columns       = columns;
         this.rows          = rows;
 
@@ -236,9 +238,9 @@ public final class CommandCard extends HudBlock {
                                  : null;
 
         if (refusal != null) {
-            shown.addLine(refusal.describe(this.typeNames, this.resourceNames, this.supplyName), REFUSAL_COLOR);
+            shown.addLine(refusal.describe(this.typeNames, this.resourceNames, this.capacityNames), REFUSAL_COLOR);
         } else if (warning != null) {
-            shown.addLine(warning.describe(this.typeNames, this.resourceNames, this.supplyName), WARNING_COLOR);
+            shown.addLine(warning.describe(this.typeNames, this.resourceNames, this.capacityNames), WARNING_COLOR);
         }
 
         shown.draw(canvas, this.getSkin(), buttonX, this.getY());
@@ -261,12 +263,14 @@ public final class CommandCard extends HudBlock {
             text.append(cost.getAmount(index)).append(' ').append(this.resourceNames.apply(cost.getKind(index)));
         }
 
-        if (action.getSupplyCost() > 0) {
+        TypeAmounts<CapacityKind> capacityCost = action.getCapacityCost();
+
+        for (int index = 0; index < capacityCost.getCount(); index++) {
             if (!text.isEmpty()) {
                 text.append(COST_SEPARATOR);
             }
 
-            text.append(action.getSupplyCost()).append(' ').append(this.supplyName);
+            text.append(capacityCost.getAmount(index)).append(' ').append(this.capacityNames.apply(capacityCost.getType(index)));
         }
 
         return text;

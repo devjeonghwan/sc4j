@@ -12,7 +12,7 @@ import org.jetbrains.annotations.NotNull;
  * <ul>
  *     <li>{@link #ALWAYS} holds; {@link #NEVER} does not.</li>
  *     <li>{@link #ELAPSED_TICKS}: the game's tick counter compares with the amount.</li>
- *     <li>{@link #UNIT_COUNT}: the number of the player's units of the unit type and trait (any if absent) in the area (the whole map if absent)
+ *     <li>{@link #UNIT_COUNT}: the number of the player's units of the unit type and tag (any if absent) in the area (the whole map if absent)
  *     compares with the amount ({@link StandardTriggerContext#countUnits}).</li>
  *     <li>{@link #OPPONENTS_DEFEATED}: every opponent of the player lost ({@link StandardTriggerContext#isEveryOpponentDefeated}).</li>
  *     <li>{@link #TIMER}: the ticks the timer still counts down compare with the amount.</li>
@@ -76,7 +76,7 @@ public final class StandardTriggerConditionUtils {
         Player player = condition.getPlayer().resolve(context);
 
         return player != null &&
-               condition.getComparison().test(context.countUnits(player, condition.getUnitType(), condition.getUnitTrait(), condition.getArea()),
+               condition.getComparison().test(context.countUnits(player, condition.getUnitType(), condition.getUnitTag(), condition.getArea()),
                                               condition.getAmount());
     }
 

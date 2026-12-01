@@ -5,8 +5,8 @@ import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
@@ -31,6 +31,7 @@ final class StandardTriggerSystemTest {
     private static final int MOD_CONDITION = StandardTriggerConditionUtils.TYPE_COUNT;
     private static final int MOD_ACTION = StandardTriggerActionUtils.TYPE_COUNT;
     private static final int HOLDING_AMOUNT = 2;
+    private static final int MOUNT_COUNT = 1;
 
     private final @NotNull UnitType tower;
     private final @NotNull UnitType soldier;
@@ -228,10 +229,10 @@ final class StandardTriggerSystemTest {
                 .addHook(StandardTriggerSystem.OUTCOME, context -> (player, outcome) -> this.events.add("outcome " + player.getIndex() + " " + outcome))
                 .addTickPhase(TriggerSystem.KEY);
 
-        StandardCombatSystem.addColumns(builder);
+        StandardCombatSystem.addColumns(builder, MOUNT_COUNT);
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
         builder.getContent().register(this.tower, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 100)
-                                                                                             .add(UnitProperties.TRAITS, UnitTrait.BUILDING)
+                                                                                             .add(UnitProperties.TAGS, UnitTag.STRUCTURE)
                                                                                              .build());
         builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 10).build());
 

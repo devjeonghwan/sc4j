@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.trigger;
 
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -19,7 +19,7 @@ public final class ConditionRecord {
 
         private @NotNull PlayerSelector player;
         private @Nullable UnitType unitType;
-        private @Nullable UnitTrait unitTrait;
+        private @Nullable UnitTag unitTag;
         private @Nullable TriggerArea area;
         private @Nullable ResourceKind resourceKind;
         private @NotNull Comparison comparison;
@@ -37,7 +37,7 @@ public final class ConditionRecord {
 
             this.player       = PlayerSelector.CURRENT;
             this.unitType     = null;
-            this.unitTrait    = null;
+            this.unitTag      = null;
             this.area         = null;
             this.resourceKind = null;
             this.comparison   = Comparison.AT_LEAST;
@@ -70,13 +70,13 @@ public final class ConditionRecord {
         }
 
         /**
-         * Sets the trait the counted units' type must have.
+         * Sets the tag the counted units' type must have.
          *
-         * @param unitTrait the trait, or {@code null} for any
+         * @param unitTag the tag, or {@code null} for any
          * @return this instance for chaining
          */
-        public @NotNull Builder setUnitTrait(@Nullable UnitTrait unitTrait) {
-            this.unitTrait = unitTrait;
+        public @NotNull Builder setUnitTag(@Nullable UnitTag unitTag) {
+            this.unitTag = unitTag;
 
             return this;
         }
@@ -154,7 +154,7 @@ public final class ConditionRecord {
     private final int type;
     private final @NotNull PlayerSelector player;
     private final @Nullable UnitType unitType;
-    private final @Nullable UnitTrait unitTrait;
+    private final @Nullable UnitTag unitTag;
     private final @Nullable TriggerArea area;
     private final @Nullable ResourceKind resourceKind;
     private final @NotNull Comparison comparison;
@@ -165,7 +165,7 @@ public final class ConditionRecord {
         this.type         = builder.type;
         this.player       = builder.player;
         this.unitType     = builder.unitType;
-        this.unitTrait    = builder.unitTrait;
+        this.unitTag      = builder.unitTag;
         this.area         = builder.area;
         this.resourceKind = builder.resourceKind;
         this.comparison   = builder.comparison;
@@ -195,10 +195,10 @@ public final class ConditionRecord {
     }
 
     /**
-     * @return the trait the counted units' type must have, or {@code null} for any
+     * @return the tag the counted units' type must have, or {@code null} for any
      */
-    public @Nullable UnitTrait getUnitTrait() {
-        return this.unitTrait;
+    public @Nullable UnitTag getUnitTag() {
+        return this.unitTag;
     }
 
     /**

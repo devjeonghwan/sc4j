@@ -8,7 +8,8 @@ import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
-import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
+import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
+import org.fogofwarlabs.sc4j.engine.content.value.Footprint;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -18,7 +19,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -73,31 +73,57 @@ final class PackContentTest {
         TypeDefinition<Faction> valley = definition.getDefinition(content.require(Faction.KIND, ContentId.of("test", "valley")));
         TypeDefinition<WeaponType> sling = definition.getDefinition(definition.getTypes(WeaponType.KIND).get(1));
         TypeDefinition<UpgradeType> sharpeningDefinition = definition.getDefinition(sharpening);
-        TypeTable<UnitType> units = GameContent.create(definition, 1).getTable(UnitType.KIND);
+        UnitTag mounted = content.require(UnitTag.KIND, ContentId.of("test", "mounted"));
+        MovementLayer water = content.require(MovementLayer.KIND, ContentId.of("test", "water"));
+        CapacityKind supply = content.require(CapacityKind.KIND, ContentId.of("test", "supply"));
+        TypeDefinition<UnitType> slingerDefinition = definition.getDefinition(content.require(UnitType.KIND, ContentId.of("test", "slinger")));
+        TypeDefinition<WeaponType> fork = definition.getDefinition(definition.getTypes(WeaponType.KIND).get(0));
+        GameContent game = GameContent.create(definition, 1);
+        TypeTable<UnitType> units = game.getTable(UnitType.KIND);
 
         Assertions.assertEquals(List.of("gold", "wood"), content.getTypes(ResourceKind.KIND).stream().map(type -> type.getId().getName()).toList());
         Assertions.assertEquals(List.of("mine", "farmer", "hall", "barn", "slinger"),
                                 content.getTypes(UnitType.KIND).stream().map(type -> type.getId().getName()).toList());
         Assertions.assertEquals(40, farmerDefinition.get(UnitProperties.HIT_POINTS));
-        Assertions.assertEquals(6, units.get(UnitProperties.COLLISION_LEFT, farmer));
+        Assertions.assertEquals(CollisionShape.box(6), units.get(UnitProperties.COLLISION, farmer));
         Assertions.assertEquals(50, units.get(UnitProperties.COST, farmer, gold));
-        Assertions.assertSame(idle, units.get(UnitProperties.IDLE_ORDERS, farmer, ControllerKind.COMPUTER));
-        Assertions.assertNull(units.get(UnitProperties.IDLE_ORDERS, farmer, ControllerKind.NEUTRAL));
-        Assertions.assertEquals(Set.of(UnitTrait.WORKER), farmerDefinition.get(UnitProperties.TRAITS));
-        Assertions.assertEquals(29, mineDefinition.get(UnitProperties.COLLISION_DOWN));
+        Assertions.assertEquals(1, units.get(UnitProperties.CAPACITY_USED, farmer, supply));
+        Assertions.assertSame(idle, units.get(UnitProperties.IDLE_ORDER, farmer));
+        Assertions.assertEquals(Set.of(UnitTag.WORKER), farmerDefinition.get(UnitProperties.TAGS));
+        Assertions.assertEquals(CollisionShape.box(31, 30, 32, 29), mineDefinition.get(UnitProperties.COLLISION));
+        Assertions.assertEquals(Footprint.of(2, 2), mineDefinition.get(UnitProperties.FOOTPRINT));
+        Assertions.assertEquals(Set.of(UnitTag.STRUCTURE, UnitTag.RESOURCE_CONTAINER), mineDefinition.get(UnitProperties.TAGS));
         Assertions.assertEquals(50, units.get(UnitProperties.COST, hall, wood));
-        Assertions.assertTrue(units.has(UnitProperties.TRAITS, hall, UnitTrait.RESOURCE_DEPOT));
+        Assertions.assertEquals(10, units.get(UnitProperties.CAPACITY_PROVIDED, hall, supply));
+        Assertions.assertTrue(units.has(UnitProperties.TAGS, hall, UnitTag.RESOURCE_DEPOT));
+        Assertions.assertTrue(definition.getDefinition(supply).get(CapacityKindProperties.PER_FACTION));
+        Assertions.assertEquals(8, game.getTable(ResourceKind.KIND).get(ResourceKindProperties.GATHER_AMOUNT, gold));
+        Assertions.assertEquals(24, game.getTable(ResourceKind.KIND).get(ResourceKindProperties.GATHER_TIME, gold));
+        Assertions.assertEquals(1, game.getTable(ResourceKind.KIND).get(ResourceKindProperties.GATHER_AMOUNT, wood));
+        Assertions.assertFalse(game.getTable(MovementLayer.KIND).get(MovementLayerProperties.COLLISION, water));
+        Assertions.assertTrue(game.getTable(MovementLayer.KIND).get(MovementLayerProperties.PATHING, water));
+        Assertions.assertEquals(UnitTag.getEngineTags().size(), definition.getTypes(UnitTag.KIND).indexOf(mounted));
         Assertions.assertSame(farmer, valley.get(FactionProperties.WORKER));
         Assertions.assertSame(hall, valley.get(FactionProperties.TOWN_HALL));
+        Assertions.assertSame(content.require(UnitType.KIND, ContentId.of("test", "barn")), valley.get(FactionProperties.CAPACITY_PROVIDER));
         Assertions.assertEquals(List.of(farmer, farmer), valley.get(FactionProperties.START_UNITS));
+        Assertions.assertEquals(Set.of(MovementLayer.GROUND), fork.get(WeaponProperties.TARGETS).getLayers());
+        Assertions.assertEquals(Set.of(mounted), fork.get(WeaponProperties.TARGETS).getExcludedTags());
         Assertions.assertEquals(2, sling.get(WeaponProperties.DAMAGE_FACTOR));
         Assertions.assertFalse(sling.get(WeaponProperties.HOMING));
-        Assertions.assertEquals(12, sling.get(WeaponProperties.SPLASH_OUTER_RADIUS));
-        Assertions.assertEquals(Set.of(WeaponTarget.GROUND), sling.get(WeaponProperties.TARGETS));
+        Assertions.assertEquals(3, sling.get(WeaponProperties.SPLASH).getRingCount());
+        Assertions.assertEquals(12, sling.get(WeaponProperties.SPLASH).getRadius(2));
+        Assertions.assertEquals(50, sling.get(WeaponProperties.SPLASH).getPercent(1));
+        Assertions.assertEquals(Set.of(MovementLayer.GROUND), sling.get(WeaponProperties.TARGETS).getLayers());
         Assertions.assertSame(definition.getTypes(MotionProfile.KIND).get(1), sling.get(WeaponProperties.PROJECTILE));
-        Assertions.assertSame(sharpening, sling.get(WeaponProperties.UPGRADE));
+        Assertions.assertEquals(Set.of(mounted), slingerDefinition.get(UnitProperties.TAGS));
+        Assertions.assertEquals(2, slingerDefinition.get(UnitProperties.WEAPONS).size());
+        Assertions.assertNull(slingerDefinition.get(UnitProperties.WEAPONS).get(0).getTargets());
+        Assertions.assertEquals(Set.of(water), slingerDefinition.get(UnitProperties.WEAPONS).get(1).getTargets().getLayers());
         Assertions.assertEquals(3, sharpeningDefinition.get(UpgradeProperties.MAXIMUM_LEVEL));
-        Assertions.assertEquals(100, sharpeningDefinition.get(UpgradeProperties.BASE_COST).getAmount(gold));
+        Assertions.assertEquals(100, sharpeningDefinition.get(UpgradeProperties.COST).getAmount(gold, 1));
+        Assertions.assertEquals(150, sharpeningDefinition.get(UpgradeProperties.COST).getAmount(gold, 2));
+        Assertions.assertEquals(720, sharpeningDefinition.get(UpgradeProperties.TIME).getValue(2));
         Assertions.assertTrue(definition.getDefinition(content.require(OrderType.KIND, ContentId.of("test", "guard"))).get(OrderProperties.QUEUEABLE));
         Assertions.assertEquals(400, definition.getDefinition(content.require(TechType.KIND, ContentId.of("test", "stilts")))
                                                .get(TechProperties.RESEARCH_TIME));
@@ -139,7 +165,7 @@ final class PackContentTest {
         PackContent content;
 
         Files.writeString(directory.resolve(PackManifest.FILE_NAME), CONTENT_MANIFEST);
-        Files.writeString(directory.resolve("content.json"), "{\"format\": 1, \"units\": {\"guard\": {\"idleOrders\": {\"computer\": \"patrol\"}}}}");
+        Files.writeString(directory.resolve("content.json"), "{\"format\": 1, \"units\": {\"guard\": {\"idleOrder\": \"patrol\"}}}");
 
         try (StandardPack pack = StandardPack.open(directory)) {
             content = pack.readContent(registry);
@@ -147,7 +173,7 @@ final class PackContentTest {
 
         UnitType guard = content.require(UnitType.KIND, ContentId.of("test", "guard"));
 
-        Assertions.assertEquals(Map.of(ControllerKind.COMPUTER, patrol), content.getDefinition(guard).get(UnitProperties.IDLE_ORDERS));
+        Assertions.assertSame(patrol, content.getDefinition(guard).get(UnitProperties.IDLE_ORDER));
     }
 
     @Test
@@ -156,8 +182,9 @@ final class PackContentTest {
         this.assertBroken(directory.resolve("kind"), "{\"format\": 1, \"races\": {}}", "races");
         this.assertBroken(directory.resolve("library"), "{\"format\": 1, \"animationSets\": {}}", "animationSets");
         this.assertBroken(directory.resolve("id"), "{\"format\": 1, \"units\": {\"a\": {\"faction\": \"elves\"}}}", "elves");
-        this.assertBroken(directory.resolve("order"), "{\"format\": 1, \"units\": {\"a\": {\"idleOrders\": {\"human\": \"dance\"}}}}", "dance");
-        this.assertBroken(directory.resolve("trait"), "{\"format\": 1, \"units\": {\"a\": {\"traits\": [\"giant\"]}}}", "giant");
+        this.assertBroken(directory.resolve("order"), "{\"format\": 1, \"units\": {\"a\": {\"idleOrder\": \"dance\"}}}", "dance");
+        this.assertBroken(directory.resolve("tag"), "{\"format\": 1, \"units\": {\"a\": {\"tags\": [\"giant\"]}}}", "giant");
+        this.assertBroken(directory.resolve("layer"), "{\"format\": 1, \"weapons\": {\"a\": {\"targets\": {\"layers\": [\"lava\"]}}}}", "lava");
         this.assertBroken(directory.resolve("value"), "{\"format\": 1, \"units\": {\"a\": {\"hitPoints\": \"many\"}}}", "units.a.hitPoints");
         this.assertBroken(directory.resolve("condition"),
                           "{\"format\": 1, \"units\": {\"a\": {}}, \"requirements\": {\"a\": [{\"actor\": \"a\", \"completed\": \"a\"}]}}",

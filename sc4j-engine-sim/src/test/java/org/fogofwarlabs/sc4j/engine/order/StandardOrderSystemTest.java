@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Tests the engine default order system in an engine-only game: issued orders become current with their target, queued orders follow in
- * order from a bounded pool, a finished order with an empty queue becomes the idle order of the owner's controller kind, and the update runs
+ * order from a bounded pool, a finished order with an empty queue becomes the idle order of the unit type for every owner, and the update runs
  * the behavior of the current order type.
  */
 final class StandardOrderSystemTest {
@@ -27,7 +27,6 @@ final class StandardOrderSystemTest {
     private final @NotNull OrderType move;
     private final @NotNull OrderType stop;
     private final @NotNull OrderType guard;
-    private final @NotNull OrderType hunt;
     private final @NotNull UnitType soldier;
 
     private int moveUpdates;
@@ -37,7 +36,6 @@ final class StandardOrderSystemTest {
         this.move    = new OrderType(ContentId.of("test", "move"));
         this.stop    = new OrderType(ContentId.of("test", "stop"));
         this.guard   = new OrderType(ContentId.of("test", "guard"));
-        this.hunt    = new OrderType(ContentId.of("test", "hunt"));
         this.soldier = new UnitType(ContentId.of("test", "soldier"));
 
         this.moveUpdates          = 0;
@@ -97,7 +95,7 @@ final class StandardOrderSystemTest {
     }
 
     @Test
-    void finished_orders_return_to_the_idle_order_of_the_owner_controller_kind() {
+    void finished_orders_return_to_the_idle_order_of_the_unit_type_for_every_owner() {
         Game game = this.createGame();
         OrderSystem orders = game.getOrders();
         Unit human = this.createUnit(game, HUMAN_PLAYER);
@@ -112,7 +110,7 @@ final class StandardOrderSystemTest {
         Assertions.assertEquals(11, human.getOrderTargetX());
         Assertions.assertEquals(12, human.getOrderTargetY());
         Assertions.assertNull(human.getOrderTargetUnit());
-        Assertions.assertSame(this.hunt, computer.getOrderType());
+        Assertions.assertSame(this.guard, computer.getOrderType());
     }
 
     @Test
@@ -155,10 +153,7 @@ final class StandardOrderSystemTest {
         builder.getContent().register(this.move);
         builder.getContent().register(this.stop);
         builder.getContent().register(this.guard);
-        builder.getContent().register(this.hunt);
-        builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.guard)
-                                                                                               .put(UnitProperties.IDLE_ORDERS, ControllerKind.COMPUTER, this.hunt)
-                                                                                               .build());
+        builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.IDLE_ORDER, this.guard).build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
                 .addPlayer(new PlayerSlot(HUMAN_PLAYER, ControllerKind.HUMAN, 0, 0, null))

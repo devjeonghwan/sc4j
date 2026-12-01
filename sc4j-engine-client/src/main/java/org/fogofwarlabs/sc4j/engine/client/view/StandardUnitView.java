@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
-import org.fogofwarlabs.sc4j.engine.content.combat.DamageLayer;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
@@ -20,6 +19,8 @@ import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
+import org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer;
+import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -30,14 +31,14 @@ import java.util.List;
  * Reads the state of one engine unit for the client: the engine default {@link UnitView}. Position, owner, type, hit points, order, heading and
  * motion come from the engine {@link Unit} fields (the heading converted from the movement system's directions to the world directions), the bounds
  * from the game's {@link UnitBounds}, the full hit points and armour from the engine unit type table, the damage layers from the game content
- * ({@link org.fogofwarlabs.sc4j.engine.content.table.GameContent#getDamageLayers}) and the weapon damage from the weapon type table; hit points and
- * layer points are converted from the combat system's fixed-point unit to whole points, a started point counted as whole. The unit attacks while its
- * order's target unit is an enemy it can attack within range of the game's {@link CombatSystem}; its construction progress comes from the remaining
+ * ({@link org.fogofwarlabs.sc4j.engine.rules.RuleSet#getDamageLayers}) and the weapon damage from the weapon type table; hit points and layer points
+ * are converted from the combat system's fixed-point unit to whole points, a started point counted as whole. The unit attacks while its order's
+ * target unit is an enemy it can attack within range of the game's {@link CombatSystem}; its construction progress comes from the remaining
  * construction time of the {@link StandardProductionSystem} and its type's build time (another production system reports a unit under construction as
- * just placed), its queue from the game's production system and the progress of the queue's front entry, whether it waits for supply, its rally point
- * and whether it blocks a building's placement from the {@link StandardProductionSystem}, its kill count from the {@link StandardCombatSystem}, and
- * the resources it holds or carries from the game's {@link HarvestSystem}. The values are read from the unit at each call, so one view stays current
- * while the game runs.
+ * just placed), its queue from the game's production system and the progress of the queue's front entry, whether it waits for capacity, its rally
+ * point and whether it blocks a building's placement from the {@link StandardProductionSystem}, its kill count from the {@link StandardCombatSystem},
+ * and the resources it holds or carries from the game's {@link HarvestSystem}. The values are read from the unit at each call, so one view stays
+ * current while the game runs.
  */
 public final class StandardUnitView implements UnitView {
     private final @NotNull Game game;
@@ -166,7 +167,7 @@ public final class StandardUnitView implements UnitView {
 
     /**
      * Returns the number of damage layers of the unit, for a bar each: the layers of its type in chain order
-     * ({@link org.fogofwarlabs.sc4j.engine.content.combat.DamageLayer}).
+     * ({@link org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer}).
      *
      * @return the number of damage layers, {@code 0} for a free pool slot
      */
@@ -174,7 +175,7 @@ public final class StandardUnitView implements UnitView {
     public int getDamageLayerCount() {
         UnitType type = this.unit.getType();
 
-        return type != null ? this.game.getContent().getDamageLayers(type).size() : 0;
+        return type != null ? this.game.getContent().getDefinition().getRules().getDamageLayers(type).size() : 0;
     }
 
     /**
@@ -198,7 +199,7 @@ public final class StandardUnitView implements UnitView {
      */
     @Override
     public int getDamageLayerPoints(int layer) {
-        return this.toWholePoints(this.getDamageLayer(layer).getPoints(this.unit));
+        return this.toWholePoints(this.getDamageLayer(layer).getPoints(this.game, this.unit));
     }
 
     /**
@@ -210,12 +211,12 @@ public final class StandardUnitView implements UnitView {
      */
     @Override
     public int getMaximumDamageLayerPoints(int layer) {
-        return this.toWholePoints(this.getDamageLayer(layer).getMaximumPoints(this.unit));
+        return this.toWholePoints(this.getDamageLayer(layer).getMaximumPoints(this.game, this.unit));
     }
 
     private @NotNull DamageLayer getDamageLayer(int layer) {
         UnitType type = this.unit.getType();
-        List<DamageLayer> layers = type != null ? this.game.getContent().getDamageLayers(type) : List.of();
+        List<DamageLayer> layers = type != null ? this.game.getContent().getDefinition().getRules().getDamageLayers(type) : List.of();
 
         if (layer < 0 || layer >= layers.size()) {
             throw Exceptions.newIndexOutOfBoundsException("No damage layer {0}; the unit has {1}.", layer, layers.size());
@@ -293,7 +294,7 @@ public final class StandardUnitView implements UnitView {
     }
 
     /**
-     * Returns the damage of one attack of the unit's weapon (its ground weapon, else its air weapon), for the selection panel.
+     * Returns the damage of one attack of the unit's weapon (the weapon of its type's first mount), for the selection panel.
      *
      * @return the damage of the weapon in the weapon type table, {@code 0} for a free pool slot or a type without weapon
      */
@@ -305,13 +306,9 @@ public final class StandardUnitView implements UnitView {
             return 0;
         }
 
-        WeaponType weapon = this.unitTypes.get(UnitProperties.GROUND_WEAPON, type);
+        List<WeaponMount> mounts = this.unitTypes.get(UnitProperties.WEAPONS, type);
 
-        if (weapon == null) {
-            weapon = this.unitTypes.get(UnitProperties.AIR_WEAPON, type);
-        }
-
-        return weapon != null ? this.game.getContent().getTable(WeaponType.KIND).get(WeaponProperties.DAMAGE, weapon) : 0;
+        return !mounts.isEmpty() ? this.game.getContent().getTable(WeaponType.KIND).get(WeaponProperties.DAMAGE, mounts.get(0).getWeapon()) : 0;
     }
 
     /**
@@ -407,15 +404,15 @@ public final class StandardUnitView implements UnitView {
     }
 
     /**
-     * Returns whether the front entry of the unit's production queue waits for its owner's supply, for the queue panel and the HUD's notice:
-     * whether the {@link StandardProductionSystem} holds it back for supply ({@link StandardProductionSystem#isWaitingForSupply}).
+     * Returns whether the front entry of the unit's production queue waits for its owner's capacity, for the queue panel and the HUD's notice:
+     * whether the {@link StandardProductionSystem} holds it back for capacity ({@link StandardProductionSystem#isWaitingForCapacity}).
      *
-     * @return {@code true} if the front entry waits for supply, {@code false} otherwise and under another production system
+     * @return {@code true} if the front entry waits for capacity, {@code false} otherwise and under another production system
      */
     @Override
-    public boolean isWaitingForSupply() {
+    public boolean isWaitingForCapacity() {
         return this.game.hasSystem(ProductionSystem.KEY) && this.game.getProduction() instanceof StandardProductionSystem production &&
-               production.isWaitingForSupply(this.unit);
+               production.isWaitingForCapacity(this.unit);
     }
 
     /**

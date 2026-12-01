@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.*;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
+import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
@@ -16,10 +17,14 @@ import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.*;
+import org.fogofwarlabs.sc4j.engine.rules.combat.TargetFilter;
+import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 /**
  * Tests the engine default projectile system in an engine-only game: an attack with a projectile weapon launches a projectile that flies by the
@@ -32,6 +37,8 @@ final class StandardProjectileSystemTest {
     private static final int INSTRUCTION_LIMIT = 0;
     private static final int FRAME_LIMIT = 400;
     private static final int POINT = 1 << StandardCombatSystem.FRACTION_BITS;
+    private static final int MOUNT_COUNT = 1;
+    private static final @NotNull TargetFilter GROUND_TARGETS = new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build();
 
     private static final int ARCHER_HIT_POINTS = 30;
     private static final int ARROW_DAMAGE = 10;
@@ -172,7 +179,7 @@ final class StandardProjectileSystemTest {
                 .addTickPhase(ProjectileSystem.KEY, projectiles -> (StandardProjectileSystem) projectiles)
                 .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
 
-        StandardCombatSystem.addColumns(builder);
+        StandardCombatSystem.addColumns(builder, MOUNT_COUNT);
         builder.getContent().register(this.attack);
         builder.getContent().register(this.guard);
         builder.getContent().register(this.arrowFlight, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, ARROW_SPEED)
@@ -184,11 +191,11 @@ final class StandardProjectileSystemTest {
                                                                                              .set(WeaponProperties.COOLDOWN, ARROW_COOLDOWN)
                                                                                              .set(WeaponProperties.MAXIMUM_RANGE, ARROW_RANGE)
                                                                                              .set(WeaponProperties.PROJECTILE, this.arrowFlight)
-                                                                                             .add(WeaponProperties.TARGETS, WeaponTarget.GROUND)
+                                                                                             .set(WeaponProperties.TARGETS, GROUND_TARGETS)
                                                                                              .build());
         builder.getContent().register(this.archer, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, ARCHER_HIT_POINTS)
-                                                                                              .set(UnitProperties.GROUND_WEAPON, this.bow)
-                                                                                              .put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.guard)
+                                                                                              .set(UnitProperties.WEAPONS, List.of(WeaponMount.of(this.bow)))
+                                                                                              .set(UnitProperties.IDLE_ORDER, this.guard)
                                                                                               .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))

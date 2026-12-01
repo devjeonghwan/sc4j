@@ -2,14 +2,17 @@ package org.fogofwarlabs.sc4j.engine.economy;
 
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.ResourceKindProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
+import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
@@ -26,36 +29,48 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Tests the engine default harvest system with the gather and return behaviors in an engine-only game: a worker carries trips from a container
- * to the drop-off until the container is empty and leaves the game, then takes the next container near it, and idles when none is left.
+ * to the drop-off until the container is empty and leaves the game, then takes the next container near it, and idles when none is left; a trip
+ * takes the gather time and amount of the resource kind unless the worker type names its own amount, and a drop-off may accept only some kinds.
  */
 final class StandardHarvestSystemTest {
     private static final int UNIT_LIMIT = 8;
     private static final int ORDER_LIMIT = 8;
     private static final int GATHER_AMOUNT = 8;
     private static final int GATHER_TIME = 10;
+    private static final int WOOD_GATHER_AMOUNT = 5;
+    private static final int WOOD_GATHER_TIME = 3;
+    private static final int LUMBERJACK_WOOD_AMOUNT = 12;
+    private static final int WOOD_PILE = 100;
+    private static final int MINE_GOLD = 100;
     private static final int REACH = 4;
     private static final int SEARCH_RANGE = 400;
     private static final int FRAME_LIMIT = 3000;
 
     private final @NotNull ResourceKind gold;
+    private final @NotNull ResourceKind wood;
     private final @NotNull MotionProfile walker;
     private final @NotNull OrderType idle;
     private final @NotNull OrderType gather;
     private final @NotNull OrderType returnResources;
     private final @NotNull UnitType hall;
+    private final @NotNull UnitType mill;
     private final @NotNull UnitType mine;
     private final @NotNull UnitType peasant;
+    private final @NotNull UnitType lumberjack;
     private final @NotNull TableUnitBounds bounds;
 
     StandardHarvestSystemTest() {
         this.gold            = new ResourceKind(ContentId.of("test", "gold"));
+        this.wood            = new ResourceKind(ContentId.of("test", "wood"));
         this.walker          = new MotionProfile(ContentId.of("test", "walker"));
         this.idle            = new OrderType(ContentId.of("test", "idle"));
         this.gather          = new OrderType(ContentId.of("test", "gather"));
         this.returnResources = new OrderType(ContentId.of("test", "return"));
         this.hall            = new UnitType(ContentId.of("test", "hall"));
+        this.mill            = new UnitType(ContentId.of("test", "mill"));
         this.mine            = new UnitType(ContentId.of("test", "mine"));
         this.peasant         = new UnitType(ContentId.of("test", "peasant"));
+        this.lumberjack      = new UnitType(ContentId.of("test", "lumberjack"));
         this.bounds          = new TableUnitBounds();
     }
 
@@ -97,12 +112,50 @@ final class StandardHarvestSystemTest {
         Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, game.getPlayer(1), this.mine));
     }
 
+    @Test
+    void trips_take_the_rate_of_the_resource_kind_or_of_the_worker_and_go_to_a_drop_off_that_accepts_the_kind() {
+        Game game = this.createGame();
+        StandardHarvestSystem harvest = (StandardHarvestSystem) game.getModSystem(HarvestSystem.KEY);
+        Unit hallUnit = this.createUnit(game, 0, this.hall, 100, 100);
+        Unit millUnit = this.createUnit(game, 0, this.mill, 300, 100);
+        Unit pile = this.createUnit(game, 1, this.mine, 260, 100);
+        Unit mineUnit = this.createUnit(game, 1, this.mine, 260, 160);
+        Unit peasantUnit = this.createUnit(game, 0, this.peasant, 240, 100);
+        Unit lumberjackUnit = this.createUnit(game, 0, this.lumberjack, 240, 120);
+
+        harvest.setResources(pile, this.wood, WOOD_PILE);
+        harvest.setResources(mineUnit, this.gold, MINE_GOLD);
+
+        Assertions.assertEquals(WOOD_GATHER_TIME, this.countTripTicks(harvest, peasantUnit, pile));
+        Assertions.assertEquals(WOOD_GATHER_AMOUNT, harvest.getCarriedAmount(peasantUnit));
+        Assertions.assertEquals(WOOD_GATHER_TIME, this.countTripTicks(harvest, lumberjackUnit, pile));
+        Assertions.assertEquals(LUMBERJACK_WOOD_AMOUNT, harvest.getCarriedAmount(lumberjackUnit));
+        Assertions.assertEquals(WOOD_PILE - WOOD_GATHER_AMOUNT - LUMBERJACK_WOOD_AMOUNT, harvest.getResourceAmount(pile));
+        Assertions.assertSame(millUnit, harvest.findDropOff(lumberjackUnit));
+        Assertions.assertEquals(LUMBERJACK_WOOD_AMOUNT, harvest.deliver(lumberjackUnit));
+        Assertions.assertEquals(GATHER_TIME, this.countTripTicks(harvest, lumberjackUnit, mineUnit));
+        Assertions.assertEquals(GATHER_AMOUNT, harvest.getCarriedAmount(lumberjackUnit));
+        Assertions.assertSame(hallUnit, harvest.findDropOff(lumberjackUnit));
+    }
+
     private @NotNull Unit createUnit(@NotNull Game game, int player, @NotNull UnitType type, int x, int y) {
         Unit unit = ((StandardProductionSystem) game.getProduction()).createUnit(game.getPlayer(player), type, x, y, 0);
 
         Assertions.assertNotNull(unit);
 
         return unit;
+    }
+
+    private int countTripTicks(@NotNull StandardHarvestSystem harvest, @NotNull Unit worker, @NotNull Unit container) {
+        int ticks = 1;
+
+        while (!harvest.gather(worker, container)) {
+            ticks++;
+
+            Assertions.assertTrue(ticks <= FRAME_LIMIT);
+        }
+
+        return ticks;
     }
 
     private @NotNull Game createGame() {
@@ -112,14 +165,19 @@ final class StandardHarvestSystemTest {
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(EconomySystem.KEY, context -> new StandardEconomySystem())
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
-                .useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(this.bounds, GATHER_AMOUNT, GATHER_TIME, REACH))
+                .useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(this.bounds, REACH))
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
                 .addTickPhase(StandardHarvestSystemTest::updateOrders)
                 .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
 
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
         StandardHarvestSystem.addColumns(builder);
-        builder.getContent().register(this.gold);
+        builder.getContent().register(this.gold, new TypeDefinition.Builder<>(ResourceKind.KIND).set(ResourceKindProperties.GATHER_AMOUNT, GATHER_AMOUNT)
+                                                                                                .set(ResourceKindProperties.GATHER_TIME, GATHER_TIME)
+                                                                                                .build());
+        builder.getContent().register(this.wood, new TypeDefinition.Builder<>(ResourceKind.KIND).set(ResourceKindProperties.GATHER_AMOUNT, WOOD_GATHER_AMOUNT)
+                                                                                                .set(ResourceKindProperties.GATHER_TIME, WOOD_GATHER_TIME)
+                                                                                                .build());
         builder.getContent().register(this.idle);
         builder.getContent().register(this.gather);
         builder.getContent().register(this.returnResources);
@@ -128,16 +186,27 @@ final class StandardHarvestSystemTest {
                                                                                                    .set(MotionProperties.STOPPING_DISTANCE, 2048)
                                                                                                    .set(MotionProperties.TURN_RATE, 40)
                                                                                                    .build());
-        builder.getContent().register(this.hall, this.createBox(16).add(UnitProperties.TRAITS, UnitTrait.BUILDING)
-                                                                   .add(UnitProperties.TRAITS, UnitTrait.RESOURCE_DEPOT)
+        builder.getContent().register(this.hall, this.createBox(16).add(UnitProperties.TAGS, UnitTag.STRUCTURE)
+                                                                   .add(UnitProperties.TAGS, UnitTag.RESOURCE_DEPOT)
                                                                    .set(UnitProperties.HIT_POINTS, 100)
                                                                    .build());
-        builder.getContent().register(this.mine, this.createBox(12).add(UnitProperties.TRAITS, UnitTrait.RESOURCE_CONTAINER).build());
-        builder.getContent().register(this.peasant, this.createBox(4).add(UnitProperties.TRAITS, UnitTrait.WORKER)
+        builder.getContent().register(this.mill, this.createBox(16).add(UnitProperties.TAGS, UnitTag.STRUCTURE)
+                                                                   .add(UnitProperties.TAGS, UnitTag.RESOURCE_DEPOT)
+                                                                   .add(UnitProperties.ACCEPTED_RESOURCES, this.wood)
+                                                                   .set(UnitProperties.HIT_POINTS, 100)
+                                                                   .build());
+        builder.getContent().register(this.mine, this.createBox(12).add(UnitProperties.TAGS, UnitTag.RESOURCE_CONTAINER).build());
+        builder.getContent().register(this.peasant, this.createBox(4).add(UnitProperties.TAGS, UnitTag.WORKER)
                                                                      .set(UnitProperties.MOTION_PROFILE, this.walker)
                                                                      .set(UnitProperties.HIT_POINTS, 10)
-                                                                     .put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.idle)
+                                                                     .set(UnitProperties.IDLE_ORDER, this.idle)
                                                                      .build());
+        builder.getContent().register(this.lumberjack, this.createBox(4).add(UnitProperties.TAGS, UnitTag.WORKER)
+                                                                        .set(UnitProperties.MOTION_PROFILE, this.walker)
+                                                                        .set(UnitProperties.HIT_POINTS, 10)
+                                                                        .set(UnitProperties.GATHER_AMOUNTS, TypeAmounts.of(this.wood, LUMBERJACK_WOOD_AMOUNT))
+                                                                        .set(UnitProperties.IDLE_ORDER, this.idle)
+                                                                        .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
@@ -148,10 +217,7 @@ final class StandardHarvestSystemTest {
     }
 
     private @NotNull TypeDefinition.Builder<UnitType> createBox(int extent) {
-        return new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.COLLISION_LEFT, extent)
-                                                          .set(UnitProperties.COLLISION_UP, extent)
-                                                          .set(UnitProperties.COLLISION_RIGHT, extent)
-                                                          .set(UnitProperties.COLLISION_DOWN, extent);
+        return new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.COLLISION, CollisionShape.box(extent));
     }
 
     private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext, Unit>> behaviors) {

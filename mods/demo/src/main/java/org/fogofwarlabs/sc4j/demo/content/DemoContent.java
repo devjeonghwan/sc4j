@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema;
-import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.DeclarativeRequirements;
+import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.pack.PackContent;
 import org.fogofwarlabs.sc4j.engine.pack.StandardPack;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirements;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.Closeable;
@@ -19,9 +20,9 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Holds the content of the demo: its engine standard data pack, read from the demo's own class loader, the types of the pack's content
- * definitions, the order types among them, and the schema the pack was read with. The two factions are Dawnhold, the valley folk, and Cindermaw, the hill clans; each has a worker, a town hall, a
- * supply building, a production building, a melee and a ranged unit, and both mine gold from neutral gold mines.
+ * Holds the content of the demo: its engine standard data pack, read from the demo's own class loader, the types of the pack's content definitions,
+ * the order types among them, and the schema the pack was read with. The two factions are Dawnhold, the valley folk, and Cindermaw, the hill clans;
+ * each has a worker, a town hall, a supply building, a production building, a melee and a ranged unit, and both mine gold from neutral gold mines.
  */
 public final class DemoContent implements Closeable {
     /**
@@ -40,6 +41,10 @@ public final class DemoContent implements Closeable {
      * The name of the only resource kind in the pack's namespace.
      */
     public static final @NotNull String GOLD = "gold";
+    /**
+     * The name of the only capacity kind in the pack's namespace.
+     */
+    public static final @NotNull String SUPPLY = "supply";
 
     /**
      * Opens the demo's pack in the resources of a class loader and reads its content.
@@ -76,6 +81,7 @@ public final class DemoContent implements Closeable {
     private final @NotNull Faction dawnhold;
     private final @NotNull Faction cindermaw;
     private final @NotNull ResourceKind gold;
+    private final @NotNull CapacityKind supply;
 
     private DemoContent(@NotNull StandardPack pack, @NotNull DemoOrders orders, @NotNull PackContent content, @NotNull ContentSchema schema) {
         this.pack    = pack;
@@ -86,6 +92,7 @@ public final class DemoContent implements Closeable {
         this.dawnhold  = content.require(Faction.KIND, ContentId.of(pack.getNamespace(), DAWNHOLD));
         this.cindermaw = content.require(Faction.KIND, ContentId.of(pack.getNamespace(), CINDERMAW));
         this.gold      = content.require(ResourceKind.KIND, ContentId.of(pack.getNamespace(), GOLD));
+        this.supply    = content.require(CapacityKind.KIND, ContentId.of(pack.getNamespace(), SUPPLY));
     }
 
     /**
@@ -128,6 +135,13 @@ public final class DemoContent implements Closeable {
      */
     public @NotNull Faction getCindermaw() {
         return this.cindermaw;
+    }
+
+    /**
+     * @return the supply, the only capacity kind: the units of a player use it and the town halls and supply buildings provide it
+     */
+    public @NotNull CapacityKind getSupply() {
+        return this.supply;
     }
 
     /**

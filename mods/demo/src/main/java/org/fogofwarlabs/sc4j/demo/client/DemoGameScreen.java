@@ -23,8 +23,8 @@ import org.fogofwarlabs.sc4j.engine.client.world.TerrainColors;
 import org.fogofwarlabs.sc4j.engine.client.world.TilesetLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.UnitSpriteLayer;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -59,7 +59,6 @@ public final class DemoGameScreen implements AutoCloseable {
      */
     public static final long MESSAGE_FADE_MILLISECONDS = 2000;
 
-    private static final @NotNull String SUPPLY_NAME = "Supply";
     private static final @NotNull String MOVING = "Moving";
     private static final @NotNull String ATTACKING = "Attacking";
     private static final @NotNull String ADVANCING = "Advancing";
@@ -109,14 +108,15 @@ public final class DemoGameScreen implements AutoCloseable {
          * Called when the player's input (a click, a selection box, a selection panel cell, a key) changed the selection and units are
          * selected; a selection the game changes (a unit that died) is not reported.
          * <p>
-         * Plays the selection sound of the first unit: a building's knock or a unit's notes.
+         * Plays the selection sound of the first unit: a building's knock (a structure that holds no resources) or a unit's notes.
          *
          * @param units the selected units in selection order, a read-only view that changes with the selection
          */
         @Override
         public void onUnitsSelected(@NotNull List<@NotNull Unit> units) {
             UnitType type = this.view.getUnitView(units.getFirst()).getType();
-            boolean building = type != null && this.unitTypes.has(UnitProperties.TRAITS, type, UnitTrait.BUILDING);
+            boolean building = type != null && this.unitTypes.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) &&
+                               !this.unitTypes.has(UnitProperties.TAGS, type, UnitTag.RESOURCE_CONTAINER);
 
             this.sounds.play(building ? DemoSounds.SELECT_BUILDING : DemoSounds.SELECT);
         }
@@ -136,7 +136,7 @@ public final class DemoGameScreen implements AutoCloseable {
         }
 
         /**
-         * Called when the front entry of a producer of the local player starts waiting for supply ({@link UnitView#isWaitingForSupply}); the
+         * Called when the front entry of a producer of the local player starts waiting for supply ({@link UnitView#isWaitingForCapacity}); the
          * screen calls it once per producer and wait, for at most one producer per update.
          * <p>
          * Plays the refusal sound and shows the message.
@@ -215,9 +215,9 @@ public final class DemoGameScreen implements AutoCloseable {
         this.screen      = new GameScreen(session, view, canvas, capture, demo.getFont(), projection, new TerrainColors(), this.terrain, viewport -> {
             this.units.draw(viewport);
             this.projectiles.draw(viewport);
-        }, DemoClient::getName, SUPPLY_NAME, DemoClient::getName);
+        }, DemoClient::getName, DemoClient::getName, DemoClient::getName);
         this.queuePanel  = new ProductionQueuePanel(view, this.screen.getSelection(), this.screen.getTranslator(), demo.getFont(),
-                                                    DemoClient::getName, SUPPLY_NAME);
+                                                    DemoClient::getName, DemoClient::getName);
         this.commands    = new ConsoleCommandRegistry(PAGE_LINES);
         this.console     = new Console(this.commands, this::addMessage, MESSAGE_LINES);
 
@@ -354,7 +354,7 @@ public final class DemoGameScreen implements AutoCloseable {
             UnitType type = unit.getType();
 
             if (type != null && unit.getOwner() != null && (this.focus == null || unit.getOwner() == this.focus) &&
-                game.getContent().getTable(UnitType.KIND).has(UnitProperties.TRAITS, type, UnitTrait.RESOURCE_DEPOT)) {
+                game.getContent().getTable(UnitType.KIND).has(UnitProperties.TAGS, type, UnitTag.RESOURCE_DEPOT)) {
                 this.screen.getCamera().centerOn(unit.getX(), unit.getY());
 
                 return;

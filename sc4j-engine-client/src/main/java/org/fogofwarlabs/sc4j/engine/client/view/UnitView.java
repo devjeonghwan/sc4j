@@ -83,7 +83,7 @@ public interface UnitView {
 
     /**
      * Returns the number of damage layers of the unit, for a bar each: the layers of its type in chain order
-     * ({@link org.fogofwarlabs.sc4j.engine.content.combat.DamageLayer}). The default has none.
+     * ({@link org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer}). The default has none.
      *
      * @return the number of damage layers, {@code 0} for a free pool slot
      */
@@ -175,7 +175,7 @@ public interface UnitView {
     }
 
     /**
-     * Returns the damage of one attack of the unit's weapon (its ground weapon, else its air weapon), for the selection panel. The default has
+     * Returns the damage of one attack of the unit's weapon (the weapon of its type's first mount), for the selection panel. The default has
      * no weapon.
      *
      * @return the damage, {@code 0} without weapon
@@ -232,12 +232,12 @@ public interface UnitView {
     }
 
     /**
-     * Returns whether the front entry of the unit's production queue waits for its owner's supply, for the queue panel and the HUD's notice.
+     * Returns whether the front entry of the unit's production queue waits for its owner's capacity, for the queue panel and the HUD's notice.
      * The default has no queue.
      *
-     * @return {@code true} if the front entry waits for supply, {@code false} otherwise
+     * @return {@code true} if the front entry waits for capacity, {@code false} otherwise
      */
-    default boolean isWaitingForSupply() {
+    default boolean isWaitingForCapacity() {
         return false;
     }
 

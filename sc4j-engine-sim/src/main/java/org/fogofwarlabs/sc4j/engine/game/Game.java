@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem;
-import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.*;
@@ -25,6 +24,7 @@ import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
@@ -48,7 +48,7 @@ import java.util.List;
  * tables, one {@link Player} per player slot of the content, the unit, sprite, image and projectile pools with their columns
  * (empty for a kind the mod pools itself), the systems in registration order, the hooks in registration order, the tick
  * phases, the tick runner, then the attach of every system in registration order, the attach of every hook that is a system
- * in registration order, the definition's initializers in registration order, and last the sealing of the stat modifiers.
+ * in registration order, and last the definition's initializers in registration order.
  * <p>
  * The engine systems a mod may register under their keys ({@link MovementSystem#KEY}, {@link PathfindingSystem#KEY} and the
  * others of the getters below) are resolved once, when the game is created, into fields of the game; a system keeps what it
@@ -67,9 +67,9 @@ import java.util.List;
 public final class Game implements SnapshotContributor {
     /**
      * Creates a {@link Game} instance from a definition and a setup, in the order of the class description, attaches its systems and
-     * hooks, runs the definition's initializers ({@link GameInitializer}) in registration order inside an active random range and seals the
-     * content. The setup or definition is rejected if a phase system is not registered, a player slot index is not below the content's
-     * player count or a definition refers to a type that is not registered in the content.
+     * hooks and runs the definition's initializers ({@link GameInitializer}) in registration order inside an active random range. The setup or
+     * definition is rejected if a phase system is not registered, a player slot index is not below the content's player count or a definition
+     * refers to a type that is not registered in the content.
      *
      * @param definition the definition the mod registered
      * @param setup      the inputs of this game
@@ -83,7 +83,6 @@ public final class Game implements SnapshotContributor {
         game.systems.attach(game);
         game.hooks.attach(game);
         game.runInitializers();
-        game.content.seal();
 
         return game;
     }

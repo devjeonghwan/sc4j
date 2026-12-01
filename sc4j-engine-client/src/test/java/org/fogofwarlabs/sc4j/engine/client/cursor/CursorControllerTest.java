@@ -181,7 +181,7 @@ final class CursorControllerTest {
 
         try (GameScreen screen = new GameScreen(session, skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT), new PointerCapture(), new EmptyFont(),
                                                 new SquareProjection(), new TerrainColors(),
-                                                type -> type.getId().getName(), "supply", type -> type.getId().getName())) {
+                                                type -> type.getId().getName(), kind -> "supply", type -> type.getId().getName())) {
             Assertions.assertEquals(CursorContext.NORMAL, screen.findCursorContext(), "no pointer yet");
 
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));

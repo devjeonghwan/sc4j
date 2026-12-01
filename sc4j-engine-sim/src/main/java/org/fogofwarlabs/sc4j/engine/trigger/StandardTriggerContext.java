@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.trigger;
 
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
@@ -154,16 +154,16 @@ public final class StandardTriggerContext implements TriggerContext {
      *
      * @param player    the owner
      * @param unitType  the unit type, or {@code null} for any
-     * @param unitTrait the trait of the unit type, or {@code null} for any
+     * @param unitTag   the tag of the unit type, or {@code null} for any
      * @param area      the area the unit position lies in, or {@code null} for the whole map
      * @return the number of units
      */
-    public int countUnits(@NotNull Player player, @Nullable UnitType unitType, @Nullable UnitTrait unitTrait, @Nullable TriggerArea area) {
+    public int countUnits(@NotNull Player player, @Nullable UnitType unitType, @Nullable UnitTag unitTag, @Nullable TriggerArea area) {
         EntityPool<Unit> units = this.game.getUnits();
         int count = 0;
 
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            if (this.matches(unit, player, unitType, unitTrait, area)) {
+            if (this.matches(unit, player, unitType, unitTag, area)) {
                 count++;
             }
         }
@@ -177,17 +177,17 @@ public final class StandardTriggerContext implements TriggerContext {
      * @param unit      the unit
      * @param player    the owner
      * @param unitType  the unit type, or {@code null} for any
-     * @param unitTrait the trait of the unit type, or {@code null} for any
+     * @param unitTag   the tag of the unit type, or {@code null} for any
      * @param area      the area the unit position lies in, or {@code null} for the whole map
-     * @return {@code true} if the unit has a type, is owned by the player and matches the type, trait and area, {@code false} otherwise
+     * @return {@code true} if the unit has a type, is owned by the player and matches the type, tag and area, {@code false} otherwise
      */
     public boolean matches(@NotNull Unit unit, @NotNull Player player,
-                           @Nullable UnitType unitType, @Nullable UnitTrait unitTrait, @Nullable TriggerArea area) {
+                           @Nullable UnitType unitType, @Nullable UnitTag unitTag, @Nullable TriggerArea area) {
         UnitType type = unit.getType();
         TypeTable<UnitType> unitTypes = this.game.getContent().getTable(UnitType.KIND);
 
         return type != null && unit.getOwner() == player && (unitType == null || type == unitType) &&
-               (unitTrait == null || unitTypes.has(UnitProperties.TRAITS, type, unitTrait)) &&
+               (unitTag == null || unitTypes.has(UnitProperties.TAGS, type, unitTag)) &&
                (area == null || area.contains(unit.getPositionX(), unit.getPositionY()));
     }
 }

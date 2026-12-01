@@ -1,18 +1,23 @@
 package org.fogofwarlabs.sc4j.engine.content.definition;
 
+import org.fogofwarlabs.sc4j.engine.content.property.AmountsProperty;
+import org.fogofwarlabs.sc4j.engine.content.property.CollisionShapeProperty;
+import org.fogofwarlabs.sc4j.engine.content.property.ConstantProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.CostProperty;
+import org.fogofwarlabs.sc4j.engine.content.property.FootprintProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
-import org.fogofwarlabs.sc4j.engine.content.property.KeyedReferenceProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty;
-import org.fogofwarlabs.sc4j.engine.content.property.TagSetProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
+import org.fogofwarlabs.sc4j.engine.content.property.TypeSetProperty;
+import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
+import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
-import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
-import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
+import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -27,9 +32,14 @@ public final class UnitProperties {
      */
     public static final @NotNull ReferenceProperty<Faction> FACTION = new ReferenceProperty<>("faction", Faction.KIND);
     /**
-     * The motion profile that moves and draws the unit; none by default.
+     * The motion profile that moves the unit; none by default.
      */
     public static final @NotNull ReferenceProperty<MotionProfile> MOTION_PROFILE = new ReferenceProperty<>("motionProfile", MotionProfile.KIND);
+    /**
+     * The movement layer the unit moves on; {@link MovementLayer#GROUND} by default.
+     */
+    public static final @NotNull ReferenceProperty<MovementLayer> MOVEMENT_LAYER = new ReferenceProperty<>("movementLayer", MovementLayer.KIND,
+                                                                                                           MovementLayer.GROUND);
     /**
      * The maximum hit points, in the hit point unit of the mod.
      */
@@ -39,25 +49,17 @@ public final class UnitProperties {
      */
     public static final @NotNull IntProperty ARMOR = new IntProperty("armor");
     /**
-     * The upgrade that raises the armor; none by default.
-     */
-    public static final @NotNull ReferenceProperty<UpgradeType> ARMOR_UPGRADE = new ReferenceProperty<>("armorUpgrade", UpgradeType.KIND);
-    /**
      * The sight range, in the distance unit of the mod.
      */
     public static final @NotNull IntProperty SIGHT_RANGE = new IntProperty("sightRange");
     /**
-     * The range in which the unit picks targets by itself, in the distance unit of the mod.
+     * The range in which the unit picks targets by itself, in world units.
      */
     public static final @NotNull IntProperty TARGET_ACQUISITION_RANGE = new IntProperty("targetAcquisitionRange");
     /**
-     * The weapon against ground targets; none by default.
+     * The weapons the unit fires, a constant list of mounts; none by default.
      */
-    public static final @NotNull ReferenceProperty<WeaponType> GROUND_WEAPON = new ReferenceProperty<>("groundWeapon", WeaponType.KIND);
-    /**
-     * The weapon against air targets; none by default.
-     */
-    public static final @NotNull ReferenceProperty<WeaponType> AIR_WEAPON = new ReferenceProperty<>("airWeapon", WeaponType.KIND);
+    public static final @NotNull ConstantProperty<List<WeaponMount>> WEAPONS = new ConstantProperty<>("weapons", List.of(), WeaponMount::readList);
     /**
      * The cost of one unit.
      */
@@ -67,13 +69,13 @@ public final class UnitProperties {
      */
     public static final @NotNull IntProperty BUILD_TIME = new IntProperty("buildTime");
     /**
-     * The supply the unit provides to its owner.
+     * The capacity of each capacity kind the unit provides to its owner once completed.
      */
-    public static final @NotNull IntProperty SUPPLY_PROVIDED = new IntProperty("supplyProvided");
+    public static final @NotNull AmountsProperty<CapacityKind> CAPACITY_PROVIDED = new AmountsProperty<>("capacityProvided", CapacityKind.KIND);
     /**
-     * The supply the unit uses.
+     * The capacity of each capacity kind the unit uses from the time it is queued.
      */
-    public static final @NotNull IntProperty SUPPLY_REQUIRED = new IntProperty("supplyRequired");
+    public static final @NotNull AmountsProperty<CapacityKind> CAPACITY_USED = new AmountsProperty<>("capacityUsed", CapacityKind.KIND);
     /**
      * The transport space the unit takes.
      */
@@ -83,44 +85,36 @@ public final class UnitProperties {
      */
     public static final @NotNull IntProperty SPACE_PROVIDED = new IntProperty("spaceProvided");
     /**
-     * The width of the placement footprint in pixels.
+     * The cells the unit stands on when it is placed on the grid; none by default.
      */
-    public static final @NotNull IntProperty PLACEMENT_WIDTH = new IntProperty("placementWidth");
+    public static final @NotNull FootprintProperty FOOTPRINT = new FootprintProperty("footprint");
     /**
-     * The height of the placement footprint in pixels.
+     * The space the unit takes around its position, in world units; its position alone by default.
      */
-    public static final @NotNull IntProperty PLACEMENT_HEIGHT = new IntProperty("placementHeight");
+    public static final @NotNull CollisionShapeProperty COLLISION = new CollisionShapeProperty("collision");
     /**
-     * The extent of the collision box left of the position, in pixels.
+     * The tags; none by default.
      */
-    public static final @NotNull IntProperty COLLISION_LEFT = new IntProperty("collisionLeft");
+    public static final @NotNull TypeSetProperty<UnitTag> TAGS = new TypeSetProperty<>("tags", UnitTag.KIND);
     /**
-     * The extent of the collision box above the position, in pixels.
+     * The order a unit of the type idles with: the order it starts with once completed and returns to once its orders are done; none by default.
      */
-    public static final @NotNull IntProperty COLLISION_UP = new IntProperty("collisionUp");
+    public static final @NotNull ReferenceProperty<OrderType> IDLE_ORDER = new ReferenceProperty<>("idleOrder", OrderType.KIND);
     /**
-     * The extent of the collision box right of the position, in pixels.
+     * The amount of each resource kind a worker of the type carries from one gathering trip, replacing the amount of the resource kind;
+     * {@code 0} for a kind keeps the amount of the kind.
      */
-    public static final @NotNull IntProperty COLLISION_RIGHT = new IntProperty("collisionRight");
+    public static final @NotNull AmountsProperty<ResourceKind> GATHER_AMOUNTS = new AmountsProperty<>("gatherAmounts", ResourceKind.KIND);
     /**
-     * The extent of the collision box below the position, in pixels.
+     * The resource kinds a resource depot of the type accepts; none accepts every kind.
      */
-    public static final @NotNull IntProperty COLLISION_DOWN = new IntProperty("collisionDown");
-    /**
-     * The traits; none by default.
-     */
-    public static final @NotNull TagSetProperty<UnitTrait> TRAITS = new TagSetProperty<>("traits", UnitTrait.class);
-    /**
-     * The order a unit of the type idles with, by the controller kind of its owner: the order it starts with once completed; none by default.
-     */
-    public static final @NotNull KeyedReferenceProperty<ControllerKind, OrderType> IDLE_ORDERS = new KeyedReferenceProperty<>("idleOrders", ControllerKind.class, OrderType.KIND);
+    public static final @NotNull TypeSetProperty<ResourceKind> ACCEPTED_RESOURCES = new TypeSetProperty<>("acceptedResources", ResourceKind.KIND);
 
-    private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(FACTION, MOTION_PROFILE, HIT_POINTS, ARMOR, ARMOR_UPGRADE,
-                                                                                      SIGHT_RANGE, TARGET_ACQUISITION_RANGE, GROUND_WEAPON,
-                                                                                      AIR_WEAPON, COST, BUILD_TIME, SUPPLY_PROVIDED, SUPPLY_REQUIRED,
-                                                                                      SPACE_REQUIRED, SPACE_PROVIDED, PLACEMENT_WIDTH,
-                                                                                      PLACEMENT_HEIGHT, COLLISION_LEFT, COLLISION_UP, COLLISION_RIGHT,
-                                                                                      COLLISION_DOWN, TRAITS, IDLE_ORDERS);
+    private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(FACTION, MOTION_PROFILE, MOVEMENT_LAYER, HIT_POINTS, ARMOR,
+                                                                                      SIGHT_RANGE, TARGET_ACQUISITION_RANGE, WEAPONS, COST,
+                                                                                      BUILD_TIME, CAPACITY_PROVIDED, CAPACITY_USED, SPACE_REQUIRED,
+                                                                                      SPACE_PROVIDED, FOOTPRINT, COLLISION, TAGS, IDLE_ORDER,
+                                                                                      GATHER_AMOUNTS, ACCEPTED_RESOURCES);
 
     /**
      * @return the engine properties of the kind in registration order

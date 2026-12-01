@@ -5,9 +5,9 @@ import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationSet;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
-import org.fogofwarlabs.sc4j.engine.content.modifier.StatModifier;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
+import org.fogofwarlabs.sc4j.engine.rules.RuleSet;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -16,8 +16,8 @@ import java.util.List;
 
 /**
  * Holds the frozen content of a mod: every kind with its properties and per-player properties, its types in registration order and their
- * definitions, the animation library and the modifiers of each stat. Every game of a session creates its per-game tables from the same content
- * definition; the definition never changes.
+ * definitions, the animation library and the rule set (the modifiers of each stat and the damage layers of each unit type). Every game of a
+ * session creates its per-game tables from the same content definition; the definition never changes.
  * <p>
  * The definition owns the indices of its identities: each kind's registry gives an identity the index of its registration position, so the same
  * identity may have other indices in another definition. It resolves the registry of each kind ({@link TypeResolver}), the kinds, programs and
@@ -71,18 +71,17 @@ public final class ContentDefinition implements ContentSchema {
 
     private final @NotNull List<@NotNull KindEntry<?>> kinds;
     private final @NotNull List<@NotNull ContentKind<?>> kindList;
-    private final @NotNull StatModifier @NotNull [] @NotNull [] modifiers;
+    private final @NotNull RuleSet rules;
     private final @NotNull AnimationLibrary animations;
 
     /**
      * Creates a {@link ContentDefinition} instance over frozen kinds.
      *
      * @param kinds      the frozen kinds in registration order
-     * @param modifiers  the modifiers of each stat, by the stat index
+     * @param rules      the rule set
      * @param animations the animation library
      */
-    ContentDefinition(@NotNull List<@NotNull KindEntry<?>> kinds, @NotNull StatModifier @NotNull [] @NotNull [] modifiers,
-                      @NotNull AnimationLibrary animations) {
+    ContentDefinition(@NotNull List<@NotNull KindEntry<?>> kinds, @NotNull RuleSet rules, @NotNull AnimationLibrary animations) {
         List<ContentKind<?>> kindList = new ArrayList<>(kinds.size());
 
         for (KindEntry<?> entry : kinds) {
@@ -91,7 +90,7 @@ public final class ContentDefinition implements ContentSchema {
 
         this.kinds      = kinds;
         this.kindList   = List.copyOf(kindList);
-        this.modifiers  = modifiers;
+        this.rules      = rules;
         this.animations = animations;
     }
 
@@ -200,14 +199,10 @@ public final class ContentDefinition implements ContentSchema {
     }
 
     /**
-     * Returns the modifiers of a stat.
-     *
-     * @param stat the stat
-     * @return the modifiers in the order they were added, a copy
-     * @throws IllegalArgumentException if the stat is not registered
+     * @return the rule set: the modifiers of each stat and the damage layers of each unit type
      */
-    public @NotNull StatModifier @NotNull [] getModifiers(@NotNull Stat stat) {
-        return this.modifiers[this.getTypes(Stat.KIND).requireIndex(stat)].clone();
+    public @NotNull RuleSet getRules() {
+        return this.rules;
     }
 
     private <T extends ContentType> @NotNull KindEntry<T> requireEntry(@NotNull ContentKind<T> kind) {

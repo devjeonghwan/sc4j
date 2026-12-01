@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.spatial;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.property.CollisionShapeProperty;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -13,11 +14,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Reads the bounds of a unit from the collision extents of its type in the game's unit type table: the engine default {@link UnitBounds}. The
- * rectangle reaches {@link UnitProperties#COLLISION_LEFT} pixels left of the position, {@link UnitProperties#COLLISION_UP} up,
- * {@link UnitProperties#COLLISION_RIGHT} right and {@link UnitProperties#COLLISION_DOWN} down, edges inclusive; a unit without type is the
- * single pixel of its position. A unit is placed while it has a type. A mod registers the bounds as a system before the systems that read them,
- * so that they are bound to the game's table when the game is created, and passes the game's instance to those systems.
+ * Reads the bounds of a unit from the collision shape of its type in the game's unit type table ({@link UnitProperties#COLLISION}): the engine
+ * default {@link UnitBounds}. The rectangle reaches the shape's left extent in world units left of the position, its up extent up, its right extent
+ * right and its down extent down, edges inclusive; a unit without type is the single point of its position. A unit is placed while it has a type. A
+ * mod registers the bounds as a system before the systems that read them, so that they are bound to the game's table when the game is created, and
+ * passes the game's instance to those systems.
  * {@snippet :
  * builder.useSystem(TableUnitBounds.KEY, context -> new TableUnitBounds())
  *        .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(context.require(TableUnitBounds.KEY), largestWidth, largestHeight));
@@ -32,21 +33,19 @@ public final class TableUnitBounds implements UnitBounds<Unit>, GameSystem {
     public static final @NotNull SystemKey<TableUnitBounds> KEY = SystemKey.of("unit-bounds", TableUnitBounds.class);
 
     /**
-     * Holds the collision extent columns of the unit type table of one game.
+     * Holds the collision shape column of the unit type table of one game.
      */
     private static final class Extents {
         private final @NotNull TypeTable<UnitType> unitTypes;
-        private final @NotNull IntColumn left;
-        private final @NotNull IntColumn up;
-        private final @NotNull IntColumn right;
-        private final @NotNull IntColumn down;
+        private final @NotNull IntColumn shapes;
 
         private Extents(@NotNull TypeTable<UnitType> unitTypes) {
             this.unitTypes = unitTypes;
-            this.left      = unitTypes.getColumn(UnitProperties.COLLISION_LEFT);
-            this.up        = unitTypes.getColumn(UnitProperties.COLLISION_UP);
-            this.right     = unitTypes.getColumn(UnitProperties.COLLISION_RIGHT);
-            this.down      = unitTypes.getColumn(UnitProperties.COLLISION_DOWN);
+            this.shapes    = unitTypes.getColumn(UnitProperties.COLLISION);
+        }
+
+        private int get(@NotNull UnitType type, int offset) {
+            return this.shapes.get(this.unitTypes.indexOf(type) * CollisionShapeProperty.VALUE_COUNT + offset);
         }
     }
 
@@ -86,7 +85,7 @@ public final class TableUnitBounds implements UnitBounds<Unit>, GameSystem {
 
         Extents attached = this.getExtents();
 
-        return unit.getPositionX() - attached.left.get(attached.unitTypes.indexOf(type));
+        return unit.getPositionX() - attached.get(type, CollisionShapeProperty.LEFT_OFFSET);
     }
 
     /**
@@ -104,7 +103,7 @@ public final class TableUnitBounds implements UnitBounds<Unit>, GameSystem {
 
         Extents attached = this.getExtents();
 
-        return unit.getPositionY() - attached.up.get(attached.unitTypes.indexOf(type));
+        return unit.getPositionY() - attached.get(type, CollisionShapeProperty.UP_OFFSET);
     }
 
     /**
@@ -122,7 +121,7 @@ public final class TableUnitBounds implements UnitBounds<Unit>, GameSystem {
 
         Extents attached = this.getExtents();
 
-        return unit.getPositionX() + attached.right.get(attached.unitTypes.indexOf(type));
+        return unit.getPositionX() + attached.get(type, CollisionShapeProperty.RIGHT_OFFSET);
     }
 
     /**
@@ -140,7 +139,7 @@ public final class TableUnitBounds implements UnitBounds<Unit>, GameSystem {
 
         Extents attached = this.getExtents();
 
-        return unit.getPositionY() + attached.down.get(attached.unitTypes.indexOf(type));
+        return unit.getPositionY() + attached.get(type, CollisionShapeProperty.DOWN_OFFSET);
     }
 
     /**

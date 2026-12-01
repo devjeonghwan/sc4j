@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
 import org.fogofwarlabs.sc4j.engine.client.skin.HudSkin;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
+import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -16,9 +17,9 @@ import java.util.List;
 import java.util.function.Function;
 
 /**
- * Shows the local player's resources in a HUD rectangle: the engine default resource bar. From the right edge leftwards it draws the supply
+ * Shows the local player's resources in a HUD rectangle: the engine default resource bar. From the right edge leftwards it draws the capacity
  * of the player's faction as {@code used/provided} and then each resource kind as {@code name amount}, in the game's resource order, in the box
- * of its {@link HudSkin}; the mod names the kinds and the supply. Where the skin has an icon of the supply or of a kind, the icon stands
+ * of its {@link HudSkin}; the mod names the kinds and the capacity. Where the skin has an icon of the capacity or of a kind, the icon stands
  * before the numbers instead of the name. A session without local player (a replay or an observer) shows the entries of the viewed player
  * ({@link #setViewedPlayer}), with that player's name in its team colour at the left edge; without one the bar is empty.
  */
@@ -33,7 +34,7 @@ public final class ResourceBar extends HudBlock {
     private final @NotNull GameView view;
     private final @NotNull Font font;
     private final @NotNull Function<ResourceKind, String> resourceNames;
-    private final @NotNull String supplyName;
+    private final @NotNull Function<CapacityKind, String> capacityNames;
 
     private final @NotNull StringBuilder text;
 
@@ -46,14 +47,15 @@ public final class ResourceBar extends HudBlock {
      * @param view          the game view
      * @param font          the font of the entries
      * @param resourceNames the shown name of each resource kind
-     * @param supplyName    the shown name of the supply
+     * @param capacityNames the shown name of each capacity kind
      */
     public ResourceBar(@NotNull GameView view, @NotNull Font font,
-                       @NotNull Function<ResourceKind, String> resourceNames, @NotNull String supplyName) {
+                       @NotNull Function<ResourceKind, String> resourceNames,
+                       @NotNull Function<CapacityKind, String> capacityNames) {
         this.view          = view;
         this.font          = font;
         this.resourceNames = resourceNames;
-        this.supplyName    = supplyName;
+        this.capacityNames = capacityNames;
 
         this.text = new StringBuilder();
 
@@ -105,17 +107,19 @@ public final class ResourceBar extends HudBlock {
 
         float right = this.getX() + this.getWidth() - PADDING;
         Faction faction = this.view.getFaction(player);
+        List<CapacityKind> capacities = this.view.getCapacityKinds();
 
-        if (faction != null) {
-            Picture icon = skin.findSupplyIcon(faction);
+        for (int index = capacities.size() - 1; index >= 0; index--) {
+            CapacityKind kind = capacities.get(index);
+            Picture icon = faction != null ? skin.findCapacityIcon(kind, faction) : null;
 
             this.text.setLength(0);
 
             if (icon == null) {
-                this.text.append(this.supplyName).append(' ');
+                this.text.append(this.capacityNames.apply(kind)).append(' ');
             }
 
-            this.text.append(this.view.getSupplyUsed(player, faction)).append('/').append(this.view.getSupplyProvided(player, faction));
+            this.text.append(this.view.getCapacityUsed(player, kind)).append('/').append(this.view.getCapacityProvided(player, kind));
             right = this.drawEntry(canvas, right, textY, icon);
         }
 

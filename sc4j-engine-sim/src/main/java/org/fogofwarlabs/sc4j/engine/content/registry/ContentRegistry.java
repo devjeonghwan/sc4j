@@ -3,9 +3,11 @@ package org.fogofwarlabs.sc4j.engine.content.registry;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.content.definition.*;
-import org.fogofwarlabs.sc4j.engine.content.modifier.StatModifier;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
+import org.fogofwarlabs.sc4j.engine.rules.RuleSet;
+import org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer;
+import org.fogofwarlabs.sc4j.engine.rules.modifier.StatModifier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -14,20 +16,22 @@ import java.util.List;
 
 /**
  * Receives the content a mod registers for its games: the content kinds and the properties of their types, the types with their definitions,
- * the animation library and the stat modifiers. A mod reaches it through {@code ModRegistration.getContent()}; {@link #build()} freezes every
- * registry and closes the registration.
+ * the animation library and the rules (stat modifiers and damage layers). A mod reaches it through {@code ModRegistration.getContent()};
+ * {@link #build()} freezes every registry, builds the rule set and closes the registration.
  * <p>
  * Every content starts with the engine kinds ({@link UnitType#KIND}, {@link WeaponType#KIND}, {@link MotionProfile#KIND},
  * {@link SpriteType#KIND}, {@link ImageType#KIND}, {@link UpgradeType#KIND}, {@link TechType#KIND}, {@link OrderType#KIND},
- * {@link SoundType#KIND}, {@link Faction#KIND}, {@link ResourceKind#KIND}, {@link DamageKind#KIND}, {@link Stat#KIND}, in this order), their
- * engine properties ({@link UnitProperties} and the other property declarations of {@code content.definition}), the engine per-player
- * properties ({@link PlayerProperties}) and the engine stats ({@link Stat#getEngineStats()}). A mod adds its own kinds after them and its own
- * properties to any kind, then registers its types; it registers each kind in a fixed order, so the registration-order indices are the same on
- * every machine.
+ * {@link SoundType#KIND}, {@link Faction#KIND}, {@link ResourceKind#KIND}, {@link DamageKind#KIND}, {@link Stat#KIND}, {@link UnitTag#KIND},
+ * {@link MovementLayer#KIND}, {@link CapacityKind#KIND}, in this order), their engine properties ({@link UnitProperties} and the other property
+ * declarations of {@code content.definition}), the engine per-player properties ({@link PlayerProperties}) and the engine types: the stats
+ * ({@link Stat#getEngineStats()}), the unit tags ({@link UnitTag#getEngineTags()}) and the movement layers
+ * ({@link MovementLayer#getEngineLayers()}, the air without pathing and collision). A mod adds its own kinds after them and its own properties
+ * to any kind, then registers its types; it registers each kind in a fixed order, so the registration-order indices are the same on every
+ * machine.
  */
 public final class ContentRegistry implements ContentSchema {
     private final @NotNull List<@NotNull KindEntry<?>> kinds;
-    private final @NotNull List<@NotNull StatModifier @NotNull []> modifiers;
+    private final @NotNull RuleSet.Builder rules;
     private @NotNull AnimationLibrary animations;
 
     private @Nullable ContentDefinition definition;
@@ -37,7 +41,7 @@ public final class ContentRegistry implements ContentSchema {
      */
     public ContentRegistry() {
         this.kinds      = new ArrayList<>();
-        this.modifiers  = new ArrayList<>();
+        this.rules      = new RuleSet.Builder();
         this.animations = AnimationLibrary.EMPTY;
 
         this.definition = null;
@@ -52,9 +56,12 @@ public final class ContentRegistry implements ContentSchema {
         this.addEngineKind(OrderType.KIND, OrderProperties.getProperties());
         this.addEngineKind(SoundType.KIND, SoundProperties.getProperties());
         this.addEngineKind(Faction.KIND, FactionProperties.getProperties());
-        this.addEngineKind(ResourceKind.KIND, List.of());
+        this.addEngineKind(ResourceKind.KIND, ResourceKindProperties.getProperties());
         this.addEngineKind(DamageKind.KIND, List.of());
         this.addEngineKind(Stat.KIND, List.of());
+        this.addEngineKind(UnitTag.KIND, List.of());
+        this.addEngineKind(MovementLayer.KIND, MovementLayerProperties.getProperties());
+        this.addEngineKind(CapacityKind.KIND, CapacityKindProperties.getProperties());
 
         this.addPlayerProperty(UnitType.KIND, PlayerProperties.UNIT_AVAILABLE);
         this.addPlayerProperty(UnitType.KIND, PlayerProperties.UNIT_COUNT);
@@ -64,9 +71,18 @@ public final class ContentRegistry implements ContentSchema {
         this.addPlayerProperty(TechType.KIND, PlayerProperties.TECH_RESEARCHED);
         this.addPlayerProperty(TechType.KIND, PlayerProperties.TECH_AVAILABLE);
 
-        for (Stat stat : Stat.getEngineStats()) {
+        for (Stat<?> stat : Stat.getEngineStats()) {
             this.register(stat);
         }
+
+        for (UnitTag tag : UnitTag.getEngineTags()) {
+            this.register(tag);
+        }
+
+        this.register(MovementLayer.GROUND);
+        this.register(MovementLayer.AIR, new TypeDefinition.Builder<>(MovementLayer.KIND).set(MovementLayerProperties.PATHING, false)
+                                                                                         .set(MovementLayerProperties.COLLISION, false)
+                                                                                         .build());
     }
 
     /**
@@ -158,7 +174,7 @@ public final class ContentRegistry implements ContentSchema {
             throw Exceptions.newIllegalArgumentException("The {0} already have a property {1}.", kind, property);
         }
 
-        entry.getProperties().add(property);
+        entry.addProperty(property);
     }
 
     /**
@@ -264,30 +280,33 @@ public final class ContentRegistry implements ContentSchema {
     /**
      * Adds a modifier to a stat; the modifiers of a stat are applied in the order they are added.
      *
+     * @param <S>      the subject identity type
      * @param stat     the stat
      * @param modifier the modifier
      * @throws IllegalArgumentException if the stat is not registered
      * @throws IllegalStateException    if the registration is closed
      */
-    public void addModifier(@NotNull Stat stat, @NotNull StatModifier modifier) {
+    public <S extends ContentType> void addModifier(@NotNull Stat<S> stat, @NotNull StatModifier<S> modifier) {
         this.requireOpen();
 
-        TypeRegistry<Stat> stats = this.getTypes(Stat.KIND);
-
-        if (!stats.contains(stat)) {
+        if (!this.getTypes(Stat.KIND).contains(stat)) {
             throw Exceptions.newIllegalArgumentException("The stat {0} is not registered.", stat);
         }
 
-        this.addMissingModifierLists();
+        this.rules.addModifier(stat, modifier);
+    }
 
-        int statIndex = stats.indexOf(stat);
-        StatModifier[] statModifiers = this.modifiers.get(statIndex);
-        StatModifier[] extended = new StatModifier[statModifiers.length + 1];
+    /**
+     * Adds a damage layer at the end of the chain of a unit type; the unit type must be registered when the content is built.
+     *
+     * @param type  the unit type
+     * @param layer the damage layer
+     * @throws IllegalStateException if the registration is closed
+     */
+    public void addDamageLayer(@NotNull UnitType type, @NotNull DamageLayer layer) {
+        this.requireOpen();
 
-        System.arraycopy(statModifiers, 0, extended, 0, statModifiers.length);
-        extended[statModifiers.length] = modifier;
-
-        this.modifiers.set(statIndex, extended);
+        this.rules.addDamageLayer(type, layer);
     }
 
     /**
@@ -295,7 +314,8 @@ public final class ContentRegistry implements ContentSchema {
      * same instance.
      *
      * @return the built {@link ContentDefinition} instance
-     * @throws IllegalArgumentException if a definition sets a property that is not registered for its kind
+     * @throws IllegalArgumentException if a definition sets a property that is not registered for its kind, or a damage layer names a unit type
+     *                                  that is not registered
      */
     public @NotNull ContentDefinition build() {
         ContentDefinition built = this.definition;
@@ -314,15 +334,13 @@ public final class ContentRegistry implements ContentSchema {
             }
         }
 
-        this.addMissingModifierLists();
-
         List<KindEntry<?>> frozen = new ArrayList<>(this.kinds.size());
 
         for (KindEntry<?> entry : this.kinds) {
             frozen.add(entry.freeze());
         }
 
-        built = new ContentDefinition(List.copyOf(frozen), this.modifiers.toArray(new StatModifier[0][]), this.animations);
+        built = new ContentDefinition(List.copyOf(frozen), this.rules.build(this), this.animations);
 
         this.definition = built;
 
@@ -350,12 +368,6 @@ public final class ContentRegistry implements ContentSchema {
 
         for (TypeProperty<?> property : properties) {
             this.addProperty(kind, property);
-        }
-    }
-
-    private void addMissingModifierLists() {
-        while (this.modifiers.size() < this.getTypes(Stat.KIND).getCount()) {
-            this.modifiers.add(new StatModifier[0]);
         }
     }
 

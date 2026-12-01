@@ -37,14 +37,20 @@ import java.util.List;
  *     <li>The state snapshot holds the row count, the column count and every column whole, in the order of the hash.</li>
  * </ul>
  * <p>
- * The values are reached in one of two forms. The typed accessors of the subclasses name the type (and the player) and resolve the column
- * of the property on each call; they are for code that reads a few values. A system that reads many values resolves the column of each
- * property once, when it is attached ({@code getColumn}), and reads it by index: a row of a type is its index ({@link #indexOf}); a property of
- * width {@code n} ({@link TypeProperty#getWidth}) holds {@code n} values per row, row-major.
+ * The values are reached in one of two forms. The typed accessors of the subclasses name the type (and the player) and find the column of
+ * the property through the property's index ({@link TypeProperty#getIndex}) in an array, without a search; they are for code that reads a few
+ * values. A system that reads values every tick resolves the column of each property once, when it is attached ({@code getColumn}), and reads
+ * it by index: a row of a type is its index ({@link #indexOf}); a property of width {@code n} ({@link TypeProperty#getWidth}) holds {@code n}
+ * values per row, row-major.
  *
  * @param <T> the identity type
  */
 public abstract sealed class PropertyTable<T extends ContentType> implements StateHashContributor, SnapshotContributor permits TypeTable, PlayerTable {
+    /**
+     * The column index of a constant property, which has no column.
+     */
+    private static final int NO_COLUMN = -1;
+
     private final @NotNull ContentDefinition content;
     private final @NotNull ContentKind<T> kind;
     private final @NotNull TypeRegistry<T> types;
@@ -52,6 +58,7 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
 
     private final @NotNull TypeProperty<?> @NotNull [] properties;
     private final @NotNull Column @NotNull [] columns;
+    private final int @NotNull [] columnIndices;
 
     private final @NotNull TableDigest digest;
 
@@ -66,11 +73,17 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
     PropertyTable(@NotNull ContentDefinition content, @NotNull ContentKind<T> kind, @NotNull List<@NotNull TypeProperty<?>> properties, int rowCount) {
         List<TypeProperty<?>> stored = new ArrayList<>(properties.size());
         List<Column> columns = new ArrayList<>(properties.size());
+        int[] columnIndices = new int[properties.size()];
 
-        for (TypeProperty<?> property : properties) {
+        for (int index = 0; index < properties.size(); index++) {
+            TypeProperty<?> property = properties.get(index);
             Column column = property.createColumn(rowCount, content);
 
+            columnIndices[index] = NO_COLUMN;
+
             if (column != null) {
+                columnIndices[index] = columns.size();
+
                 stored.add(property);
                 columns.add(column);
             }
@@ -81,8 +94,9 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
         this.types    = content.getTypes(kind);
         this.rowCount = rowCount;
 
-        this.properties = stored.toArray(new TypeProperty<?>[0]);
-        this.columns    = columns.toArray(new Column[0]);
+        this.properties    = stored.toArray(new TypeProperty<?>[0]);
+        this.columns       = columns.toArray(new Column[0]);
+        this.columnIndices = columnIndices;
 
         this.digest = new TableDigest();
     }
@@ -167,6 +181,50 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
     }
 
     /**
+     * Returns the column of a type set property: {@link TypeSetProperty#getWidth} words per row ({@link TypeSetProperty#contains}).
+     *
+     * @param property the property
+     * @return the column
+     * @throws IllegalArgumentException if the property is not a stored property of the table
+     */
+    public final @NotNull IntColumn getColumn(@NotNull TypeSetProperty<?> property) {
+        return (IntColumn) this.getColumn((TypeProperty<?>) property);
+    }
+
+    /**
+     * Returns the column of an amounts property: one amount per type of the amount kind and row, at {@code row * typeCount + typeIndex}.
+     *
+     * @param property the property
+     * @return the column
+     * @throws IllegalArgumentException if the property is not a stored property of the table
+     */
+    public final @NotNull IntColumn getColumn(@NotNull AmountsProperty<?> property) {
+        return (IntColumn) this.getColumn((TypeProperty<?>) property);
+    }
+
+    /**
+     * Returns the column of a footprint property: {@link FootprintProperty#VALUE_COUNT} values per row.
+     *
+     * @param property the property
+     * @return the column
+     * @throws IllegalArgumentException if the property is not a stored property of the table
+     */
+    public final @NotNull IntColumn getColumn(@NotNull FootprintProperty property) {
+        return (IntColumn) this.getColumn((TypeProperty<?>) property);
+    }
+
+    /**
+     * Returns the column of a collision shape property: {@link CollisionShapeProperty#VALUE_COUNT} values per row.
+     *
+     * @param property the property
+     * @return the column
+     * @throws IllegalArgumentException if the property is not a stored property of the table
+     */
+    public final @NotNull IntColumn getColumn(@NotNull CollisionShapeProperty property) {
+        return (IntColumn) this.getColumn((TypeProperty<?>) property);
+    }
+
+    /**
      * Returns the column of a keyed reference property: one type index per key and row, at {@code row * keyCount + ordinal}.
      *
      * @param property the property
@@ -185,13 +243,35 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
      * @throws IllegalArgumentException if the property is not a stored property of the table
      */
     public final @NotNull Column getColumn(@NotNull TypeProperty<?> property) {
-        for (int index = 0; index < this.properties.length; index++) {
-            if (this.properties[index] == property) {
-                return this.columns[index];
+        int propertyIndex = property.getIndex();
+
+        if (propertyIndex >= 0 && propertyIndex < this.columnIndices.length) {
+            int columnIndex = this.columnIndices[propertyIndex];
+
+            if (columnIndex != NO_COLUMN && this.properties[columnIndex] == property) {
+                return this.columns[columnIndex];
             }
         }
 
         throw Exceptions.newIllegalArgumentException("The property {0} has no column in the {1} table.", property, this.kind);
+    }
+
+    /**
+     * Checks whether a property is a stored property of the table.
+     *
+     * @param property the property
+     * @return {@code true} if the table has a column of the property, {@code false} otherwise
+     */
+    public final boolean hasColumn(@NotNull TypeProperty<?> property) {
+        int propertyIndex = property.getIndex();
+
+        if (propertyIndex < 0 || propertyIndex >= this.columnIndices.length) {
+            return false;
+        }
+
+        int columnIndex = this.columnIndices[propertyIndex];
+
+        return columnIndex != NO_COLUMN && this.properties[columnIndex] == property;
     }
 
 

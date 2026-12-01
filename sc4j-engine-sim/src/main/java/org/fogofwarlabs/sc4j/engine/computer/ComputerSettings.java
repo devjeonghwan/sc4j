@@ -18,9 +18,9 @@ public final class ComputerSettings {
      */
     public static final int DEFAULT_WORKER_TARGET = 10;
     /**
-     * The free supply below which a supply provider is built when the mod sets none.
+     * The free capacity below which the capacity provider is built when the mod sets none.
      */
-    public static final int DEFAULT_SUPPLY_MARGIN = 4;
+    public static final int DEFAULT_CAPACITY_MARGIN = 4;
     /**
      * The number of production buildings when the mod sets none.
      */
@@ -56,7 +56,7 @@ public final class ComputerSettings {
 
     /**
      * Builds {@link ComputerSettings} instances. The defaults: a decision every {@value #DEFAULT_DECISION_INTERVAL} ticks,
-     * {@value #DEFAULT_WORKER_TARGET} workers, a supply margin of {@value #DEFAULT_SUPPLY_MARGIN}, {@value #DEFAULT_PRODUCTION_BUILDING_TARGET}
+     * {@value #DEFAULT_WORKER_TARGET} workers, a capacity margin of {@value #DEFAULT_CAPACITY_MARGIN}, {@value #DEFAULT_PRODUCTION_BUILDING_TARGET}
      * production buildings, a first wave of {@value #DEFAULT_FIRST_WAVE_SIZE} fighting units growing by {@value #DEFAULT_WAVE_GROWTH} per wave up
      * to {@value #DEFAULT_MAXIMUM_WAVE_SIZE}, a building search radius of {@value #DEFAULT_BUILD_RADIUS} tiles, a spacing of
      * {@value #DEFAULT_BUILDING_SPACING} pixels between buildings, a clearance of {@value #DEFAULT_RESOURCE_CLEARANCE} pixels from resource
@@ -68,7 +68,7 @@ public final class ComputerSettings {
 
         private int decisionInterval;
         private int workerTarget;
-        private int supplyMargin;
+        private int capacityMargin;
         private int productionBuildingTarget;
         private int firstWaveSize;
         private int waveGrowth;
@@ -90,7 +90,7 @@ public final class ComputerSettings {
 
             this.decisionInterval         = DEFAULT_DECISION_INTERVAL;
             this.workerTarget             = DEFAULT_WORKER_TARGET;
-            this.supplyMargin             = DEFAULT_SUPPLY_MARGIN;
+            this.capacityMargin             = DEFAULT_CAPACITY_MARGIN;
             this.productionBuildingTarget = DEFAULT_PRODUCTION_BUILDING_TARGET;
             this.firstWaveSize            = DEFAULT_FIRST_WAVE_SIZE;
             this.waveGrowth               = DEFAULT_WAVE_GROWTH;
@@ -126,13 +126,13 @@ public final class ComputerSettings {
         }
 
         /**
-         * Sets the free supply below which the computer player builds a supply provider.
+         * Sets the free capacity below which the computer player builds its capacity provider.
          *
-         * @param supplyMargin the free supply, at least {@code 0}
+         * @param capacityMargin the free capacity, at least {@code 0}
          * @return this instance for chaining
          */
-        public @NotNull Builder setSupplyMargin(int supplyMargin) {
-            this.supplyMargin = supplyMargin;
+        public @NotNull Builder setCapacityMargin(int capacityMargin) {
+            this.capacityMargin = capacityMargin;
 
             return this;
         }
@@ -241,7 +241,7 @@ public final class ComputerSettings {
          */
         public @NotNull ComputerSettings build() {
             if (this.decisionInterval < 1 || this.firstWaveSize < 1 || this.maximumWaveSize < this.firstWaveSize || this.buildRadius < 1 ||
-                this.workerTarget < 0 || this.supplyMargin < 0 || this.productionBuildingTarget < 0 || this.waveGrowth < 0 ||
+                this.workerTarget < 0 || this.capacityMargin < 0 || this.productionBuildingTarget < 0 || this.waveGrowth < 0 ||
                 this.buildingSpacing < 0 || this.resourceClearance < 0 || this.resourceSearchRange < 0) {
                 throw Exceptions.newIllegalArgumentException("A computer player setting is out of its range.");
             }
@@ -255,7 +255,7 @@ public final class ComputerSettings {
 
     private final int decisionInterval;
     private final int workerTarget;
-    private final int supplyMargin;
+    private final int capacityMargin;
     private final int productionBuildingTarget;
     private final int firstWaveSize;
     private final int waveGrowth;
@@ -271,7 +271,7 @@ public final class ComputerSettings {
 
         this.decisionInterval         = builder.decisionInterval;
         this.workerTarget             = builder.workerTarget;
-        this.supplyMargin             = builder.supplyMargin;
+        this.capacityMargin             = builder.capacityMargin;
         this.productionBuildingTarget = builder.productionBuildingTarget;
         this.firstWaveSize            = builder.firstWaveSize;
         this.waveGrowth               = builder.waveGrowth;
@@ -311,10 +311,10 @@ public final class ComputerSettings {
     }
 
     /**
-     * @return the free supply below which the computer player builds a supply provider
+     * @return the free capacity below which the computer player builds its capacity provider
      */
-    public int getSupplyMargin() {
-        return this.supplyMargin;
+    public int getCapacityMargin() {
+        return this.capacityMargin;
     }
 
     /**

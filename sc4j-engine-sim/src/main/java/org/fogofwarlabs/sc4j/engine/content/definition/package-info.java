@@ -6,6 +6,6 @@
  * while the mod registers, and references to other content are identities that must be registered in the same content. The property
  * declarations of the engine kinds ({@link org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties} and the other {@code *Properties}
  * classes) and the per-player properties ({@link org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties}) are registered by every
- * content; the trait and target enums name the bits of the tag set columns.
+ * content.
  */
 package org.fogofwarlabs.sc4j.engine.content.definition;

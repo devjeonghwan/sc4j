@@ -23,9 +23,9 @@ import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -213,8 +213,8 @@ final class DemoClientTest {
             UnitType type = unit.getType();
 
             if (type != null && unit.getOwner() == game.getPlayer(DemoGames.SECOND_SLOT) && view.isUnitVisible(person, unit.getUnit()) &&
-                !game.getContent().getTable(UnitType.KIND).has(UnitProperties.TRAITS, type, UnitTrait.BUILDING) &&
-                !game.getContent().getTable(UnitType.KIND).has(UnitProperties.TRAITS, type, UnitTrait.WORKER)) {
+                !game.getContent().getTable(UnitType.KIND).has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) &&
+                !game.getContent().getTable(UnitType.KIND).has(UnitProperties.TAGS, type, UnitTag.WORKER)) {
                 fighters.add(unit.getUnit());
             }
         }

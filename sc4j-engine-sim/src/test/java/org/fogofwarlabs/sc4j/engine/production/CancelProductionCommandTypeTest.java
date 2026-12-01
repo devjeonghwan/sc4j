@@ -6,11 +6,11 @@ import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
@@ -151,13 +151,13 @@ final class CancelProductionCommandTypeTest {
         builder.getContent().register(this.knight, this.createSoldier().build());
         builder.getContent().register(this.barracks, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
                                                                                                 .set(UnitProperties.HIT_POINTS, 10)
-                                                                                                .add(UnitProperties.TRAITS, UnitTrait.BUILDING)
+                                                                                                .add(UnitProperties.TAGS, UnitTag.STRUCTURE)
                                                                                                 .build());
         builder.getContent().register(this.tower, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
                                                                                              .set(UnitProperties.HIT_POINTS, 10)
                                                                                              .set(UnitProperties.COST, ResourceCost.of(this.gold, TOWER_COST))
                                                                                              .set(UnitProperties.BUILD_TIME, TOWER_TIME)
-                                                                                             .add(UnitProperties.TRAITS, UnitTrait.BUILDING)
+                                                                                             .add(UnitProperties.TAGS, UnitTag.STRUCTURE)
                                                                                              .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))

@@ -3,24 +3,29 @@ package org.fogofwarlabs.sc4j.engine.combat;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.WeaponTarget;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
+import org.fogofwarlabs.sc4j.engine.rules.combat.SplashProfile;
+import org.fogofwarlabs.sc4j.engine.rules.combat.TargetFilter;
+import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.fogofwarlabs.sc4j.engine.visibility.StandardVisibilitySystem;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 /**
  * Tests the splash damage, the miss rule and the detection rule of the engine default combat system in an engine-only game: units around a hit take
- * the declared shares of their radius or the whole damage without declared shares, the splash targets setting decides whether allies are hit, a miss
- * hook makes a hit deal nothing, neutral units are nobody's enemy, and an undetected cloaked unit cannot be attacked.
+ * the percent of the first splash ring that reaches them, the splash targets setting decides whether allies are hit, a miss hook makes a hit deal
+ * nothing, neutral units are nobody's enemy, and an undetected cloaked unit cannot be attacked.
  */
 final class SplashDamageTest {
     private static final int HIT_POINTS = 100;
@@ -31,6 +36,8 @@ final class SplashDamageTest {
     private static final int INNER_SHARE = 100;
     private static final int MIDDLE_SHARE = 50;
     private static final int OUTER_SHARE = 25;
+    private static final int WHOLE_SHARE = 100;
+    private static final int MOUNT_COUNT = 1;
 
     private final @NotNull WeaponType bomb;
     private final @NotNull UnitType catapult;
@@ -47,8 +54,12 @@ final class SplashDamageTest {
     }
 
     @Test
-    void units_around_a_hit_take_the_share_of_their_radius() {
-        Game game = this.createGame(new StandardCombatSystem.Builder().setSplashShares(INNER_SHARE, MIDDLE_SHARE, OUTER_SHARE));
+    void units_around_a_hit_take_the_share_of_their_ring() {
+        SplashProfile splash = new SplashProfile.Builder().addRing(INNER_RADIUS, INNER_SHARE)
+                                                          .addRing(MIDDLE_RADIUS, MIDDLE_SHARE)
+                                                          .addRing(OUTER_RADIUS, OUTER_SHARE)
+                                                          .build();
+        Game game = this.createGame(new StandardCombatSystem.Builder(), splash);
         Unit attacker = this.createUnit(game, 0, this.catapult, 0, 0);
         Unit target = this.createUnit(game, 1, this.dummy, 200, 200);
         Unit middle = this.createUnit(game, 1, this.dummy, 200 + MIDDLE_RADIUS - 2, 200);
@@ -66,8 +77,8 @@ final class SplashDamageTest {
     }
 
     @Test
-    void units_around_a_hit_take_the_whole_damage_without_declared_shares() {
-        Game game = this.createGame(new StandardCombatSystem.Builder());
+    void units_inside_a_whole_ring_take_the_whole_damage() {
+        Game game = this.createGame(new StandardCombatSystem.Builder(), this.createWholeSplash());
         Unit attacker = this.createUnit(game, 0, this.catapult, 0, 0);
         Unit target = this.createUnit(game, 1, this.dummy, 200, 200);
         Unit outer = this.createUnit(game, 1, this.dummy, 200, 200 + OUTER_RADIUS - 2);
@@ -80,7 +91,7 @@ final class SplashDamageTest {
 
     @Test
     void splash_reaching_all_units_hits_allies_and_misses_deal_nothing() {
-        Game game = this.createGame(new StandardCombatSystem.Builder().setSplashTargets(SplashTargets.ALL));
+        Game game = this.createGame(new StandardCombatSystem.Builder().setSplashTargets(SplashTargets.ALL), this.createWholeSplash());
         Unit attacker = this.createUnit(game, 0, this.catapult, 0, 0);
         Unit target = this.createUnit(game, 1, this.dummy, 200, 200);
         Unit ally = this.createUnit(game, 0, this.dummy, 205, 200);
@@ -98,7 +109,7 @@ final class SplashDamageTest {
 
     @Test
     void neutral_and_undetected_units_cannot_be_attacked() {
-        Game game = this.createGame(new StandardCombatSystem.Builder());
+        Game game = this.createGame(new StandardCombatSystem.Builder(), this.createWholeSplash());
         Unit attacker = this.createUnit(game, 0, this.catapult, 0, 0);
         Unit neutral = this.createUnit(game, 2, this.dummy, 20, 0);
         Unit enemy = this.createUnit(game, 1, this.dummy, 0, 20);
@@ -120,7 +131,11 @@ final class SplashDamageTest {
         return unit;
     }
 
-    private @NotNull Game createGame(StandardCombatSystem.@NotNull Builder combat) {
+    private @NotNull SplashProfile createWholeSplash() {
+        return new SplashProfile.Builder().addRing(OUTER_RADIUS, WHOLE_SHARE).build();
+    }
+
+    private @NotNull Game createGame(StandardCombatSystem.@NotNull Builder combat, @NotNull SplashProfile splash) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setLimits(new EngineLimits.Builder().setUnits(8).build())
                 .useSystem(CombatSystem.KEY, context -> combat.build())
@@ -128,18 +143,18 @@ final class SplashDamageTest {
                 .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem(8, 8, 32, 4))
                 .addHook(StandardCombatSystem.MISS, context -> (weapon, attacker, target) -> this.missing ? MissAnswer.MISS : MissAnswer.NONE);
 
-        StandardCombatSystem.addColumns(builder);
+        StandardCombatSystem.addColumns(builder, MOUNT_COUNT);
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
         builder.getContent().register(this.bomb, new TypeDefinition.Builder<>(WeaponType.KIND).set(WeaponProperties.DAMAGE, DAMAGE)
                                                                                               .set(WeaponProperties.DAMAGE_FACTOR, 1)
                                                                                               .set(WeaponProperties.MAXIMUM_RANGE, 400)
-                                                                                              .set(WeaponProperties.SPLASH_INNER_RADIUS, INNER_RADIUS)
-                                                                                              .set(WeaponProperties.SPLASH_MIDDLE_RADIUS, MIDDLE_RADIUS)
-                                                                                              .set(WeaponProperties.SPLASH_OUTER_RADIUS, OUTER_RADIUS)
-                                                                                              .add(WeaponProperties.TARGETS, WeaponTarget.GROUND)
+                                                                                              .set(WeaponProperties.SPLASH, splash)
+                                                                                              .set(WeaponProperties.TARGETS, new TargetFilter.Builder()
+                                                                                                      .addLayer(MovementLayer.GROUND)
+                                                                                                      .build())
                                                                                               .build());
         builder.getContent().register(this.catapult, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, HIT_POINTS)
-                                                                                                .set(UnitProperties.GROUND_WEAPON, this.bomb)
+                                                                                                .set(UnitProperties.WEAPONS, List.of(WeaponMount.of(this.bomb)))
                                                                                                 .build());
         builder.getContent().register(this.dummy, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, HIT_POINTS).build());
 

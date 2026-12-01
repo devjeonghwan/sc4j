@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.command.*;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureScaling;
+import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
@@ -22,7 +23,7 @@ import java.util.Map;
  * size, the command buttons in their states, the box of a tooltip and of a HUD dialog (for example the network waiting dialog) with their padding,
  * and the pictures the blocks show: an icon per order type and per unit type for the command buttons (a train or build button shows the made unit
  * type's icon, and so does a queue entry), the icon of the cancel button, a portrait per unit type with the owner's team colour for the selection
- * panel, and an icon per resource kind and per faction's supply for the resource bar. A block shows text where the skin has no picture.
+ * panel, and an icon per resource kind and per capacity kind and faction for the resource bar. A block shows text where the skin has no picture.
  * <p>
  * The default skin ({@link #DEFAULT}) is the engine default look: translucent black blocks on a translucent black console plate, a grey minimap
  * border, team colour squares as slots, flat buttons, tooltips and dialogs with a light outline and texts only.
@@ -79,7 +80,7 @@ public final class HudSkin {
         private final @NotNull Map<@NotNull UnitType, @NotNull Picture> unitIcons;
         private final @NotNull Map<@NotNull UnitType, @NotNull Picture> portraits;
         private final @NotNull Map<@NotNull ResourceKind, @NotNull Picture> resourceIcons;
-        private final @NotNull Map<@NotNull Faction, @NotNull Picture> supplyIcons;
+        private final @NotNull Map<@NotNull CapacityKind, @NotNull Map<@NotNull Faction, @NotNull Picture>> capacityIcons;
         private @Nullable Picture cancelIcon;
         private @Nullable Picture rallyIcon;
 
@@ -110,7 +111,7 @@ public final class HudSkin {
             this.unitIcons     = new HashMap<>();
             this.portraits     = new HashMap<>();
             this.resourceIcons = new HashMap<>();
-            this.supplyIcons   = new HashMap<>();
+            this.capacityIcons = new HashMap<>();
             this.cancelIcon    = null;
             this.rallyIcon     = null;
         }
@@ -321,14 +322,15 @@ public final class HudSkin {
         }
 
         /**
-         * Sets the icon of a faction's supply in the resource bar.
+         * Sets the icon of a capacity kind for a faction in the resource bar.
          *
+         * @param kind    the capacity kind
          * @param faction the faction
          * @param icon    the icon
          * @return this instance for chaining
          */
-        public @NotNull Builder setSupplyIcon(@NotNull Faction faction, @NotNull Picture icon) {
-            this.supplyIcons.put(faction, icon);
+        public @NotNull Builder setCapacityIcon(@NotNull CapacityKind kind, @NotNull Faction faction, @NotNull Picture icon) {
+            this.capacityIcons.computeIfAbsent(kind, ignored -> new HashMap<>()).put(faction, icon);
 
             return this;
         }
@@ -365,7 +367,7 @@ public final class HudSkin {
          */
         public @NotNull HudSkin build() {
             if (this.renderer == null && (!this.orderIcons.isEmpty() || !this.unitIcons.isEmpty() || !this.portraits.isEmpty() ||
-                                          !this.resourceIcons.isEmpty() || !this.supplyIcons.isEmpty() || this.cancelIcon != null ||
+                                          !this.resourceIcons.isEmpty() || !this.capacityIcons.isEmpty() || this.cancelIcon != null ||
                                           this.rallyIcon != null)) {
                 throw Exceptions.newIllegalStateException("A skin with pictures needs a picture renderer.");
             }
@@ -393,6 +395,16 @@ public final class HudSkin {
         return new Builder(renderer);
     }
 
+    private static @NotNull Map<CapacityKind, Map<Faction, Picture>> copyIcons(@NotNull Map<CapacityKind, Map<Faction, Picture>> icons) {
+        Map<CapacityKind, Map<Faction, Picture>> copy = new HashMap<>();
+
+        for (Map.Entry<CapacityKind, Map<Faction, Picture>> entry : icons.entrySet()) {
+            copy.put(entry.getKey(), Map.copyOf(entry.getValue()));
+        }
+
+        return Map.copyOf(copy);
+    }
+
 
     private final @Nullable PictureRenderer renderer;
 
@@ -415,7 +427,7 @@ public final class HudSkin {
     private final @NotNull Map<@NotNull UnitType, @NotNull Picture> unitIcons;
     private final @NotNull Map<@NotNull UnitType, @NotNull Picture> portraits;
     private final @NotNull Map<@NotNull ResourceKind, @NotNull Picture> resourceIcons;
-    private final @NotNull Map<@NotNull Faction, @NotNull Picture> supplyIcons;
+    private final @NotNull Map<@NotNull CapacityKind, @NotNull Map<@NotNull Faction, @NotNull Picture>> capacityIcons;
     private final @Nullable Picture cancelIcon;
     private final @Nullable Picture rallyIcon;
 
@@ -441,7 +453,7 @@ public final class HudSkin {
         this.unitIcons     = Map.copyOf(builder.unitIcons);
         this.portraits     = Map.copyOf(builder.portraits);
         this.resourceIcons = Map.copyOf(builder.resourceIcons);
-        this.supplyIcons   = Map.copyOf(builder.supplyIcons);
+        this.capacityIcons = copyIcons(builder.capacityIcons);
         this.cancelIcon    = builder.cancelIcon;
         this.rallyIcon     = builder.rallyIcon;
     }
@@ -586,13 +598,16 @@ public final class HudSkin {
     }
 
     /**
-     * Finds the icon of a faction's supply.
+     * Finds the icon of a capacity kind for a faction.
      *
+     * @param kind    the capacity kind
      * @param faction the faction
      * @return the icon, or {@code null} if the skin has none
      */
-    public @Nullable Picture findSupplyIcon(@NotNull Faction faction) {
-        return this.supplyIcons.get(faction);
+    public @Nullable Picture findCapacityIcon(@NotNull CapacityKind kind, @NotNull Faction faction) {
+        Map<Faction, Picture> icons = this.capacityIcons.get(kind);
+
+        return icons != null ? icons.get(faction) : null;
     }
 
     /**

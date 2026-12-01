@@ -6,12 +6,10 @@ import org.fogofwarlabs.sc4j.engine.combat.GuardBehavior;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.*;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
-import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementSystem;
-import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.CompletedUnitCondition;
-import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.DeclarativeRequirementSystem;
-import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.DeclarativeRequirements;
-import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.Requirement;
+import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
+import org.fogofwarlabs.sc4j.engine.content.value.LevelCost;
+import org.fogofwarlabs.sc4j.engine.content.value.LevelCurve;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -23,6 +21,13 @@ import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.rules.combat.TargetFilter;
+import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.CompletedUnitCondition;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirementSystem;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirements;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.Requirement;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -45,6 +50,8 @@ final class StandardProductionSystemTest {
     private static final int INSTRUCTION_LIMIT = 0;
     private static final int PHASE_INSTRUCTION_LIMIT = 7;
     private static final int FRAME_LIMIT = 400;
+    private static final int MOUNT_COUNT = 1;
+    private static final @NotNull TargetFilter GROUND_TARGETS = new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build();
 
     private static final int SOLDIER_COST = 50;
     private static final int SOLDIER_TIME = 10;
@@ -88,6 +95,7 @@ final class StandardProductionSystemTest {
 
     private final @NotNull ResourceKind ore;
     private final @NotNull Faction humans;
+    private final @NotNull CapacityKind supply;
     private final @NotNull OrderType guard;
     private final @NotNull OrderType attack;
     private final @NotNull OrderType move;
@@ -108,6 +116,7 @@ final class StandardProductionSystemTest {
     StandardProductionSystemTest() {
         this.ore        = new ResourceKind(ContentId.of("test", "ore"));
         this.humans     = new Faction(ContentId.of("test", "humans"));
+        this.supply     = new CapacityKind(ContentId.of("test", "supply"));
         this.guard      = new OrderType(ContentId.of("test", "guard"));
         this.attack     = new OrderType(ContentId.of("test", "attack"));
         this.move       = new OrderType(ContentId.of("test", "move"));
@@ -155,7 +164,7 @@ final class StandardProductionSystemTest {
         this.runTicks(game, SOLDIER_TIME);
 
         Assertions.assertEquals(2, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.soldier));
-        Assertions.assertEquals(2 * SOLDIER_SUPPLY, game.getEconomy().getSupplyUsed(player, this.humans));
+        Assertions.assertEquals(2 * SOLDIER_SUPPLY, game.getEconomy().getCapacityUsed(player, this.supply, this.humans));
         Assertions.assertEquals(0, production.getQueueLength(producer));
 
         Unit trained = this.findUnit(game, this.soldier);
@@ -180,7 +189,7 @@ final class StandardProductionSystemTest {
         Assertions.assertTrue(production.cancel(producer, 0, INSTRUCTION_LIMIT));
         Assertions.assertFalse(production.cancel(producer, 0, INSTRUCTION_LIMIT));
         Assertions.assertEquals(2 * SOLDIER_COST, game.getEconomy().getAmount(player, this.ore));
-        Assertions.assertEquals(0, game.getEconomy().getSupplyUsed(player, this.humans));
+        Assertions.assertEquals(0, game.getEconomy().getCapacityUsed(player, this.supply, this.humans));
 
         production.enqueueUnit(producer, this.soldier);
         production.enqueueUnit(producer, this.soldier);
@@ -239,16 +248,16 @@ final class StandardProductionSystemTest {
         this.runTicks(game, 1);
 
         Assertions.assertTrue(production.isQueueStarted(producer));
-        Assertions.assertEquals(SOLDIER_SUPPLY, game.getEconomy().getSupplyUsed(player, this.humans));
+        Assertions.assertEquals(SOLDIER_SUPPLY, game.getEconomy().getCapacityUsed(player, this.supply, this.humans));
         Assertions.assertTrue(production.cancel(producer, 1, INSTRUCTION_LIMIT));
         Assertions.assertEquals(SOLDIER_COST * HALF_REFUND_PERCENT / PERCENT, game.getEconomy().getAmount(player, this.ore));
-        Assertions.assertEquals(SOLDIER_SUPPLY, game.getEconomy().getSupplyUsed(player, this.humans), "a waiting entry holds no supply");
+        Assertions.assertEquals(SOLDIER_SUPPLY, game.getEconomy().getCapacityUsed(player, this.supply, this.humans), "a waiting entry holds no supply");
         Assertions.assertEquals(List.of(this.soldier, this.soldier),
                                 List.of(production.getQueuedType(producer, 0), production.getQueuedType(producer, 1)));
         Assertions.assertTrue(production.isQueueStarted(producer), "the started front entry goes on");
 
         Assertions.assertTrue(production.cancel(producer, 0, INSTRUCTION_LIMIT));
-        Assertions.assertEquals(0, game.getEconomy().getSupplyUsed(player, this.humans), "the started entry gives its supply back");
+        Assertions.assertEquals(0, game.getEconomy().getCapacityUsed(player, this.supply, this.humans), "the started entry gives its supply back");
         Assertions.assertEquals(SOLDIER_COST, game.getEconomy().getAmount(player, this.ore));
         Assertions.assertFalse(production.isQueueStarted(producer));
         Assertions.assertEquals(1, production.getQueueLength(producer));
@@ -256,7 +265,7 @@ final class StandardProductionSystemTest {
 
     @Test
     void supply_held_when_queued_is_taken_at_the_enqueue_and_given_back_by_a_cancel() {
-        Game game = this.createGame(INSTRUCTION_LIMIT, LARGE_QUEUE_CAPACITY, LARGE_QUEUE_CAPACITY, settings -> settings.setSupplyHeldWhenQueued(true));
+        Game game = this.createGame(INSTRUCTION_LIMIT, LARGE_QUEUE_CAPACITY, LARGE_QUEUE_CAPACITY, settings -> settings.setCapacityHeldWhenQueued(true));
         Player player = game.getPlayer(0);
         StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
         Unit producer = this.createBase(game, player);
@@ -269,17 +278,17 @@ final class StandardProductionSystemTest {
         }
 
         Assertions.assertEquals(-1, production.enqueueUnit(producer, this.soldier), "no supply left");
-        Assertions.assertFalse(production.isWaitingForSupply(producer), "an entry that holds its supply does not wait for it");
+        Assertions.assertFalse(production.isWaitingForCapacity(producer), "an entry that holds its supply does not wait for it");
         Assertions.assertEquals(SOLDIER_COST, game.getEconomy().getAmount(player, this.ore));
-        Assertions.assertEquals(HALL_SUPPLY, game.getEconomy().getSupplyUsed(player, this.humans));
+        Assertions.assertEquals(HALL_SUPPLY, game.getEconomy().getCapacityUsed(player, this.supply, this.humans));
 
         Assertions.assertTrue(production.cancel(producer, fitting - 1, INSTRUCTION_LIMIT));
-        Assertions.assertEquals(HALL_SUPPLY - SOLDIER_SUPPLY, game.getEconomy().getSupplyUsed(player, this.humans));
+        Assertions.assertEquals(HALL_SUPPLY - SOLDIER_SUPPLY, game.getEconomy().getCapacityUsed(player, this.supply, this.humans));
 
         this.runTicks(game, SOLDIER_TIME);
 
         Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.soldier));
-        Assertions.assertEquals(HALL_SUPPLY - SOLDIER_SUPPLY, game.getEconomy().getSupplyUsed(player, this.humans),
+        Assertions.assertEquals(HALL_SUPPLY - SOLDIER_SUPPLY, game.getEconomy().getCapacityUsed(player, this.supply, this.humans),
                                 "a made unit keeps the supply its entry held");
     }
 
@@ -295,11 +304,11 @@ final class StandardProductionSystemTest {
         production.enqueueUnit(producer, this.soldier);
         this.runTicks(game, 1);
 
-        Assertions.assertEquals(SOLDIER_SUPPLY, game.getEconomy().getSupplyUsed(player, this.humans));
+        Assertions.assertEquals(SOLDIER_SUPPLY, game.getEconomy().getCapacityUsed(player, this.supply, this.humans));
 
         UnitAccountingUtils.removeUnit(game, producer, true);
 
-        Assertions.assertEquals(0, game.getEconomy().getSupplyUsed(player, this.humans));
+        Assertions.assertEquals(0, game.getEconomy().getCapacityUsed(player, this.supply, this.humans));
         Assertions.assertEquals(0, game.getEconomy().getAmount(player, this.ore), "the spent cost is lost");
 
         this.runTicks(game, 2 * SOLDIER_TIME);
@@ -326,12 +335,12 @@ final class StandardProductionSystemTest {
 
         Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.soldier));
         Assertions.assertEquals(0, production.getRemainingTime(producer));
-        Assertions.assertTrue(production.isWaitingForSupply(producer), "the front entry waits for supply");
+        Assertions.assertTrue(production.isWaitingForCapacity(producer), "the front entry waits for supply");
 
         production.createUnit(player, this.hall, 200, 100, INSTRUCTION_LIMIT);
         production.createUnit(player, this.academy, 300, 100, INSTRUCTION_LIMIT);
 
-        Assertions.assertFalse(production.isWaitingForSupply(producer), "the supply is there");
+        Assertions.assertFalse(production.isWaitingForCapacity(producer), "the supply is there");
         Assertions.assertEquals(1, production.enqueueUnit(producer, this.knight));
 
         this.runTicks(game, 2 * SOLDIER_TIME);
@@ -460,7 +469,7 @@ final class StandardProductionSystemTest {
         Unit producer = production.createUnit(player, this.barracks, 100, 100, INSTRUCTION_LIMIT);
 
         Assertions.assertNotNull(producer);
-        Assertions.assertEquals(HALL_SUPPLY, game.getEconomy().getSupplyProvided(player, this.humans));
+        Assertions.assertEquals(HALL_SUPPLY, game.getEconomy().getCapacityProvided(player, this.supply, this.humans));
 
         return producer;
     }
@@ -513,10 +522,11 @@ final class StandardProductionSystemTest {
                 .addTickPhase(ProductionSystem.KEY, production -> (StandardProductionSystem) production)
                 .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
 
-        StandardCombatSystem.addColumns(builder);
+        StandardCombatSystem.addColumns(builder, MOUNT_COUNT);
         StandardProductionSystem.addColumns(builder, columnCapacity);
         builder.getContent().register(this.ore);
         builder.getContent().register(this.humans);
+        builder.getContent().register(this.supply, new TypeDefinition.Builder<>(CapacityKind.KIND).set(CapacityKindProperties.PER_FACTION, true).build());
         builder.getContent().register(this.guard);
         builder.getContent().register(this.attack);
         builder.getContent().register(this.move);
@@ -529,9 +539,10 @@ final class StandardProductionSystemTest {
                                                                                                .set(WeaponProperties.DAMAGE_FACTOR, 1)
                                                                                                .set(WeaponProperties.COOLDOWN, 15)
                                                                                                .set(WeaponProperties.MAXIMUM_RANGE, 32)
-                                                                                               .add(WeaponProperties.TARGETS, WeaponTarget.GROUND)
+                                                                                               .set(WeaponProperties.TARGETS, GROUND_TARGETS)
                                                                                                .build());
-        builder.getContent().register(this.hall, this.createBuilding().set(UnitProperties.SUPPLY_PROVIDED, HALL_SUPPLY).build());
+        builder.getContent().register(this.hall, this.createBuilding().set(UnitProperties.CAPACITY_PROVIDED, TypeAmounts.of(this.supply, HALL_SUPPLY))
+                                                                      .build());
         builder.getContent().register(this.barracks, this.createBuilding().build());
         builder.getContent().register(this.academy, this.createBuilding().build());
         builder.getContent().register(this.soldier, this.createFighter().build());
@@ -544,10 +555,8 @@ final class StandardProductionSystemTest {
                                                                                                   .set(TechProperties.RESEARCH_TIME, TECH_TIME)
                                                                                                   .build());
         builder.getContent().register(this.plating, new TypeDefinition.Builder<>(UpgradeType.KIND)
-                .set(UpgradeProperties.BASE_COST, ResourceCost.of(this.ore, UPGRADE_BASE_COST))
-                .set(UpgradeProperties.COST_FACTOR, ResourceCost.of(this.ore, UPGRADE_COST_FACTOR))
-                .set(UpgradeProperties.BASE_TIME, UPGRADE_TIME)
-                .set(UpgradeProperties.TIME_FACTOR, UPGRADE_TIME)
+                .set(UpgradeProperties.COST, new LevelCost.Builder().set(this.ore, LevelCurve.linear(UPGRADE_BASE_COST, UPGRADE_COST_FACTOR)).build())
+                .set(UpgradeProperties.TIME, LevelCurve.linear(UPGRADE_TIME, UPGRADE_TIME))
                 .set(UpgradeProperties.MAXIMUM_LEVEL, UPGRADE_LEVELS)
                 .build());
 
@@ -566,19 +575,19 @@ final class StandardProductionSystemTest {
     private @NotNull TypeDefinition.Builder<UnitType> createBuilding() {
         return new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.FACTION, this.humans)
                                                           .set(UnitProperties.HIT_POINTS, 100)
-                                                          .add(UnitProperties.TRAITS, UnitTrait.BUILDING);
+                                                          .add(UnitProperties.TAGS, UnitTag.STRUCTURE);
     }
 
     private @NotNull TypeDefinition.Builder<UnitType> createFighter() {
         return new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.FACTION, this.humans)
                                                           .set(UnitProperties.MOTION_PROFILE, this.walker)
                                                           .set(UnitProperties.HIT_POINTS, 20)
-                                                          .set(UnitProperties.GROUND_WEAPON, this.rifle)
+                                                          .set(UnitProperties.WEAPONS, List.of(WeaponMount.of(this.rifle)))
                                                           .set(UnitProperties.TARGET_ACQUISITION_RANGE, 96)
                                                           .set(UnitProperties.COST, ResourceCost.of(this.ore, SOLDIER_COST))
                                                           .set(UnitProperties.BUILD_TIME, SOLDIER_TIME)
-                                                          .set(UnitProperties.SUPPLY_REQUIRED, SOLDIER_SUPPLY)
-                                                          .put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.guard);
+                                                          .set(UnitProperties.CAPACITY_USED, TypeAmounts.of(this.supply, SOLDIER_SUPPLY))
+                                                          .set(UnitProperties.IDLE_ORDER, this.guard);
     }
 
     private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext, Unit>> behaviors) {

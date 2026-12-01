@@ -20,7 +20,7 @@ import java.io.IOException;
  * queue of the orders that follow it ({@link QueuedOrder}).
  * <p>
  * Engine systems add the fields they own here; everything else a mod needs per unit (such as the points of its damage layers,
- * {@link org.fogofwarlabs.sc4j.engine.content.combat.DamageLayer}) is an extension column of the unit pool. A mod that pools its units
+ * {@link org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer}) is an extension column of the unit pool. A mod that pools its units
  * itself extends this class, so the engine systems and hooks take its units as engine units.
  */
 public class Unit extends MovingEntity {

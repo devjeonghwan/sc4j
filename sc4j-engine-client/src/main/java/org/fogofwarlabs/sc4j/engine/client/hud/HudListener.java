@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * Receives what the player does with the HUD of the game screen and what holds the player's production back, for the mod's feedback: a button
  * pressed (for example a click sound), units selected (for example an acknowledgement sound), an action refused and a producer that starts
- * waiting for supply (for example a message and a sound).
+ * waiting for capacity (for example a message and a sound).
  */
 public interface HudListener {
     /**
@@ -37,12 +37,12 @@ public interface HudListener {
     }
 
     /**
-     * Called when the front entry of a producer of the local player starts waiting for supply
-     * ({@link org.fogofwarlabs.sc4j.engine.client.view.UnitView#isWaitingForSupply}); the screen calls it once per producer and wait, for at
+     * Called when the front entry of a producer of the local player starts waiting for capacity
+     * ({@link org.fogofwarlabs.sc4j.engine.client.view.UnitView#isWaitingForCapacity}); the screen calls it once per producer and wait, for at
      * most one producer per update.
      *
      * @param producer the producer
-     * @param refusal  the refusal of the wait, {@link CommandRefusal#MISSING_SUPPLY}
+     * @param refusal  the refusal of the wait, a {@link CommandRefusal.Reason#MISSING_CAPACITY} refusal
      * @param message  the wait as a short message line, for example {@code Not enough Supply.}
      */
     default void onProductionWaiting(@NotNull Unit producer, @NotNull CommandRefusal refusal, @NotNull String message) {

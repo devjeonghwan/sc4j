@@ -2,10 +2,8 @@ package org.fogofwarlabs.sc4j.engine.content.definition;
 
 import org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
-import org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
-import org.fogofwarlabs.sc4j.engine.content.type.SpriteType;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -15,10 +13,6 @@ import java.util.List;
  * {@link #getProperties()}. A data file names each property by its name; a mod adds its own properties to the kind through the content registry.
  */
 public final class MotionProperties {
-    /**
-     * The sprite that draws the moving entity; none by default.
-     */
-    public static final @NotNull ReferenceProperty<SpriteType> SPRITE = new ReferenceProperty<>("sprite", SpriteType.KIND);
     /**
      * The top speed.
      */
@@ -40,7 +34,7 @@ public final class MotionProperties {
      */
     public static final @NotNull BooleanProperty ACCELERATING_TURN = new BooleanProperty("acceleratingTurn", false);
 
-    private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(SPRITE, TOP_SPEED, ACCELERATION, STOPPING_DISTANCE, TURN_RATE,
+    private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(TOP_SPEED, ACCELERATION, STOPPING_DISTANCE, TURN_RATE,
                                                                                       ACCELERATING_TURN);
 
     /**

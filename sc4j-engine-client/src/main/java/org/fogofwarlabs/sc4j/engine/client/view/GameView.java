@@ -1,7 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.client.view;
 
+import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
@@ -152,22 +154,36 @@ public interface GameView {
     @Nullable Faction getFaction(@NotNull Player player);
 
     /**
-     * Returns the supply a player's units of a faction use.
-     *
-     * @param player  the player
-     * @param faction the faction
-     * @return the used supply
+     * @return the capacity kinds of the content in content order, the capacities the resource bar shows
      */
-    int getSupplyUsed(@NotNull Player player, @NotNull Faction faction);
+    @NotNull List<@NotNull CapacityKind> getCapacityKinds();
 
     /**
-     * Returns the supply a player's units of a faction provide.
+     * Returns the capacity of a kind a player's units use, of the player's faction for a kind that counts per faction.
      *
-     * @param player  the player
-     * @param faction the faction
-     * @return the provided supply
+     * @param player the player
+     * @param kind   the capacity kind
+     * @return the used capacity
      */
-    int getSupplyProvided(@NotNull Player player, @NotNull Faction faction);
+    int getCapacityUsed(@NotNull Player player, @NotNull CapacityKind kind);
+
+    /**
+     * Returns the capacity of a kind a player's units provide, of the player's faction for a kind that counts per faction.
+     *
+     * @param player the player
+     * @param kind   the capacity kind
+     * @return the provided capacity
+     */
+    int getCapacityProvided(@NotNull Player player, @NotNull CapacityKind kind);
+
+    /**
+     * Finds the first capacity kind of which a player lacks the free capacity one more unit of a type uses.
+     *
+     * @param player the player
+     * @param type   the unit type
+     * @return the capacity kind, or {@code null} if the player has the capacity of every kind the type uses
+     */
+    @Nullable CapacityKind findMissingCapacity(@NotNull Player player, @NotNull UnitType type);
 
     /**
      * Returns the team colour of a player.

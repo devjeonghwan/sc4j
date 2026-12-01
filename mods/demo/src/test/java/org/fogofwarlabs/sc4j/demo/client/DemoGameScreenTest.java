@@ -20,9 +20,10 @@ import org.fogofwarlabs.sc4j.engine.client.world.Camera;
 import org.fogofwarlabs.sc4j.engine.client.world.PlacementLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.UnitSpriteLayer;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardHarvestSystem;
@@ -127,23 +128,23 @@ final class DemoGameScreenTest {
     }
 
     private static @NotNull Unit findTownHall(@NotNull Game game, @NotNull GameView view, @NotNull Player owner) {
-        return findUnits(game, view, owner, UnitTrait.RESOURCE_DEPOT).getFirst();
+        return findUnits(game, view, owner, UnitTag.RESOURCE_DEPOT).getFirst();
     }
 
     private static @NotNull List<@NotNull Unit> findUnits(@NotNull Game game, @NotNull GameView view, @NotNull Player owner,
-                                                          @NotNull UnitTrait trait) {
+                                                          @NotNull UnitTag tag) {
         List<Unit> found = new ArrayList<>();
 
         for (Unit unit : view.getUnits()) {
             UnitView unitView = view.getUnitView(unit);
             UnitType type = unitView.getType();
 
-            if (unitView.getOwner() == owner && type != null && game.getContent().getTable(UnitType.KIND).has(UnitProperties.TRAITS, type, trait)) {
+            if (unitView.getOwner() == owner && type != null && game.getContent().getTable(UnitType.KIND).has(UnitProperties.TAGS, type, tag)) {
                 found.add(unit);
             }
         }
 
-        Assertions.assertFalse(found.isEmpty(), "the person has a unit of the trait " + trait);
+        Assertions.assertFalse(found.isEmpty(), "the person has a unit of the tag " + tag);
 
         return found;
     }
@@ -244,8 +245,8 @@ final class DemoGameScreenTest {
         TypeTable<UnitType> table = game.getContent().getTable(UnitType.KIND);
 
         for (UnitType type : game.getContent().getDefinition().getTypes(UnitType.KIND).getTypes()) {
-            if (table.get(UnitProperties.FACTION, type) == faction && !table.has(UnitProperties.TRAITS, type, UnitTrait.WORKER) &&
-                !table.has(UnitProperties.TRAITS, type, UnitTrait.BUILDING) && table.get(UnitProperties.GROUND_WEAPON, type) != null) {
+            if (table.get(UnitProperties.FACTION, type) == faction && !table.has(UnitProperties.TAGS, type, UnitTag.WORKER) &&
+                !table.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) && !table.get(UnitProperties.WEAPONS, type).isEmpty()) {
                 return type;
             }
         }
@@ -408,7 +409,7 @@ final class DemoGameScreenTest {
 
             GameScreen engineScreen = screen.getScreen();
             Player person = game.getPlayer(DemoGames.FIRST_SLOT);
-            Unit worker = findUnits(game, screen.getView(), person, UnitTrait.WORKER).getFirst();
+            Unit worker = findUnits(game, screen.getView(), person, UnitTag.WORKER).getFirst();
 
             game.getEconomy().setAmount(person, scenario.getMenu().getDemo().getContent().getGold(), 0);
             engineScreen.getSelection().select(worker);
@@ -478,7 +479,7 @@ final class DemoGameScreenTest {
                                                                                                                                                            ManifestException,
                                                                                                                                                            ModException {
         try (DemoClientScenario scenario = new DemoClientScenario(storage, width, height)) {
-            Faction faction = scenario.getMenu().getDemo().getContent().getFactions().get(factionIndex);
+            CapacityKind supply = scenario.getMenu().getDemo().getContent().getSupply();
 
             scenario.getClient().setDisplayScale(DisplayScale.of(scale, 1));
             startGame(scenario, factionIndex);
@@ -494,7 +495,7 @@ final class DemoGameScreenTest {
             GameView view = screen.getView();
             Player person = game.getPlayer(DemoGames.FIRST_SLOT);
             Unit townHall = findTownHall(game, view, person);
-            Unit worker = findUnits(game, view, person, UnitTrait.WORKER).getFirst();
+            Unit worker = findUnits(game, view, person, UnitTag.WORKER).getFirst();
             UnitType workerType = view.getUnitView(worker).getType();
             HudBlock selection = engineScreen.getSelectionPanel();
             HudBlock card = engineScreen.getCommandCard();
@@ -507,7 +508,7 @@ final class DemoGameScreenTest {
             Assertions.assertEquals(selection.getX() + selection.getWidth() + GameScreen.SECTION_GAP, card.getX(),
                                     "without a queue the selection panel reaches the command card");
 
-            while (view.getSupplyUsed(person, faction) < view.getSupplyProvided(person, faction)) {
+            while (view.getCapacityUsed(person, supply) < view.getCapacityProvided(person, supply)) {
                 Assertions.assertNotNull(((StandardProductionSystem) game.getProduction()).createUnit(person, workerType,
                                                                                                       view.getUnitView(townHall).getX(),
                                                                                                       view.getUnitView(townHall).getY(), 0));
@@ -538,8 +539,11 @@ final class DemoGameScreenTest {
             float[] trainPoint = findButtonPoint(engineScreen.getCommandCard(), trainButton);
 
             Assertions.assertNull(trainButton.getAction().findRefusal(engineScreen.getTranslator()), "the train button stays enabled at the cap");
-            Assertions.assertSame(CommandRefusal.MISSING_SUPPLY, trainButton.getAction().findWarning(engineScreen.getTranslator()),
-                                  "the train button's tooltip warns that a further unit waits for supply too");
+            CommandRefusal warning = trainButton.getAction().findWarning(engineScreen.getTranslator());
+
+            Assertions.assertNotNull(warning, "the train button's tooltip warns that a further unit waits for supply too");
+            Assertions.assertSame(CommandRefusal.Reason.MISSING_CAPACITY, warning.getReason());
+            Assertions.assertSame(supply, warning.getCapacityKind());
             scenario.getClient().handleInput(InputEvent.createPointerMoved(trainPoint[0] * scale, trainPoint[1] * scale));
             scenario.runFrame();
         }
@@ -567,7 +571,7 @@ final class DemoGameScreenTest {
             GameView view = screen.getView();
             Player person = game.getPlayer(DemoGames.FIRST_SLOT);
             Unit townHall = findTownHall(game, view, person);
-            Unit worker = findUnits(game, view, person, UnitTrait.WORKER).getFirst();
+            Unit worker = findUnits(game, view, person, UnitTag.WORKER).getFirst();
             UnitView hallView = view.getUnitView(townHall);
 
             game.getEconomy().setAmount(person, scenario.getMenu().getDemo().getContent().getGold(), GOLD);
@@ -636,7 +640,7 @@ final class DemoGameScreenTest {
 
             GameView view = screen.getView();
             StandardHarvestSystem harvest = (StandardHarvestSystem) game.getModSystem(HarvestSystem.KEY);
-            Unit worker = findUnits(game, view, game.getPlayer(DemoGames.FIRST_SLOT), UnitTrait.WORKER).getFirst();
+            Unit worker = findUnits(game, view, game.getPlayer(DemoGames.FIRST_SLOT), UnitTag.WORKER).getFirst();
             Unit mine = harvest.findResourceContainer(null, view.getUnitView(worker).getX(), view.getUnitView(worker).getY(), MINE_RANGE);
 
             Assertions.assertNotNull(mine);
@@ -688,7 +692,7 @@ final class DemoGameScreenTest {
             UnitType fighterType = findFighterType(game, faction);
             StandardProductionSystem production = (StandardProductionSystem) game.getProduction();
             Unit fighter = production.createUnit(person, fighterType, view.getUnitView(townHall).getX(), view.getUnitView(townHall).getY(), 0);
-            Unit victim = findUnits(game, view, computer, UnitTrait.WORKER).getFirst();
+            Unit victim = findUnits(game, view, computer, UnitTag.WORKER).getFirst();
 
             Assertions.assertNotNull(fighter);
             game.getCombat().dealDamage(victim, victim.getHitPoints(), fighter, 0);
@@ -714,7 +718,7 @@ final class DemoGameScreenTest {
             Assertions.assertNotNull(game);
             Assertions.assertNotNull(screen);
 
-            Unit worker = findUnits(game, screen.getView(), game.getPlayer(DemoGames.FIRST_SLOT), UnitTrait.WORKER).getFirst();
+            Unit worker = findUnits(game, screen.getView(), game.getPlayer(DemoGames.FIRST_SLOT), UnitTag.WORKER).getFirst();
 
             scenario.runUpdate(UPDATE_MILLISECONDS);
 

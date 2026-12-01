@@ -129,7 +129,7 @@ final class FollowBehaviorTest {
         builder.getContent().register(this.guard);
         builder.getContent().register(this.enter);
 
-        TypeDefinition<UnitType> idlesInGuard = new TypeDefinition.Builder<>(UnitType.KIND).put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.guard)
+        TypeDefinition<UnitType> idlesInGuard = new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.IDLE_ORDER, this.guard)
                                                                                            .build();
 
         builder.getContent().register(this.soldier, idlesInGuard);

@@ -2,8 +2,8 @@ package org.fogofwarlabs.sc4j.engine.order;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -25,8 +25,8 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * A unit within the group distance of the point has arrived when its bounds touch (overlap or share an edge with) the bounds of a unit that
  * already stands there: a unit of its owner that is nearer to the point and stands still at its destination
- * ({@link org.fogofwarlabs.sc4j.engine.movement.MovementSystem#isAtDestination}), or a structure (a {@link UnitTrait#BUILDING} or a
- * {@link UnitTrait#RESOURCE_CONTAINER} of any owner) whose bounds hold the point. So the units that come later stop at the edge of the group,
+ * ({@link org.fogofwarlabs.sc4j.engine.movement.MovementSystem#isAtDestination}), or a structure ({@link UnitTag#STRUCTURE}, of any owner) whose
+ * bounds hold the point. So the units that come later stop at the edge of the group,
  * and a unit sent onto a structure stops at it.
  * <p>
  * Determinism contract: the test reads the game state only, draws no random value and allocates nothing; the touching units are searched in
@@ -121,10 +121,8 @@ public final class GroupArrival {
         }
 
         UnitType type = otherUnit.getType();
-        TypeTable<UnitType> table = game.getContent().getTable(UnitType.KIND);
 
-        if (type != null &&
-            (table.has(UnitProperties.TRAITS, type, UnitTrait.BUILDING) || table.has(UnitProperties.TRAITS, type, UnitTrait.RESOURCE_CONTAINER))) {
+        if (type != null && game.getContent().getTable(UnitType.KIND).has(UnitProperties.TAGS, type, UnitTag.STRUCTURE)) {
             return this.bounds.getLeft(otherUnit) <= this.targetX && this.targetX <= this.bounds.getRight(otherUnit) &&
                    this.bounds.getTop(otherUnit) <= this.targetY && this.targetY <= this.bounds.getBottom(otherUnit);
         }

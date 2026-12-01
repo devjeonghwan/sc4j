@@ -177,7 +177,7 @@ public final class DemoSkin implements AutoCloseable {
                                          .setCommandButton(createButtonStyle(pictures, faction))
                                          .setTooltip(createTiledBox(pictures, well, faction, SLOT), TOOLTIP_PADDING)
                                          .setDialog(createTiledBox(pictures, well, faction, PANEL), DIALOG_PADDING)
-                                         .setSupplyIcon(faction, pictures.getPicture(createFactionKey(faction, SUPPLY)));
+                                         .setCapacityIcon(content.getSupply(), faction, pictures.getPicture(createFactionKey(faction, SUPPLY)));
 
         for (OrderType orderType : content.getOrders().getOrderTypes()) {
             Picture icon = pictures.findPicture(createFactionKey(faction, ORDER_PREFIX + orderType.getId().getName()));

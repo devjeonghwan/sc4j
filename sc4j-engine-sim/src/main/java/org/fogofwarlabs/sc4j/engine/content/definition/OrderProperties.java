@@ -1,11 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.content.definition;
 
 import org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty;
-import org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
-import org.fogofwarlabs.sc4j.engine.content.type.TechType;
-import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -16,14 +13,6 @@ import java.util.List;
  */
 public final class OrderProperties {
     /**
-     * The weapon the order uses; none by default.
-     */
-    public static final @NotNull ReferenceProperty<WeaponType> WEAPON = new ReferenceProperty<>("weapon", WeaponType.KIND);
-    /**
-     * The tech the order uses; none by default.
-     */
-    public static final @NotNull ReferenceProperty<TechType> TECH = new ReferenceProperty<>("tech", TechType.KIND);
-    /**
      * Whether another order may interrupt the order.
      */
     public static final @NotNull BooleanProperty INTERRUPTIBLE = new BooleanProperty("interruptible", false);
@@ -32,7 +21,7 @@ public final class OrderProperties {
      */
     public static final @NotNull BooleanProperty QUEUEABLE = new BooleanProperty("queueable", false);
 
-    private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(WEAPON, TECH, INTERRUPTIBLE, QUEUEABLE);
+    private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(INTERRUPTIBLE, QUEUEABLE);
 
     /**
      * @return the engine properties of the kind in registration order

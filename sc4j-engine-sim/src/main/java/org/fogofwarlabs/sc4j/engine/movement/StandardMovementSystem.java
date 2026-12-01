@@ -2,8 +2,6 @@ package org.fogofwarlabs.sc4j.engine.movement;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
@@ -18,6 +16,8 @@ import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.rules.RuleSet;
+import org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
@@ -40,12 +40,12 @@ import java.io.IOException;
  *        .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
  *}
  * <p>
- * Without a path finding system a unit moves straight to its destination: the waypoint and the direction target are the destination. With a
- * path finding system ({@link PathfindingSystem#KEY}) a ground unit (a unit whose type is not a {@link UnitTrait#FLYER}) follows its path: before
+ * Without a path finding system a unit moves straight to its destination: the waypoint and the direction target are the destination. With a path
+ * finding system ({@link PathfindingSystem#KEY}) a unit on a movement layer with pathing ({@link UnitLayerRules#hasPathing}) follows its path: before
  * each motion step away from its destination the unit's path is brought up to date ({@link PathfindingSystem#updatePath}) and its waypoint and
  * direction target become the path's current waypoint ({@link PathfindingSystem#getWaypoint}); the unit heads through a waypoint short of its
- * destination without braking ({@link MovementFlags#MOVING}) and brakes for its destination. A ground unit whose destination cannot be reached
- * stops where it is ({@link #stop}). Flying units move straight.
+ * destination without braking ({@link MovementFlags#MOVING}) and brakes for its destination. A ground unit whose destination cannot be reached stops
+ * where it is ({@link #stop}). Units on a layer without pathing move straight.
  * <p>
  * The motion step of a tick follows a followed unit's position, follows the path, resynchronizes the exact position of a unit that was put
  * elsewhere since its last step, calculates the prospective step and commits it: the target heading becomes the movement direction, the movement
@@ -77,6 +77,9 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
 
     private @Nullable EntityPool<Unit> units;
     private @Nullable GameContent content;
+    private @Nullable RuleSet rules;
+    private @Nullable StatQuery<UnitType> statQuery;
+    private @Nullable UnitLayerRules layerRules;
     private @Nullable MotionProfileProperties<MovingEntity> properties;
     private @Nullable HookList<TransportPickupHook> pickupHooks;
     private @Nullable SpatialIndex spatialIndex;
@@ -96,6 +99,9 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
 
         this.units        = null;
         this.content      = null;
+        this.rules        = null;
+        this.statQuery    = null;
+        this.layerRules   = null;
         this.properties   = null;
         this.pickupHooks  = null;
         this.spatialIndex = null;
@@ -125,6 +131,9 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
     public void attach(@NotNull Game game) {
         this.units        = game.getUnits();
         this.content      = game.getContent();
+        this.rules        = game.getContent().getDefinition().getRules();
+        this.statQuery    = new StatQuery<>(game.getContent());
+        this.layerRules   = new UnitLayerRules(game.getContent());
         this.properties   = new TableMotionProfileProperties(game.getContent().getTable(MotionProfile.KIND));
         this.pickupHooks  = game.getHooks(MovementSystem.TRANSPORT_PICKUP);
         this.spatialIndex = game.hasSystem(SpatialIndex.KEY) ? game.getSpatialIndex() : null;
@@ -261,9 +270,14 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
             acceleration = motionProfiles.get(MotionProperties.ACCELERATION, motionProfile);
             turnRate     = motionProfiles.get(MotionProperties.TURN_RATE, motionProfile);
 
-            if (owner != null) {
-                topSpeed     = attachedContent.applyModifiers(Stat.TOP_SPEED, owner, unit.getType(), null, topSpeed);
-                acceleration = attachedContent.applyModifiers(Stat.ACCELERATION, owner, unit.getType(), null, acceleration);
+            UnitType type = unit.getType();
+
+            if (owner != null && type != null) {
+                RuleSet attachedRules = requireAttached(this.rules);
+                StatQuery<UnitType> query = requireAttached(this.statQuery).set(owner, type, type, unit);
+
+                topSpeed     = attachedRules.apply(Stat.TOP_SPEED, query, topSpeed);
+                acceleration = attachedRules.apply(Stat.ACCELERATION, query, acceleration);
             }
         }
 
@@ -358,7 +372,7 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
 
         PathfindingSystem attachedPathfinding = this.pathfinding;
 
-        if (attachedPathfinding != null && !this.isFlyer(unit)) {
+        if (attachedPathfinding != null && requireAttached(this.layerRules).hasPathing(unit.getType())) {
             this.followPath(unit, attachedPathfinding);
         }
 
@@ -413,11 +427,5 @@ public final class StandardMovementSystem implements MovementSystem, TickPhase, 
         unit.setDirectionTargetX(waypointX);
         unit.setDirectionTargetY(waypointY);
         unit.setMovementFlags(waypointX != destinationX || waypointY != destinationY ? flags | MovementFlags.MOVING : flags & ~MovementFlags.MOVING);
-    }
-
-    private boolean isFlyer(@NotNull Unit unit) {
-        UnitType type = unit.getType();
-
-        return type != null && requireAttached(this.content).getTable(UnitType.KIND).has(UnitProperties.TRAITS, type, UnitTrait.FLYER);
     }
 }

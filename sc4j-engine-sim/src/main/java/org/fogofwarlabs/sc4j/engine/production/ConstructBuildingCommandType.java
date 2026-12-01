@@ -5,16 +5,16 @@ import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
-import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementAction;
-import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRef;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -28,11 +28,11 @@ import java.io.IOException;
  * sink.submit(player, construct, construct.create(game, worker, type, siteX, siteY));
  *}
  * <p>
- * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the worker (four bytes, {@link EntityRef#encode()}), the building
- * type index (two bytes) and the site's center (four bytes each). Executing a command resolves the handle against the game's unit pool: a unit
- * whose slot was freed or reused since, a unit the issuing player does not own, a type index outside the content, a type that is no building, or
- * a building the requirements do not allow this worker to build does nothing. Otherwise the production system orders the construction
- * ({@link ProductionSystem#orderConstruction}); the cost is paid when the building is placed.
+ * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the worker (four bytes, {@link EntityRef#encode()}), the building type
+ * index (two bytes) and the site's center (four bytes each). Executing a command resolves the handle against the game's unit pool: a unit whose slot
+ * was freed or reused since, a unit the issuing player does not own, a type index outside the content, a type that is no structure
+ * ({@link UnitTag#STRUCTURE}), or a building the requirements do not allow this worker to build does nothing. Otherwise the production system orders
+ * the construction ({@link ProductionSystem#orderConstruction}); the cost is paid when the building is placed.
  * <p>
  * Determinism contract: executing a command changes only the worker's orders and construction state, through the game's production system.
  */
@@ -139,7 +139,7 @@ public final class ConstructBuildingCommandType implements CommandType<Construct
 
         UnitType type = unitTypes.get(command.getBuildingTypeIndex());
 
-        if (!game.getContent().getTable(UnitType.KIND).has(UnitProperties.TRAITS, type, UnitTrait.BUILDING) ||
+        if (!game.getContent().getTable(UnitType.KIND).has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) ||
             game.hasSystem(RequirementSystem.KEY) && !game.getRequirements().check(RequirementAction.BUILD_UNIT, type, player, worker).isMet()) {
             return;
         }

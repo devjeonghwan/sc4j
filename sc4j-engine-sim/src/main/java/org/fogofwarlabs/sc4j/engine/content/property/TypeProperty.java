@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.content.property;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.column.Column;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -18,11 +19,21 @@ import java.util.regex.Pattern;
  * A stored property has one column in the per-game table of its kind ({@link #createColumn}); {@link #getWidth} values per row, row-major. A
  * constant property ({@link #createColumn} returns {@code null}) has no column; its values stay in the type definitions.
  * <p>
+ * The content registry gives a property its index when the property is registered: its position among the properties (or the per-player
+ * properties) of its kind ({@link #getIndex}). A table finds the column of a property through that index, without a search. A property
+ * therefore belongs to one kind and has the same position in every content it is registered in; the engine properties are registered first,
+ * in a fixed order, and a mod registers its own properties in a fixed order too.
+ * <p>
  * Determinism contract: a column and the values written to it depend only on the content definition and the values of the definitions.
  *
  * @param <V> the value type
  */
 public abstract class TypeProperty<V> {
+    /**
+     * The index of a property that is not registered yet.
+     */
+    public static final int NO_INDEX = -1;
+
     /**
      * The pattern of a property name: letters, digits, {@code _}, {@code -} and {@code .}.
      */
@@ -50,6 +61,7 @@ public abstract class TypeProperty<V> {
 
 
     private final @NotNull String name;
+    private volatile int index;
 
     /**
      * Creates a {@link TypeProperty} instance.
@@ -62,7 +74,8 @@ public abstract class TypeProperty<V> {
             throw Exceptions.newIllegalArgumentException("Invalid property name: {0}", name);
         }
 
-        this.name = name;
+        this.name  = name;
+        this.index = NO_INDEX;
     }
 
     /**
@@ -70,6 +83,30 @@ public abstract class TypeProperty<V> {
      */
     public final @NotNull String getName() {
         return this.name;
+    }
+
+    /**
+     * @return the position of the property among the properties of its kind, which the content registry gave it, or {@link #NO_INDEX} before
+     *         its first registration
+     */
+    public final int getIndex() {
+        return this.index;
+    }
+
+    /**
+     * Gives the property its position among the properties of its kind. The content registry calls it when it registers the property.
+     *
+     * @param index the position, at least {@code 0}
+     * @throws IllegalArgumentException if the property already has another position: it is registered for another kind, or at another position
+     *                                  in another content
+     */
+    @ApiStatus.Internal
+    public final synchronized void bindIndex(int index) {
+        if (this.index != NO_INDEX && this.index != index) {
+            throw Exceptions.newIllegalArgumentException("The property {0} has the position {1} elsewhere, not {2}.", this.name, this.index, index);
+        }
+
+        this.index = index;
     }
 
     /**

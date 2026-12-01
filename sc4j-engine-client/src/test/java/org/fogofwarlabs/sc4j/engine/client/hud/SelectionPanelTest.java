@@ -137,7 +137,7 @@ final class SelectionPanelTest {
         Assertions.assertNotNull(player);
 
         Unit spearman = production.createUnit(player, spearmanType, UNIT_X, UNIT_Y, 0);
-        WeaponType weapon = game.getContent().getTable(UnitType.KIND).get(UnitProperties.GROUND_WEAPON, spearmanType);
+        WeaponType weapon = game.getContent().getTable(UnitType.KIND).get(UnitProperties.WEAPONS, spearmanType).get(0).getWeapon();
         OrderedSelection selection = new OrderedSelection(GROUP_SIZE);
         RecordingFont font = new RecordingFont();
         SelectionPanel panel = createPanel(skirmish.getView(), selection, font, NARROW_PANEL_WIDTH);

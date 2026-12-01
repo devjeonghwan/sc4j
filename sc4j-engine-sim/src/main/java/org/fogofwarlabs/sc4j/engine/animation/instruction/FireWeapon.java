@@ -17,7 +17,7 @@ public final class FireWeapon extends AnimationInstruction {
     /**
      * Creates a {@link FireWeapon} instance.
      *
-     * @param weaponSlot the weapon slot of the unit, at least {@code 0}
+     * @param weaponSlot the weapon mount index of the unit, at least {@code 0}
      * @throws IllegalArgumentException if the weapon slot is negative
      */
     public FireWeapon(int weaponSlot) {
@@ -29,7 +29,7 @@ public final class FireWeapon extends AnimationInstruction {
     }
 
     /**
-     * @return the weapon slot of the unit, {@code 0} for its first weapon
+     * @return the weapon mount index of the unit, {@code 0} for its first mount
      */
     public int getWeaponSlot() {
         return this.weaponSlot;

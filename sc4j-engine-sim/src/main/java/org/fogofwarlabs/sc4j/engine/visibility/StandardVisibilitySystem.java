@@ -2,9 +2,9 @@ package org.fogofwarlabs.sc4j.engine.visibility;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.type.Stat;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
+import org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
@@ -41,7 +42,7 @@ import java.io.IOException;
  * Each running tick the phase hides every tile, then reveals the sight of every owned unit of the pool for its owner by a ground reveal; over a
  * terrain the tiles higher than the walk cell the unit stands on block its sight ({@link TileVisibilityGrid#getGroundBlockers}), without a
  * terrain nothing does. A cloaked unit is detected by its owner, by the allies of its owner (players whose setup slots that are not neutral
- * share a team) and, after each phase, by the allies of the owner of every complete detector (a unit whose type is a {@link UnitTrait#DETECTOR})
+ * share a team) and, after each phase, by the allies of the owner of every complete detector (a unit whose type has the tag {@link UnitTag#DETECTOR})
  * whose sight range in pixels (its sight range in tiles times the tile size) reaches the cloaked unit's position, the Euclidean distance
  * between the positions.
  * <p>
@@ -75,6 +76,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
 
     private @Nullable EntityPool<Unit> units;
     private @Nullable GameContent content;
+    private @Nullable StatQuery<UnitType> statQuery;
     private boolean @NotNull [] cloaked;
     private int @NotNull [] detections;
     private int @NotNull [] allies;
@@ -116,6 +118,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
 
         this.units      = null;
         this.content    = null;
+        this.statQuery  = null;
         this.cloaked    = new boolean[0];
         this.detections = new int[0];
         this.allies     = new int[0];
@@ -142,6 +145,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
     public void attach(@NotNull Game game) {
         this.units      = game.getUnits();
         this.content    = game.getContent();
+        this.statQuery  = new StatQuery<>(game.getContent());
         this.cloaked    = new boolean[game.getUnits().getCapacity() + 1];
         this.detections = new int[game.getUnits().getCapacity() + 1];
         this.allies     = new int[game.getPlayerCount()];
@@ -257,7 +261,12 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
         int sightRange = attachedContent.getTable(UnitType.KIND).get(UnitProperties.SIGHT_RANGE, type);
         Player owner = unit.getOwner();
 
-        return owner != null ? attachedContent.applyModifiers(Stat.SIGHT_RANGE, owner, type, null, sightRange) : sightRange;
+        if (owner == null) {
+            return sightRange;
+        }
+
+        return attachedContent.getDefinition().getRules().apply(Stat.SIGHT_RANGE, requireAttached(this.statQuery).set(owner, type, type, unit),
+                                                                sightRange);
     }
 
     /**
@@ -349,7 +358,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, TickPha
             Player owner = detector.getOwner();
 
             if (type == null || owner == null || owner.getIndex() >= this.allies.length ||
-                !attachedContent.getTable(UnitType.KIND).has(UnitProperties.TRAITS, type, UnitTrait.DETECTOR) ||
+                !attachedContent.getTable(UnitType.KIND).has(UnitProperties.TAGS, type, UnitTag.DETECTOR) ||
                 production != null && production.isUnderConstruction(detector)) {
                 continue;
             }

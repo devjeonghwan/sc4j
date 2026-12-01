@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.combat;
 import org.fogofwarlabs.sc4j.engine.content.definition.*;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
+import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
@@ -13,10 +14,14 @@ import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.*;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
+import org.fogofwarlabs.sc4j.engine.rules.combat.TargetFilter;
+import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 /**
  * Tests the engine default attack-move, patrol and hold position behaviors in an engine-only game: an attack-moving soldier kills the enemy on
@@ -29,6 +34,8 @@ final class AttackMoveBehaviorTest {
     private static final int WEAPON_RANGE = 32;
     private static final int ACQUISITION_RANGE = 96;
     private static final int FRAME_LIMIT = 1000;
+    private static final int MOUNT_COUNT = 1;
+    private static final @NotNull TargetFilter GROUND_TARGETS = new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build();
 
     private static void updateOrders(@NotNull Game game) {
         for (Unit unit = game.getUnits().getFirstUsed(); unit != null; unit = game.getUnits().getNextUsed(unit)) {
@@ -146,7 +153,7 @@ final class AttackMoveBehaviorTest {
                 .addTickPhase(AttackMoveBehaviorTest::updateOrders)
                 .addTickPhase(MovementSystem.KEY, movement -> (StandardMovementSystem) movement);
 
-        StandardCombatSystem.addColumns(builder);
+        StandardCombatSystem.addColumns(builder, MOUNT_COUNT);
         StandardProductionSystem.addColumns(builder, SkirmishScenario.QUEUE_CAPACITY);
         PatrolBehavior.addColumns(builder);
         builder.getContent().register(this.idle);
@@ -162,17 +169,17 @@ final class AttackMoveBehaviorTest {
                                                                                                .set(WeaponProperties.DAMAGE_FACTOR, 1)
                                                                                                .set(WeaponProperties.COOLDOWN, 15)
                                                                                                .set(WeaponProperties.MAXIMUM_RANGE, WEAPON_RANGE)
-                                                                                               .add(WeaponProperties.TARGETS, WeaponTarget.GROUND)
+                                                                                               .set(WeaponProperties.TARGETS, GROUND_TARGETS)
                                                                                                .build());
         builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
                                                                                                .set(UnitProperties.HIT_POINTS, 40)
-                                                                                               .set(UnitProperties.GROUND_WEAPON, this.rifle)
+                                                                                               .set(UnitProperties.WEAPONS, List.of(WeaponMount.of(this.rifle)))
                                                                                                .set(UnitProperties.TARGET_ACQUISITION_RANGE, ACQUISITION_RANGE)
-                                                                                               .put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.idle)
+                                                                                               .set(UnitProperties.IDLE_ORDER, this.idle)
                                                                                                .build());
         builder.getContent().register(this.peasant, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
                                                                                                .set(UnitProperties.HIT_POINTS, 10)
-                                                                                               .put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.idle)
+                                                                                               .set(UnitProperties.IDLE_ORDER, this.idle)
                                                                                                .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))

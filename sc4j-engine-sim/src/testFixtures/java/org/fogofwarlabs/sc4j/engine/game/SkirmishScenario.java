@@ -9,16 +9,20 @@ import org.fogofwarlabs.sc4j.engine.computer.StandardComputerController;
 import org.fogofwarlabs.sc4j.engine.computer.StandardComputerPlayerSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.*;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
+import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
-import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementSystem;
-import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.*;
+import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
+import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
+import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
+import org.fogofwarlabs.sc4j.engine.content.value.Footprint;
 import org.fogofwarlabs.sc4j.engine.economy.*;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.movement.MotionModel;
@@ -32,6 +36,11 @@ import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.projectile.StandardProjectileSystem;
+import org.fogofwarlabs.sc4j.engine.rules.combat.SplashProfile;
+import org.fogofwarlabs.sc4j.engine.rules.combat.TargetFilter;
+import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.*;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
@@ -86,6 +95,10 @@ public final class SkirmishScenario {
     private static final int INNER_SPLASH_PERCENT = 100;
     private static final int MIDDLE_SPLASH_PERCENT = 50;
     private static final int OUTER_SPLASH_PERCENT = 25;
+    private static final int INNER_SPLASH_RADIUS = 6;
+    private static final int MIDDLE_SPLASH_RADIUS = 12;
+    private static final int OUTER_SPLASH_RADIUS = 18;
+    private static final int MOUNT_COUNT = 1;
     private static final int MINIMUM_DAMAGE = 1 << (StandardCombatSystem.FRACTION_BITS - 1);
     private static final int CONSTRUCTION_REFUND_PERCENT = 75;
     private static final int CONSTRUCTION_START_PERCENT = 10;
@@ -106,6 +119,7 @@ public final class SkirmishScenario {
     }
 
     private final @NotNull ResourceKind gold;
+    private final @NotNull CapacityKind supply;
     private final @NotNull Faction wardens;
     private final @NotNull Faction raiders;
     private final @NotNull MotionProfile walker;
@@ -147,6 +161,7 @@ public final class SkirmishScenario {
      */
     public SkirmishScenario() {
         this.gold            = new ResourceKind(ContentId.of("test", "gold"));
+        this.supply          = new CapacityKind(ContentId.of("test", "supply"));
         this.wardens         = new Faction(ContentId.of("test", "wardens"));
         this.raiders         = new Faction(ContentId.of("test", "raiders"));
         this.walker          = new MotionProfile(ContentId.of("test", "walker"));
@@ -182,6 +197,13 @@ public final class SkirmishScenario {
         this.slinger         = new UnitType(ContentId.of("test", "slinger"));
         this.scout           = new UnitType(ContentId.of("test", "scout"));
         this.bounds          = new TableUnitBounds();
+    }
+
+    /**
+     * @return the supply, the capacity kind the units use and the halls and supply buildings provide, counted per faction
+     */
+    public @NotNull CapacityKind getSupply() {
+        return this.supply;
     }
 
     /**
@@ -294,7 +316,7 @@ public final class SkirmishScenario {
     public @NotNull GameDefinition.Builder createDefinition(@NotNull TerrainGrid terrain, @NotNull List<@NotNull TriggerDefinition> triggers) {
         ComputerSettings settings = new ComputerSettings.Builder(this.gather, this.attackMove).build();
         DeclarativeRequirements requirements = this.createRequirements();
-        StandardHarvestSystem harvest = new StandardHarvestSystem(this.bounds, GATHER_AMOUNT, GATHER_TIME, REACH);
+        StandardHarvestSystem harvest = new StandardHarvestSystem(this.bounds, REACH);
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setLimits(new EngineLimits.Builder().setUnits(UNIT_LIMIT).setOrders(ORDER_LIMIT).setProjectiles(PROJECTILE_LIMIT).build())
                 .useSystem(TableUnitBounds.KEY, context -> this.bounds)
@@ -305,11 +327,7 @@ public final class SkirmishScenario {
                 .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem(terrain, MAXIMUM_SIGHT_RANGE))
                 .useSystem(EconomySystem.KEY, context -> new StandardEconomySystem())
                 .useSystem(RequirementSystem.KEY, context -> new DeclarativeRequirementSystem(requirements))
-                .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setSplashShares(INNER_SPLASH_PERCENT,
-                                                                                                           MIDDLE_SPLASH_PERCENT,
-                                                                                                           OUTER_SPLASH_PERCENT)
-                                                                                          .setMinimumDamage(MINIMUM_DAMAGE)
-                                                                                          .build())
+                .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setMinimumDamage(MINIMUM_DAMAGE).build())
                 .useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(MAXIMUM_FLIGHT_TIME, MOTION_MODEL))
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(QUEUE_CAPACITY)
                         .setTerrain(terrain)
@@ -332,7 +350,7 @@ public final class SkirmishScenario {
                 .addTickPhase(VisibilitySystem.KEY, visibility -> (StandardVisibilitySystem) visibility)
                 .addTickPhase(TriggerSystem.KEY);
 
-        StandardCombatSystem.addColumns(builder);
+        StandardCombatSystem.addColumns(builder, MOUNT_COUNT);
         StandardProductionSystem.addColumns(builder, QUEUE_CAPACITY);
         StandardHarvestSystem.addColumns(builder);
         PatrolBehavior.addColumns(builder);
@@ -376,7 +394,10 @@ public final class SkirmishScenario {
     }
 
     private void registerContent(@NotNull ContentRegistry content) {
-        content.register(this.gold);
+        content.register(this.gold, new TypeDefinition.Builder<>(ResourceKind.KIND).set(ResourceKindProperties.GATHER_AMOUNT, GATHER_AMOUNT)
+                                                                                   .set(ResourceKindProperties.GATHER_TIME, GATHER_TIME)
+                                                                                   .build());
+        content.register(this.supply, new TypeDefinition.Builder<>(CapacityKind.KIND).set(CapacityKindProperties.PER_FACTION, true).build());
 
         for (OrderType order : List.of(this.idle, this.guard, this.move, this.stop, this.attack, this.attackMove, this.patrol, this.holdPosition,
                                        this.gather, this.returnResources, this.build)) {
@@ -403,13 +424,15 @@ public final class SkirmishScenario {
         content.register(this.club, this.createWeapon(9, 26, 20).build());
         content.register(this.sling, this.createWeapon(4, 30, 88).set(WeaponProperties.PROJECTILE, this.arrow)
                                                                  .set(WeaponProperties.HOMING, false)
-                                                                 .set(WeaponProperties.SPLASH_INNER_RADIUS, 6)
-                                                                 .set(WeaponProperties.SPLASH_MIDDLE_RADIUS, 12)
-                                                                 .set(WeaponProperties.SPLASH_OUTER_RADIUS, 18)
+                                                                 .set(WeaponProperties.SPLASH, new SplashProfile.Builder()
+                                                                         .addRing(INNER_SPLASH_RADIUS, INNER_SPLASH_PERCENT)
+                                                                         .addRing(MIDDLE_SPLASH_RADIUS, MIDDLE_SPLASH_PERCENT)
+                                                                         .addRing(OUTER_SPLASH_RADIUS, OUTER_SPLASH_PERCENT)
+                                                                         .build())
                                                                  .build());
         content.register(this.wardens, new TypeDefinition.Builder<>(Faction.KIND).set(FactionProperties.WORKER, this.keeper)
                                                                                  .set(FactionProperties.TOWN_HALL, this.keep)
-                                                                                 .set(FactionProperties.SUPPLY_PROVIDER, this.granary)
+                                                                                 .set(FactionProperties.CAPACITY_PROVIDER, this.granary)
                                                                                  .add(FactionProperties.RESOURCE_KINDS, this.gold)
                                                                                  .add(FactionProperties.START_UNITS, this.keeper)
                                                                                  .add(FactionProperties.START_UNITS, this.keeper)
@@ -418,16 +441,16 @@ public final class SkirmishScenario {
                                                                                  .build());
         content.register(this.raiders, new TypeDefinition.Builder<>(Faction.KIND).set(FactionProperties.WORKER, this.thrall)
                                                                                  .set(FactionProperties.TOWN_HALL, this.lodge)
-                                                                                 .set(FactionProperties.SUPPLY_PROVIDER, this.pen)
+                                                                                 .set(FactionProperties.CAPACITY_PROVIDER, this.pen)
                                                                                  .add(FactionProperties.RESOURCE_KINDS, this.gold)
                                                                                  .add(FactionProperties.START_UNITS, this.thrall)
                                                                                  .add(FactionProperties.START_UNITS, this.thrall)
                                                                                  .add(FactionProperties.START_UNITS, this.thrall)
                                                                                  .add(FactionProperties.START_UNITS, this.thrall)
                                                                                  .build());
-        content.register(this.goldMine, this.createBox(TILE_SIZE - 1).add(UnitProperties.TRAITS, UnitTrait.RESOURCE_CONTAINER)
-                                                                     .set(UnitProperties.PLACEMENT_WIDTH, 2 * TILE_SIZE)
-                                                                     .set(UnitProperties.PLACEMENT_HEIGHT, 2 * TILE_SIZE)
+        content.register(this.goldMine, this.createBox(TILE_SIZE - 1).add(UnitProperties.TAGS, UnitTag.STRUCTURE)
+                                                                     .add(UnitProperties.TAGS, UnitTag.RESOURCE_CONTAINER)
+                                                                     .set(UnitProperties.FOOTPRINT, Footprint.of(2, 2))
                                                                      .build());
         this.registerFaction(content, this.wardens, this.keeper, this.keep, this.granary, this.barracks, this.spearman, this.archer, this.walker,
                              this.spear, this.bow);
@@ -436,33 +459,31 @@ public final class SkirmishScenario {
         content.register(this.scout, this.createBox(5).set(UnitProperties.MOTION_PROFILE, this.runner)
                                                       .set(UnitProperties.HIT_POINTS, 30)
                                                       .set(UnitProperties.SIGHT_RANGE, 9)
-                                                      .put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.idle)
+                                                      .set(UnitProperties.IDLE_ORDER, this.idle)
                                                       .build());
     }
 
     private void registerFaction(@NotNull ContentRegistry content, @NotNull Faction faction, @NotNull UnitType worker, @NotNull UnitType hall,
                                  @NotNull UnitType supply, @NotNull UnitType producer, @NotNull UnitType melee, @NotNull UnitType ranged,
                                  @NotNull MotionProfile motionProfile, @NotNull WeaponType meleeWeapon, @NotNull WeaponType rangedWeapon) {
-        content.register(worker, this.createUnit(faction, motionProfile, 6, 40, 50, 60).add(UnitProperties.TRAITS, UnitTrait.WORKER)
-                                                                                       .put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.idle)
-                                                                                       .put(UnitProperties.IDLE_ORDERS, ControllerKind.COMPUTER, this.idle)
+        content.register(worker, this.createUnit(faction, motionProfile, 6, 40, 50, 60).add(UnitProperties.TAGS, UnitTag.WORKER)
+                                                                                       .set(UnitProperties.IDLE_ORDER, this.idle)
                                                                                        .build());
-        content.register(hall, this.createBuilding(faction, 3, 600, 400, 600).add(UnitProperties.TRAITS, UnitTrait.RESOURCE_DEPOT)
-                                                                             .set(UnitProperties.SUPPLY_PROVIDED, 10)
+        content.register(hall, this.createBuilding(faction, 3, 600, 400, 600).add(UnitProperties.TAGS, UnitTag.RESOURCE_DEPOT)
+                                                                             .set(UnitProperties.CAPACITY_PROVIDED, TypeAmounts.of(this.supply, 10))
                                                                              .build());
-        content.register(supply, this.createBuilding(faction, 2, 200, 100, 240).set(UnitProperties.SUPPLY_PROVIDED, 8).build());
+        content.register(supply, this.createBuilding(faction, 2, 200, 100, 240).set(UnitProperties.CAPACITY_PROVIDED, TypeAmounts.of(this.supply, 8))
+                                                                               .build());
         content.register(producer, this.createBuilding(faction, 2, 400, 150, 360).build());
-        content.register(melee, this.createFighter(faction, motionProfile, 70, 50, 150).set(UnitProperties.GROUND_WEAPON, meleeWeapon)
+        content.register(melee, this.createFighter(faction, motionProfile, 70, 50, 150).set(UnitProperties.WEAPONS, List.of(WeaponMount.of(meleeWeapon)))
                                                                                        .set(UnitProperties.ARMOR, 1)
                                                                                        .build());
-        content.register(ranged, this.createFighter(faction, motionProfile, 45, 60, 180).set(UnitProperties.GROUND_WEAPON, rangedWeapon).build());
+        content.register(ranged, this.createFighter(faction, motionProfile, 45, 60, 180).set(UnitProperties.WEAPONS, List.of(WeaponMount.of(rangedWeapon)))
+                                                                                        .build());
     }
 
     private @NotNull TypeDefinition.Builder<UnitType> createBox(int extent) {
-        return new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.COLLISION_LEFT, extent)
-                                                          .set(UnitProperties.COLLISION_UP, extent)
-                                                          .set(UnitProperties.COLLISION_RIGHT, extent)
-                                                          .set(UnitProperties.COLLISION_DOWN, extent);
+        return new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.COLLISION, CollisionShape.box(extent));
     }
 
     private @NotNull TypeDefinition.Builder<UnitType> createUnit(@NotNull Faction faction, @NotNull MotionProfile motionProfile, int extent,
@@ -473,27 +494,25 @@ public final class SkirmishScenario {
                    .set(UnitProperties.SIGHT_RANGE, 7)
                    .set(UnitProperties.COST, ResourceCost.of(this.gold, cost))
                    .set(UnitProperties.BUILD_TIME, buildTime)
-                   .set(UnitProperties.SUPPLY_REQUIRED, 1);
+                   .set(UnitProperties.CAPACITY_USED, TypeAmounts.of(this.supply, 1));
     }
 
     private @NotNull TypeDefinition.Builder<UnitType> createFighter(@NotNull Faction faction, @NotNull MotionProfile motionProfile, int hitPoints,
                                                                     int cost, int buildTime) {
-        return this.createUnit(faction, motionProfile, 7, hitPoints, cost, buildTime).set(UnitProperties.SUPPLY_REQUIRED, 2)
+        return this.createUnit(faction, motionProfile, 7, hitPoints, cost, buildTime).set(UnitProperties.CAPACITY_USED, TypeAmounts.of(this.supply, 2))
                    .set(UnitProperties.TARGET_ACQUISITION_RANGE, 160)
-                   .put(UnitProperties.IDLE_ORDERS, ControllerKind.HUMAN, this.guard)
-                   .put(UnitProperties.IDLE_ORDERS, ControllerKind.COMPUTER, this.guard);
+                   .set(UnitProperties.IDLE_ORDER, this.guard);
     }
 
     private @NotNull TypeDefinition.Builder<UnitType> createBuilding(@NotNull Faction faction, int tiles, int hitPoints, int cost, int buildTime) {
         return this.createBox(tiles * TILE_SIZE / 2 - 1).set(UnitProperties.FACTION, faction)
-                   .add(UnitProperties.TRAITS, UnitTrait.BUILDING)
+                   .add(UnitProperties.TAGS, UnitTag.STRUCTURE)
                    .set(UnitProperties.HIT_POINTS, hitPoints)
                    .set(UnitProperties.ARMOR, 1)
                    .set(UnitProperties.SIGHT_RANGE, 8)
                    .set(UnitProperties.COST, ResourceCost.of(this.gold, cost))
                    .set(UnitProperties.BUILD_TIME, buildTime)
-                   .set(UnitProperties.PLACEMENT_WIDTH, tiles * TILE_SIZE)
-                   .set(UnitProperties.PLACEMENT_HEIGHT, tiles * TILE_SIZE);
+                   .set(UnitProperties.FOOTPRINT, Footprint.of(tiles, tiles));
     }
 
     private @NotNull TypeDefinition.Builder<WeaponType> createWeapon(int damage, int cooldown, int range) {
@@ -501,7 +520,7 @@ public final class SkirmishScenario {
                                                             .set(WeaponProperties.DAMAGE_FACTOR, 1)
                                                             .set(WeaponProperties.COOLDOWN, cooldown)
                                                             .set(WeaponProperties.MAXIMUM_RANGE, range)
-                                                            .add(WeaponProperties.TARGETS, WeaponTarget.GROUND);
+                                                            .set(WeaponProperties.TARGETS, new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build());
     }
 
     private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext, Unit>> behaviors) {

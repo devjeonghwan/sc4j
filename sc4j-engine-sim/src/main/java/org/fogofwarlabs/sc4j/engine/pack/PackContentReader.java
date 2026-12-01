@@ -6,8 +6,9 @@ import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema;
-import org.fogofwarlabs.sc4j.engine.content.requirement.declarative.*;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementCondition;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -209,7 +210,8 @@ final class PackContentReader implements PropertyReadContext {
 
     /**
      * Returns the identity a content id names: a type of the kind the file declares, or else one registered in the schema before the file
-     * was read.
+     * was read; a bare id that names no type in the namespace of the pack names the type of the engine namespace
+     * ({@link ContentId#ENGINE_NAMESPACE}), such as the engine tag {@code "worker"}.
      *
      * @param <T>      the identity type
      * @param kind     the kind of the identity
@@ -227,6 +229,10 @@ final class PackContentReader implements PropertyReadContext {
 
         if (type == null) {
             type = this.findRegistered(kind, id);
+        }
+
+        if (type == null && text.indexOf(ContentId.SEPARATOR) < 0) {
+            type = this.findRegistered(kind, ContentId.of(ContentId.ENGINE_NAMESPACE, text));
         }
 
         if (type == null) {

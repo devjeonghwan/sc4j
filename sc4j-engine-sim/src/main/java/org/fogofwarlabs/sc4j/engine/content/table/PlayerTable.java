@@ -47,12 +47,8 @@ public final class PlayerTable<T extends ContentType> extends PropertyTable<T> {
         TypeProperty<V> source = content.getInitialValues(kind, property);
         int typeCount = this.getTypeCount();
 
-        if (source == null) {
-            return;
-        }
-
         for (int typeIndex = 0; typeIndex < typeCount; typeIndex++) {
-            V value = content.getDefinition(kind, typeIndex).get(source);
+            V value = source != null ? content.getDefinition(kind, typeIndex).get(source) : property.getDefaultValue();
 
             for (int player = 0; player < this.playerCount; player++) {
                 this.initialize(property, player * typeCount + typeIndex, value);

@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.client.world.StatusBarUtils;
+import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -30,9 +31,9 @@ import java.util.function.Function;
  * unit in a replay) that has queue entries or stands under construction ({@link #isShown}), and takes no input otherwise. The slots of the
  * unit's queue capacity stand in rows from the top left, as many rows as give the largest square slots in the panel, the block of rows and the
  * progress bar under it centred in the panel's height; each entry shows its unit type's icon, and the bar, as wide as the rows, shows the
- * progress of the entry in progress. A front entry that waits for supply ({@link UnitView#isWaitingForSupply}) shows its icon dimmed over the
+ * progress of the entry in progress. A front entry that waits for capacity ({@link UnitView#isWaitingForCapacity}) shows its icon dimmed over the
  * waiting bar. A building under construction shows one slot of the same size with its own type, and the bar its construction progress. The
- * hovered filled slot shows a {@link Tooltip} with its unit type's name and, while it waits, the missing supply. A left press on a filled slot
+ * hovered filled slot shows a {@link Tooltip} with its unit type's name and, while it waits, the missing capacity. A left press on a filled slot
  * cancels it through the {@link CancelAction} ({@link #setCancelAction}): the entry, or the construction.
  * <p>
  * The panel draws no box of its own, so the box under it (the console's queue region) shows through. Filled slots are the skin's command
@@ -74,7 +75,7 @@ public final class ProductionQueuePanel extends HudBlock {
     private final @NotNull CommandTranslator translator;
     private final @NotNull Font font;
     private final @NotNull Function<UnitType, String> typeNames;
-    private final @NotNull String waitingText;
+    private final @NotNull Function<CapacityKind, String> capacityNames;
     private final @NotNull Tooltip tooltip;
 
     private @Nullable CancelAction cancelAction;
@@ -89,22 +90,23 @@ public final class ProductionQueuePanel extends HudBlock {
     /**
      * Creates a {@link ProductionQueuePanel} instance without cancel action.
      *
-     * @param view       the game view
-     * @param selection  the local player's selection
-     * @param translator the translator the cancel commands go through
-     * @param font       the font of the names of unit types without picture and of the tooltip
-     * @param typeNames  the shown name of each unit type
-     * @param supplyName the shown name of the supply, for the tooltip of an entry that waits for it
+     * @param view          the game view
+     * @param selection     the local player's selection
+     * @param translator    the translator the cancel commands go through
+     * @param font          the font of the names of unit types without picture and of the tooltip
+     * @param typeNames     the shown name of each unit type
+     * @param capacityNames the shown name of each capacity kind, for the tooltip of an entry that waits for one
      */
     public ProductionQueuePanel(@NotNull GameView view, @NotNull OrderedSelection selection, @NotNull CommandTranslator translator,
-                                @NotNull Font font, @NotNull Function<UnitType, String> typeNames, @NotNull String supplyName) {
-        this.view        = view;
-        this.selection   = selection;
-        this.translator  = translator;
-        this.font        = font;
-        this.typeNames   = typeNames;
-        this.waitingText = CommandRefusal.MISSING_SUPPLY.describe(typeNames, kind -> kind.getId().getName(), supplyName);
-        this.tooltip     = new Tooltip(font);
+                                @NotNull Font font, @NotNull Function<UnitType, String> typeNames,
+                                @NotNull Function<CapacityKind, String> capacityNames) {
+        this.view          = view;
+        this.selection     = selection;
+        this.translator    = translator;
+        this.font          = font;
+        this.typeNames     = typeNames;
+        this.capacityNames = capacityNames;
+        this.tooltip       = new Tooltip(font);
 
         this.cancelAction = null;
 
@@ -198,7 +200,7 @@ public final class ProductionQueuePanel extends HudBlock {
 
     /**
      * Draws the block: the slots of the shown unit's queue and the progress bar under them, or the waiting bar while the front entry waits
-     * for supply, then the tooltip of the hovered filled slot; nothing while no queue is shown.
+     * for capacity, then the tooltip of the hovered filled slot; nothing while no queue is shown.
      *
      * @param canvas the canvas, between its begin and end
      */
@@ -213,7 +215,7 @@ public final class ProductionQueuePanel extends HudBlock {
         HudSkin skin = this.getSkin();
         ButtonStyle style = skin.getCommandButton();
         boolean construction = unit.getConstructionProgress() < UnitView.COMPLETE;
-        boolean waiting = !construction && unit.isWaitingForSupply();
+        boolean waiting = !construction && unit.isWaitingForCapacity();
         int filled = getFilledCount(unit);
         int count = getSlotCount(unit);
         int hoveredSlot = -1;
@@ -258,7 +260,7 @@ public final class ProductionQueuePanel extends HudBlock {
 
     /**
      * Draws the tooltip of a filled slot over the panel's top edge, its left side at the slot's left side: the unit type's name and, for a
-     * front entry that waits for supply, the missing supply.
+     * front entry that waits for a capacity, the missing capacity.
      */
     private void drawTooltip(@NotNull Canvas canvas, @NotNull UnitView unit, boolean construction, boolean waiting, int slot) {
         UnitType type = construction ? unit.getType() : unit.getQueuedType(slot);
@@ -270,8 +272,12 @@ public final class ProductionQueuePanel extends HudBlock {
             shown.addLine(this.typeNames.apply(type), TEXT_COLOR);
         }
 
-        if (waiting && slot == 0) {
-            shown.addLine(this.waitingText, WAITING_TEXT_COLOR);
+        Player owner = unit.getOwner();
+        CapacityKind missing = waiting && slot == 0 && type != null && owner != null ? this.view.findMissingCapacity(owner, type) : null;
+
+        if (missing != null) {
+            shown.addLine(CommandRefusal.ofMissingCapacity(missing).describe(this.typeNames, kind -> kind.getId().getName(), this.capacityNames),
+                          WAITING_TEXT_COLOR);
         }
 
         shown.draw(canvas, this.getSkin(), this.getSlotX(slot), this.getY());

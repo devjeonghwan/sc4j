@@ -24,9 +24,9 @@ public final class FactionProperties {
      */
     public static final @NotNull ReferenceProperty<UnitType> TOWN_HALL = new ReferenceProperty<>("townHall", UnitType.KIND);
     /**
-     * The unit type that provides supply; none by default.
+     * The unit type a computer player of the faction builds for more capacity; none by default.
      */
-    public static final @NotNull ReferenceProperty<UnitType> SUPPLY_PROVIDER = new ReferenceProperty<>("supplyProvider", UnitType.KIND);
+    public static final @NotNull ReferenceProperty<UnitType> CAPACITY_PROVIDER = new ReferenceProperty<>("capacityProvider", UnitType.KIND);
     /**
      * The resource kinds the faction gathers, a constant list.
      */
@@ -36,7 +36,7 @@ public final class FactionProperties {
      */
     public static final @NotNull ReferenceListProperty<UnitType> START_UNITS = new ReferenceListProperty<>("startUnits", UnitType.KIND);
 
-    private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(WORKER, TOWN_HALL, SUPPLY_PROVIDER, RESOURCE_KINDS,
+    private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(WORKER, TOWN_HALL, CAPACITY_PROVIDER, RESOURCE_KINDS,
                                                                                       START_UNITS);
 
     /**

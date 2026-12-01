@@ -27,12 +27,8 @@ public final class TechProperties {
      * The research time in ticks.
      */
     public static final @NotNull IntProperty RESEARCH_TIME = new IntProperty("researchTime");
-    /**
-     * The energy one use costs.
-     */
-    public static final @NotNull IntProperty ENERGY_COST = new IntProperty("energyCost");
 
-    private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(FACTION, COST, RESEARCH_TIME, ENERGY_COST);
+    private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(FACTION, COST, RESEARCH_TIME);
 
     /**
      * @return the engine properties of the kind in registration order

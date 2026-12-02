@@ -147,6 +147,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
 
         this.createEntities(1, capacity);
 
+        policy.onColumnsCreated(this.columns);
         policy.initialize(this.freeSlots, capacity);
     }
 
@@ -426,6 +427,30 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
         this.policy.append(this.freeSlots, previousCapacity + 1, grownCapacity);
 
         return true;
+    }
+
+    /**
+     * Grows the pool to a capacity at once: the added slots get new entities from the factory and the column defaults, and the policy links them
+     * into the free list ({@link SlotPolicy#append}).
+     *
+     * @param capacity the capacity after the growth, above the current capacity, up to {@link #MAXIMUM_CAPACITY}
+     * @throws IllegalArgumentException if the capacity is not above the current capacity or exceeds {@link #MAXIMUM_CAPACITY}
+     * @throws IllegalStateException    if the pool does not grow ({@link PoolGrowth#FIXED})
+     */
+    void grow(int capacity) {
+        int previousCapacity = this.capacity;
+
+        if (this.growth == PoolGrowth.FIXED) {
+            throw Exceptions.newIllegalStateException("The pool of {0} slots does not grow.", previousCapacity);
+        }
+
+        if (capacity <= previousCapacity || capacity > MAXIMUM_CAPACITY) {
+            throw Exceptions.newIllegalArgumentException("The pool of {0} slots grows to {1}..{2} slots, not {3}.",
+                                                         previousCapacity, previousCapacity + 1, MAXIMUM_CAPACITY, capacity);
+        }
+
+        this.resize(capacity);
+        this.policy.append(this.freeSlots, previousCapacity + 1, capacity);
     }
 
     /**

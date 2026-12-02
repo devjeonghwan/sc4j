@@ -497,15 +497,25 @@ public final class org.fogofwarlabs.sc4j.engine.mod.ModException extends java.la
   public static org.fogofwarlabs.sc4j.engine.mod.ModException create(java.lang.Throwable, java.lang.String, java.lang.Object...);
 }
 
-public interface org.fogofwarlabs.sc4j.engine.mod.ModGames extends org.fogofwarlabs.sc4j.engine.game.GameSource {
+public interface org.fogofwarlabs.sc4j.engine.mod.ModGames extends org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames,org.fogofwarlabs.sc4j.engine.game.GameSource {
   public abstract java.util.List<org.fogofwarlabs.sc4j.engine.game.MapReference> getMaps();
+  public abstract org.fogofwarlabs.sc4j.engine.game.Game createGame(org.fogofwarlabs.sc4j.engine.game.GameSetup);
   public abstract org.fogofwarlabs.sc4j.engine.game.GameSetup createSetup(org.fogofwarlabs.sc4j.engine.game.MapReference, long);
   public abstract org.fogofwarlabs.sc4j.engine.game.GameSetupCodec getSetupCodec();
   public abstract org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps getLobbyMaps();
 }
 
-public interface org.fogofwarlabs.sc4j.engine.mod.ModGames$Factory {
+public interface org.fogofwarlabs.sc4j.engine.mod.ModGames$Factory extends org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames$Factory {
   public abstract org.fogofwarlabs.sc4j.engine.mod.ModGames create(org.fogofwarlabs.sc4j.engine.game.GameDefinition);
+  public default org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames create(org.fogofwarlabs.sc4j.engine.game.GameDefinition);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames {
+  public abstract org.fogofwarlabs.sc4j.engine.game.Game createGame(org.fogofwarlabs.sc4j.engine.game.GameSetup);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames$Factory {
+  public abstract org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames create(org.fogofwarlabs.sc4j.engine.game.GameDefinition);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.mod.ModRegistration {
@@ -515,6 +525,7 @@ public interface org.fogofwarlabs.sc4j.engine.mod.ModRegistration {
   public abstract void registerGames(org.fogofwarlabs.sc4j.engine.mod.ModGames$Factory);
   public abstract void registerHeadlessTask(org.fogofwarlabs.sc4j.engine.mod.HeadlessTask);
   public abstract void registerOptions(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema);
+  public abstract void registerPlaybackGames(org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames$Factory);
   public abstract void registerReplayFormat(org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory);
   public abstract void registerResourceProvider(org.fogofwarlabs.sc4j.engine.resource.ResourceProvider);
   public abstract void registerSaveFormat(org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory);
@@ -529,7 +540,9 @@ public final class org.fogofwarlabs.sc4j.engine.mod.ModRun {
   public org.fogofwarlabs.sc4j.engine.mod.ModContext getContext();
   public org.fogofwarlabs.sc4j.engine.mod.ModGames findGames();
   public org.fogofwarlabs.sc4j.engine.mod.ModGames requireGames() throws org.fogofwarlabs.sc4j.engine.mod.ModException;
-  public org.fogofwarlabs.sc4j.engine.mod.ModRun(org.fogofwarlabs.sc4j.engine.mod.ModContext, org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity, org.fogofwarlabs.sc4j.engine.game.GameDefinition, org.fogofwarlabs.sc4j.engine.mod.ModGames, org.fogofwarlabs.sc4j.engine.resource.ResourceProvider, java.util.List<org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>>, java.util.List<org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>>, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile, org.fogofwarlabs.sc4j.engine.mod.ModServices);
+  public org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames findPlaybackGames();
+  public org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames requirePlaybackGames() throws org.fogofwarlabs.sc4j.engine.mod.ModException;
+  public org.fogofwarlabs.sc4j.engine.mod.ModRun(org.fogofwarlabs.sc4j.engine.mod.ModContext, org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity, org.fogofwarlabs.sc4j.engine.game.GameDefinition, org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames, org.fogofwarlabs.sc4j.engine.resource.ResourceProvider, java.util.List<org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>>, java.util.List<org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>>, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile, org.fogofwarlabs.sc4j.engine.mod.ModServices);
   public org.fogofwarlabs.sc4j.engine.mod.ModServices getServices();
   public org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity getIdentity();
   public org.fogofwarlabs.sc4j.engine.resource.ResourceProvider getResourceProvider();

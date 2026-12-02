@@ -22,6 +22,7 @@ import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.order.MutableOrderTarget;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -49,12 +50,13 @@ import org.jetbrains.annotations.Nullable;
  * points unless the mod sets a share) that grows each tick to the full hit points. When the time has passed it is completed
  * ({@link UnitLifecycle#complete}). Cancelling a construction ({@link #cancelConstruction}) refunds a share of the cost
  * ({@link Builder#setConstructionRefundPercent}, the whole cost unless the mod sets a share) and removes the building
- * ({@link RemovalCause#CANCELLED}).
+ * ({@link RemovalCause#CANCELLED}). A complete unit that returns to construction ({@link UnitLifecycle#restartConstruction}), such as a unit that
+ * morphs into a building, stands under construction for its type's build time with the hit points it has and is completed again.
  * <p>
  * Determinism contract: the phase visits the units under construction in unit slot order; the system draws no random value and allocates nothing
  * after it is attached. Its state is in its unit columns, which the unit pool mixes into the state hash.
  */
-public final class StandardConstructionSystem implements ConstructionSystem, TickPhase {
+public final class StandardConstructionSystem implements ConstructionSystem, UnitLifecycleListener, TickPhase {
     /**
      * The unit column holding the ticks a building under construction still needs, {@code 0} for a complete unit.
      */
@@ -549,6 +551,25 @@ public final class StandardConstructionSystem implements ConstructionSystem, Tic
         requireAttached(this.lifecycle).remove(building, RemovalCause.CANCELLED);
 
         return true;
+    }
+
+    /**
+     * Called when a complete unit is under construction again
+     * ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#UNDER_CONSTRUCTION}), for example one that morphs into a building: it no
+     * longer counts as completed nor provides its capacity.
+     * <p>
+     * Gives the unit the build time of its type; its hit points stay and grow from there.
+     *
+     * @param unit the unit under construction again
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void onConstructionRestarted(@NotNull Unit unit) {
+        UnitType type = unit.getType();
+
+        if (type != null) {
+            requireAttached(this.remainingTimes).set(unit.getIndex(), this.getBuildTime(type));
+        }
     }
 
     /**

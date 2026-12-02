@@ -636,19 +636,22 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
     }
 
     /**
-     * Called when a unit has a new owner.
+     * Called when a unit has a new owner: a player of the game, or none ({@link Unit#getOwner()} is {@code null}) for an owner the game has no
+     * player for.
      * <p>
-     * Moves the capacity the unit's queue entries hold from the previous owner to the new one; the queue goes on.
+     * Moves the capacity the unit's queue entries hold from the previous owner to the new one; the queue goes on. A unit without owner holds none.
      *
      * @param unit          the unit with its new owner
-     * @param previousOwner the owner the unit had before
+     * @param previousOwner the owner the unit had before, or {@code null} if no player owned it
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public void onOwnerChanged(@NotNull Unit unit, @NotNull Player previousOwner) {
+    public void onOwnerChanged(@NotNull Unit unit, @Nullable Player previousOwner) {
         Player owner = unit.getOwner();
 
-        this.addHeldCapacity(unit, previousOwner, -1);
+        if (previousOwner != null) {
+            this.addHeldCapacity(unit, previousOwner, -1);
+        }
 
         if (owner != null) {
             this.addHeldCapacity(unit, owner, 1);

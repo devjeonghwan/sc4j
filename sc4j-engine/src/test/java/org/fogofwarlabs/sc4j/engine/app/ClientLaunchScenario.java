@@ -64,7 +64,7 @@ public final class ClientLaunchScenario {
         @Override
         public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
             for (GameFileFormat<?> format : this.replayFormats) {
-                registration.registerReplayFormat(identity -> format);
+                registration.registerReplayFormat(fileContext -> format);
             }
         }
 

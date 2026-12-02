@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.entity.pool;
 
+import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -9,10 +10,15 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * Determinism contract: a policy depends only on its arguments and the list; it draws no random value. A policy the definition shares between its
  * games keeps no state of its own; a policy a pool layout creates for one game ({@code engine.game.PoolLayout}) may keep the list it is given and
- * write its raw links, which the pool hashes and snapshots with the list. The pool calls {@link #initialize} once, when it is created, {@link #unlink} once per committed
- * allocation, before the slot is marked allocated, {@link #release} once per freed slot, after the slot was unlinked
- * from the used slots, and {@link #append} once per growth of a growable pool ({@link PoolGrowth}). The slots are named by their position
- * ({@link SlotList}).
+ * write its raw links, which the pool hashes and snapshots with the list. The pool calls {@link #onColumnsCreated} and then {@link #initialize}
+ * once, when it is created, {@link #unlink} once per committed allocation, before the slot is marked allocated, {@link #release} once per freed
+ * slot, after the slot was unlinked from the used slots, and {@link #append} once per growth of a growable pool ({@link PoolGrowth}). The slots are
+ * named by their position ({@link SlotList}).
+ * <p>
+ * Link fields of the entities that a game's own memory writes reach, such as the next and previous entity of a list in the game's own index form,
+ * live in columns the game's systems declare for the kind: a per-game policy keeps those columns ({@link #onColumnsCreated}) and reads and writes
+ * them in its calls, for example to take the next head of the free list from the link a memory write changed. The pool hashes and snapshots them
+ * with its other columns, and a growth resizes them.
  */
 public interface SlotPolicy {
     /**
@@ -33,6 +39,17 @@ public interface SlotPolicy {
         return generation + 1;
     }
 
+
+    /**
+     * Called when the columns of a new pool are created with their defaults, before {@link #initialize}: a policy that a pool layout creates for one
+     * game may keep the columns, or the columns of the keys it reads ({@link org.fogofwarlabs.sc4j.engine.column.ColumnTable#get}), and read and
+     * write their values, indexed by entity index, in its later calls. The column objects stay the same when the pool grows. By default nothing
+     * happens.
+     *
+     * @param columns the columns of the pool, the definition's columns of the kind and then the declared ones
+     */
+    default void onColumnsCreated(@NotNull ColumnTable columns) {
+    }
 
     /**
      * Links every slot of a new pool into the empty free list.
@@ -63,7 +80,7 @@ public interface SlotPolicy {
 
     /**
      * Links the slots a growth of the pool adds into the free list ({@link PoolGrowth}). By default they are linked after the last free slot, in
-     * ascending order.
+     * ascending order; a policy whose game puts a grown list in front of the free list makes the first added slot the head of the free list.
      *
      * @param freeSlots  the free list
      * @param firstIndex the first added slot, the previous capacity plus one

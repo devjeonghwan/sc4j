@@ -82,8 +82,8 @@ public final class DemoMod implements Mod {
 
         new DemoRules(content, maps).define(registration.getGameDefinition());
         registration.registerResourceProvider(content.getPack());
-        registration.registerReplayFormat(identity -> new EngineReplayFormat(identity, content.getOrders().getCommands(), setupCodec));
-        registration.registerSaveFormat(identity -> new EngineSaveFormat(identity, setupCodec));
+        registration.registerReplayFormat(fileContext -> new EngineReplayFormat(fileContext.getIdentity(), content.getOrders().getCommands(), setupCodec));
+        registration.registerSaveFormat(fileContext -> new EngineSaveFormat(fileContext.getIdentity(), setupCodec));
         registration.registerGames(definition -> new DemoModGames(new DemoGames(definition, content, maps), content, maps));
         registration.registerOptions(DemoOptions.SCHEMA);
         registration.registerHeadlessTask(new DemoNetworkTask(content, maps, context.getFiles(), context.getLogger()));

@@ -44,7 +44,8 @@ import org.junit.jupiter.api.Test;
 /**
  * Tests the construction of the engine default construction system with the build behavior in an engine-only game: the placement check on the
  * terrain and the units, a worker that walks to the site and places the building, the construction time with growing hit points and the
- * completed counts and supply, a cancelled construction refunding its share, and units changing their owner.
+ * completed counts and supply, a cancelled construction refunding its share, units changing their owner, and a complete unit back under
+ * construction.
  */
 final class BuildBehaviorTest {
     private static final int UNIT_LIMIT = 8;
@@ -219,6 +220,30 @@ final class BuildBehaviorTest {
 
         Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, second, this.hall));
         Assertions.assertEquals(0, game.getSystem(EconomySystem.KEY).getCapacityProvided(second, this.supply, this.humans));
+    }
+
+    @Test
+    void a_complete_unit_back_under_construction_provides_nothing_until_it_is_built_again() {
+        Game game = this.createGame();
+        Player player = game.getPlayer(0);
+        ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
+        EconomySystem economy = game.getSystem(EconomySystem.KEY);
+        Unit farmUnit = this.createUnit(game, this.farm, 160, 192);
+
+        Assertions.assertEquals(FARM_SUPPLY, economy.getCapacityProvided(player, this.supply, this.humans));
+
+        game.getUnitLifecycle().restartConstruction(farmUnit);
+
+        Assertions.assertFalse(farmUnit.isComplete());
+        Assertions.assertEquals(FARM_TIME, construction.getConstructionRemainingTime(farmUnit));
+        Assertions.assertEquals(0, economy.getCapacityProvided(player, this.supply, this.humans));
+        Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.farm));
+
+        this.runTicks(game, FARM_TIME);
+
+        Assertions.assertTrue(farmUnit.isComplete());
+        Assertions.assertEquals(FARM_SUPPLY, economy.getCapacityProvided(player, this.supply, this.humans));
+        Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.farm));
     }
 
     private void runTicks(@NotNull Game game, int count) {

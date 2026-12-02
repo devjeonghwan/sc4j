@@ -377,16 +377,17 @@ public final class StandardMovementSystem implements MovementSystem, UnitLifecyc
     }
 
     /**
-     * Called when a unit has a new owner.
+     * Called when a unit has a new owner: a player of the game, or none ({@link Unit#getOwner()} is {@code null}) for an owner the game has no
+     * player for.
      * <p>
      * Stops the unit.
      *
      * @param unit          the unit with its new owner
-     * @param previousOwner the owner the unit had before
+     * @param previousOwner the owner the unit had before, or {@code null} if no player owned it
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public void onOwnerChanged(@NotNull Unit unit, @NotNull Player previousOwner) {
+    public void onOwnerChanged(@NotNull Unit unit, @Nullable Player previousOwner) {
         this.stop(unit);
     }
 

@@ -73,8 +73,8 @@ public final class GameDefinition {
      * Builds the {@link GameDefinition} of a mod during its registration. Without registrations, a definition has {@link TickRate#DEFAULT},
      * the engine default generator ({@link PcgRandom}), the engine entity kinds {@link Unit#KIND} and {@link Projectile#KIND} with their own
      * factories, {@link StandardSlotPolicy#REUSE_RECENT} and no column, every pool capacity {@code 0}, no maps (a game has no map), the engine
-     * default map populator ({@link StandardMapPopulator}) and unit bounds ({@link TableUnitBounds}), no system, hook, phase or initializer and an
-     * empty content.
+     * default map populator ({@link StandardMapPopulator}) and unit bounds ({@link TableUnitBounds}), unit counts kept by the unit lifecycle, no
+     * system, hook, phase or initializer and an empty content.
      * <p>
      * {@link #build()} closes the builder and builds the content ({@link ContentRegistry#build()}): later registrations fail, and later calls
      * of {@link #build()} return the same definition. It also registers, after the mod's systems, the default of every engine system the mod
@@ -98,6 +98,7 @@ public final class GameDefinition {
         private @Nullable MapSource maps;
         private @NotNull MapPopulator mapPopulator;
         private @NotNull UnitBoundsFactory unitBounds;
+        private boolean countingUnits;
         private final @NotNull List<@NotNull TerrainLayerKey> terrainLayers;
 
         private final @NotNull SystemRegistry systems;
@@ -125,6 +126,7 @@ public final class GameDefinition {
             this.maps          = null;
             this.mapPopulator  = new StandardMapPopulator();
             this.unitBounds    = game -> new TableUnitBounds(game.getContent());
+            this.countingUnits = true;
             this.terrainLayers = new ArrayList<>();
 
             this.systems      = new SystemRegistry();
@@ -207,6 +209,24 @@ public final class GameDefinition {
         public @NotNull Builder setUnitBounds(@NotNull UnitBoundsFactory unitBounds) {
             this.requireOpen();
             this.unitBounds = unitBounds;
+
+            return this;
+        }
+
+        /**
+         * Sets whether the unit lifecycle of every game keeps the unit counts of the players in the player table of the unit types
+         * ({@link org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties#UNIT_COUNT},
+         * {@link org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties#COMPLETED_UNIT_COUNT}). A game that keeps the counts under its
+         * own rules turns it off and writes the two columns itself; every reader of the counts (requirements, player actions, triggers) then reads
+         * the game's counts.
+         *
+         * @param countingUnits {@code true} to let the unit lifecycle keep the counts, the default; {@code false} to keep them in the game
+         * @return this instance for chaining
+         * @throws IllegalStateException if the builder is closed
+         */
+        public @NotNull Builder setCountingUnits(boolean countingUnits) {
+            this.requireOpen();
+            this.countingUnits = countingUnits;
 
             return this;
         }
@@ -511,7 +531,7 @@ public final class GameDefinition {
             built = new GameDefinition(this.tickRate, this.randomFactory, this.poolCapacities.build(),
                                        List.copyOf(this.kinds), List.copyOf(this.factories), List.copyOf(this.slotPolicies),
                                        Collections.unmodifiableList(new ArrayList<>(this.layouts)), List.copyOf(frozenColumns),
-                                       this.maps, this.mapPopulator, this.unitBounds, List.copyOf(this.terrainLayers),
+                                       this.maps, this.mapPopulator, this.unitBounds, this.countingUnits, List.copyOf(this.terrainLayers),
                                        new SystemRegistry(this.systems), new HookRegistry(this.hooks), new TickPhaseList.Builder(this.phases),
                                        List.copyOf(this.initializers), this.content.build());
 
@@ -568,6 +588,7 @@ public final class GameDefinition {
     private final @Nullable MapSource maps;
     private final @NotNull MapPopulator mapPopulator;
     private final @NotNull UnitBoundsFactory unitBounds;
+    private final boolean countingUnits;
     private final @NotNull List<@NotNull TerrainLayerKey> terrainLayers;
 
     private final @NotNull SystemRegistry systems;
@@ -580,7 +601,7 @@ public final class GameDefinition {
                            @NotNull List<@NotNull EntityKind<?>> kinds, @NotNull List<@NotNull EntityFactory<?>> factories,
                            @NotNull List<@NotNull SlotPolicy> slotPolicies, @NotNull List<@Nullable PoolLayout<?>> layouts,
                            @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns,
-                           @Nullable MapSource maps, @NotNull MapPopulator mapPopulator, @NotNull UnitBoundsFactory unitBounds,
+                           @Nullable MapSource maps, @NotNull MapPopulator mapPopulator, @NotNull UnitBoundsFactory unitBounds, boolean countingUnits,
                            @NotNull List<@NotNull TerrainLayerKey> terrainLayers,
                            @NotNull SystemRegistry systems, @NotNull HookRegistry hooks, TickPhaseList.@NotNull Builder phases,
                            @NotNull List<@NotNull GameInitializer> initializers, @NotNull ContentDefinition content) {
@@ -597,6 +618,7 @@ public final class GameDefinition {
         this.maps          = maps;
         this.mapPopulator  = mapPopulator;
         this.unitBounds    = unitBounds;
+        this.countingUnits = countingUnits;
         this.terrainLayers = terrainLayers;
 
         this.systems      = systems;
@@ -726,6 +748,14 @@ public final class GameDefinition {
      */
     public @NotNull UnitBoundsFactory getUnitBounds() {
         return this.unitBounds;
+    }
+
+    /**
+     * @return {@code true} if the unit lifecycle of every game keeps the unit counts of the players, {@code false} if the game keeps them itself
+     *         ({@link Builder#setCountingUnits})
+     */
+    public boolean isCountingUnits() {
+        return this.countingUnits;
     }
 
     /**

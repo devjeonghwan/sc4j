@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Hears the places of a unit's life that the unit lifecycle of the game carries out ({@link UnitLifecycle}). A system that keeps per-unit state
@@ -32,6 +33,16 @@ public interface UnitLifecycleListener {
     }
 
     /**
+     * Called when a complete unit is under construction again
+     * ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#UNDER_CONSTRUCTION}), for example one that morphs into a building: it no
+     * longer counts as completed nor provides its capacity.
+     *
+     * @param unit the unit under construction again
+     */
+    default void onConstructionRestarted(@NotNull Unit unit) {
+    }
+
+    /**
      * Called when a unit leaves the game, before its slot is freed: it still has its owner, its type and the lifecycle state it had.
      *
      * @param unit  the removed unit
@@ -41,12 +52,13 @@ public interface UnitLifecycleListener {
     }
 
     /**
-     * Called when a unit has a new owner.
+     * Called when a unit has a new owner: a player of the game, or none ({@link Unit#getOwner()} is {@code null}) for an owner the game has no
+     * player for.
      *
      * @param unit          the unit with its new owner
-     * @param previousOwner the owner the unit had before
+     * @param previousOwner the owner the unit had before, or {@code null} if no player owned it
      */
-    default void onOwnerChanged(@NotNull Unit unit, @NotNull Player previousOwner) {
+    default void onOwnerChanged(@NotNull Unit unit, @Nullable Player previousOwner) {
     }
 
     /**

@@ -13,8 +13,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests how a game gets its map: a map source builds it from the setup's options, or a system attaches it while the game is created, and the game
- * then has its terrain with the definition's layers and its terrain listeners and runs its initializers and its map populator with the map.
+ * Tests how a game gets its map: a map source builds it from the setup's options, or a system or an initializer attaches it while the game is
+ * created, and the game then has its terrain with the definition's layers and its terrain listeners and runs its later initializers and its map
+ * populator with the map.
  */
 final class GameMapTest {
     private static final int MAP_TILES = 8;
@@ -22,6 +23,7 @@ final class GameMapTest {
     private static final @NotNull GameOption<MapModel> MAP_OPTION = GameOption.required("test.map", MapModel.class);
     private static final @NotNull TerrainLayerKey CREEP = new TerrainLayerKey("test.creep", TerrainLayerKey.Grid.TILES, 1);
     private static final @NotNull SystemKey<MapBuilder> MAP_BUILDER = SystemKey.of("map-builder", MapBuilder.class);
+    private static final @NotNull SystemKey<TerrainWatcher> TERRAIN_WATCHER = SystemKey.of("terrain-watcher", TerrainWatcher.class);
 
     /**
      * Builds the map of its game and attaches it when it is attached; hears the terrain changes.
@@ -36,6 +38,27 @@ final class GameMapTest {
         @Override
         public void attach(@NotNull Game game) {
             game.attachMap(SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES));
+        }
+
+        @Override
+        public void onTerrainChanged(@NotNull TerrainLayerKey key, int firstColumn, int firstRow, int lastColumn, int lastRow) {
+            this.events.add("changed " + key.getName());
+        }
+    }
+
+    /**
+     * Hears the terrain changes of a map its game attaches later.
+     */
+    private static final class TerrainWatcher implements GameSystem, TerrainChangeListener {
+        private final @NotNull List<@NotNull String> events;
+
+        private TerrainWatcher(@NotNull List<@NotNull String> events) {
+            this.events = events;
+        }
+
+        @Override
+        public void attach(@NotNull Game game) {
+            this.events.add("attach " + (game.findMap() != null));
         }
 
         @Override
@@ -73,6 +96,27 @@ final class GameMapTest {
         game.getTerrain().set(CREEP, 1, 1, 1);
 
         Assertions.assertEquals(List.of("initializer true", "populator true", "changed test.creep"), this.events);
+        Assertions.assertEquals(1, game.getTerrain().get(CREEP, 1, 1));
+        Assertions.assertThrows(IllegalStateException.class, () -> game.attachMap(game.getMap()));
+    }
+
+    @Test
+    void an_initializer_attaches_the_map_it_built_before_the_later_initializers_and_the_populator() {
+        GameDefinition definition = new GameDefinition.Builder()
+                .useSystem(TERRAIN_WATCHER, context -> new TerrainWatcher(this.events))
+                .addTerrainLayer(CREEP)
+                .addInitializer(game -> {
+                    this.events.add("world " + (game.findMap() != null));
+                    game.attachMap(SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES));
+                })
+                .addInitializer(game -> this.events.add("initializer " + (game.findTerrain() != null)))
+                .setMapPopulator((game, map) -> this.events.add("populator " + (map == game.getMap())))
+                .build();
+        Game game = Game.create(definition, createSetup(GameOptions.DEFAULTS));
+
+        game.getTerrain().set(CREEP, 1, 1, 1);
+
+        Assertions.assertEquals(List.of("attach false", "world false", "initializer true", "populator true", "changed test.creep"), this.events);
         Assertions.assertEquals(1, game.getTerrain().get(CREEP, 1, 1));
         Assertions.assertThrows(IllegalStateException.class, () -> game.attachMap(game.getMap()));
     }

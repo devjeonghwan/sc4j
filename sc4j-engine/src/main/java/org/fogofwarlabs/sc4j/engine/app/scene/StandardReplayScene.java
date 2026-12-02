@@ -10,7 +10,6 @@ import org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
-import org.fogofwarlabs.sc4j.engine.file.PlaybackInputs;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
@@ -29,7 +28,8 @@ import java.util.List;
 
 /**
  * Plays a replay back: the engine default replay scene. The replay's game runs in a replay session without local player (every unit shown),
- * driven by the engine {@link ReplayPlayer}, which keeps a state snapshot every {@value #SNAPSHOT_INTERVAL} ticks for the seeks back. The
+ * driven by the {@link ReplayPlayer} the replay creates ({@link GamePlayback#createPlayer}), which keeps a state snapshot every
+ * {@value #SNAPSHOT_INTERVAL} ticks for the seeks back. The
  * console's queue region holds the engine {@link ReplayPanel}; the status line names the checkpoints the playback missed. Slash commands: the
  * session commands and {@code /seek} (a game time).
  */
@@ -42,7 +42,6 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
     private final @NotNull Path file;
     private final @NotNull List<@NotNull Player> players;
 
-    private @Nullable PlaybackInputs inputs;
     private @Nullable ReplayPlayer player;
 
     private int viewedPlayer;
@@ -59,7 +58,6 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
         this.file    = file;
         this.players = new ArrayList<>();
 
-        this.inputs = null;
         this.player = null;
 
         this.viewedPlayer = 0;
@@ -91,7 +89,7 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
     /**
      * Opens the scene: loads what it shows. Called once, before the first {@link #update}.
      * <p>
-     * Reads the replay, creates its game at the replay's start in a replay session driven by a replay player, and the screen with the replay
+     * Reads the replay, creates its game at the replay's start in a replay session driven by the replay's player, and the screen with the replay
      * panel.
      *
      * @param context the client's shared services
@@ -109,12 +107,8 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
             throw Exceptions.newIOException(exception, "The replay {0} is of a map the mod does not have.", this.file);
         }
 
-        read.restoreStart(created);
+        ReplayPlayer playing = read.createPlayer(created, SNAPSHOT_INTERVAL);
 
-        PlaybackInputs started = read.createInputs();
-        ReplayPlayer playing = new ReplayPlayer(created, started, read.getEndTick(), SNAPSHOT_INTERVAL);
-
-        this.inputs = started;
         this.player = playing;
 
         this.players.clear();
@@ -174,7 +168,7 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
      */
     @Override
     protected @NotNull String describeStatus() {
-        PlaybackInputs current = this.inputs;
+        ReplayPlayer current = this.player;
         AppTexts texts = this.getStandard().getTexts();
         int mismatches = current == null ? 0 : current.getMismatchCount();
 

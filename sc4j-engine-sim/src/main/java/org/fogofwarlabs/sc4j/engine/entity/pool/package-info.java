@@ -5,7 +5,8 @@
  * An {@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool} creates every entity object and every column array when the game is created;
  * allocation and release only relink slot indices ({@link org.fogofwarlabs.sc4j.engine.entity.pool.SlotList}). Which free slot the next allocation
  * takes follows the pool's {@link org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy}, so two runs with the same calls always use the same slots,
- * and a mod that must reproduce another engine's slot order supplies its own policy. Callers iterate the used slots through the pool, read-only; only
+ * and a mod that must reproduce another engine's slot order supplies its own policy, which may read the link fields of its game's own lists from
+ * declared columns. Callers iterate the used slots through the pool, read-only; only
  * the owner of a kind allocates and frees through its {@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator}, and only the policy sees a
  * slot list. A slot may be retired before it is freed (a dying unit): no iteration of the used slots and no reference sees it, while the presentation
  * iterates the retired slots. Other code names an entity that outlives a tick by an {@link org.fogofwarlabs.sc4j.engine.entity.EntityRef}; an entity

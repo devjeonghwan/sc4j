@@ -30,13 +30,14 @@ import java.util.List;
 /**
  * Tests the engine default trigger system in an engine-only game: annihilation defeats a player without units and makes the last player win,
  * elimination counts buildings only, timers, waits and messages run in order, repeating triggers run again, units are created, given away
- * and removed in an area, the mod's own conditions and actions run with their own fields, a game supplies its own timers, and records the game
- * changes take effect on the next run.
+ * and removed in an area, the mod's own conditions and actions run with their own fields, a game supplies its own timers, also timers in game
+ * seconds that the elapsed-time condition reads, and records the game changes take effect on the next run.
  */
 final class StandardTriggerSystemTest {
     private static final int UNIT_LIMIT = 16;
     private static final int HOLDING_AMOUNT = 2;
     private static final int MOUNT_COUNT = 1;
+    private static final int TICKS_PER_SECOND = 4;
 
     /**
      * A condition of a mod with its own field: it holds when its amount is the holding amount.
@@ -95,8 +96,8 @@ final class StandardTriggerSystemTest {
         }
 
         @Override
-        public void set(int timer, int ticks) {
-            this.memory[timer] = Math.max(0, ticks);
+        public void set(int timer, int time) {
+            this.memory[timer] = Math.max(0, time);
         }
 
 
@@ -104,6 +105,53 @@ final class StandardTriggerSystemTest {
         public void countDown(int ticks) {
             for (int timer = 0; timer < this.memory.length; timer++) {
                 this.memory[timer] = Math.max(0, this.memory[timer] - ticks);
+            }
+        }
+    }
+
+    /**
+     * Timers in game seconds of {@value #TICKS_PER_SECOND} ticks, keeping the ticks of the running second.
+     */
+    private static final class SecondTimers implements TriggerTimers {
+        private final int @NotNull [] seconds;
+        private int secondTicks;
+
+        private SecondTimers(int count) {
+            this.seconds     = new int[count];
+            this.secondTicks = 0;
+        }
+
+        @Override
+        public int getCount() {
+            return this.seconds.length;
+        }
+
+        @Override
+        public int get(int timer) {
+            return this.seconds[timer];
+        }
+
+        @Override
+        public void set(int timer, int time) {
+            this.seconds[timer] = Math.max(0, time);
+        }
+
+        @Override
+        public int getElapsedTime(@NotNull Game game) {
+            return game.getClock().getGameTime() / TICKS_PER_SECOND;
+        }
+
+
+        @Override
+        public void countDown(int ticks) {
+            this.secondTicks += ticks;
+
+            int passed = this.secondTicks / TICKS_PER_SECOND;
+
+            this.secondTicks %= TICKS_PER_SECOND;
+
+            for (int timer = 0; timer < this.seconds.length; timer++) {
+                this.seconds[timer] = Math.max(0, this.seconds[timer] - passed);
             }
         }
     }
@@ -299,6 +347,27 @@ final class StandardTriggerSystemTest {
         this.runTicks(game, 2);
 
         Assertions.assertEquals(3, timers.get(1));
+    }
+
+    @Test
+    void timers_in_game_seconds_count_seconds_and_give_the_elapsed_time_in_seconds() {
+        SecondTimers timers = new SecondTimers(1);
+        Trigger timed = new Trigger.Builder().addPlayer(0).addAction(new SetTimerAction(0, 2)).build();
+        Trigger late = new Trigger.Builder().addPlayer(0)
+                                            .addCondition(new ElapsedTimeCondition(Comparison.AT_LEAST, 2))
+                                            .addAction(new DisplayTextAction(PlayerSelector.CURRENT, "two seconds"))
+                                            .build();
+        Game game = this.createGame(new StandardTriggerSystem.Builder().addTrigger(timed).addTrigger(late).setTimers(timers));
+
+        this.runTicks(game, TICKS_PER_SECOND + 1);
+
+        Assertions.assertEquals(1, timers.get(0), "a second of ticks counts the timer down by one");
+        Assertions.assertEquals(List.of(), this.events);
+
+        this.runTicks(game, TICKS_PER_SECOND);
+
+        Assertions.assertEquals(0, timers.get(0));
+        Assertions.assertEquals(List.of("message 0 two seconds"), this.events);
     }
 
     @Test

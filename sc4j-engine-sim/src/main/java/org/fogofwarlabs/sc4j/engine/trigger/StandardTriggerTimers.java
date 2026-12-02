@@ -11,8 +11,8 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Holds the timers of a trigger system in arrays of its own: the engine default {@link TriggerTimers}, a fixed number of countdowns in ticks. A
- * timer at {@code 0} has run out or was never set.
+ * Holds the timers of a trigger system in arrays of its own: the engine default {@link TriggerTimers}, a fixed number of countdowns in ticks, the
+ * time unit of its triggers; the elapsed time is the game time in ticks. A timer at {@code 0} has run out or was never set.
  * <p>
  * Determinism contract: the timers change only through {@link #set} and {@link #countDown}, allocate nothing and are part of the state hash and
  * the snapshot of their trigger system.
@@ -43,10 +43,12 @@ public final class StandardTriggerTimers implements TriggerTimers, StateHashCont
     }
 
     /**
-     * Returns the ticks a timer still counts down.
+     * Returns the time a timer still counts down, in the time unit of the timers.
+     * <p>
+     * The standard timers count ticks.
      *
      * @param timer the timer index, {@code 0} up to the count minus one
-     * @return the remaining ticks, {@code 0} for a timer that ran out or was never set
+     * @return the remaining time, {@code 0} for a timer that ran out or was never set
      * @throws IndexOutOfBoundsException if the timer index is out of range
      */
     @Override
@@ -58,17 +60,17 @@ public final class StandardTriggerTimers implements TriggerTimers, StateHashCont
      * Sets a timer.
      *
      * @param timer the timer index, {@code 0} up to the count minus one
-     * @param ticks the ticks the timer counts down from; a negative value counts as {@code 0}
+     * @param time  the time the timer counts down from, in the time unit of the timers; a negative value counts as {@code 0}
      * @throws IndexOutOfBoundsException if the timer index is out of range
      */
     @Override
-    public void set(int timer, int ticks) {
-        this.remaining[this.checkTimer(timer)] = Math.max(0, ticks);
+    public void set(int timer, int time) {
+        this.remaining[this.checkTimer(timer)] = Math.max(0, time);
     }
 
 
     /**
-     * Counts every timer down by a number of ticks, to {@code 0} at the least.
+     * Counts every timer down by the time of a number of ticks, to {@code 0} at the least.
      *
      * @param ticks the ticks that passed
      */

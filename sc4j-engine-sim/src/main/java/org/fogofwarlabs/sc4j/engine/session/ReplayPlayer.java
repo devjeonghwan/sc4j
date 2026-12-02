@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.file.PlaybackInputs;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
@@ -34,6 +35,9 @@ import java.util.function.BooleanSupplier;
  * ({@link Simulation#tick}): a {@link org.fogofwarlabs.sc4j.engine.simulation.TickRecorder} of the simulation hears every tick of the
  * playback, paused ticks included, for example a live game that records its replay. A playback through a timeline runs its ticks unrecorded,
  * since a seek back runs them again.
+ * <p>
+ * A replay format creates the player of its replays ({@link org.fogofwarlabs.sc4j.engine.file.GamePlayback#createPlayer}): by default over the
+ * replay's inputs up to its end tick, or with the game's own inputs, end, tick listener and setup ticks.
  * <p>
  * The pause has two modes ({@link PauseMode}): a viewer pause that runs no tick, or a pause that keeps running ticks held paused
  * ({@link org.fogofwarlabs.sc4j.engine.game.tick.GameClock#holdTick()}): the inputs still hand over their commands, so inputs that act while
@@ -242,6 +246,14 @@ public final class ReplayPlayer implements SimulationDriver {
      */
     public @NotNull TickInputs getInputs() {
         return this.inputs;
+    }
+
+    /**
+     * @return the state hash checkpoints of the recording the playback did not reach so far: those of the replay's inputs when they compare
+     *         checkpoints ({@link PlaybackInputs#getMismatchCount()}), {@code 0} otherwise
+     */
+    public int getMismatchCount() {
+        return this.inputs instanceof PlaybackInputs playbackInputs ? playbackInputs.getMismatchCount() : 0;
     }
 
     /**

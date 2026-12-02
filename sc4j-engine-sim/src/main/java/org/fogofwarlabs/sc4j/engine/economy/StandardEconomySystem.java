@@ -440,6 +440,26 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
     }
 
     /**
+     * Called when a complete unit is under construction again
+     * ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#UNDER_CONSTRUCTION}), for example one that morphs into a building: it no
+     * longer counts as completed nor provides its capacity.
+     * <p>
+     * Takes the capacity the unit's type provides from its owner.
+     *
+     * @param unit the unit under construction again
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void onConstructionRestarted(@NotNull Unit unit) {
+        Player owner = unit.getOwner();
+        UnitType type = unit.getType();
+
+        if (owner != null && type != null) {
+            this.addCapacityProvided(owner, type, -1);
+        }
+    }
+
+    /**
      * Called when a unit leaves the game, before its slot is freed: it still has its owner, its type and the lifecycle state it had.
      * <p>
      * Takes the capacity the unit uses, and the capacity it provides if it is complete, from its owner.
@@ -454,16 +474,18 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
     }
 
     /**
-     * Called when a unit has a new owner.
+     * Called when a unit has a new owner: a player of the game, or none ({@link Unit#getOwner()} is {@code null}) for an owner the game has no
+     * player for.
      * <p>
-     * Moves the capacity the unit uses, and the capacity it provides if it is complete, from the previous owner to the new one.
+     * Moves the capacity the unit uses, and the capacity it provides if it is complete, from the previous owner to the new one; a unit without
+     * owner uses and provides none.
      *
      * @param unit          the unit with its new owner
-     * @param previousOwner the owner the unit had before
+     * @param previousOwner the owner the unit had before, or {@code null} if no player owned it
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public void onOwnerChanged(@NotNull Unit unit, @NotNull Player previousOwner) {
+    public void onOwnerChanged(@NotNull Unit unit, @Nullable Player previousOwner) {
         this.addCapacities(previousOwner, unit.getType(), unit.isComplete(), -1);
         this.addCapacities(unit.getOwner(), unit.getType(), unit.isComplete(), 1);
     }

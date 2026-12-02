@@ -5,15 +5,17 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Decides how a pool grows while its game runs: a game whose own lists of a kind grow at run time keeps those entities in a growable pool instead
- * of reserving the largest capacity up front ({@code engine.game.PoolLayout#getGrowth}). A pool grows when an allocation finds no free slot
- * ({@link EntityAllocator#allocate()}) or when its owner asks for it ({@link EntityAllocator#grow()}); the added slots get new entities from the
- * pool's factory and the column defaults, and the slot policy links them into the free list ({@link SlotPolicy#append}). The capacity is part of the
- * pool's state hash and snapshot; a snapshot restores the capacity it was taken with.
+ * of reserving the largest capacity up front ({@code engine.game.PoolLayout#createGrowth}). A pool grows when an allocation finds no free slot
+ * ({@link EntityAllocator#allocate()}), when its owner asks for one growth ({@link EntityAllocator#grow()}) or when its owner asks for a capacity
+ * ({@link EntityAllocator#grow(int)}), for a game whose own lists grow by a count it computes; the added slots get new entities from the pool's
+ * factory and the column defaults, and the slot policy links them into the free list ({@link SlotPolicy#append}). The capacity is part of the pool's
+ * state hash and snapshot; a snapshot restores the capacity it was taken with.
  * <p>
  * Every per-entity state of a growable kind is a column of its pool or a field of its entities, which grow with the pool; a system that sizes
- * arrays of its own by the pool capacity when it attaches does not follow a growth.
+ * arrays of its own by the pool capacity when it attaches does not follow a growth. A pool layout creates the growth of each game
+ * ({@code engine.game.PoolLayout#createGrowth}), so a growth may read the state of a system of its game.
  * <p>
- * Determinism contract: the grown capacity depends only on the current capacity.
+ * Determinism contract: the grown capacity depends only on the current capacity and on game state that the game hashes and snapshots.
  */
 @FunctionalInterface
 public interface PoolGrowth {
@@ -21,6 +23,12 @@ public interface PoolGrowth {
      * A pool that never grows: the engine default.
      */
     @NotNull PoolGrowth FIXED = capacity -> capacity;
+
+    /**
+     * A pool that grows only to the capacities its owner asks for ({@link EntityAllocator#grow(int)}): an allocation that finds no free slot does
+     * not grow it.
+     */
+    @NotNull PoolGrowth ON_REQUEST = capacity -> capacity;
 
     /**
      * Creates a {@link PoolGrowth} instance that adds a fixed number of slots per growth, up to a largest capacity.
@@ -46,7 +54,8 @@ public interface PoolGrowth {
      * Returns the capacity of a pool after one growth.
      *
      * @param capacity the current capacity
-     * @return the capacity after the growth, up to {@link EntityPool#MAXIMUM_CAPACITY}; the current capacity or less if the pool does not grow
+     * @return the capacity after the growth, up to {@link EntityPool#MAXIMUM_CAPACITY}; the current capacity or less if the pool does not grow by
+     *         itself
      */
     int getGrownCapacity(int capacity);
 }

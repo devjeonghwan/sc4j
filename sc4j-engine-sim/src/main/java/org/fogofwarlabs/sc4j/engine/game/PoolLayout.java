@@ -14,17 +14,20 @@ import org.jetbrains.annotations.NotNull;
  * ({@link GameDefinition.Builder#setPoolLayout}). The factory and the policy may keep per-game state: the factory may give every entity a
  * reference to a system of its game, and the policy may keep the lists the pool hands it ({@link SlotPolicy#initialize}) and write their raw links
  * ({@link org.fogofwarlabs.sc4j.engine.entity.pool.SlotList}). The layout also fixes the index base of the pool's entities ({@link #getIndexBase()})
- * and how the pool grows while the game runs ({@link #getGrowth()}), for a game whose own lists of the kind are zero-based or grow at run time.
+ * and how the pool of each game grows while it runs ({@link #createGrowth}), for a game whose own lists of the kind are zero-based or grow at run
+ * time.
  * <p>
- * The game calls the layout while it is created, after its systems and before any system is attached: {@link #createFactory} and
- * {@link #createPolicy} once each, then the pool is created, then {@link #onPoolCreated}. The three calls of one game get the same context, so the
- * per-game state they share lives in a system of that game: the layout takes the system from the context ({@link SystemContext#require}) and
- * hands it what the pool's per-game state is (the policy, the allocator, the lists), through a method or field of the game's own system. A system
- * of the game reaches the pool's state that way, or later through the game ({@link Game#getPool}). The kind's units stay engine entities: the unit
- * lifecycle, its listeners, the player actions and the visual state see them whatever the layout.
+ * The game calls the layout while it is created, after its systems and before any system is attached: {@link #createFactory},
+ * {@link #createPolicy} and {@link #createGrowth} once each, then the pool is created, then {@link #onPoolCreated}. The calls of one game get the
+ * same context, so the per-game state they share lives in a system of that game: the layout takes the system from the context
+ * ({@link SystemContext#require}) and hands it what the pool's per-game state is (the policy, the growth, the allocator, the lists), through a
+ * method or field of the game's own system. A system of the game reaches the pool's state that way, or later through the game
+ * ({@link Game#getPool}). The kind's units stay engine entities: the unit lifecycle, its listeners, the player actions and the visual state see them
+ * whatever the layout.
  * <p>
  * Determinism contract: what the layout creates depends only on the context; it draws no random value, and the only calls it makes on the systems
- * hand them objects: it reads no game state through them, since none is attached yet.
+ * hand them objects: it reads no game state through them, since none is attached yet. A growth it creates may read the game state of a system of
+ * its game when the pool grows.
  *
  * @param <E> the entity type of the kind
  */
@@ -38,17 +41,6 @@ public interface PoolLayout<E extends Entity> {
      */
     default int getIndexBase() {
         return 1;
-    }
-
-    /**
-     * Returns how the pool grows while the game runs; the pool capacity of the setup or the definition is the capacity the pool starts with.
-     * <p>
-     * The default returns {@link PoolGrowth#FIXED}: the pool never grows.
-     *
-     * @return the growth
-     */
-    default @NotNull PoolGrowth getGrowth() {
-        return PoolGrowth.FIXED;
     }
 
 
@@ -67,6 +59,19 @@ public interface PoolLayout<E extends Entity> {
      * @return the created policy, used by this game's pool only
      */
     @NotNull SlotPolicy createPolicy(@NotNull SystemContext context);
+
+    /**
+     * Creates how the pool of one game grows while the game runs; the pool capacity of the setup or the definition is the capacity the pool starts
+     * with. A growth of one game may read the state of a system of that game, such as the length of a list the game built, when the pool grows.
+     * <p>
+     * The default returns {@link PoolGrowth#FIXED}: the pool never grows.
+     *
+     * @param context the setup, the map and the systems of the new game
+     * @return the growth, used by this game's pool only
+     */
+    default @NotNull PoolGrowth createGrowth(@NotNull SystemContext context) {
+        return PoolGrowth.FIXED;
+    }
 
 
     /**

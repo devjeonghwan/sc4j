@@ -72,9 +72,9 @@ final class HostModRegistrationTest {
     @Test
     void register_formats_should_keep_the_registration_order_while_open() {
         HostModRegistration registration = createRegistration();
-        GameFileFormatFactory replay = identity -> Assertions.fail("the registration creates no format");
-        GameFileFormatFactory first = identity -> Assertions.fail("the registration creates no format");
-        GameFileFormatFactory second = identity -> Assertions.fail("the registration creates no format");
+        GameFileFormatFactory replay = context -> Assertions.fail("the registration creates no format");
+        GameFileFormatFactory first = context -> Assertions.fail("the registration creates no format");
+        GameFileFormatFactory second = context -> Assertions.fail("the registration creates no format");
 
         registration.registerReplayFormat(replay);
         registration.registerSaveFormat(first);

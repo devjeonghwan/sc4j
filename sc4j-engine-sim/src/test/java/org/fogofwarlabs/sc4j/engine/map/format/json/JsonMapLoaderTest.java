@@ -217,7 +217,7 @@ final class JsonMapLoaderTest {
         OutcomeAction victory = Assertions.assertInstanceOf(OutcomeAction.class, trigger.getRecords().getAction(0));
 
         Assertions.assertSame(Comparison.AT_MOST, elapsed.getComparison());
-        Assertions.assertEquals(5, elapsed.getTicks());
+        Assertions.assertEquals(5, elapsed.getTime());
         Assertions.assertSame(PlayerOutcome.VICTORY, victory.getOutcome());
     }
 

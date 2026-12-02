@@ -15,21 +15,23 @@ import java.util.List;
  * Creates a mod's games for the parts of the engine that run games without the mod's own code, such as the default headless tasks
  * ({@link org.fogofwarlabs.sc4j.engine.mod.task}): the maps the mod offers, a setup of a game of computer players on one of them, a game of
  * a setup in its start state with its command types ({@link GameSource}, which a network game takes as it is), and what a network lobby needs
- * (the wire form of a setup, the maps of a lobby). How a game ends is the game's own outcome ({@link Game#getOutcome()}).
+ * (the wire form of a setup, the maps of a lobby). How a game ends is the game's own outcome ({@link Game#getOutcome()}). The games also serve
+ * the playback of replays ({@link ModPlaybackGames}).
  * A mod registers a {@link Factory} ({@link ModRegistration#registerGames}); the mod host creates the games once the game definition is built.
  */
-public interface ModGames extends GameSource {
+public interface ModGames extends ModPlaybackGames, GameSource {
     /**
      * Creates the games of a mod from its built game definition.
      */
     @FunctionalInterface
-    interface Factory {
+    interface Factory extends ModPlaybackGames.Factory {
         /**
          * Creates the games of the mod.
          *
          * @param definition the definition the mod registered for its games
          * @return the created games
          */
+        @Override
         @NotNull ModGames create(@NotNull GameDefinition definition);
     }
 
@@ -47,6 +49,16 @@ public interface ModGames extends GameSource {
      * @return the codec of the wire form of a game setup
      */
     @NotNull GameSetupCodec getSetupCodec();
+
+    /**
+     * Creates a game of a setup in its start state, ready for its first tick.
+     *
+     * @param setup the setup, whose map is one of the mod's
+     * @return the created {@link Game} instance
+     * @throws IllegalArgumentException if the mod has no map of the setup
+     */
+    @Override
+    @NotNull Game createGame(@NotNull GameSetup setup);
 
     /**
      * Creates the setup of a game of computer players on a map, every playing slot of the map taken.

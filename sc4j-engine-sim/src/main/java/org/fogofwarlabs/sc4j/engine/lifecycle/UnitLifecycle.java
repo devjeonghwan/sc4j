@@ -22,8 +22,9 @@ import java.util.List;
 
 /**
  * Carries out the life of the units of a game: spawning ({@link #spawn}), construction ({@link #beginConstruction}), completion
- * ({@link #complete}), removal ({@link #remove}) with an optional dying time, owner changes ({@link #transfer}) and type changes
- * ({@link #setType}). It is the only way a unit enters or leaves the game or changes owner, type or lifecycle state ({@link Unit#setOwner},
+ * ({@link #complete}) and the return of a complete unit to construction ({@link #restartConstruction}), removal ({@link #remove}) with an optional
+ * dying time, owner changes ({@link #transfer}) and type changes ({@link #setType}). It is the only way a unit enters or leaves the game or changes
+ * owner, type or lifecycle state ({@link Unit#setOwner},
  * {@link Unit#setType}, {@link Unit#setLifecycleState} and {@link Unit#setReleaseTime} are internal), so every system that keeps per-unit state
  * stays consistent. The game creates one and keeps it ({@link org.fogofwarlabs.sc4j.engine.game.Game#getUnitLifecycle()}); it is not
  * replaceable.
@@ -40,10 +41,15 @@ import java.util.List;
  * pool layout) announces each unit it allocated ({@link #announceSpawn}) and then completes it or begins its construction as after a spawn; from
  * then on the unit is in the game like a spawned one.
  * <p>
+ * A unit in the game has an owner that is one of the game's players, or none: a game whose own rules give a unit an owner the game has no player
+ * for, such as a neutral or raw owner slot, transfers it to no player ({@link #transfer} with {@code null}). A unit without owner counts towards
+ * no player; the change to and from no owner is announced like any other owner change.
+ * <p>
  * Each place is announced to the listeners ({@link UnitLifecycleListener}): first the unit counts of the players (the player table of the unit
  * types), then every system of the game that implements the listener, in system registration order. A system therefore keeps its own per-unit
  * state: the economy the capacity a unit uses and provides, the spatial index its entries, the orders and the movement their state, production
- * its queue.
+ * its queue. The unit counts are optional: a game that keeps them under its own rules turns them off
+ * ({@link org.fogofwarlabs.sc4j.engine.game.GameDefinition.Builder#setCountingUnits}) and writes the count columns itself.
  * <p>
  * Determinism contract: the places run at the point of the tick their caller runs, call the listeners in the order above and allocate nothing;
  * the lifecycle draws no random value itself.
@@ -67,15 +73,19 @@ public final class UnitLifecycle {
      *
      * @param units     the allocator of the unit pool of the game
      * @param content   the content of the game, whose player table of the unit types holds the unit counts
-     * @param clock     the clock of the game, whose game time the release times count in
-     * @param listeners the systems of the game that implement {@link UnitLifecycleListener}, in system registration order
+     * @param clock         the clock of the game, whose game time the release times count in
+     * @param countingUnits whether the lifecycle keeps the unit counts of the players, as the first listener
+     * @param listeners     the systems of the game that implement {@link UnitLifecycleListener}, in system registration order
      */
     @ApiStatus.Internal
-    public UnitLifecycle(@NotNull EntityAllocator<Unit> units, @NotNull GameContent content, @NotNull GameClock clock,
+    public UnitLifecycle(@NotNull EntityAllocator<Unit> units, @NotNull GameContent content, @NotNull GameClock clock, boolean countingUnits,
                          @NotNull List<@NotNull UnitLifecycleListener> listeners) {
         List<UnitLifecycleListener> subscribed = new ArrayList<>(listeners.size() + 1);
 
-        subscribed.add(new UnitProgressListener(content.getPlayerTable(UnitType.KIND)));
+        if (countingUnits) {
+            subscribed.add(new UnitProgressListener(content.getPlayerTable(UnitType.KIND)));
+        }
+
         subscribed.addAll(listeners);
 
         this.units     = units;
@@ -152,15 +162,16 @@ public final class UnitLifecycle {
     /**
      * Announces a unit the game allocated itself in two steps ({@link EntityAllocator#commit}): gives the unit its owner and type, keeps the
      * position the game gave it, sets it {@link UnitLifecycleState#SPAWNED} and announces it ({@link UnitLifecycleListener#onSpawned}). The unit is
-     * not complete: the caller completes it ({@link #complete}) or begins its construction ({@link #beginConstruction}).
+     * not complete: the caller completes it ({@link #complete}) or begins its construction ({@link #beginConstruction}). A unit whose owner the game
+     * has no player for is announced without owner and counts towards no player until it is transferred to one ({@link #transfer}).
      *
      * @param unit  the allocated unit of the game's unit pool, not announced since its slot was allocated
-     * @param owner the owner
+     * @param owner the owner, or {@code null} for an owner the game has no player for
      * @param type  the unit type, registered in the game's content
      * @throws IllegalArgumentException if the type is not registered in the game's content or the unit is not of the game's unit pool
      * @throws IllegalStateException    if the unit is not allocated or already announced
      */
-    public void announceSpawn(@NotNull Unit unit, @NotNull Player owner, @NotNull UnitType type) {
+    public void announceSpawn(@NotNull Unit unit, @Nullable Player owner, @NotNull UnitType type) {
         int typeIndex = this.unitTypes.requireIndex(type);
         EntityPool<Unit> pool = this.units.getPool();
 
@@ -215,6 +226,26 @@ public final class UnitLifecycle {
 
         for (UnitLifecycleListener listener : this.listeners) {
             listener.onCompleted(unit);
+        }
+    }
+
+    /**
+     * Returns a complete unit to construction, for example a unit that morphs into a building or a structure that is rebuilt: it becomes
+     * {@link UnitLifecycleState#UNDER_CONSTRUCTION} again and is announced ({@link UnitLifecycleListener#onConstructionRestarted}), so it no longer
+     * counts as completed nor provides its capacity until it is completed again ({@link #complete}).
+     *
+     * @param unit the complete unit
+     * @throws IllegalStateException if the unit is not {@link UnitLifecycleState#COMPLETE}
+     */
+    public void restartConstruction(@NotNull Unit unit) {
+        if (unit.getLifecycleState() != UnitLifecycleState.COMPLETE) {
+            throw Exceptions.newIllegalStateException("The unit {0} is {1}, not complete.", unit.getIndex(), unit.getLifecycleState());
+        }
+
+        unit.setLifecycleState(UnitLifecycleState.UNDER_CONSTRUCTION);
+
+        for (UnitLifecycleListener listener : this.listeners) {
+            listener.onConstructionRestarted(unit);
         }
     }
 
@@ -312,14 +343,15 @@ public final class UnitLifecycle {
     }
 
     /**
-     * Gives a unit to another player and announces the change ({@link UnitLifecycleListener#onOwnerChanged}). Giving a unit to its owner does
-     * nothing.
+     * Gives a unit to another owner and announces the change ({@link UnitLifecycleListener#onOwnerChanged}): a player of the game, or no player for
+     * an owner the game has no player for (a neutral or raw owner slot of the game's own rules). The unit's counts and capacities leave the previous
+     * owner and go to the new one; a unit without owner counts towards no player. Giving a unit to its owner does nothing.
      *
      * @param unit     the unit, in the game
-     * @param newOwner the new owner
+     * @param newOwner the new owner, or {@code null} for no player
      * @throws IllegalStateException if the unit is not in the game
      */
-    public void transfer(@NotNull Unit unit, @NotNull Player newOwner) {
+    public void transfer(@NotNull Unit unit, @Nullable Player newOwner) {
         this.checkInGame(unit);
 
         Player previousOwner = unit.getOwner();
@@ -329,10 +361,6 @@ public final class UnitLifecycle {
         }
 
         unit.setOwner(newOwner);
-
-        if (previousOwner == null) {
-            return;
-        }
 
         for (UnitLifecycleListener listener : this.listeners) {
             listener.onOwnerChanged(unit, previousOwner);

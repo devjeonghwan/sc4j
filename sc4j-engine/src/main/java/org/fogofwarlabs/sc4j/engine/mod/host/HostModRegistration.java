@@ -26,7 +26,7 @@ final class HostModRegistration implements ModRegistration {
 
     private @Nullable ClientFactory client;
     private final @NotNull Map<@NotNull String, @NotNull HeadlessTask> tasks;
-    private ModGames.@Nullable Factory games;
+    private ModPlaybackGames.@Nullable Factory games;
     private @NotNull SettingsSchema options;
 
     private final @NotNull List<byte @NotNull []> identityData;
@@ -76,9 +76,9 @@ final class HostModRegistration implements ModRegistration {
     }
 
     /**
-     * @return the registered factory of the games, or {@code null} when the mod registered none
+     * @return the registered factory of the games ({@link ModGames.Factory}) or of the playback games, or {@code null} when the mod registered none
      */
-    ModGames.@Nullable Factory getGames() {
+    ModPlaybackGames.@Nullable Factory getGames() {
         return this.games;
     }
 
@@ -167,13 +167,31 @@ final class HostModRegistration implements ModRegistration {
     }
 
     /**
-     * Registers how the engine creates the mod's games, which the engine's default headless tasks need. A mod registers at most one.
+     * Registers how the engine creates the mod's games, which the engine's default headless tasks and client need. A mod registers at most one of
+     * its games and its playback games ({@link #registerPlaybackGames}).
      *
      * @param factory the factory of the mod's games, called once the game definition is built
-     * @throws IllegalStateException if the registration is closed or the games are already registered
+     * @throws IllegalStateException if the registration is closed or the games or playback games are already registered
      */
     @Override
     public void registerGames(ModGames.@NotNull Factory factory) {
+        this.registerGameFactory(factory);
+    }
+
+    /**
+     * Registers how the engine creates the games of the mod's replays, for a mod whose maps, lobby and network games are its own: the engine then
+     * plays the mod's replays back ({@code play-replay}) and runs no other default task or client for it. A mod registers at most one of its games
+     * ({@link #registerGames}) and its playback games.
+     *
+     * @param factory the factory of the mod's playback games, called once the game definition is built
+     * @throws IllegalStateException if the registration is closed or the games or playback games are already registered
+     */
+    @Override
+    public void registerPlaybackGames(ModPlaybackGames.@NotNull Factory factory) {
+        this.registerGameFactory(factory);
+    }
+
+    private void registerGameFactory(ModPlaybackGames.@NotNull Factory factory) {
         this.requireOpen();
 
         if (this.games != null) {
@@ -259,7 +277,8 @@ final class HostModRegistration implements ModRegistration {
 
     /**
      * Registers a format of the mod's replays: the engine replay format ({@link EngineReplayFormat}) for a mod without its own, or the mod's
-     * own. The mod host creates the format with the run's identity once the registration is closed and hands it to the mod's run
+     * own. The mod host creates the format with the run's identity, game definition and resources
+     * ({@link org.fogofwarlabs.sc4j.engine.file.GameFileContext}) once the registration is closed and hands it to the mod's run
      * ({@link ModRun#getReplayFormats()}, in registration order); a requested replay is found among them ({@link ReplayRequest#find}). A mod
      * without replay format plays no replay from the command line.
      *
@@ -274,8 +293,9 @@ final class HostModRegistration implements ModRegistration {
 
     /**
      * Registers a format of the mod's saved games: the engine save format ({@link EngineSaveFormat}) for a mod without its own, or the mod's
-     * own (one per kind of saved game). The mod host creates the format with the run's identity once the registration is closed and hands
-     * it to the mod's run ({@link ModRun#getSaveFormats()}, in registration order).
+     * own (one per kind of saved game). The mod host creates the format with the run's identity, game definition and resources
+     * ({@link org.fogofwarlabs.sc4j.engine.file.GameFileContext}) once the registration is closed and hands it to the mod's run
+     * ({@link ModRun#getSaveFormats()}, in registration order).
      *
      * @param factory the factory of the format
      * @throws IllegalStateException if the registration is closed

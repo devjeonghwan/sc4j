@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -27,8 +28,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests that the unit lifecycle spawns, completes, removes (at once or after a dying time), transfers and retypes units, keeps the unit counts of
- * the players and announces every place to the listening systems in registration order.
+ * Tests that the unit lifecycle spawns, completes, returns to construction, removes (at once or after a dying time), transfers (also to and from
+ * no player) and retypes units, keeps the unit counts of the players unless the game keeps them, and announces every place to the listening
+ * systems in registration order.
  */
 final class UnitLifecycleTest {
     private static final int UNIT_LIMIT = 4;
@@ -65,12 +67,17 @@ final class UnitLifecycleTest {
         }
 
         @Override
+        public void onConstructionRestarted(@NotNull Unit unit) {
+            this.calls.add(this.name + " restarted " + unit.getIndex() + " " + unit.getLifecycleState());
+        }
+
+        @Override
         public void onRemoved(@NotNull Unit unit, @NotNull RemovalCause cause) {
             this.calls.add(this.name + " removed " + unit.getIndex() + " " + cause + " " + unit.getOwner() + " " + unit.getLifecycleState());
         }
 
         @Override
-        public void onOwnerChanged(@NotNull Unit unit, @NotNull Player previousOwner) {
+        public void onOwnerChanged(@NotNull Unit unit, @Nullable Player previousOwner) {
             this.calls.add(this.name + " owner " + unit.getIndex() + " " + previousOwner + " " + unit.getOwner());
         }
 
@@ -271,6 +278,87 @@ final class UnitLifecycleTest {
     }
 
     @Test
+    void transfer_should_move_the_counts_to_and_from_no_player() {
+        Game game = this.createGame();
+        Player owner = game.getPlayer(0);
+        Player newOwner = game.getPlayer(1);
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(owner, this.soldier, POSITION_X, POSITION_Y);
+
+        Assertions.assertNotNull(unit);
+
+        lifecycle.complete(unit);
+        this.calls.clear();
+        lifecycle.transfer(unit, null);
+
+        Assertions.assertNull(unit.getOwner());
+        Assertions.assertTrue(unit.isInGame());
+        Assertions.assertEquals(0, getCount(game, PlayerProperties.UNIT_COUNT, owner, this.soldier));
+        Assertions.assertEquals(0, getCount(game, PlayerProperties.COMPLETED_UNIT_COUNT, owner, this.soldier));
+
+        lifecycle.transfer(unit, newOwner);
+
+        Assertions.assertEquals(List.of("first owner 1 Player 0 null", "second owner 1 Player 0 null", "first owner 1 null Player 1",
+                                        "second owner 1 null Player 1"), this.calls);
+        Assertions.assertEquals(1, getCount(game, PlayerProperties.UNIT_COUNT, newOwner, this.soldier));
+        Assertions.assertEquals(1, getCount(game, PlayerProperties.COMPLETED_UNIT_COUNT, newOwner, this.soldier));
+
+        lifecycle.transfer(unit, null);
+        lifecycle.remove(unit, RemovalCause.REMOVED);
+
+        Assertions.assertEquals(0, getCount(game, PlayerProperties.UNIT_COUNT, newOwner, this.soldier));
+        Assertions.assertEquals(0, getCount(game, PlayerProperties.UNIT_COUNT, owner, this.soldier));
+    }
+
+    @Test
+    void restart_construction_should_take_the_unit_out_of_the_completed_count_until_it_is_complete_again() {
+        Game game = this.createGame();
+        Player owner = game.getPlayer(0);
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(owner, this.soldier, POSITION_X, POSITION_Y);
+
+        Assertions.assertNotNull(unit);
+        Assertions.assertThrows(IllegalStateException.class, () -> lifecycle.restartConstruction(unit));
+
+        lifecycle.complete(unit);
+        this.calls.clear();
+        lifecycle.setType(unit, this.tower);
+        lifecycle.restartConstruction(unit);
+
+        Assertions.assertSame(UnitLifecycleState.UNDER_CONSTRUCTION, unit.getLifecycleState());
+        Assertions.assertEquals(List.of("first type 1 test:soldier test:tower", "second type 1 test:soldier test:tower",
+                                        "first restarted 1 UNDER_CONSTRUCTION", "second restarted 1 UNDER_CONSTRUCTION"), this.calls);
+        Assertions.assertEquals(1, getCount(game, PlayerProperties.UNIT_COUNT, owner, this.tower));
+        Assertions.assertEquals(0, getCount(game, PlayerProperties.COMPLETED_UNIT_COUNT, owner, this.tower));
+        Assertions.assertEquals(0, getCount(game, PlayerProperties.COMPLETED_UNIT_COUNT, owner, this.soldier));
+
+        lifecycle.complete(unit);
+
+        Assertions.assertEquals(1, getCount(game, PlayerProperties.COMPLETED_UNIT_COUNT, owner, this.tower));
+    }
+
+    @Test
+    void a_game_that_keeps_its_own_unit_counts_gets_none_from_the_lifecycle() {
+        Game game = this.createGame(false);
+        Player owner = game.getPlayer(0);
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(owner, this.soldier, POSITION_X, POSITION_Y);
+
+        Assertions.assertNotNull(unit);
+
+        lifecycle.complete(unit);
+        lifecycle.transfer(unit, game.getPlayer(1));
+
+        Assertions.assertFalse(game.getDefinition().isCountingUnits());
+        Assertions.assertEquals(List.of("first spawned 1 SPAWNED", "second spawned 1 SPAWNED",
+                                        "first completed 1 COMPLETE", "second completed 1 COMPLETE",
+                                        "first owner 1 Player 0 Player 1", "second owner 1 Player 0 Player 1"), this.calls);
+        Assertions.assertEquals(0, getCount(game, PlayerProperties.UNIT_COUNT, owner, this.soldier));
+        Assertions.assertEquals(0, getCount(game, PlayerProperties.UNIT_COUNT, game.getPlayer(1), this.soldier));
+        Assertions.assertEquals(0, getCount(game, PlayerProperties.COMPLETED_UNIT_COUNT, game.getPlayer(1), this.soldier));
+    }
+
+    @Test
     void set_type_should_set_the_type_index_and_move_the_counts_to_the_new_type() {
         Game game = this.createGame();
         Player owner = game.getPlayer(0);
@@ -292,8 +380,13 @@ final class UnitLifecycleTest {
     }
 
     private @NotNull Game createGame() {
+        return this.createGame(true);
+    }
+
+    private @NotNull Game createGame(boolean countingUnits) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
+                .setCountingUnits(countingUnits)
                 .useSystem(FIRST, context -> new Recorder("first", this.calls))
                 .useSystem(SECOND, context -> new Recorder("second", this.calls));
 

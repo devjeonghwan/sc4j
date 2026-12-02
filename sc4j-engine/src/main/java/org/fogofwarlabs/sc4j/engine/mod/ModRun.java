@@ -30,7 +30,7 @@ public final class ModRun {
     private final @NotNull ModIdentity identity;
 
     private final @NotNull GameDefinition gameDefinition;
-    private final @Nullable ModGames games;
+    private final @Nullable ModPlaybackGames games;
     private final @Nullable ResourceProvider resourceProvider;
     private final @NotNull List<@NotNull GameFileFormat<?>> replayFormats;
     private final @NotNull List<@NotNull GameFileFormat<?>> saveFormats;
@@ -47,7 +47,7 @@ public final class ModRun {
      * @param context          the mod's context
      * @param identity         the mod identity of the run
      * @param gameDefinition   the definition the mod registered for its games
-     * @param games            the games the engine creates for the mod, or {@code null} if the mod registered none
+     * @param games            the games or the playback games the engine creates for the mod, or {@code null} if the mod registered none
      * @param resourceProvider the provider of the mod's resources, or {@code null} if the mod registered none
      * @param replayFormats    the formats of the mod's replays in registration order, copied
      * @param saveFormats      the formats of the mod's saved games in registration order, copied
@@ -58,7 +58,7 @@ public final class ModRun {
      */
     @ApiStatus.Internal
     public ModRun(@NotNull ModContext context, @NotNull ModIdentity identity,
-                  @NotNull GameDefinition gameDefinition, @Nullable ModGames games, @Nullable ResourceProvider resourceProvider,
+                  @NotNull GameDefinition gameDefinition, @Nullable ModPlaybackGames games, @Nullable ResourceProvider resourceProvider,
                   @NotNull List<@NotNull GameFileFormat<?>> replayFormats, @NotNull List<@NotNull GameFileFormat<?>> saveFormats,
                   @NotNull SettingValues options, @NotNull SettingValueStore settingsStore, @NotNull SettingValuesFile optionsFile,
                   @NotNull ModServices services) {
@@ -100,20 +100,45 @@ public final class ModRun {
     }
 
     /**
-     * @return the games the engine creates for the mod ({@link ModRegistration#registerGames}), or {@code null} if the mod registered none
+     * @return the games the engine creates for the mod ({@link ModRegistration#registerGames}), or {@code null} if the mod registered none or
+     *         only playback games
      */
     public @Nullable ModGames findGames() {
-        return this.games;
+        return this.games instanceof ModGames registered ? registered : null;
     }
 
     /**
      * Returns the games the engine creates for the mod, for a part of the engine that cannot run without them.
      *
      * @return the games
-     * @throws ModException if the mod registered none
+     * @throws ModException if the mod registered none or only playback games
      */
     public @NotNull ModGames requireGames() throws ModException {
-        ModGames registered = this.games;
+        ModGames registered = this.findGames();
+
+        if (registered == null) {
+            throw ModException.create("The mod {0} registered no games.", this.context.getManifest().getId());
+        }
+
+        return registered;
+    }
+
+    /**
+     * @return the games the engine creates for the playback of the mod's replays: its games ({@link ModRegistration#registerGames}) or its
+     *         playback games ({@link ModRegistration#registerPlaybackGames}), or {@code null} if the mod registered neither
+     */
+    public @Nullable ModPlaybackGames findPlaybackGames() {
+        return this.games;
+    }
+
+    /**
+     * Returns the games the engine creates for the playback of the mod's replays, for a part of the engine that plays replays back.
+     *
+     * @return the games or the playback games
+     * @throws ModException if the mod registered neither
+     */
+    public @NotNull ModPlaybackGames requirePlaybackGames() throws ModException {
+        ModPlaybackGames registered = this.games;
 
         if (registered == null) {
             throw ModException.create("The mod {0} registered no games.", this.context.getManifest().getId());

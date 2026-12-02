@@ -7,22 +7,22 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Sets a timer of the trigger system to a number of ticks ({@link TriggerTimers#set}), through the timers of the context
+ * Sets a timer of the trigger system to a time in the time unit of the timers ({@link TriggerTimers#set}), through the timers of the context
  * ({@link TriggerContext#requireTimers}). It does nothing for a timer the trigger system does not have, and always finishes.
  */
 public final class SetTimerAction implements TriggerAction {
     private final int timer;
-    private final int ticks;
+    private final int time;
 
     /**
      * Creates a {@link SetTimerAction} instance.
      *
      * @param timer the timer index, at least {@code 0}
-     * @param ticks the ticks the timer counts down from
+     * @param time  the time the timer counts down from, in the time unit of the timers
      */
-    public SetTimerAction(int timer, int ticks) {
+    public SetTimerAction(int timer, int time) {
         this.timer = timer;
-        this.ticks = ticks;
+        this.time  = time;
     }
 
     /**
@@ -33,10 +33,10 @@ public final class SetTimerAction implements TriggerAction {
     }
 
     /**
-     * @return the ticks the timer counts down from
+     * @return the time the timer counts down from, in the time unit of the timers
      */
-    public int getTicks() {
-        return this.ticks;
+    public int getTime() {
+        return this.time;
     }
 
 
@@ -55,7 +55,7 @@ public final class SetTimerAction implements TriggerAction {
         TriggerTimers timers = context.requireTimers();
 
         if (this.timer >= 0 && this.timer < timers.getCount()) {
-            timers.set(this.timer, this.ticks);
+            timers.set(this.timer, this.time);
         }
 
         return true;

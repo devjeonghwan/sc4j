@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.app.ClientFactory;
 import org.fogofwarlabs.sc4j.engine.app.ClientShell;
 import org.fogofwarlabs.sc4j.engine.app.scene.StandardClientFactory;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
+import org.fogofwarlabs.sc4j.engine.file.GameFileContext;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
@@ -124,7 +125,7 @@ public final class ModHost implements AutoCloseable {
         shutdownSteps.push(mod::close);
 
         GameDefinition gameDefinition = buildGameDefinition(registration);
-        ModGames games = createGames(registration, gameDefinition);
+        ModPlaybackGames games = createGames(registration, gameDefinition);
         SettingValuesFile optionsFile = new SettingValuesFile(files.getOptionsFile());
         SettingValues optionValues = readOptions(registration.getOptions(), manifest, optionsFile);
         List<byte[]> identityData = new ArrayList<>(loaded.getRequirementData());
@@ -135,16 +136,17 @@ public final class ModHost implements AutoCloseable {
 
         LOGGER.info("IDENTITY: {0}", identity.describe());
 
+        GameFileContext fileContext = new GameFileContext(identity, gameDefinition, registration.getResourceProvider());
         List<GameFileFormat<?>> replayFormats = new ArrayList<>();
         List<GameFileFormat<?>> saveFormats = new ArrayList<>();
 
         try {
             for (GameFileFormatFactory factory : registration.getReplayFormats()) {
-                replayFormats.add(factory.createFormat(identity));
+                replayFormats.add(factory.createFormat(fileContext));
             }
 
             for (GameFileFormatFactory factory : registration.getSaveFormats()) {
-                saveFormats.add(factory.createFormat(identity));
+                saveFormats.add(factory.createFormat(fileContext));
             }
         } catch (RuntimeException | LinkageError exception) {
             throw ModException.create(exception, "The mod failed to create its formats: {0}", exception.toString());
@@ -221,8 +223,8 @@ public final class ModHost implements AutoCloseable {
         }
     }
 
-    private static @Nullable ModGames createGames(@NotNull HostModRegistration registration, @NotNull GameDefinition definition) throws ModException {
-        ModGames.Factory factory = registration.getGames();
+    private static @Nullable ModPlaybackGames createGames(@NotNull HostModRegistration registration, @NotNull GameDefinition definition) throws ModException {
+        ModPlaybackGames.Factory factory = registration.getGames();
 
         if (factory == null) {
             return null;
@@ -276,16 +278,21 @@ public final class ModHost implements AutoCloseable {
     }
 
     /**
-     * Collects the headless tasks of a run: the mod's own in registration order, then, for a mod with games, the engine's defaults whose names
-     * the mod does not use.
+     * Collects the headless tasks of a run: the mod's own in registration order, then the engine's defaults whose names the mod does not use:
+     * every default for a mod with games, the replay playback for a mod with playback games only.
      */
     private static @NotNull Map<@NotNull String, @NotNull HeadlessTask> collectTasks(@NotNull HostModRegistration registration, @NotNull ModRun run) {
         Map<String, HeadlessTask> tasks = new LinkedHashMap<>(registration.getTasks());
+        List<HeadlessTask> defaults = List.of();
 
         if (run.findGames() != null) {
-            for (HeadlessTask task : List.of(new SimulateTask(), new PlayReplayTask(), new NetworkTestTask())) {
-                tasks.putIfAbsent(task.getName(), task);
-            }
+            defaults = List.of(new SimulateTask(), new PlayReplayTask(), new NetworkTestTask());
+        } else if (run.findPlaybackGames() != null) {
+            defaults = List.of(new PlayReplayTask());
+        }
+
+        for (HeadlessTask task : defaults) {
+            tasks.putIfAbsent(task.getName(), task);
         }
 
         return Collections.unmodifiableMap(tasks);

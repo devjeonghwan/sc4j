@@ -86,8 +86,8 @@ public final class RecordingMod implements Mod {
         GameSetupCodec setupCodec = new GameSetupCodec(List.of(), List.of());
 
         commands.freeze();
-        registration.registerReplayFormat(identity -> new EngineReplayFormat(identity, commands, setupCodec));
-        registration.registerSaveFormat(identity -> new EngineSaveFormat(identity, setupCodec));
+        registration.registerReplayFormat(fileContext -> new EngineReplayFormat(fileContext.getIdentity(), commands, setupCodec));
+        registration.registerSaveFormat(fileContext -> new EngineSaveFormat(fileContext.getIdentity(), setupCodec));
     }
 
     private static int echo(@NotNull ModRun run, @NotNull List<@NotNull String> arguments) throws ModException {

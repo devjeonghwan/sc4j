@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
+import org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
@@ -66,8 +67,10 @@ import java.util.List;
  * for a game with a map, the definition's map populator ({@link org.fogofwarlabs.sc4j.engine.map.MapPopulator}).
  * <p>
  * A game that builds its map from its own setup or systems, after they are created, attaches it while it is created ({@link #attachMap}): a system
- * or hook does so in its attach, before the initializers run, and the game then has its terrain, its terrain listeners and its map populator as if
- * the definition's maps had served the map.
+ * or hook does so in its attach, or an initializer does so for a game whose own world initialization builds the terrain and the map objects (with
+ * its own order of random draws). The game then has its terrain, its terrain listeners and its map populator as if the definition's maps had
+ * served the map; the populator runs after the last initializer. A system that reads the map in its attach sees only a map attached before it:
+ * the definition's, or one an earlier system or hook attached.
  * <p>
  * The player relations start from the setup: two players whose setup slots are not neutral are allies sharing their vision when the slots'
  * teams are equal and enemies otherwise; every other pair is neutral. The participants of the game outcome are the players of the setup slots
@@ -314,7 +317,8 @@ public final class Game implements SnapshotSubject {
 
         this.hooks         = definition.createHooks(setup, this.map, this.systems);
         this.outcome       = new GameOutcome(this.findParticipants(setup.getPlayers()), this.hooks.get(GameOutcome.PLAYER_DECIDED));
-        this.unitLifecycle = new UnitLifecycle(this.claimAllocator(Unit.KIND), this.content, this.clock, collectListeners(this.systems));
+        this.unitLifecycle = new UnitLifecycle(this.claimAllocator(Unit.KIND), this.content, this.clock, definition.isCountingUnits(),
+                                               collectListeners(this.systems));
         this.playerActions = new PlayerActions(this);
         this.tickRunner    = new TickRunner(this, definition.createTickPhases(this.systems));
 
@@ -380,8 +384,8 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Creates the allocator of the pool of one kind: with the factory and the slot policy of the definition, or those the kind's pool layout
-     * creates for this game, which then hears of the created pool.
+     * Creates the allocator of the pool of one kind: with the factory and the slot policy of the definition, or those and the growth the kind's
+     * pool layout creates for this game, which then hears of the created pool.
      */
     private <E extends Entity> @NotNull EntityAllocator<E> createAllocator(@NotNull EntityKind<E> kind, @NotNull List<@NotNull ColumnKey<?>> columns,
                                                                            @NotNull SystemContext layoutContext) {
@@ -394,7 +398,8 @@ public final class Game implements SnapshotSubject {
 
         EntityFactory<? extends E> factory = layout.createFactory(layoutContext);
         SlotPolicy policy = layout.createPolicy(layoutContext);
-        EntityAllocator<E> allocator = new EntityAllocator<>(capacity, layout.getIndexBase(), factory, policy, layout.getGrowth(), columns);
+        PoolGrowth growth = layout.createGrowth(layoutContext);
+        EntityAllocator<E> allocator = new EntityAllocator<>(capacity, layout.getIndexBase(), factory, policy, growth, columns);
 
         layout.onPoolCreated(layoutContext, allocator);
 
@@ -421,16 +426,15 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Runs the definition's initializers in registration order, then the map populator for a game with a map, inside an active random range. The
-     * map can no longer be attached ({@link #attachMap}).
+     * Runs the definition's initializers in registration order, then the map populator for a game with a map, the definition's or one attached
+     * up to the last initializer, inside an active random range. From the populator on the map can no longer be attached ({@link #attachMap}).
      */
     private void runInitializers() {
         List<GameInitializer> initializers = this.definition.getInitializers();
-        MapModel attachedMap = this.map;
 
-        this.creating = false;
+        if (initializers.isEmpty() && this.map == null) {
+            this.creating = false;
 
-        if (initializers.isEmpty() && attachedMap == null) {
             return;
         }
 
@@ -441,10 +445,15 @@ public final class Game implements SnapshotSubject {
                 initializer.initialize(this);
             }
 
+            this.creating = false;
+
+            MapModel attachedMap = this.map;
+
             if (attachedMap != null) {
                 this.definition.getMapPopulator().populate(this, attachedMap);
             }
         } finally {
+            this.creating = false;
             this.random.setActive(active);
         }
     }
@@ -732,15 +741,16 @@ public final class Game implements SnapshotSubject {
     /**
      * Attaches the map of a game that builds its map from its own setup or systems: the game takes the map, creates its own copy of the map's
      * terrain with the definition's terrain layers ({@link #getTerrain}), subscribes every system that is a {@link TerrainChangeListener} to it in
-     * registration order and runs the definition's map populator after its initializers. A system or hook calls this in its attach, while the game
-     * is created and before the initializers run; the systems attached before it see no map.
+     * registration order and runs the definition's map populator after its initializers. A system or hook calls this in its attach, or an
+     * initializer once the game's own world initialization built the terrain the map needs; the systems attached before the call see no map in
+     * their attach, and the initializers before it see none either.
      *
      * @param map the map of the game
      * @throws IllegalStateException if the game has a map already or its initializers ran
      */
     public void attachMap(@NotNull MapModel map) {
         if (!this.creating) {
-            throw Exceptions.newIllegalStateException("The map of a game is attached while the game is created, before its initializers run.");
+            throw Exceptions.newIllegalStateException("The map of a game is attached while the game is created, up to its last initializer.");
         }
 
         if (this.map != null) {

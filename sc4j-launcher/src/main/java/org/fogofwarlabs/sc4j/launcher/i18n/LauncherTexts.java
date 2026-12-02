@@ -198,6 +198,7 @@ public final class LauncherTexts {
             case BooleanSetting ignored -> "";
             case DecimalSetting ignored -> "";
             case ListSetting<?> ignored -> "";
+            case PairSetting ignored -> "";
         };
 
         return this.format(PROBLEM_KEY_PREFIX + problem.getCode().getCode(), this.localize(definition.getLabel()), expectation);

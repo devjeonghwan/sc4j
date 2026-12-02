@@ -323,6 +323,7 @@ public final class ModHost implements AutoCloseable {
     private final @NotNull Map<@NotNull String, @NotNull HeadlessTask> tasks;
     private final @NotNull Map<@NotNull String, @NotNull ModTool> tools;
     private final @NotNull SettingsSchema launchOptions;
+    private final @NotNull Map<@NotNull String, @NotNull String> launchAliases;
 
     private final @Nullable ClientPlatform clientPlatform;
 
@@ -343,6 +344,7 @@ public final class ModHost implements AutoCloseable {
         this.tasks         = collectTasks(registration, run);
         this.tools         = registration.getTools();
         this.launchOptions = registration.getLaunchOptions();
+        this.launchAliases = registration.getLaunchAliases();
 
         this.clientPlatform = clientPlatform;
     }
@@ -392,13 +394,13 @@ public final class ModHost implements AutoCloseable {
 
     /**
      * Reads the values of the client's launch options from the mod arguments of a client run: for a mod that registered launch options
-     * ({@link ModRegistration#registerLaunchOptions}), the arguments are parsed against them, checked and typed; a mod without launch options
-     * gets the values of the empty schema and reads its arguments itself. The caller puts the values into the launch request
+     * ({@link ModRegistration#registerLaunchOptions}), the arguments are parsed against them and their aliases, checked and typed; a mod without
+     * launch options gets the values of the empty schema and reads its arguments itself. The caller puts the values into the launch request
      * ({@link LaunchRequest.Builder#setOptions}).
      *
      * @param arguments the mod arguments of the run, for example those after {@code --} on the runtime's command line
      * @return the values of the launch options
-     * @throws ModException if an argument is no launch option of the mod, or a value fails its option's checks; every problem is logged
+     * @throws ModException if an argument is no launch option or alias of the mod, or a value fails its option's checks; every problem is logged
      */
     public @NotNull SettingValues readLaunchOptions(@NotNull List<@NotNull String> arguments) throws ModException {
         SettingsSchema schema = this.launchOptions;
@@ -408,7 +410,7 @@ public final class ModHost implements AutoCloseable {
         }
 
         try {
-            return SettingValues.resolve(schema, SettingArgumentsUtils.parse(schema, arguments));
+            return SettingValues.resolve(schema, SettingArgumentsUtils.parse(schema, this.launchAliases, arguments));
         } catch (SettingValuesException exception) {
             logProblems("LAUNCH OPTION", exception.getResult());
 

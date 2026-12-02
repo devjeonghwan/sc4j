@@ -77,7 +77,7 @@ final class TriggerSystemTest {
 
             for (Trigger trigger : this.triggers) {
                 for (int slotIndex : trigger.getPlayerSlots()) {
-                    this.running.add(new RunningTrigger(trigger, game.getPlayer(slotIndex)));
+                    this.running.add(new StandardRunningTrigger(trigger, game.getPlayer(slotIndex)));
                 }
             }
         }
@@ -198,7 +198,7 @@ final class TriggerSystemTest {
     void trigger_context_without_timers_and_messages_fails_engine_timer_and_message_conditions_and_actions() {
         ScriptContext context = new ScriptContext();
         Game game = createGame(List.of());
-        RunningTrigger running = new RunningTrigger(new Trigger.Builder().addPlayer(0).build(), game.getPlayer(0));
+        RunningTrigger running = new StandardRunningTrigger(new Trigger.Builder().addPlayer(0).build(), game.getPlayer(0));
         TimerCondition timerCondition = new TimerCondition(0, Comparison.EXACTLY, 0);
         SetTimerAction setTimer = new SetTimerAction(0, 1);
         DisplayTextAction displayText = new DisplayTextAction(PlayerSelector.CURRENT, "text");

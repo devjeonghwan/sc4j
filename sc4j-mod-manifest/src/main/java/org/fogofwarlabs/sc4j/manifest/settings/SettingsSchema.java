@@ -24,7 +24,7 @@ import java.util.regex.PatternSyntaxException;
  * {@code detect.uninstallEntries}, {@code detect.programFolders} and {@code shared} ({@code directory}), {@code extensions} ({@code file}), {@code options} and
  * {@code systemDefault} ({@code choice}), {@code min} and {@code max} ({@code integer}) and {@code pattern} ({@code string}). A manifest declares
  * only the types of {@link SettingType#isManifestType}; a schema built in code ({@link #of}) may also hold enumerations, decimal numbers, key
- * bindings and lists.
+ * bindings, lists and pairs of integers.
  * No two settings of one mod have the same {@code shared} name, and no setting of the manifest has the key of an engine setting
  * ({@link EngineSettings}).
  */
@@ -168,7 +168,7 @@ public final class SettingsSchema {
             case BOOLEAN -> new BooleanSetting(key, label, description, isRequired, null, message);
             case INTEGER -> readIntegerSetting(entry, key, label, description, isRequired, message);
             case STRING -> readStringSetting(entry, key, label, description, isRequired, message);
-            case ENUM, DECIMAL, KEY_BINDINGS, LIST -> null;
+            case ENUM, DECIMAL, KEY_BINDINGS, LIST, PAIR -> null;
         };
 
         return definition == null ? null : readDefault(entry, DEFAULT_FIELD, definition);

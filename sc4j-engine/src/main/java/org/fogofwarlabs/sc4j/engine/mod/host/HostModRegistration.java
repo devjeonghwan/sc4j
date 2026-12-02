@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -29,6 +30,7 @@ final class HostModRegistration implements ModRegistration {
     private ModPlaybackGames.@Nullable Factory games;
     private @NotNull SettingsSchema options;
     private @NotNull SettingsSchema launchOptions;
+    private @NotNull Map<@NotNull String, @NotNull String> launchAliases;
 
     private final @NotNull List<byte @NotNull []> identityData;
     private final GameDefinition.@NotNull Builder gameDefinition;
@@ -52,6 +54,7 @@ final class HostModRegistration implements ModRegistration {
         this.games         = null;
         this.options       = SettingsSchema.EMPTY;
         this.launchOptions = SettingsSchema.EMPTY;
+        this.launchAliases = Map.of();
 
         this.identityData     = new ArrayList<>();
         this.gameDefinition   = new GameDefinition.Builder();
@@ -96,6 +99,13 @@ final class HostModRegistration implements ModRegistration {
      */
     @NotNull SettingsSchema getLaunchOptions() {
         return this.launchOptions;
+    }
+
+    /**
+     * @return the setting keys of the registered launch options by alias, empty when the mod registered none
+     */
+    @NotNull Map<@NotNull String, @NotNull String> getLaunchAliases() {
+        return this.launchAliases;
     }
 
     /**
@@ -230,25 +240,31 @@ final class HostModRegistration implements ModRegistration {
     }
 
     /**
-     * Registers the launch options of the mod's client: typed settings that a run of the client is started with, given as the mod arguments
-     * after {@code --} on the runtime's command line ({@code --<key> <value>}, a {@code boolean} option as a flag;
-     * {@link org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils}), for example a screenshot file or a frame count. The mod
-     * host checks the arguments of a client run against them and the run's launch request carries their values
-     * ({@link LaunchRequest#getOptions()}); arguments that are no option refuse the launch. A mod registers at most one schema; without one
-     * the client reads its arguments itself ({@link ModContext#getArguments()}).
+     * Registers the launch options of the mod's client with aliases: typed settings that a run of the client is started with, given as the mod
+     * arguments after {@code --} on the runtime's command line ({@code --<key> <value>}, a {@code boolean} option as a flag;
+     * {@link org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils}), for example a screenshot file or a frame count, where an alias,
+     * a short or alternative name such as {@code -h}, stands for its option. The mod host checks the arguments of a client run against them and
+     * the run's launch request carries their values ({@link LaunchRequest#getOptions()}); arguments that are no option or alias refuse the launch.
+     * A mod registers at most one schema; without one the client reads its arguments itself ({@link ModContext#getArguments()}).
      *
      * @param options the schema of the launch options
-     * @throws IllegalStateException if the registration is closed or launch options are already registered
+     * @param aliases the setting keys of the options by alias, such as {@code help} by {@code -h}
+     * @throws IllegalArgumentException if an alias does not start with {@code -}, is an option itself or stands for no option with a command line
+     *                                  form ({@link SettingArgumentsUtils#checkAliases})
+     * @throws IllegalStateException    if the registration is closed or launch options are already registered
      */
     @Override
-    public void registerLaunchOptions(@NotNull SettingsSchema options) {
+    public void registerLaunchOptions(@NotNull SettingsSchema options, @NotNull Map<@NotNull String, @NotNull String> aliases) {
         this.requireOpen();
 
         if (!this.launchOptions.getDefinitions().isEmpty()) {
             throw Exceptions.newIllegalStateException("The mod already registered its launch options.");
         }
 
+        SettingArgumentsUtils.checkAliases(options, aliases);
+
         this.launchOptions = options;
+        this.launchAliases = Map.copyOf(aliases);
     }
 
     /**

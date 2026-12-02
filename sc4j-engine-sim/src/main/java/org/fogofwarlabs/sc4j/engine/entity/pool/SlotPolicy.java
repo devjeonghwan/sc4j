@@ -18,7 +18,19 @@ import org.jetbrains.annotations.NotNull;
  * Link fields of the entities that a game's own memory writes reach, such as the next and previous entity of a list in the game's own index form,
  * live in columns the game's systems declare for the kind: a per-game policy keeps those columns ({@link #onColumnsCreated}) and reads and writes
  * them in its calls, for example to take the next head of the free list from the link a memory write changed. The pool hashes and snapshots them
- * with its other columns, and a growth resizes them.
+ * with its other columns, and a growth resizes them. A pool outside a game, such as a system's private pool or the pool of a test, gets such
+ * columns from the column keys its {@link EntityAllocator} is created with.
+ * <p>
+ * Link contract: the free list and its links belong to the policy. Apart from the state hash and the snapshot, which take the first and last index,
+ * the size and every link as they are, without checking them, the pool reads of the free list only its first index, the slot the next allocation
+ * takes ({@link EntityPool#getFirstFree()}, the allocation and the commit, which refuses any other slot), and the next index of a free slot a caller
+ * names ({@link EntityPool#getNextFree}); it never reads the last index, the size, the previous indices or the links of an allocated or retired
+ * slot. It writes the free list only through this policy's calls, except that {@link EntityAllocator#clear()} unlinks every index (allocated ones
+ * too), {@link EntityAllocator#restoreFree} links an index after the last index, a growth adds indices that are not linked before
+ * {@link #append} and a restored snapshot replaces the list. The commit, the free, the retire and the release leave the links of the slot to the
+ * policy: the links an allocated or retired slot has in the free list are the ones the policy left there, so a policy may keep another list of
+ * its own in them, such as the active list of a game's memory layout. A free slot the policy does not link stays free and is not allocated until
+ * the policy links it again.
  */
 public interface SlotPolicy {
     /**

@@ -5102,14 +5102,32 @@ public final class org.fogofwarlabs.sc4j.engine.trigger.PlayerSelector {
   public static org.fogofwarlabs.sc4j.engine.trigger.PlayerSelector ofSlot(int);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger implements org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
+public interface org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger {
+  public abstract boolean isDone();
+  public abstract boolean isRepeating();
+  public abstract boolean isWaiting();
+  public abstract int getActionIndex();
+  public abstract int getWaitRemaining();
+  public abstract org.fogofwarlabs.sc4j.engine.player.Player getPlayer();
+  public abstract org.fogofwarlabs.sc4j.engine.trigger.Trigger getTrigger();
+  public abstract void setActionIndex(int);
+  public abstract void setDone(boolean);
+  public abstract void setRepeating(boolean);
+  public abstract void setWait(boolean, int);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.trigger.RunningTriggerFactory {
+  public abstract org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger create(org.fogofwarlabs.sc4j.engine.trigger.Trigger, int, org.fogofwarlabs.sc4j.engine.player.Player);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.trigger.StandardRunningTrigger implements org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public boolean isDone();
   public boolean isRepeating();
   public boolean isWaiting();
   public int getActionIndex();
   public int getWaitRemaining();
   public org.fogofwarlabs.sc4j.engine.player.Player getPlayer();
-  public org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger(org.fogofwarlabs.sc4j.engine.trigger.Trigger, org.fogofwarlabs.sc4j.engine.player.Player);
+  public org.fogofwarlabs.sc4j.engine.trigger.StandardRunningTrigger(org.fogofwarlabs.sc4j.engine.trigger.Trigger, org.fogofwarlabs.sc4j.engine.player.Player);
   public org.fogofwarlabs.sc4j.engine.trigger.Trigger getTrigger();
   public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash);
   public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
@@ -5138,6 +5156,7 @@ public final class org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem$Bu
   public org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem$Builder addTrigger(org.fogofwarlabs.sc4j.engine.trigger.Trigger);
   public org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem$Builder addTriggers(java.util.List<org.fogofwarlabs.sc4j.engine.trigger.Trigger>);
   public org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem$Builder setInterval(int);
+  public org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem$Builder setRunningTriggerFactory(org.fogofwarlabs.sc4j.engine.trigger.RunningTriggerFactory);
   public org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem$Builder setTimerCount(int);
   public org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem$Builder setTimers(org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers);
   public org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem$Builder();

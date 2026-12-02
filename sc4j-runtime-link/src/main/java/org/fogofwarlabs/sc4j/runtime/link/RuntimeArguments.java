@@ -18,9 +18,9 @@ import java.util.*;
  *}
  * {@link #parse} reads a process's arguments, {@link #toArguments} writes them in that order. Paths are absolute and normalized. Every argument
  * after {@code --} belongs to the mod, its task or its tool; for a run of the client of a mod that declares launch options they are those
- * options, {@code --<key> <value>} each, a yes-or-no option as a flag, which a program that starts the client writes with
- * {@link Builder#addModArguments}. Only {@code --seed} may be given more than once. A node address, a game to join and
- * a translation device are kept as written; the runtime reads them. {@code --task} runs a headless task of the mod instead of its client;
+ * options, {@code --<key> <value>} each or an alias the mod declares in place of {@code --<key>}, a yes-or-no option as a flag, which a
+ * program that starts the client writes with {@link Builder#addModArguments}. Only {@code --seed} may be given more than once. A node address,
+ * a game to join and a translation device are kept as written; the runtime reads them. {@code --task} runs a headless task of the mod instead of its client;
  * {@code --tool} runs a tool of the mod and takes no task, replay or game to join.
  */
 public final class RuntimeArguments {

@@ -19,6 +19,11 @@ import java.util.List;
  * a mod's system for a kind of its own. A system that keeps a private pool, such as the queued orders of the order system, creates its own
  * allocator. The operations and their order are those of the pool's lifecycle ({@link EntityPool}).
  * <p>
+ * None of the operations reads or writes the free-list links of the slot it allocates, frees, retires or releases; the policy does in its calls
+ * ({@link SlotPolicy}, link contract). Only {@link #clear()} unlinks every index of the free list and {@link #restoreFree} links one. A pool
+ * outside a game declares the link columns its policy reads and writes with the column keys of the constructor
+ * ({@link SlotPolicy#onColumnsCreated}).
+ * <p>
  * The allocator also writes and reads the pool's part of a state snapshot, since a restore replaces the allocation state.
  *
  * @param <E> the entity type

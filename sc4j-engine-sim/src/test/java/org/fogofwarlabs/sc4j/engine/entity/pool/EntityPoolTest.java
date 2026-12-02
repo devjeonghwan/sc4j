@@ -2,11 +2,13 @@ package org.fogofwarlabs.sc4j.engine.entity.pool;
 
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -15,7 +17,8 @@ import java.util.List;
 
 /**
  * Tests the entity pool lifecycle: slot order of both standard policies and of a mod policy, two-step allocation, both
- * generation rules, used-slot order, handles, clearing for a restore, the reset of columns, growth and zero-based indices.
+ * generation rules, used-slot order, handles, clearing for a restore, the reset of columns, growth, zero-based indices and the link contract
+ * of the free list, whose links of allocated and retired slots belong to the policy.
  */
 final class EntityPoolTest {
     private static final @NotNull ColumnKey<IntColumn> RESET_COLUMN = ColumnKey.ofInt("energy", 50, ColumnReset.ON_ALLOCATE);
@@ -90,6 +93,124 @@ final class EntityPoolTest {
         @Override
         public void release(@NotNull SlotList freeSlots, int index) {
             freeSlots.addFirst(index);
+        }
+    }
+
+    /**
+     * A policy that keeps a free list without its last index and, in the free-list links of the allocated slots, an active list of its own, newest
+     * first: a commit moves the head to the next free slot and puts the slot in front of the active list, a free takes the slot out of the active
+     * list and puts it right after the head, and a growth replaces the free list with the added slots, which leaves the earlier free slots
+     * unlinked.
+     */
+    private static final class ActiveListPolicy implements SlotPolicy {
+        private @Nullable ColumnTable columns;
+        private @Nullable SlotList freeSlots;
+
+        private int activeFirst;
+
+        private ActiveListPolicy() {
+            this.columns   = null;
+            this.freeSlots = null;
+
+            this.activeFirst = SlotList.NONE;
+        }
+
+        @Override
+        public void onColumnsCreated(@NotNull ColumnTable columns) {
+            this.columns = columns;
+        }
+
+        @Override
+        public void initialize(@NotNull SlotList freeSlots, int capacity) {
+            this.freeSlots = freeSlots;
+
+            for (int index = 1; index <= capacity; index++) {
+                freeSlots.addLast(index);
+            }
+        }
+
+        @Override
+        public void unlink(@NotNull SlotList freeSlots, int index) {
+            int next = freeSlots.getNext(index);
+
+            freeSlots.setFirst(next);
+
+            if (next != SlotList.NONE) {
+                freeSlots.setPrevious(next, SlotList.NONE);
+            }
+
+            freeSlots.setNext(index, this.activeFirst);
+            freeSlots.setPrevious(index, SlotList.NONE);
+
+            if (this.activeFirst != SlotList.NONE) {
+                freeSlots.setPrevious(this.activeFirst, index);
+            }
+
+            this.activeFirst = index;
+        }
+
+        @Override
+        public void release(@NotNull SlotList freeSlots, int index) {
+            int previous = freeSlots.getPrevious(index);
+            int next = freeSlots.getNext(index);
+            int head = freeSlots.getFirst();
+
+            if (previous == SlotList.NONE) {
+                this.activeFirst = next;
+            } else {
+                freeSlots.setNext(previous, next);
+            }
+
+            if (next != SlotList.NONE) {
+                freeSlots.setPrevious(next, previous);
+            }
+
+            if (head == SlotList.NONE) {
+                freeSlots.setFirst(index);
+                freeSlots.setNext(index, SlotList.NONE);
+                freeSlots.setPrevious(index, SlotList.NONE);
+
+                return;
+            }
+
+            int following = freeSlots.getNext(head);
+
+            freeSlots.setNext(index, following);
+            freeSlots.setPrevious(index, head);
+            freeSlots.setNext(head, index);
+
+            if (following != SlotList.NONE) {
+                freeSlots.setPrevious(following, index);
+            }
+        }
+
+        @Override
+        public void append(@NotNull SlotList freeSlots, int firstIndex, int lastIndex) {
+            freeSlots.setFirst(firstIndex);
+
+            for (int index = firstIndex; index <= lastIndex; index++) {
+                freeSlots.setNext(index, index < lastIndex ? index + 1 : SlotList.NONE);
+                freeSlots.setPrevious(index, index > firstIndex ? index - 1 : SlotList.NONE);
+            }
+        }
+
+        private @NotNull SlotList requireFreeSlots() {
+            SlotList links = this.freeSlots;
+
+            Assertions.assertNotNull(links);
+
+            return links;
+        }
+
+        private @NotNull List<Integer> readActive() {
+            SlotList links = this.requireFreeSlots();
+            List<Integer> indices = new ArrayList<>();
+
+            for (int index = this.activeFirst; index != SlotList.NONE; index = links.getNext(index)) {
+                indices.add(index);
+            }
+
+            return indices;
         }
     }
 
@@ -309,6 +430,50 @@ final class EntityPoolTest {
     }
 
     @Test
+    void the_free_list_links_of_allocated_and_retired_slots_belong_to_the_policy() {
+        ActiveListPolicy policy = new ActiveListPolicy();
+        EntityPool<Unit> pool = new EntityPool<>(4, 1, Unit::new, policy, PoolGrowth.ON_REQUEST, List.of(RESET_COLUMN, KEPT_COLUMN));
+        SlotList freeSlots = policy.requireFreeSlots();
+
+        Assertions.assertSame(pool.getColumns(), policy.columns, "a pool outside a game hands its declared columns to the policy");
+        Assertions.assertEquals(List.of(1, 2, 3), readIndices(pool, 3));
+        Assertions.assertEquals(List.of(3, 2, 1), policy.readActive(), "the commit leaves the links of the allocated slot to the policy");
+
+        pool.free(pool.get(2));
+        pool.retire(pool.get(3));
+
+        Assertions.assertEquals(List.of(3, 1), policy.readActive(), "the retire leaves the links of the retired slot to the policy");
+        Assertions.assertEquals(List.of(4, 2), readFree(pool));
+
+        pool.release(pool.get(3));
+
+        Assertions.assertEquals(List.of(1), policy.readActive());
+        Assertions.assertEquals(List.of(4, 3, 2), readFree(pool));
+
+        pool.grow(6);
+
+        Assertions.assertEquals(List.of(5, 6), readFree(pool), "a growth that replaces the free list leaves the earlier free slots unlinked");
+        Assertions.assertEquals(List.of(5, 6), readIndices(pool, 2));
+        Assertions.assertNull(pool.allocate(), "a free slot the policy does not link is not allocated");
+        Assertions.assertFalse(pool.isAllocated(4));
+        Assertions.assertEquals(List.of(6, 5, 1), policy.readActive());
+
+        long hash = computeHash(pool);
+
+        freeSlots.setNext(1, 4);
+
+        Assertions.assertNotEquals(hash, computeHash(pool), "the state hash takes the links of an allocated slot as they are");
+
+        freeSlots.setNext(1, SlotList.NONE);
+
+        Assertions.assertEquals(hash, computeHash(pool));
+
+        pool.clear();
+
+        Assertions.assertEquals(SlotList.NONE, freeSlots.getNext(6), "a clear unlinks the allocated slots too");
+    }
+
+    @Test
     void constructor_should_reject_an_invalid_capacity() {
         Assertions.assertThrows(IllegalArgumentException.class, () -> createPool(-1, StandardSlotPolicy.REUSE_RECENT));
         Assertions.assertThrows(IllegalArgumentException.class, () -> createPool(EntityPool.MAXIMUM_CAPACITY + 1, StandardSlotPolicy.REUSE_RECENT));
@@ -327,6 +492,16 @@ final class EntityPoolTest {
             Unit unit = pool.allocate();
 
             Assertions.assertNotNull(unit);
+            indices.add(unit.getIndex());
+        }
+
+        return indices;
+    }
+
+    private static @NotNull List<Integer> readFree(@NotNull EntityPool<Unit> pool) {
+        List<Integer> indices = new ArrayList<>();
+
+        for (Unit unit = pool.getFirstFree(); unit != null; unit = pool.getNextFree(unit)) {
             indices.add(unit.getIndex());
         }
 

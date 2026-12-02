@@ -31,13 +31,23 @@ import java.util.List;
  * Tests the engine default trigger system in an engine-only game: annihilation defeats a player without units and makes the last player win,
  * elimination counts buildings only, timers, waits and messages run in order, repeating triggers run again, units are created, given away
  * and removed in an area, the mod's own conditions and actions run with their own fields, a game supplies its own timers, also timers in game
- * seconds that the elapsed-time condition reads, and records the game changes take effect on the next run.
+ * seconds that the elapsed-time condition reads, records the game changes take effect on the next run, and the engine actions run on the
+ * execution state a game keeps in its own memory.
  */
 final class StandardTriggerSystemTest {
     private static final int UNIT_LIMIT = 16;
     private static final int HOLDING_AMOUNT = 2;
     private static final int MOUNT_COUNT = 1;
     private static final int TICKS_PER_SECOND = 4;
+
+    private static final int FLAGS_FIELD = 0;
+    private static final int CURSOR_FIELD = 1;
+    private static final int WAIT_FIELD = 2;
+    private static final int FIELD_COUNT = 3;
+    private static final int WAITING_FLAG = 1;
+    private static final int REPEATING_FLAG = 2;
+    private static final int DONE_FLAG = 4;
+    private static final int MEMORY_PLAYERS = 2;
 
     /**
      * A condition of a mod with its own field: it holds when its amount is the holding amount.
@@ -153,6 +163,92 @@ final class StandardTriggerSystemTest {
             for (int timer = 0; timer < this.seconds.length; timer++) {
                 this.seconds[timer] = Math.max(0, this.seconds[timer] - passed);
             }
+        }
+    }
+
+    /**
+     * The execution state of one trigger for one player in the game's own memory: flags, action cursor and wait in three consecutive values.
+     */
+    private static final class MemoryRunningTrigger implements RunningTrigger {
+        private final @NotNull Trigger trigger;
+        private final @NotNull Player player;
+
+        private final int @NotNull [] memory;
+        private final int offset;
+
+        private MemoryRunningTrigger(@NotNull Trigger trigger, @NotNull Player player, int @NotNull [] memory, int offset) {
+            this.trigger = trigger;
+            this.player  = player;
+
+            this.memory = memory;
+            this.offset = offset;
+        }
+
+        @Override
+        public @NotNull Trigger getTrigger() {
+            return this.trigger;
+        }
+
+        @Override
+        public @NotNull Player getPlayer() {
+            return this.player;
+        }
+
+        @Override
+        public int getActionIndex() {
+            return this.memory[this.offset + CURSOR_FIELD];
+        }
+
+        @Override
+        public void setActionIndex(int actionIndex) {
+            this.memory[this.offset + CURSOR_FIELD] = actionIndex;
+        }
+
+        @Override
+        public boolean isWaiting() {
+            return this.hasFlag(WAITING_FLAG);
+        }
+
+        @Override
+        public int getWaitRemaining() {
+            return this.memory[this.offset + WAIT_FIELD];
+        }
+
+        @Override
+        public void setWait(boolean waiting, int waitRemaining) {
+            this.setFlag(WAITING_FLAG, waiting);
+
+            this.memory[this.offset + WAIT_FIELD] = waitRemaining;
+        }
+
+        @Override
+        public boolean isRepeating() {
+            return this.hasFlag(REPEATING_FLAG);
+        }
+
+        @Override
+        public void setRepeating(boolean repeating) {
+            this.setFlag(REPEATING_FLAG, repeating);
+        }
+
+        @Override
+        public boolean isDone() {
+            return this.hasFlag(DONE_FLAG);
+        }
+
+        @Override
+        public void setDone(boolean done) {
+            this.setFlag(DONE_FLAG, done);
+        }
+
+        private boolean hasFlag(int flag) {
+            return (this.memory[this.offset + FLAGS_FIELD] & flag) != 0;
+        }
+
+        private void setFlag(int flag, boolean set) {
+            int flags = this.memory[this.offset + FLAGS_FIELD];
+
+            this.memory[this.offset + FLAGS_FIELD] = set ? flags | flag : flags & ~flag;
         }
     }
 
@@ -388,6 +484,57 @@ final class StandardTriggerSystemTest {
         Assertions.assertEquals(List.of("message 0 fired", "message 0 changed"), this.events);
         Assertions.assertThrows(IllegalStateException.class,
                                 () -> new Trigger.Builder().setRecords(records).addCondition(ConstantCondition.ALWAYS).build());
+    }
+
+    @Test
+    void a_game_keeps_the_execution_state_of_its_triggers_in_its_own_memory() {
+        Trigger waiting = new Trigger.Builder().addPlayer(0)
+                                               .addAction(new DisplayTextAction(PlayerSelector.CURRENT, "first"))
+                                               .addAction(new WaitAction(2))
+                                               .addAction(new DisplayTextAction(PlayerSelector.CURRENT, "second"))
+                                               .build();
+        Trigger repeated = new Trigger.Builder().addPlayer(1)
+                                                .addAction(RepeatTriggerAction.INSTANCE)
+                                                .addAction(new DisplayTextAction(PlayerSelector.CURRENT, "again"))
+                                                .build();
+        int[] memory = new int[2 * MEMORY_PLAYERS * FIELD_COUNT];
+        int repeatedOffset = (MEMORY_PLAYERS + 1) * FIELD_COUNT;
+        RunningTriggerFactory factory = (trigger, triggerIndex, player) -> {
+            int offset = (triggerIndex * MEMORY_PLAYERS + player.getIndex()) * FIELD_COUNT;
+
+            memory[offset + FLAGS_FIELD] = trigger.isRepeating() ? REPEATING_FLAG : 0;
+
+            return new MemoryRunningTrigger(trigger, player, memory, offset);
+        };
+        Game game = this.createGame(new StandardTriggerSystem.Builder().addTrigger(waiting).addTrigger(repeated).setRunningTriggerFactory(factory));
+        StandardTriggerSystem triggers = (StandardTriggerSystem) game.getSystem(TriggerSystem.KEY);
+
+        this.runTicks(game, 1);
+
+        Assertions.assertInstanceOf(MemoryRunningTrigger.class, triggers.getRunningTriggers().get(0));
+        Assertions.assertEquals(WAITING_FLAG, memory[FLAGS_FIELD], "the wait action waits in the game's memory");
+        Assertions.assertEquals(1, memory[CURSOR_FIELD]);
+        Assertions.assertEquals(2, memory[WAIT_FIELD]);
+        Assertions.assertEquals(REPEATING_FLAG, memory[repeatedOffset + FLAGS_FIELD], "the repeat action sets the game's flag");
+
+        this.runTicks(game, 2);
+
+        Assertions.assertEquals(DONE_FLAG, memory[FLAGS_FIELD]);
+        Assertions.assertEquals(0, memory[CURSOR_FIELD]);
+        Assertions.assertEquals(List.of("message 0 first", "message 1 again", "message 1 again", "message 0 second", "message 1 again"), this.events);
+
+        long hash = game.computeStateHash();
+
+        memory[FLAGS_FIELD]  = 0;
+        memory[CURSOR_FIELD] = 2;
+
+        Assertions.assertEquals(hash, game.computeStateHash(), "the game's own state covers its running triggers");
+
+        this.events.clear();
+        this.runTicks(game, 1);
+
+        Assertions.assertEquals(List.of("message 0 second", "message 1 again"), this.events, "the run resumes at the cursor the game wrote");
+        Assertions.assertEquals(DONE_FLAG, memory[FLAGS_FIELD]);
     }
 
     private void runTicks(@NotNull Game game, int count) {

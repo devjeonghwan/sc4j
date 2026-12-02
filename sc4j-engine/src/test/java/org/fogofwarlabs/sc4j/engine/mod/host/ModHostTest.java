@@ -137,7 +137,10 @@ final class ModHostTest {
         Mod declaring = new Mod() {
             @Override
             public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
-                registration.registerLaunchOptions(SettingsSchema.of(List.of(FRAMES, HIDDEN, SCREENSHOT)));
+                Assertions.assertThrows(IllegalArgumentException.class,
+                                        () -> registration.registerLaunchOptions(SettingsSchema.of(List.of(FRAMES)), Map.of("-x", "speed")));
+
+                registration.registerLaunchOptions(SettingsSchema.of(List.of(FRAMES, HIDDEN, SCREENSHOT)), Map.of("-f", "frames", "-h", "hidden"));
             }
 
             @Override
@@ -153,6 +156,7 @@ final class ModHostTest {
             Assertions.assertTrue(request.getOptions().get(HIDDEN.getKey()));
             Assertions.assertEquals("shot.png", request.getOptions().get(SCREENSHOT.getKey()));
             Assertions.assertFalse(host.readLaunchOptions(List.of()).get(HIDDEN.getKey()), "an option not given keeps its default");
+            Assertions.assertEquals(60, host.readLaunchOptions(List.of("-f", "60", "-h")).get(FRAMES.getKey()), "an alias stands for its option");
             Assertions.assertThrows(ModException.class, () -> host.readLaunchOptions(List.of("--frames", "0")), "a value fails its check");
             Assertions.assertThrows(ModException.class, () -> host.readLaunchOptions(List.of("--speed", "2")), "no such option");
             Assertions.assertThrows(ModException.class, () -> host.readLaunchOptions(List.of("--frames")), "an option without its value");

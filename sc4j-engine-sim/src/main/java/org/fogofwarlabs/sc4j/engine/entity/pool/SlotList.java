@@ -12,7 +12,8 @@ import java.util.Arrays;
  * position in its pool: the entity index in a one-based pool, the entity index plus one in a zero-based pool ({@link EntityPool#getIndexBase()}).
  * <p>
  * A pool keeps its free and used slots in two lists and hands the free list only to its {@link SlotPolicy}; no other caller sees a list.
- * The list keeps no membership flag: the owner of the list adds an index only when it is not linked and removes it only
+ * Which links of the free list the pool reads and writes, and that the links of allocated slots belong to the policy, is the link contract of
+ * {@link SlotPolicy}. The list keeps no membership flag: the owner of the list adds an index only when it is not linked and removes it only
  * when it is. The raw setters write one link or end as they are, for mods that reproduce another engine's list writes;
  * they do not update the size.
  */

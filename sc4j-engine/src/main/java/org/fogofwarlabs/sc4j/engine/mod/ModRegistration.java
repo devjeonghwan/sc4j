@@ -10,6 +10,8 @@ import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Map;
+
 /**
  * Receives what a mod adds to the engine during {@link Mod#load}. The mod host closes the registration when {@link Mod#load} returns; later
  * calls fail.
@@ -73,8 +75,8 @@ public interface ModRegistration {
     void registerOptions(@NotNull SettingsSchema options);
 
     /**
-     * Registers the launch options of the mod's client: typed settings that a run of the client is started with, given as the mod arguments
-     * after {@code --} on the runtime's command line ({@code --<key> <value>}, a {@code boolean} option as a flag;
+     * Registers the launch options of the mod's client without aliases: typed settings that a run of the client is started with, given as the
+     * mod arguments after {@code --} on the runtime's command line ({@code --<key> <value>}, a {@code boolean} option as a flag;
      * {@link org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils}), for example a screenshot file or a frame count. The mod
      * host checks the arguments of a client run against them and the run's launch request carries their values
      * ({@link LaunchRequest#getOptions()}); arguments that are no option refuse the launch. A mod registers at most one schema; without one
@@ -83,7 +85,25 @@ public interface ModRegistration {
      * @param options the schema of the launch options
      * @throws IllegalStateException if the registration is closed or launch options are already registered
      */
-    void registerLaunchOptions(@NotNull SettingsSchema options);
+    default void registerLaunchOptions(@NotNull SettingsSchema options) {
+        this.registerLaunchOptions(options, Map.of());
+    }
+
+    /**
+     * Registers the launch options of the mod's client with aliases: typed settings that a run of the client is started with, given as the mod
+     * arguments after {@code --} on the runtime's command line ({@code --<key> <value>}, a {@code boolean} option as a flag;
+     * {@link org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils}), for example a screenshot file or a frame count, where an alias,
+     * a short or alternative name such as {@code -h}, stands for its option. The mod host checks the arguments of a client run against them and
+     * the run's launch request carries their values ({@link LaunchRequest#getOptions()}); arguments that are no option or alias refuse the launch.
+     * A mod registers at most one schema; without one the client reads its arguments itself ({@link ModContext#getArguments()}).
+     *
+     * @param options the schema of the launch options
+     * @param aliases the setting keys of the options by alias, such as {@code help} by {@code -h}
+     * @throws IllegalArgumentException if an alias does not start with {@code -}, is an option itself or stands for no option with a command line
+     *                                  form ({@link org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils#checkAliases})
+     * @throws IllegalStateException    if the registration is closed or launch options are already registered
+     */
+    void registerLaunchOptions(@NotNull SettingsSchema options, @NotNull Map<@NotNull String, @NotNull String> aliases);
 
     /**
      * Registers the code of a command line tool that the manifest declares ({@code tools}); the mod host runs it on request instead of a

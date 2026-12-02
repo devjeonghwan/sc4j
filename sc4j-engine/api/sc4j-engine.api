@@ -529,7 +529,7 @@ public interface org.fogofwarlabs.sc4j.engine.mod.ModRegistration {
   public abstract void registerClient(org.fogofwarlabs.sc4j.engine.app.ClientFactory);
   public abstract void registerGames(org.fogofwarlabs.sc4j.engine.mod.ModGames$Factory);
   public abstract void registerHeadlessTask(org.fogofwarlabs.sc4j.engine.mod.HeadlessTask);
-  public abstract void registerLaunchOptions(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema);
+  public abstract void registerLaunchOptions(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.Map<java.lang.String, java.lang.String>);
   public abstract void registerOptions(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema);
   public abstract void registerPlaybackGames(org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames$Factory);
   public abstract void registerReplayFormat(org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory);
@@ -537,6 +537,7 @@ public interface org.fogofwarlabs.sc4j.engine.mod.ModRegistration {
   public abstract void registerSaveFormat(org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory);
   public abstract void registerTool(java.lang.String, org.fogofwarlabs.sc4j.engine.mod.ModTool);
   public default org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry getContent();
+  public default void registerLaunchOptions(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.mod.ModRun {

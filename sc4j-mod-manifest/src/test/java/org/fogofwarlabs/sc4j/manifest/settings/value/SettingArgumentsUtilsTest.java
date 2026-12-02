@@ -12,8 +12,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tests the command line form of a schema's values: typed options, flags, repeated list options, the arguments written back, and the refused
- * arguments.
+ * Tests the command line form of a schema's values: typed options, flags, repeated list options, pairs of integers, aliases, the arguments
+ * written back, and the refused arguments and aliases.
  */
 final class SettingArgumentsUtilsTest {
     private static final @NotNull LocalizedText LABEL = LocalizedText.of(Map.of("en", "Option"));
@@ -26,7 +26,10 @@ final class SettingArgumentsUtilsTest {
                                                                                  0, 4);
     private static final @NotNull StringSetting MAP = new StringSetting("map", LABEL, null, false, null, null, null);
     private static final @NotNull KeyBindingSetting KEYS = new KeyBindingSetting("keys", LABEL, null, false, null, null, List.of("save"), false);
-    private static final @NotNull SettingsSchema SCHEMA = SettingsSchema.of(List.of(FRAMES, ZOOM, HIDDEN, SOUND, SEEKS, MAP, KEYS));
+    private static final @NotNull PairSetting WINDOW = new PairSetting("window", LABEL, null, false, null, null, 'x', new IntegerPair(1, 1), null);
+    private static final @NotNull PairSetting CAMERA = new PairSetting("camera", LABEL, null, false, null, null, ',', null, null);
+    private static final @NotNull SettingsSchema SCHEMA = SettingsSchema.of(List.of(FRAMES, ZOOM, HIDDEN, SOUND, SEEKS, MAP, KEYS, WINDOW, CAMERA));
+    private static final @NotNull Map<@NotNull String, @NotNull String> ALIASES = Map.of("-h", "hidden", "--frame-count", "frames", "-w", "window");
 
     @Test
     void parse_should_read_typed_options_flags_and_repeated_list_options_and_to_arguments_should_write_them_back() throws SettingValuesException {
@@ -59,5 +62,39 @@ final class SettingArgumentsUtilsTest {
         Assertions.assertTrue(exception.getResult().getProblems().stream().allMatch(problem -> problem.getCode() == ProblemCode.VALUES_SYNTAX));
         Assertions.assertThrows(SettingValuesException.class, () -> SettingValues.resolve(SCHEMA, notNumber), "the type check refuses the text");
         Assertions.assertThrows(IllegalArgumentException.class, () -> SettingArgumentsUtils.toArguments(SCHEMA, Map.of("keys", Map.of("save", "S"))));
+    }
+
+    @Test
+    void parse_should_read_an_alias_as_its_option_and_a_pair_as_its_text_form() throws SettingValuesException {
+        List<String> arguments = List.of("-h", "--frame-count", "300", "-w", "640x480", "--camera", "-5,10");
+        SettingValues values = SettingValues.resolve(SCHEMA, SettingArgumentsUtils.parse(SCHEMA, ALIASES, arguments));
+
+        Assertions.assertTrue(values.get(HIDDEN.getKey()));
+        Assertions.assertEquals(300, values.get(FRAMES.getKey()));
+        Assertions.assertEquals(new IntegerPair(640, 480), values.get(WINDOW.getKey()));
+        Assertions.assertEquals(new IntegerPair(-5, 10), values.get(CAMERA.getKey()));
+        Assertions.assertEquals(List.of("--frames", "300", "--hidden", "--window", "640x480", "--camera", "-5,10"),
+                                SettingArgumentsUtils.toArguments(SCHEMA, values.toSavedValues()), "written arguments use the options' own names");
+
+        Map<String, Object> invalidSize = SettingArgumentsUtils.parse(SCHEMA, ALIASES, List.of("-w", "640by480"));
+        Map<String, Object> smallSize = SettingArgumentsUtils.parse(SCHEMA, ALIASES, List.of("-w", "0x480"));
+
+        Assertions.assertThrows(SettingValuesException.class, () -> SettingValues.resolve(SCHEMA, invalidSize), "the type check refuses the text");
+        Assertions.assertThrows(SettingValuesException.class, () -> SettingValues.resolve(SCHEMA, smallSize), "the bounds check refuses the size");
+        Assertions.assertThrows(SettingValuesException.class, () -> SettingArgumentsUtils.parse(SCHEMA, List.of("-h")), "an alias it is not given");
+        Assertions.assertThrows(SettingValuesException.class, () -> SettingArgumentsUtils.parse(SCHEMA, ALIASES, List.of("smoke")), "no positional");
+    }
+
+    @Test
+    void check_aliases_should_refuse_aliases_without_a_dash_options_and_aliases_of_no_option_with_a_command_line_form() {
+        for (Map<String, String> aliases : List.of(Map.of("h", "hidden"), Map.of("-", "hidden"), Map.of("--", "hidden"), Map.of("--frames", "hidden"),
+                                                   Map.of("-k", "keys"), Map.of("-s", "speed"))) {
+            String refused = aliases.toString();
+
+            Assertions.assertThrows(IllegalArgumentException.class, () -> SettingArgumentsUtils.checkAliases(SCHEMA, aliases), refused);
+            Assertions.assertThrows(IllegalArgumentException.class, () -> SettingArgumentsUtils.parse(SCHEMA, aliases, List.of()), refused);
+        }
+
+        SettingArgumentsUtils.checkAliases(SCHEMA, ALIASES);
     }
 }

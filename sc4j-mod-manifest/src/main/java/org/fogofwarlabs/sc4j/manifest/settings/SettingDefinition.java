@@ -15,15 +15,15 @@ import java.nio.file.Path;
  * {@code description}, {@code required}, {@code default} and the localized {@code message} of a failed check) and, in each subclass, how a
  * JSON value converts to the Java value of the type and back and the declarative checks of the type. The manifest's pre-run settings, the
  * engine's settings ({@link EngineSettings}) and a mod's in-game options are made of them; the types a manifest cannot declare
- * ({@link SettingType#isManifestType}: enumerations, decimal numbers, key bindings and lists) let a mod keep its whole client settings in an
- * options schema built in code.
+ * ({@link SettingType#isManifestType}: enumerations, decimal numbers, key bindings, lists and pairs) let a mod keep its whole client settings in
+ * an options schema built in code.
  * <p>
  * Checks are declarative only: they look at the value and, for paths, at the file system; they never run mod code.
  *
  * @param <T> the Java type of the setting's value
  */
 public abstract sealed class SettingDefinition<T> permits DirectorySetting, FileSetting, ChoiceSetting, BooleanSetting, IntegerSetting, StringSetting,
-                                                           EnumSetting, DecimalSetting, KeyBindingSetting, ListSetting {
+                                                           EnumSetting, DecimalSetting, KeyBindingSetting, ListSetting, PairSetting {
     /**
      * Converts a JSON value to a path: a string that is not blank and a valid path.
      *

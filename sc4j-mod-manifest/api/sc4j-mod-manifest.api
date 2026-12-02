@@ -173,6 +173,15 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.FileSetting extends o
   public void check(java.nio.file.Path, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
 }
 
+public final class org.fogofwarlabs.sc4j.manifest.settings.IntegerPair {
+  public boolean equals(java.lang.Object);
+  public int getFirst();
+  public int getSecond();
+  public int hashCode();
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.manifest.settings.IntegerPair(int, int);
+}
+
 public final class org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<java.lang.Integer> {
   public java.lang.Integer convert(java.lang.Object);
   public java.lang.Integer getMaximum();
@@ -242,6 +251,22 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.ListSetting<E> extend
   public void check(java.util.List<E>, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
 }
 
+public final class org.fogofwarlabs.sc4j.manifest.settings.PairSetting extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<org.fogofwarlabs.sc4j.manifest.settings.IntegerPair> {
+  public char getSeparator();
+  public java.lang.Object convert(java.lang.Object);
+  public java.lang.Object toJson(java.lang.Object);
+  public java.lang.Object toJson(org.fogofwarlabs.sc4j.manifest.settings.IntegerPair);
+  public java.lang.String format(org.fogofwarlabs.sc4j.manifest.settings.IntegerPair);
+  public org.fogofwarlabs.sc4j.manifest.settings.IntegerPair convert(java.lang.Object);
+  public org.fogofwarlabs.sc4j.manifest.settings.IntegerPair getMaximum();
+  public org.fogofwarlabs.sc4j.manifest.settings.IntegerPair getMinimum();
+  public org.fogofwarlabs.sc4j.manifest.settings.IntegerPair parse(java.lang.String);
+  public org.fogofwarlabs.sc4j.manifest.settings.PairSetting(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, boolean, org.fogofwarlabs.sc4j.manifest.settings.IntegerPair, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, char, org.fogofwarlabs.sc4j.manifest.settings.IntegerPair, org.fogofwarlabs.sc4j.manifest.settings.IntegerPair);
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingType getType();
+  public void check(java.lang.Object, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+  public void check(org.fogofwarlabs.sc4j.manifest.settings.IntegerPair, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+}
+
 public abstract class org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<T> {
   public T cast(java.lang.Object);
   public T getDefaultValue();
@@ -284,6 +309,7 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.SettingType extends j
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingType INTEGER;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingType KEY_BINDINGS;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingType LIST;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingType PAIR;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingType STRING;
   public static org.fogofwarlabs.sc4j.manifest.settings.SettingType fromName(java.lang.String);
   public static org.fogofwarlabs.sc4j.manifest.settings.SettingType valueOf(java.lang.String);
@@ -317,6 +343,8 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.StringSetting extends
 public final class org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils {
   public static java.util.List<java.lang.String> toArguments(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.Map<java.lang.String, ?>);
   public static java.util.Map<java.lang.String, java.lang.Object> parse(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.List<java.lang.String>) throws org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+  public static java.util.Map<java.lang.String, java.lang.Object> parse(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.Map<java.lang.String, java.lang.String>, java.util.List<java.lang.String>) throws org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+  public static void checkAliases(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.Map<java.lang.String, java.lang.String>);
 }
 
 public final class org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore {

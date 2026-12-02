@@ -50,6 +50,11 @@ import java.util.List;
  * The used slots are listed in allocation order; systems iterate them from the first to the last used slot ({@link #getFirstUsed()},
  * {@link #getNextUsed}), so the iteration order is the same in every run. The slot lists themselves are seen only by the slot policy.
  * <p>
+ * The free list belongs to the policy ({@link SlotPolicy}, link contract): of its links the pool reads only the first index and the next index of
+ * a free slot a caller names ({@link #getFirstFree()}, {@link #getNextFree}), and writes them only through the policy's calls, a clear and a
+ * restored free slot. The commit, the free, the retire and the release leave the free-list links of their slot to the policy, so the links of
+ * an allocated or retired slot are the policy's, and the state hash and the snapshot take every link as it is.
+ * <p>
  * A reference ({@link EntityRef}) names a slot and its generation, so a reference kept after the entity was freed resolves to nothing.
  * <p>
  * The slot accessors that take an index ({@link #get(int)}, {@link #isAllocated(int)}, the generation accessors) are the

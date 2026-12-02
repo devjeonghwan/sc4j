@@ -18,7 +18,8 @@ import java.util.List;
  * game), the tick it ended at, every command it ran with its tick and player, and the state hash checkpoints taken on the way. A
  * {@link ReplayRecorder} creates it from a running game, {@link EngineReplayFormat#read} from a file. A player creates a game from
  * {@link #getSetup()}, brings it to the start ({@link #restoreStart}) and runs it with the replay's inputs ({@link #createInputs}), for
- * example in a {@link org.fogofwarlabs.sc4j.engine.session.ReplayPlayer}.
+ * example in the {@link org.fogofwarlabs.sc4j.engine.session.ReplayPlayer} the replay creates ({@link #createPlayer}), which plays any number
+ * of games of the one setup.
  * <p>
  * A replay is immutable. It names players by their slot index, which {@link Game#getPlayer} decodes, so it is not bound to the game that
  * recorded it.
@@ -59,7 +60,7 @@ public final class EngineReplay implements GamePlayback {
     }
 
     /**
-     * @return the setup of the recorded game, which the replayed game is created from
+     * @return the setup of the recorded game, which a file list or a viewer shows: its map and players
      */
     @Override
     public @NotNull GameSetup getSetup() {
@@ -120,7 +121,7 @@ public final class EngineReplay implements GamePlayback {
 
 
     /**
-     * Brings a game created from {@link #getSetup()}, before its first tick, to the replay's start, such as the state a recording of a resumed
+     * Brings a game created from {@link #createSetup()}, before its first tick, to the replay's start, such as the state a recording of a resumed
      * game started from.
      * <p>
      * Restores the start snapshot into the game if the replay has one ({@link StateSnapshot#restore}); a replay from the first tick leaves the

@@ -1928,10 +1928,12 @@ public class org.fogofwarlabs.sc4j.engine.file.GameFileSummary {
 
 public interface org.fogofwarlabs.sc4j.engine.file.GamePlayback {
   public abstract int getEndTick();
-  public abstract org.fogofwarlabs.sc4j.engine.file.PlaybackInputs createInputs();
   public abstract org.fogofwarlabs.sc4j.engine.game.GameSetup getSetup();
-  public abstract void restoreStart(org.fogofwarlabs.sc4j.engine.game.Game) throws java.io.IOException;
-  public default org.fogofwarlabs.sc4j.engine.session.ReplayPlayer createPlayer(org.fogofwarlabs.sc4j.engine.game.Game, int) throws java.io.IOException;
+  public default org.fogofwarlabs.sc4j.engine.file.PlaybackInputs createInputs();
+  public default org.fogofwarlabs.sc4j.engine.game.GameSetup createSetup();
+  public default org.fogofwarlabs.sc4j.engine.session.ReplayPlayer createPlayer(org.fogofwarlabs.sc4j.engine.game.GameFactory, int) throws java.io.IOException;
+  public default org.fogofwarlabs.sc4j.engine.session.ReplayStart createStart(org.fogofwarlabs.sc4j.engine.game.GameFactory) throws java.io.IOException;
+  public default void restoreStart(org.fogofwarlabs.sc4j.engine.game.Game) throws java.io.IOException;
 }
 
 public interface org.fogofwarlabs.sc4j.engine.file.GameRecording extends org.fogofwarlabs.sc4j.engine.simulation.TickRecorder {
@@ -2024,6 +2026,7 @@ public final class org.fogofwarlabs.sc4j.engine.game.GameDefinition {
   public org.fogofwarlabs.sc4j.engine.pool.PoolCapacities getPoolCapacities();
   public org.fogofwarlabs.sc4j.engine.random.RandomFactory getRandomFactory();
   public org.fogofwarlabs.sc4j.engine.spatial.UnitBoundsFactory getUnitBounds();
+  public org.fogofwarlabs.sc4j.engine.terrain.TerrainStorage$Factory findTerrainStorage(org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder {
@@ -2048,9 +2051,14 @@ public final class org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder {
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setPoolCapacity(org.fogofwarlabs.sc4j.engine.pool.PoolCapacityKey, int);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setRandomFactory(org.fogofwarlabs.sc4j.engine.random.RandomFactory);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setSlotPolicy(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>, org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy);
+  public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setTerrainStorage(org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey, org.fogofwarlabs.sc4j.engine.terrain.TerrainStorage$Factory);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setTickRate(org.fogofwarlabs.sc4j.engine.game.TickRate);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setUnitBounds(org.fogofwarlabs.sc4j.engine.spatial.UnitBoundsFactory);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.game.GameFactory {
+  public abstract org.fogofwarlabs.sc4j.engine.game.Game createGame(org.fogofwarlabs.sc4j.engine.game.GameSetup);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.game.GameInitializer {
@@ -4542,14 +4550,22 @@ public final class org.fogofwarlabs.sc4j.engine.session.ReplayPlayer implements 
   public org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$PauseMode getPauseMode();
   public org.fogofwarlabs.sc4j.engine.session.ReplayPlayer(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.simulation.TickInputs, int);
   public org.fogofwarlabs.sc4j.engine.session.ReplayPlayer(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.simulation.TickInputs, int, int);
+  public org.fogofwarlabs.sc4j.engine.session.ReplayPlayer(org.fogofwarlabs.sc4j.engine.session.ReplayStart$Factory, org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$PauseMode, int) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.session.ReplayPlayer(org.fogofwarlabs.sc4j.engine.simulation.Simulation, org.fogofwarlabs.sc4j.engine.simulation.TickInputs, org.fogofwarlabs.sc4j.engine.session.ReplayEnd, org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$PauseMode, int);
   public org.fogofwarlabs.sc4j.engine.session.SimulationPacer getPacer();
   public org.fogofwarlabs.sc4j.engine.simulation.Simulation getSimulation();
   public org.fogofwarlabs.sc4j.engine.simulation.TickInputs getInputs();
   public org.fogofwarlabs.sc4j.engine.timeline.Timeline findTimeline();
   public static final int DEFAULT_SNAPSHOT_INTERVAL = 1000;
+  public void addListener(org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$Listener);
+  public void removeListener(org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$Listener);
   public void seek(int) throws java.io.IOException;
   public void setPaused(boolean);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$Listener {
+  public default void onRestarted(org.fogofwarlabs.sc4j.engine.session.ReplayPlayer, org.fogofwarlabs.sc4j.engine.game.Game);
+  public default void onSeekProgress(org.fogofwarlabs.sc4j.engine.session.ReplayPlayer, int, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$PauseMode extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$PauseMode> {
@@ -4557,6 +4573,17 @@ public final class org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$PauseMode e
   public static final org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$PauseMode PAUSED_TICKS;
   public static org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$PauseMode valueOf(java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$PauseMode[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.session.ReplayStart {
+  public org.fogofwarlabs.sc4j.engine.session.ReplayEnd getEnd();
+  public org.fogofwarlabs.sc4j.engine.session.ReplayStart(org.fogofwarlabs.sc4j.engine.simulation.Simulation, org.fogofwarlabs.sc4j.engine.simulation.TickInputs, org.fogofwarlabs.sc4j.engine.session.ReplayEnd);
+  public org.fogofwarlabs.sc4j.engine.simulation.Simulation getSimulation();
+  public org.fogofwarlabs.sc4j.engine.simulation.TickInputs getInputs();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.session.ReplayStart$Factory {
+  public abstract org.fogofwarlabs.sc4j.engine.session.ReplayStart create() throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.session.SessionFactory {
@@ -4921,6 +4948,7 @@ public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWrit
 
 public final class org.fogofwarlabs.sc4j.engine.terrain.GameTerrain implements org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public boolean isBuildable(int, int);
+  public boolean isInGameStorage(org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey);
   public boolean isPassable(org.fogofwarlabs.sc4j.engine.content.type.MovementLayer, int, int);
   public int get(org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey, int, int);
   public int getChangeCount();
@@ -4931,6 +4959,7 @@ public final class org.fogofwarlabs.sc4j.engine.terrain.GameTerrain implements o
   public org.fogofwarlabs.sc4j.engine.map.grid.GridTopology getWalkGrid();
   public org.fogofwarlabs.sc4j.engine.terrain.GameTerrain(org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid);
   public org.fogofwarlabs.sc4j.engine.terrain.GameTerrain(org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid, java.util.List<org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey>);
+  public org.fogofwarlabs.sc4j.engine.terrain.GameTerrain(org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid, java.util.List<org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey>, java.util.Map<org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey, org.fogofwarlabs.sc4j.engine.terrain.TerrainStorage>);
   public org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid getMapTerrain();
   public org.fogofwarlabs.sc4j.engine.terrain.TerrainLayer findLayer(org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey);
   public org.fogofwarlabs.sc4j.engine.terrain.TerrainLayer findPassability(org.fogofwarlabs.sc4j.engine.content.type.MovementLayer);
@@ -4944,6 +4973,7 @@ public final class org.fogofwarlabs.sc4j.engine.terrain.GameTerrain implements o
   public void fillLayer(org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey, int);
   public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public void removeListener(org.fogofwarlabs.sc4j.engine.terrain.TerrainChangeListener);
+  public void reportChange(org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey, int, int, int, int);
   public void set(org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey, int, int, int);
   public void setBuildable(int, int, boolean);
   public void setCells(org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey, int[], int[], int, int);
@@ -5008,6 +5038,16 @@ public final class org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey$Grid ext
   public static final org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey$Grid WALK_CELLS;
   public static org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey$Grid valueOf(java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey$Grid[] values();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.terrain.TerrainStorage {
+  public abstract int read(int);
+  public abstract void write(int, int);
+  public default boolean isGameState();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.terrain.TerrainStorage$Factory {
+  public abstract org.fogofwarlabs.sc4j.engine.terrain.TerrainStorage create(org.fogofwarlabs.sc4j.engine.game.system.SystemContext, org.fogofwarlabs.sc4j.engine.map.grid.GridTopology);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.timeline.Timeline {

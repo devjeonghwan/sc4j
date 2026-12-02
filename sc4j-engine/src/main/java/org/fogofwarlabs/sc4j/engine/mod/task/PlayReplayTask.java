@@ -16,10 +16,10 @@ import java.util.Set;
 
 /**
  * Plays a replay back headless ({@value #NAME}) and checks that it reproduces its game: the replay of the run's {@code --replay}, read by its
- * format ({@link org.fogofwarlabs.sc4j.engine.file.GameFileFormat#readPlayback}), on a game the mod creates from the replay's setup
- * ({@link ModPlaybackGames#createGame}), with the player the replay creates ({@link GamePlayback#createPlayer}), to the replay's end, with the
- * state hash after every tick. It fails when a state hash checkpoint of the recording differs. A mod with games or with playback games only
- * ({@link ModRegistration#registerPlaybackGames}) has it. Its arguments:
+ * format ({@link org.fogofwarlabs.sc4j.engine.file.GameFileFormat#readPlayback}), with the player the replay creates
+ * ({@link GamePlayback#createPlayer}) on a game the mod creates from the replay's setup ({@link ModPlaybackGames#createGame}), to the replay's
+ * end, with the state hash after every tick. It fails when a state hash checkpoint of the recording differs. A mod with games or with playback
+ * games only ({@link ModRegistration#registerPlaybackGames}) has it. Its arguments:
  * {@snippet lang = "text":
  * --tick-hashes <file>   writes the state hash after every tick, one hexadecimal number per line
  * --outcome <file>       writes the ticks and every player's outcome
@@ -41,9 +41,10 @@ public final class PlayReplayTask implements HeadlessTask {
 
     private static final @NotNull Set<@NotNull String> VALUE_OPTIONS = Set.of(TICK_HASHES_OPTION, OUTCOME_OPTION);
 
-    private static @NotNull Game createGame(@NotNull ModPlaybackGames games, @NotNull GamePlayback replay, @NotNull Path file) throws ModException {
+    private static @NotNull ReplayPlayer createPlayer(@NotNull ModPlaybackGames games, @NotNull GamePlayback replay, @NotNull Path file) throws ModException,
+                                                                                                                                                IOException {
         try {
-            return games.createGame(replay.getSetup());
+            return replay.createPlayer(games, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
         } catch (IllegalArgumentException exception) {
             throw ModException.create(exception, "The replay {0} is of a map the mod does not have: {1}", file, replay.getSetup().getMap().getName());
         }
@@ -87,7 +88,6 @@ public final class PlayReplayTask implements HeadlessTask {
 
         Path file = replayRequest.getFile();
         List<Long> tickHashes = new ArrayList<>();
-        Game game;
         ReplayPlayer player;
 
         try {
@@ -98,8 +98,7 @@ public final class PlayReplayTask implements HeadlessTask {
                                           replayRequest.getFormat().getName());
             }
 
-            game   = createGame(games, replay, file);
-            player = replay.createPlayer(game, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
+            player = createPlayer(games, replay, file);
 
             Simulation simulation = player.getSimulation();
 
@@ -108,7 +107,7 @@ public final class PlayReplayTask implements HeadlessTask {
             }
 
             TaskOutputUtils.writeTickHashes(arguments.findPath(TICK_HASHES_OPTION), tickHashes);
-            TaskOutputUtils.writeOutcome(arguments.findPath(OUTCOME_OPTION), game);
+            TaskOutputUtils.writeOutcome(arguments.findPath(OUTCOME_OPTION), simulation.getGame());
         } catch (IOException exception) {
             throw ModException.create(exception, "The task {0} failed on {1}: {2}", NAME, file, exception.getMessage());
         }
@@ -117,6 +116,8 @@ public final class PlayReplayTask implements HeadlessTask {
             throw ModException.create("The replay {0} does not reproduce its game: {1} state hash checkpoints differ.", file,
                                       player.getMismatchCount());
         }
+
+        Game game = player.getSimulation().getGame();
 
         run.getContext().getLogger().info("TASK {0}: {1} ended after {2} ticks: {3}", NAME, file, game.getClock().getTick(),
                                           TaskOutputUtils.describeOutcome(game));

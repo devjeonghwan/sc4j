@@ -29,6 +29,7 @@ import org.fogofwarlabs.sc4j.engine.hook.HookTable;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.player.PlayerSet;
 import org.fogofwarlabs.sc4j.engine.pool.PoolCapacities;
@@ -42,12 +43,17 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainChangeListener;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainStorage;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Holds one running game: the composition root of the simulation. It owns the parts and exposes them; the rules are in the systems and tick
@@ -349,11 +355,27 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Creates the game's copy of the terrain of a map with the definition's terrain layers and subscribes every system that hears the terrain
-     * changes, in registration order.
+     * Creates the game's copy of the terrain of a map with the definition's terrain layers, its layers in the game's storage over the storages
+     * their factories create, and subscribes every system that hears the terrain changes, in registration order.
      */
     private @NotNull GameTerrain createTerrain(@NotNull MapModel gameMap) {
-        GameTerrain gameTerrain = new GameTerrain(gameMap.getTerrain(), this.definition.getTerrainLayers());
+        TerrainGrid mapTerrain = gameMap.getTerrain();
+        SystemContext context = this.systems.createContext(this.setup, gameMap);
+        Map<TerrainLayerKey, TerrainStorage> storages = new LinkedHashMap<>();
+
+        for (TerrainLayerKey key : this.definition.getTerrainLayers()) {
+            TerrainStorage.Factory factory = this.definition.findTerrainStorage(key);
+
+            if (factory == null) {
+                continue;
+            }
+
+            GridTopology grid = key.getGrid() == TerrainLayerKey.Grid.TILES ? mapTerrain.getTileGrid() : mapTerrain.getWalkGrid();
+
+            storages.put(key, factory.create(context, grid));
+        }
+
+        GameTerrain gameTerrain = new GameTerrain(mapTerrain, this.definition.getTerrainLayers(), storages);
 
         for (int index = 0; index < this.systems.getCount(); index++) {
             if (this.systems.get(index) instanceof TerrainChangeListener listener) {

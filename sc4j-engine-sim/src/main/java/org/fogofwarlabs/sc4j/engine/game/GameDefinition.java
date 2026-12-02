@@ -46,6 +46,7 @@ import org.fogofwarlabs.sc4j.engine.projectile.InstantHitProjectiles;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.random.PcgRandom;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainStorage;
 import org.fogofwarlabs.sc4j.engine.random.RandomFactory;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirementSystem;
@@ -61,7 +62,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Holds what a mod registered for its games: the tick rate, the random generator, the pool capacities, the entity kinds with their factories,
@@ -100,6 +103,7 @@ public final class GameDefinition {
         private @NotNull UnitBoundsFactory unitBounds;
         private boolean countingUnits;
         private final @NotNull List<@NotNull TerrainLayerKey> terrainLayers;
+        private final @NotNull Map<@NotNull TerrainLayerKey, TerrainStorage.@NotNull Factory> terrainStorages;
 
         private final @NotNull SystemRegistry systems;
         private final @NotNull HookRegistry hooks;
@@ -126,8 +130,9 @@ public final class GameDefinition {
             this.maps          = null;
             this.mapPopulator  = new StandardMapPopulator();
             this.unitBounds    = game -> new TableUnitBounds(game.getContent());
-            this.countingUnits = true;
-            this.terrainLayers = new ArrayList<>();
+            this.countingUnits   = true;
+            this.terrainLayers   = new ArrayList<>();
+            this.terrainStorages = new LinkedHashMap<>();
 
             this.systems      = new SystemRegistry();
             this.hooks        = new HookRegistry();
@@ -481,6 +486,24 @@ public final class GameDefinition {
         }
 
         /**
+         * Puts a terrain layer of every game into storage the game supplies, such as game memory its own code writes as well
+         * ({@link TerrainStorage}): the game's layer reads and writes its cells through the storage the factory creates for the game, so it never
+         * goes stale. The layer is one of the map's terrain or one of the mod's own, which this adds ({@link #addTerrainLayer}). Setting the
+         * storage of a layer again replaces its factory.
+         *
+         * @param key     the layer key
+         * @param factory creates the storage of the layer for each game
+         * @return this instance for chaining
+         * @throws IllegalStateException if the builder is closed
+         */
+        public @NotNull Builder setTerrainStorage(@NotNull TerrainLayerKey key, TerrainStorage.@NotNull Factory factory) {
+            this.addTerrainLayer(key);
+            this.terrainStorages.put(key, factory);
+
+            return this;
+        }
+
+        /**
          * Appends an initializer that every game runs once it is created, before its first tick ({@link GameInitializer}).
          *
          * @param initializer the initializer, shared by every game of the definition
@@ -532,6 +555,7 @@ public final class GameDefinition {
                                        List.copyOf(this.kinds), List.copyOf(this.factories), List.copyOf(this.slotPolicies),
                                        Collections.unmodifiableList(new ArrayList<>(this.layouts)), List.copyOf(frozenColumns),
                                        this.maps, this.mapPopulator, this.unitBounds, this.countingUnits, List.copyOf(this.terrainLayers),
+                                       Map.copyOf(this.terrainStorages),
                                        new SystemRegistry(this.systems), new HookRegistry(this.hooks), new TickPhaseList.Builder(this.phases),
                                        List.copyOf(this.initializers), this.content.build());
 
@@ -590,6 +614,7 @@ public final class GameDefinition {
     private final @NotNull UnitBoundsFactory unitBounds;
     private final boolean countingUnits;
     private final @NotNull List<@NotNull TerrainLayerKey> terrainLayers;
+    private final @NotNull Map<@NotNull TerrainLayerKey, TerrainStorage.@NotNull Factory> terrainStorages;
 
     private final @NotNull SystemRegistry systems;
     private final @NotNull HookRegistry hooks;
@@ -603,6 +628,7 @@ public final class GameDefinition {
                            @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns,
                            @Nullable MapSource maps, @NotNull MapPopulator mapPopulator, @NotNull UnitBoundsFactory unitBounds, boolean countingUnits,
                            @NotNull List<@NotNull TerrainLayerKey> terrainLayers,
+                           @NotNull Map<@NotNull TerrainLayerKey, TerrainStorage.@NotNull Factory> terrainStorages,
                            @NotNull SystemRegistry systems, @NotNull HookRegistry hooks, TickPhaseList.@NotNull Builder phases,
                            @NotNull List<@NotNull GameInitializer> initializers, @NotNull ContentDefinition content) {
         this.tickRate       = tickRate;
@@ -618,8 +644,9 @@ public final class GameDefinition {
         this.maps          = maps;
         this.mapPopulator  = mapPopulator;
         this.unitBounds    = unitBounds;
-        this.countingUnits = countingUnits;
-        this.terrainLayers = terrainLayers;
+        this.countingUnits   = countingUnits;
+        this.terrainLayers   = terrainLayers;
+        this.terrainStorages = terrainStorages;
 
         this.systems      = systems;
         this.hooks        = hooks;
@@ -801,6 +828,16 @@ public final class GameDefinition {
      */
     public @NotNull List<@NotNull TerrainLayerKey> getTerrainLayers() {
         return this.terrainLayers;
+    }
+
+    /**
+     * Finds the factory of the storage a terrain layer of every game lives in.
+     *
+     * @param key the layer key
+     * @return the factory, or {@code null} if each game's terrain holds the layer itself
+     */
+    public TerrainStorage.@Nullable Factory findTerrainStorage(@NotNull TerrainLayerKey key) {
+        return this.terrainStorages.get(key);
     }
 
     /**

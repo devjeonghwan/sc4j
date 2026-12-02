@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
 import org.fogofwarlabs.sc4j.engine.file.PlaybackInputs;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.GameFactory;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
@@ -26,6 +27,7 @@ import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceType;
 import org.fogofwarlabs.sc4j.engine.session.ReplayEnd;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
+import org.fogofwarlabs.sc4j.engine.session.ReplayStart;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
@@ -47,7 +49,8 @@ import java.util.List;
 
 /**
  * Tests that the replay playback task plays the replay of a mod that registers only its playback games through the player the replay's own format
- * creates (setup ticks, tick listener, an end its inputs decide), with the format created from the run's context.
+ * creates over a start of its own (a setup per game, setup ticks, tick listener, an end its inputs decide), with the format created from the run's
+ * context.
  */
 final class PlayReplayTaskTest {
     private static final @NotNull String MANIFEST = """
@@ -99,7 +102,8 @@ final class PlayReplayTaskTest {
     }
 
     /**
-     * Plays its replay with its own session after its setup ticks.
+     * Plays its replay with its own session after its setup ticks, on a game of a setup of its own; it has neither a start to restore nor inputs
+     * apart from its start.
      */
     private static final class DrivenPlayback implements GamePlayback {
         private final @NotNull List<@NotNull String> events;
@@ -121,16 +125,15 @@ final class PlayReplayTaskTest {
 
 
         @Override
-        public void restoreStart(@NotNull Game game) {
+        public @NotNull GameSetup createSetup() {
+            this.events.add("game");
+
+            return this.getSetup();
         }
 
         @Override
-        public @NotNull PlaybackInputs createInputs() {
-            return new DrivenSession(this.events);
-        }
-
-        @Override
-        public @NotNull ReplayPlayer createPlayer(@NotNull Game game, int snapshotInterval) {
+        public @NotNull ReplayStart createStart(@NotNull GameFactory games) {
+            Game game = games.createGame(this.createSetup());
             DrivenSession session = new DrivenSession(this.events);
             Simulation simulation = new Simulation(game);
 
@@ -141,7 +144,12 @@ final class PlayReplayTaskTest {
                 this.events.add("setup");
             }
 
-            return new ReplayPlayer(simulation, session, session, ReplayPlayer.PauseMode.PAUSED_TICKS, snapshotInterval);
+            return new ReplayStart(simulation, session, session);
+        }
+
+        @Override
+        public @NotNull ReplayPlayer createPlayer(@NotNull GameFactory games, int snapshotInterval) throws IOException {
+            return new ReplayPlayer(() -> this.createStart(games), ReplayPlayer.PauseMode.PAUSED_TICKS, snapshotInterval);
         }
     }
 
@@ -234,8 +242,8 @@ final class PlayReplayTaskTest {
             host.launch(new LaunchRequest.Builder().setTask(PlayReplayTask.NAME).setReplay(new ReplayRequest(file, format)).build());
         }
 
-        Assertions.assertEquals(List.of("setup", "setup"), events.subList(0, SETUP_TICKS));
+        Assertions.assertEquals(List.of("game", "setup", "setup"), events.subList(0, SETUP_TICKS + 1));
         Assertions.assertEquals(PLAYED_TICKS, Collections.frequency(events, "tick"), "the inputs decide the end");
-        Assertions.assertEquals(SETUP_TICKS + PLAYED_TICKS, events.size());
+        Assertions.assertEquals(1 + SETUP_TICKS + PLAYED_TICKS, events.size());
     }
 }

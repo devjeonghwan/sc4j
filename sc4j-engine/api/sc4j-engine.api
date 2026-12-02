@@ -315,6 +315,7 @@ public abstract class org.fogofwarlabs.sc4j.engine.app.scene.SessionScene implem
   protected abstract void updateSession(long);
   protected final void end();
   protected final void openScreen(org.fogofwarlabs.sc4j.engine.session.GameSession, org.fogofwarlabs.sc4j.engine.session.SimulationPacer, org.fogofwarlabs.sc4j.engine.client.game.SessionCommands$Pause);
+  protected final void replaceScreen(org.fogofwarlabs.sc4j.engine.session.GameSession, org.fogofwarlabs.sc4j.engine.session.SimulationPacer, org.fogofwarlabs.sc4j.engine.client.game.SessionCommands$Pause);
   protected org.fogofwarlabs.sc4j.engine.app.scene.SessionScene(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient);
   protected void onLeft();
   protected void onMenuOpened(boolean);
@@ -424,7 +425,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardOptionsPopup {
   public static org.fogofwarlabs.sc4j.engine.client.ui.UiLayer open(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardReplayScene extends org.fogofwarlabs.sc4j.engine.app.scene.SessionScene implements org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel$Viewer {
+public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardReplayScene extends org.fogofwarlabs.sc4j.engine.app.scene.SessionScene implements org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel$Viewer,org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$Listener {
   protected java.lang.String describeStatus();
   protected void registerCommands(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry);
   protected void updateSession(long);
@@ -432,6 +433,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardReplayScene ex
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardReplayScene(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient, java.nio.file.Path);
   public org.fogofwarlabs.sc4j.engine.session.ReplayPlayer getPlayer();
   public static final int SNAPSHOT_INTERVAL = 1000;
+  public void onRestarted(org.fogofwarlabs.sc4j.engine.session.ReplayPlayer, org.fogofwarlabs.sc4j.engine.game.Game);
   public void open(java.lang.Object) throws java.io.IOException;
   public void open(org.fogofwarlabs.sc4j.engine.app.SceneClient) throws java.io.IOException;
   public void seek(int);
@@ -513,7 +515,7 @@ public interface org.fogofwarlabs.sc4j.engine.mod.ModGames$Factory extends org.f
   public default org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames create(org.fogofwarlabs.sc4j.engine.game.GameDefinition);
 }
 
-public interface org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames {
+public interface org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames extends org.fogofwarlabs.sc4j.engine.game.GameFactory {
   public abstract org.fogofwarlabs.sc4j.engine.game.Game createGame(org.fogofwarlabs.sc4j.engine.game.GameSetup);
 }
 

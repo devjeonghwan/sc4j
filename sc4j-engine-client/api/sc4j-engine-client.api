@@ -2749,11 +2749,20 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack {
   public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer getModal();
   public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer getTop();
   public org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack();
+  public org.fogofwarlabs.sc4j.engine.client.ui.UiPointerTarget findPointerTarget(org.fogofwarlabs.sc4j.engine.client.input.InputEvent$Type, float, float);
   public void close();
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas);
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.UiSpace);
+  public void hover(org.fogofwarlabs.sc4j.engine.client.ui.UiPointerTarget);
   public void place(float, float);
   public void push(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.ui.UiPointerTarget {
+  public float getX();
+  public float getY();
+  public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer getLayer();
+  public org.fogofwarlabs.sc4j.engine.client.ui.Widget findWidget();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.ui.UiSpace {

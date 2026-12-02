@@ -15,8 +15,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the routing of pointer and key input through the open layers, modality, placement and the pointer capture of the layer stack, and the
- * layers in a coordinate space of their own that a renderer draws.
+ * Tests the routing of pointer and key input through the open layers, modality, placement and the pointer capture of the layer stack, the
+ * pointer target and hover a client with its own input procedures asks for without dispatching, and the layers in a coordinate space of their
+ * own that a renderer draws.
  */
 final class UiLayerStackTest {
     private static final float LAYER_SIZE = 50;
@@ -122,6 +123,57 @@ final class UiLayerStackTest {
     }
 
     @Test
+    void find_pointer_target_should_follow_the_routing_and_modality_without_dispatching_the_event() {
+        List<String> activated = new ArrayList<>();
+        UiLayerStack stack = new UiLayerStack();
+        UiLayer screen = createLayer("screen", 0, 0, false, activated);
+        UiLayer panel = createLayer("panel", 100, 0, false, activated);
+
+        stack.push(screen);
+        stack.push(panel);
+
+        UiPointerTarget press = stack.findPointerTarget(InputEvent.Type.BUTTON_PRESSED, 105, 7);
+
+        Assertions.assertNotNull(press);
+        Assertions.assertSame(panel, press.getLayer());
+        Assertions.assertSame(panel.getChildren().getFirst(), press.findWidget());
+        Assertions.assertEquals(5, press.getX());
+        Assertions.assertEquals(7, press.getY());
+        Assertions.assertNull(panel.getPressed(), "nothing is dispatched");
+        Assertions.assertNull(stack.findPointerTarget(InputEvent.Type.POINTER_MOVED, 60, 60), "the point belongs to what lies under the layers");
+
+        stack.hover(stack.findPointerTarget(InputEvent.Type.POINTER_MOVED, 5, 5));
+
+        Assertions.assertSame(screen.getChildren().getFirst(), screen.getHovered());
+
+        screen.press(screen.getChildren().getFirst(), 5, 5);
+
+        UiPointerTarget release = stack.findPointerTarget(InputEvent.Type.BUTTON_RELEASED, 105, 5);
+
+        Assertions.assertNotNull(release);
+        Assertions.assertSame(screen, release.getLayer(), "the layer holding the press takes the release");
+        Assertions.assertSame(screen.getChildren().getFirst(), release.findWidget());
+
+        screen.cancelPress();
+
+        UiLayer popup = createLayer("popup", 200, 200, true, activated);
+
+        stack.push(popup);
+
+        UiPointerTarget modal = stack.findPointerTarget(InputEvent.Type.BUTTON_PRESSED, 5, 5);
+
+        Assertions.assertNotNull(modal);
+        Assertions.assertSame(popup, modal.getLayer(), "the modal popup takes the press");
+        Assertions.assertNull(modal.findWidget());
+
+        stack.hover(modal);
+
+        Assertions.assertNull(screen.getHovered());
+        Assertions.assertTrue(activated.isEmpty());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> stack.findPointerTarget(InputEvent.Type.KEY_PRESSED, 0, 0));
+    }
+
+    @Test
     void push_should_cancel_the_running_drag_for_a_modal_layer_and_place_the_layer() {
         UiLayerStack stack = new UiLayerStack();
         CountingDrag drag = new CountingDrag();
@@ -170,6 +222,13 @@ final class UiLayerStackTest {
         Assertions.assertEquals(0, stack.getMinimumWidth(), "a layer of a space needs no room on the surface");
         Assertions.assertFalse(stack.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, buttonX, buttonY, false)),
                                "the surface point of the button's space position lies outside the layer");
+
+        UiPointerTarget target = stack.findPointerTarget(InputEvent.Type.POINTER_MOVED, SPACE_LEFT + buttonX * SPACE_SCALE,
+                                                         SPACE_TOP + buttonY * SPACE_SCALE);
+
+        Assertions.assertNotNull(target);
+        Assertions.assertSame(button, target.findWidget(), "the target is found in the layer's space");
+        Assertions.assertEquals(buttonX - dialog.getX(), target.getX());
 
         click(stack, SPACE_LEFT + buttonX * SPACE_SCALE, SPACE_TOP + buttonY * SPACE_SCALE);
 

@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.FrameContext;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.console.Console;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
@@ -136,6 +137,37 @@ public abstract class SessionScene implements ClientScene {
         shown.registerCommands(commands);
         new SessionCommands(pacer, pause, this::leave).register(commands);
         this.registerCommands(commands);
+    }
+
+    /**
+     * Replaces the open screen by one over the session's game, such as the new game of a replay restarted for a seek back: closes the screen
+     * and the world, opens them again ({@link #openScreen}) and keeps the camera's place and zoom.
+     *
+     * @param session the session
+     * @param pacer   the pacer of the session's ticks
+     * @param pause   pauses the session, or {@code null} for a session this machine does not pace alone
+     * @throws IllegalStateException if the scene is not open
+     */
+    protected final void replaceScreen(@NotNull GameSession session, @NotNull SimulationPacer pacer, SessionCommands.@Nullable Pause pause) {
+        Camera camera = this.getScreen().getCamera();
+        int screenWidth = camera.getScreenWidth();
+        int screenHeight = camera.getScreenHeight();
+        float zoom = camera.getZoom();
+        float cameraX = camera.getX();
+        float cameraY = camera.getY();
+
+        this.closeScreen();
+        this.openScreen(session, pacer, pause);
+
+        if (!this.centered) {
+            return;
+        }
+
+        Camera replaced = this.getScreen().getCamera();
+
+        replaced.setScreenSize(screenWidth, screenHeight);
+        replaced.setZoom(zoom);
+        replaced.moveTo(cameraX, cameraY);
     }
 
     /**
@@ -352,12 +384,16 @@ public abstract class SessionScene implements ClientScene {
      */
     @Override
     public void close() {
+        this.closeMenu();
+        this.closeScreen();
+    }
+
+    private void closeScreen() {
         GameScreen shown = this.screen;
         GameWorld shownWorld = this.world;
 
         this.screen = null;
         this.world  = null;
-        this.closeMenu();
 
         if (shown != null) {
             IgnoreException.execute(

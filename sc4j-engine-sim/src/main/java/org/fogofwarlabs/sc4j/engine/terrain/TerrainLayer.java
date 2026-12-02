@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.terrain;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Stores one small value per cell of a grid: a layer of a terrain, such as whether a cell is buildable ({@code 0} or {@code 1}), how high it
@@ -10,7 +11,8 @@ import org.jetbrains.annotations.NotNull;
  * layer is {@code 0} everywhere; a cell outside the grid reads as {@code 0}.
  * <p>
  * A layer is filled while its map is loaded and sealed with the map's terrain ({@link TerrainGrid#seal()}); a sealed layer changes no more. The
- * layers of a running game are the game's own copies ({@link GameTerrain}), which change only through the game terrain.
+ * layers of a running game are the game's own copies ({@link GameTerrain}), which change only through the game terrain, or read and write their
+ * cells through storage the game supplies ({@link TerrainStorage}).
  */
 public final class TerrainLayer {
     /**
@@ -18,10 +20,14 @@ public final class TerrainLayer {
      */
     public static final int MAXIMUM_VALUE = 255;
 
+    private static final char @NotNull [] NO_VALUES = new char[0];
+
     private final @NotNull GridTopology grid;
     private final int maximumValue;
+    private final int cellCount;
 
     private final char @NotNull [] values;
+    private final @Nullable TerrainStorage storage;
     private boolean sealed;
 
     /**
@@ -48,9 +54,11 @@ public final class TerrainLayer {
 
         this.grid         = grid;
         this.maximumValue = maximumValue;
+        this.cellCount    = grid.getColumnCount() * grid.getRowCount();
 
-        this.values = new char[grid.getColumnCount() * grid.getRowCount()];
-        this.sealed = false;
+        this.values  = new char[this.cellCount];
+        this.storage = null;
+        this.sealed  = false;
     }
 
     /**
@@ -62,9 +70,30 @@ public final class TerrainLayer {
     TerrainLayer(@NotNull TerrainLayer source) {
         this.grid         = source.grid;
         this.maximumValue = source.maximumValue;
+        this.cellCount    = source.cellCount;
 
-        this.values = source.values.clone();
-        this.sealed = true;
+        this.values  = new char[this.cellCount];
+        this.storage = null;
+        this.sealed  = true;
+
+        this.copyCells(source, 0, this.cellCount);
+    }
+
+    /**
+     * Creates a {@link TerrainLayer} instance with the grid of another layer whose cells are those of a game's storage, sealed: a game terrain
+     * changes it through {@link #writeCell}, and the game's own code through the storage.
+     *
+     * @param source  the layer whose grid and largest value the layer takes
+     * @param storage the storage of the cells
+     */
+    TerrainLayer(@NotNull TerrainLayer source, @NotNull TerrainStorage storage) {
+        this.grid         = source.grid;
+        this.maximumValue = source.maximumValue;
+        this.cellCount    = source.cellCount;
+
+        this.values  = NO_VALUES;
+        this.storage = storage;
+        this.sealed  = true;
     }
 
     /**
@@ -85,7 +114,7 @@ public final class TerrainLayer {
      * @return the number of cells, the column count times the row count of the grid
      */
     public int getCellCount() {
-        return this.values.length;
+        return this.cellCount;
     }
 
     /**
@@ -104,7 +133,7 @@ public final class TerrainLayer {
      * @return the value, {@code 0} for a cell outside the grid
      */
     public int get(int column, int row) {
-        return this.grid.contains(column, row) ? this.values[row * this.grid.getColumnCount() + column] : 0;
+        return this.grid.contains(column, row) ? this.readCell(row * this.grid.getColumnCount() + column) : 0;
     }
 
     /**
@@ -176,11 +205,20 @@ public final class TerrainLayer {
     }
 
     /**
+     * @return the storage the cells are read from and written to, or {@code null} if the layer holds its cells itself
+     */
+    @Nullable TerrainStorage findStorage() {
+        return this.storage;
+    }
+
+    /**
      * @param cell the cell index
      * @return the value of the cell
      */
     int readCell(int cell) {
-        return this.values[cell];
+        TerrainStorage cells = this.storage;
+
+        return cells != null ? cells.read(cell) : this.values[cell];
     }
 
     /**
@@ -190,7 +228,13 @@ public final class TerrainLayer {
      * @param value the value, {@code 0} up to the largest value of the layer
      */
     void writeCell(int cell, int value) {
-        this.values[cell] = (char) value;
+        TerrainStorage cells = this.storage;
+
+        if (cells != null) {
+            cells.write(cell, value);
+        } else {
+            this.values[cell] = (char) value;
+        }
     }
 
     /**
@@ -201,6 +245,14 @@ public final class TerrainLayer {
      * @param cellCount the number of cells
      */
     void copyCells(@NotNull TerrainLayer source, int firstCell, int cellCount) {
-        System.arraycopy(source.values, firstCell, this.values, firstCell, cellCount);
+        if (this.storage == null && source.storage == null) {
+            System.arraycopy(source.values, firstCell, this.values, firstCell, cellCount);
+
+            return;
+        }
+
+        for (int cell = firstCell; cell < firstCell + cellCount; cell++) {
+            this.writeCell(cell, source.readCell(cell));
+        }
     }
 }

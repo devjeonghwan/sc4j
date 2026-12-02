@@ -21,9 +21,28 @@ import java.util.List;
  * what lies under the layers (the current scene). Opening a modal layer cancels the running drag.
  * <p>
  * The stack draws its layers from bottom to top, a modal layer over its theme's {@link UiLayer#MODAL_BACKDROP_COLOR} across the surface.
+ * <p>
+ * A layer in a coordinate space of its own ({@link UiLayer#setSpace}, {@link UiSpace}) keeps its place in the order, modality and routing,
+ * but is placed in the space's size, receives the pointer positions mapped from the surface into the space, adds nothing to the surface's
+ * smallest size, and is drawn by the renderer of the space ({@link #draw(Canvas, UiSpace)}) instead of with the surface's layers
+ * ({@link #draw(Canvas)}).
  */
 public final class UiLayerStack {
     private static final int ALPHA_MASK = 0xFF;
+
+    /**
+     * Gives a layer an input event in its coordinates: a pointer or wheel event mapped into the layer's space, else the event itself.
+     */
+    private static @NotNull InputEvent toLayerEvent(@NotNull UiLayer layer, @NotNull InputEvent event) {
+        UiSpace space = layer.findSpace();
+
+        if (space == null || !(event.isPointerEvent() || event.getType() == InputEvent.Type.WHEEL_SCROLLED)) {
+            return event;
+        }
+
+        return event.createAt(space.toSpaceX(event.getX()), space.toSpaceY(event.getY()));
+    }
+
 
     private final @NotNull List<@NotNull UiLayer> layers;
     private final @NotNull PointerCapture pointerCapture;
@@ -84,26 +103,30 @@ public final class UiLayerStack {
     }
 
     /**
-     * @return the smallest surface width every open layer fits
+     * @return the smallest surface width every open layer of the surface fits
      */
     public int getMinimumWidth() {
         int width = 0;
 
         for (UiLayer layer : this.layers) {
-            width = Math.max(width, layer.getMinimumWidth());
+            if (layer.findSpace() == null) {
+                width = Math.max(width, layer.getMinimumWidth());
+            }
         }
 
         return width;
     }
 
     /**
-     * @return the smallest surface height every open layer fits
+     * @return the smallest surface height every open layer of the surface fits
      */
     public int getMinimumHeight() {
         int height = 0;
 
         for (UiLayer layer : this.layers) {
-            height = Math.max(height, layer.getMinimumHeight());
+            if (layer.findSpace() == null) {
+                height = Math.max(height, layer.getMinimumHeight());
+            }
         }
 
         return height;
@@ -111,8 +134,8 @@ public final class UiLayerStack {
 
 
     /**
-     * Opens a layer over the others and places it on the last surface; a layer already open moves to the top. A modal layer cancels the running
-     * pointer drag.
+     * Opens a layer over the others and places it on the last surface or in its space; a layer already open moves to the top. A modal layer
+     * cancels the running pointer drag.
      *
      * @param layer the layer
      */
@@ -123,7 +146,7 @@ public final class UiLayerStack {
 
         this.layers.remove(layer);
         this.layers.addFirst(layer);
-        layer.place(this.surfaceWidth, this.surfaceHeight);
+        this.placeLayer(layer);
     }
 
     /**
@@ -152,7 +175,8 @@ public final class UiLayerStack {
     }
 
     /**
-     * Places every layer on a surface ({@link UiLayer#place}); the stack keeps the size for the layers opened later.
+     * Places every layer on a surface, a layer in a space of its own in the space's size ({@link UiLayer#place}); the stack keeps the size for
+     * the layers opened later.
      *
      * @param width  the surface width in logical units
      * @param height the surface height in logical units
@@ -162,12 +186,23 @@ public final class UiLayerStack {
         this.surfaceHeight = height;
 
         for (int index = 0; index < this.layers.size(); index++) {
-            this.layers.get(index).place(width, height);
+            this.placeLayer(this.layers.get(index));
+        }
+    }
+
+    private void placeLayer(@NotNull UiLayer layer) {
+        UiSpace space = layer.findSpace();
+
+        if (space == null) {
+            layer.place(this.surfaceWidth, this.surfaceHeight);
+        } else {
+            layer.place(space.getWidth(), space.getHeight());
         }
     }
 
     /**
-     * Handles an input event: the running drag first, then the layers as the class describes.
+     * Handles an input event: the running drag first, then the layers as the class describes; a layer in a space of its own receives the
+     * pointer position mapped into its space.
      *
      * @param event the event, positions on the surface
      * @return {@code true} if the drag or a layer took the event, {@code false} if it belongs to what lies under the layers
@@ -183,7 +218,7 @@ public final class UiLayerStack {
             case BUTTON_RELEASED -> {
                 for (UiLayer layer : List.copyOf(this.layers)) {
                     if (layer.hasPressedWidget()) {
-                        yield layer.handleInput(event);
+                        yield layer.handleInput(toLayerEvent(layer, event));
                     }
                 }
 
@@ -195,11 +230,15 @@ public final class UiLayerStack {
 
     private boolean movePointer(@NotNull InputEvent event) {
         UiLayer target = null;
+        InputEvent targetEvent = event;
 
         for (UiLayer layer : this.layers) {
+            InputEvent layerEvent = toLayerEvent(layer, event);
+
             if (layer.hasPressedWidget() || layer.isModal() ||
-                layer.findWidgetAt(event.getX() - layer.getX(), event.getY() - layer.getY()) != null) {
-                target = layer;
+                layer.findWidgetAt(layerEvent.getX() - layer.getX(), layerEvent.getY() - layer.getY()) != null) {
+                target      = layer;
+                targetEvent = layerEvent;
 
                 break;
             }
@@ -211,13 +250,15 @@ public final class UiLayerStack {
             }
         }
 
-        return target != null && (target.handleInput(event) || target.isModal());
+        return target != null && (target.handleInput(targetEvent) || target.isModal());
     }
 
     private boolean routePointer(@NotNull InputEvent event) {
         for (UiLayer layer : List.copyOf(this.layers)) {
-            if (layer.takesPointerAt(event.getX(), event.getY())) {
-                return layer.handleInput(event) || layer.isModal();
+            InputEvent layerEvent = toLayerEvent(layer, event);
+
+            if (layer.takesPointerAt(layerEvent.getX(), layerEvent.getY())) {
+                return layer.handleInput(layerEvent) || layer.isModal();
             }
         }
 
@@ -243,14 +284,36 @@ public final class UiLayerStack {
     }
 
     /**
-     * Draws the layers from bottom to top, a modal layer over its backdrop colour across the surface.
+     * Draws the layers of the surface from bottom to top, a modal layer over its backdrop colour across the surface; the layers in a space of
+     * their own are left to the renderer of their space.
      *
      * @param canvas the canvas that draws, between its {@link Canvas#begin} and {@link Canvas#end}
      * @throws WidgetDrawException if a resource a widget draws cannot be read
      */
     public void draw(@NotNull Canvas canvas) {
+        this.drawLayers(canvas, null);
+    }
+
+    /**
+     * Draws the layers of a space from bottom to top on the canvas of the space's target, in the space's units, a modal layer over its backdrop
+     * colour across the canvas: what the renderer of the space calls when it draws its target.
+     *
+     * @param canvas the canvas that draws into the space's target, between its {@link Canvas#begin} and {@link Canvas#end}
+     * @param space  the space
+     * @throws WidgetDrawException if a resource a widget draws cannot be read
+     */
+    public void draw(@NotNull Canvas canvas, @NotNull UiSpace space) {
+        this.drawLayers(canvas, space);
+    }
+
+    private void drawLayers(@NotNull Canvas canvas, @Nullable UiSpace space) {
         for (int index = this.layers.size() - 1; index >= 0; index--) {
             UiLayer layer = this.layers.get(index);
+
+            if (layer.findSpace() != space) {
+                continue;
+            }
+
             int backdrop = layer.getTheme().getColor(UiLayer.MODAL_BACKDROP_COLOR);
 
             if (layer.isModal() && (backdrop & ALPHA_MASK) != 0) {

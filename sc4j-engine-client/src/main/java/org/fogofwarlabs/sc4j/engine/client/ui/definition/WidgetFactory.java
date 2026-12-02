@@ -11,7 +11,8 @@ import java.io.IOException;
  * a definition with a text needs a {@link org.fogofwarlabs.sc4j.engine.client.ui.TextWidget} and one with children a
  * {@link org.fogofwarlabs.sc4j.engine.client.ui.Container}. A factory whose widgets keep the text or the children in their own way, for
  * example a game's control that shows a text and holds part records without being a text widget or a container, takes them itself
- * ({@link #appliesText}, {@link #buildsChildren}). A kind declares its factory, or the client binds one in a {@link WidgetFactoryRegistry}.
+ * ({@link #appliesText}, {@link #buildsChildren}), and one whose widgets follow a shown or enabled flag of their own sets their state itself
+ * ({@link #appliesState}). A kind declares its factory, or the client binds one in a {@link WidgetFactoryRegistry}.
  */
 @FunctionalInterface
 public interface WidgetFactory {
@@ -43,6 +44,17 @@ public interface WidgetFactory {
      * @return {@code true} if the factory builds the children, {@code false} if the builder adds them to a container
      */
     default boolean buildsChildren() {
+        return false;
+    }
+
+    /**
+     * Tells whether the factory's widgets take their shown and enabled state themselves, in {@link #createWidget}, for example from a visible
+     * flag of a game's control record. The builder then applies neither the definition's {@link ControlProperties#HIDDEN} nor its
+     * {@link ControlProperties#DISABLED} property. The default is {@code false}.
+     *
+     * @return {@code true} if the factory sets the shown and enabled state, {@code false} if the builder applies the definition's properties
+     */
+    default boolean appliesState() {
         return false;
     }
 }

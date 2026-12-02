@@ -51,6 +51,17 @@ public final class FormField {
     }
 
     /**
+     * @return {@code true} if the field holds its setting's default value, {@code false} if it holds another value or none, or the setting has
+     *         no default
+     */
+    public boolean isDefault() {
+        Object defaultValue = this.definition.getDefaultValue();
+        Object current = this.value;
+
+        return defaultValue != null && current != null && defaultValue.equals(this.definition.convert(current));
+    }
+
+    /**
      * Returns the text a text control shows for the current value.
      *
      * @return the value as text, empty when the field has no value

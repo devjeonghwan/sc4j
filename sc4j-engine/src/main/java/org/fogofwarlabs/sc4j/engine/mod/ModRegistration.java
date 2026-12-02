@@ -17,8 +17,8 @@ import org.jetbrains.annotations.NotNull;
  * The mod registers the definition of its games ({@link #getGameDefinition()}: random generator, entity kinds and capacities, systems, tick
  * phases and columns), its content ({@link #getContent()}: types, definitions, table columns and modifiers), the {@link ResourceProvider} of its
  * resources, the formats of its replays and saved games, how the engine creates its games ({@link #registerGames}), its client
- * ({@link #registerClient}), its own headless tasks ({@link #registerHeadlessTask}), its in-game options ({@link #registerOptions}), the code of
- * the tools its manifest declares, and may add data to its identity.
+ * ({@link #registerClient}), its own headless tasks ({@link #registerHeadlessTask}), its in-game options ({@link #registerOptions}), the launch
+ * options of its client ({@link #registerLaunchOptions}), the code of the tools its manifest declares, and may add data to its identity.
  * <p>
  * How it runs: the engine owns the process. A run with a window opens the client's first scene on the engine's {@link
  * org.fogofwarlabs.sc4j.engine.app.ClientShell}; a headless run ({@code --task}) runs a named task: one of the mod's own, or one of the
@@ -60,6 +60,19 @@ public interface ModRegistration {
      * @throws IllegalStateException if the registration is closed or options are already registered
      */
     void registerOptions(@NotNull SettingsSchema options);
+
+    /**
+     * Registers the launch options of the mod's client: typed settings that a run of the client is started with, given as the mod arguments
+     * after {@code --} on the runtime's command line ({@code --<key> <value>}, a {@code boolean} option as a flag;
+     * {@link org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils}), for example a screenshot file or a frame count. The mod
+     * host checks the arguments of a client run against them and the run's launch request carries their values
+     * ({@link LaunchRequest#getOptions()}); arguments that are no option refuse the launch. A mod registers at most one schema; without one
+     * the client reads its arguments itself ({@link ModContext#getArguments()}).
+     *
+     * @param options the schema of the launch options
+     * @throws IllegalStateException if the registration is closed or launch options are already registered
+     */
+    void registerLaunchOptions(@NotNull SettingsSchema options);
 
     /**
      * Registers the code of a command line tool that the manifest declares ({@code tools}); the mod host runs it on request instead of a

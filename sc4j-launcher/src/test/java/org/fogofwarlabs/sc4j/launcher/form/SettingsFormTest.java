@@ -29,8 +29,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tests the settings form generated from a settings schema: its fields, their validation and messages, saving, and the field of a shared
- * setting that the forms of two mods share.
+ * Tests the settings form generated from a settings schema: its fields, their validation and messages, saving without the fields at their
+ * defaults, and the field of a shared setting that the forms of two mods share.
  */
 final class SettingsFormTest {
     private static final @NotNull String MANIFEST = """
@@ -143,6 +143,8 @@ final class SettingsFormTest {
         Assertions.assertEquals("Commander", values.get(SettingKey.of("player", String.class)));
         Assertions.assertFalse(values.get(SettingKey.of("windowed", Boolean.class)));
         Assertions.assertFalse(saved.containsKey("replay"));
+        Assertions.assertFalse(saved.containsKey("locale"), "a field at its default is not saved");
+        Assertions.assertEquals("ko-KR", values.get(SettingKey.of("locale", String.class)));
         Assertions.assertTrue(SettingsForm.create(schema, saved).isValid());
         Assertions.assertFalse(Files.exists(directory.resolve("userdata").resolve("shared-settings.json")));
     }
@@ -179,7 +181,7 @@ final class SettingsFormTest {
         firstForm.save(firstStore);
 
         Assertions.assertEquals(directory.toString(), folder.getValue());
-        Assertions.assertEquals(Map.of("locale", "en-US"), firstFile.read());
+        Assertions.assertEquals(Map.of(), firstFile.read(), "the locale at its default is not saved");
         Assertions.assertEquals(Map.of("example-game", directory.toString()), sharedFile.read());
         Assertions.assertTrue(SettingsForm.create(second.getSettings(), secondStore.read()).isValid());
     }

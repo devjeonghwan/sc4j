@@ -21,6 +21,7 @@ import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.ModToolEntry;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
@@ -155,6 +156,8 @@ public final class ModHost implements AutoCloseable {
         ModServices services = new ModServices.Builder().setBeaconLink(beaconLink).build();
         ModRun run = new ModRun(context, identity, gameDefinition, games, registration.getResourceProvider(), replayFormats, saveFormats,
                                 optionValues, settingsStore, optionsFile, services);
+
+        shutdownSteps.push(run::saveChangedSettings);
 
         return new ModHost(shutdownSteps, run, registration, options.getClientPlatform());
     }
@@ -312,6 +315,7 @@ public final class ModHost implements AutoCloseable {
     private final @Nullable ClientFactory client;
     private final @NotNull Map<@NotNull String, @NotNull HeadlessTask> tasks;
     private final @NotNull Map<@NotNull String, @NotNull ModTool> tools;
+    private final @NotNull SettingsSchema launchOptions;
 
     private final @Nullable ClientPlatform clientPlatform;
 
@@ -328,9 +332,10 @@ public final class ModHost implements AutoCloseable {
         this.shutdownSteps = shutdownSteps;
         this.run           = run;
 
-        this.client = resolveClient(registration, run);
-        this.tasks  = collectTasks(registration, run);
-        this.tools  = registration.getTools();
+        this.client        = resolveClient(registration, run);
+        this.tasks         = collectTasks(registration, run);
+        this.tools         = registration.getTools();
+        this.launchOptions = registration.getLaunchOptions();
 
         this.clientPlatform = clientPlatform;
     }
@@ -377,6 +382,32 @@ public final class ModHost implements AutoCloseable {
         return this.tasks.get(name);
     }
 
+
+    /**
+     * Reads the values of the client's launch options from the mod arguments of a client run: for a mod that registered launch options
+     * ({@link ModRegistration#registerLaunchOptions}), the arguments are parsed against them, checked and typed; a mod without launch options
+     * gets the values of the empty schema and reads its arguments itself. The caller puts the values into the launch request
+     * ({@link LaunchRequest.Builder#setOptions}).
+     *
+     * @param arguments the mod arguments of the run, for example those after {@code --} on the runtime's command line
+     * @return the values of the launch options
+     * @throws ModException if an argument is no launch option of the mod, or a value fails its option's checks; every problem is logged
+     */
+    public @NotNull SettingValues readLaunchOptions(@NotNull List<@NotNull String> arguments) throws ModException {
+        SettingsSchema schema = this.launchOptions;
+
+        if (schema.getDefinitions().isEmpty()) {
+            return SettingValues.createEmpty();
+        }
+
+        try {
+            return SettingValues.resolve(schema, SettingArgumentsUtils.parse(schema, arguments));
+        } catch (SettingValuesException exception) {
+            logProblems("LAUNCH OPTION", exception.getResult());
+
+            throw ModException.create("The launch options of the mod {0} are invalid: {1}", this.getManifest().getId(), exception.getMessage());
+        }
+    }
 
     /**
      * Launches the mod and returns when its run ends: the headless task the request names, else the run's client ({@link #findClient}) on a
@@ -444,8 +475,9 @@ public final class ModHost implements AutoCloseable {
     }
 
     /**
-     * Shuts the mod down in the reverse order of the boot: closes the mod, restores the thread's context class loader and releases the mod's
-     * class loaders. The translator, the Beacon.Link and the log stay the caller's.
+     * Shuts the mod down in the reverse order of the boot: saves the run's settings and options that changed ({@link ModRun#saveChangedSettings};
+     * a failure is logged), closes the mod, restores the thread's context class loader and releases the mod's class loaders. The translator,
+     * the Beacon.Link and the log stay the caller's.
      */
     @Override
     public void close() {

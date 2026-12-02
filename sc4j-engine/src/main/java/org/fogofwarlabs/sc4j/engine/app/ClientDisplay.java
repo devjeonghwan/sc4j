@@ -21,7 +21,7 @@ import java.util.Locale;
  * Controls how a client's window occupies the screen: its display mode, its size in windowed mode, its vertical sync and the frame limits of
  * the client's main loop in menus and in games. The run's engine settings ({@link EngineSettings}) hold them: the display applies them to the
  * window when it is created and whenever they change, so a scene changes them through the setters here or through the settings, and the
- * changes are saved with the run's settings ({@link org.fogofwarlabs.sc4j.engine.mod.ModRun#saveSettings}).
+ * changes are saved with the run's settings ({@link org.fogofwarlabs.sc4j.engine.mod.ModRun#saveChangedSettings}).
  * <p>
  * The frame limit in effect is the one of the current scene's frame context ({@link #getFrameContext}, set by the client each frame from
  * {@link ClientScene#getFrameContext}). A scene may override the vertical sync and the frame limit for a while ({@link #setVsyncOverride},

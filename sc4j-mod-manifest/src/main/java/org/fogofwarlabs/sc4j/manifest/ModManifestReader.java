@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.manifest;
 
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
+import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.manifest.validation.JsonFieldReader;
@@ -26,7 +27,8 @@ import java.util.zip.ZipFile;
  * <p>
  * Reading validates the manifest: the required fields {@code format}, {@code id}, {@code name}, {@code version},
  * {@code engine} and {@code entry}, their syntax, the optional fields' types, the required mods (each with an id of the mod id's syntax, unique
- * within the mod and not the mod's own, and a version), the settings schema, the tools (each with an id of the mod id's syntax, unique within the
+ * within the mod and not the mod's own, and a version), the settings schema, the defaults of engine settings ({@code engineDefaults}: engine
+ * setting keys with values that pass the settings' checks), the tools (each with an id of the mod id's syntax, unique within the
  * mod, and an optional description), the folders (each with an id of the setting key syntax, unique
  * within the mod, a relative path inside the mod's storage folder and a label) and the presence of every named image. Every problem found is
  * reported together in one {@link ManifestException}. Whether the runtime
@@ -80,6 +82,7 @@ public final class ModManifestReader {
     private static final @NotNull String BANNER_FIELD = "banner";
     private static final @NotNull String SCREENSHOTS_FIELD = "screenshots";
     private static final @NotNull String SETTINGS_FIELD = "settings";
+    private static final @NotNull String ENGINE_DEFAULTS_FIELD = "engineDefaults";
     private static final @NotNull String TOOLS_FIELD = "tools";
     private static final @NotNull String TOOL_ID_FIELD = "id";
     private static final @NotNull String TOOL_DESCRIPTION_FIELD = "description";
@@ -189,6 +192,7 @@ public final class ModManifestReader {
         String website = root.readOptionalString(WEBSITE_FIELD);
         ModImages images = readImages(root.readOptionalObject(IMAGES_FIELD));
         SettingsSchema settings = SettingsSchema.read(root.readOptionalList(SETTINGS_FIELD), SETTINGS_FIELD, problems);
+        SettingsSchema engineSettings = EngineSettings.SCHEMA.readDefaults(root.readOptionalObject(ENGINE_DEFAULTS_FIELD));
         List<ModToolEntry> tools = readTools(root);
         List<ModFolder> folders = readFolders(root);
 
@@ -199,7 +203,7 @@ public final class ModManifestReader {
         return new ModManifest(format.intValue(), id, version, engine, requirements, entry,
                                name, description, authors == null ? List.of() : authors, license,
                                notices == null ? List.of() : notices, website, images,
-                               settings, tools, folders);
+                               settings, engineSettings, tools, folders);
     }
 
     /**

@@ -4,6 +4,8 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerDrag;
+import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -13,12 +15,18 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the routing of pointer and key input through the open layers, modality, placement and the pointer capture of the layer stack.
+ * Tests the routing of pointer and key input through the open layers, modality, placement and the pointer capture of the layer stack, and the
+ * layers in a coordinate space of their own that a renderer draws.
  */
 final class UiLayerStackTest {
     private static final float LAYER_SIZE = 50;
     private static final float BUTTON_SIZE = 20;
     private static final float SURFACE_SIZE = 400;
+    private static final float SPACE_WIDTH = 320;
+    private static final float SPACE_HEIGHT = 240;
+    private static final float SPACE_LEFT = 100;
+    private static final float SPACE_TOP = 50;
+    private static final float SPACE_SCALE = 2;
 
     /**
      * Counts the cancellations of a drag.
@@ -38,6 +46,24 @@ final class UiLayerStackTest {
         @Override
         public void cancel() {
             this.cancelled++;
+        }
+    }
+
+    /**
+     * Counts its draws instead of drawing.
+     */
+    private static final class CountingLayer extends UiLayer {
+        private int draws;
+
+        private CountingLayer(@NotNull String name) {
+            super(name, Theme.EMPTY, false);
+
+            this.draws = 0;
+        }
+
+        @Override
+        public void draw(@NotNull Canvas canvas) {
+            this.draws++;
         }
     }
 
@@ -117,5 +143,46 @@ final class UiLayerStackTest {
         Assertions.assertEquals(1, drag.cancelled);
         Assertions.assertEquals((SURFACE_SIZE - LAYER_SIZE) / 2, popup.getX());
         Assertions.assertEquals((int) (LAYER_SIZE + 2 * BUTTON_SIZE), stack.getMinimumWidth());
+    }
+
+    @Test
+    void a_layer_of_its_own_space_takes_the_pointer_in_that_space_and_is_drawn_by_its_renderer() {
+        List<String> activated = new ArrayList<>();
+        UiLayerStack stack = new UiLayerStack();
+        ScaledUiSpace space = new ScaledUiSpace(SPACE_WIDTH, SPACE_HEIGHT);
+        CountingLayer dialog = new CountingLayer("dialog");
+        Button button = new Button("dialog");
+        ImageCanvas canvas = new ImageCanvas((int) SURFACE_SIZE, (int) SURFACE_SIZE);
+        float buttonX = (SPACE_WIDTH - LAYER_SIZE) / 2 + BUTTON_SIZE / 2;
+        float buttonY = (SPACE_HEIGHT - LAYER_SIZE) / 2 + BUTTON_SIZE / 2;
+
+        button.setBounds(0, 0, BUTTON_SIZE, BUTTON_SIZE);
+        dialog.setBounds(0, 0, LAYER_SIZE, LAYER_SIZE);
+        dialog.add(button);
+        dialog.getController().bindAll().onActivated(widget -> activated.add("dialog"));
+        dialog.setPlacement(UiLayer.Placement.CENTERED);
+        dialog.setSpace(space);
+        space.setPlacement(SPACE_LEFT, SPACE_TOP, SPACE_SCALE, SPACE_SCALE);
+        stack.place(SURFACE_SIZE, SURFACE_SIZE);
+        stack.push(dialog);
+
+        Assertions.assertEquals((SPACE_WIDTH - LAYER_SIZE) / 2, dialog.getX(), "the layer is centred in its space");
+        Assertions.assertEquals(0, stack.getMinimumWidth(), "a layer of a space needs no room on the surface");
+        Assertions.assertFalse(stack.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, buttonX, buttonY, false)),
+                               "the surface point of the button's space position lies outside the layer");
+
+        click(stack, SPACE_LEFT + buttonX * SPACE_SCALE, SPACE_TOP + buttonY * SPACE_SCALE);
+
+        Assertions.assertEquals(List.of("dialog"), activated);
+
+        stack.draw(canvas);
+
+        Assertions.assertEquals(0, dialog.draws, "the surface's drawing leaves the layer to its renderer");
+
+        stack.draw(canvas, space);
+        stack.draw(canvas, new ScaledUiSpace(SPACE_WIDTH, SPACE_HEIGHT));
+
+        Assertions.assertEquals(1, dialog.draws);
+        Assertions.assertThrows(IllegalArgumentException.class, () -> space.setPlacement(0, 0, 0, 1));
     }
 }

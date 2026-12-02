@@ -171,21 +171,23 @@ public final class SettingsSchema {
             case ENUM, DECIMAL, KEY_BINDINGS, LIST -> null;
         };
 
-        return definition == null ? null : readDefault(entry, definition);
+        return definition == null ? null : readDefault(entry, DEFAULT_FIELD, definition);
     }
 
     /**
-     * Reads the {@code default} of a setting: converts it with the setting and checks it, except for paths, which a default may name before they
+     * Reads the default of a setting: converts it with the setting and checks it, except for paths, which a default may name before they
      * exist.
      *
      * @param <T>        the Java type of the setting's value
-     * @param entry      the setting's JSON object
-     * @param definition the setting without a default
-     * @return the setting with its default, the setting itself without a {@code default}, or {@code null} when the default is invalid
+     * @param entry      the JSON object that holds the default
+     * @param field      the field of the default: {@code default} of the setting's own object, or the setting's key in an object of defaults
+     * @param definition the setting
+     * @return the setting with the default, the setting itself without the field, or {@code null} when the default is invalid
      */
-    private static <T> @Nullable SettingDefinition<T> readDefault(@NotNull JsonFieldReader entry, @NotNull SettingDefinition<T> definition) {
+    private static <T> @Nullable SettingDefinition<T> readDefault(@NotNull JsonFieldReader entry, @NotNull String field,
+                                                                  @NotNull SettingDefinition<T> definition) {
         ValidationResult.Builder problems = entry.getProblems();
-        Object savedDefault = entry.get(DEFAULT_FIELD);
+        Object savedDefault = entry.get(field);
 
         if (savedDefault == null) {
             return definition;
@@ -194,7 +196,7 @@ public final class SettingsSchema {
         T defaultValue = definition.convert(savedDefault);
 
         if (defaultValue == null) {
-            problems.add(ProblemCode.SETTING_INVALID, entry.getPath(DEFAULT_FIELD), "The default must be {0}.", definition.getType().getExpectation());
+            problems.add(ProblemCode.SETTING_INVALID, entry.getPath(field), "The default must be {0}.", definition.getType().getExpectation());
 
             return null;
         }
@@ -211,7 +213,7 @@ public final class SettingsSchema {
         withDefault.check(defaultValue, defaultProblems);
 
         if (!defaultProblems.isValid()) {
-            problems.add(ProblemCode.SETTING_INVALID, entry.getPath(DEFAULT_FIELD), "The default {0} fails the setting's own checks.", defaultValue);
+            problems.add(ProblemCode.SETTING_INVALID, entry.getPath(field), "The default {0} fails the setting's own checks.", defaultValue);
 
             return null;
         }
@@ -442,6 +444,39 @@ public final class SettingsSchema {
         merged.addAll(other.definitions);
 
         return of(merged);
+    }
+
+    /**
+     * Reads the defaults a manifest gives the settings of this schema, for example the engine's settings ({@code engineDefaults}): an object
+     * of setting keys and default values in the settings value file's form. Each default is converted with its setting and must pass the
+     * setting's checks. Every problem is reported; a setting keeps its own default where the object gives none or an invalid one.
+     *
+     * @param defaults the object of defaults by setting key, or {@code null} when the manifest gives none
+     * @return the schema with the read defaults, in the same order
+     */
+    public @NotNull SettingsSchema readDefaults(@Nullable JsonFieldReader defaults) {
+        if (defaults == null) {
+            return this;
+        }
+
+        Map<String, SettingDefinition<?>> byKey = new LinkedHashMap<>();
+
+        for (SettingDefinition<?> definition : this.definitions) {
+            byKey.put(definition.getName(), definition);
+        }
+
+        for (String name : defaults.getNames()) {
+            SettingDefinition<?> definition = this.definitionsByKey.get(name);
+            SettingDefinition<?> withDefault = definition == null ? null : readDefault(defaults, name, definition);
+
+            if (definition == null) {
+                defaults.getProblems().add(ProblemCode.SETTING_INVALID, defaults.getPath(name), "There is no setting {0}.", name);
+            } else if (withDefault != null) {
+                byKey.put(name, withDefault);
+            }
+        }
+
+        return new SettingsSchema(byKey);
     }
 
     /**

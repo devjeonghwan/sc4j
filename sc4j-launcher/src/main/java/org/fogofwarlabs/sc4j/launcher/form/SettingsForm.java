@@ -158,7 +158,9 @@ public final class SettingsForm {
     }
 
     /**
-     * Returns the values as the settings are saved: every field that has a value, by setting key, in schema order.
+     * Returns the values as the settings are saved: every field that has a value, by setting key, in schema order, except a field of the mod's
+     * own settings that holds its setting's default ({@link FormField#isDefault}), so the setting follows its default, also one a later version
+     * of the mod gives it. A shared field keeps its value, as other mods read it.
      *
      * @return the JSON values by key
      */
@@ -166,9 +168,10 @@ public final class SettingsForm {
         Map<String, Object> savedValues = new LinkedHashMap<>();
 
         for (Map.Entry<String, FormField> entry : this.fieldsByKey.entrySet()) {
-            Object value = entry.getValue().getValue();
+            FormField field = entry.getValue();
+            Object value = field.getValue();
 
-            if (value != null) {
+            if (value != null && (field.getDefinition().getSharedName() != null || !field.isDefault())) {
                 savedValues.put(entry.getKey(), value);
             }
         }

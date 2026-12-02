@@ -30,6 +30,7 @@ import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.fogofwarlabs.sc4j.install.TranslationFiles;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress;
@@ -347,13 +348,16 @@ public final class RuntimeSession {
     }
 
     /**
-     * Creates the launch request of the command line: the headless task or the client, the replay with the mod's format it is in, and the game to join.
+     * Creates the launch request of the command line: the headless task or the client, the replay with the mod's format it is in, the game to
+     * join, and for a client run the values of the client's launch options from the mod arguments.
      */
     private @NotNull LaunchRequest createLaunchRequest(@NotNull ModHost host) throws SessionFailure {
         Path replay = this.commandLine.getReplay();
         String joinText = this.commandLine.getJoin();
         ReplayRequest replayRequest = replay == null ? null : findReplay(replay, host);
+        String task = this.commandLine.getTask();
         JoinTarget join;
+        SettingValues options;
 
         try {
             join = joinText == null ? null : JoinTarget.parse(joinText);
@@ -361,9 +365,16 @@ public final class RuntimeSession {
             throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null, "{0}", exception.getMessage());
         }
 
-        return new LaunchRequest.Builder().setTask(this.commandLine.getTask())
+        try {
+            options = task == null ? host.readLaunchOptions(this.commandLine.getModArguments()) : SettingValues.createEmpty();
+        } catch (ModException exception) {
+            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null, "{0}", exception.getMessage());
+        }
+
+        return new LaunchRequest.Builder().setTask(task)
                                           .setReplay(replayRequest)
                                           .setJoin(join)
+                                          .setOptions(options)
                                           .build();
     }
 

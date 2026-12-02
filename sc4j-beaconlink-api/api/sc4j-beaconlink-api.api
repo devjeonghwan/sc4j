@@ -72,6 +72,7 @@ public final class org.fogofwarlabs.sc4j.beaconlink.api.LinkAccount {
 
 public interface org.fogofwarlabs.sc4j.beaconlink.api.LinkAdmission {
   public abstract boolean admit(org.fogofwarlabs.sc4j.beaconlink.api.HostedRoom, org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel);
+  public default void onAdmissionFailed(org.fogofwarlabs.sc4j.beaconlink.api.HostedRoom, org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel, java.lang.RuntimeException);
   public static final org.fogofwarlabs.sc4j.beaconlink.api.LinkAdmission ALL;
 }
 

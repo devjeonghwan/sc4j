@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.beaconlink.api;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDirectory;
@@ -21,6 +22,8 @@ import java.util.List;
  * The directory is used by the session's thread; the network polls the session.
  */
 public final class LinkRoomDirectory implements RoomDirectory<LinkParticipant> {
+    private static final @NotNull Logger LOGGER = Logger.of(LinkRoomDirectory.class);
+
     private final @NotNull LinkNetwork network;
     private final @NotNull LinkAdmission admission;
 
@@ -108,14 +111,16 @@ public final class LinkRoomDirectory implements RoomDirectory<LinkParticipant> {
 
     /**
      * Hands the participants whose join a published room accepted to the admission: adds an admitted participant to the overlay and closes the
-     * channel of a refused one. Then forgets the withdrawn rooms.
+     * channel of a refused one. An admitted participant the overlay cannot take (the overlay is closed or the session holds the most channels it
+     * allows) has its channel closed too; the failure is logged and reported to the admission ({@link LinkAdmission#onAdmissionFailed}), and the
+     * poll goes on with the other joiners. Then forgets the withdrawn rooms.
      */
     @Override
     public void poll() {
         for (HostedRoom room : this.rooms) {
             for (ParticipantChannel accepted = room.acceptChannel(); accepted != null; accepted = room.acceptChannel()) {
                 if (this.admission.admit(room, accepted)) {
-                    this.network.getReachability().connect(accepted.getPeer());
+                    this.addParticipant(room, accepted);
                 } else {
                     accepted.close();
                 }
@@ -123,6 +128,16 @@ public final class LinkRoomDirectory implements RoomDirectory<LinkParticipant> {
         }
 
         this.rooms.removeIf(HostedRoom::isWithdrawn);
+    }
+
+    private void addParticipant(@NotNull HostedRoom room, @NotNull ParticipantChannel channel) {
+        try {
+            this.network.getReachability().connect(channel.getPeer());
+        } catch (IllegalStateException exception) {
+            channel.close();
+            LOGGER.warning("ROOM JOINER NOT ADDED: {0} ({1})", channel.getPeer(), exception.getMessage());
+            this.admission.onAdmissionFailed(room, channel, exception);
+        }
     }
 
     private void checkOpen() {

@@ -23,7 +23,9 @@ import java.util.List;
  * mod's client, headless tasks and tools; what to start is the separate {@link LaunchRequest}.
  * <p>
  * The run's settings ({@link ModContext#getSettings()}: the mod's pre-run settings and the engine's) and its options may change while it runs,
- * for example on the mod's options screen; {@link #saveSettings} keeps both in the mod's files.
+ * for example on the mod's options screen. The engine saves what changed in the mod's files by itself ({@link #saveChangedSettings}): the
+ * client after each frame and the mod host when the run ends, so a mod only changes the values; {@link #saveSettings} saves both files at once,
+ * for a mod that needs them on disk before a step of its own.
  */
 public final class ModRun {
     private final @NotNull ModContext context;
@@ -40,6 +42,9 @@ public final class ModRun {
     private final @NotNull SettingValuesFile optionsFile;
 
     private final @NotNull ModServices services;
+
+    private long savedSettingsChanges;
+    private long savedOptionsChanges;
 
     /**
      * Creates a {@link ModRun} instance; only the mod host creates it ({@link org.fogofwarlabs.sc4j.engine.mod.host.ModHost}).
@@ -76,6 +81,9 @@ public final class ModRun {
         this.optionsFile   = optionsFile;
 
         this.services = services;
+
+        this.savedSettingsChanges = context.getSettings().getChangeCount();
+        this.savedOptionsChanges  = options.getChangeCount();
     }
 
     /**
@@ -184,18 +192,53 @@ public final class ModRun {
 
 
     /**
+     * @return {@code true} if the run's settings or options changed since they were read or last saved, {@code false} otherwise
+     */
+    public boolean hasUnsavedSettings() {
+        return this.context.getSettings().getChangeCount() != this.savedSettingsChanges || this.options.getChangeCount() != this.savedOptionsChanges;
+    }
+
+
+    /**
      * Saves the run's settings ({@link ModContext#getSettings()}) to the mod's settings file and, for shared settings, the shared one, and the
      * run's options ({@link #getOptions()}) to the mod's options file, each replaced atomically where the file system allows.
      *
      * @throws IOException if a file cannot be read or written, or the shared settings file is not valid
      */
     public void saveSettings() throws IOException {
+        this.writeSettings();
+        this.writeOptions();
+    }
+
+    /**
+     * Saves what changed since the values were read or last saved: the run's settings to their files when they changed, the run's options to
+     * their file when they changed. The engine calls it after each frame of the client and when the run ends. A failed save of a file is tried
+     * again after its values change again.
+     *
+     * @throws IOException if a file cannot be read or written, or the shared settings file is not valid
+     */
+    public void saveChangedSettings() throws IOException {
+        if (this.context.getSettings().getChangeCount() != this.savedSettingsChanges) {
+            this.writeSettings();
+        }
+
+        if (this.options.getChangeCount() != this.savedOptionsChanges) {
+            this.writeOptions();
+        }
+    }
+
+    private void writeSettings() throws IOException {
+        this.savedSettingsChanges = this.context.getSettings().getChangeCount();
+
         try {
             this.settingsStore.write(this.context.getSettings().toSavedValues());
         } catch (SettingValuesException exception) {
             throw Exceptions.newIOException(exception, "The shared settings file is not valid: {0}", exception.getMessage());
         }
+    }
 
+    private void writeOptions() throws IOException {
+        this.savedOptionsChanges = this.options.getChangeCount();
         this.optionsFile.write(this.options.toSavedValues());
     }
 }

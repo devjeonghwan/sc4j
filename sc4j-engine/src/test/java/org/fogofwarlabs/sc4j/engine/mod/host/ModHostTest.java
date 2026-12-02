@@ -6,8 +6,14 @@ import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
+import org.fogofwarlabs.sc4j.manifest.settings.BooleanSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
+import org.fogofwarlabs.sc4j.manifest.settings.StringSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
+import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.testmod.BaseLibrary;
 import org.fogofwarlabs.sc4j.testmod.ExampleMod;
 import org.fogofwarlabs.sc4j.testmod.LayeredMod;
@@ -22,10 +28,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
- * Tests the boot of a mod in the process: the context and run a mod instance gets, its launch and tools through the host, its shutdown, and
- * a mod jar that builds on a required mod jar through layered class loaders.
+ * Tests the boot of a mod in the process: the context and run a mod instance gets, its launch and tools through the host, the launch options
+ * of its client, its shutdown, and a mod jar that builds on a required mod jar through layered class loaders.
  */
 final class ModHostTest {
     private static final @NotNull String MANIFEST = """
@@ -40,6 +47,10 @@ final class ModHostTest {
                                                             {"format": 1, "id": "layered", "name": {"en": "Layered"}, "version": "1.0.0", "engine": "0.1",
                                                              "entry": "%s", "requires": [{"id": "base", "version": "1.2.0"}]}
                                                             """;
+    private static final @NotNull LocalizedText LABEL = LocalizedText.of(Map.of("en", "Option"));
+    private static final @NotNull IntegerSetting FRAMES = new IntegerSetting("frames", LABEL, null, false, null, null, 1, null);
+    private static final @NotNull BooleanSetting HIDDEN = new BooleanSetting("hidden", LABEL, null, false, false, null);
+    private static final @NotNull StringSetting SCREENSHOT = new StringSetting("screenshot", LABEL, null, false, null, null, null);
 
     /**
      * Records what the host hands it and does.
@@ -115,6 +126,42 @@ final class ModHostTest {
 
             Assertions.assertTrue(unknown.getMessage().contains("has no tool export"), unknown.getMessage());
             Assertions.assertTrue(unregistered.getMessage().contains("registered no code"), unregistered.getMessage());
+        }
+    }
+
+    @Test
+    void read_launch_options_should_type_the_client_arguments_of_a_mod_that_declares_launch_options(@TempDir @NotNull Path directory) throws ManifestException,
+                                                                                                                                         ModException,
+                                                                                                                                         IOException,
+                                                                                                                                         SettingValuesException {
+        Mod declaring = new Mod() {
+            @Override
+            public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
+                registration.registerLaunchOptions(SettingsSchema.of(List.of(FRAMES, HIDDEN, SCREENSHOT)));
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+
+        try (ModHost host = TestModHost.open(parseManifest(MANIFEST), declaring, directory)) {
+            SettingValues options = host.readLaunchOptions(List.of("--frames", "120", "--hidden", "--screenshot", "shot.png"));
+            LaunchRequest request = new LaunchRequest.Builder().setOptions(options).build();
+
+            Assertions.assertEquals(120, request.getOptions().get(FRAMES.getKey()));
+            Assertions.assertTrue(request.getOptions().get(HIDDEN.getKey()));
+            Assertions.assertEquals("shot.png", request.getOptions().get(SCREENSHOT.getKey()));
+            Assertions.assertFalse(host.readLaunchOptions(List.of()).get(HIDDEN.getKey()), "an option not given keeps its default");
+            Assertions.assertThrows(ModException.class, () -> host.readLaunchOptions(List.of("--frames", "0")), "a value fails its check");
+            Assertions.assertThrows(ModException.class, () -> host.readLaunchOptions(List.of("--speed", "2")), "no such option");
+            Assertions.assertThrows(ModException.class, () -> host.readLaunchOptions(List.of("--frames")), "an option without its value");
+            Assertions.assertTrue(LaunchRequest.CLIENT.getOptions().getSchema().getDefinitions().isEmpty());
+        }
+
+        try (ModHost host = TestModHost.open(parseManifest(MANIFEST), new RecordingMod(new ArrayList<>()), directory, "--fast")) {
+            Assertions.assertTrue(host.readLaunchOptions(List.of("--fast")).getSchema().getDefinitions().isEmpty(),
+                                  "a mod without launch options reads its arguments itself");
         }
     }
 

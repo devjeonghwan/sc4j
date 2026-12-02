@@ -2564,6 +2564,19 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.Panel extends org.fogofwarla
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin<org.fogofwarlabs.sc4j.engine.client.ui.Panel>> SKIN;
 }
 
+public final class org.fogofwarlabs.sc4j.engine.client.ui.ScaledUiSpace implements org.fogofwarlabs.sc4j.engine.client.ui.UiSpace {
+  public float getHeight();
+  public float getLeft();
+  public float getScaleX();
+  public float getScaleY();
+  public float getTop();
+  public float getWidth();
+  public float toSpaceX(float);
+  public float toSpaceY(float);
+  public org.fogofwarlabs.sc4j.engine.client.ui.ScaledUiSpace(float, float);
+  public void setPlacement(float, float, float, float);
+}
+
 public class org.fogofwarlabs.sc4j.engine.client.ui.ScrollBar extends org.fogofwarlabs.sc4j.engine.client.ui.Widget {
   protected boolean onPressed(float, float);
   protected boolean onReleased(float, float);
@@ -2689,6 +2702,7 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.UiLayer extends org.fogofwar
   public final java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.Widget> getAllWidgets();
   public final org.fogofwarlabs.sc4j.engine.client.ui.LayerController getController();
   public final org.fogofwarlabs.sc4j.engine.client.ui.UiLayer$Placement getPlacement();
+  public final org.fogofwarlabs.sc4j.engine.client.ui.UiSpace findSpace();
   public final org.fogofwarlabs.sc4j.engine.client.ui.Widget findSolidAt(float, float);
   public final org.fogofwarlabs.sc4j.engine.client.ui.Widget getFocused();
   public final org.fogofwarlabs.sc4j.engine.client.ui.Widget getHovered();
@@ -2705,6 +2719,7 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.UiLayer extends org.fogofwar
   public final void setMargin(float);
   public final void setPlacement(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer$Placement);
   public final void setPosition(float, float);
+  public final void setSpace(org.fogofwarlabs.sc4j.engine.client.ui.UiSpace);
   public final void setTheme(org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme);
   public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer(java.lang.String, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, boolean);
   public org.fogofwarlabs.sc4j.engine.client.ui.Widget findWidget(int);
@@ -2736,8 +2751,16 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack {
   public org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack();
   public void close();
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas);
+  public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.UiSpace);
   public void place(float, float);
   public void push(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.ui.UiSpace {
+  public abstract float getHeight();
+  public abstract float getWidth();
+  public abstract float toSpaceX(float);
+  public abstract float toSpaceY(float);
 }
 
 public abstract class org.fogofwarlabs.sc4j.engine.client.ui.Widget {
@@ -2954,6 +2977,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.definition.JsonDialogF
 
 public interface org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactory {
   public abstract org.fogofwarlabs.sc4j.engine.client.ui.Widget createWidget(org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition, org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogBuilder) throws java.io.IOException;
+  public default boolean appliesState();
   public default boolean appliesText();
   public default boolean buildsChildren();
 }

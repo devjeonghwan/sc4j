@@ -28,6 +28,7 @@ final class HostModRegistration implements ModRegistration {
     private final @NotNull Map<@NotNull String, @NotNull HeadlessTask> tasks;
     private ModPlaybackGames.@Nullable Factory games;
     private @NotNull SettingsSchema options;
+    private @NotNull SettingsSchema launchOptions;
 
     private final @NotNull List<byte @NotNull []> identityData;
     private final GameDefinition.@NotNull Builder gameDefinition;
@@ -46,10 +47,11 @@ final class HostModRegistration implements ModRegistration {
     HostModRegistration(@NotNull ModManifest manifest) {
         this.manifest = manifest;
 
-        this.client  = null;
-        this.tasks   = new LinkedHashMap<>();
-        this.games   = null;
-        this.options = SettingsSchema.EMPTY;
+        this.client        = null;
+        this.tasks         = new LinkedHashMap<>();
+        this.games         = null;
+        this.options       = SettingsSchema.EMPTY;
+        this.launchOptions = SettingsSchema.EMPTY;
 
         this.identityData     = new ArrayList<>();
         this.gameDefinition   = new GameDefinition.Builder();
@@ -87,6 +89,13 @@ final class HostModRegistration implements ModRegistration {
      */
     @NotNull SettingsSchema getOptions() {
         return this.options;
+    }
+
+    /**
+     * @return the registered schema of the client's launch options, empty when the mod registered none
+     */
+    @NotNull SettingsSchema getLaunchOptions() {
+        return this.launchOptions;
     }
 
     /**
@@ -218,6 +227,28 @@ final class HostModRegistration implements ModRegistration {
         }
 
         this.options = options;
+    }
+
+    /**
+     * Registers the launch options of the mod's client: typed settings that a run of the client is started with, given as the mod arguments
+     * after {@code --} on the runtime's command line ({@code --<key> <value>}, a {@code boolean} option as a flag;
+     * {@link org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils}), for example a screenshot file or a frame count. The mod
+     * host checks the arguments of a client run against them and the run's launch request carries their values
+     * ({@link LaunchRequest#getOptions()}); arguments that are no option refuse the launch. A mod registers at most one schema; without one
+     * the client reads its arguments itself ({@link ModContext#getArguments()}).
+     *
+     * @param options the schema of the launch options
+     * @throws IllegalStateException if the registration is closed or launch options are already registered
+     */
+    @Override
+    public void registerLaunchOptions(@NotNull SettingsSchema options) {
+        this.requireOpen();
+
+        if (!this.launchOptions.getDefinitions().isEmpty()) {
+            throw Exceptions.newIllegalStateException("The mod already registered its launch options.");
+        }
+
+        this.launchOptions = options;
     }
 
     /**

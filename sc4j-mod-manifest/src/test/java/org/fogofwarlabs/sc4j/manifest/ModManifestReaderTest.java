@@ -3,7 +3,10 @@ package org.fogofwarlabs.sc4j.manifest;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.DirectorySetting;
+import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
@@ -108,6 +111,11 @@ final class ModManifestReaderTest {
 
     private static @NotNull List<@NotNull String> listFolderSubjects(@NotNull String folders) {
         return parseInvalid(createManifestWithFolders(folders)).getProblems().stream().map(ValidationProblem::getSubject).toList();
+    }
+
+    private static @NotNull String createManifestWithEngineDefaults(@NotNull String defaults) {
+        return VALID_MANIFEST.replace("\"website\": \"https://example.org\",",
+                                      "\"website\": \"https://example.org\",\n  \"engineDefaults\": " + defaults + ",");
     }
 
     private static @NotNull String createFolder(@NotNull String id, @NotNull String path) {
@@ -317,6 +325,38 @@ final class ModManifestReaderTest {
                                 listFolderSubjects("[" + createFolder("maps", "maps") + ", " + createFolder("maps", "other") + "]"));
         Assertions.assertEquals(List.of("folders[0].label.en"),
                                 listFolderSubjects("[{\"id\": \"maps\", \"path\": \"maps\", \"label\": {\"en\": \" \"}}]"));
+    }
+
+    @Test
+    void parse_should_give_the_engine_settings_the_defaults_of_the_manifest_without_saving_them() throws ManifestException, SettingValuesException {
+        String defaults = "{\"gameFrameLimit\": 300, \"menuFrameLimit\": 100, \"vsync\": \"off\"}";
+        ModManifest manifest = ModManifestReader.parse(createManifestWithEngineDefaults(defaults).getBytes(StandardCharsets.UTF_8));
+        SettingValues values = SettingValues.ofDefaults(manifest.getEngineSettings());
+        SettingDefinition<Integer> runLimit = manifest.getRunSettings().findDefinition(EngineSettings.GAME_FRAME_LIMIT);
+
+        Assertions.assertEquals(300, values.get(EngineSettings.GAME_FRAME_LIMIT));
+        Assertions.assertEquals(100, values.get(EngineSettings.MENU_FRAME_LIMIT));
+        Assertions.assertEquals("off", values.get(EngineSettings.VSYNC));
+        Assertions.assertEquals(EngineSettings.SCHEMA.getDefinitions().stream().map(SettingDefinition::getName).toList(),
+                                manifest.getEngineSettings().getDefinitions().stream().map(SettingDefinition::getName).toList());
+        Assertions.assertNotNull(runLimit);
+        Assertions.assertEquals(300, runLimit.getDefaultValue(), "the launcher's form and the runtime read the mod's default");
+        Assertions.assertEquals(Map.of(), values.toSavedValues(), "a value equal to its default is not saved");
+
+        values.set(EngineSettings.GAME_FRAME_LIMIT, 0);
+
+        Assertions.assertEquals(Map.of("gameFrameLimit", 0L), values.toSavedValues());
+        Assertions.assertEquals(EngineSettings.SCHEMA, ModManifestReader.parse(VALID_MANIFEST.getBytes(StandardCharsets.UTF_8)).getEngineSettings());
+    }
+
+    @Test
+    void parse_should_reject_engine_defaults_of_unknown_settings_and_values_that_fail_their_checks() {
+        String defaults = "{\"frameRate\": 60, \"gameFrameLimit\": 5000, \"vsync\": \"sometimes\", \"uiScale\": \"big\"}";
+        List<String> subjects = parseInvalid(createManifestWithEngineDefaults(defaults)).getProblems().stream().map(ValidationProblem::getSubject).toList();
+
+        Assertions.assertEquals(List.of("engineDefaults.frameRate", "engineDefaults.gameFrameLimit", "engineDefaults.vsync", "engineDefaults.uiScale"),
+                                subjects);
+        Assertions.assertTrue(parseInvalid(createManifestWithEngineDefaults("[]")).hasProblem(ProblemCode.FIELD_TYPE));
     }
 
     @Test

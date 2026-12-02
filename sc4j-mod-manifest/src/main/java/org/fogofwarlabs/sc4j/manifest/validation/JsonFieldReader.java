@@ -80,6 +80,19 @@ public final class JsonFieldReader {
     }
 
     /**
+     * @return the names of the object's fields, in the order the JSON text lists them
+     */
+    public @NotNull List<@NotNull String> getNames() {
+        List<String> names = new ArrayList<>();
+
+        for (Object name : this.object.getNames()) {
+            names.add(String.valueOf(name));
+        }
+
+        return names;
+    }
+
+    /**
      * Checks whether the object has a field, {@code null} counting as absent.
      *
      * @param name the field name

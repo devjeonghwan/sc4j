@@ -20,7 +20,9 @@ import java.io.IOException;
  * one the kind declares; the builder then applies the rest of the definition through the widget's code API: id, name and bounds, for a text
  * widget ({@link TextWidget}) the text and alignment when the definition has them and the hotkey, default and cancel flags, the other common
  * properties ({@link ControlProperties#COMMON}: hidden, disabled) and the children, in a container. A factory that takes the text or the
- * children itself ({@link WidgetFactory#appliesText}, {@link WidgetFactory#buildsChildren}) creates any widget for a control that carries both.
+ * children itself ({@link WidgetFactory#appliesText}, {@link WidgetFactory#buildsChildren}) creates any widget for a control that carries both;
+ * a factory that sets the shown and enabled state itself ({@link WidgetFactory#appliesState}) keeps it from the hidden and disabled
+ * properties.
  * Factories read the context of the builder
  * (for example the client or the game whose dialogs it builds, {@link #requireContext}) and its pictures; lists take their row height from
  * their theme.
@@ -199,8 +201,10 @@ public final class DialogBuilder {
                                                          definition.getId());
         }
 
-        widget.setVisible(!definition.get(ControlProperties.HIDDEN, false));
-        widget.setEnabled(!definition.get(ControlProperties.DISABLED, false));
+        if (!factory.appliesState()) {
+            widget.setVisible(!definition.get(ControlProperties.HIDDEN, false));
+            widget.setEnabled(!definition.get(ControlProperties.DISABLED, false));
+        }
 
         if (definition.getChildren().isEmpty() || factory.buildsChildren()) {
             return widget;

@@ -15,34 +15,38 @@ import java.util.Map;
 /**
  * Defines a {@code keyBindings} setting, declared in code: the keys bound to a game's actions ({@link KeyBindings}). The JSON value is an object
  * of the bound actions' names and the text forms of their key strokes ({@link KeyStroke#toString()}), for example
- * {@code {"scrollLeft": "LEFT", "save": "control+S"}}. Every bound action must be one the setting declares, and no key stroke may be bound to two
- * actions.
+ * {@code {"scrollLeft": "LEFT", "save": "control+S", "attack": "'a'"}}. Every bound action must be one the setting declares. Unless the setting
+ * shares strokes ({@link #isSharingStrokes}), no key stroke may be bound to two actions; a game whose actions belong to different contexts, for
+ * example the command cards of different units, shares them, so one key is bound to an action of each context.
  */
 public final class KeyBindingSetting extends SettingDefinition<KeyBindings> {
     private final @NotNull List<@NotNull String> actions;
+    private final boolean sharingStrokes;
 
     /**
      * Creates a {@link KeyBindingSetting} instance.
      *
-     * @param key          the key of the value in the settings value file
-     * @param label        the label of the form field
-     * @param description  the longer description, or {@code null}
-     * @param required     whether a value (or a default) must exist before the mod runs
-     * @param defaultValue the bindings used when none are saved, or {@code null}
-     * @param message      the localized message a form shows when a check fails, or {@code null} for the generic one
-     * @param actions      the names of the actions that may be bound, in the order a form shows them
+     * @param key            the key of the value in the settings value file
+     * @param label          the label of the form field
+     * @param description    the longer description, or {@code null}
+     * @param required       whether a value (or a default) must exist before the mod runs
+     * @param defaultValue   the bindings used when none are saved, or {@code null}
+     * @param message        the localized message a form shows when a check fails, or {@code null} for the generic one
+     * @param actions        the names of the actions that may be bound, in the order a form shows them
+     * @param sharingStrokes whether one key stroke may be bound to several actions
      * @throws IllegalArgumentException if there is no action or an action repeats
      */
     public KeyBindingSetting(@NotNull String key, @NotNull LocalizedText label, @Nullable LocalizedText description,
                              boolean required, @Nullable KeyBindings defaultValue, @Nullable LocalizedText message,
-                             @NotNull List<@NotNull String> actions) {
+                             @NotNull List<@NotNull String> actions, boolean sharingStrokes) {
         super(SettingKey.of(key, KeyBindings.class), label, description, required, defaultValue, message);
 
         if (actions.isEmpty() || actions.stream().distinct().count() != actions.size()) {
             throw Exceptions.newIllegalArgumentException("The key binding setting {0} needs distinct actions: {1}", key, actions);
         }
 
-        this.actions = List.copyOf(actions);
+        this.actions        = List.copyOf(actions);
+        this.sharingStrokes = sharingStrokes;
     }
 
     /**
@@ -61,6 +65,13 @@ public final class KeyBindingSetting extends SettingDefinition<KeyBindings> {
     }
 
     /**
+     * @return {@code true} if one key stroke may be bound to several actions, {@code false} if each key stroke is bound to one action at most
+     */
+    public boolean isSharingStrokes() {
+        return this.sharingStrokes;
+    }
+
+    /**
      * Creates the same setting with another default value; the schema reader converts the manifest's {@code default} with the setting first.
      *
      * @param defaultValue the value used when none is saved, or {@code null}
@@ -69,7 +80,7 @@ public final class KeyBindingSetting extends SettingDefinition<KeyBindings> {
     @Override
     @NotNull KeyBindingSetting withDefaultValue(@Nullable KeyBindings defaultValue) {
         return new KeyBindingSetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), defaultValue, this.getMessage(),
-                                     this.actions);
+                                     this.actions, this.sharingStrokes);
     }
 
     /**
@@ -135,7 +146,7 @@ public final class KeyBindingSetting extends SettingDefinition<KeyBindings> {
                                          this.actions);
             }
 
-            if (other != null) {
+            if (other != null && !this.sharingStrokes) {
                 problems.addCheckFailure(ProblemCode.VALUE_OPTION, this.getName(), this.getMessage(), "{0} is bound to both {1} and {2}.",
                                          binding.getValue(), other, action);
             }

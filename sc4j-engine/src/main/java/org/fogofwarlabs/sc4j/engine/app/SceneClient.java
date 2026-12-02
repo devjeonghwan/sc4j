@@ -40,10 +40,12 @@ import java.util.function.LongSupplier;
  * switcher and the layer stack of its popups and dialogs) and the frame of its main loop. The interface scale, the volumes and the double-press
  * interval follow the run's engine settings ({@link EngineSettings}), at the start and whenever they change. Each frame ({@link #runFrame})
  * applies the requested scene switch, takes the current scene's frame context for the display's frame limit, updates the music and the scene,
- * lets the scene's {@link FrameRenderer} render its own passes into the frame, and draws the scene and then the layers on the canvas, over a
- * black background for a scene without a renderer; input events go to the layers first, then to the current scene ({@link #handleInput}). A
- * scene that works for longer than a frame, for example a blocking load, presents frames in between with {@link #presentFrame}. A scene asks
- * the client to end with {@link #requestQuit}; the frame that follows is the last.
+ * lets the scene's {@link FrameRenderer} render its own passes into the frame, draws the scene and then the layers on the canvas, over a
+ * black background for a scene without a renderer, and saves the run's settings and options that changed, so a scene only changes them; input
+ * events go to the layers first, then to the current scene ({@link #handleInput}). A
+ * scene that works for longer than a frame, for example a blocking load, presents frames in between with {@link #presentFrame}; a scene with a
+ * draw throttle of its own skips the drawing and the present of a frame with {@link #skipFrame}. A scene asks the client to end with
+ * {@link #requestQuit}; the frame that follows is the last.
  * <p>
  * The window input stamps button presses with the client's input clock ({@link #readInputTime}, the Java virtual machine's monotonic clock
  * unless a scene sets another, {@link #setInputClock}) and pairs them into double presses with the client's detector
@@ -114,6 +116,7 @@ public final class SceneClient implements AutoCloseable {
     private @Nullable UiSurface surface;
     private int width;
     private int height;
+    private boolean frameSkipped;
     private boolean quitRequested;
 
     /**
@@ -180,6 +183,7 @@ public final class SceneClient implements AutoCloseable {
         this.surface       = null;
         this.width         = canvas.getWidth();
         this.height        = canvas.getHeight();
+        this.frameSkipped  = false;
         this.quitRequested = false;
 
         SettingValues settings = run.getContext().getSettings();
@@ -376,6 +380,16 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
+     * Skips the drawing and the present of the frame that runs, for a scene with a draw throttle of its own that called it in its update: the
+     * frame ends after the update ({@link FrameResult#SKIPPED}), the shell presents nothing, polls the window events and runs the next frame at
+     * once, without waiting under the frame limit. The window keeps the last presented frame. The request holds for the running frame only; the
+     * last frame of the client is drawn.
+     */
+    public void skipFrame() {
+        this.frameSkipped = true;
+    }
+
+    /**
      * Reads the input clock: the time the window input stamps a button press with.
      *
      * @return the time in milliseconds of the clock a scene set ({@link #setInputClock}), else of the Java virtual machine's monotonic clock
@@ -406,16 +420,19 @@ public final class SceneClient implements AutoCloseable {
      * Runs one frame: applies the requested scene switch, takes the current scene's frame context for the display's frame limit, updates the
      * scenes and draws them, in the logical units of the framebuffer at the client's display scale, lowered where the scenes or the engine
      * minimum need a larger logical area. The current scene's renderer renders its passes first; without one the canvas draws a black
-     * background under the scene.
+     * background under the scene. A frame whose update skipped it ({@link #skipFrame}) draws nothing. At the end of each frame the run's
+     * settings and options that changed are saved ({@link ModRun#saveChangedSettings}); a failure is logged.
      *
      * @param time              the client time in milliseconds
      * @param framebufferWidth  the framebuffer width in pixels
      * @param framebufferHeight the framebuffer height in pixels
-     * @return {@link FrameResult#LAST} once a scene asked the client to end, {@link FrameResult#PRESENTED} otherwise
+     * @return {@link FrameResult#LAST} once a scene asked the client to end, {@link FrameResult#SKIPPED} if the update skipped the frame,
+     *         {@link FrameResult#PRESENTED} otherwise
      * @throws IOException if a scene cannot read a resource it draws
      */
     public @NotNull FrameResult runFrame(long time, int framebufferWidth, int framebufferHeight) throws IOException {
-        this.time = time;
+        this.time         = time;
+        this.frameSkipped = false;
         this.cursor.setScale(this.displayScale.getWholeScale());
         this.scenes.applyPendingScene(time);
 
@@ -426,7 +443,15 @@ public final class SceneClient implements AutoCloseable {
 
         this.music.update(time);
         this.scenes.update(time);
+
+        if (this.frameSkipped && !this.quitRequested) {
+            this.saveChangedSettings();
+
+            return FrameResult.SKIPPED;
+        }
+
         this.drawFrame(current);
+        this.saveChangedSettings();
 
         return this.quitRequested ? FrameResult.LAST : FrameResult.PRESENTED;
     }
@@ -483,6 +508,14 @@ public final class SceneClient implements AutoCloseable {
             this.layers.draw(this.canvas);
         } finally {
             this.canvas.end();
+        }
+    }
+
+    private void saveChangedSettings() {
+        try {
+            this.run.saveChangedSettings();
+        } catch (IOException exception) {
+            LOGGER.warning("SETTINGS NOT SAVED: {0}", exception.getMessage());
         }
     }
 

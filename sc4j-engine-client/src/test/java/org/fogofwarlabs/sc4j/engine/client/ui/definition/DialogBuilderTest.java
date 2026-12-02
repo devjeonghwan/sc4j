@@ -28,7 +28,8 @@ import java.util.Objects;
 /**
  * Checks that the builder sets widgets up from definitions through their code API, that a game's own control kind reads its own properties
  * without engine changes, that a game's factory takes the text and the children of a control that is neither a text widget nor a container,
- * that handlers bind to built widgets by id and name, and that definitions hold only the properties their kinds declare.
+ * that a game's factory keeps the shown and enabled state of its widget, that handlers bind to built widgets by id and name, and that
+ * definitions hold only the properties their kinds declare.
  */
 final class DialogBuilderTest {
     private static final float ROW_HEIGHT = 12;
@@ -116,6 +117,26 @@ final class DialogBuilderTest {
 
         @Override
         public boolean buildsChildren() {
+            return true;
+        }
+    }
+
+    /**
+     * Creates a game's flagged control: a label shown and disabled by flags of its own, whatever the definition's hidden and disabled properties.
+     */
+    private static final class FlaggedWidgetFactory implements WidgetFactory {
+        @Override
+        public @NotNull Widget createWidget(@NotNull ControlDefinition definition, @NotNull DialogBuilder builder) {
+            Label label = new Label("");
+
+            label.setVisible(true);
+            label.setEnabled(false);
+
+            return label;
+        }
+
+        @Override
+        public boolean appliesState() {
             return true;
         }
     }
@@ -210,6 +231,25 @@ final class DialogBuilderTest {
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> new DialogBuilder(null, plainFactories, null).buildWidget(definition),
                                 "a factory that leaves the text to the builder needs a text widget");
+    }
+
+    @Test
+    void a_game_factory_keeps_the_shown_and_enabled_state_of_its_widget() throws IOException {
+        ControlKind flagged = new ControlKind("flagged", List.of());
+        ControlDefinition hidden = ControlDefinition.builder(flagged).set(ControlProperties.HIDDEN, true).build();
+        ControlDefinition shown = ControlDefinition.builder(ControlKinds.LABEL).set(ControlProperties.DISABLED, true).build();
+        WidgetFactoryRegistry factories = new WidgetFactoryRegistry();
+
+        factories.bind(flagged, new FlaggedWidgetFactory());
+
+        DialogBuilder builder = new DialogBuilder(null, factories, null);
+        Widget flaggedWidget = builder.buildWidget(hidden);
+        Widget plainWidget = builder.buildWidget(shown);
+
+        Assertions.assertTrue(flaggedWidget.isVisible(), "the factory's own flag stays over the hidden property");
+        Assertions.assertFalse(flaggedWidget.isEnabled());
+        Assertions.assertTrue(plainWidget.isVisible());
+        Assertions.assertFalse(plainWidget.isEnabled(), "the builder applies the properties for a factory that leaves the state to it");
     }
 
     @Test

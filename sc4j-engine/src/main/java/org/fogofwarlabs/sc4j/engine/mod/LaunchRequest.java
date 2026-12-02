@@ -1,11 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.mod;
 
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Describes what a mod's run is asked to start: the mod's client on a window or a headless task ({@link HeadlessTask}), a replay to play and a
- * game to join. What the run is given is the separate {@link ModRun}.
+ * Describes what a mod's run is asked to start: the mod's client on a window or a headless task ({@link HeadlessTask}), a replay to play, a
+ * game to join and the values of the launch options the mod declares for its client ({@link ModRegistration#registerLaunchOptions}). What the
+ * run is given is the separate {@link ModRun}.
  */
 public final class LaunchRequest {
     /**
@@ -20,14 +22,16 @@ public final class LaunchRequest {
         private @Nullable String task;
         private @Nullable ReplayRequest replay;
         private @Nullable JoinTarget join;
+        private @NotNull SettingValues options;
 
         /**
-         * Creates a {@link Builder} instance of a run with a window, without replay and game to join.
+         * Creates a {@link Builder} instance of a run with a window, without replay, game to join and launch options.
          */
         public Builder() {
-            this.task   = null;
-            this.replay = null;
-            this.join   = null;
+            this.task    = null;
+            this.replay  = null;
+            this.join    = null;
+            this.options = SettingValues.createEmpty();
         }
 
         /**
@@ -67,12 +71,25 @@ public final class LaunchRequest {
         }
 
         /**
+         * Sets the values of the client's launch options, for example read from the command line by the mod host
+         * ({@link org.fogofwarlabs.sc4j.engine.mod.host.ModHost#readLaunchOptions}).
+         *
+         * @param options the values of the launch options
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setOptions(@NotNull SettingValues options) {
+            this.options = options;
+
+            return this;
+        }
+
+        /**
          * Builds a {@link LaunchRequest} instance with the parts set.
          *
          * @return the created {@link LaunchRequest} instance
          */
         public @NotNull LaunchRequest build() {
-            return new LaunchRequest(this.task, this.replay, this.join);
+            return new LaunchRequest(this.task, this.replay, this.join, this.options);
         }
     }
 
@@ -80,18 +97,21 @@ public final class LaunchRequest {
     private final @Nullable String task;
     private final @Nullable ReplayRequest replay;
     private final @Nullable JoinTarget join;
+    private final @NotNull SettingValues options;
 
     /**
      * Creates a {@link LaunchRequest} instance.
      *
-     * @param task   the name of the headless task to run, or {@code null} for the client
-     * @param replay the replay to play, or {@code null}
-     * @param join   the game to join, or {@code null}
+     * @param task    the name of the headless task to run, or {@code null} for the client
+     * @param replay  the replay to play, or {@code null}
+     * @param join    the game to join, or {@code null}
+     * @param options the values of the client's launch options
      */
-    private LaunchRequest(@Nullable String task, @Nullable ReplayRequest replay, @Nullable JoinTarget join) {
-        this.task   = task;
-        this.replay = replay;
-        this.join   = join;
+    private LaunchRequest(@Nullable String task, @Nullable ReplayRequest replay, @Nullable JoinTarget join, @NotNull SettingValues options) {
+        this.task    = task;
+        this.replay  = replay;
+        this.join    = join;
+        this.options = options;
     }
 
     /**
@@ -120,5 +140,13 @@ public final class LaunchRequest {
      */
     public @Nullable JoinTarget getJoin() {
         return this.join;
+    }
+
+    /**
+     * @return the values of the client's launch options, read by typed key; values of the empty schema when the mod declares none or the run
+     *         is no client run
+     */
+    public @NotNull SettingValues getOptions() {
+        return this.options;
     }
 }

@@ -30,7 +30,7 @@ final class SettingValuesFileTest {
                                                                                     Quality.class);
     private static final @NotNull DecimalSetting SENSITIVITY = new DecimalSetting("input.sensitivity", LABEL, null, false, 1.0, null, 0.25, 4.0);
     private static final @NotNull KeyBindingSetting HOTKEYS = new KeyBindingSetting("input.hotkeys", LABEL, null, false, KeyBindings.EMPTY, null,
-                                                                                    List.of("save", "scrollLeft"));
+                                                                                    List.of("save", "scrollLeft"), false);
     private static final @NotNull ListSetting<String> RECENT_MAPS = new ListSetting<>("maps.recent", LABEL, null, false, List.of(), null,
                                                                                       new StringSetting("map", LABEL, null, false, null, null, null),
                                                                                       0, 2);
@@ -196,5 +196,29 @@ final class SettingValuesFileTest {
 
         Assertions.assertEquals(List.of(ProblemCode.VALUE_TYPE, ProblemCode.VALUE_TYPE),
                                 exception.getResult().getProblems().stream().map(ValidationProblem::getCode).toList());
+    }
+
+    @Test
+    void a_key_binding_setting_that_shares_strokes_binds_one_character_key_to_several_actions(@TempDir @NotNull Path directory) throws IOException,
+                                                                                                                                 SettingValuesException {
+        KeyBindingSetting cards = new KeyBindingSetting("input.cards", LABEL, null, false, KeyBindings.EMPTY, null,
+                                                        List.of("marine.attack", "tank.attack", "tank.siege"), true);
+        SettingsSchema schema = SettingsSchema.of(List.of(cards));
+        SettingValues values = SettingValues.ofDefaults(schema);
+        SettingValuesFile file = new SettingValuesFile(directory.resolve("options.json"));
+        KeyStroke attack = KeyStroke.ofCharacter('a', 0);
+        KeyBindings bindings = KeyBindings.EMPTY.withBinding("marine.attack", attack)
+                                                .withBinding("tank.attack", attack)
+                                                .withBinding("tank.siege", KeyStroke.ofCharacter('o', KeyStroke.SHIFT));
+
+        values.set(cards.getKey(), bindings);
+        file.write(values.toSavedValues());
+
+        SettingValues read = SettingValues.resolve(schema, file.read());
+
+        Assertions.assertTrue(cards.isSharingStrokes());
+        Assertions.assertEquals(bindings, read.get(cards.getKey()));
+        Assertions.assertEquals(Map.of("marine.attack", "'a'", "tank.attack", "'a'", "tank.siege", "shift+'o'"),
+                                read.toSavedValues().get("input.cards"));
     }
 }

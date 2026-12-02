@@ -15,7 +15,7 @@ import java.util.List;
 /**
  * Describes a mod as its manifest {@code sc4j-mod.json} declares it: identity ({@code id}, {@code version}), the engine
  * API version it is built for, the mods it builds on, the entry class, the texts, legal notices and images the launcher shows, the pre-run settings schema, the
- * command line tools and the storage folders the launcher offers to open.
+ * mod's defaults of the engine's settings, the command line tools and the storage folders the launcher offers to open.
  * <p>
  * {@link ModManifestReader} creates instances from a mod jar or from manifest bytes; every field is already validated.
  */
@@ -36,6 +36,7 @@ public final class ModManifest {
     private final @NotNull ModImages images;
 
     private final @NotNull SettingsSchema settings;
+    private final @NotNull SettingsSchema engineSettings;
     private final @NotNull SettingsSchema runSettings;
     private final @NotNull List<@NotNull ModToolEntry> tools;
     private final @NotNull List<@NotNull ModFolder> folders;
@@ -43,28 +44,30 @@ public final class ModManifest {
     /**
      * Creates a {@link ModManifest} instance from validated fields.
      *
-     * @param format       the manifest format
-     * @param id           the mod id: lower case letters, digits and single hyphens; also the mod's folder name
-     * @param version      the mod version
-     * @param engine       the engine API version the mod is built for
-     * @param requirements the mods the mod builds on, in listed order
-     * @param entry        the binary name of the class that implements the engine's mod interface
-     * @param name         the display name
-     * @param description  the display description, or {@code null}
-     * @param authors      the authors, in listed order
-     * @param license      the license text or name, or {@code null}
-     * @param notices      the legal notices, in listed order
-     * @param website      the website address, or {@code null}
-     * @param images       the launcher images
-     * @param settings     the pre-run settings schema
-     * @param tools        the command line tools, in listed order
-     * @param folders      the storage folders the launcher offers to open, in listed order
+     * @param format         the manifest format
+     * @param id             the mod id: lower case letters, digits and single hyphens; also the mod's folder name
+     * @param version        the mod version
+     * @param engine         the engine API version the mod is built for
+     * @param requirements   the mods the mod builds on, in listed order
+     * @param entry          the binary name of the class that implements the engine's mod interface
+     * @param name           the display name
+     * @param description    the display description, or {@code null}
+     * @param authors        the authors, in listed order
+     * @param license        the license text or name, or {@code null}
+     * @param notices        the legal notices, in listed order
+     * @param website        the website address, or {@code null}
+     * @param images         the launcher images
+     * @param settings       the pre-run settings schema
+     * @param engineSettings the engine's settings with the defaults the mod gives them
+     * @param tools          the command line tools, in listed order
+     * @param folders        the storage folders the launcher offers to open, in listed order
      */
     ModManifest(int format, @NotNull String id, @NotNull SemanticVersion version, @NotNull EngineVersion engine,
                 @NotNull List<@NotNull ModRequirement> requirements, @NotNull String entry,
                 @NotNull LocalizedText name, @Nullable LocalizedText description, @NotNull List<@NotNull String> authors,
                 @Nullable String license, @NotNull List<@NotNull LocalizedText> notices, @Nullable String website, @NotNull ModImages images,
-                @NotNull SettingsSchema settings, @NotNull List<@NotNull ModToolEntry> tools, @NotNull List<@NotNull ModFolder> folders) {
+                @NotNull SettingsSchema settings, @NotNull SettingsSchema engineSettings, @NotNull List<@NotNull ModToolEntry> tools,
+                @NotNull List<@NotNull ModFolder> folders) {
         this.format       = format;
         this.id           = id;
         this.version      = version;
@@ -80,10 +83,11 @@ public final class ModManifest {
         this.website     = website;
         this.images      = images;
 
-        this.settings    = settings;
-        this.runSettings = settings.merge(EngineSettings.SCHEMA);
-        this.tools       = List.copyOf(tools);
-        this.folders     = List.copyOf(folders);
+        this.settings       = settings;
+        this.engineSettings = engineSettings;
+        this.runSettings    = settings.merge(engineSettings);
+        this.tools          = List.copyOf(tools);
+        this.folders        = List.copyOf(folders);
     }
 
     /**
@@ -185,8 +189,17 @@ public final class ModManifest {
     }
 
     /**
-     * @return the settings of the mod's runs: the pre-run settings schema ({@code settings}) followed by the engine's settings
-     *         ({@link EngineSettings#SCHEMA}), which the launcher's form shows and the runtime reads
+     * @return the engine's settings ({@link EngineSettings#SCHEMA}) with the defaults the mod gives them ({@code engineDefaults}), for example
+     *         its own frame limits or volumes; the launcher's form starts an unsaved field at them and the runtime uses them while nothing is
+     *         saved
+     */
+    public @NotNull SettingsSchema getEngineSettings() {
+        return this.engineSettings;
+    }
+
+    /**
+     * @return the settings of the mod's runs: the pre-run settings schema ({@code settings}) followed by the engine's settings with the mod's
+     *         defaults ({@link #getEngineSettings()}), which the launcher's form shows and the runtime reads
      */
     public @NotNull SettingsSchema getRunSettings() {
         return this.runSettings;

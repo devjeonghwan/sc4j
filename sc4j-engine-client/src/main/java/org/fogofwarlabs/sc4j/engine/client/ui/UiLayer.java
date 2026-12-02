@@ -24,6 +24,9 @@ import java.util.List;
  * widget with it. Activations, value changes, each widget the pointer moves onto and cancels go to the layer's {@link LayerController}
  * ({@link #getController}), which runs the handlers bound to them. A modal layer takes all pointer input and every key while it is on a stack.
  * <p>
+ * A layer lives on the surface of its stack, or in a coordinate space of its own that a scene's renderer draws it into ({@link #setSpace}),
+ * for example a game's dialogs on a compose target of the game's native resolution.
+ * <p>
  * A game whose layers follow other rules extends this class: {@link #findWidgetAt} chooses the widget a press or the pointer goes to and
  * {@link #isFocusedOnPress} whether a press moves the focus; its own key routing can replace {@link #handleKey} and {@link #handleCharacter}.
  * Widgets are addressed as objects; {@link #findWidget(int)} and {@link #findWidget(String)} find one by id or name, for content that names
@@ -58,6 +61,7 @@ public class UiLayer extends Container {
     private final boolean modal;
     private @NotNull Placement placement;
     private float margin;
+    private @Nullable UiSpace space;
 
     private final @NotNull LayerController controller;
     private final @NotNull KeyRouter keys;
@@ -80,6 +84,7 @@ public class UiLayer extends Container {
         this.modal     = modal;
         this.placement = Placement.FIXED;
         this.margin    = 0;
+        this.space     = null;
 
         this.controller = new LayerController(this);
         this.keys       = new KeyRouter(this);
@@ -130,6 +135,24 @@ public class UiLayer extends Container {
      */
     public final void setMargin(float margin) {
         this.margin = margin;
+    }
+
+    /**
+     * @return the coordinate space the layer lives in, or {@code null} if it lives on the surface of its stack
+     */
+    public final @Nullable UiSpace findSpace() {
+        return this.space;
+    }
+
+    /**
+     * Sets the coordinate space the layer lives in: on a stack it is placed in the space's size, receives the pointer positions mapped into the
+     * space, and is drawn by the renderer of the space ({@link UiLayerStack#draw(Canvas, UiSpace)}) instead of with the surface's layers. The
+     * stack places it anew at its next placement.
+     *
+     * @param space the space, or {@code null} for the surface of the stack
+     */
+    public final void setSpace(@Nullable UiSpace space) {
+        this.space = space;
     }
 
     /**

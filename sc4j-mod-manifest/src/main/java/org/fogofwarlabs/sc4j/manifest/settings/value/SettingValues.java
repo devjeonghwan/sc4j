@@ -16,7 +16,9 @@ import java.util.Map;
 /**
  * Holds the validated, typed values of a group of settings ({@link SettingsSchema}): the saved values with the defaults of the settings that
  * have none. A value is read and changed by its typed key ({@link SettingKey}); a change passes the setting's checks first and reaches the
- * listeners. {@link #toSavedValues} gives the values in the form of a settings value file. The values are used on one thread.
+ * listeners. {@link #toSavedValues} gives the values in the form of a settings value file, without the values equal to their defaults. Each
+ * change of the values the file would keep counts ({@link #getChangeCount}), so whoever saves them knows whether they changed since. The
+ * values are used on one thread.
  */
 public final class SettingValues {
     /**
@@ -71,6 +73,15 @@ public final class SettingValues {
         return resolve(schema, Map.of());
     }
 
+    /**
+     * Creates a {@link SettingValues} instance of the schema without settings ({@link SettingsSchema#EMPTY}), for a group that holds no value.
+     *
+     * @return the created {@link SettingValues} instance
+     */
+    public static @NotNull SettingValues createEmpty() {
+        return new SettingValues(SettingsSchema.EMPTY, new LinkedHashMap<>());
+    }
+
     private static <T> @NotNull Object toJson(@NotNull SettingDefinition<T> definition, @NotNull Object value) {
         return definition.toJson(definition.cast(value));
     }
@@ -80,6 +91,8 @@ public final class SettingValues {
     private final @NotNull Map<@NotNull String, @NotNull Object> values;
 
     private final @NotNull List<@NotNull Listener> listeners;
+
+    private long changeCount;
 
     /**
      * Creates a {@link SettingValues} instance.
@@ -92,6 +105,8 @@ public final class SettingValues {
         this.values = values;
 
         this.listeners = new ArrayList<>();
+
+        this.changeCount = 0;
     }
 
     /**
@@ -99,6 +114,13 @@ public final class SettingValues {
      */
     public @NotNull SettingsSchema getSchema() {
         return this.schema;
+    }
+
+    /**
+     * @return the number of changes of the values since they were created; a caller that saves them compares it with the count at its last save
+     */
+    public long getChangeCount() {
+        return this.changeCount;
     }
 
     /**
@@ -181,6 +203,8 @@ public final class SettingValues {
             return;
         }
 
+        this.changeCount++;
+
         for (Listener listener : List.copyOf(this.listeners)) {
             listener.onChanged(key);
         }
@@ -205,7 +229,9 @@ public final class SettingValues {
     }
 
     /**
-     * Returns the values as the settings value file stores them ({@link SettingValuesFile#write}).
+     * Returns the values as the settings value file stores them ({@link SettingValuesFile#write}). A value equal to its setting's default is
+     * left out, so the setting follows its default, also a default a later version gives it; the value of a shared setting
+     * ({@link SettingDefinition#getSharedName}) is kept, as other mods read it.
      *
      * @return the JSON values by name, in schema order
      */
@@ -215,7 +241,7 @@ public final class SettingValues {
         for (SettingDefinition<?> definition : this.schema.getDefinitions()) {
             Object value = this.values.get(definition.getName());
 
-            if (value != null) {
+            if (value != null && (definition.getSharedName() != null || !value.equals(definition.getDefaultValue()))) {
                 savedValues.put(definition.getName(), toJson(definition, value));
             }
         }

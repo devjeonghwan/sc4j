@@ -29,8 +29,9 @@ import java.io.IOException;
  * {@link SceneClient} and runs the frames on the {@link ClientHost} until the window is closed or a scene asks the client to end; then it
  * closes the scenes, the cursor surface, the audio, the canvas, the display and the host in reverse order. Each frame hands the polled input to
  * the scenes, runs the client's frame on the framebuffer and presents it, at the vertical sync and under the frame limit in effect
- * ({@link ClientDisplay#getAppliedVsync}, {@link ClientDisplay#getAppliedFrameLimit}). A scene that works for longer than a frame presents
- * frames of its own in between ({@link SceneClient#presentFrame}).
+ * ({@link ClientDisplay#getAppliedVsync}, {@link ClientDisplay#getAppliedFrameLimit}); a frame the scene skipped
+ * ({@link SceneClient#skipFrame}) is neither presented nor paced, so the next frame polls the window events and runs at once. A scene that works
+ * for longer than a frame presents frames of its own in between ({@link SceneClient#presentFrame}).
  * <p>
  * The client's display scale is the window's content scale (read every frame, so it follows the window to another monitor) times the
  * interface scale of the settings.
@@ -129,7 +130,8 @@ public final class ClientShell implements HostApplication {
     /**
      * Runs one frame: input, simulation, drawing and presenting.
      * <p>
-     * The window events were polled before; the client runs its frame on the framebuffer, which the window presents. While the window has
+     * The window events were polled before; the client runs its frame on the framebuffer, which the window presents unless the scene skipped
+     * the frame ({@link SceneClient#skipFrame}). While the window has
      * no framebuffer (minimized) the frame waits for window events and draws nothing.
      *
      * @return what the frame did
@@ -152,7 +154,9 @@ public final class ClientShell implements HostApplication {
 
         FrameResult result = this.client.runFrame(Math.round(this.host.getTime() * MILLISECONDS_PER_SECOND), width, height);
 
-        window.present();
+        if (result.isPresented()) {
+            window.present();
+        }
 
         if (result == FrameResult.LAST) {
             window.requestClose();

@@ -19,10 +19,13 @@ import org.fogofwarlabs.sc4j.engine.client.render.RenderPass;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
+import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -36,12 +39,14 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Tests the scene flow of an engine-only client without a window: the first scene from the mod's factory, input to the top scene, a requested
  * switch at the next frame, the last frame after a quit request and the scenes closed at the end, the logical units of pointer input at a
  * display scale, lowered until the scene and the engine minimum fit, a scene's own render passes and the frames it presents during a load, the
- * frame limit of the scene's context and the display overrides that leave the saved settings, and the input timing.
+ * frame limit of the scene's context and the display overrides that leave the saved settings, the input timing, a frame a scene skips, and the
+ * settings the engine saves after a frame and at the end of the run.
  */
 final class SceneClientTest {
     private static final int RED = 0xFF0000FF;
@@ -59,6 +64,7 @@ final class SceneClientTest {
     private static final int DOUBLE_PRESS_INTERVAL = 300;
     private static final long INPUT_TIME = 1234;
     private static final int LOADING_STEPS = 2;
+    private static final int MUSIC_VOLUME = 30;
     private static final @NotNull HeadlessPlatform PLATFORM = new HeadlessPlatform();
 
     /**
@@ -211,6 +217,49 @@ final class SceneClientTest {
                 } catch (IOException exception) {
                     throw Exceptions.newUncheckedIOException(exception);
                 }
+            }
+        }
+
+        @Override
+        public void draw(@NotNull Canvas surface) {
+            this.events.add("draw");
+        }
+
+        @Override
+        public void close() {
+        }
+    }
+
+    /**
+     * Records its updates and draws, and skips the drawing and the present of every second frame, as a scene with a draw throttle of its own.
+     */
+    private static final class ThrottledScene implements ClientScene {
+        private final @NotNull List<@NotNull String> events;
+
+        private @Nullable SceneClient client;
+        private int updates;
+
+        private ThrottledScene(@NotNull List<@NotNull String> events) {
+            this.events = events;
+
+            this.client  = null;
+            this.updates = 0;
+        }
+
+        @Override
+        public void open(@NotNull SceneClient context) {
+            this.client = context;
+        }
+
+        @Override
+        public void update(long time) {
+            SceneClient current = this.client;
+
+            this.updates++;
+            this.events.add("update " + time);
+
+            if (current != null && this.updates % 2 == 0) {
+                current.skipFrame();
             }
         }
 
@@ -444,5 +493,62 @@ final class SceneClientTest {
             Assertions.assertEquals(VsyncMode.ADAPTIVE, window.getVsync());
             Assertions.assertEquals(GAME_FRAME_LIMIT, display.getAppliedFrameLimit());
         }
+    }
+
+    @Test
+    void a_scene_skips_the_drawing_and_the_present_of_a_frame_but_not_of_the_last_frame(@TempDir @NotNull Path storage) throws ManifestException,
+                                                                                                                             ModException,
+                                                                                                                             IOException {
+        List<String> events = new ArrayList<>();
+        ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+            client.start(started -> new ThrottledScene(events));
+
+            Assertions.assertEquals(FrameResult.PRESENTED, client.runFrame(FRAME_TIME, LOGICAL_WIDTH, LOGICAL_HEIGHT));
+            Assertions.assertEquals(FrameResult.SKIPPED, client.runFrame(FRAME_TIME * 2, LOGICAL_WIDTH, LOGICAL_HEIGHT));
+            Assertions.assertEquals(FrameResult.PRESENTED, client.runFrame(FRAME_TIME * 3, LOGICAL_WIDTH, LOGICAL_HEIGHT));
+
+            client.requestQuit();
+
+            Assertions.assertEquals(FrameResult.LAST, client.runFrame(FRAME_TIME * 4, LOGICAL_WIDTH, LOGICAL_HEIGHT));
+        }
+
+        Assertions.assertEquals(List.of("update 16", "draw", "update 32", "update 48", "draw", "update 64", "draw"), events);
+    }
+
+    @Test
+    void the_engine_saves_the_changed_settings_after_a_frame_and_at_the_end_of_the_run(@TempDir @NotNull Path storage) throws ManifestException,
+                                                                                                                             ModException,
+                                                                                                                             IOException,
+                                                                                                                             SettingValuesException {
+        ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+        SettingValuesFile file;
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+            ModRun run = host.getRun();
+            SettingValues settings = run.getContext().getSettings();
+
+            file = new SettingValuesFile(run.getContext().getFiles().getSettingsFile());
+            client.start(started -> new RecordingScene("menu", RED, new ArrayList<>()));
+            client.runFrame(FRAME_TIME, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+            Assertions.assertFalse(run.hasUnsavedSettings());
+
+            settings.set(EngineSettings.UI_SCALE, 150);
+
+            Assertions.assertTrue(run.hasUnsavedSettings());
+
+            client.runFrame(FRAME_TIME * 2, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+            Assertions.assertFalse(run.hasUnsavedSettings());
+            Assertions.assertEquals(Map.of("uiScale", 150L), file.read(), "the values at their defaults are not saved");
+
+            settings.set(EngineSettings.MUSIC_VOLUME, MUSIC_VOLUME);
+        }
+
+        Assertions.assertEquals(Map.of("uiScale", 150L, "musicVolume", (long) MUSIC_VOLUME), file.read(), "the mod host saves the last change");
     }
 }

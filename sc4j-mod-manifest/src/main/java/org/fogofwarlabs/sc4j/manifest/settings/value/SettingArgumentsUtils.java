@@ -1,0 +1,192 @@
+package org.fogofwarlabs.sc4j.manifest.settings.value;
+
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.manifest.settings.ListSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingType;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
+import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
+import org.fogofwarlabs.sc4j.manifest.validation.ValidationResult;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Reads and writes the values of a settings schema as command line arguments, for example the launch options a mod's client declares: each
+ * setting is the option {@code --<key>} followed by its value as text. A {@code boolean} setting is a flag: {@code --<key>} alone is
+ * {@code true}, an explicit {@code true} or {@code false} after it is read as its value. A list setting is given once per element. Integers and
+ * decimal numbers are read as numbers; every other type as its text. Key bindings have no command line form.
+ */
+public final class SettingArgumentsUtils {
+    private static final @NotNull String OPTION_PREFIX = "--";
+    private static final @NotNull String TRUE_TEXT = "true";
+    private static final @NotNull String FALSE_TEXT = "false";
+    private static final @NotNull Set<@NotNull String> BOOLEAN_TEXTS = Set.of(TRUE_TEXT, FALSE_TEXT);
+    private static final @NotNull String ARGUMENTS_SUBJECT = "arguments";
+
+    /**
+     * Parses command line arguments into the values of a schema, in the form of a settings value file; {@link SettingValues#resolve} then checks
+     * and types them.
+     *
+     * @param schema    the schema of the options
+     * @param arguments the arguments, each option followed by its value
+     * @return the parsed values by setting key, in the order the arguments give them
+     * @throws SettingValuesException if an argument is no option of the schema, an option without a flag has no value, an option that is no
+     *                                list repeats, or an option has no command line form
+     */
+    public static @NotNull Map<@NotNull String, @NotNull Object> parse(@NotNull SettingsSchema schema, @NotNull List<@NotNull String> arguments) throws SettingValuesException {
+        ValidationResult.Builder problems = new ValidationResult.Builder();
+        Map<String, Object> values = new LinkedHashMap<>();
+        int index = 0;
+
+        while (index < arguments.size()) {
+            String argument = arguments.get(index);
+            SettingDefinition<?> definition = argument.startsWith(OPTION_PREFIX)
+                                              ? schema.findDefinition(argument.substring(OPTION_PREFIX.length()))
+                                              : null;
+            String next = index + 1 < arguments.size() ? arguments.get(index + 1) : null;
+
+            index++;
+
+            if (definition == null) {
+                problems.add(ProblemCode.VALUES_SYNTAX, ARGUMENTS_SUBJECT, "{0} is not one of the options {1}.", argument,
+                             schema.getDefinitions().stream().map(SettingDefinition::getName).toList());
+
+                continue;
+            }
+
+            String name = definition.getName();
+            SettingType type = definition.getType();
+
+            if (type == SettingType.KEY_BINDINGS) {
+                problems.add(ProblemCode.VALUES_SYNTAX, name, "The option {0} has no command line form.", argument);
+
+                continue;
+            }
+
+            if (type == SettingType.BOOLEAN && next != null && BOOLEAN_TEXTS.contains(next)) {
+                index++;
+                addValue(values, definition, Boolean.valueOf(next), problems);
+
+                continue;
+            }
+
+            if (type == SettingType.BOOLEAN) {
+                addValue(values, definition, Boolean.TRUE, problems);
+
+                continue;
+            }
+
+            if (next == null) {
+                problems.add(ProblemCode.VALUES_SYNTAX, name, "The option {0} needs a value.", argument);
+
+                continue;
+            }
+
+            index++;
+            addValue(values, definition, toJson(definition, next), problems);
+        }
+
+        if (!problems.isValid()) {
+            throw new SettingValuesException(problems.build());
+        }
+
+        return values;
+    }
+
+    /**
+     * Writes values of a schema as command line arguments that {@link #parse} reads back, in schema order.
+     *
+     * @param schema      the schema of the options
+     * @param savedValues the values by setting key in the form of a settings value file ({@link SettingValues#toSavedValues()})
+     * @return the arguments
+     * @throws IllegalArgumentException if a value belongs to a setting without command line form
+     */
+    public static @NotNull List<@NotNull String> toArguments(@NotNull SettingsSchema schema, @NotNull Map<@NotNull String, ?> savedValues) {
+        List<String> arguments = new ArrayList<>();
+
+        for (SettingDefinition<?> definition : schema.getDefinitions()) {
+            String option = OPTION_PREFIX + definition.getName();
+            Object value = savedValues.get(definition.getName());
+
+            if (value == null) {
+                continue;
+            }
+
+            switch (definition.getType()) {
+                case KEY_BINDINGS -> throw Exceptions.newIllegalArgumentException("The option {0} has no command line form.", option);
+                case BOOLEAN -> {
+                    arguments.add(option);
+
+                    if (Boolean.FALSE.equals(value)) {
+                        arguments.add(FALSE_TEXT);
+                    }
+                }
+                case LIST -> {
+                    for (Object element : (List<?>) value) {
+                        arguments.add(option);
+                        arguments.add(String.valueOf(element));
+                    }
+                }
+                default -> {
+                    arguments.add(option);
+                    arguments.add(String.valueOf(value));
+                }
+            }
+        }
+
+        return arguments;
+    }
+
+    /**
+     * Adds a parsed value: an element to a list setting's values, else the setting's value, which may not repeat.
+     */
+    private static void addValue(@NotNull Map<@NotNull String, @NotNull Object> values, @NotNull SettingDefinition<?> definition,
+                                 @NotNull Object value, @NotNull ValidationResult.Builder problems) {
+        String name = definition.getName();
+
+        if (definition.getType() == SettingType.LIST) {
+            List<Object> elements = new ArrayList<>();
+            Object previous = values.get(name);
+
+            if (previous instanceof List<?> previousElements) {
+                elements.addAll(previousElements);
+            }
+
+            elements.add(value);
+            values.put(name, elements);
+
+            return;
+        }
+
+        if (values.putIfAbsent(name, value) != null) {
+            problems.add(ProblemCode.VALUES_SYNTAX, name, "The option --{0} is given twice.", name);
+        }
+    }
+
+    /**
+     * Converts the text of an option's value to the form of a settings value file: a number for an integer or decimal setting (the text itself
+     * when it is no number, which the setting's check then refuses), the text otherwise; a list setting converts with its element's type.
+     */
+    private static @NotNull Object toJson(@NotNull SettingDefinition<?> definition, @NotNull String text) {
+        SettingDefinition<?> valueDefinition = definition instanceof ListSetting<?> list ? list.getElement() : definition;
+
+        try {
+            return switch (valueDefinition.getType()) {
+                case INTEGER -> Long.parseLong(text);
+                case DECIMAL -> Double.parseDouble(text);
+                case BOOLEAN -> BOOLEAN_TEXTS.contains(text) ? Boolean.valueOf(text) : text;
+                default -> text;
+            };
+        } catch (NumberFormatException exception) {
+            return text;
+        }
+    }
+
+    private SettingArgumentsUtils() {
+    }
+}

@@ -18,11 +18,14 @@ import org.fogofwarlabs.sc4j.engine.client.command.TargetPicker;
 import org.fogofwarlabs.sc4j.engine.client.command.TrainAction;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
+import org.fogofwarlabs.sc4j.engine.client.cursor.CursorController;
+import org.fogofwarlabs.sc4j.engine.client.cursor.HeadlessCursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.hud.CommandButton;
 import org.fogofwarlabs.sc4j.engine.client.hud.CommandCard;
 import org.fogofwarlabs.sc4j.engine.client.hud.ConsolePlate;
+import org.fogofwarlabs.sc4j.engine.client.hud.HudArea;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudLayer;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudLayout;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudListener;
@@ -30,6 +33,7 @@ import org.fogofwarlabs.sc4j.engine.client.hud.HudPart;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudStyles;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudTexts;
 import org.fogofwarlabs.sc4j.engine.client.hud.Minimap;
+import org.fogofwarlabs.sc4j.engine.client.hud.MinimapDisplay;
 import org.fogofwarlabs.sc4j.engine.client.hud.QueueDisplay;
 import org.fogofwarlabs.sc4j.engine.client.hud.SelectionPanel;
 import org.fogofwarlabs.sc4j.engine.client.hud.StandardHudLayout;
@@ -73,6 +77,7 @@ import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.simulation.LocalInputs;
+import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -618,6 +623,47 @@ final class GameScreenTest {
     }
 
     /**
+     * Fills the minimap role with a part the game's own renderer draws: a {@link HudArea} that picks one world position; counts the time the
+     * screen moves on.
+     */
+    private static final class GameMinimap implements MinimapDisplay {
+        private final @NotNull HudArea area;
+
+        private long milliseconds;
+
+        private GameMinimap() {
+            this.area = new HudArea();
+
+            this.milliseconds = 0;
+        }
+
+        @Override
+        public @NotNull Widget getWidget() {
+            return this.area;
+        }
+
+        @Override
+        public float getMapAspect() {
+            return 1;
+        }
+
+        @Override
+        public void update(long milliseconds) {
+            this.milliseconds += milliseconds;
+        }
+
+        @Override
+        public void addPing(int worldX, int worldY, int color) {
+            // The test shows no pings.
+        }
+
+        @Override
+        public @Nullable CommandTarget pick(float x, float y) {
+            return CommandTarget.at(GAME_PICK_X, GAME_PICK_Y);
+        }
+    }
+
+    /**
      * Answers a method of a forwarding view itself.
      */
     @FunctionalInterface
@@ -738,6 +784,17 @@ final class GameScreenTest {
 
                     return route;
                 })
+                .build();
+    }
+
+    /**
+     * Creates a screen of the engine parts on a camera the game created with its session.
+     */
+    private static @NotNull GameScreen createScreenOnCamera(@NotNull SkirmishSessionScenario skirmish, @NotNull Canvas canvas,
+                                                            @NotNull BitmapFont font, @NotNull Camera camera) {
+        return new GameScreen.Builder(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), font, new SquareProjection(),
+                                      type -> type.getId().getName(), Locale.ENGLISH)
+                .setCamera(camera)
                 .build();
     }
 
@@ -1459,6 +1516,110 @@ final class GameScreenTest {
             Assertions.assertEquals(1, layer.themeCount, "the screen themes the game's world view");
             Assertions.assertFalse(screen.getWorldView().getLayers().contains(screen.getPlacement()));
             Assertions.assertEquals(3, routed.get(), "the game's route hands its own handler the press, the release and the key");
+        }
+    }
+
+    @Test
+    void a_game_builds_the_screen_on_a_camera_of_its_own_that_outlives_the_screen() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        GameView view = skirmish.getView();
+        ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+        Camera camera = new Camera(new SquareProjection(), view.getMapWidth(), view.getMapHeight());
+
+        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES)) {
+            try (GameScreen screen = createScreenOnCamera(skirmish, canvas, font, camera)) {
+                screen.layOut(WIDTH, HEIGHT);
+                camera.moveTo(camera.getMaximumX(), camera.getMaximumY());
+
+                Assertions.assertSame(camera, screen.getCamera());
+                Assertions.assertSame(camera, screen.getCameraDriver().getCamera(), "the engine driver moves the game's camera");
+                Assertions.assertEquals(WIDTH, camera.getScreenWidth(), "the layout gives the game's camera the screen size");
+                Assertions.assertEquals(HEIGHT, camera.getScreenHeight());
+                Assertions.assertEquals(screen.getHud().getViewInsetBottom(), camera.getViewInsetBottom(), "and the edges the HUD covers");
+                Assertions.assertTrue(camera.getViewInsetBottom() > 0);
+            }
+
+            float x = camera.getX();
+            float y = camera.getY();
+
+            try (GameScreen screen = createScreenOnCamera(skirmish, canvas, font, camera)) {
+                Assertions.assertSame(camera, screen.getCamera());
+                Assertions.assertEquals(x, camera.getX(), "the next screen goes on from where the camera stood");
+                Assertions.assertEquals(y, camera.getY());
+            }
+        }
+    }
+
+    @Test
+    void a_hud_part_the_games_renderer_draws_is_laid_out_found_and_picked_like_the_engine_parts() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+        GameMinimap minimap = new GameMinimap();
+        Widget area = minimap.getWidget();
+
+        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+             GameScreen screen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), font)) {
+            Camera camera = screen.getCamera();
+
+            screen.getHud().setMinimapDisplay(minimap);
+            screen.layOut(WIDTH, HEIGHT);
+            screen.update(KEY_SCROLL_MILLISECONDS);
+
+            float centerX = area.getLeft() + area.getWidth() / 2;
+            float centerY = area.getTop() + area.getHeight() / 2;
+            CommandTarget target = screen.pick(centerX, centerY);
+
+            Assertions.assertTrue(area.isShown(), "the engine layout places the game's part");
+            Assertions.assertTrue(area.getWidth() > 0);
+            Assertions.assertTrue(area.getHeight() > 0);
+            Assertions.assertEquals(WIDTH, camera.getScreenWidth(), "the layout step runs without drawing");
+            Assertions.assertEquals(screen.getHud().getViewInsetBottom(), camera.getViewInsetBottom());
+            Assertions.assertTrue(screen.getStandardCursorResolver().isOverHud(centerX, centerY), "the pointer over the part is over the HUD");
+            Assertions.assertNotNull(target);
+            Assertions.assertEquals(GAME_PICK_X, target.getX(), "the screen picks through the game's part");
+            Assertions.assertEquals(GAME_PICK_Y, target.getY());
+            Assertions.assertEquals(KEY_SCROLL_MILLISECONDS, minimap.milliseconds, "the screen moves the part's time on");
+        }
+    }
+
+    @Test
+    void a_game_runs_the_update_steps_in_an_order_of_its_own_and_the_update_runs_them_in_the_default_order() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+        TickEffects effects = skirmish.getSession().getSimulation().getEffects();
+        CursorController cursor = new CursorController(new HeadlessCursorSurface());
+        CursorContext gather = CursorContext.of("gather", CursorContext.TARGET);
+        List<Integer> heard = new ArrayList<>();
+
+        skirmish.runTicks(TICKS);
+
+        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+             GameScreen screen = createScreenOfGameParts(skirmish, canvas, font)) {
+            GameCameraDriver driver = Assertions.assertInstanceOf(GameCameraDriver.class, screen.getCameraDriver());
+            GameNotices notices = Assertions.assertInstanceOf(GameNotices.class, screen.getNotices());
+
+            effects.submit(TICKS, screen, "first", () -> heard.add(notices.updates));
+            screen.setCursor(cursor);
+            screen.setCursorResolver(() -> gather);
+            screen.updateParts(0, GAME_INTERFACE_TICKS);
+
+            Assertions.assertEquals(GAME_INTERFACE_TICKS, driver.ticks);
+            Assertions.assertEquals(1, notices.updates, "the parts step updates the parts");
+            Assertions.assertTrue(heard.isEmpty(), "and plays no effect");
+            Assertions.assertNotSame(gather, cursor.getContext(), "nor shows the cursor");
+
+            screen.playEffects();
+            screen.updateCursor();
+
+            Assertions.assertEquals(List.of(1), heard, "the game plays the effects after the parts");
+            Assertions.assertSame(gather, cursor.getContext());
+
+            effects.submit(TICKS, screen, "second", () -> heard.add(notices.updates));
+            screen.update(0, 0);
+
+            Assertions.assertEquals(List.of(1, 1), heard, "the update plays the effects before it updates the parts");
+            Assertions.assertEquals(2, notices.updates);
+            Assertions.assertThrows(IllegalArgumentException.class, () -> screen.updateParts(0, -1));
         }
     }
 }

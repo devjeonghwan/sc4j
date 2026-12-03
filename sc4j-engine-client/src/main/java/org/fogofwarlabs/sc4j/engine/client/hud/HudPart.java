@@ -8,7 +8,8 @@ import org.jetbrains.annotations.NotNull;
  * {@link SelectionDisplay}, {@link CommandDisplay}, {@link QueueDisplay}, {@link ReplayControls}, {@link MessageDisplay}; the console plate is a
  * plain part). A {@link HudLayer} holds one part per role and draws and routes the part's widget; its {@link HudLayout} places the widget. The
  * engine widgets are the default parts and are their own widgets; a game fills a role with a widget of its own, or with an object that shows
- * itself through a widget it holds.
+ * itself through a widget it holds. A part that the game's own renderer draws holds a {@link HudArea}: the HUD places, finds and routes it like
+ * the other widgets and draws nothing there.
  */
 public interface HudPart {
     /**

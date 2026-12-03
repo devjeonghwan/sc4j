@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.client.host.FrameResult;
 import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.fogofwarlabs.sc4j.engine.client.host.VsyncMode;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.input.InputHandler;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessHostWindow;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
@@ -28,11 +29,15 @@ import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
+import org.fogofwarlabs.sc4j.manifest.settings.BooleanSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile;
+import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -53,8 +58,8 @@ import java.util.Map;
  * switch at the next frame, the last frame after a quit request and the scenes closed at the end, the logical units of pointer input at a
  * display scale, lowered until the scene and the engine minimum fit, a scene's own render passes and the frames it presents during a load, the
  * frame limit of the scene's context and the display overrides that leave the saved settings, the input timing, a frame a scene skips, the
- * settings the engine saves after a frame and at the end of the run, and the input method's composition and the dropped files the client hands
- * to what takes them.
+ * settings the engine saves after a frame and at the end of the run, the input method's composition and the dropped files the client hands
+ * to what takes them, the client-wide input handlers before the layers and the scenes, and the buses bound to volumes of other value sets.
  */
 final class SceneClientTest {
     private static final int RED = 0xFF0000FF;
@@ -80,6 +85,10 @@ final class SceneClientTest {
     private static final float HALF_FADE = 0.5f;
     private static final int TEXT_LIMIT = 16;
     private static final float TEXT_INPUT_SIZE = 40;
+    private static final int OPTION_VOLUME_DEFAULT = 70;
+    private static final int CHANGED_OPTION_VOLUME = 40;
+    private static final @NotNull SettingKey<Integer> OPTION_VOLUME = SettingKey.of("musicVolume", Integer.class);
+    private static final @NotNull SettingKey<Boolean> OPTION_ENABLED = SettingKey.of("music", Boolean.class);
     /**
      * A composed Hangul syllable.
      */
@@ -349,6 +358,28 @@ final class SceneClientTest {
         @Override
         public void close() {
         }
+    }
+
+    /**
+     * Creates the in-game options of a run: a music volume and its on/off switch, on by default.
+     */
+    private static @NotNull SettingValues createOptions() throws SettingValuesException {
+        return SettingValues.ofDefaults(SettingsSchema.of(List.of(
+                new IntegerSetting(OPTION_VOLUME.getName(), LocalizedText.of(Map.of("en", "Music volume")), null, false, OPTION_VOLUME_DEFAULT, null,
+                                   0, FULL_VOLUME),
+                new BooleanSetting(OPTION_ENABLED.getName(), LocalizedText.of(Map.of("en", "Music")), null, false, true, null)
+        )));
+    }
+
+    /**
+     * Creates a client-wide input handler that records the keys it sees and takes those of one key.
+     */
+    private static @NotNull InputHandler createHandler(@NotNull List<@NotNull String> events, @NotNull String name, @Nullable Key taken) {
+        return event -> {
+            events.add(name + " " + event.getKey());
+
+            return taken != null && event.getKey() == taken;
+        };
     }
 
     @Test
@@ -740,5 +771,79 @@ final class SceneClientTest {
         Assertions.assertFalse(method.isEnabled(), "the closed client disables text input");
         Assertions.assertEquals(List.of("changed " + COMPOSED, "changed " + COMPOSED, "committed " + COMPOSED, "canceled",
                                         "dropped [game.rep] at " + (int) POINTER_X + "," + (int) POINTER_Y), events);
+    }
+
+    @Test
+    void input_handlers_see_every_event_before_the_layers_and_the_scenes_across_scene_switches(@TempDir @NotNull Path storage) throws ModException,
+                                                                                                                                      IOException {
+        List<String> events = new ArrayList<>();
+        RecordingScene menu = new RecordingScene("menu", RED, events);
+        RecordingScene game = new RecordingScene("game", BLUE, events);
+        ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+        InputHandler recorder = createHandler(events, "recorder", null);
+        InputHandler hotkeys = createHandler(events, "hotkeys", Key.ESCAPE);
+        InputEvent enter = InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ENTER, 0);
+        InputEvent escape = InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ESCAPE, 0);
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+            UiLayer modal = new UiLayer("modal", Theme.EMPTY, true);
+
+            client.start(started -> menu);
+            client.addInputHandler(recorder);
+            client.addInputHandler(hotkeys);
+            client.runFrame(FRAME_TIME, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+
+            Assertions.assertEquals(List.of(recorder, hotkeys), client.getInputHandlers());
+            Assertions.assertTrue(client.handleInput(enter));
+            Assertions.assertTrue(client.handleInput(escape), "a handler that takes the event used it");
+
+            client.getLayers().push(modal);
+            client.handleInput(enter);
+            client.getLayers().remove(modal);
+
+            client.getScenes().replace(game);
+            client.runFrame(FRAME_TIME * 2, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+            client.handleInput(enter);
+
+            Assertions.assertTrue(client.removeInputHandler(recorder));
+            Assertions.assertFalse(client.removeInputHandler(recorder));
+
+            client.handleInput(escape);
+        }
+
+        Assertions.assertEquals(List.of("menu open", "menu update 16", "recorder ENTER", "hotkeys ENTER", "menu input ENTER", "recorder ESCAPE",
+                                        "hotkeys ESCAPE", "recorder ENTER", "hotkeys ENTER", "game open", "menu close", "game update 32",
+                                        "recorder ENTER", "hotkeys ENTER", "game input ENTER", "hotkeys ESCAPE", "game close"), events);
+    }
+
+    @Test
+    void a_bus_follows_a_volume_with_a_switch_of_other_values_until_the_client_closes(@TempDir @NotNull Path storage) throws ModException,
+                                                                                                                             IOException,
+                                                                                                                             SettingValuesException {
+        ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+        AudioMixer mixer = new AudioMixer(new SilentAudioDevice(() -> 0));
+        SettingValues options = createOptions();
+        AudioBus music = mixer.createBus();
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = new SceneClient(host.getRun(), LaunchRequest.CLIENT, canvas, mixer)) {
+            client.bindVolume(music, new SettingVolume(options, OPTION_VOLUME, OPTION_ENABLED));
+
+            Assertions.assertEquals(OPTION_VOLUME_DEFAULT / PERCENT, music.getGain(), TOLERANCE, "the bus takes the volume at once");
+
+            options.set(OPTION_ENABLED, false);
+            options.set(OPTION_VOLUME, CHANGED_OPTION_VOLUME);
+
+            Assertions.assertEquals(0, music.getGain(), TOLERANCE, "the switch silences the bus while it is off");
+
+            options.set(OPTION_ENABLED, true);
+
+            Assertions.assertEquals(CHANGED_OPTION_VOLUME / PERCENT, music.getGain(), TOLERANCE);
+        }
+
+        options.set(OPTION_VOLUME, FULL_VOLUME);
+
+        Assertions.assertEquals(CHANGED_OPTION_VOLUME / PERCENT, music.getGain(), TOLERANCE, "the closed client follows no volume");
     }
 }

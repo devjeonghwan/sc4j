@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioBus;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.MusicPlaylist;
+import org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.cursor.HeadlessCursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
@@ -18,6 +19,7 @@ import org.fogofwarlabs.sc4j.engine.client.host.TextCompositionListener;
 import org.fogofwarlabs.sc4j.engine.client.host.TextInputMethod;
 import org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.input.InputHandler;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
@@ -39,23 +41,24 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.LongSupplier;
 
 /**
  * Runs the scenes of a mod's client, independent of the window: the shared services its {@link ClientScene}s open with (the mod's run with its
- * context, settings and files, the launch request, the display of the window ({@link ClientDisplay}: display mode, window size, vertical sync,
- * frame limit), the canvas, the audio mixer, the music ({@link MusicPlaylist}, which plays across the scenes), the cursor surface, the scene
- * switcher and the layer stack of its popups and dialogs) and the frame of its main loop. The interface scale, the volumes and the double-press
- * interval follow the run's engine settings ({@link EngineSettings}), at the start and whenever they change: the master gain of the mixer is the
- * sound volume times the fade factor the scenes set ({@link #setAudioFade}), the music follows the music volume, and a mixer bus the mod binds
- * to a volume setting of its own follows that setting ({@link #bindVolume}). Each frame ({@link #runFrame})
- * applies the requested scene switch, takes the current scene's frame context for the display's frame limit, updates the music and the scene,
- * lets the scene's {@link FrameRenderer} render its own passes into the frame, draws the scene and then the layers on the canvas, over a
- * black background for a scene without a renderer, and saves the run's settings and options that changed, so a scene only changes them; input
- * events go to the layers first, then to the current scene ({@link #handleInput}). A
- * scene that works for longer than a frame, for example a blocking load, presents frames in between with {@link #presentFrame}; a scene with a
- * draw throttle of its own skips the drawing and the present of a frame with {@link #skipFrame}. A scene asks the client to end with
- * {@link #requestQuit}; the frame that follows is the last.
+ * context, settings and files, the launch request, the display of the window ({@link ClientDisplay}: display mode, window size, vertical sync, frame
+ * limit), the canvas, the audio mixer, the music ({@link MusicPlaylist}, which plays across the scenes), the cursor surface, the scene switcher and
+ * the layer stack of its popups and dialogs) and the frame of its main loop. The interface scale, the volumes and the double-press interval follow
+ * the run's engine settings ({@link EngineSettings}), at the start and whenever they change: the master gain of the mixer is the sound volume times
+ * the fade factor the scenes set ({@link #setAudioFade}), the music follows the music volume, and a mixer bus the mod binds to a volume of its own
+ * follows that volume ({@link #bindVolume}), for example a volume setting of the run's settings or of its in-game options with an on/off switch
+ * ({@link SettingVolume}). Each frame ({@link #runFrame}) applies the requested scene switch, takes the current scene's frame context for the
+ * display's frame limit, updates the music and the scene, lets the scene's {@link FrameRenderer} render its own passes into the frame, draws the
+ * scene and then the layers on the canvas, over a black background for a scene without a renderer, and saves the run's settings and options that
+ * changed, so a scene only changes them; input events go to the client-wide input handlers first ({@link #addInputHandler}), then to the layers, then
+ * to the current scene ({@link #handleInput}). A scene that works for longer than a frame, for example a blocking load, presents frames in between
+ * with {@link #presentFrame}; a scene with a draw throttle of its own skips the drawing and the present of a frame with {@link #skipFrame}. A scene
+ * asks the client to end with {@link #requestQuit}; the frame that follows is the last.
  * <p>
  * The window input stamps button presses with the client's input clock ({@link #readInputTime}, the Java virtual machine's monotonic clock
  * unless a scene sets another, {@link #setInputClock}) and pairs them into double presses with the client's detector
@@ -79,7 +82,6 @@ import java.util.function.LongSupplier;
 public final class SceneClient implements AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(SceneClient.class);
     private static final int BACKGROUND_COLOR = 0x000000FF;
-    private static final float PERCENT = 100f;
     private static final float SILENT = 0f;
     private static final float FULL = 1f;
     private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
@@ -108,6 +110,44 @@ public final class SceneClient implements AutoCloseable {
         @Override
         public void onOpenFailed(@NotNull ClientScene scene, @NotNull Exception exception) {
             LOGGER.exception(LogLevel.ERROR, exception, "SCENE OPEN FAILED: {0}", scene.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * Keeps a mixer bus at the gain of the volume it follows while it is bound.
+     */
+    private static final class BusVolume implements VolumeSource.Listener {
+        private final @NotNull AudioBus bus;
+        private final @NotNull VolumeSource volume;
+
+        private BusVolume(@NotNull AudioBus bus, @NotNull VolumeSource volume) {
+            this.bus    = bus;
+            this.volume = volume;
+        }
+
+        /**
+         * Called after the gain of a volume changed: the bus takes the new gain.
+         *
+         * @param volume the volume, which gives the new gain
+         */
+        @Override
+        public void onGainChanged(@NotNull VolumeSource volume) {
+            this.bus.setGain(volume.getGain());
+        }
+
+        /**
+         * Starts following the volume: the bus takes its gain at once and at every change.
+         */
+        private void bind() {
+            this.volume.addListener(this);
+            this.bus.setGain(this.volume.getGain());
+        }
+
+        /**
+         * Stops following the volume; the bus keeps its gain.
+         */
+        private void unbind() {
+            this.volume.removeListener(this);
         }
     }
 
@@ -166,7 +206,10 @@ public final class SceneClient implements AutoCloseable {
     private final @NotNull UiLayerStack layers;
     private final @NotNull SceneSwitcher<SceneClient, Canvas, ClientScene> scenes;
     private final @NotNull DoublePressDetector doublePresses;
-    private final @NotNull Map<@NotNull AudioBus, @NotNull SettingKey<Integer>> volumes;
+    private final @NotNull List<@NotNull InputHandler> inputHandlers;
+    private final @NotNull SettingVolume soundVolume;
+    private final @NotNull SettingVolume musicVolume;
+    private final @NotNull Map<@NotNull AudioBus, @NotNull BusVolume> volumes;
     private final SettingValues.@NotNull Listener settingsListener;
 
     private @NotNull LongSupplier inputClock;
@@ -237,6 +280,9 @@ public final class SceneClient implements AutoCloseable {
         this.layers           = new UiLayerStack();
         this.scenes           = new SceneSwitcher<>(this, new SwitchLog(), this.layers.getPointerCapture());
         this.doublePresses    = new DoublePressDetector();
+        this.inputHandlers    = new CopyOnWriteArrayList<>();
+        this.soundVolume      = new SettingVolume(run.getContext().getSettings(), EngineSettings.SOUND_VOLUME);
+        this.musicVolume      = new SettingVolume(run.getContext().getSettings(), EngineSettings.MUSIC_VOLUME);
         this.volumes          = new LinkedHashMap<>();
         this.settingsListener = this::applySetting;
 
@@ -374,6 +420,13 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
+     * @return the client-wide input handlers in the order they see the input events, a read-only copy
+     */
+    public @NotNull List<@NotNull InputHandler> getInputHandlers() {
+        return List.copyOf(this.inputHandlers);
+    }
+
+    /**
      * Sets the clock the window input stamps button presses with, for example the host's tick clock that a game's own timing follows; the next
      * press reads it.
      *
@@ -465,32 +518,81 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * Binds the gain of a mixer bus to a volume setting the mod declares in its manifest, an {@code integer} setting in percent with the mod's
-     * own default (for example the volume of the sound effects or of the voices), beside the engine's sound and music volumes: the bus takes the
-     * setting's gain at once and whenever the setting changes (full gain while the setting has no value). A bus follows one setting; binding it
-     * again replaces its setting. The master bus follows the sound volume and the fade factor ({@link #setAudioFade}) and binds to no setting.
+     * Adds a client-wide input handler after the others. The client-wide handlers see every input event before the layers and the scenes
+     * ({@link #handleInput}), in the order they were added, with its pointer position in logical units: a handler that takes an event (returns
+     * {@code true}) ends its route, so no later handler, no layer and no scene sees it; a handler that only follows the input, for example the
+     * pointer and button state or the key states a game records, returns {@code false} and the event goes on. A taken press or release is not
+     * seen by a drag of the layers either. A handler added or removed while an event is handled takes part from the next event on. The client
+     * holds its handlers until they are removed, across scene switches.
+     *
+     * @param handler the handler, for example of client-wide hotkeys
+     */
+    public void addInputHandler(@NotNull InputHandler handler) {
+        this.inputHandlers.add(handler);
+    }
+
+    /**
+     * Removes a client-wide input handler.
+     *
+     * @param handler the handler
+     * @return {@code true} if the client held the handler, {@code false} otherwise
+     */
+    public boolean removeInputHandler(@NotNull InputHandler handler) {
+        return this.inputHandlers.remove(handler);
+    }
+
+    /**
+     * Binds the gain of a mixer bus to a volume setting the mod declares in its manifest, an {@code integer} setting in percent of the run's
+     * settings with the mod's own default (for example the volume of the sound effects or of the voices), beside the engine's sound and music
+     * volumes: the bus follows the setting's {@link SettingVolume} without on/off switch ({@link #bindVolume(AudioBus, VolumeSource)}), full gain
+     * while the setting has no value.
      *
      * @param bus    a bus of the client's mixer ({@link AudioMixer#createBus}), not its master bus
      * @param volume the key of the volume setting in percent, {@code 0} silent to {@code 100} full
      * @throws IllegalArgumentException if the bus is the master bus or the run's settings have no setting of the key
      */
     public void bindVolume(@NotNull AudioBus bus, @NotNull SettingKey<Integer> volume) {
+        this.bindVolume(bus, new SettingVolume(this.run.getContext().getSettings(), volume));
+    }
+
+    /**
+     * Binds the gain of a mixer bus to a volume, for example a volume setting of the run's settings or of its in-game options with an on/off
+     * switch ({@link SettingVolume}): the bus takes the volume's gain at once and at every change, silent while the switch is off. A bus follows
+     * one volume; binding it again replaces its volume. The master bus follows the sound volume and the fade factor ({@link #setAudioFade}) and
+     * binds to no volume. The client stops following the volumes when it closes.
+     *
+     * @param bus    a bus of the client's mixer ({@link AudioMixer#createBus}), not its master bus
+     * @param volume the volume
+     * @throws IllegalArgumentException if the bus is the master bus
+     */
+    public void bindVolume(@NotNull AudioBus bus, @NotNull VolumeSource volume) {
         if (bus.isMaster()) {
             throw Exceptions.newIllegalArgumentException("The master bus follows the sound volume: {0}", volume);
         }
 
-        this.applyVolume(bus, volume);
-        this.volumes.put(bus, volume);
+        BusVolume binding = new BusVolume(bus, volume);
+
+        this.unbindVolume(bus);
+        this.volumes.put(bus, binding);
+        binding.bind();
     }
 
     /**
-     * Unbinds a mixer bus from its volume setting; the bus keeps its gain.
+     * Unbinds a mixer bus from its volume; the bus keeps its gain.
      *
      * @param bus the bus
-     * @return {@code true} if the bus followed a volume setting, {@code false} otherwise
+     * @return {@code true} if the bus followed a volume, {@code false} otherwise
      */
     public boolean unbindVolume(@NotNull AudioBus bus) {
-        return this.volumes.remove(bus) != null;
+        BusVolume binding = this.volumes.remove(bus);
+
+        if (binding == null) {
+            return false;
+        }
+
+        binding.unbind();
+
+        return true;
     }
 
     /**
@@ -520,13 +622,14 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * Hands an input event to the layers, then to the current scene, its pointer position converted from framebuffer pixels to the logical
-     * units of the current frame's surface (unchanged before the first frame). A composition event goes only to what takes text: the layers
-     * when one takes text, else the current scene when it takes text and the layers pass the keys on. Afterwards text input is enabled while a
-     * layer or the scene takes text.
+     * Hands an input event to the client-wide input handlers ({@link #addInputHandler}), then, unless one of them took it, to the layers, then
+     * to the current scene, its pointer position converted from framebuffer pixels to the logical units of the current frame's surface
+     * (unchanged before the first frame). Past the client-wide handlers, a composition event goes only to what takes text: the layers when one
+     * takes text, else the current scene when it takes text and the layers pass the keys on. Afterwards text input is enabled while a layer or
+     * the scene takes text.
      *
      * @param event the event, its pointer position in framebuffer pixels
-     * @return {@code true} if a layer or the scene used the event, {@code false} otherwise
+     * @return {@code true} if a client-wide handler, a layer or the scene used the event, {@code false} otherwise
      */
     public boolean handleInput(@NotNull InputEvent event) {
         UiSurface current = this.surface;
@@ -536,7 +639,7 @@ public final class SceneClient implements AutoCloseable {
             handed = event.createAt(current.toLogicalX(event.getX()), current.toLogicalY(event.getY()));
         }
 
-        boolean used = handed.isCompositionEvent() ? this.routeComposition(handed) : this.routeEvent(handed);
+        boolean used = this.routeClientInput(handed) || (handed.isCompositionEvent() ? this.routeComposition(handed) : this.routeEvent(handed));
 
         this.updateTextInput();
 
@@ -602,6 +705,16 @@ public final class SceneClient implements AutoCloseable {
 
         this.drawFrame(current);
         window.present();
+    }
+
+    private boolean routeClientInput(@NotNull InputEvent event) {
+        for (InputHandler handler : this.inputHandlers) {
+            if (handler.handleInput(event)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private boolean routeEvent(@NotNull InputEvent event) {
@@ -703,15 +816,9 @@ public final class SceneClient implements AutoCloseable {
         } else if (key.equals(EngineSettings.SOUND_VOLUME)) {
             this.applyMasterGain();
         } else if (key.equals(EngineSettings.MUSIC_VOLUME)) {
-            this.music.setVolume(settings.get(EngineSettings.MUSIC_VOLUME) / PERCENT);
+            this.music.setVolume(this.musicVolume.getGain());
         } else if (key.equals(EngineSettings.DOUBLE_PRESS_INTERVAL)) {
             this.doublePresses.setTimeLimit(settings.get(EngineSettings.DOUBLE_PRESS_INTERVAL));
-        }
-
-        for (Map.Entry<AudioBus, SettingKey<Integer>> binding : this.volumes.entrySet()) {
-            if (binding.getValue().equals(key)) {
-                this.applyVolume(binding.getKey(), binding.getValue());
-            }
         }
     }
 
@@ -719,24 +826,24 @@ public final class SceneClient implements AutoCloseable {
      * Sets the master gain of the mixer: the sound volume times the fade factor.
      */
     private void applyMasterGain() {
-        int volume = this.run.getContext().getSettings().get(EngineSettings.SOUND_VOLUME);
-
-        this.audio.getMasterBus().setGain(volume / PERCENT * this.audioFade);
+        this.audio.getMasterBus().setGain(this.soundVolume.getGain() * this.audioFade);
     }
 
     /**
-     * Sets the gain of a bus from its volume setting, full gain for a setting without value.
+     * Stops following the volumes of the bound buses; the buses keep their gains.
      */
-    private void applyVolume(@NotNull AudioBus bus, @NotNull SettingKey<Integer> volume) {
-        Integer percent = this.run.getContext().getSettings().find(volume);
+    private void unbindVolumes() {
+        for (BusVolume binding : this.volumes.values()) {
+            binding.unbind();
+        }
 
-        bus.setGain(percent != null ? percent / PERCENT : FULL);
+        this.volumes.clear();
     }
 
     /**
      * Disposes resources: stops taking the window's file drops and composition events and disables text input, so none reaches a closing scene,
-     * then closes the layers, then every scene, then stops the music and closes its player, stops following the run's settings, and closes an
-     * offscreen display the client made.
+     * then closes the layers, then every scene, then stops the music and closes its player, stops following the bound volumes and the run's
+     * settings, and closes an offscreen display the client made.
      */
     @Override
     public void close() {
@@ -749,6 +856,7 @@ public final class SceneClient implements AutoCloseable {
                 this.layers::close,
                 this.scenes::close,
                 this.music::close,
+                this::unbindVolumes,
                 () -> this.run.getContext().getSettings().removeListener(this.settingsListener)
         );
 

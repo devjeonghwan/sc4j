@@ -207,10 +207,12 @@ public final class org.fogofwarlabs.sc4j.engine.app.KeyStrokeUtils {
 public final class org.fogofwarlabs.sc4j.engine.app.SceneClient implements java.lang.AutoCloseable {
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public boolean isQuitRequested();
+  public boolean removeInputHandler(org.fogofwarlabs.sc4j.engine.client.input.InputHandler);
   public boolean unbindVolume(org.fogofwarlabs.sc4j.engine.client.audio.AudioBus);
   public float getAudioFade();
   public int getHeight();
   public int getWidth();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.client.input.InputHandler> getInputHandlers();
   public long getTime();
   public long readInputTime();
   public org.fogofwarlabs.sc4j.engine.app.ClientDisplay getDisplay();
@@ -230,6 +232,8 @@ public final class org.fogofwarlabs.sc4j.engine.app.SceneClient implements java.
   public org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack getLayers();
   public org.fogofwarlabs.sc4j.engine.mod.LaunchRequest getLaunchRequest();
   public org.fogofwarlabs.sc4j.engine.mod.ModRun getRun();
+  public void addInputHandler(org.fogofwarlabs.sc4j.engine.client.input.InputHandler);
+  public void bindVolume(org.fogofwarlabs.sc4j.engine.client.audio.AudioBus, org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource);
   public void bindVolume(org.fogofwarlabs.sc4j.engine.client.audio.AudioBus, org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer>);
   public void close();
   public void presentFrame() throws java.io.IOException;
@@ -240,6 +244,18 @@ public final class org.fogofwarlabs.sc4j.engine.app.SceneClient implements java.
   public void setUserScale(float);
   public void skipFrame();
   public void start(org.fogofwarlabs.sc4j.engine.app.ClientFactory) throws org.fogofwarlabs.sc4j.engine.mod.ModException, java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.app.SettingVolume implements org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource {
+  public float getGain();
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.engine.app.SettingVolume(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues, org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer>);
+  public org.fogofwarlabs.sc4j.engine.app.SettingVolume(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues, org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer>, org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Boolean>);
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Boolean> findEnabledKey();
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> getVolumeKey();
+  public org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues getValues();
+  public void addListener(org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource$Listener);
+  public void removeListener(org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource$Listener);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.app.form.CheckFieldView implements org.fogofwarlabs.sc4j.engine.app.form.FieldView {

@@ -22,6 +22,7 @@ import org.fogofwarlabs.sc4j.engine.client.hud.CommandCard;
 import org.fogofwarlabs.sc4j.engine.client.hud.CommandCardSource;
 import org.fogofwarlabs.sc4j.engine.client.hud.CommandDisplay;
 import org.fogofwarlabs.sc4j.engine.client.hud.ConsolePlate;
+import org.fogofwarlabs.sc4j.engine.client.hud.HudArea;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudLayer;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudLayout;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudListener;
@@ -81,10 +82,10 @@ import java.util.function.BooleanSupplier;
  * Shows a headless {@link GameSession} through its read-only {@link GameView} as the engine default in-game screen of an RTS client: a composition
  * root over parts, each a contract with an engine default that a game swaps for its own when it differs ({@link Builder}).
  * <ul>
- *     <li>Camera: the {@link Camera} of the mod's {@link WorldProjection} over the whole framebuffer, moved by the screen's {@link CameraDriver}
- *     (by default the {@link StandardCameraDriver}: the arrow keys and the screen edges at a {@link ContinuousScrollRate}, both replaceable) at
- *     every frame and at every interface tick that the screen's interface pacer counts ({@link #getInterfacePacer}); camera extras are slash
- *     commands ({@link #registerCommands}).</li>
+ *     <li>Camera: the {@link Camera} of the mod's {@link WorldProjection} over the whole framebuffer, or a camera of the game's own that
+ *     outlives the screen ({@link Builder#setCamera}), moved by the screen's {@link CameraDriver} (by default the {@link StandardCameraDriver}:
+ *     the arrow keys and the screen edges at a {@link ContinuousScrollRate}, both replaceable) at every frame and at every interface tick that
+ *     the screen's interface pacer counts ({@link #getInterfacePacer}); camera extras are slash commands ({@link #registerCommands}).</li>
  *     <li>Selection: the local player's {@link ScreenSelection} (by default the {@link StandardScreenSelection}: selection, picker and selection
  *     box, of any number of units unless the game sets a capacity, {@link #setSelectionCapacity}).</li>
  *     <li>Commands: the {@link CommandIssuer} of the local player (by default the {@link StandardCommandIssuer}; none issues in a replay) with the
@@ -100,8 +101,9 @@ import java.util.function.BooleanSupplier;
  *     local (or viewed) player's faction ({@link #setThemes}), in the engine texts of the run's locale ({@link HudTexts}). By default its roles hold
  *     the engine widgets: the console plate, the resource bar, the minimap (which also picks targets and moves the camera), the selection panel of
  *     the selection part's selection and the command card, which shows the buttons the mod sets or its {@link CommandCardSource} creates for the
- *     selection. A game puts a part of its own in a role ({@link HudLayer#setMinimapDisplay} and the other setters) or supplies its own HUD layer;
- *     the screen works the part that fills a role at the time, so a part set later shows the command buttons and the viewed player.</li>
+ *     selection. A game puts a part of its own in a role ({@link HudLayer#setMinimapDisplay} and the other setters), also a part its own renderer
+ *     draws ({@link HudArea}), or supplies its own HUD layer; the screen works the part that fills a role at the time, so a part set later shows
+ *     the command buttons and the viewed player.</li>
  *     <li>Notifications: the {@link ScreenNotices} (by default the {@link StandardScreenNotices}) tell the {@link HudListener} of presses,
  *     selections, refusals and waiting producers.</li>
  *     <li>Input routing: the {@link ScreenInput} hands an event, by default in this order, to the running drag of the client's
@@ -111,10 +113,12 @@ import java.util.function.BooleanSupplier;
  *     the {@link StandardCursorResolver} ({@link #setCursorResolver}).</li>
  * </ul>
  * The screen works the parts through their contracts at every update, frame and input event, so a part a game supplies takes the place of the
- * engine's in all of them. A network session ({@link GameSession#getNetworkSession()}) puts the {@link WaitingDialog} on the client's layer stack, a
- * modal layer over the centre of the world the HUD leaves free, while the session waits for overdue participants ({@link #getWaitingDialog}). A
- * replay session has no local player: its screen shows everything, issues nothing and gives the command display no room; the resource display and
- * the selection display's overview show the viewed player ({@link #setViewedPlayer}).
+ * engine's in all of them. Its update runs in steps ({@link #update(long, int)}: the tick effects, the parts, the placement footprint, the cursor)
+ * that a game calls itself in an order of its own or takes over, and its layout runs without drawing ({@link #layOut}) for a game whose own renderer
+ * draws the world and the HUD. A network session ({@link GameSession#getNetworkSession()}) puts the {@link WaitingDialog} on the client's layer
+ * stack, a modal layer over the centre of the world the HUD leaves free, while the session waits for overdue participants
+ * ({@link #getWaitingDialog}). A replay session has no local player: its screen shows everything, issues nothing and gives the command display no
+ * room; the resource display and the selection display's overview show the viewed player ({@link #setViewedPlayer}).
  * <p>
  * Sizes, positions and pointer events are in the logical units of the canvas ({@link UiSurface}): {@link #draw} begins the canvas on the
  * frame's surface, and the caller hands {@link #handleInput} pointer positions in the same units ({@link UiSurface#toLogicalX},
@@ -348,6 +352,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         private @Nullable WorldLayer terrainLayer;
         private @Nullable WorldLayer unitLayer;
 
+        private @Nullable Camera camera;
         private @Nullable PartFactory<CameraDriver> cameraDriverFactory;
         private @Nullable PartFactory<ScreenSelection> selectionFactory;
         private @Nullable PartFactory<CommandIssuer> issuerFactory;
@@ -366,7 +371,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
          * @param layers     the client's layer stack, whose pointer capture holds the drags of the minimap and the selection box and which shows
          *                   the waiting dialog
          * @param font       the font of the HUD texts
-         * @param projection the projection of the camera, the world view and the minimap
+         * @param projection the projection of the camera the screen creates, which the world view and the minimap draw through; a camera of
+         *                   the game's own keeps its own ({@link #setCamera})
          * @param names      the shown names of the content
          * @param locale     the run's locale, the language of the engine HUD texts
          */
@@ -391,6 +397,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
             this.terrainLayer  = null;
             this.unitLayer     = null;
 
+            this.camera              = null;
             this.cameraDriverFactory = null;
             this.selectionFactory    = null;
             this.issuerFactory       = null;
@@ -432,6 +439,20 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
          */
         public @NotNull Builder setUnitLayer(@Nullable WorldLayer unitLayer) {
             this.unitLayer = unitLayer;
+
+            return this;
+        }
+
+        /**
+         * Sets the camera of the world view, for a camera the game creates with its session that outlives the screen: the screen moves it with
+         * its camera driver, gives it the screen size and the edges its HUD covers at each layout ({@link GameScreen#layOut}) and leaves it as it
+         * is when it closes. Its projection and map size take the place of the builder's projection and the view's map size.
+         *
+         * @param camera the camera, or {@code null} for a camera of the builder's projection over the view's map, which the screen creates
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setCamera(@Nullable Camera camera) {
+            this.camera = camera;
 
             return this;
         }
@@ -625,6 +646,12 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         return Theme.builder().set(Widget.FONT, font).build();
     }
 
+    private static void checkInterfaceTicks(int interfaceTicks) {
+        if (interfaceTicks < 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid interface tick count: {0}", interfaceTicks);
+        }
+    }
+
 
     private final @NotNull GameSession session;
     private final @NotNull GameView view;
@@ -675,6 +702,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         GameView shownView = builder.view;
         NetworkSession network = shownSession.getNetworkSession();
         PartFactory<WorldView> worldViewFactory = builder.worldViewFactory;
+        Camera givenCamera = builder.camera;
         TerrainLayer standardTerrain = null;
 
         if (worldViewFactory == null) {
@@ -701,7 +729,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         this.texts         = new HudTexts(builder.locale);
         this.terrainColors = builder.terrainColors;
         this.simulation    = shownSession.getSimulation();
-        this.camera        = new Camera(builder.projection, shownView.getMapWidth(), shownView.getMapHeight());
+        this.camera        = givenCamera != null ? givenCamera : new Camera(builder.projection, shownView.getMapWidth(), shownView.getMapHeight());
 
         this.interfacePacer         = new SimulationPacer(shownSession.getGame().getDefinition().getTickRate(), INTERFACE_MAXIMUM_TICKS_PER_UPDATE);
         this.cameraDriver           = create(context, builder.cameraDriverFactory, GameScreen::createStandardCameraDriver);
@@ -1022,7 +1050,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Sets the controller of the window's pointer: from then on every update shows the cursor of the screen's cursor context.
+     * Sets the controller of the window's pointer: from then on the cursor step of every update ({@link #updateCursor}) shows the cursor of the
+     * screen's cursor context.
      *
      * @param cursor the controller, or {@code null} to leave the pointer alone
      */
@@ -1060,32 +1089,61 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Updates the screen for the time since the last frame and the interface ticks due since: plays the effects the session's ticks submitted
-     * since the last frame, outside the ticks ({@link org.fogofwarlabs.sc4j.engine.simulation.TickEffects#play()}), so the producers that started
-     * waiting reach the notices, keeps the selection current, moves the camera once per interface tick ({@link CameraDriver#updateTick}) and then
-     * for the time ({@link CameraDriver#update}), moves the minimap's time on, shows the viewed player on a resource or selection display that
-     * took its role since, refreshes the command display from its source when the selection changed, the game advanced or another display took
-     * the role, tells the listener of a producer that starts waiting, moves the message display's time on, shows the placement footprint while an
-     * action waits for a building's site, applies the theme of its theme table and shows the cursor of the cursor context. A game whose interface
-     * ticks run on a clock of its own passes their count here.
+     * Updates the screen for the time since the last frame and the interface ticks due since, in the default order of its steps: plays the
+     * effects of the session's ticks ({@link #playEffects}), updates the parts ({@link #updateParts(long, int)}), shows or hides the placement
+     * footprint ({@link #updatePlacement}) and shows the cursor ({@link #updateCursor}). A game that orders the steps around its own playback, for
+     * example plays the effects after work of its own, or takes over a step, for example with a placement preview of its own, calls the other
+     * steps itself in its order instead. A game whose interface ticks run on a clock of its own passes their count here.
      *
      * @param milliseconds   the time since the last frame
      * @param interfaceTicks the number of interface ticks due since the last frame
      * @throws IllegalArgumentException if the number of interface ticks is negative
      */
     public void update(long milliseconds, int interfaceTicks) {
-        if (interfaceTicks < 0) {
-            throw Exceptions.newIllegalArgumentException("Invalid interface tick count: {0}", interfaceTicks);
-        }
+        checkInterfaceTicks(interfaceTicks);
 
+        this.playEffects();
+        this.updateParts(milliseconds, interfaceTicks);
+        this.updatePlacement();
+        this.updateCursor();
+    }
+
+    /**
+     * Plays the effects the session's ticks submitted since the last play step, outside the ticks
+     * ({@link org.fogofwarlabs.sc4j.engine.simulation.TickEffects#play()}), so the producers that started waiting reach the notices: the first
+     * step of {@link #update(long, int)}.
+     */
+    public void playEffects() {
         this.simulation.getEffects().play();
+    }
+
+    /**
+     * Updates the screen's parts for the time since the last frame and the interface ticks its interface pacer counts for that time
+     * ({@link #getInterfacePacer}, {@link #updateParts(long, int)}).
+     *
+     * @param milliseconds the time since the last frame
+     */
+    public void updateParts(long milliseconds) {
+        this.updateParts(milliseconds, this.interfacePacer.update(milliseconds, COUNTED_TICK));
+    }
+
+    /**
+     * Updates the screen's parts for the time since the last frame and the interface ticks due since, the second step of
+     * {@link #update(long, int)}: keeps the selection current, moves the camera once per interface tick ({@link CameraDriver#updateTick}) and then
+     * for the time ({@link CameraDriver#update}), moves the minimap's time on, shows the viewed player on a resource or selection display that
+     * took its role since, refreshes the command display from its source when the selection changed, the game advanced or another display took
+     * the role, tells the listener of a producer that starts waiting, moves the message display's time on and applies the theme of its theme
+     * table.
+     *
+     * @param milliseconds   the time since the last frame
+     * @param interfaceTicks the number of interface ticks due since the last frame
+     * @throws IllegalArgumentException if the number of interface ticks is negative
+     */
+    public void updateParts(long milliseconds, int interfaceTicks) {
+        checkInterfaceTicks(interfaceTicks);
 
         Player player = this.view.getLocalPlayer();
-        CommandAction pending = this.issuer.getPendingAction();
-        UnitType placed = pending != null ? pending.findPlacementType() : null;
-        Unit builder = pending != null && placed != null ? pending.findPlacementBuilder(this.issuer) : null;
         ThemeTable table = this.themes;
-        CursorController controller = this.cursor;
         MinimapDisplay minimap = this.hud.getMinimapDisplay();
         MessageDisplay messages = this.hud.getMessageDisplay();
 
@@ -1116,6 +1174,16 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         if (table != null) {
             this.applyTheme(this.findTheme(table));
         }
+    }
+
+    /**
+     * Shows the placement footprint while the pending action waits for a building's site, with the action's builder, and hides it otherwise:
+     * the third step of {@link #update(long, int)}.
+     */
+    public void updatePlacement() {
+        CommandAction pending = this.issuer.getPendingAction();
+        UnitType placed = pending != null ? pending.findPlacementType() : null;
+        Unit builder = pending != null && placed != null ? pending.findPlacementBuilder(this.issuer) : null;
 
         if (placed != null) {
             if (this.placement.getType() != placed || this.placement.findBuilder() != builder) {
@@ -1124,9 +1192,40 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         } else if (this.placement.isShown()) {
             this.placement.hide();
         }
+    }
+
+    /**
+     * Shows the cursor of the pointer's cursor context ({@link #getCursorResolver}) with the order type of the pending action on the screen's
+     * cursor controller, while it has one ({@link #setCursor}): the last step of {@link #update(long, int)}.
+     */
+    public void updateCursor() {
+        CursorController controller = this.cursor;
+        CommandAction pending = this.issuer.getPendingAction();
 
         if (controller != null) {
             controller.update(this.cursorResolver.findContext(), pending != null ? pending.findOrderType() : null);
+        }
+    }
+
+    /**
+     * Lays the screen out on a canvas of a size without drawing: gives the camera the size as its screen size, lays the HUD out, gives the camera
+     * the edges the HUD covers as its view insets ({@link Camera#setViewInsets}), places the waiting dialog at the centre of the free part and
+     * the shown placement footprint at the pointer. {@link #drawContent} runs it before it draws; a game whose own renderer draws the world and
+     * the HUD (for example parts that show through {@link HudArea}s) runs it at each frame instead and draws from the camera and the bounds of the
+     * HUD's parts.
+     *
+     * @param width  the width of the canvas in logical units
+     * @param height the height of the canvas in logical units
+     */
+    public void layOut(int width, int height) {
+        this.camera.setScreenSize(width, height);
+        this.hud.layOut(width, height);
+        this.camera.setViewInsets(this.hud.getViewInsetLeft(), this.hud.getViewInsetTop(),
+                                  this.hud.getViewInsetRight(), this.hud.getViewInsetBottom());
+        this.placeWaitingDialog(width, height);
+
+        if (this.placement.isShown()) {
+            this.placement.moveTo(this.input.getPointerX(), this.input.getPointerY());
         }
     }
 
@@ -1148,9 +1247,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Draws the screen on a canvas that has begun, for a scene that draws more over it: lays the HUD out, gives the camera the edges the HUD
-     * covers as its view insets ({@link Camera#setViewInsets}), places the waiting dialog, then draws the backdrop over the whole canvas, the
-     * world view over all of it and the HUD over the world.
+     * Draws the screen on a canvas that has begun, for a scene that draws more over it: lays the screen out ({@link #layOut}), then draws the
+     * backdrop over the whole canvas, the world view over all of it and the HUD over the world.
      *
      * @param width  the width of the canvas in logical units
      * @param height the height of the canvas in logical units
@@ -1159,15 +1257,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     public void drawContent(int width, int height) throws IOException {
         BoxStyle shownBackdrop = this.backdrop;
 
-        this.camera.setScreenSize(width, height);
-        this.hud.layOut(width, height);
-        this.camera.setViewInsets(this.hud.getViewInsetLeft(), this.hud.getViewInsetTop(),
-                                  this.hud.getViewInsetRight(), this.hud.getViewInsetBottom());
-        this.placeWaitingDialog(width, height);
-
-        if (this.placement.isShown()) {
-            this.placement.moveTo(this.input.getPointerX(), this.input.getPointerY());
-        }
+        this.layOut(width, height);
 
         if (shownBackdrop != null) {
             shownBackdrop.draw(this.canvas, 0, 0, width, height);

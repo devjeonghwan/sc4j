@@ -5,6 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -38,6 +39,19 @@ public final class JsonObjectReader {
     }
 
     /**
+     * Parses a data file that holds one JSON object from a buffer without copying its bytes ({@link JsonReader#parse(ByteBuffer)}): the bytes
+     * from the buffer's position up to its limit, which stay as they are.
+     *
+     * @param contents the buffer whose remaining bytes are the file contents
+     * @param location the file location, for diagnostics
+     * @return the object reader
+     * @throws IOException if the contents are not JSON or not an object
+     */
+    public static @NotNull JsonObjectReader parse(@NotNull ByteBuffer contents, @NotNull String location) throws IOException {
+        return of(parseValue(contents, location), location);
+    }
+
+    /**
      * Parses a data file that holds one JSON array.
      *
      * @param contents the file contents
@@ -49,12 +63,37 @@ public final class JsonObjectReader {
         return toArray(parseValue(contents, location), location);
     }
 
+    /**
+     * Parses a data file that holds one JSON array from a buffer without copying its bytes ({@link JsonReader#parse(ByteBuffer)}): the bytes
+     * from the buffer's position up to its limit, which stay as they are.
+     *
+     * @param contents the buffer whose remaining bytes are the file contents
+     * @param location the file location, for diagnostics
+     * @return the array elements
+     * @throws IOException if the contents are not JSON or not an array
+     */
+    public static @NotNull List<?> parseArray(@NotNull ByteBuffer contents, @NotNull String location) throws IOException {
+        return toArray(parseValue(contents, location), location);
+    }
+
     private static @Nullable Object parseValue(byte @NotNull [] contents, @NotNull String location) throws IOException {
         try {
             return JsonReader.parse(contents);
         } catch (IOException exception) {
-            throw Exceptions.newIOException(exception, "{0}: invalid JSON: {1}", location, exception.getMessage());
+            throw newInvalidJsonException(location, exception);
         }
+    }
+
+    private static @Nullable Object parseValue(@NotNull ByteBuffer contents, @NotNull String location) throws IOException {
+        try {
+            return JsonReader.parse(contents);
+        } catch (IOException exception) {
+            throw newInvalidJsonException(location, exception);
+        }
+    }
+
+    private static @NotNull IOException newInvalidJsonException(@NotNull String location, @NotNull IOException exception) {
+        return Exceptions.newIOException(exception, "{0}: invalid JSON: {1}", location, exception.getMessage());
     }
 
     /**

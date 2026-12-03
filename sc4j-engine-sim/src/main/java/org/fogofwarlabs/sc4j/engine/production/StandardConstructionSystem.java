@@ -26,6 +26,7 @@ import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.order.MutableOrderTarget;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
 import org.jetbrains.annotations.NotNull;
@@ -487,7 +488,8 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
      * ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
      * <p>
      * The worker is given the build order of the settings ({@link Builder#setBuildOrder}) on the site through the order system, which checks it
-     * ({@link OrderSystem#issue}), and the type becomes its construction type; without a build order nothing is constructed.
+     * ({@link OrderSystem#issue(ActionRequest, Unit, OrderType, OrderTarget, boolean)}), and the type becomes its construction type; without a
+     * build order nothing is constructed.
      *
      * @param request the request of the order: the issuing player, the command that carries it and whether it is a preview
      * @param worker  the worker

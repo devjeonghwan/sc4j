@@ -9,9 +9,9 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Decides whether a unit may take an order now: the one check of an order that a player's command, a computer player and the client's buttons
- * share. The order system runs it in {@link OrderSystem#issue} and {@link OrderSystem#checkOrder}; the player actions check the owner first
- * ({@link PlayerActions#issueOrder}). The orders a behavior or a system moves a unit to by its own rules ({@link OrderSystem#assignOrder}) are not
- * checked.
+ * share. The order system runs it in {@link OrderSystem#issue(ActionRequest, Unit, OrderType, OrderTarget, boolean)} and
+ * {@link OrderSystem#checkOrder}; the player actions check the owner first ({@link PlayerActions#issueOrder}). The orders a behavior or a system
+ * moves a unit to by its own rules ({@link OrderSystem#assignOrder}) are not checked.
  * <p>
  * The check gets the request of the order ({@link ActionRequest}): the issuing player, the kind of command that carries it ({@code null} for an
  * action the game takes for the player, such as a computer player's) and whether it is a preview. A game whose commands follow different rules

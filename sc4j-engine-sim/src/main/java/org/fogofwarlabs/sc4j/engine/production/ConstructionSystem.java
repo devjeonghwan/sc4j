@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
+import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
@@ -137,10 +138,8 @@ public interface ConstructionSystem extends GameSystem {
     boolean isNearSite(@NotNull Unit worker, @NotNull UnitType type, int x, int y, int reach);
 
     /**
-     * Orders a worker to construct a building at a site after checking it ({@link #checkConstruction(Unit, UnitType)}, with the site when the
-     * system checks it on order, {@link #isSiteCheckedOnOrder()}): the worker goes there and places the building; the cost is spent when the
-     * building is placed. The build order is issued with the request, its target carrying the building type as operand. A preview request
-     * ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
+     * Orders a worker to construct a building at a site with the order the system chooses
+     * ({@link #orderConstruction(ActionRequest, Unit, UnitType, int, int, OrderType)} without requested order).
      *
      * @param request the request of the order: the issuing player, the command that carries it and whether it is a preview
      * @param worker  the worker
@@ -149,7 +148,29 @@ public interface ConstructionSystem extends GameSystem {
      * @param y       the y coordinate of the site's center
      * @return {@link ActionVerdict#ALLOWED} if the worker got the order (or would get it, for a preview), else why not, and nothing changed
      */
-    @NotNull ActionVerdict orderConstruction(@NotNull ActionRequest request, @NotNull Unit worker, @NotNull UnitType type, int x, int y);
+    default @NotNull ActionVerdict orderConstruction(@NotNull ActionRequest request, @NotNull Unit worker, @NotNull UnitType type, int x, int y) {
+        return this.orderConstruction(request, worker, type, x, y, null);
+    }
+
+    /**
+     * Orders a worker to construct a building at a site after checking it ({@link #checkConstruction(Unit, UnitType)}, with the site when the
+     * system checks it on order, {@link #isSiteCheckedOnOrder()}): the worker goes there and places the building; the cost is spent when the
+     * building is placed. The build order is issued with the request, its target carrying the building type as operand. A preview request
+     * ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
+     * <p>
+     * The build order is the order the request asks for, or without one the order the system chooses: a game whose commands build by different
+     * orders passes each command's order with its request, and the system gives the worker that order or refuses it.
+     *
+     * @param request   the request of the order: the issuing player, the command that carries it and whether it is a preview
+     * @param worker    the worker
+     * @param type      the building type
+     * @param x         the x coordinate of the site's center
+     * @param y         the y coordinate of the site's center
+     * @param orderType the order the request asks the worker to construct with, or {@code null} for the order the system chooses
+     * @return {@link ActionVerdict#ALLOWED} if the worker got the order (or would get it, for a preview), else why not, and nothing changed
+     */
+    @NotNull ActionVerdict orderConstruction(@NotNull ActionRequest request, @NotNull Unit worker, @NotNull UnitType type, int x, int y,
+                                             @Nullable OrderType orderType);
 
     /**
      * Cancels the construction of a building under construction: the owner gets a share of its cost back and the building leaves the game.

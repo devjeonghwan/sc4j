@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.production;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
+import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -245,16 +246,21 @@ public final class NoConstruction implements ConstructionSystem, TickPhase {
      * system checks it on order, {@link #isSiteCheckedOnOrder()}): the worker goes there and places the building; the cost is spent when the
      * building is placed. The build order is issued with the request, its target carrying the building type as operand. A preview request
      * ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
+     * <p>
+     * The build order is the order the request asks for, or without one the order the system chooses: a game whose commands build by different
+     * orders passes each command's order with its request, and the system gives the worker that order or refuses it.
      *
-     * @param request the request of the order: the issuing player, the command that carries it and whether it is a preview
-     * @param worker  the worker
-     * @param type    the building type
-     * @param x       the x coordinate of the site's center
-     * @param y       the y coordinate of the site's center
+     * @param request   the request of the order: the issuing player, the command that carries it and whether it is a preview
+     * @param worker    the worker
+     * @param type      the building type
+     * @param x         the x coordinate of the site's center
+     * @param y         the y coordinate of the site's center
+     * @param orderType the order the request asks the worker to construct with, or {@code null} for the order the system chooses
      * @return {@link ActionVerdict#UNSUPPORTED}: no worker constructs
      */
     @Override
-    public @NotNull ActionVerdict orderConstruction(@NotNull ActionRequest request, @NotNull Unit worker, @NotNull UnitType type, int x, int y) {
+    public @NotNull ActionVerdict orderConstruction(@NotNull ActionRequest request, @NotNull Unit worker, @NotNull UnitType type, int x, int y,
+                                                    @Nullable OrderType orderType) {
         return ActionVerdict.UNSUPPORTED;
     }
 

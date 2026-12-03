@@ -32,13 +32,16 @@ import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Function;
 
 /**
  * Builds buildings with workers on the buildable tiles of the game's map: the engine default {@link ConstructionSystem}. A mod registers it under
- * {@link ConstructionSystem#KEY} with the build order of its workers, lists it as a tick phase and registers a {@link BuildBehavior} for the build
- * order; the system declares its unit columns ({@link #declareColumns}) and places buildings by {@link StandardPlacementRules} over the terrain of
- * the game's map ({@link Game#findMap()}), or by the game's own placement rules ({@link Builder#setPlacementRulesFactory}).
+ * {@link ConstructionSystem#KEY} with the build orders of its workers, lists it as a tick phase and registers a {@link BuildBehavior} for each
+ * build order ({@link Builder#setBuildOrder}, {@link Builder#addBuildOrder}); the system declares its unit columns ({@link #declareColumns}) and
+ * places buildings by {@link StandardPlacementRules} over the terrain of the game's map ({@link Game#findMap()}), or by the game's own placement
+ * rules ({@link Builder#setPlacementRulesFactory}).
  * {@snippet :
  * builder.useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder().setBuildOrder(build).build())
  *        .addTickPhase(ConstructionSystem.KEY);
@@ -47,10 +50,11 @@ import java.util.function.Function;
  * A worker may construct a type ({@link #checkConstruction(Unit, UnitType)}) when it has an owner and is complete, the type is a structure
  * ({@link UnitTag#STRUCTURE}), the game's requirement system allows {@link RequirementAction#BUILD_UNIT} for the owner with the worker as actor, and
  * the owner can pay the type's cost and has the capacity it uses; the checks and the payment are the game's {@link ProductionRules}. An ordered
- * worker ({@link #orderConstruction}) gets the build order of the settings on the site, its target carrying the type as operand, and the type
- * becomes its construction type; the order checks the site only when the settings say so ({@link Builder#setSiteCheckedOnOrder}). The system
- * carries out the build-order steps itself ({@link ConstructionSteps}): its behavior places the building ({@link #placeBuilding}) when it reaches
- * the site and the check still holds with the site's verdict of the placement rules.
+ * worker ({@link #orderConstruction}) gets on the site the order the request asks for when it is a build order of the settings
+ * ({@link Builder#setBuildOrder}, {@link Builder#addBuildOrder}), or without one the build order of the settings, its target carrying the type as
+ * operand, and the type becomes its construction type; the order checks the site only when the settings say so
+ * ({@link Builder#setSiteCheckedOnOrder}). The system carries out the build-order steps itself ({@link ConstructionSteps}): its behavior places
+ * the building ({@link #placeBuilding}) when it reaches the site and the check still holds with the site's verdict of the placement rules.
  * The cost is spent then, and the building is spawned there and stands under construction ({@link UnitLifecycle#beginConstruction}) for its build
  * time with a share of its full hit points ({@link CombatSystem#getMaximumHitPoints}; {@link Builder#setConstructionStartPercent}, the full hit
  * points unless the mod sets a share) that grows each tick to the full hit points. When the time has passed it is completed
@@ -99,6 +103,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
      */
     public static final class Builder {
         private @Nullable OrderType buildOrder;
+        private final @NotNull List<@NotNull OrderType> otherBuildOrders;
         private boolean siteCheckedOnOrder;
         private int constructionRefundPercent;
         private int constructionStartPercent;
@@ -111,6 +116,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
          */
         public Builder() {
             this.buildOrder                = null;
+            this.otherBuildOrders          = new ArrayList<>();
             this.siteCheckedOnOrder        = false;
             this.constructionRefundPercent = PERCENT;
             this.constructionStartPercent  = PERCENT;
@@ -118,13 +124,29 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
         }
 
         /**
-         * Sets the order a worker gets to construct a building ({@link StandardConstructionSystem#orderConstruction}).
+         * Sets the order a worker gets to construct a building when the construction asks for no order
+         * ({@link StandardConstructionSystem#orderConstruction}); a construction may ask for it too.
          *
-         * @param buildOrder the order type, or {@code null} if workers do not construct
+         * @param buildOrder the order type, or {@code null} if a construction that asks for no order constructs nothing
          * @return this instance for chaining
          */
         public @NotNull Builder setBuildOrder(@Nullable OrderType buildOrder) {
             this.buildOrder = buildOrder;
+
+            return this;
+        }
+
+        /**
+         * Adds an order a construction may ask for instead of the build order ({@link #setBuildOrder}), for workers that construct by more than
+         * one order: a construction that asks for it ({@link StandardConstructionSystem#orderConstruction(ActionRequest, Unit, UnitType, int, int,
+         * OrderType)}) gives the worker this order, and the mod registers a {@link BuildBehavior} for it as for the build order. A construction that
+         * asks for an order neither set nor added is refused.
+         *
+         * @param buildOrder the order type
+         * @return this instance for chaining
+         */
+        public @NotNull Builder addBuildOrder(@NotNull OrderType buildOrder) {
+            this.otherBuildOrders.add(buildOrder);
 
             return this;
         }
@@ -202,6 +224,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     }
 
     private final @Nullable OrderType buildOrder;
+    private final @NotNull List<@NotNull OrderType> otherBuildOrders;
     private final boolean siteCheckedOnOrder;
     private final int constructionRefundPercent;
     private final int constructionStartPercent;
@@ -224,6 +247,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
 
     private StandardConstructionSystem(@NotNull Builder builder) {
         this.buildOrder                = builder.buildOrder;
+        this.otherBuildOrders          = List.copyOf(builder.otherBuildOrders);
         this.siteCheckedOnOrder        = builder.siteCheckedOnOrder;
         this.constructionRefundPercent = builder.constructionRefundPercent;
         this.constructionStartPercent  = builder.constructionStartPercent;
@@ -487,24 +511,31 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
      * building is placed. The build order is issued with the request, its target carrying the building type as operand. A preview request
      * ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
      * <p>
-     * The worker is given the build order of the settings ({@link Builder#setBuildOrder}) on the site through the order system, which checks it
-     * ({@link OrderSystem#issue(ActionRequest, Unit, OrderType, OrderTarget, boolean)}), and the type becomes its construction type; without a
-     * build order nothing is constructed.
+     * The build order is the order the request asks for, or without one the order the system chooses: a game whose commands build by different
+     * orders passes each command's order with its request, and the system gives the worker that order or refuses it.
+     * <p>
+     * The worker is given the requested order if it is a build order of the settings ({@link Builder#setBuildOrder},
+     * {@link Builder#addBuildOrder}), or without requested order the build order of the settings, on the site through the order system, which
+     * checks it ({@link OrderSystem#issue(ActionRequest, Unit, OrderType, OrderTarget, boolean)}), and the type becomes its construction type; a
+     * requested order that is no build order of the settings, or no order at all, constructs nothing.
      *
-     * @param request the request of the order: the issuing player, the command that carries it and whether it is a preview
-     * @param worker  the worker
-     * @param type    the building type
-     * @param x       the x coordinate of the site's center
-     * @param y       the y coordinate of the site's center
+     * @param request   the request of the order: the issuing player, the command that carries it and whether it is a preview
+     * @param worker    the worker
+     * @param type      the building type
+     * @param x         the x coordinate of the site's center
+     * @param y         the y coordinate of the site's center
+     * @param orderType the order the request asks the worker to construct with, or {@code null} for the order the system chooses
      * @return {@link ActionVerdict#ALLOWED} if the worker got the order (or would get it, for a preview), else why not
-     *         ({@link ActionVerdict#UNSUPPORTED} without build order, the verdict of the order system for a refused order), and nothing changed
+     *         ({@link ActionVerdict#UNSUPPORTED} without build order or for a requested order that is no build order of the settings, the verdict
+     *         of the order system for a refused order), and nothing changed
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public @NotNull ActionVerdict orderConstruction(@NotNull ActionRequest request, @NotNull Unit worker, @NotNull UnitType type, int x, int y) {
-        OrderType order = this.buildOrder;
+    public @NotNull ActionVerdict orderConstruction(@NotNull ActionRequest request, @NotNull Unit worker, @NotNull UnitType type, int x, int y,
+                                                    @Nullable OrderType orderType) {
+        OrderType order = orderType != null ? orderType : this.buildOrder;
 
-        if (order == null) {
+        if (order == null || (order != this.buildOrder && !this.otherBuildOrders.contains(order))) {
             return ActionVerdict.UNSUPPORTED;
         }
 

@@ -18,16 +18,14 @@ import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Arrays;
-
 /**
  * Runs the animation programs of the content's animation library on the visual components of a game ({@link VisualState}), the engine default
- * {@link AnimationInterpreter}: starts animations and updates entities one at a time, with reused {@link AnimationContext}s, so running allocates
- * nothing. The context of an update holds the entity and its state, so no instruction looks them up.
+ * {@link AnimationInterpreter}: starts animations and updates entities one at a time, with reused {@link AnimationContext}s
+ * ({@link ContextStack}), so running allocates nothing. The context of an update holds the entity and its state, so no instruction looks them up.
  * <p>
  * An update of an entity that runs its program does exactly one of these:
  * <ul>
- *     <li>with a wait timer above {@code 0}, counts it down by one and runs no instruction;</li>
+ *     <li>with a wait timer above {@code 0}, counts it down by one and runs no instruction ({@link VisualState#countDown});</li>
  *     <li>otherwise runs instructions from the stored position, each going on at the program's next position
  *     ({@link AnimationProgram#getNextPosition}) unless it jumps, until one returns {@link AnimationStep#WAIT} (the timer becomes the
  *     instruction's ticks minus one and the position the next one) or {@link AnimationStep#END} (the entity stops running, the position is the
@@ -59,11 +57,6 @@ public final class AnimationRunner implements AnimationInterpreter {
      * instance for the animation system of one game, drawing from the game generator.
      */
     public static final @NotNull AnimationInterpreter.Factory FACTORY = AnimationRunner::create;
-
-    /**
-     * The number of contexts a runner creates at first, one per nesting level of updates.
-     */
-    private static final int INITIAL_CONTEXT_COUNT = 4;
 
     /**
      * The context of one nesting level of a runner: the running animation of the entity being updated at that level. It is the
@@ -375,8 +368,7 @@ public final class AnimationRunner implements AnimationInterpreter {
     private final int instructionLimit;
     private final @NotNull InstructionBudget budget;
 
-    private @Nullable RunnerContext @NotNull [] contexts;
-    private int depth;
+    private final @NotNull ContextStack<RunnerContext> contexts;
 
     /**
      * Creates an {@link AnimationRunner} instance.
@@ -398,8 +390,7 @@ public final class AnimationRunner implements AnimationInterpreter {
         this.instructionLimit = instructionLimit;
         this.budget           = new InstructionBudget(instructionLimit);
 
-        this.contexts = new RunnerContext[INITIAL_CONTEXT_COUNT];
-        this.depth    = 0;
+        this.contexts = new ContextStack<>(() -> new RunnerContext(this));
     }
 
     /**
@@ -441,29 +432,6 @@ public final class AnimationRunner implements AnimationInterpreter {
     }
 
     /**
-     * Counts the wait timer of an entity down if it runs its program and waits: the part of an update that runs no instruction. A caller that
-     * prepares something for the instructions of an update (the state they act on) calls this first and skips the preparation for a waiting
-     * entity.
-     *
-     * @param state  the visual state of the entity's pool
-     * @param entity the entity
-     * @return {@code true} if the entity waited and its timer was counted down, {@code false} if an update would run instructions or the entity
-     *         does not run its program
-     */
-    public boolean countDown(@NotNull VisualState state, @NotNull Entity entity) {
-        int index = entity.getIndex();
-        int wait = state.getWait(index);
-
-        if (wait == 0 || !state.isRunning(index)) {
-            return false;
-        }
-
-        state.setWait(index, wait - 1);
-
-        return true;
-    }
-
-    /**
      * Updates one entity as the class description says, within the runner's budget or, for a nested update, the budget of the update that
      * started it; an entity that does not run its program is left as it is.
      *
@@ -496,15 +464,7 @@ public final class AnimationRunner implements AnimationInterpreter {
     private boolean run(@NotNull VisualState state, @NotNull Entity entity, @Nullable InstructionBudget budget) {
         int index = entity.getIndex();
 
-        if (!state.isRunning(index)) {
-            return true;
-        }
-
-        int wait = state.getWait(index);
-
-        if (wait > 0) {
-            state.setWait(index, wait - 1);
-
+        if (!state.isRunning(index) || state.countDown(index)) {
             return true;
         }
 
@@ -515,7 +475,7 @@ public final class AnimationRunner implements AnimationInterpreter {
         }
 
         InstructionBudget updateBudget = budget != null ? budget : this.takeBudget();
-        RunnerContext running = this.enterContext();
+        RunnerContext running = this.contexts.enter();
 
         running.enter(state, entity, program, updateBudget);
 
@@ -553,7 +513,7 @@ public final class AnimationRunner implements AnimationInterpreter {
                 }
             }
         } finally {
-            this.depth--;
+            this.contexts.exit();
         }
     }
 
@@ -564,7 +524,7 @@ public final class AnimationRunner implements AnimationInterpreter {
      * @return the budget
      */
     private @NotNull InstructionBudget takeBudget() {
-        RunnerContext enclosing = this.depth > 0 ? this.contexts[this.depth - 1] : null;
+        RunnerContext enclosing = this.contexts.findCurrent();
 
         if (enclosing != null) {
             return enclosing.getInstructionBudget();
@@ -573,31 +533,5 @@ public final class AnimationRunner implements AnimationInterpreter {
         this.budget.reset(this.instructionLimit);
 
         return this.budget;
-    }
-
-    /**
-     * Takes the context of the next nesting level, creating it the first time the level is reached.
-     *
-     * @return the context
-     */
-    private @NotNull RunnerContext enterContext() {
-        int level = this.depth;
-        RunnerContext[] stack = this.contexts;
-
-        if (level == stack.length) {
-            stack         = Arrays.copyOf(stack, level * 2);
-            this.contexts = stack;
-        }
-
-        RunnerContext context = stack[level];
-
-        if (context == null) {
-            context      = new RunnerContext(this);
-            stack[level] = context;
-        }
-
-        this.depth = level + 1;
-
-        return context;
     }
 }

@@ -22,6 +22,10 @@ import org.jetbrains.annotations.NotNull;
  * then the heading turns toward the desired direction by the turn rate, and the turn rate of a motion profile with an accelerating turn grows by
  * one.
  * <p>
+ * The model is neutral: the speed follows the motion profile, or drops to {@code 0} at the destination with {@link MovementControl#INSTANT_STOP}.
+ * A game whose speed follows rules of its own, such as a speed its animations give or a stop before a sharp turn, keeps them in its own motion
+ * algorithm over {@link MotionState} and {@link MotionStep}.
+ * <p>
  * Determinism contract: the tables are computed once in integer arithmetic (a sine series in fixed point); every operation reads and writes
  * only the moved object and the step it is given, draws no random value and allocates nothing.
  */
@@ -35,10 +39,6 @@ public final class MotionModel {
      * The number of quarter turns of a full turn.
      */
     private static final int QUARTERS = 4;
-    /**
-     * The number of eighth turns of a full turn.
-     */
-    private static final int EIGHTHS = 8;
     /**
      * The fraction bits of the fixed-point angles and sines the tables are computed with.
      */
@@ -69,13 +69,11 @@ public final class MotionModel {
      */
     public static final class Builder {
         private final int directionCount;
-        private int instantStopSpeed;
         private int brakingCheckDistance;
         private int brakingMarginPercent;
 
         /**
-         * Creates a {@link Builder} instance with the neutral settings: no instant stop speed (an object brakes to a halt at its destination),
-         * no braking before a turn and a braking margin of the whole turn distance.
+         * Creates a {@link Builder} instance with the neutral settings: no braking before a turn and a braking margin of the whole turn distance.
          *
          * @param directionCount the number of direction steps of a full turn, a multiple of four, at least four
          * @throws IllegalArgumentException if the direction count is below four or not a multiple of four
@@ -86,23 +84,8 @@ public final class MotionModel {
             }
 
             this.directionCount       = directionCount;
-            this.instantStopSpeed     = 0;
             this.brakingCheckDistance = 0;
             this.brakingMarginPercent = PERCENT;
-        }
-
-        /**
-         * Sets the speed below which an object with {@link MovementControl#MOTION_PROFILE} stops at once at its destination, unless it follows a path
-         * step or passes through the destination.
-         *
-         * @param instantStopSpeed the speed, fixed-point, at least {@code 0}; {@code 0} lets every object brake to a halt
-         * @return this instance for chaining
-         * @throws IllegalArgumentException if the speed is negative
-         */
-        public @NotNull Builder setInstantStopSpeed(int instantStopSpeed) {
-            this.instantStopSpeed = requireNotNegative(instantStopSpeed);
-
-            return this;
         }
 
         /**
@@ -179,7 +162,6 @@ public final class MotionModel {
     }
 
     private final @NotNull DirectionResolution directions;
-    private final int instantStopSpeed;
     private final int brakingCheckDistance;
     private final int brakingMarginPercent;
 
@@ -196,7 +178,6 @@ public final class MotionModel {
         }
 
         this.directions           = new DirectionResolution(builder.directionCount);
-        this.instantStopSpeed     = builder.instantStopSpeed;
         this.brakingCheckDistance = builder.brakingCheckDistance;
         this.brakingMarginPercent = builder.brakingMarginPercent;
 
@@ -229,13 +210,6 @@ public final class MotionModel {
      */
     public @NotNull DirectionResolution getDirectionResolution() {
         return this.directions;
-    }
-
-    /**
-     * @return the speed below which an object with {@link MovementControl#MOTION_PROFILE} stops at once at its destination, fixed-point
-     */
-    public int getInstantStopSpeed() {
-        return this.instantStopSpeed;
     }
 
     /**
@@ -388,10 +362,6 @@ public final class MotionModel {
                 vertical += motion.getVelocityY(object);
             }
 
-            if (motion.getMovementControl(object) == MovementControl.ANIMATION) {
-                this.setSpeed(motion, object, 0);
-            }
-
             positionX = horizontal >> FixedPointUtils.FRACTION_BITS;
             positionY = vertical >> FixedPointUtils.FRACTION_BITS;
         }
@@ -480,8 +450,9 @@ public final class MotionModel {
     }
 
     /**
-     * Updates the speed of one tick by the movement control: stops at the destination, accelerates toward the top speed, or decelerates when
-     * the object must turn first or reaches its stopping distance.
+     * Updates the speed of one tick by the movement control: stops at once at the destination with {@link MovementControl#INSTANT_STOP}, else
+     * decelerates at the destination, when the object must turn first or when it reaches its stopping distance, and accelerates toward the top
+     * speed otherwise.
      *
      * @param motion     the motion state of the object
      * @param object     the moving object
@@ -492,21 +463,7 @@ public final class MotionModel {
         boolean atTarget = this.isAtMovementDestination(motion, object);
         MovementFlags flags = motion.getMovementFlags(object);
 
-        if ((control == MovementControl.INSTANT_STOP || control == MovementControl.ANIMATION) && atTarget) {
-            motion.setMovementFlags(object, flags.without(MovementFlag.BRAKING));
-            this.setSpeed(motion, object, 0);
-
-            return;
-        }
-
-        if (control == MovementControl.ANIMATION) {
-            this.updateAnimationSpeed(motion, object, flags);
-
-            return;
-        }
-
-        if (control == MovementControl.MOTION_PROFILE && atTarget && motion.getNextSpeed(object) < this.instantStopSpeed &&
-            !flags.contains(MovementFlag.MOVING)) {
+        if (control == MovementControl.INSTANT_STOP && atTarget) {
             motion.setMovementFlags(object, flags.without(MovementFlag.BRAKING));
             this.setSpeed(motion, object, 0);
 
@@ -515,7 +472,7 @@ public final class MotionModel {
 
         this.setSpeed(motion, object, motion.getNextSpeed(object));
 
-        boolean decelerate = this.mustBrakeForTurn(motion, object);
+        boolean decelerate = atTarget || this.mustBrakeForTurn(motion, object);
 
         if (!decelerate && control == MovementControl.MOTION_PROFILE && !flags.contains(MovementFlag.MOVING)) {
             int remaining = IntegerMathUtils.getDistance(motion.getFixedPositionX(object), motion.getFixedPositionY(object),
@@ -529,21 +486,6 @@ public final class MotionModel {
         long speed = (long) motion.getCurrentSpeed(object) + (decelerate ? -acceleration : acceleration);
 
         this.setSpeed(motion, object, speed > motion.getTopSpeed(object) ? motion.getTopSpeed(object) : (int) Math.max(speed, 0L));
-    }
-
-    private void updateAnimationSpeed(@NotNull MotionState motion, @NotNull PositionedEntity object, @NotNull MovementFlags flags) {
-        int difference = this.directions.getTurnDifference(motion.getHeadingStep(object), motion.getDesiredMovementDirectionStep(object));
-
-        if (flags.contains(MovementFlag.ORDERED) && Math.abs(difference) >= this.directions.getStepCount() / EIGHTHS) {
-            if (flags.contains(MovementFlag.ACCELERATING)) {
-                motion.setMovementFlags(object, flags.without(MovementFlag.ACCELERATING).without(MovementFlag.BRAKING));
-                this.setSpeed(motion, object, 0);
-            }
-
-            return;
-        }
-
-        this.setSpeed(motion, object, motion.getNextSpeed(object));
     }
 
     /**

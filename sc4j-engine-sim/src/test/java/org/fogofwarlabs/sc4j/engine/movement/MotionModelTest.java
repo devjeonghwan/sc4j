@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Tests the general motion model: its directions and direction vectors follow the declared direction count, the neutral model brakes a moving
- * object to a halt on its destination where a declared instant stop speed stops it at once, and positions beyond sixteen bits move.
+ * object to a halt on its destination where the instant stop control stops it at once, and positions beyond sixteen bits move.
  */
 final class MotionModelTest {
     private static final int DIRECTION_COUNT = 64;
@@ -145,19 +145,40 @@ final class MotionModelTest {
     }
 
     @Test
-    void an_instant_stop_speed_stops_at_once_at_the_destination() {
-        MotionModel neutral = new MotionModel.Builder(DIRECTION_COUNT).build();
-        MotionModel instant = new MotionModel.Builder(DIRECTION_COUNT).setInstantStopSpeed(TOP_SPEED).build();
-        Game game = createGame(neutral);
+    void the_instant_stop_control_stops_at_once_at_the_destination() {
+        MotionModel model = new MotionModel.Builder(DIRECTION_COUNT).build();
+        Game game = createGame(model);
         MotionState motion = game.getSystem(Movers.KEY).getMotionState();
         Projectile braking = createArrivedObject(game);
         Projectile stopping = createArrivedObject(game);
 
-        neutral.updateSpeed(motion, braking, PROPERTIES);
-        instant.updateSpeed(motion, stopping, PROPERTIES);
+        motion.setMovementControl(stopping, MovementControl.INSTANT_STOP);
+        model.updateSpeed(motion, braking, PROPERTIES);
+        model.updateSpeed(motion, stopping, PROPERTIES);
 
         Assertions.assertEquals(ARRIVAL_SPEED - ACCELERATION, motion.getCurrentSpeed(braking));
         Assertions.assertEquals(0, motion.getCurrentSpeed(stopping));
+    }
+
+    @Test
+    void update_speed_should_decelerate_at_the_destination_when_the_exact_position_lies_off_it() {
+        MotionModel model = new MotionModel.Builder(DIRECTION_COUNT).build();
+        Game game = createGame(model);
+        MotionState motion = game.getSystem(Movers.KEY).getMotionState();
+        Projectile object = createArrivedObject(game);
+
+        motion.setFixedPositionX(object, (TRAVEL << FixedPointUtils.FRACTION_BITS) + 1);
+        motion.setCurrentSpeed(object, 0);
+        motion.setNextSpeed(object, 0);
+        model.updateSpeed(motion, object, PROPERTIES);
+
+        Assertions.assertEquals(0, motion.getCurrentSpeed(object), "an object at rest on its destination stays at rest");
+
+        motion.setCurrentSpeed(object, ARRIVAL_SPEED);
+        motion.setNextSpeed(object, ARRIVAL_SPEED);
+        model.updateSpeed(motion, object, PROPERTIES);
+
+        Assertions.assertEquals(ARRIVAL_SPEED - ACCELERATION, motion.getCurrentSpeed(object));
     }
 
     @Test

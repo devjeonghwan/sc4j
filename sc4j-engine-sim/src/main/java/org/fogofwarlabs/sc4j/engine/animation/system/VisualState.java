@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationSet;
 import org.fogofwarlabs.sc4j.engine.column.BooleanColumn;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
@@ -25,8 +26,13 @@ import org.jetbrains.annotations.Nullable;
  * entity from {@link #getVisualType} and {@link #getFrame}; the interpreter reads and writes every animation value. The engine
  * {@link AnimationRunner} keeps the set, kind and program as registry indices of the content's {@link AnimationLibrary} and the positions as
  * program positions. A game's own interpreter may keep values of its own in the same columns, such as its own program identity and byte
- * offsets, and reads and writes them raw ({@link #getRawProgram}, {@link #setRawProgram}); {@link #getAnimationSet}, {@link #getAnimationKind}
- * and {@link #getProgram} resolve library indices only. Reads and writes are array accesses that allocate nothing.
+ * offsets, and reads and writes them raw ({@link #getRawProgram}, {@link #setRawProgram}, {@link #startRaw}); {@link #getAnimationSet},
+ * {@link #getAnimationKind} and {@link #getProgram} resolve library indices only. Reads and writes are array accesses that allocate nothing.
+ * <p>
+ * A pool outside a game, such as a system's private pool, has a visual state too: the pool is created with the keys of the visual columns
+ * ({@link VisualColumns#getKeys()}), and the state takes the visual types and the animation library of the content definition, which the
+ * games of the content share ({@link #VisualState(EntityPool, ContentDefinition, VisualColumns)}), or a registry and a library of its own, such
+ * as a frozen registry of a fixed list of visual types ({@link TypeRegistry#of}) and {@link AnimationLibrary#EMPTY}.
  */
 public final class VisualState {
     private static final int NO_INDEX = TypeRegistry.NO_INDEX;
@@ -49,12 +55,26 @@ public final class VisualState {
     private final @NotNull BooleanColumn running;
 
     /**
-     * Creates a {@link VisualState} instance over the visual columns of a pool ({@link VisualColumns#declare}).
+     * Creates a {@link VisualState} instance over the visual columns of a pool with the visual types and the animation library of a content
+     * definition: the pool of a game, or a pool outside a game that shares them with the games of the content.
      *
-     * @param pool        the pool whose kind declares the visual columns
-     * @param visualTypes the visual type registry of the game's content
-     * @param library     the animation library of the game's content, whose sets, kinds and programs the engine runner runs
-     * @param columns     the keys of the visual columns the kind declares
+     * @param pool    the pool whose kind declares the visual columns, or that was created with their keys
+     * @param content the content definition whose visual type registry and animation library the state uses
+     * @param columns the keys of the visual columns of the pool
+     * @throws IllegalArgumentException if the pool has no visual columns of the keys or the content has no visual type registry
+     */
+    public VisualState(@NotNull EntityPool<?> pool, @NotNull ContentDefinition content, @NotNull VisualColumns columns) {
+        this(pool, content.getTypes(VisualType.KIND), content.getAnimations(), columns);
+    }
+
+    /**
+     * Creates a {@link VisualState} instance over the visual columns of a pool ({@link VisualColumns#declare}, {@link VisualColumns#getKeys()}).
+     *
+     * @param pool        the pool whose kind declares the visual columns, or that was created with their keys
+     * @param visualTypes the visual type registry: the one of the game's content, or one of its own for a pool outside a game
+     * @param library     the animation library whose sets, kinds and programs the engine runner runs, {@link AnimationLibrary#EMPTY} for a pool
+     *                    whose programs only a game's own interpreter runs
+     * @param columns     the keys of the visual columns of the pool
      * @throws IllegalArgumentException if the pool has no visual columns of the keys
      */
     public VisualState(@NotNull EntityPool<?> pool, @NotNull TypeRegistry<VisualType> visualTypes, @NotNull AnimationLibrary library,
@@ -406,8 +426,7 @@ public final class VisualState {
      */
     public void start(@NotNull Entity entity, @NotNull AnimationSet set, @NotNull AnimationKind kind, @NotNull AnimationProgram program,
                       int startPosition) {
-        this.begin(entity, set, kind, program, startPosition);
-        this.callDepth.set(entity.getIndex(), 0);
+        this.begin(entity, set, kind, program, startPosition, false);
     }
 
     /**
@@ -423,7 +442,36 @@ public final class VisualState {
      */
     public void startKeepingCallStack(@NotNull Entity entity, @NotNull AnimationSet set, @NotNull AnimationKind kind,
                                       @NotNull AnimationProgram program, int startPosition) {
-        this.begin(entity, set, kind, program, startPosition);
+        this.begin(entity, set, kind, program, startPosition, true);
+    }
+
+    /**
+     * Starts an animation on an entity with raw values, for a game's own interpreter that addresses its programs by values of its own: sets the
+     * set, kind and program columns and the position as they are, clears the wait timer, clears the call stack unless it is kept, and marks the
+     * entity running. No value is checked against the library and no instruction runs.
+     *
+     * @param entity        the entity of the pool
+     * @param set           the value of the animation set column: a registry index of the library, {@link TypeRegistry#NO_INDEX} or a value of
+     *                      the game's own
+     * @param kind          the value of the animation kind column, as the set
+     * @param program       the value of the program column, as the set, such as the game's own program identity
+     * @param position      the position of the first instruction: a program position, or a value of the game's own, such as a byte offset
+     * @param keepCallStack {@code true} to keep the call depth and entries, for a game whose rule keeps the return positions across the starts of
+     *                      its animations; {@code false} to clear the call stack
+     */
+    public void startRaw(@NotNull Entity entity, int set, int kind, int program, int position, boolean keepCallStack) {
+        int index = entity.getIndex();
+
+        this.animationSet.set(index, set);
+        this.animationKind.set(index, kind);
+        this.program.set(index, program);
+        this.position.set(index, position);
+        this.waitTimer.set(index, 0);
+        this.running.set(index, true);
+
+        if (!keepCallStack) {
+            this.callDepth.set(index, 0);
+        }
     }
 
     /**
@@ -433,6 +481,19 @@ public final class VisualState {
      */
     public void stop(@NotNull Entity entity) {
         this.running.set(entity.getIndex(), false);
+    }
+
+    /**
+     * Counts the wait timer of an entity down if it runs its program and the timer is above {@code 0}: the part of an update that runs no
+     * instruction. An interpreter calls it first in each update; a caller that prepares something for the instructions of an update (the state
+     * they act on) calls it first and skips the preparation for a waiting entity.
+     *
+     * @param entity the entity of the pool
+     * @return {@code true} if the entity waited and its timer was counted down, {@code false} if an update would run instructions or the entity
+     *         does not run its program
+     */
+    public boolean countDown(@NotNull Entity entity) {
+        return this.countDown(entity.getIndex());
     }
 
     int getFrame(int index) {
@@ -464,16 +525,24 @@ public final class VisualState {
         this.running.set(index, false);
     }
 
-    int getWait(int index) {
-        return this.waitTimer.get(index);
-    }
-
     void setWait(int index, int wait) {
         this.waitTimer.set(index, wait);
     }
 
     boolean isRunning(int index) {
         return this.running.get(index);
+    }
+
+    boolean countDown(int index) {
+        int wait = this.waitTimer.get(index);
+
+        if (wait <= 0 || !this.running.get(index)) {
+            return false;
+        }
+
+        this.waitTimer.set(index, wait - 1);
+
+        return true;
     }
 
     int getCallDepth(int index) {
@@ -495,19 +564,16 @@ public final class VisualState {
     }
 
     private void begin(@NotNull Entity entity, @NotNull AnimationSet set, @NotNull AnimationKind kind, @NotNull AnimationProgram program,
-                       int startPosition) {
+                       int startPosition, boolean keepCallStack) {
         if (!program.contains(startPosition)) {
             throw Exceptions.newIllegalArgumentException("The position {0} lies outside the program {1}.", startPosition, program);
         }
 
-        int index = entity.getIndex();
+        int setIndex = this.library.getSets().requireIndex(set);
+        int kindIndex = this.library.getKinds().requireIndex(kind);
+        int programIndex = this.library.getPrograms().requireIndex(program);
 
-        this.animationSet.set(index, this.library.getSets().requireIndex(set));
-        this.animationKind.set(index, this.library.getKinds().requireIndex(kind));
-        this.program.set(index, this.library.getPrograms().requireIndex(program));
-        this.position.set(index, startPosition);
-        this.waitTimer.set(index, 0);
-        this.running.set(index, true);
+        this.startRaw(entity, setIndex, kindIndex, programIndex, startPosition, keepCallStack);
     }
 
     private void checkCallLevel(int level) {

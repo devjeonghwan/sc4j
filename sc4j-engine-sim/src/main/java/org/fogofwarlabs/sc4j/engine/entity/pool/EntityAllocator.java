@@ -75,6 +75,7 @@ public final class EntityAllocator<E extends Entity> implements SnapshotContribu
      * {@link GenerationTiming#ON_INITIALIZE}, then commits it.
      *
      * @return the allocated entity, or {@code null} if the free list is empty and the pool does not grow
+     * @throws IllegalStateException if the first free slot is retired, or is allocated and the policy refuses it ({@link AllocatedSlotRule})
      */
     public @Nullable E allocate() {
         return this.pool.allocate();
@@ -110,7 +111,8 @@ public final class EntityAllocator<E extends Entity> implements SnapshotContribu
      *
      * @param entity the entity of the first free slot
      * @throws IllegalArgumentException if the entity does not belong to the pool
-     * @throws IllegalStateException    if the policy advances generations on free, or the entity is not the first free slot
+     * @throws IllegalStateException    if the policy advances generations on free, or the entity is not the first free slot, or is retired, or
+     *                                  is allocated and the policy refuses it
      */
     public void advanceGeneration(@NotNull E entity) {
         this.pool.advanceGeneration(entity);
@@ -119,11 +121,12 @@ public final class EntityAllocator<E extends Entity> implements SnapshotContribu
     /**
      * Commits the allocation of the first free slot after the allocating system initialized it: the policy unlinks it
      * from the free list, the slot is marked allocated and linked after the last used slot, and its
-     * {@link org.fogofwarlabs.sc4j.engine.column.ColumnReset#ON_ALLOCATE} columns are reset.
+     * {@link org.fogofwarlabs.sc4j.engine.column.ColumnReset#ON_ALLOCATE} columns are reset. A slot that is already allocated stays where it
+     * is among the used slots, as {@link AllocatedSlotRule#REUSE} says.
      *
      * @param entity the entity of the first free slot
      * @throws IllegalArgumentException if the entity does not belong to the pool
-     * @throws IllegalStateException    if the entity is not the first free slot
+     * @throws IllegalStateException    if the entity is not the first free slot, or is retired, or is allocated and the policy refuses it
      */
     public void commit(@NotNull E entity) {
         this.pool.commit(entity);

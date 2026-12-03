@@ -37,7 +37,8 @@ import java.util.List;
  *     slot from the free list, marks it allocated, links it after the last used slot and resets its
  *     {@link org.fogofwarlabs.sc4j.engine.column.ColumnReset#ON_ALLOCATE} columns in registration order. An
  *     initialization that fails before the commit leaves the slot free. {@link EntityAllocator#allocate()} does the steps at once and
- *     leaves the entity fields as they are.</li>
+ *     leaves the entity fields as they are. A first free slot that is already allocated is refused or handed out again in its place, as the
+ *     policy's rule says ({@link AllocatedSlotRule}); a first free slot that is retired is refused under either rule.</li>
  *     <li>{@link EntityAllocator#free}: unlinks the slot from the used slots, marks it free, advances its generation with
  *     {@link GenerationTiming#ON_FREE} and lets the policy link it into the free list. Columns and entity fields keep
  *     their values.</li>
@@ -399,6 +400,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
      * {@link GenerationTiming#ON_INITIALIZE}, then commits it.
      *
      * @return the allocated entity, or {@code null} if the free list is empty and the pool does not grow
+     * @throws IllegalStateException if the first free slot is retired, or is allocated and the policy refuses it ({@link AllocatedSlotRule})
      */
     @Nullable E allocate() {
         E entity = this.getFirstFree();
@@ -425,7 +427,8 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
      *
      * @param entity the entity of the first free slot
      * @throws IllegalArgumentException if the entity does not belong to this pool
-     * @throws IllegalStateException    if the policy advances generations on free, or the entity is not the first free slot
+     * @throws IllegalStateException    if the policy advances generations on free, or the entity is not the first free slot, or is retired, or
+     *                                  is allocated and the policy refuses it
      */
     void advanceGeneration(@NotNull E entity) {
         if (this.policy.getGenerationTiming() != GenerationTiming.ON_INITIALIZE) {
@@ -440,18 +443,26 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
     /**
      * Commits the allocation of the first free slot after the allocating system initialized it: the policy unlinks it
      * from the free list, the slot is marked allocated and linked after the last used slot, and its
-     * {@link org.fogofwarlabs.sc4j.engine.column.ColumnReset#ON_ALLOCATE} columns are reset.
+     * {@link org.fogofwarlabs.sc4j.engine.column.ColumnReset#ON_ALLOCATE} columns are reset. A slot that is already allocated stays where it
+     * is among the used slots, as {@link AllocatedSlotRule#REUSE} says.
      *
      * @param entity the entity of the first free slot
      * @throws IllegalArgumentException if the entity does not belong to this pool
-     * @throws IllegalStateException    if the entity is not the first free slot
+     * @throws IllegalStateException    if the entity is not the first free slot, or is retired, or is allocated and the policy refuses it
      */
     void commit(@NotNull E entity) {
         int index = this.checkFirstFree(entity);
+        boolean reused = this.allocated[index];
 
         this.policy.unlink(this.freeSlots, index);
-        this.allocated[index] = true;
-        this.usedSlots.addLast(index);
+
+        if (!reused) {
+            this.allocated[index] = true;
+            this.usedSlots.addLast(index);
+        } else if (this.policy.getGenerationTiming() == GenerationTiming.ON_FREE) {
+            this.generations[index] = this.policy.advanceGeneration(this.generations[index]);
+        }
+
         this.columns.resetSlot(entity.getIndex());
     }
 
@@ -840,8 +851,16 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
     private int checkFirstFree(@NotNull E entity) {
         int index = this.checkEntity(entity);
 
-        if (index != this.freeSlots.getFirst() || this.allocated[index]) {
+        if (index != this.freeSlots.getFirst()) {
             throw Exceptions.newIllegalStateException("The slot {0} is not the first free slot.", index);
+        }
+
+        if (this.retired[index]) {
+            throw Exceptions.newIllegalStateException("The first free slot {0} is retired.", index);
+        }
+
+        if (this.allocated[index] && this.policy.getAllocatedSlotRule() == AllocatedSlotRule.REFUSE) {
+            throw Exceptions.newIllegalStateException("The first free slot {0} is already allocated.", index);
         }
 
         return index;

@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the registration-order indices a {@link TypeRegistry} owns, its lookups and its freeze.
+ * Tests the registration-order indices a {@link TypeRegistry} owns, its lookups, its freeze and a frozen registry of a fixed list.
  */
 final class TypeRegistryTest {
     private static final int MANY_TYPES = 1000;
@@ -39,6 +39,20 @@ final class TypeRegistryTest {
 
         Assertions.assertThrows(IllegalStateException.class, () -> registry.register(new UnitType(ContentId.of("test", "late"))));
         Assertions.assertTrue(registry.isFrozen());
+    }
+
+    @Test
+    void of_should_create_a_frozen_registry_in_list_order() {
+        VisualType first = new VisualType(ContentId.of("test", "first"));
+        VisualType second = new VisualType(ContentId.of("test", "second"));
+        TypeRegistry<VisualType> registry = TypeRegistry.of("visual type", List.of(first, second));
+
+        Assertions.assertTrue(registry.isFrozen());
+        Assertions.assertEquals("visual type", registry.getKindName());
+        Assertions.assertEquals(List.of(first, second), registry.getTypes());
+        Assertions.assertEquals(1, registry.indexOf(second));
+        Assertions.assertThrows(IllegalStateException.class, () -> registry.register(new VisualType(ContentId.of("test", "late"))));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> TypeRegistry.of("visual type", List.of(first, first)));
     }
 
     @Test

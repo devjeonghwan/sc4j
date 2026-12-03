@@ -1,13 +1,18 @@
 package org.fogofwarlabs.sc4j.engine.animation.system;
 
 import org.fogofwarlabs.sc4j.engine.animation.AnimationInstruction;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationScenario;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationServices;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.*;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
+import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
+import org.fogofwarlabs.sc4j.engine.entity.pool.StandardSlotPolicy;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.random.PcgRandom;
@@ -22,8 +27,8 @@ import java.util.List;
 
 /**
  * Tests the visual state of an entity kind as columns of its pool: the visual type that resets or keeps the animation, starting with a cleared
- * or a kept call stack, stopping, the writers of every animation value with raw values, the pool membership, slot reuse and a state snapshot
- * round trip of animated units.
+ * or a kept call stack, typed or raw, stopping, the wait countdown, the writers of every animation value with raw values, the pool membership,
+ * slot reuse, a state snapshot round trip of animated units and the visual state of a pool outside a game.
  */
 final class VisualStateTest {
     private static final int CALL_STACK_CAPACITY = 1;
@@ -38,6 +43,7 @@ final class VisualStateTest {
     private static final int SHOWN_FRAME = 3;
     private static final int SNAPSHOT_TICK = 5;
     private static final int TICK_COUNT = 12;
+    private static final int OUTSIDE_POOL_CAPACITY = 2;
     private static final @NotNull AnimationServices NO_SERVICES = new AnimationServices.Builder().build();
 
     @Test
@@ -117,6 +123,63 @@ final class VisualStateTest {
         state.start(unit, scenario.getSet(), AnimationKind.IDLE, program, 0);
 
         Assertions.assertEquals(0, state.getCallDepth(unit));
+    }
+
+    @Test
+    void start_raw_should_set_the_values_as_they_are_and_keep_or_clear_the_call_stack() {
+        AnimationProgram program = AnimationScenario.createProgram(List.of(new ShowFrame(SHOWN_FRAME), new Wait(2), End.INSTANCE));
+        AnimationScenario scenario = new AnimationScenario(program, NO_SERVICES, LARGE_CALL_STACK_CAPACITY);
+        VisualState state = scenario.getState();
+        Unit unit = scenario.spawnUnit(0, 0);
+
+        state.setCallEntry(unit, 0, RETURN_POSITION);
+        state.setCallDepth(unit, 1);
+        state.setWait(unit, RAW_WAIT);
+        state.startRaw(unit, RAW_SET, RAW_KIND, RAW_PROGRAM, RAW_POSITION, true);
+
+        Assertions.assertEquals(RAW_SET, state.getRawAnimationSet(unit));
+        Assertions.assertEquals(RAW_KIND, state.getRawAnimationKind(unit));
+        Assertions.assertEquals(RAW_PROGRAM, state.getRawProgram(unit));
+        Assertions.assertEquals(RAW_POSITION, state.getPosition(unit));
+        Assertions.assertEquals(0, state.getWait(unit));
+        Assertions.assertTrue(state.isRunning(unit));
+        Assertions.assertEquals(1, state.getCallDepth(unit));
+        Assertions.assertEquals(RETURN_POSITION, state.getCallEntry(unit, 0));
+
+        state.startRaw(unit, TypeRegistry.NO_INDEX, RAW_KIND, RAW_PROGRAM, 0, false);
+
+        Assertions.assertNull(state.getAnimationSet(unit));
+        Assertions.assertEquals(0, state.getPosition(unit));
+        Assertions.assertEquals(0, state.getCallDepth(unit));
+    }
+
+    @Test
+    void count_down_should_count_only_a_waiting_running_entity_down() {
+        AnimationScenario scenario = createScenario();
+        VisualState state = scenario.getState();
+        Unit unit = scenario.spawnUnit(0, 0);
+        Unit other = scenario.spawnUnit(0, 0);
+
+        state.start(unit, scenario.getSet(), AnimationKind.IDLE, scenario.getProgram(), 0);
+
+        Assertions.assertFalse(state.countDown(unit));
+
+        state.setWait(unit, RAW_WAIT);
+
+        Assertions.assertTrue(state.countDown(unit));
+        Assertions.assertTrue(state.countDown(unit));
+        Assertions.assertEquals(0, state.getWait(unit));
+        Assertions.assertFalse(state.countDown(unit));
+
+        state.setWait(unit.getIndex(), -1);
+
+        Assertions.assertFalse(state.countDown(unit), "a timer below 0, written raw, lets the update run instructions");
+        Assertions.assertEquals(-1, state.getWait(unit));
+
+        state.setWait(other, RAW_WAIT);
+
+        Assertions.assertFalse(state.countDown(other), "an entity that does not run its program does not count down");
+        Assertions.assertEquals(RAW_WAIT, state.getWait(other));
     }
 
     @Test
@@ -263,6 +326,39 @@ final class VisualStateTest {
 
             Assertions.assertEquals(hashes[tick], game.computeStateHash(), "tick " + (SNAPSHOT_TICK + tick));
         }
+    }
+
+    @Test
+    void a_pool_outside_a_game_has_a_visual_state_over_the_keys_of_its_columns() {
+        AnimationScenario scenario = createScenario();
+        VisualColumns columns = new VisualColumns(CALL_STACK_CAPACITY, ColumnReset.KEEP);
+        EntityAllocator<Unit> sharing = new EntityAllocator<>(OUTSIDE_POOL_CAPACITY, Unit::new, StandardSlotPolicy.REUSE_RECENT, columns.getKeys());
+        EntityAllocator<Unit> listed = new EntityAllocator<>(OUTSIDE_POOL_CAPACITY, Unit::new, StandardSlotPolicy.REUSE_RECENT, columns.getKeys());
+        VisualState sharingState = new VisualState(sharing.getPool(), scenario.getGame().getContentDefinition(), columns);
+        TypeRegistry<VisualType> visualTypes = TypeRegistry.of("visual type", List.of(scenario.getOtherVisualType()));
+        VisualState listedState = new VisualState(listed.getPool(), visualTypes, AnimationLibrary.EMPTY, columns);
+        Unit sharingUnit = sharing.allocate();
+        Unit listedUnit = listed.allocate();
+
+        Assertions.assertNotNull(sharingUnit);
+        Assertions.assertNotNull(listedUnit);
+
+        sharingState.setVisualType(sharingUnit, scenario.getVisualType());
+        sharingState.start(sharingUnit, scenario.getSet(), AnimationKind.IDLE, scenario.getProgram(), 1);
+        listedState.setVisualType(listedUnit, scenario.getOtherVisualType());
+        listedState.startRaw(listedUnit, RAW_SET, RAW_KIND, RAW_PROGRAM, RAW_POSITION, false);
+
+        Assertions.assertSame(scenario.getVisualType(), sharingState.getVisualType(sharingUnit));
+        Assertions.assertSame(scenario.getProgram(), sharingState.getProgram(sharingUnit));
+        Assertions.assertSame(scenario.getOtherVisualType(), listedState.getVisualType(listedUnit));
+        Assertions.assertEquals(RAW_POSITION, listedState.getPosition(listedUnit));
+        Assertions.assertTrue(listedState.isRunning(listedUnit));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> listedState.setVisualType(listedUnit, scenario.getVisualType()));
+
+        listed.free(listedUnit);
+
+        Assertions.assertSame(listedUnit, listed.allocate());
+        Assertions.assertEquals(RAW_POSITION, listedState.getPosition(listedUnit), "kept columns hold the values of the previous use");
     }
 
     private static @NotNull AnimationScenario createScenario() {

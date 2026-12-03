@@ -4,7 +4,8 @@
  * {@link org.fogofwarlabs.sc4j.engine.animation.system.VisualColumns} names), an
  * {@link org.fogofwarlabs.sc4j.engine.animation.system.AnimationInterpreter} runs the programs on it (the engine default
  * {@link org.fogofwarlabs.sc4j.engine.animation.system.AnimationRunner} executes the instructions of the animation library with reused
- * contexts), and {@link org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem} with its engine default
+ * contexts, {@link org.fogofwarlabs.sc4j.engine.animation.system.ContextStack}), and
+ * {@link org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem} with its engine default
  * {@link org.fogofwarlabs.sc4j.engine.animation.system.StandardAnimationSystem} animates the kinds its
  * {@link org.fogofwarlabs.sc4j.engine.animation.system.VisualBinding}s name: the units
  * ({@link org.fogofwarlabs.sc4j.engine.animation.system.UnitVisualBinding}) and the projectiles

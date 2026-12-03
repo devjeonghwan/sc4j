@@ -1,7 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.movement;
 
 /**
- * Says what controls the speed of a moving object in the motion model ({@link MotionModel#updateSpeed}).
+ * Says what controls the speed of a moving object in the motion model ({@link MotionModel#updateSpeed}). A game whose speed follows rules of its
+ * own, such as a speed its animations give, keeps them in its own motion algorithm.
  */
 public enum MovementControl {
     /**
@@ -11,9 +12,5 @@ public enum MovementControl {
     /**
      * The object moves by its motion profile but stops at once at its destination.
      */
-    INSTANT_STOP,
-    /**
-     * The speed of the object comes from its walking animation (its next speed).
-     */
-    ANIMATION
+    INSTANT_STOP
 }

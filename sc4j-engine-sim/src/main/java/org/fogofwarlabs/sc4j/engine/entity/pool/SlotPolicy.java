@@ -11,9 +11,9 @@ import org.jetbrains.annotations.NotNull;
  * Determinism contract: a policy depends only on its arguments and the list; it draws no random value. A policy the definition shares between its
  * games keeps no state of its own; a policy a pool layout creates for one game ({@code engine.game.PoolLayout}) may keep the list it is given and
  * write its raw links, which the pool hashes and snapshots with the list. The pool calls {@link #onColumnsCreated} and then {@link #initialize}
- * once, when it is created, {@link #unlink} once per committed allocation, before the slot is marked allocated, {@link #release} once per freed
- * slot, after the slot was unlinked from the used slots, and {@link #append} once per growth of a growable pool ({@link PoolGrowth}). The slots are
- * named by their position ({@link SlotList}).
+ * once, when it is created, {@link #unlink} once per committed allocation, before the slot is marked allocated (a slot handed out again under
+ * {@link AllocatedSlotRule#REUSE} is allocated already), {@link #release} once per freed slot, after the slot was unlinked from the used slots,
+ * and {@link #append} once per growth of a growable pool ({@link PoolGrowth}). The slots are named by their position ({@link SlotList}).
  * <p>
  * Link fields of the entities that a game's own memory writes reach, such as the next and previous entity of a list in the game's own index form,
  * live in columns the game's systems declare for the kind: a per-game policy keeps those columns ({@link #onColumnsCreated}) and reads and writes
@@ -30,7 +30,8 @@ import org.jetbrains.annotations.NotNull;
  * {@link #append} and a restored snapshot replaces the list. The commit, the free, the retire and the release leave the links of the slot to the
  * policy: the links an allocated or retired slot has in the free list are the ones the policy left there, so a policy may keep another list of
  * its own in them, such as the active list of a game's memory layout. A free slot the policy does not link stays free and is not allocated until
- * the policy links it again.
+ * the policy links it again. An allocated slot a game's memory write links into the free list is refused when it becomes the first free slot, or
+ * handed out again, as the policy's rule says ({@link #getAllocatedSlotRule()}); a retired slot there is refused under either rule.
  */
 public interface SlotPolicy {
     /**
@@ -38,6 +39,14 @@ public interface SlotPolicy {
      */
     default @NotNull GenerationTiming getGenerationTiming() {
         return GenerationTiming.ON_FREE;
+    }
+
+    /**
+     * @return what the pool does when the first free slot is already allocated, a slot a game's memory write linked into the free list;
+     *         {@link AllocatedSlotRule#REFUSE} by default
+     */
+    default @NotNull AllocatedSlotRule getAllocatedSlotRule() {
+        return AllocatedSlotRule.REFUSE;
     }
 
     /**

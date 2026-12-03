@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.production;
 
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.CapacityKindProperties;
@@ -48,9 +49,8 @@ import java.util.function.Function;
 /**
  * Tests the construction of the engine default construction system with the build behavior in an engine-only game: the placement check on the
  * terrain and the units, a builder that blocks its site only when it stays, the game's own placement rules and refusals, a worker that walks to
- * the site and places the building, the construction time with growing hit points and the
- * completed counts and supply, a cancelled construction refunding its share, units changing their owner, and a complete unit back under
- * construction.
+ * the site and places the building, the build order a construction asks for, the construction time with growing hit points and the completed
+ * counts and supply, a cancelled construction refunding its share, units changing their owner, and a complete unit back under construction.
  */
 final class BuildBehaviorTest {
     private static final int UNIT_LIMIT = 8;
@@ -125,6 +125,7 @@ final class BuildBehaviorTest {
     private final @NotNull MotionProfile walker;
     private final @NotNull OrderType idle;
     private final @NotNull OrderType build;
+    private final @NotNull OrderType warp;
     private final @NotNull UnitType hall;
     private final @NotNull UnitType farm;
     private final @NotNull UnitType peasant;
@@ -137,6 +138,7 @@ final class BuildBehaviorTest {
         this.walker  = new MotionProfile(ContentId.of("test", "walker"));
         this.idle    = new OrderType(ContentId.of("test", "idle"));
         this.build   = new OrderType(ContentId.of("test", "build"));
+        this.warp    = new OrderType(ContentId.of("test", "warp"));
         this.hall    = new UnitType(ContentId.of("test", "hall"));
         this.farm    = new UnitType(ContentId.of("test", "farm"));
         this.peasant = new UnitType(ContentId.of("test", "peasant"));
@@ -304,6 +306,39 @@ final class BuildBehaviorTest {
     }
 
     @Test
+    void a_construction_gives_the_worker_the_build_order_its_request_asks_for() {
+        Game game = this.createGame();
+        Player player = game.getPlayer(0);
+        PlayerActions actions = game.getPlayerActions();
+        ActionRequest request = actions.getRequest(player);
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
+        ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
+        Simulation simulation = new Simulation(game);
+        Unit worker = this.createUnit(game, this.peasant, 60, 60);
+
+        game.getSystem(EconomySystem.KEY).setAmount(player, this.gold, FARM_COST);
+
+        Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.build(request, worker, this.farm, 160, 200, this.idle), "no build order");
+        Assertions.assertSame(this.idle, orders.getOrderType(worker));
+        Assertions.assertNull(construction.getConstructionType(worker));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.build(request, worker, this.farm, 160, 200, this.build));
+        Assertions.assertSame(this.build, orders.getOrderType(worker), "the build order of the settings may be asked for");
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.build(request, worker, this.farm, 160, 200, this.warp));
+        Assertions.assertSame(this.warp, orders.getOrderType(worker));
+        Assertions.assertSame(this.farm, orders.findOrderOperand(worker));
+        Assertions.assertSame(this.farm, construction.getConstructionType(worker));
+
+        for (int tick = 0; tick < FRAME_LIMIT && orders.getOrderType(worker) == this.warp; tick++) {
+            simulation.tick();
+        }
+
+        Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.farm));
+        Assertions.assertEquals(0, game.getSystem(EconomySystem.KEY).getAmount(player, this.gold));
+        Assertions.assertSame(this.idle, orders.getOrderType(worker), "the warp order leaves its building once it is placed");
+        Assertions.assertNull(construction.getConstructionType(worker));
+    }
+
+    @Test
     void cancelled_constructions_refund_their_share() {
         Game game = this.createGame();
         Player player = game.getPlayer(0);
@@ -421,6 +456,7 @@ final class BuildBehaviorTest {
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder()
                         .setBuildOrder(this.build)
+                        .addBuildOrder(this.warp)
                         .setSiteCheckedOnOrder(siteCheckedOnOrder)
                         .setConstructionRefundPercent(REFUND_PERCENT)
                         .setConstructionStartPercent(START_PERCENT)
@@ -437,6 +473,7 @@ final class BuildBehaviorTest {
         builder.getContent().register(this.supply, new TypeDefinition.Builder<>(CapacityKind.KIND).set(CapacityKindProperties.PER_FACTION, true).build());
         builder.getContent().register(this.idle);
         builder.getContent().register(this.build);
+        builder.getContent().register(this.warp);
         builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 512)
                                                                                                    .set(MotionProperties.ACCELERATION, 64)
                                                                                                    .set(MotionProperties.STOPPING_DISTANCE, 2048)
@@ -475,5 +512,6 @@ final class BuildBehaviorTest {
 
     private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext>> behaviors) {
         behaviors.register(this.build, new BuildBehavior(game.getSystem(ConstructionSystem.KEY), 4, true));
+        behaviors.register(this.warp, new BuildBehavior(game.getSystem(ConstructionSystem.KEY), 4, false));
     }
 }

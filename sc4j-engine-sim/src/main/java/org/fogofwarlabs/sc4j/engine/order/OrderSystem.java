@@ -29,7 +29,8 @@ import org.jetbrains.annotations.Nullable;
  * the issuing player, the command that carries it and whether it is a preview) and run the system's {@link OrderValidator} with it (the
  * requirement to issue the order, whether it may be queued, whether the current order may be interrupted, whether the target has what the order
  * type's {@link OrderProperties#TARGET_KIND} needs), so every caller is refused by the same rules. An order the game's rules choose for a unit
- * ({@link #assignOrder}) is not checked: the trusted path of behaviors, systems and computer players.
+ * ({@link #assignOrder}) is not checked: the trusted path of behaviors, systems and computer players, which replaces the unit's orders or, queued,
+ * is appended after them ({@link #assignOrder(Unit, OrderType, OrderTarget, boolean)}); {@link #checkAssignment} answers it without giving it.
  * <p>
  * The order state of a unit is kept by the order system, in unit columns it declares: the current order type ({@link #getOrderType}), its
  * target point and target unit, its operand ({@link #findOrderOperand}), and the queue of the orders that follow it
@@ -38,11 +39,11 @@ import org.jetbrains.annotations.Nullable;
  * {@link StandardOrderSystem}; a game without order system gets {@link NoOrders}, under which no unit takes an order. The system is the tick phase
  * the mod lists where the units' orders run.
  * <p>
- * Determinism contract: the unit phase calls {@link #update} once per unit and running tick, in pool order; issuing and queuing change only the
- * named unit's queue, in call order, draw no random value and take queue nodes from the implementation's pool without allocating. The group form
- * ({@link #issue(GroupOrder, Unit, OrderType)}) may also change what the system's group form documents for the group, such as the orders of the
- * unit's attached unit, a producer's rally point, a mark on the unit or the state the game keeps for the group, in call order, and draws no
- * random value either; the default changes only the unit's queue.
+ * Determinism contract: the unit phase calls {@link #update} once per unit and running tick, in pool order; issuing, assigning and queuing change
+ * only the named unit's queue, in call order, draw no random value and take queue nodes from the implementation's pool without allocating. The
+ * group form ({@link #issue(GroupOrder, Unit, OrderType)}) may also change what the system's group form documents for the group, such as the
+ * orders of the unit's attached unit, a producer's rally point, a mark on the unit or the state the game keeps for the group, in call order, and
+ * draws no random value either; the default changes only the unit's queue.
  * <p>
  * The interface does not force a tick phase: the standard implementation is also a {@link TickPhase} that the mod lists by the system's key
  * (the default), and a game that runs this step inside its own sequence of another system implements the interface alone and calls its own
@@ -179,14 +180,53 @@ public interface OrderSystem extends GameSystem {
     }
 
     /**
-     * Replaces a unit's orders with an order the game's rules chose, without checking it: a behavior or a system moves a unit to its next order
-     * through it (a worker that returns its load, a fighter that attacks what came near, a new unit that goes to its rally point).
+     * Checks whether a unit would take an order the game's rules chose now ({@link #assignOrder(Unit, OrderType, OrderTarget, boolean)}), without
+     * giving it and without the validator: what a preview on the trusted path of the player actions answers
+     * ({@link PlayerActions#assignOrder(ActionRequest, Unit, OrderType, OrderTarget, boolean)}).
+     * <p>
+     * The default allows every order, for a system that takes every assigned order. A system that refuses an assigned order, such as a queued order
+     * with no queued order left, answers here by the same rules.
      *
      * @param unit      the unit
      * @param orderType the order type
-     * @param target    what the order is aimed at
+     * @param target    what the order is aimed at, with its operand
+     * @param queued    whether the order would be appended after the unit's orders instead of replacing them
+     * @return {@link ActionVerdict#ALLOWED} if the unit would take the order, {@link ActionVerdict#QUEUE_FULL} if no queued order is left, else
+     *         why not
      */
-    void assignOrder(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target);
+    default @NotNull ActionVerdict checkAssignment(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
+        return ActionVerdict.ALLOWED;
+    }
+
+    /**
+     * Replaces a unit's orders with an order the game's rules chose, without checking it: a behavior or a system moves a unit to its next order
+     * through it (a worker that returns its load, a fighter that attacks what came near, a new unit that goes to its rally point).
+     * <p>
+     * The default assigns the order without queueing it ({@link #assignOrder(Unit, OrderType, OrderTarget, boolean)}). A system implements the
+     * form with {@code queued}; an override of this form gives the same result as that form without queueing, so behaviors, systems and the
+     * player actions take the same path.
+     *
+     * @param unit      the unit
+     * @param orderType the order type
+     * @param target    what the order is aimed at, with its operand
+     */
+    default void assignOrder(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target) {
+        this.assignOrder(unit, orderType, target, false);
+    }
+
+    /**
+     * Gives a unit an order the game's rules chose, without checking it: the order replaces the unit's orders and becomes current, or with
+     * {@code queued} is appended after them by the system's queue rules. A behavior or a system moves a unit to its next order through it, and a
+     * computer player gives or queues an order its rules chose through the trusted path of the player actions
+     * ({@link PlayerActions#assignOrder(ActionRequest, Unit, OrderType, OrderTarget, boolean)}).
+     *
+     * @param unit      the unit
+     * @param orderType the order type
+     * @param target    what the order is aimed at, with its operand
+     * @param queued    whether the order is appended after the unit's orders instead of replacing them
+     * @return {@link ActionVerdict#ALLOWED} if the unit took the order, {@link ActionVerdict#QUEUE_FULL} if no queued order is left, else why not
+     */
+    @NotNull ActionVerdict assignOrder(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued);
 
     /**
      * Ends a unit's current order; the next queued order, or the idle order of the unit's type, becomes current.

@@ -13,9 +13,10 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Walks a worker to a building site and places the building there with a construction system that carries out the build-order steps
- * ({@link ConstructionSystem#requireSteps()}): the engine default behavior of a worker's build order. A mod registers it for the build order type
- * of its construction settings ({@link StandardConstructionSystem.Builder#setBuildOrder}) with the reach of its workers and whether a worker stays
- * at the building until it is complete; the construction system issues the order ({@link ConstructionSystem#orderConstruction}).
+ * ({@link ConstructionSystem#requireSteps()}): the engine default behavior of a worker's build order. A mod registers it for each build order type
+ * of its construction settings ({@link StandardConstructionSystem.Builder#setBuildOrder}, {@link StandardConstructionSystem.Builder#addBuildOrder})
+ * with the reach of its workers and whether a worker stays at the building until it is complete; the construction system issues the order
+ * ({@link ConstructionSystem#orderConstruction}).
  * {@snippet :
  * behaviors.register(build, new BuildBehavior(game.getSystem(ConstructionSystem.KEY), 8, true));
  *}

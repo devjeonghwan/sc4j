@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.order;
 
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.content.definition.OrderProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
@@ -19,9 +20,9 @@ import java.io.IOException;
 
 /**
  * Tests the engine default order system in an engine-only game: issued orders become current with their target, queued orders follow in
- * order from a bounded pool, a preview of a queued order answers as the pool does, orders keep their content operand through the queue, the
- * state hash and the snapshot, a finished order with an empty queue becomes the idle order of the unit type for every owner, and the update runs
- * the behavior of the current order type.
+ * order from a bounded pool, a preview of a queued order answers as the pool does, assigned queued orders follow without the validator and their
+ * check answers as the pool does, orders keep their content operand through the queue, the state hash and the snapshot, a finished order with an
+ * empty queue becomes the idle order of the unit type for every owner, and the update runs the behavior of the current order type.
  */
 final class StandardOrderSystemTest {
     private static final int UNIT_LIMIT = 4;
@@ -33,6 +34,7 @@ final class StandardOrderSystemTest {
     private final @NotNull OrderType move;
     private final @NotNull OrderType stop;
     private final @NotNull OrderType guard;
+    private final @NotNull OrderType unload;
     private final @NotNull UnitType soldier;
 
     private int moveUpdates;
@@ -41,6 +43,7 @@ final class StandardOrderSystemTest {
         this.move    = new OrderType(ContentId.of("test", "move"));
         this.stop    = new OrderType(ContentId.of("test", "stop"));
         this.guard   = new OrderType(ContentId.of("test", "guard"));
+        this.unload  = new OrderType(ContentId.of("test", "unload"));
         this.soldier = new UnitType(ContentId.of("test", "soldier"));
 
         this.moveUpdates = 0;
@@ -116,6 +119,60 @@ final class StandardOrderSystemTest {
         Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(preview, unit, this.stop, OrderTarget.ofPoint(9, 10), false),
                               "a replacing order takes no queued order");
         Assertions.assertSame(this.move, orders.getOrderType(unit), "a preview changes nothing");
+        Assertions.assertEquals(ORDER_LIMIT, orders.getQueuedOrderCount(unit));
+    }
+
+    @Test
+    void assigned_queued_orders_follow_the_current_order_without_the_validator() {
+        Game game = this.createGame();
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
+        ActionRequest request = ActionRequest.of(game.getPlayer(0));
+        Unit unit = this.createUnit(game, HUMAN_PLAYER);
+
+        orders.assignOrder(unit, this.move, OrderTarget.ofPoint(0, 0));
+
+        Assertions.assertSame(ActionVerdict.NOT_QUEUEABLE, orders.issue(request, unit, this.unload, OrderTarget.ofPoint(5, 6), true));
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.assignOrder(unit, this.unload, OrderTarget.of(5, 6, null, this.soldier), true));
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.assignOrder(unit, this.stop, OrderTarget.ofPoint(7, 8), true));
+        Assertions.assertSame(ActionVerdict.QUEUE_FULL, orders.assignOrder(unit, this.stop, OrderTarget.ofPoint(9, 10), true));
+        Assertions.assertSame(this.move, orders.getOrderType(unit), "a queued order leaves the current order");
+        Assertions.assertEquals(ORDER_LIMIT, orders.getQueuedOrderCount(unit));
+
+        orders.finishOrder(unit);
+
+        Assertions.assertSame(this.unload, orders.getOrderType(unit));
+        Assertions.assertEquals(5, orders.getOrderTargetX(unit));
+        Assertions.assertEquals(6, orders.getOrderTargetY(unit));
+        Assertions.assertSame(this.soldier, orders.findOrderOperand(unit));
+
+        orders.finishOrder(unit);
+
+        Assertions.assertSame(this.stop, orders.getOrderType(unit));
+        Assertions.assertEquals(7, orders.getOrderTargetX(unit));
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.assignOrder(unit, this.unload, OrderTarget.ofPoint(9, 10), true));
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.assignOrder(unit, this.move, OrderTarget.ofPoint(1, 2), false));
+        Assertions.assertSame(this.move, orders.getOrderType(unit));
+        Assertions.assertEquals(0, orders.getQueuedOrderCount(unit), "a replacing order empties the queue");
+        Assertions.assertEquals(ORDER_LIMIT, ((StandardOrderSystem) orders).getFreeOrderCount());
+    }
+
+    @Test
+    void a_check_of_an_assigned_queued_order_answers_queue_full_when_no_queued_order_is_left() {
+        Game game = this.createGame();
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
+        Unit unit = this.createUnit(game, HUMAN_PLAYER);
+
+        orders.assignOrder(unit, this.move, OrderTarget.ofPoint(0, 0));
+
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.checkAssignment(unit, this.unload, OrderTarget.ofPoint(5, 6), true),
+                              "the validator is not run");
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.assignOrder(unit, this.stop, OrderTarget.ofPoint(5, 6), true));
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.assignOrder(unit, this.stop, OrderTarget.ofPoint(7, 8), true));
+
+        Assertions.assertSame(ActionVerdict.QUEUE_FULL, orders.checkAssignment(unit, this.stop, OrderTarget.ofPoint(9, 10), true));
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.checkAssignment(unit, this.stop, OrderTarget.ofPoint(9, 10), false),
+                              "a replacing order takes no queued order");
+        Assertions.assertSame(this.move, orders.getOrderType(unit), "a check changes nothing");
         Assertions.assertEquals(ORDER_LIMIT, orders.getQueuedOrderCount(unit));
     }
 
@@ -233,6 +290,7 @@ final class StandardOrderSystemTest {
         builder.getContent().register(this.move);
         builder.getContent().register(this.stop);
         builder.getContent().register(this.guard);
+        builder.getContent().register(this.unload, new TypeDefinition.Builder<>(OrderType.KIND).set(OrderProperties.QUEUEABLE, false).build());
         builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.IDLE_ORDER, this.guard).build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))

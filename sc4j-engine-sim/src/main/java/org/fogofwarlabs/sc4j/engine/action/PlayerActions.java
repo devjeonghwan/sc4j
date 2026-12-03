@@ -49,7 +49,12 @@ import java.util.List;
  * ({@link OrderResolver}), gives it through the order system with the group order ({@link GroupOrder}: the request, the requested order type, the
  * group's target and a state the game keeps for the group), so the system gives it in the group's form
  * ({@link OrderSystem#issue(GroupOrder, Unit, OrderType)}), and keeps the verdict of each unit ({@link GroupVerdicts}). An order the computer
- * player's rules chose for a unit of its player takes the trusted path ({@link #assignOrder}): the owner is checked, the order validator is not.
+ * player's rules chose for a unit of its player takes the trusted path ({@link #assignOrder}): the owner is checked, the order validator is not,
+ * and the order replaces the unit's orders or, queued, is appended after them.
+ * <p>
+ * A construction ({@link #build}) carries the order its command asked for when the game's commands build by different orders, so the
+ * construction system gives the worker that order ({@link ConstructionSystem#orderConstruction(ActionRequest, Unit, UnitType, int, int,
+ * OrderType)}).
  * <p>
  * The game owns one ({@link Game#getPlayerActions()}); it uses the game's order, production, research, construction and rally point systems,
  * which are always registered (the game definition registers their defaults when a mod leaves one out).
@@ -371,9 +376,8 @@ public final class PlayerActions {
     }
 
     /**
-     * Gives a player's unit an order the game's own rules chose for the player, such as a computer player's, after checking that the player owns
-     * it: the trusted path, which replaces the unit's orders without the order system's validator ({@link OrderSystem#assignOrder}). A command
-     * never takes it.
+     * Gives a player's unit an order the game's own rules chose for the player in place of its orders
+     * ({@link #assignOrder(ActionRequest, Unit, OrderType, OrderTarget, boolean)} without queueing).
      *
      * @param request   the request of the order, without command; a preview is only checked
      * @param unit      the unit
@@ -384,6 +388,26 @@ public final class PlayerActions {
      */
     public @NotNull ActionVerdict assignOrder(@NotNull ActionRequest request, @NotNull Unit unit, @NotNull OrderType orderType,
                                               @NotNull OrderTarget target) {
+        return this.assignOrder(request, unit, orderType, target, false);
+    }
+
+    /**
+     * Gives a player's unit an order the game's own rules chose for the player, such as a computer player's, after checking that the player owns
+     * it: the trusted path, which gives the order without the order system's validator ({@link OrderSystem#assignOrder(Unit, OrderType,
+     * OrderTarget, boolean)}). The order replaces the unit's orders, or with {@code queued} is appended after them by the order system's queue
+     * rules, so a computer player queues the orders it chose. A command never takes it. A preview is checked by the order system as the order
+     * would be given ({@link OrderSystem#checkAssignment}) and changes nothing.
+     *
+     * @param request   the request of the order, without command; a preview is only checked
+     * @param unit      the unit
+     * @param orderType the order type
+     * @param target    what the order is aimed at, with its operand
+     * @param queued    whether the order is appended after the unit's orders instead of replacing them
+     * @return {@link ActionVerdict#ALLOWED} if the order was given (or would be, for a preview), {@link ActionVerdict#QUEUE_FULL} if no queued
+     *         order is left, {@link ActionVerdict#UNSUPPORTED} for a request a command carries, else why not
+     */
+    public @NotNull ActionVerdict assignOrder(@NotNull ActionRequest request, @NotNull Unit unit, @NotNull OrderType orderType,
+                                              @NotNull OrderTarget target, boolean queued) {
         if (request.findCommand() != null) {
             return ActionVerdict.UNSUPPORTED;
         }
@@ -392,11 +416,11 @@ public final class PlayerActions {
             return ActionVerdict.NOT_OWNED;
         }
 
-        if (!request.isPreview()) {
-            this.orders.assignOrder(unit, orderType, target);
+        if (request.isPreview()) {
+            return this.orders.checkAssignment(unit, orderType, target, queued);
         }
 
-        return ActionVerdict.ALLOWED;
+        return this.orders.assignOrder(unit, orderType, target, queued);
     }
 
     /**
@@ -451,8 +475,8 @@ public final class PlayerActions {
     }
 
     /**
-     * Orders a player's worker to construct a building at a site after checking that the player owns it; the construction system checks and
-     * orders the construction with the request ({@link ConstructionSystem#orderConstruction}), the site too if it checks the site on order.
+     * Orders a player's worker to construct a building at a site with the order the construction system chooses
+     * ({@link #build(ActionRequest, Unit, UnitType, int, int, OrderType)} without requested order).
      *
      * @param request the request of the action; a preview is only checked
      * @param worker  the worker
@@ -462,7 +486,30 @@ public final class PlayerActions {
      * @return {@link ActionVerdict#ALLOWED} if the worker got the order (or would get it, for a preview), else why not
      */
     public @NotNull ActionVerdict build(@NotNull ActionRequest request, @NotNull Unit worker, @NotNull UnitType type, int x, int y) {
-        return worker.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.construction.orderConstruction(request, worker, type, x, y);
+        return this.build(request, worker, type, x, y, null);
+    }
+
+    /**
+     * Orders a player's worker to construct a building at a site after checking that the player owns it; the construction system checks and
+     * orders the construction with the request and the requested order ({@link ConstructionSystem#orderConstruction(ActionRequest, Unit,
+     * UnitType, int, int, OrderType)}), the site too if it checks the site on order. A command of a game whose commands build by different
+     * orders passes the order it asked for, so the worker gets that order.
+     *
+     * @param request   the request of the action; a preview is only checked
+     * @param worker    the worker
+     * @param type      the building type
+     * @param x         the x coordinate of the site's center
+     * @param y         the y coordinate of the site's center
+     * @param orderType the order the request asks the worker to construct with, or {@code null} for the order the construction system chooses
+     * @return {@link ActionVerdict#ALLOWED} if the worker got the order (or would get it, for a preview), else why not
+     */
+    public @NotNull ActionVerdict build(@NotNull ActionRequest request, @NotNull Unit worker, @NotNull UnitType type, int x, int y,
+                                        @Nullable OrderType orderType) {
+        if (worker.getOwner() != request.getPlayer()) {
+            return ActionVerdict.NOT_OWNED;
+        }
+
+        return this.construction.orderConstruction(request, worker, type, x, y, orderType);
     }
 
     /**

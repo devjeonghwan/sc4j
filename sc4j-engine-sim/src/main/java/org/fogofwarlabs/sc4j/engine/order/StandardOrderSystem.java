@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.order;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.combat.PatrolBehavior;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
@@ -53,17 +54,17 @@ import java.util.function.Function;
  *}
  * <p>
  * The current order of a unit (type, target point, target unit, operand) and the ends of its queue are unit columns. An issued order is checked
- * by the validator ({@link StandardOrderValidator} by default); an assigned order is not. Issuing or assigning an order empties the unit's queue
- * and makes the order current. Issuing a queued order appends it, taken from the system's pool of queued orders, whose size is the pool capacity
- * {@link #QUEUED_ORDERS} of the game. Of a target the system keeps what the order type's target kind takes ({@link OrderProperties#TARGET_KIND}):
- * nothing for {@link OrderTargetKind#NONE} (the target point is the unit's position), the point for {@link OrderTargetKind#POINT} (a unit target
- * stands for its position), the point and the unit otherwise (the point of a unit without point is the unit's position); a target of nothing aims
- * at the unit's position. It keeps the target's content operand whatever the target kind, for the current and for each queued order, so a
- * behavior reads the operand of the order it runs ({@link #findOrderOperand}). Finishing the current order makes the first queued order current,
- * or, with an empty queue, the idle order of the unit's type ({@link UnitProperties#IDLE_ORDER}), targeted at the unit's position, whoever owns
- * the unit; a controller that idles its units otherwise issues its own orders. Whenever issuing or finishing made an order current, the system
- * starts it ({@link OrderBehavior#start}). The update runs the behavior of the current order type; a unit without order type, or whose type has
- * no behavior, does nothing.
+ * by the validator ({@link StandardOrderValidator} by default); an assigned order is not. Issuing or assigning a replacing order empties the
+ * unit's queue and makes the order current. Issuing or assigning a queued order appends it at the end of the queue, taken from the system's pool
+ * of queued orders, whose size is the pool capacity {@link #QUEUED_ORDERS} of the game. Of a target the system keeps what the order type's target
+ * kind takes ({@link OrderProperties#TARGET_KIND}): nothing for {@link OrderTargetKind#NONE} (the target point is the unit's position), the point
+ * for {@link OrderTargetKind#POINT} (a unit target stands for its position), the point and the unit otherwise (the point of a unit without point is
+ * the unit's position); a target of nothing aims at the unit's position. It keeps the target's content operand whatever the target kind, for the
+ * current and for each queued order, so a behavior reads the operand of the order it runs ({@link #findOrderOperand}). Finishing the current order
+ * makes the first queued order current, or, with an empty queue, the idle order of the unit's type ({@link UnitProperties#IDLE_ORDER}), targeted
+ * at the unit's position, whoever owns the unit; a controller that idles its units otherwise issues its own orders. Whenever issuing, assigning or
+ * finishing made an order current, the system starts it ({@link OrderBehavior#start}). The update runs the behavior of the current order type; a
+ * unit without order type, or whose type has no behavior, does nothing.
  * <p>
  * The system hears the unit lifecycle ({@link UnitLifecycleListener}): a completed unit gets its idle order, a unit that changes owner loses its
  * orders and gets its idle order, and a removed unit loses its orders ({@link #removeOrders}).
@@ -537,22 +538,55 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     }
 
     /**
-     * Replaces a unit's orders with an order the game's rules chose, without checking it: a behavior or a system moves a unit to its next order
-     * through it (a worker that returns its load, a fighter that attacks what came near, a new unit that goes to its rally point).
+     * Checks whether a unit would take an order the game's rules chose now ({@link #assignOrder(Unit, OrderType, OrderTarget, boolean)}), without
+     * giving it and without the validator: what a preview on the trusted path of the player actions answers
+     * ({@link PlayerActions#assignOrder(ActionRequest, Unit, OrderType, OrderTarget, boolean)}).
      * <p>
-     * The queued orders return to the pool, the order becomes current with the target's operand and starts.
+     * A replacing order is always taken; a queued order is not when no queued order is left in the pool, as a preview of an issued queued order
+     * answers.
      *
      * @param unit      the unit
      * @param orderType the order type
-     * @param target    what the order is aimed at
+     * @param target    what the order is aimed at, with its operand
+     * @param queued    whether the order would be appended after the unit's orders instead of replacing them
+     * @return {@link ActionVerdict#ALLOWED} if the unit would take the order, {@link ActionVerdict#QUEUE_FULL} if no queued order is left
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public @NotNull ActionVerdict checkAssignment(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
+        requireAttached(this.behaviors);
+
+        return queued && !this.hasQueueRoom() ? ActionVerdict.QUEUE_FULL : ActionVerdict.ALLOWED;
+    }
+
+    /**
+     * Gives a unit an order the game's rules chose, without checking it: the order replaces the unit's orders and becomes current, or with
+     * {@code queued} is appended after them by the system's queue rules. A behavior or a system moves a unit to its next order through it, and a
+     * computer player gives or queues an order its rules chose through the trusted path of the player actions
+     * ({@link PlayerActions#assignOrder(ActionRequest, Unit, OrderType, OrderTarget, boolean)}).
+     * <p>
+     * A replacing order returns the queued orders to the pool, becomes current with the target's operand and starts; a queued order is appended
+     * at the end of the queue as an issued queued order is, with the target's operand, and with no queued order left in the pool it is not queued.
+     *
+     * @param unit      the unit
+     * @param orderType the order type
+     * @param target    what the order is aimed at, with its operand
+     * @param queued    whether the order is appended after the unit's orders instead of replacing them
+     * @return {@link ActionVerdict#ALLOWED} if the unit took the order, {@link ActionVerdict#QUEUE_FULL} if no queued order is left
      * @throws IllegalArgumentException if the target's operand is not registered in the game content
      * @throws IllegalStateException    if the system is not attached
      */
     @Override
-    public void assignOrder(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target) {
+    public @NotNull ActionVerdict assignOrder(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
         requireAttached(this.behaviors);
 
+        if (queued) {
+            return this.appendOrder(unit, orderType, target) ? ActionVerdict.ALLOWED : ActionVerdict.QUEUE_FULL;
+        }
+
         this.replaceOrders(unit, orderType, target);
+
+        return ActionVerdict.ALLOWED;
     }
 
     /**

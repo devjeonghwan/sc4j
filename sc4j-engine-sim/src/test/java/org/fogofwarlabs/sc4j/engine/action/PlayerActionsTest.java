@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
 import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
+import org.fogofwarlabs.sc4j.engine.order.NoOrders;
 import org.fogofwarlabs.sc4j.engine.order.OrderResolver;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
@@ -31,7 +32,7 @@ import java.util.List;
  * Tests the player actions of an engine-only skirmish game: an action with another player's unit is refused, the offers list what a unit's type
  * makes, training and cancelling go through the production rules, construction checks the type and the site, a surrender decides a defeat once, a
  * preview only checks, a group order resolves and judges each unit on its own and hands its group order to the resolver and the order system,
- * and the trusted path refuses a command.
+ * and the trusted path refuses a command, queues an order after the orders of the unit and previews an order by the check of the order system.
  */
 final class PlayerActionsTest {
     private static final int GOLD = 1000;
@@ -119,7 +120,8 @@ final class PlayerActionsTest {
         }
 
         @Override
-        public void assignOrder(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target) {
+        public @NotNull ActionVerdict assignOrder(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
+            return ActionVerdict.UNSUPPORTED;
         }
 
         @Override
@@ -425,6 +427,43 @@ final class PlayerActionsTest {
         Assertions.assertNotSame(this.scenario.getMove(), game.getSystem(OrderSystem.KEY).getOrderType(keeper));
         Assertions.assertSame(ActionVerdict.ALLOWED, actions.assignOrder(actions.getRequest(wardens), keeper, this.scenario.getMove(), target));
         Assertions.assertSame(this.scenario.getMove(), game.getSystem(OrderSystem.KEY).getOrderType(keeper));
+    }
+
+    @Test
+    void the_trusted_path_queues_an_order_after_the_orders_of_the_unit() throws IOException {
+        Game game = this.createGame();
+        PlayerActions actions = game.getPlayerActions();
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
+        Player wardens = game.getPlayer(0);
+        ActionRequest request = actions.getRequest(wardens);
+        ActionRequest command = ActionRequest.ofCommand(wardens, new SurrenderCommandType(COMMAND_ID));
+        Unit keeper = this.findUnit(game, wardens, this.scenario.getKeeper());
+        OrderType move = this.scenario.getMove();
+        OrderType current = orders.getOrderType(keeper);
+        OrderTarget target = OrderTarget.ofPoint(0, 0);
+
+        Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.assignOrder(command, keeper, move, target, true));
+        Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.assignOrder(actions.getRequest(game.getPlayer(1)), keeper, move, target, true));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.assignOrder(request.getPreview(), keeper, move, target, true));
+        Assertions.assertEquals(0, orders.getQueuedOrderCount(keeper), "a preview changes nothing");
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.assignOrder(request, keeper, move, target, true));
+        Assertions.assertSame(current, orders.getOrderType(keeper), "the current order stays");
+        Assertions.assertEquals(1, orders.getQueuedOrderCount(keeper));
+    }
+
+    @Test
+    void a_preview_of_the_trusted_path_gets_the_verdict_of_the_order_system() throws IOException {
+        Game game = this.createGame(new NoOrders());
+        PlayerActions actions = game.getPlayerActions();
+        Player wardens = game.getPlayer(0);
+        ActionRequest request = actions.getRequest(wardens);
+        Unit keeper = this.findUnit(game, wardens, this.scenario.getKeeper());
+        OrderType move = this.scenario.getMove();
+        OrderTarget target = OrderTarget.ofPoint(0, 0);
+
+        Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.assignOrder(request.getPreview(), keeper, move, target));
+        Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.assignOrder(request.getPreview(), keeper, move, target, true));
+        Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.assignOrder(request, keeper, move, target, true));
     }
 
     @Test

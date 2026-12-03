@@ -24,7 +24,7 @@ import java.io.IOException;
  * sink.submit(player, construct, construct.create(game, worker, type, siteX, siteY));
  *}
  * <p>
- * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the worker (four bytes, {@link EntityRef#encode()}), the building type
+ * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the worker (eight bytes, {@link EntityRef#encode()}), the building type
  * index (two bytes) and the site's center (four bytes each). Executing a command resolves the handle against the game's unit pool: a unit whose slot
  * was freed or reused since or a type index outside the content does nothing. Otherwise the game's player actions validate and order the
  * construction ({@link PlayerActions#build}), which refuses a unit the issuing player does not own and what the construction system does not
@@ -36,7 +36,7 @@ public final class ConstructBuildingCommandType implements CommandType<Construct
     /**
      * The length of the encoded payload in bytes.
      */
-    public static final int PAYLOAD_LENGTH = 14;
+    public static final int PAYLOAD_LENGTH = 18;
 
     private final int id;
 
@@ -86,7 +86,7 @@ public final class ConstructBuildingCommandType implements CommandType<Construct
      */
     @Override
     public @NotNull ConstructBuildingCommand read(@NotNull CommandInput input) throws IOException {
-        EntityRef<Unit> worker = EntityRef.decode(input.readInt());
+        EntityRef<Unit> worker = EntityRef.decode(input.readLong());
         int buildingTypeIndex = input.readUnsignedShort();
         int siteX = input.readInt();
         int siteY = input.readInt();
@@ -106,7 +106,7 @@ public final class ConstructBuildingCommandType implements CommandType<Construct
      */
     @Override
     public void write(@NotNull ConstructBuildingCommand command, @NotNull CommandOutput output) {
-        output.writeInt(command.getWorker().encode())
+        output.writeLong(command.getWorker().encode())
               .writeShort(command.getBuildingTypeIndex())
               .writeInt(command.getSiteX())
               .writeInt(command.getSiteY());

@@ -23,7 +23,7 @@ import java.io.IOException;
  * sink.submit(player, upgrade, upgrade.create(game, producer, armor));
  *}
  * <p>
- * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (four bytes, {@link EntityRef#encode()}) and the
+ * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (eight bytes, {@link EntityRef#encode()}) and the
  * upgrade index (two bytes). Executing a command resolves the handle against the game's unit pool: a unit whose slot was freed or reused since or
  * an upgrade index outside the content does nothing. Otherwise the game's player actions validate and start the upgrade
  * ({@link PlayerActions#upgrade}), which refuses a unit the issuing player does not own and what the research system does not allow
@@ -35,7 +35,7 @@ public final class ResearchUpgradeCommandType implements CommandType<ResearchUpg
     /**
      * The length of the encoded payload in bytes.
      */
-    public static final int PAYLOAD_LENGTH = 6;
+    public static final int PAYLOAD_LENGTH = 10;
 
     private final int id;
 
@@ -84,7 +84,7 @@ public final class ResearchUpgradeCommandType implements CommandType<ResearchUpg
      */
     @Override
     public @NotNull ResearchUpgradeCommand read(@NotNull CommandInput input) throws IOException {
-        EntityRef<Unit> producer = EntityRef.decode(input.readInt());
+        EntityRef<Unit> producer = EntityRef.decode(input.readLong());
         int upgradeIndex = input.readUnsignedShort();
 
         if (producer == null) {
@@ -102,7 +102,7 @@ public final class ResearchUpgradeCommandType implements CommandType<ResearchUpg
      */
     @Override
     public void write(@NotNull ResearchUpgradeCommand command, @NotNull CommandOutput output) {
-        output.writeInt(command.getProducer().encode())
+        output.writeLong(command.getProducer().encode())
               .writeShort(command.getUpgradeIndex());
     }
 

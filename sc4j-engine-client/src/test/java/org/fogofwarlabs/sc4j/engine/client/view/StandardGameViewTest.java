@@ -1,20 +1,41 @@
 package org.fogofwarlabs.sc4j.engine.client.view;
 
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
+import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
+import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
+import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
+import org.fogofwarlabs.sc4j.engine.entity.Entity;
+import org.fogofwarlabs.sc4j.engine.entity.EntityFactory;
+import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth;
+import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
+import org.fogofwarlabs.sc4j.engine.entity.pool.StandardSlotPolicy;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.game.PoolLayout;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemContext;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
+import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
+import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
+import org.fogofwarlabs.sc4j.engine.projectile.StandardProjectileSystem;
+import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
+import org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -27,7 +48,8 @@ import java.util.Set;
 /**
  * Tests the engine default game view on the skirmish map: players with their factions and colours, units by object with their read-only state,
  * unit search by point and rectangle, visibility and resources of the local player, the units of a game with only the default systems, which
- * show none of the facets of the missing systems, the facets a game adds or replaces, and dying units apart from the units and the unit search.
+ * show none of the facets of the missing systems, the facets a game adds or replaces, dying units apart from the units and the unit search, and
+ * the views of unit and projectile pools that grow after the view was built.
  */
 final class StandardGameViewTest {
     private static final int SCOUT_X = 400;
@@ -38,6 +60,12 @@ final class StandardGameViewTest {
     private static final int RALLY_X = 7;
     private static final int RALLY_Y = 9;
     private static final int DYING_TIME = 4;
+    private static final int GROWN_COUNT = 3;
+    private static final int LARGEST_CAPACITY = 8;
+    private static final int FLIGHT_TIME = 100;
+    private static final int ARROW_SPEED = 512;
+    private static final int ARROW_TURN_RATE = 127;
+    private static final int TARGET_SPACING = 32;
 
     /**
      * Reads the mark a test game gives each unit.
@@ -47,6 +75,34 @@ final class StandardGameViewTest {
          * @return the unit's mark
          */
         int getMark();
+    }
+
+    /**
+     * Lays out a pool of one-based slots that grows by one slot whenever an allocation finds no free slot.
+     *
+     * @param <E> the entity type of the kind
+     */
+    private static final class GrowingPool<E extends Entity> implements PoolLayout<E> {
+        private final @NotNull EntityFactory<? extends E> factory;
+
+        private GrowingPool(@NotNull EntityFactory<? extends E> factory) {
+            this.factory = factory;
+        }
+
+        @Override
+        public @NotNull EntityFactory<? extends E> createFactory(@NotNull SystemContext context) {
+            return this.factory;
+        }
+
+        @Override
+        public @NotNull SlotPolicy createPolicy(@NotNull SystemContext context) {
+            return StandardSlotPolicy.REUSE_RECENT;
+        }
+
+        @Override
+        public @NotNull PoolGrowth createGrowth(@NotNull SystemContext context) {
+            return PoolGrowth.ofStep(1, LARGEST_CAPACITY);
+        }
     }
 
     /**
@@ -97,6 +153,32 @@ final class StandardGameViewTest {
         builder.getContent().register(post, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 10).build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                                                                                       .build();
+
+        return Game.create(builder.build(), setup);
+    }
+
+    private static @NotNull Game createGrowingGame(@NotNull UnitType post, @NotNull WeaponType bow, @NotNull MotionProfile arrowFlight) {
+        GameDefinition.Builder builder = new GameDefinition.Builder()
+                .setPoolCapacity(Unit.KIND, 1)
+                .setPoolCapacity(Projectile.KIND, 1)
+                .setPoolLayout(Unit.KIND, new GrowingPool<>(Unit::new))
+                .setPoolLayout(Projectile.KIND, new GrowingPool<>(Projectile::new))
+                .setMaps(setup -> SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES))
+                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex())
+                .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
+                .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
+                .useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(FLIGHT_TIME, SkirmishScenario.MOTION_MODEL));
+
+        builder.getContent().register(arrowFlight, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, ARROW_SPEED)
+                                                                                                   .set(MotionProperties.ACCELERATION, ARROW_SPEED)
+                                                                                                   .set(MotionProperties.TURN_RATE, ARROW_TURN_RATE)
+                                                                                                   .build());
+        builder.getContent().register(bow, new TypeDefinition.Builder<>(WeaponType.KIND).set(WeaponProperties.PROJECTILE, arrowFlight).build());
+        builder.getContent().register(post, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 10).build());
+
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                                                                                       .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
                                                                                        .build();
 
         return Game.create(builder.build(), setup);
@@ -232,5 +314,53 @@ final class StandardGameViewTest {
         game.getUnitLifecycle().release(unit);
 
         Assertions.assertEquals(List.of(), view.getDyingUnits());
+    }
+
+    @Test
+    void the_views_follow_unit_and_projectile_pools_that_grow_after_the_view_was_built() {
+        UnitType post = new UnitType(ContentId.of("test", "post"));
+        WeaponType bow = new WeaponType(ContentId.of("test", "bow"));
+        MotionProfile arrowFlight = new MotionProfile(ContentId.of("test", "arrow-flight"));
+        Game game = createGrowingGame(post, bow, arrowFlight);
+        Player local = game.getPlayer(0);
+        Unit archer = SkirmishScenario.spawnUnit(game, local, post, SCOUT_X, SCOUT_Y);
+        GameView view = new StandardGameView.Builder(game).setLocalPlayer(local).build();
+        ProjectileSystem projectiles = game.getSystem(ProjectileSystem.KEY);
+        List<Unit> targets = new ArrayList<>();
+        List<Unit> found = new ArrayList<>();
+
+        Assertions.assertNotNull(archer);
+
+        for (int count = 1; count <= GROWN_COUNT; count++) {
+            Unit target = SkirmishScenario.spawnUnit(game, game.getPlayer(1), post, SCOUT_X + count * TARGET_SPACING, SCOUT_Y);
+
+            Assertions.assertNotNull(target);
+            Assertions.assertTrue(projectiles.launch(bow, archer, target));
+
+            targets.add(target);
+        }
+
+        Unit highest = targets.getLast();
+
+        view.findUnits(0, 0, MAP_TILES * SkirmishScenario.TILE_SIZE, MAP_TILES * SkirmishScenario.TILE_SIZE, found);
+
+        Assertions.assertEquals(GROWN_COUNT + 1, game.getPool(Unit.KIND).getCapacity());
+        Assertions.assertEquals(GROWN_COUNT, game.getPool(Projectile.KIND).getCapacity());
+        Assertions.assertSame(highest, view.getUnitView(highest).getUnit());
+        Assertions.assertSame(game.getPlayer(1), view.getUnitView(highest).getOwner());
+        Assertions.assertEquals(GROWN_COUNT + 1, found.size(), "the unit search finds every unit of the grown pool");
+        Assertions.assertSame(highest, view.findUnitAt(highest.getPositionX(), highest.getPositionY()));
+
+        List<ProjectileView> flying = view.getProjectiles();
+        EntityPool<Projectile> pool = game.getPool(Projectile.KIND);
+        int index = 0;
+
+        Assertions.assertEquals(GROWN_COUNT, flying.size());
+
+        for (Projectile projectile = pool.getFirstUsed(); projectile != null; projectile = pool.getNextUsed(projectile)) {
+            Assertions.assertSame(projectile, flying.get(index).getProjectile());
+
+            index++;
+        }
     }
 }

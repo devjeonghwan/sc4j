@@ -5,8 +5,7 @@ import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationService;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationServices;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationSet;
-import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.content.definition.VisualProperties;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
@@ -43,13 +42,17 @@ import java.util.List;
  *}
  * The services belong to one game, so the system factory creates them for each game.
  * <p>
- * Each {@link VisualBinding} names a kind the system animates; the system declares the visual columns of that kind ({@link VisualState}) when
- * the game has a pool of it. Every tick the phase goes through the bound kinds in binding order, the used slots of each pool in pool order and
- * then its retired slots in retire order (the dying units, which play their death), taking the next slot before each entity, so an update may
- * free its own entity. For each entity it gives the entity the visual type the binding
- * finds (a new visual type starts at frame {@code 0} without animation, which is how a new or reused slot gets its visual), starts the
+ * Each {@link VisualBinding} names a kind the system animates; the system declares the visual columns of that kind ({@link VisualState}), reset
+ * on allocation or kept as the binding says ({@link VisualBinding#getColumnReset()}), when the game has a pool of it. Every tick the phase goes
+ * through the bound kinds in binding order, the used slots of each pool in pool order and then its retired slots in retire order (the dying
+ * units, which play their death), taking the next slot before each entity, so an update may free its own entity. For each entity it gives the
+ * entity the visual type the binding finds (a new visual type starts at frame {@code 0} without animation, which is how a new or reused slot gets
+ * its visual, unless the binding keeps the animation across a change, {@link VisualBinding#isAnimationKeptOnVisualChange()}), starts the
  * animation the binding selects when it differs from the started one ({@link AnimationKind#IDLE} for a kind the entity's set does not have), and
  * updates the entity's program. The set of an entity is the set its visual type names ({@link VisualProperties#ANIMATION_SET}).
+ * <p>
+ * The programs run on the system's interpreter, the engine {@link AnimationRunner} unless the builder sets the factory of a game's own
+ * ({@link Builder#setInterpreter}); the system creates it when it is attached.
  * <p>
  * Determinism contract: the bindings read game state only; the programs draw from the game generator and change the game only through the
  * effect services; the visual state is columns of the pools, hashed and snapshotted with them.
@@ -66,18 +69,20 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
     public static final class Builder {
         private final @NotNull List<@NotNull VisualBinding<?>> bindings;
         private @NotNull AnimationServices services;
+        private @NotNull AnimationInterpreter.Factory interpreter;
 
         private int callStackCapacity;
         private int instructionLimit;
 
         /**
-         * Creates a {@link Builder} instance of a system that animates no kind, without effect services, with call stacks of
-         * {@value StandardAnimationSystem#DEFAULT_CALL_STACK_CAPACITY} and updates of at most {@value AnimationRunner#DEFAULT_INSTRUCTION_LIMIT}
-         * instructions.
+         * Creates a {@link Builder} instance of a system that animates no kind, without effect services, on the engine runner, with call stacks
+         * of {@value StandardAnimationSystem#DEFAULT_CALL_STACK_CAPACITY} and updates of at most
+         * {@value AnimationRunner#DEFAULT_INSTRUCTION_LIMIT} instructions.
          */
         public Builder() {
-            this.bindings = new ArrayList<>();
-            this.services = new AnimationServices.Builder().build();
+            this.bindings    = new ArrayList<>();
+            this.services    = new AnimationServices.Builder().build();
+            this.interpreter = AnimationRunner.FACTORY;
 
             this.callStackCapacity = DEFAULT_CALL_STACK_CAPACITY;
             this.instructionLimit  = AnimationRunner.DEFAULT_INSTRUCTION_LIMIT;
@@ -110,6 +115,18 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
          */
         public @NotNull Builder setServices(@NotNull AnimationServices services) {
             this.services = services;
+
+            return this;
+        }
+
+        /**
+         * Sets the interpreter that runs the programs: the factory the system creates it with, for each game, when it is attached.
+         *
+         * @param interpreter the factory of the interpreter, {@link AnimationRunner#FACTORY} for the engine runner
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setInterpreter(@NotNull AnimationInterpreter.Factory interpreter) {
+            this.interpreter = interpreter;
 
             return this;
         }
@@ -150,7 +167,7 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
 
 
         /**
-         * Builds a {@link StandardAnimationSystem} instance of the bindings, services and limits.
+         * Builds a {@link StandardAnimationSystem} instance of the bindings, services, interpreter and limits.
          *
          * @return the built {@link StandardAnimationSystem} instance
          */
@@ -160,25 +177,39 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
     }
 
     private final @NotNull VisualBinding<?> @NotNull [] bindings;
+    private final @NotNull VisualColumns @NotNull [] columns;
+    private final boolean @NotNull [] animationsKept;
     private final @NotNull AnimationServices services;
-    private final @NotNull ColumnKey<IntColumn> callStack;
+    private final @NotNull AnimationInterpreter.Factory interpreterFactory;
     private final int instructionLimit;
 
     private final @Nullable VisualState @NotNull [] visuals;
     private @Nullable Game game;
     private @Nullable TypeTable<VisualType> visualTypes;
-    private @Nullable AnimationRunner runner;
+    private @Nullable AnimationInterpreter interpreter;
 
     private StandardAnimationSystem(@NotNull Builder builder) {
-        this.bindings         = builder.bindings.toArray(new VisualBinding<?>[0]);
-        this.services         = builder.services;
-        this.callStack        = VisualState.createCallStackKey(builder.callStackCapacity);
-        this.instructionLimit = builder.instructionLimit;
+        VisualColumns resetColumns = new VisualColumns(builder.callStackCapacity, ColumnReset.ON_ALLOCATE);
+        VisualColumns keptColumns = new VisualColumns(builder.callStackCapacity, ColumnReset.KEEP);
+
+        this.bindings           = builder.bindings.toArray(new VisualBinding<?>[0]);
+        this.columns            = new VisualColumns[this.bindings.length];
+        this.animationsKept     = new boolean[this.bindings.length];
+        this.services           = builder.services;
+        this.interpreterFactory = builder.interpreter;
+        this.instructionLimit   = builder.instructionLimit;
 
         this.visuals     = new VisualState[this.bindings.length];
         this.game        = null;
         this.visualTypes = null;
-        this.runner      = null;
+        this.interpreter = null;
+
+        for (int index = 0; index < this.bindings.length; index++) {
+            VisualBinding<?> binding = this.bindings[index];
+
+            this.columns[index]        = binding.getColumnReset() == ColumnReset.KEEP ? keptColumns : resetColumns;
+            this.animationsKept[index] = binding.isAnimationKeptOnVisualChange();
+        }
     }
 
     /**
@@ -204,15 +235,17 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
      * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
      * default declares nothing.
      * <p>
-     * Declares the visual columns of every bound kind the game has a pool of.
+     * Declares the visual columns of every bound kind the game has a pool of, reset on allocation or kept as its binding says.
      *
      * @param registrar receives the columns
      */
     @Override
     public void declareColumns(@NotNull ColumnRegistrar registrar) {
-        for (VisualBinding<?> binding : this.bindings) {
-            if (registrar.hasKind(binding.getKind())) {
-                VisualState.declareColumns(registrar, binding.getKind(), this.callStack);
+        for (int index = 0; index < this.bindings.length; index++) {
+            EntityKind<?> kind = this.bindings[index].getKind();
+
+            if (registrar.hasKind(kind)) {
+                this.columns[index].declare(registrar, kind);
             }
         }
     }
@@ -221,7 +254,7 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
      * Creates the visual state of every bound kind the game has a pool of, attaches its binding and the effect services, and creates the
-     * runner with the game generator.
+     * interpreter.
      *
      * @param game the game
      */
@@ -234,7 +267,7 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
 
             if (game.hasPool(binding.getKind())) {
                 this.visuals[index] = new VisualState(game.getPool(binding.getKind()), definition.getTypes(VisualType.KIND), definition.getAnimations(),
-                                                      this.callStack);
+                                                      this.columns[index]);
 
                 binding.attach(game);
             }
@@ -244,7 +277,7 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
 
         this.game        = game;
         this.visualTypes = game.getContent().getTable(VisualType.KIND);
-        this.runner      = new AnimationRunner(this.services, game.getRandom(), this.instructionLimit);
+        this.interpreter = this.interpreterFactory.create(game, this.services, this.instructionLimit);
     }
 
     /**
@@ -282,7 +315,7 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
      * @param entity the allocated entity of an animated kind
      * @param kind   the kind
      * @return {@code true} if the entity's set has the animation and it was started, {@code false} if the entity has no visual, its visual no
-     * set or the set no animation of the kind
+     *         set or the set no animation of the kind
      * @throws IllegalArgumentException if the system does not animate the entity's kind
      * @throws IllegalStateException    if the system is not attached
      */
@@ -291,7 +324,7 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
         VisualState state = this.requireVisuals(entity);
         AnimationSet set = this.findAnimationSet(state.getVisualType(entity));
 
-        return set != null && this.requireRunner().start(state, entity, set, kind);
+        return set != null && this.requireInterpreter().start(state, entity, set, kind);
     }
 
     /**
@@ -328,7 +361,7 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
      */
     @Override
     public void update(@NotNull Entity entity) {
-        this.requireRunner().update(this.requireVisuals(entity), entity);
+        this.requireInterpreter().update(this.requireVisuals(entity), entity);
     }
 
     /**
@@ -345,20 +378,20 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
             VisualState state = this.visuals[index];
 
             if (state != null) {
-                this.animate(this.bindings[index], state);
+                this.animate(this.bindings[index], this.animationsKept[index], state);
             }
         }
     }
 
-    private <E extends Entity> void animate(@NotNull VisualBinding<E> binding, @NotNull VisualState state) {
-        AnimationRunner attachedRunner = this.requireRunner();
+    private <E extends Entity> void animate(@NotNull VisualBinding<E> binding, boolean animationKept, @NotNull VisualState state) {
+        AnimationInterpreter attachedInterpreter = this.requireInterpreter();
         EntityPool<E> pool = this.requireGame().getPool(binding.getKind());
         E entity = pool.getFirstUsed();
 
         while (entity != null) {
             E next = pool.getNextUsed(entity);
 
-            this.animate(attachedRunner, binding, state, entity);
+            this.animate(attachedInterpreter, binding, animationKept, state, entity);
 
             entity = next;
         }
@@ -368,18 +401,22 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
         while (entity != null) {
             E next = pool.getNextRetired(entity);
 
-            this.animate(attachedRunner, binding, state, entity);
+            this.animate(attachedInterpreter, binding, animationKept, state, entity);
 
             entity = next;
         }
     }
 
-    private <E extends Entity> void animate(@NotNull AnimationRunner attachedRunner, @NotNull VisualBinding<E> binding, @NotNull VisualState state,
-                                            @NotNull E entity) {
+    private <E extends Entity> void animate(@NotNull AnimationInterpreter attachedInterpreter, @NotNull VisualBinding<E> binding,
+                                            boolean animationKept, @NotNull VisualState state, @NotNull E entity) {
         VisualType type = binding.findVisualType(entity);
 
         if (type != state.getVisualType(entity)) {
-            state.setVisualType(entity, type);
+            if (animationKept) {
+                state.setVisualTypeKeepingAnimation(entity, type);
+            } else {
+                state.setVisualType(entity, type);
+            }
         }
 
         if (type == null) {
@@ -389,14 +426,14 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
         AnimationKind selected = binding.selectAnimation(entity);
 
         if (selected != null) {
-            this.select(attachedRunner, state, entity, type, selected);
+            this.select(attachedInterpreter, state, entity, type, selected);
         }
 
-        attachedRunner.update(state, entity);
+        attachedInterpreter.update(state, entity);
     }
 
-    private void select(@NotNull AnimationRunner attachedRunner, @NotNull VisualState state, @NotNull Entity entity, @NotNull VisualType type,
-                        @NotNull AnimationKind selected) {
+    private void select(@NotNull AnimationInterpreter attachedInterpreter, @NotNull VisualState state, @NotNull Entity entity,
+                        @NotNull VisualType type, @NotNull AnimationKind selected) {
         AnimationSet set = this.findAnimationSet(type);
 
         if (set == null) {
@@ -406,7 +443,7 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
         AnimationKind wanted = set.contains(selected) ? selected : AnimationKind.IDLE;
 
         if (wanted != state.getAnimationKind(entity)) {
-            attachedRunner.start(state, entity, set, wanted);
+            attachedInterpreter.start(state, entity, set, wanted);
         }
     }
 
@@ -440,8 +477,8 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
         return attached;
     }
 
-    private @NotNull AnimationRunner requireRunner() {
-        AnimationRunner attached = this.runner;
+    private @NotNull AnimationInterpreter requireInterpreter() {
+        AnimationInterpreter attached = this.interpreter;
 
         if (attached == null) {
             throw Exceptions.newIllegalStateException("The animation system is not attached.");

@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
@@ -25,7 +26,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Fires the weapon mounts of the units of the standard combat, the weapon role of {@link StandardCombatSystem}: the mounts of a unit's type,
  * the ready tick of each mount in one unit column of the combat system, the fire of a mount through the projectile system or at once, the miss
- * hooks and the splash around a hit. The rules are those of {@link StandardCombatSystem}.
+ * hooks and the splash around a hit. The rules are those of {@link StandardCombatSystem}. The list of the units a splash reaches holds every unit
+ * of the unit pool and follows its growth.
  */
 final class CombatWeapons implements WeaponFire {
     /**
@@ -79,7 +81,7 @@ final class CombatWeapons implements WeaponFire {
         this.spatialIndex = game.getSystem(SpatialIndex.KEY);
         this.bounds       = game.getUnitBounds();
 
-        this.splashUnits         = new UnitList(game.getPool(Unit.KIND).getCapacity());
+        this.splashUnits         = new UnitList(Math.max(1, game.getPool(Unit.KIND).getCapacity()));
         this.splashFilter        = this::isSplashCandidate;
         this.splashWeaponIndex   = TypeRegistry.NO_INDEX;
         this.splashAttacker      = null;
@@ -87,6 +89,8 @@ final class CombatWeapons implements WeaponFire {
         this.splashX             = 0;
         this.splashY             = 0;
         this.splashRadiusSquared = 0L;
+
+        game.getPool(Unit.KIND).addCapacityListener(this::followUnitCapacity);
     }
 
     /**
@@ -311,6 +315,13 @@ final class CombatWeapons implements WeaponFire {
         }
 
         return false;
+    }
+
+    /**
+     * Raises the capacity of the splash list to the capacity of the unit pool after it changed.
+     */
+    private void followUnitCapacity(@NotNull EntityPool<?> pool, int previousCapacity) {
+        this.splashUnits.ensureCapacity(pool.getCapacity());
     }
 
     private int checkMountIndex(int mountIndex) {

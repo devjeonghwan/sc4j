@@ -24,9 +24,9 @@ import java.io.IOException;
  * sink.submit(player, orders, orders.create(game, unit, move, OrderTarget.ofPoint(x, y), false));
  *}
  * <p>
- * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the unit (four bytes, {@link EntityRef#encode()}), the order type
+ * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the unit (eight bytes, {@link EntityRef#encode()}), the order type
  * index (two bytes), the flags (one byte: {@value #QUEUED_FLAG} for a queued order, {@value #POINT_FLAG} for a target with a point), the target
- * point (four bytes each, {@code 0} without one) and a reference to the target unit (four bytes, {@link EntityRef#NONE} for none). Executing a
+ * point (four bytes each, {@code 0} without one) and a reference to the target unit (eight bytes, {@link EntityRef#NONE} for none). Executing a
  * command resolves the references against the game's unit pool: a unit whose slot was freed or reused since or an order type index outside the
  * content does nothing; a stale target unit reference becomes no target unit. The game's player actions validate and give the order
  * ({@link PlayerActions#issueOrder}): a unit the issuing player does not own or an order the order system's validator refuses is refused; a
@@ -38,7 +38,7 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
     /**
      * The length of the encoded payload in bytes.
      */
-    public static final int PAYLOAD_LENGTH = 19;
+    public static final int PAYLOAD_LENGTH = 27;
     /**
      * The flag bit of a queued order.
      */
@@ -109,12 +109,12 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
      */
     @Override
     public @NotNull IssueOrderCommand read(@NotNull CommandInput input) throws IOException {
-        EntityRef<Unit> unit = EntityRef.decode(input.readInt());
+        EntityRef<Unit> unit = EntityRef.decode(input.readLong());
         int orderTypeIndex = input.readUnsignedShort();
         int flags = input.readUnsignedByte();
         int targetX = input.readInt();
         int targetY = input.readInt();
-        EntityRef<Unit> targetUnit = EntityRef.decode(input.readInt());
+        EntityRef<Unit> targetUnit = EntityRef.decode(input.readLong());
 
         if ((flags & ~FLAG_MASK) != 0) {
             throw Exceptions.newIOException("Invalid flags of an order command: {0}", flags);
@@ -137,12 +137,12 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
     public void write(@NotNull IssueOrderCommand command, @NotNull CommandOutput output) {
         int flags = (command.isQueued() ? QUEUED_FLAG : 0) | (command.hasTargetPoint() ? POINT_FLAG : 0);
 
-        output.writeInt(command.getUnit().encode())
+        output.writeLong(command.getUnit().encode())
               .writeShort(command.getOrderTypeIndex())
               .writeByte(flags)
               .writeInt(command.getTargetX())
               .writeInt(command.getTargetY())
-              .writeInt(EntityRef.encode(command.getTargetUnit()));
+              .writeLong(EntityRef.encode(command.getTargetUnit()));
     }
 
     /**

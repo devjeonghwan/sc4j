@@ -29,7 +29,7 @@ import java.io.IOException;
  */
 final class IssueOrderCommandTypeTest {
     private static final int COMMAND_ID = 3;
-    private static final int FLAGS_OFFSET = 6;
+    private static final int FLAGS_OFFSET = 10;
     private static final int UNKNOWN_FLAG = 4;
 
     private final @NotNull MotionProfile walker;

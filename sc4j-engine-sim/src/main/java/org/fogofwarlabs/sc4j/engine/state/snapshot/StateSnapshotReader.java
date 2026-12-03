@@ -134,6 +134,20 @@ public final class StateSnapshotReader {
     }
 
     /**
+     * Reads a {@code long} array written by {@link StateSnapshotWriter#writeLongs} into an array of the same length.
+     *
+     * @param values receives the values
+     * @throws IOException if the snapshot ends or the written array has another length
+     */
+    public void readLongs(long @NotNull [] values) throws IOException {
+        this.readLength(values.length);
+
+        for (int index = 0; index < values.length; index++) {
+            values[index] = this.readLong();
+        }
+    }
+
+    /**
      * Reads an {@code int} array written by {@link StateSnapshotWriter#writeInts} whose length the snapshot decides.
      *
      * @return the created array

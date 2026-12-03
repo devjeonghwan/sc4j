@@ -40,7 +40,7 @@ final class EntityPoolTest {
         }
 
         /**
-         * Returns the generation that follows a generation; the pool keeps the low {@code 16} bits of the result.
+         * Returns the generation that follows a generation; the pool keeps all {@code 32} bits of the result.
          *
          * @param generation the current generation
          * @return the next generation, two more
@@ -257,7 +257,7 @@ final class EntityPoolTest {
         Assertions.assertNotNull(unit);
 
         EntityRef<Unit> reference = pool.createRef(unit);
-        int encoded = pool.encodeRef(unit);
+        long encoded = pool.encodeRef(unit);
 
         Assertions.assertSame(unit, pool.resolve(reference));
         Assertions.assertSame(unit, pool.resolveEncoded(encoded));

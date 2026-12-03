@@ -57,6 +57,10 @@ import java.util.List;
  * <p>
  * A reference ({@link EntityRef}) names a slot and its generation, so a reference kept after the entity was freed resolves to nothing.
  * <p>
+ * A part of the game that sizes arrays of its own by the capacity, such as a system with per-slot state, registers a capacity listener
+ * ({@link #addCapacityListener}): the pool notifies its listeners in registration order after every growth and after a snapshot restore that
+ * changed the capacity, so they resize their arrays before the next allocation and before they read their own part of the snapshot.
+ * <p>
  * The slot accessors that take an index ({@link #get(int)}, {@link #isAllocated(int)}, the generation accessors) are the
  * documented {@code int} form of the pool: the entity index identifies a slot inside its pool, as a saved game or a mod's
  * view of the pool in its own memory layout reads it; every other engine API names the entity.
@@ -71,14 +75,16 @@ import java.util.List;
  */
 public final class EntityPool<E extends Entity> implements StateHashContributor {
     /**
-     * The largest capacity: an index fits the {@code 16} index bits of an encoded reference.
+     * The largest capacity: the slot arrays, which hold one entry more than the capacity, fit the largest array length of the virtual machine
+     * ({@code Integer.MAX_VALUE - 8}), and every slot index fits an encoded reference ({@link EntityRef#MAXIMUM_SLOT_INDEX}). A column of several
+     * values per slot bounds the capacity of its pool further when it is created or resized.
      */
-    public static final int MAXIMUM_CAPACITY = EntityRef.MAXIMUM_SLOT_INDEX;
+    public static final int MAXIMUM_CAPACITY = Integer.MAX_VALUE - 9;
 
     /**
-     * The mask of a generation: a stored generation keeps these bits, so it fits the generation bits of a reference.
+     * The listeners of a pool without listeners.
      */
-    private static final int GENERATION_MASK = EntityRef.GENERATION_MASK;
+    private static final @NotNull PoolCapacityListener @NotNull [] NO_LISTENERS = new PoolCapacityListener[0];
 
     private final int indexBase;
     private final @NotNull EntityFactory<? extends E> factory;
@@ -95,6 +101,8 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
     private final @NotNull SlotList freeSlots;
     private final @NotNull SlotList usedSlots;
     private final @NotNull SlotList retiredSlots;
+
+    private @NotNull PoolCapacityListener @NotNull [] capacityListeners;
 
     /**
      * Creates an {@link EntityPool} instance of a fixed capacity with one-based indices and every slot free; its {@link EntityAllocator} creates
@@ -149,6 +157,8 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
         this.freeSlots    = new SlotList(capacity);
         this.usedSlots    = new SlotList(capacity);
         this.retiredSlots = new SlotList(capacity);
+
+        this.capacityListeners = NO_LISTENERS;
 
         this.createEntities(1, capacity);
 
@@ -236,8 +246,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
     }
 
     /**
-     * Returns the generation of a slot: {@code 0} for a new slot, then advanced by the generation rule of the policy and
-     * kept to {@code 16} bits.
+     * Returns the generation of a slot: {@code 0} for a new slot, then advanced by the generation rule of the policy.
      *
      * @param index the entity index, the index base up to the base plus the capacity minus one
      * @return the generation
@@ -250,10 +259,10 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
      * Sets the generation of a slot as it is, for example when a saved game is restored.
      *
      * @param index      the entity index, the index base up to the base plus the capacity minus one
-     * @param generation the generation, masked to {@code 16} bits
+     * @param generation the generation
      */
     void setGeneration(int index, int generation) {
-        this.generations[this.toSlot(index)] = generation & GENERATION_MASK;
+        this.generations[this.toSlot(index)] = generation;
     }
 
     /**
@@ -347,6 +356,43 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
         return this.columns.get(key);
     }
 
+    /**
+     * Registers a listener that is notified after every change of the capacity: a growth, or a snapshot restore that changed the capacity. A
+     * part of the game that sizes arrays of its own by the capacity registers when it attaches; listeners are notified in registration order.
+     *
+     * @param listener the listener
+     */
+    public void addCapacityListener(@NotNull PoolCapacityListener listener) {
+        int count = this.capacityListeners.length;
+
+        this.capacityListeners        = Arrays.copyOf(this.capacityListeners, count + 1);
+        this.capacityListeners[count] = listener;
+    }
+
+    /**
+     * Removes a capacity listener registered with {@link #addCapacityListener}.
+     *
+     * @param listener the listener
+     * @return {@code true} if the listener was registered, {@code false} otherwise
+     */
+    public boolean removeCapacityListener(@NotNull PoolCapacityListener listener) {
+        int count = this.capacityListeners.length;
+
+        for (int index = 0; index < count; index++) {
+            if (this.capacityListeners[index] == listener) {
+                PoolCapacityListener[] listeners = new PoolCapacityListener[count - 1];
+
+                System.arraycopy(this.capacityListeners, 0, listeners, 0, index);
+                System.arraycopy(this.capacityListeners, index + 1, listeners, index, count - index - 1);
+                this.capacityListeners = listeners;
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
 
     /**
      * Allocates the first free slot: grows the pool by its growth when no slot is free ({@link #grow()}), advances the slot's generation with
@@ -388,7 +434,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
 
         int index = this.checkFirstFree(entity);
 
-        this.generations[index] = this.policy.advanceGeneration(this.generations[index]) & GENERATION_MASK;
+        this.generations[index] = this.policy.advanceGeneration(this.generations[index]);
     }
 
     /**
@@ -411,7 +457,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
 
     /**
      * Grows the pool once by its growth ({@link PoolGrowth#getGrownCapacity}): the added slots get new entities from the factory and the column
-     * defaults, and the policy links them into the free list ({@link SlotPolicy#append}).
+     * defaults, the policy links them into the free list ({@link SlotPolicy#append}) and the capacity listeners are notified.
      *
      * @return {@code true} if the pool grew, {@code false} if its growth adds no slot
      * @throws IllegalStateException if the growth exceeds {@link #MAXIMUM_CAPACITY}
@@ -430,13 +476,14 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
 
         this.resize(grownCapacity);
         this.policy.append(this.freeSlots, previousCapacity + 1, grownCapacity);
+        this.notifyCapacityChanged(previousCapacity);
 
         return true;
     }
 
     /**
-     * Grows the pool to a capacity at once: the added slots get new entities from the factory and the column defaults, and the policy links them
-     * into the free list ({@link SlotPolicy#append}).
+     * Grows the pool to a capacity at once: the added slots get new entities from the factory and the column defaults, the policy links them
+     * into the free list ({@link SlotPolicy#append}) and the capacity listeners are notified.
      *
      * @param capacity the capacity after the growth, above the current capacity, up to {@link #MAXIMUM_CAPACITY}
      * @throws IllegalArgumentException if the capacity is not above the current capacity or exceeds {@link #MAXIMUM_CAPACITY}
@@ -456,6 +503,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
 
         this.resize(capacity);
         this.policy.append(this.freeSlots, previousCapacity + 1, capacity);
+        this.notifyCapacityChanged(previousCapacity);
     }
 
     /**
@@ -476,7 +524,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
         this.allocated[index] = false;
 
         if (this.policy.getGenerationTiming() == GenerationTiming.ON_FREE) {
-            this.generations[index] = this.policy.advanceGeneration(this.generations[index]) & GENERATION_MASK;
+            this.generations[index] = this.policy.advanceGeneration(this.generations[index]);
         }
 
         this.policy.release(this.freeSlots, index);
@@ -503,7 +551,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
         this.retired[index]   = true;
 
         if (this.policy.getGenerationTiming() == GenerationTiming.ON_FREE) {
-            this.generations[index] = this.policy.advanceGeneration(this.generations[index]) & GENERATION_MASK;
+            this.generations[index] = this.policy.advanceGeneration(this.generations[index]);
         }
 
         this.retiredSlots.addLast(index);
@@ -602,13 +650,13 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
     }
 
     /**
-     * Returns the {@code int} form of a reference to an entity without creating the reference, for a codec or a reference column that
+     * Returns the {@code long} form of a reference to an entity without creating the reference, for a codec or a reference column that
      * stores references as values ({@link EntityRef#encode()}). Allocates nothing.
      *
      * @param entity the entity of this pool, or {@code null} for none
      * @return the encoded reference, {@link EntityRef#NONE} for none
      */
-    public int encodeRef(@Nullable E entity) {
+    public long encodeRef(@Nullable E entity) {
         if (entity == null) {
             return EntityRef.NONE;
         }
@@ -619,12 +667,12 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
     }
 
     /**
-     * Resolves the {@code int} form of a reference without decoding it into an object, for a codec or a reference column. Allocates nothing.
+     * Resolves the {@code long} form of a reference without decoding it into an object, for a codec or a reference column. Allocates nothing.
      *
      * @param encoded the encoded reference, {@link EntityRef#NONE} for none
      * @return the entity if its slot is allocated and has the reference's generation, {@code null} otherwise
      */
-    public @Nullable E resolveEncoded(int encoded) {
+    public @Nullable E resolveEncoded(long encoded) {
         return encoded != EntityRef.NONE ? this.resolve(EntityRef.decodeSlotIndex(encoded), EntityRef.decodeGeneration(encoded)) : null;
     }
 
@@ -693,12 +741,14 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
     /**
      * Reads the pool back, replacing the slot state, every entity and the columns. A growable pool takes the capacity of the snapshot: the slots
      * above a smaller capacity and their entities are dropped, and the slots up to a larger one get new entities from the factory before their
-     * values are read.
+     * values are read; after a change of the capacity the capacity listeners are notified once the pool is read.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or holds another capacity than a fixed pool's, another column or an unknown reference
      */
     void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        int previousCapacity = this.capacity;
+
         if (this.growth == PoolGrowth.FIXED) {
             reader.readLength(this.capacity);
         } else {
@@ -723,6 +773,10 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
         }
 
         this.columns.readSnapshot(reader);
+
+        if (this.capacity != previousCapacity) {
+            this.notifyCapacityChanged(previousCapacity);
+        }
     }
 
     /**
@@ -744,6 +798,12 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
         this.retiredSlots.resize(newCapacity);
 
         this.createEntities(previousCapacity + 1, newCapacity);
+    }
+
+    private void notifyCapacityChanged(int previousCapacity) {
+        for (PoolCapacityListener listener : this.capacityListeners) {
+            listener.onCapacityChanged(this, previousCapacity);
+        }
     }
 
     /**

@@ -27,6 +27,8 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainChangeListener;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -47,7 +49,8 @@ import java.util.Arrays;
  * players the owner shares its vision with ({@link PlayerRelations#getVisionRecipients}). A sight spreads from the unit's cell ring by ring
  * ({@link GridTopology#getRingColumn}): a cell is revealed when its centre lies within the sight range of the unit's position, it lies no higher
  * than the walk cell the unit stands on (the elevation of a cell is the highest elevation of the walk cells whose centres lie in it), and a
- * neighbour of it on an inner ring was revealed by the same sight. So higher ground is not seen from below and hides what lies behind it.
+ * neighbour of it on an inner ring was revealed by the same sight. So higher ground is not seen from below and hides what lies behind it. A
+ * change of the elevations recomputes the elevation of the cells over the rectangle of walk cells the system hears ({@link TerrainChangeListener}).
  * <p>
  * A cloaked unit is detected by its owner, by the players its owner shares its vision with and, after each phase, by the players the owner of
  * every complete detector (a unit whose type has the tag {@link UnitTag#DETECTOR}) shares its vision with, when the detector's sight range
@@ -57,13 +60,18 @@ import java.util.Arrays;
  * Determinism contract: the phase visits the units in slot order and the cells of a sight ring by ring in the topology's ring order; the queries
  * read the state of the last update. Nothing draws a random value or allocates. The cells each player sees and has seen and the players that
  * detect each unit, one bit per player in the words of a {@link PlayerSet}, are mixed into the state hash and written to the snapshot; the
- * cloaked flags are a unit column this system declares, part of the unit pool's hash and snapshot.
+ * detection words follow the capacity of the unit pool ({@link org.fogofwarlabs.sc4j.engine.entity.pool.PoolCapacityListener}). The cloaked flags
+ * are a unit column this system declares, part of the unit pool's hash and snapshot.
  */
-public final class StandardVisibilitySystem implements VisibilitySystem, StateHashContributor, SnapshotContributor, TickPhase {
+public final class StandardVisibilitySystem implements VisibilitySystem, StateHashContributor, SnapshotContributor, TickPhase, TerrainChangeListener {
     /**
      * The unit column of whether a unit is cloaked.
      */
     private static final @NotNull ColumnKey<BooleanColumn> CLOAKED = ColumnKey.ofBoolean("visibility.cloaked", false, ColumnReset.ON_ALLOCATE);
+    /**
+     * The walk cell that ends the walk cells of a cell.
+     */
+    private static final int NO_WALK_CELL = -1;
 
     private static <T> @NotNull T requireAttached(@Nullable T value) {
         if (value == null) {
@@ -71,22 +79,6 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
         }
 
         return value;
-    }
-
-    private static void writeWords(@NotNull StateSnapshotWriter writer, long @NotNull [] words) {
-        writer.writeInt(words.length);
-
-        for (long word : words) {
-            writer.writeLong(word);
-        }
-    }
-
-    private static void readWords(@NotNull StateSnapshotReader reader, long @NotNull [] words) throws IOException {
-        reader.readLength(words.length);
-
-        for (int index = 0; index < words.length; index++) {
-            words[index] = reader.readLong();
-        }
     }
 
     private @Nullable EntityPool<Unit> units;
@@ -103,7 +95,10 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     private long @NotNull [] detections;
 
     private int @NotNull [] cellElevations;
-    private int terrainChangeCount;
+    private int @NotNull [] firstWalkCells;
+    private int @NotNull [] nextWalkCells;
+    private int @NotNull [] elevationMarks;
+    private int elevationMark;
     private int @NotNull [] reachMarks;
     private int @NotNull [] reachRings;
     private int reachMark;
@@ -125,11 +120,14 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
         this.explored   = new long[0];
         this.detections = new long[0];
 
-        this.cellElevations     = new int[0];
-        this.terrainChangeCount = 0;
-        this.reachMarks         = new int[0];
-        this.reachRings         = new int[0];
-        this.reachMark          = 0;
+        this.cellElevations = new int[0];
+        this.firstWalkCells = new int[0];
+        this.nextWalkCells  = new int[0];
+        this.elevationMarks = new int[0];
+        this.elevationMark  = 0;
+        this.reachMarks     = new int[0];
+        this.reachRings     = new int[0];
+        this.reachMark      = 0;
     }
 
     /**
@@ -150,7 +148,8 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
      * Binds the unit pool with the cloaked flag column, the content, the player relations and the map of the game, creates the words of the
-     * cells and the units for its player count and reads the elevation of every cell from the game's terrain.
+     * cells and the units for its player count, reads the elevation of every cell from the game's terrain and follows the capacity of the unit
+     * pool.
      *
      * @param game the game
      * @throws IllegalStateException if the game has no map
@@ -159,6 +158,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     public void attach(@NotNull Game game) {
         GridTopology topology = game.getMap().getTopology();
         GameTerrain gameTerrain = game.getTerrain();
+        GridTopology walkCells = gameTerrain.getWalkGrid();
         int cellCount = topology.getColumnCount() * topology.getRowCount();
 
         this.units     = game.getPool(Unit.KIND);
@@ -172,15 +172,62 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
 
         this.visible    = new long[cellCount * this.wordCount];
         this.explored   = new long[cellCount * this.wordCount];
-        this.detections = new long[(this.units.getCapacity() + 1) * this.wordCount];
+        this.detections = new long[Math.multiplyExact(this.units.getCapacity() + 1, this.wordCount)];
 
-        this.cellElevations     = new int[cellCount];
-        this.terrainChangeCount = gameTerrain.getChangeCount();
-        this.reachMarks         = new int[cellCount];
-        this.reachRings         = new int[cellCount];
-        this.reachMark          = 0;
+        this.cellElevations = new int[cellCount];
+        this.firstWalkCells = new int[cellCount];
+        this.nextWalkCells  = new int[walkCells.getColumnCount() * walkCells.getRowCount()];
+        this.elevationMarks = new int[cellCount];
+        this.elevationMark  = 0;
+        this.reachMarks     = new int[cellCount];
+        this.reachRings     = new int[cellCount];
+        this.reachMark      = 0;
 
-        this.readCellElevations(gameTerrain, topology);
+        this.linkWalkCells(walkCells, topology);
+
+        for (int cell = 0; cell < cellCount; cell++) {
+            this.cellElevations[cell] = this.findCellElevation(gameTerrain, cell);
+        }
+
+        this.units.addCapacityListener(this::resizeDetections);
+    }
+
+    /**
+     * Called when cells of a layer of the terrain changed.
+     * <p>
+     * Recomputes the elevation of every cell that holds the centre of a walk cell of the rectangle when the elevations changed; a change before
+     * the system is attached reads nothing, since attaching reads every elevation.
+     *
+     * @param key         the key of the changed layer
+     * @param firstColumn the first column of the rectangle that holds the changed cells
+     * @param firstRow    the first row of the rectangle
+     * @param lastColumn  the last column of the rectangle, inclusive
+     * @param lastRow     the last row of the rectangle, inclusive
+     */
+    @Override
+    public void onTerrainChanged(@NotNull TerrainLayerKey key, int firstColumn, int firstRow, int lastColumn, int lastRow) {
+        GridTopology topology = this.cells;
+        GameTerrain attachedTerrain = this.terrain;
+
+        if (key != TerrainLayerKey.ELEVATION || topology == null || attachedTerrain == null) {
+            return;
+        }
+
+        GridTopology walkCells = attachedTerrain.getWalkGrid();
+        int columnEnd = Math.min(lastColumn, walkCells.getColumnCount() - 1);
+        int rowEnd = Math.min(lastRow, walkCells.getRowCount() - 1);
+        int mark = this.nextElevationMark();
+
+        for (int walkRow = Math.max(firstRow, 0); walkRow <= rowEnd; walkRow++) {
+            for (int walkColumn = Math.max(firstColumn, 0); walkColumn <= columnEnd; walkColumn++) {
+                int cell = this.findCell(walkCells.getCenterX(walkColumn, walkRow), walkCells.getCenterY(walkColumn, walkRow));
+
+                if (cell >= 0 && this.elevationMarks[cell] != mark) {
+                    this.elevationMarks[cell] = mark;
+                    this.cellElevations[cell] = this.findCellElevation(attachedTerrain, cell);
+                }
+            }
+        }
     }
 
     /**
@@ -307,12 +354,6 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
             return;
         }
 
-        if (attachedTerrain.getChangeCount() != this.terrainChangeCount) {
-            this.terrainChangeCount = attachedTerrain.getChangeCount();
-
-            this.readCellElevations(attachedTerrain, topology);
-        }
-
         PlayerSet recipients = requireAttached(this.relations).getVisionRecipients(owner);
         GridTopology walkCells = attachedTerrain.getWalkGrid();
         int elevation = attachedTerrain.getElevation(walkCells.findColumn(x, y), walkCells.findRow(x, y));
@@ -416,9 +457,9 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
      */
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-        writeWords(writer, this.visible);
-        writeWords(writer, this.explored);
-        writeWords(writer, this.detections);
+        writer.writeLongs(this.visible);
+        writer.writeLongs(this.explored);
+        writer.writeLongs(this.detections);
     }
 
     /**
@@ -429,34 +470,64 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        readWords(reader, this.visible);
-        readWords(reader, this.explored);
-        readWords(reader, this.detections);
+        reader.readLongs(this.visible);
+        reader.readLongs(this.explored);
+        reader.readLongs(this.detections);
     }
 
     /**
-     * Reads the elevation of every cell of the topology from the terrain: the highest elevation of the walk cells whose centres lie in it.
+     * Links the walk cells whose centres lie in each cell of the topology, in walk cell order.
      */
-    private void readCellElevations(@NotNull GameTerrain attachedTerrain, @NotNull GridTopology topology) {
-        GridTopology walkCells = attachedTerrain.getWalkGrid();
-        int[] elevations = this.cellElevations;
+    private void linkWalkCells(@NotNull GridTopology walkCells, @NotNull GridTopology topology) {
+        int walkColumnCount = walkCells.getColumnCount();
 
-        Arrays.fill(elevations, 0);
+        Arrays.fill(this.firstWalkCells, NO_WALK_CELL);
 
-        for (int walkRow = 0; walkRow < walkCells.getRowCount(); walkRow++) {
-            for (int walkColumn = 0; walkColumn < walkCells.getColumnCount(); walkColumn++) {
-                int centerX = walkCells.getCenterX(walkColumn, walkRow);
-                int centerY = walkCells.getCenterY(walkColumn, walkRow);
-                int column = topology.findColumn(centerX, centerY);
-                int row = topology.findRow(centerX, centerY);
+        for (int walkCell = this.nextWalkCells.length - 1; walkCell >= 0; walkCell--) {
+            int walkColumn = walkCell % walkColumnCount;
+            int walkRow = walkCell / walkColumnCount;
+            int cell = this.findCell(walkCells.getCenterX(walkColumn, walkRow), walkCells.getCenterY(walkColumn, walkRow));
 
-                if (topology.contains(column, row)) {
-                    int cell = row * topology.getColumnCount() + column;
-
-                    elevations[cell] = Math.max(elevations[cell], attachedTerrain.getElevation(walkColumn, walkRow));
-                }
+            if (cell >= 0) {
+                this.nextWalkCells[walkCell] = this.firstWalkCells[cell];
+                this.firstWalkCells[cell]    = walkCell;
+            } else {
+                this.nextWalkCells[walkCell] = NO_WALK_CELL;
             }
         }
+    }
+
+    /**
+     * Returns the elevation of a cell of the topology: the highest elevation of the walk cells whose centres lie in it, {@code 0} without one.
+     */
+    private int findCellElevation(@NotNull GameTerrain attachedTerrain, int cell) {
+        int walkColumnCount = attachedTerrain.getWalkGrid().getColumnCount();
+        int elevation = 0;
+
+        for (int walkCell = this.firstWalkCells[cell]; walkCell != NO_WALK_CELL; walkCell = this.nextWalkCells[walkCell]) {
+            elevation = Math.max(elevation, attachedTerrain.getElevation(walkCell % walkColumnCount, walkCell / walkColumnCount));
+        }
+
+        return elevation;
+    }
+
+    private int nextElevationMark() {
+        this.elevationMark++;
+
+        if (this.elevationMark == Integer.MAX_VALUE) {
+            Arrays.fill(this.elevationMarks, 0);
+            this.elevationMark = 1;
+        }
+
+        return this.elevationMark;
+    }
+
+    /**
+     * Follows a change of the unit pool's capacity: the detection words of the slots above a smaller capacity are dropped, the added slots are
+     * detected by nobody.
+     */
+    private void resizeDetections(@NotNull EntityPool<?> pool, int previousCapacity) {
+        this.detections = Arrays.copyOf(this.detections, Math.multiplyExact(pool.getCapacity() + 1, this.wordCount));
     }
 
     /**

@@ -19,8 +19,8 @@ import java.util.Arrays;
 
 /**
  * Holds one reference per entity to an entity of the pool of a target kind: the one storage of entity references in the state. A value is the
- * encoded reference ({@link EntityRef#encode()}), so the hash and the snapshot of the column hold slot and generation, and a reference whose
- * entity was freed since, or whose slot was reused, reads as {@code null}.
+ * encoded reference in its {@code long} form ({@link EntityRef#encode()}), so the hash and the snapshot of the column hold slot and generation,
+ * and a reference whose entity was freed since, or whose slot was reused, reads as {@code null}.
  * <p>
  * The game binds the column to the pool of its target kind once every pool exists, before the systems are attached; a pool a system keeps
  * itself binds the columns it creates the same way ({@link #bind}). Reads and writes allocate nothing.
@@ -48,7 +48,7 @@ public final class EntityRefColumn<E extends Entity> extends Column {
 
     private final @NotNull EntityKind<E> target;
 
-    private int @NotNull [] values;
+    private long @NotNull [] values;
 
     private @Nullable EntityPool<E> pool;
 
@@ -57,7 +57,7 @@ public final class EntityRefColumn<E extends Entity> extends Column {
 
         this.target = target;
 
-        this.values = new int[length];
+        this.values = new long[length];
 
         this.pool = null;
     }
@@ -107,7 +107,7 @@ public final class EntityRefColumn<E extends Entity> extends Column {
      * @param index the entity index
      * @return the encoded reference, {@link EntityRef#NONE} for none
      */
-    public int getEncoded(int index) {
+    public long getEncoded(int index) {
         return this.values[index];
     }
 
@@ -167,7 +167,7 @@ public final class EntityRefColumn<E extends Entity> extends Column {
      */
     @Override
     public void contributeStateHash(@NotNull StateHash hash, int index) {
-        hash.mix(this.values[index]);
+        hash.mixLong(this.values[index]);
     }
 
     /**
@@ -177,7 +177,7 @@ public final class EntityRefColumn<E extends Entity> extends Column {
      */
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-        writer.writeInts(this.values);
+        writer.writeLongs(this.values);
     }
 
     /**
@@ -188,7 +188,7 @@ public final class EntityRefColumn<E extends Entity> extends Column {
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        reader.readInts(this.values);
+        reader.readLongs(this.values);
 
         this.recordWrite();
     }

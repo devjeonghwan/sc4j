@@ -16,8 +16,9 @@ import java.io.IOException;
  * Writes the values of a state snapshot in memory, for the {@link SnapshotContributor}s of one game ({@link StateSnapshot#capture}).
  * <p>
  * Encoding (big-endian, {@link DataOutputStream}): an {@code int} in four bytes, a {@code long} in eight, a {@code boolean} in one byte ({@code 1}
- * or {@code 0}); an array as its length (four bytes) and its values. References are written as plain values: an entity as its slot index ({@code 0}
- * for none), a content type as its index in the content of the game ({@link TypeRegistry#NO_INDEX} for none), a player as its slot index
+ * or {@code 0}); an array as its length (four bytes) and its values. References are written as plain values: an entity reference in its
+ * {@code long} form ({@link org.fogofwarlabs.sc4j.engine.entity.EntityRef#encode()}), an entity as its slot index ({@code 0} for none), a content
+ * type as its index in the content of the game ({@link TypeRegistry#NO_INDEX} for none), a player as its slot index
  * ({@link #NO_PLAYER} for none).
  */
 public final class StateSnapshotWriter {
@@ -98,6 +99,19 @@ public final class StateSnapshotWriter {
 
         for (int value : values) {
             this.writeInt(value);
+        }
+    }
+
+    /**
+     * Writes the length and every value of a {@code long} array, in index order.
+     *
+     * @param values the values
+     */
+    public void writeLongs(long @NotNull [] values) {
+        this.writeInt(values.length);
+
+        for (long value : values) {
+            this.writeLong(value);
         }
     }
 

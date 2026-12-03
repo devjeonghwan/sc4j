@@ -28,7 +28,9 @@ import java.util.Arrays;
  *}
  * <p>
  * The index hears the unit lifecycle ({@link UnitLifecycleListener}): a spawned unit is inserted with its bounds, a removed unit is removed, and
- * a unit that changes type is inserted again with the bounds of its new type.
+ * a unit that changes type is inserted again with the bounds of its new type. It keeps the bucket of every slot of the unit pool and follows the
+ * pool's capacity ({@link org.fogofwarlabs.sc4j.engine.entity.pool.PoolCapacityListener}); a slot is the position of its unit in the pool,
+ * {@code 1} up to the capacity, so one-based and zero-based pools are indexed alike.
  * <p>
  * Determinism contract: a query visits the buckets row by row from the top, each row from the left, and the units of a bucket in ascending slot
  * order; a rectangle query returns the accepted units in that order, a nearest query the first nearest one, by the Euclidean distance between
@@ -126,7 +128,8 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit pool and the unit bounds of the game and creates the buckets over the world bounds of its map.
+     * Binds the unit pool and the unit bounds of the game, creates the buckets over the world bounds of its map and follows the capacity of the
+     * unit pool.
      *
      * @param game the game
      */
@@ -147,6 +150,8 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
         this.lastSlots  = new int[this.columnCount * this.rowCount];
 
         Arrays.fill(this.buckets, NOT_INDEXED);
+
+        this.units.addCapacityListener(this::resizeSlots);
     }
 
     /**
@@ -158,10 +163,10 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
     @Override
     public void insert(@NotNull Unit unit) {
         UnitBounds attachedBounds = requireAttached(this.bounds);
-        int slot = unit.getIndex();
+        int slot = this.toSlot(unit);
 
         if (this.buckets[slot] != NOT_INDEXED) {
-            throw Exceptions.newIllegalStateException("The spatial index holds the unit {0} already.", slot);
+            throw Exceptions.newIllegalStateException("The spatial index holds the unit {0} already.", unit.getIndex());
         }
 
         this.leftExtent   = Math.max(this.leftExtent, unit.getPositionX() - attachedBounds.getLeft(unit));
@@ -180,12 +185,10 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
      */
     @Override
     public void remove(@NotNull Unit unit) {
-        requireAttached(this.units);
-
-        int slot = unit.getIndex();
+        int slot = this.toSlot(unit);
 
         if (this.buckets[slot] == NOT_INDEXED) {
-            throw Exceptions.newIllegalStateException("The spatial index does not hold the unit {0}.", slot);
+            throw Exceptions.newIllegalStateException("The spatial index does not hold the unit {0}.", unit.getIndex());
         }
 
         this.unlink(slot);
@@ -244,13 +247,11 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
      */
     @Override
     public void relocate(@NotNull Unit unit, int horizontalChange, int verticalChange) {
-        requireAttached(this.units);
-
-        int slot = unit.getIndex();
+        int slot = this.toSlot(unit);
         int bucket = this.findBucket(unit.getPositionX(), unit.getPositionY());
 
         if (this.buckets[slot] == NOT_INDEXED) {
-            throw Exceptions.newIllegalStateException("The spatial index does not hold the unit {0}.", slot);
+            throw Exceptions.newIllegalStateException("The spatial index does not hold the unit {0}.", unit.getIndex());
         }
 
         if (this.buckets[slot] != bucket) {
@@ -279,13 +280,14 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
         int lastColumn = this.findColumn((long) right + this.leftExtent);
         int firstRow = this.findRow((long) top - this.bottomExtent);
         int lastRow = this.findRow((long) bottom + this.topExtent);
+        int indexOffset = pool.getIndexBase() - 1;
 
         result.clear();
 
         for (int row = firstRow; row <= lastRow; row++) {
             for (int column = firstColumn; column <= lastColumn; column++) {
                 for (int slot = this.firstSlots[row * this.columnCount + column]; slot != NO_SLOT; slot = this.nextSlots[slot]) {
-                    Unit unit = pool.get(slot);
+                    Unit unit = pool.get(slot + indexOffset);
 
                     if (attachedBounds.getLeft(unit) > right || attachedBounds.getRight(unit) < left || attachedBounds.getTop(unit) > bottom ||
                         attachedBounds.getBottom(unit) < top || !filter.accepts(unit)) {
@@ -321,12 +323,13 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
         int firstRow = this.findRow((long) y - maximumDistance - this.bottomExtent);
         int lastRow = this.findRow((long) y + maximumDistance + this.topExtent);
         long bestDistance = (long) maximumDistance * maximumDistance;
+        int indexOffset = pool.getIndexBase() - 1;
         Unit nearest = null;
 
         for (int row = firstRow; row <= lastRow; row++) {
             for (int column = firstColumn; column <= lastColumn; column++) {
                 for (int slot = this.firstSlots[row * this.columnCount + column]; slot != NO_SLOT; slot = this.nextSlots[slot]) {
-                    Unit unit = pool.get(slot);
+                    Unit unit = pool.get(slot + indexOffset);
                     long horizontal = Math.max(0L, Math.max((long) attachedBounds.getLeft(unit) - x, (long) x - attachedBounds.getRight(unit)));
                     long vertical = Math.max(0L, Math.max((long) attachedBounds.getTop(unit) - y, (long) y - attachedBounds.getBottom(unit)));
                     long distance = horizontal * horizontal + vertical * vertical;
@@ -403,6 +406,31 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
             }
 
             this.lastSlots[bucket] = slot;
+        }
+    }
+
+    /**
+     * Returns the slot of a unit: its position in the unit pool, {@code 1} up to the capacity.
+     *
+     * @throws IllegalStateException if the system is not attached
+     */
+    private int toSlot(@NotNull Unit unit) {
+        return unit.getIndex() - requireAttached(this.units).getIndexBase() + 1;
+    }
+
+    /**
+     * Follows a change of the unit pool's capacity: the slots above a smaller capacity are dropped, the added slots hold no unit. A restore that
+     * changed the capacity reads every bucket next.
+     */
+    private void resizeSlots(@NotNull EntityPool<?> pool, int previousCapacity) {
+        int slotCount = pool.getCapacity() + 1;
+        int previousLength = this.buckets.length;
+
+        this.buckets   = Arrays.copyOf(this.buckets, slotCount);
+        this.nextSlots = Arrays.copyOf(this.nextSlots, slotCount);
+
+        if (slotCount > previousLength) {
+            Arrays.fill(this.buckets, previousLength, slotCount, NOT_INDEXED);
         }
     }
 

@@ -28,6 +28,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -212,7 +213,7 @@ public final class StandardGameView implements GameView {
     private final @NotNull SpatialIndex spatialIndex;
     private final @NotNull UnitList foundUnits;
 
-    private final @Nullable StandardUnitView @NotNull [] unitViews;
+    private @Nullable StandardUnitView @NotNull [] unitViews;
     private final @NotNull List<@NotNull Unit> units;
     private final @NotNull List<@NotNull Unit> unitList;
     private final @NotNull List<@NotNull Unit> dyingUnits;
@@ -220,7 +221,7 @@ public final class StandardGameView implements GameView {
 
     private final @Nullable MotionState projectileMotion;
     private final @Nullable VisualState projectileVisuals;
-    private final @Nullable StandardProjectileView @NotNull [] projectileViews;
+    private @Nullable StandardProjectileView @NotNull [] projectileViews;
     private final @NotNull List<@NotNull ProjectileView> projectiles;
     private final @NotNull List<@NotNull ProjectileView> projectileList;
 
@@ -360,26 +361,34 @@ public final class StandardGameView implements GameView {
     }
 
     /**
-     * Returns the read-only state of a unit: the view of its pool slot, created on first use.
+     * Returns the read-only state of a unit: the view of its pool slot, created on first use. The views follow the capacity of a growing unit
+     * pool.
      *
      * @param unit the unit
      * @return the unit's view
      */
     @Override
     public @NotNull UnitView getUnitView(@NotNull Unit unit) {
-        StandardUnitView view = this.unitViews[unit.getIndex()];
+        int index = unit.getIndex();
+
+        if (index >= this.unitViews.length) {
+            this.unitViews = Arrays.copyOf(this.unitViews, Math.max(index, this.game.getPool(Unit.KIND).getCapacity()) + 1);
+        }
+
+        StandardUnitView view = this.unitViews[index];
 
         if (view == null || view.getUnit() != unit) {
             view = new StandardUnitView(this.game, unit, this.facets, this.factories);
 
-            this.unitViews[unit.getIndex()] = view;
+            this.unitViews[index] = view;
         }
 
         return view;
     }
 
     /**
-     * Returns the projectiles in flight in pool order, for their pictures: the views of their pool slots, created on first use.
+     * Returns the projectiles in flight in pool order, for their pictures: the views of their pool slots, created on first use. The views follow
+     * the capacity of a growing projectile pool.
      *
      * @return the projectiles at the time of the call, a read-only list the next call refills
      */
@@ -394,11 +403,15 @@ public final class StandardGameView implements GameView {
             return this.projectileList;
         }
 
+        if (pool.getCapacity() >= this.projectileViews.length) {
+            this.projectileViews = Arrays.copyOf(this.projectileViews, pool.getCapacity() + 1);
+        }
+
         for (Projectile projectile = pool.getFirstUsed(); projectile != null; projectile = pool.getNextUsed(projectile)) {
             int index = projectile.getIndex();
             StandardProjectileView view = this.projectileViews[index];
 
-            if (view == null) {
+            if (view == null || view.getProjectile() != projectile) {
                 view = new StandardProjectileView(pool, motion, this.projectileVisuals, projectile);
 
                 this.projectileViews[index] = view;
@@ -423,6 +436,7 @@ public final class StandardGameView implements GameView {
     public void findUnits(int left, int top, int right, int bottom, @NotNull Collection<@NotNull Unit> result) {
         UnitList found = this.foundUnits;
 
+        found.ensureCapacity(this.game.getPool(Unit.KIND).getCapacity() + 1);
         this.spatialIndex.findInRectangle(left, top, right, bottom, UnitFilter.ANY, found);
 
         for (int index = 0; index < found.size(); index++) {
@@ -444,6 +458,7 @@ public final class StandardGameView implements GameView {
         Unit shown = null;
         int shownBottom = Integer.MIN_VALUE;
 
+        found.ensureCapacity(this.game.getPool(Unit.KIND).getCapacity() + 1);
         this.spatialIndex.findInRectangle(x, y, x, y, UnitFilter.ANY, found);
 
         for (int index = 0; index < found.size(); index++) {

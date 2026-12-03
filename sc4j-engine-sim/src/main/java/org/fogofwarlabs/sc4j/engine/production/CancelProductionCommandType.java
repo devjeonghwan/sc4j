@@ -22,7 +22,7 @@ import java.io.IOException;
  * sink.submit(player, cancel, cancel.create(game, producer, slot));
  *}
  * <p>
- * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (four bytes, {@link EntityRef#encode()}) and the queue
+ * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (eight bytes, {@link EntityRef#encode()}) and the queue
  * slot (one byte). Executing a command resolves the handle against the game's unit pool: a unit whose slot was freed or reused since does
  * nothing. Otherwise the game's player actions cancel ({@link PlayerActions#cancel}): a unit the issuing player does not own is refused, a
  * building under construction cancels its construction, whatever the slot, any other unit cancels the entry in the slot, and an empty slot does
@@ -35,7 +35,7 @@ public final class CancelProductionCommandType implements CommandType<CancelProd
     /**
      * The length of the encoded payload in bytes.
      */
-    public static final int PAYLOAD_LENGTH = 5;
+    public static final int PAYLOAD_LENGTH = 9;
     /**
      * The largest queue slot a command names.
      */
@@ -93,7 +93,7 @@ public final class CancelProductionCommandType implements CommandType<CancelProd
      */
     @Override
     public @NotNull CancelProductionCommand read(@NotNull CommandInput input) throws IOException {
-        EntityRef<Unit> producer = EntityRef.decode(input.readInt());
+        EntityRef<Unit> producer = EntityRef.decode(input.readLong());
         int slot = input.readUnsignedByte();
 
         if (producer == null) {
@@ -111,7 +111,7 @@ public final class CancelProductionCommandType implements CommandType<CancelProd
      */
     @Override
     public void write(@NotNull CancelProductionCommand command, @NotNull CommandOutput output) {
-        output.writeInt(command.getProducer().encode())
+        output.writeLong(command.getProducer().encode())
               .writeByte(command.getSlot());
     }
 
